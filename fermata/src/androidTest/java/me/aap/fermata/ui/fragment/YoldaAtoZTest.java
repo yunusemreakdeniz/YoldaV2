@@ -1472,6 +1472,44 @@ public class YoldaAtoZTest {
 		}
 	}
 
+	/** Tema değişince her görünümde arka plan da yeni temaya geçer (Pano / Panel'de eski renkte kalıyordu). */
+	@Test
+	public void temaDegisinceArkaPlanDegisir() {
+		Context c = ctx();
+		int old = YoldaStyle.index(c);
+		boolean auto = YoldaStyle.isAuto(c);
+		try {
+			YoldaStyle.setAuto(c, false);
+			for (String view : new String[]{"pano", "dash", "deck"}) {
+				onMain(a -> {
+					call(deck(a), "setHomeView", view);
+					a.showFragment(R.id.home_fragment);
+					return null;
+				});
+				waitIdle(2000);
+				for (int step = 0; step < 2; step++) {
+					int next = Math.floorMod(YoldaStyle.index(c) + 1, YoldaStyle.THEMES.length);
+					onMain(a -> {
+						YoldaStyle.setTheme(c, next);
+						return null;
+					});
+					int want = YoldaStyle.current(c).base | 0xFF000000;
+					assertTrue(view + ": arka plan yeni temanın rengine geçmeli", waitFor(4000, () -> onMain(a -> {
+						View m = ((android.app.Activity) a.getContext()).findViewById(R.id.main_activity);
+						android.graphics.drawable.Drawable bg = m.getBackground();
+						if (!(bg instanceof me.aap.fermata.ui.view.YoldaGlow g)) return true; // cam kapalı: kendi zemini
+						return ((Integer) field(g, "base")) == want;
+					})));
+				}
+				shot("tema_arkaplan_" + view);
+			}
+		} finally {
+			YoldaStyle.setAuto(c, auto);
+			YoldaStyle.setTheme(c, old);
+			stopAll("deck");
+		}
+	}
+
 	/** Araç klavyesi: YouTube aramasında harf yazar, siler, 48dp tuşlar, ✕ kapatır. */
 	@Test
 	public void aracKlavyesi() {
