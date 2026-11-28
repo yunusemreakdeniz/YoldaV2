@@ -760,14 +760,11 @@ public final class YoldaStyle {
 		for (WeakReference<View> r : backdropHosts) {
 			View v = r.get();
 			if (v == null) continue;
-			if (DECK) {
-				YoldaGlow old = YoldaGlow.of(v);
-				YoldaGlow g = new YoldaGlow(current(ctx));
-				if (old != null) g.setColors(old.colors()[0], old.colors()[1]);
-				v.setBackground(g);
-			} else {
-				v.setBackground(new BackdropDrawable(current(ctx)));
-			}
+			// her ekran kendi temasıyla (telefon ve araç ayrı temada olabilir); eski zeminin renkleri taşınmaz:
+			// taşınınca Pano / Izgara / Panel'de tema değişse de arka plan eski renkte kalıyordu (deste kendi
+			// kart rengini zaten yeniden verir)
+			Theme th = current(v.getContext());
+			v.setBackground(DECK ? new YoldaGlow(th) : new BackdropDrawable(th));
 		}
 	}
 

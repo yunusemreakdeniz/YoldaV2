@@ -641,6 +641,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			return;
 		}
 
+		// tanı: "video bir anda duraklıyor" — kim duraklattı (Menü → Tanı günlüğü)
+		if (isPlaying()) me.aap.fermata.ui.fragment.YoldaLog.add("Oynatma duraklatıldı: " + pauseCaller()
+				+ " · " + eng.getClass().getSimpleName());
 		eng.pause();
 		eng.getPosition().and(eng.getSpeed()).main().onSuccess(h -> {
 			if (eng != getEngine()) return;
@@ -1443,6 +1446,22 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	}
 
 	@Override
+	/** Duraklatmayı çağıran ilk iki yer (bu sınıf ve Android çerçevesi dışında), kısa adla. */
+	private static String pauseCaller() {
+		StringBuilder b = new StringBuilder();
+		for (StackTraceElement e : new Throwable().getStackTrace()) {
+			String c = e.getClassName();
+			if (c.startsWith("android.") || c.startsWith("java.") || c.startsWith("com.android.")
+					|| c.equals(MediaSessionCallback.class.getName()) || c.startsWith("me.aap.utils.async")) continue;
+			if (b.length() > 0) b.append(" ← ");
+			String n = c.substring(c.lastIndexOf('.') + 1);
+			int d = n.indexOf('$');
+			b.append((d > 0) ? n.substring(0, d) : n).append('.').append(e.getMethodName()).append(':').append(e.getLineNumber());
+			if (b.length() > 160 || b.toString().split(" ← ").length >= 3) break;
+		}
+		return (b.length() == 0) ? "sistem (medya düğmesi / araç)" : b.toString();
+	}
+
 	public void onAudioFocusChange(int focusChange) {
 		Log.i("Audio focus event received: ", focusChange);
 		me.aap.fermata.ui.fragment.YoldaLog.add("Ses odağı: " + switch (focusChange) {
