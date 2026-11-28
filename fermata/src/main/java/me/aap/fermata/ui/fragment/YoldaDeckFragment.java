@@ -415,7 +415,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			v.getLocationInWindow(lo);
 			int x = lo[0] - ro[0], y = lo[1] - ro[1];
 			android.graphics.Rect rc = new android.graphics.Rect(x, y, x + v.getWidth(), y + v.getHeight());
-			if ((rc.width() < rw) && rc.intersect(0, 0, rw, rh)) out.add(rc);
+			if ((rc.width() < rw) && (v.getHeight() >= dp(64)) && rc.intersect(0, 0, rw, rh)) out.add(rc); // çip / düğme değil, kart
 		}
 		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collectCards(g.getChildAt(i), skip, ro, rw, rh, out);
 	}
