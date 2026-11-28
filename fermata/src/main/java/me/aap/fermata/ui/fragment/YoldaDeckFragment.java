@@ -403,6 +403,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		r.addView(sig, want, nl); // yer bulunduysa önde (görünür), yoksa (çok nadir) kartların arkasında
 	}
 
+	/** İçinde (herhangi derinlikte) dokunulabilir bir öğe var mı: varsa kart değil, kartları saran kutu. */
+	private static boolean hasClickableChild(ViewGroup g) {
+		for (int i = 0; i < g.getChildCount(); i++) {
+			View c = g.getChildAt(i);
+			if (c.getVisibility() != View.VISIBLE) continue;
+			if (c.isClickable()) return true;
+			if ((c instanceof ViewGroup cg) && hasClickableChild(cg)) return true;
+		}
+		return false;
+	}
+
 	private static boolean hits(java.util.List<android.graphics.Rect> obs, android.graphics.Rect c) {
 		for (android.graphics.Rect o : obs) if (android.graphics.Rect.intersects(o, c)) return true;
 		return false;
@@ -411,7 +422,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Kartlar: içi dolu, dokunulabilir, ekrandan küçük kutular (imza bunlardan birinin içine oturabilir). */
 	private void collectCards(View v, View skip, int[] ro, int rw, int rh, java.util.List<android.graphics.Rect> out) {
 		if ((v == skip) || (v.getVisibility() != View.VISIBLE)) return;
-		if ((v != root) && v.isClickable() && (v instanceof ViewGroup g0) && (g0.getChildCount() > 0)) {
+		if ((v != root) && v.isClickable() && (v instanceof ViewGroup g0) && (g0.getChildCount() > 0) && !hasClickableChild(g0)) {
 			int[] lo = new int[2];
 			v.getLocationInWindow(lo);
 			int x = lo[0] - ro[0], y = lo[1] - ro[1];
@@ -425,15 +436,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			boolean contentOnly) {
 		if ((v == skip) || (v.getVisibility() != View.VISIBLE) || (v.getAlpha() < 0.05f)) return;
 		boolean leaf = !(v instanceof ViewGroup) || (((ViewGroup) v).getChildCount() == 0);
+		boolean wrapper = v.isClickable() && (v instanceof ViewGroup wg) && hasClickableChild(wg); // ekranı saran kutu: içine bak
 		boolean solid = contentOnly ? ((v instanceof TextView) || (v instanceof ImageView) || (leaf && v.isClickable()))
-				: (v.isClickable() || (v instanceof TextView) || (v instanceof ImageView) || leaf);
+				: (!wrapper && (v.isClickable() || (v instanceof TextView) || (v instanceof ImageView) || leaf));
 		if (solid && (v != root) && (v.getWidth() > 0) && (v.getHeight() > 0)) {
 			int[] lo = new int[2];
 			v.getLocationInWindow(lo);
 			int x = lo[0] - ro[0], y = lo[1] - ro[1];
 			android.graphics.Rect rc = new android.graphics.Rect(x, y, x + v.getWidth(), y + v.getHeight());
 			if (rc.intersect(0, 0, rw, rh) && ((rc.width() < rw) || (rc.height() < rh))) out.add(rc); // tam ekran kaplama sayılmaz
-			if (!contentOnly && v.isClickable() && !(v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 0 && rc.width() >= rw)) return;
+			if (!contentOnly && !wrapper && v.isClickable() && !(v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 0 && rc.width() >= rw)) return;
 		}
 		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collectObstacles(g.getChildAt(i), skip, ro, rw, rh, out, contentOnly);
 	}

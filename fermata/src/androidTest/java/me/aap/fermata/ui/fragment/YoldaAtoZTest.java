@@ -1552,7 +1552,7 @@ public class YoldaAtoZTest {
 							if (android.graphics.Rect.intersects(r, sr)) return "imza öğeye biniyor: " + v.getContentDescription();
 						}
 						if (v.isClickable() && (v instanceof android.view.ViewGroup cg) && (cg.getChildCount() > 0) && (v != root)
-								&& (v.getWidth() < root.getWidth()) && (v.getHeight() < root.getHeight())) {
+								&& (v.getWidth() < root.getWidth()) && (v.getHeight() < root.getHeight()) && !anyClickableIn(cg)) {
 							int[] o = new int[2];
 							v.getLocationOnScreen(o);
 							android.graphics.Rect r = new android.graphics.Rect(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());
@@ -2623,6 +2623,16 @@ public class YoldaAtoZTest {
 			call(d, "afterChange", at);
 			return d.getDeck().get(at).key();
 		});
+	}
+
+	private static boolean anyClickableIn(android.view.ViewGroup g) {
+		for (int i = 0; i < g.getChildCount(); i++) {
+			View c = g.getChildAt(i);
+			if (c.getVisibility() != View.VISIBLE) continue;
+			if (c.isClickable()) return true;
+			if ((c instanceof android.view.ViewGroup cg) && anyClickableIn(cg)) return true;
+		}
+		return false;
 	}
 
 	private static YoldaDeckFragment deck(MainActivityDelegate a) {
