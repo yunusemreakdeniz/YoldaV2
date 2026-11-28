@@ -339,37 +339,56 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		TextView sig = sigView;
 		if ((r == null) || (sig == null) || (sig.getParent() != r) || !r.isShown()) return;
 		int rw = r.getWidth(), rh = r.getHeight();
-		int sw = sig.getWidth(), sh = sig.getHeight();
-		if ((rw == 0) || (rh == 0) || (sw == 0) || (sh == 0)) return;
-		int pad = dp(8);
+		if ((rw == 0) || (rh == 0)) return;
 		int[] ro = new int[2];
 		r.getLocationInWindow(ro);
-		int m = dp(12), step = dp(8);
+		java.util.List<android.graphics.Rect> all = new java.util.ArrayList<>(), content = new java.util.ArrayList<>(),
+				cards = new java.util.ArrayList<>();
+		collectObstacles(r, sig, ro, rw, rh, all, false);
+		collectObstacles(r, sig, ro, rw, rh, content, true);
+		collectCards(r, sig, ro, rw, rh, cards);
+		int m = dp(12), step = dp(6), in = dp(8);
 		int bx = -1, by = -1;
-		outer:
-		for (int pass = 0; pass < 2; pass++) { // 1) hiçbir öğeye değmeyen yer 2) bir kartın yazısız / simgesiz boş köşesi
-		java.util.List<android.graphics.Rect> obs = new java.util.ArrayList<>();
-		collectObstacles(r, sig, ro, rw, rh, obs, pass == 1);
-		for (int y = rh - sh - m; y >= m; y -= step) { // alttan yukarı, sağdan sola
-			for (int x = rw - sw - m; x >= m; x -= step) {
-				android.graphics.Rect c = new android.graphics.Rect(x - pad, y - pad, x + sw + pad, y + sh + pad);
-				boolean free = true;
-				for (android.graphics.Rect o : obs) {
-					if (android.graphics.Rect.intersects(o, c)) {
-						free = false;
-						break;
+		float size = 38;
+		search:
+		for (float sz : new float[]{38, 32, 26}) { // sığmazsa biraz küçülür
+			sig.setTextSize(sz);
+			sig.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+			int sw = sig.getMeasuredWidth(), sh = sig.getMeasuredHeight();
+			for (int pass = 0; pass < 2; pass++) { // 1) tamamen boş alan 2) tek bir kartın içinde, yazı / simgeye değmeden
+				for (int y = rh - sh - m; y >= m; y -= step) { // alttan yukarı, sağdan sola
+					for (int x = rw - sw - m; x >= m; x -= step) {
+						android.graphics.Rect c = new android.graphics.Rect(x, y, x + sw, y + sh);
+						if (pass == 0) {
+							android.graphics.Rect cp = new android.graphics.Rect(c);
+							cp.inset(-dp(8), -dp(8));
+							if (hits(all, cp)) continue;
+						} else {
+							android.graphics.Rect cp = new android.graphics.Rect(c);
+							cp.inset(-dp(4), -dp(4));
+							if (hits(content, cp)) continue;
+							boolean inside = false;
+							for (android.graphics.Rect k : cards) {
+								android.graphics.Rect ki = new android.graphics.Rect(k);
+								ki.inset(in, in);
+								if (ki.contains(c)) {
+									inside = true;
+									break;
+								}
+							}
+							if (!inside) continue;
+						}
+						bx = x;
+						by = y;
+						size = sz;
+						break search;
 					}
-				}
-				if (free) {
-					bx = x;
-					by = y;
-					break outer;
 				}
 			}
 		}
-		}
-		FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) sig.getLayoutParams();
 		boolean found = bx >= 0;
+		sig.setTextSize(found ? size : 38);
+		FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) sig.getLayoutParams();
 		FrameLayout.LayoutParams nl = found ? new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START) : signatureLp();
 		if (found) {
 			nl.leftMargin = bx;
@@ -380,7 +399,25 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int want = found ? r.getChildCount() - 1 : 0;
 		if (same && (r.indexOfChild(sig) == want)) return;
 		r.removeView(sig);
-		r.addView(sig, want, nl); // boş yer bulunduysa önde (görünür), yoksa kartların arkasında
+		r.addView(sig, want, nl); // yer bulunduysa önde (görünür), yoksa (çok nadir) kartların arkasında
+	}
+
+	private static boolean hits(java.util.List<android.graphics.Rect> obs, android.graphics.Rect c) {
+		for (android.graphics.Rect o : obs) if (android.graphics.Rect.intersects(o, c)) return true;
+		return false;
+	}
+
+	/** Kartlar: içi dolu, dokunulabilir, ekrandan küçük kutular (imza bunlardan birinin içine oturabilir). */
+	private void collectCards(View v, View skip, int[] ro, int rw, int rh, java.util.List<android.graphics.Rect> out) {
+		if ((v == skip) || (v.getVisibility() != View.VISIBLE)) return;
+		if ((v != root) && v.isClickable() && (v instanceof ViewGroup g0) && (g0.getChildCount() > 0)) {
+			int[] lo = new int[2];
+			v.getLocationInWindow(lo);
+			int x = lo[0] - ro[0], y = lo[1] - ro[1];
+			android.graphics.Rect rc = new android.graphics.Rect(x, y, x + v.getWidth(), y + v.getHeight());
+			if ((rc.width() < rw) && rc.intersect(0, 0, rw, rh)) out.add(rc);
+		}
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collectCards(g.getChildAt(i), skip, ro, rw, rh, out);
 	}
 
 	private void collectObstacles(View v, View skip, int[] ro, int rw, int rh, java.util.List<android.graphics.Rect> out,

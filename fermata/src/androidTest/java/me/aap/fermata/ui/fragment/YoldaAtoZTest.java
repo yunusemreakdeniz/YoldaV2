@@ -1544,6 +1544,13 @@ public class YoldaAtoZTest {
 							android.graphics.Rect r = new android.graphics.Rect(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());
 							if (android.graphics.Rect.intersects(r, sr)) return "imza öğeye biniyor: " + v.getContentDescription();
 						}
+						if (v.isClickable() && (v instanceof android.view.ViewGroup cg) && (cg.getChildCount() > 0) && (v != root)) {
+							int[] o = new int[2];
+							v.getLocationOnScreen(o);
+							android.graphics.Rect r = new android.graphics.Rect(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());
+							if (android.graphics.Rect.intersects(r, sr) && !r.contains(sr))
+								return "imza kartın kenarından taşıyor: " + v.getContentDescription();
+						}
 						if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
 					}
 					return null;
