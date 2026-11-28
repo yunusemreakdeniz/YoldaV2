@@ -1539,7 +1539,7 @@ public class YoldaAtoZTest {
 					boolean[] inCard = {false};
 					String[] edge = {null};
 					java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
-					q.add(root);
+					q.add(root.getRootView()); // alt şerit, yüzen mikrofon da
 					while (!q.isEmpty()) {
 						View v = q.poll();
 						if ((v == sig) || !v.isShown()) continue;
@@ -1551,7 +1551,8 @@ public class YoldaAtoZTest {
 							android.graphics.Rect r = new android.graphics.Rect(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());
 							if (android.graphics.Rect.intersects(r, sr)) return "imza öğeye biniyor: " + v.getContentDescription();
 						}
-						if (v.isClickable() && (v instanceof android.view.ViewGroup cg) && (cg.getChildCount() > 0) && (v != root)) {
+						if (v.isClickable() && (v instanceof android.view.ViewGroup cg) && (cg.getChildCount() > 0) && (v != root)
+								&& (v.getWidth() < root.getWidth()) && (v.getHeight() < root.getHeight())) {
 							int[] o = new int[2];
 							v.getLocationOnScreen(o);
 							android.graphics.Rect r = new android.graphics.Rect(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());
