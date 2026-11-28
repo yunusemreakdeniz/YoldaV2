@@ -351,7 +351,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int bx = -1, by = -1;
 		float size = 38;
 		search:
-		for (float sz : new float[]{38, 32, 26}) { // sığmazsa biraz küçülür
+		for (float sz : new float[]{38, 32, 26, 22, 20}) { // sığmazsa biraz küçülür
 			sig.setTextSize(sz);
 			sig.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
 			int sw = sig.getMeasuredWidth(), sh = sig.getMeasuredHeight();
