@@ -344,9 +344,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		r.getLocationInWindow(ro);
 		java.util.List<android.graphics.Rect> all = new java.util.ArrayList<>(), content = new java.util.ArrayList<>(),
 				cards = new java.util.ArrayList<>();
-		collectObstacles(r, sig, ro, rw, rh, all, false);
-		collectObstacles(r, sig, ro, rw, rh, content, true);
-		collectCards(r, sig, ro, rw, rh, cards);
+		View win = r.getRootView(); // tüm pencere: alt şerit, yüzen mikrofon gibi ana ekranın dışındaki katmanlar da
+		collectObstacles(win, sig, ro, rw, rh, all, false);
+		collectObstacles(win, sig, ro, rw, rh, content, true);
+		collectCards(win, sig, ro, rw, rh, cards);
 		int m = dp(12), step = dp(6), in = dp(8);
 		int bx = -1, by = -1;
 		float size = 38;
