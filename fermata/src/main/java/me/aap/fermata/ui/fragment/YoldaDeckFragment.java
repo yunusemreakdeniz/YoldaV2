@@ -1222,6 +1222,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			vf.setCornerRadius(dp(18));
 			vf.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
 			art.setBackground(vf);
+			// video ayrı yüzeyde çizildiği için kırpılamıyor: köşeler arkadaki zeminle boyanır (oval köşe)
+			art.addView(new me.aap.fermata.ui.view.YoldaVideoCorners(ctx, dp(18), 0x33FFFFFF), 0,
+					new FrameLayout.LayoutParams(-1, -1));
 			phPlay.setVisibility(View.INVISIBLE);
 			sig.setVisibility(View.INVISIBLE);
 			phNowPlate.setVisibility(View.GONE); // videonun üstünde simge durmasın
@@ -1554,6 +1557,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			now.setBackground(null);
 			art.setBackground(null);
 			phNowPlate.setVisibility(View.GONE);
+			art.setClipToOutline(false); // köşe katmanı kırpılmasın
+			art.addView(new me.aap.fermata.ui.view.YoldaVideoCorners(ctx, dp(16), 0x33FFFFFF), 0,
+					new FrameLayout.LayoutParams(-1, -1)); // oval köşe (video yüzeyi kırpılamıyor)
 			art.post(() -> placeInlineVideo(art));
 			art.addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, orr, ob) -> {
 				if (((r - l) != (orr - ol)) || ((b - t2) != (ob - ot)) || (l != ol) || (t2 != ot)) v.post(() -> placeInlineVideo(art));

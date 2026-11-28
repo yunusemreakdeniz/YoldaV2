@@ -262,7 +262,8 @@ public class MainActivityDelegate extends ActivityDelegate
 						". Result: " + Arrays.toString(result));
 			}
 
-			if (fragmentId != ID_NULL) {
+			// araç her bağlanışta ana ekranla açılır: son sayfa (YouTube / tarayıcı) araçta boş görünüyordu
+			if ((fragmentId != ID_NULL) && !isCarActivity()) {
 				setActiveNavItemId(navId);
 				showFragment(fragmentId);
 				return;
@@ -368,7 +369,10 @@ public class MainActivityDelegate extends ActivityDelegate
 			if (act.isFinishing() || act.isDestroyed()) return;
 			var f = getActiveFragment();
 			String fix = null;
-			if (f == null) {
+			if (isCarActivity() && (f != null) && (getActiveFragmentId() != R.id.home_fragment) && when.startsWith("2,5")) {
+				fix = "araç " + f.getClass().getSimpleName() + " ile açılmıştı";
+				showFragment(R.id.home_fragment);
+			} else if (f == null) {
 				fix = "sayfa yoktu";
 				defaultIntent();
 			} else if (f.isHidden() || (f.getView() == null) || !f.isAdded()) {
@@ -572,10 +576,21 @@ public class MainActivityDelegate extends ActivityDelegate
 		else getHandler().post(super::recreate);
 	}
 
+	/** Araç ekranı en son ne zaman arka plana geçti (yeniden bağlanınca ana ekran). */
+	private long carPausedAt;
+
 	@Override
 	public void onActivityResume() {
 		super.onActivityResume();
 		checkMirroringMode(true);
+		if (isCarActivity() && (carPausedAt > 0)
+				&& (android.os.SystemClock.elapsedRealtime() - carPausedAt > 15_000)
+				&& (getActiveFragmentId() != R.id.home_fragment)) {
+			// araçtan inip yeniden bağlanınca son sayfa (YouTube, tarayıcı) değil ana ekran: o sayfa araçta boş kalıyordu
+			me.aap.fermata.ui.fragment.YoldaLog.add("Araç yeniden bağlandı: ana ekran açıldı");
+			showFragment(R.id.home_fragment);
+		}
+		carPausedAt = 0;
 		me.aap.fermata.ui.fragment.YoldaWake.start(this); // "Hey Yolda" dinlemeye başla (açıksa)
 		for (FermataAddon addon : AddonManager.get().getAddons()) {
 			if (addon instanceof FermataActivityAddon)
@@ -586,6 +601,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Override
 	protected void onActivityPause() {
 		super.onActivityPause();
+		if (isCarActivity()) carPausedAt = android.os.SystemClock.elapsedRealtime();
 		me.aap.fermata.ui.fragment.YoldaWake.pause(this); // yalnız bu ekran dinliyorsa durur
 		for (FermataAddon addon : AddonManager.get().getAddons()) {
 			if (addon instanceof FermataActivityAddon)
