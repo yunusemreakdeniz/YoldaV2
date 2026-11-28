@@ -1527,7 +1527,7 @@ public class YoldaAtoZTest {
 					if (sig == null) return "imza yok";
 					if (!sig.isShown()) return "imza görünmüyor";
 					android.view.ViewGroup p = (android.view.ViewGroup) sig.getParent();
-					if (p.indexOfChild(sig) == 0) return null; // boş yer yok: kartların arkasında (düzen bozulmaz)
+					if (p.indexOfChild(sig) == 0) return "imza kartların arkasında kaldı (kayboluyor)";
 					int[] so = new int[2];
 					sig.getLocationOnScreen(so);
 					android.graphics.Rect sr = new android.graphics.Rect(so[0], so[1], so[0] + sig.getWidth(), so[1] + sig.getHeight());
@@ -1536,7 +1536,9 @@ public class YoldaAtoZTest {
 					while (!q.isEmpty()) {
 						View v = q.poll();
 						if ((v == sig) || !v.isShown()) continue;
-						if (v.isClickable() && (v.getWidth() > 0)) {
+						boolean content = (v instanceof android.widget.TextView) || (v instanceof android.widget.ImageView)
+								|| (v.isClickable() && !(v instanceof android.view.ViewGroup));
+						if (content && (v.getWidth() > 0)) { // kartın boş köşesine oturabilir; yazı / simge / düğmeye değmez
 							int[] o = new int[2];
 							v.getLocationOnScreen(o);
 							android.graphics.Rect r = new android.graphics.Rect(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());

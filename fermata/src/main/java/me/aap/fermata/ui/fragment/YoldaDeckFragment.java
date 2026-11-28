@@ -344,11 +344,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int pad = dp(8);
 		int[] ro = new int[2];
 		r.getLocationInWindow(ro);
-		java.util.List<android.graphics.Rect> obs = new java.util.ArrayList<>();
-		collectObstacles(r, sig, ro, rw, rh, obs);
 		int m = dp(12), step = dp(8);
 		int bx = -1, by = -1;
 		outer:
+		for (int pass = 0; pass < 2; pass++) { // 1) hiçbir öğeye değmeyen yer 2) bir kartın yazısız / simgesiz boş köşesi
+		java.util.List<android.graphics.Rect> obs = new java.util.ArrayList<>();
+		collectObstacles(r, sig, ro, rw, rh, obs, pass == 1);
 		for (int y = rh - sh - m; y >= m; y -= step) { // alttan yukarı, sağdan sola
 			for (int x = rw - sw - m; x >= m; x -= step) {
 				android.graphics.Rect c = new android.graphics.Rect(x - pad, y - pad, x + sw + pad, y + sh + pad);
@@ -366,6 +367,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				}
 			}
 		}
+		}
 		FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) sig.getLayoutParams();
 		boolean found = bx >= 0;
 		FrameLayout.LayoutParams nl = found ? new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START) : signatureLp();
@@ -381,19 +383,30 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		r.addView(sig, want, nl); // boş yer bulunduysa önde (görünür), yoksa kartların arkasında
 	}
 
-	private void collectObstacles(View v, View skip, int[] ro, int rw, int rh, java.util.List<android.graphics.Rect> out) {
+	private void collectObstacles(View v, View skip, int[] ro, int rw, int rh, java.util.List<android.graphics.Rect> out,
+			boolean contentOnly) {
 		if ((v == skip) || (v.getVisibility() != View.VISIBLE) || (v.getAlpha() < 0.05f)) return;
 		boolean leaf = !(v instanceof ViewGroup) || (((ViewGroup) v).getChildCount() == 0);
-		boolean solid = v.isClickable() || (v instanceof TextView) || (v instanceof ImageView) || leaf;
+		boolean solid = contentOnly ? ((v instanceof TextView) || (v instanceof ImageView) || (leaf && v.isClickable()))
+				: (v.isClickable() || (v instanceof TextView) || (v instanceof ImageView) || leaf);
 		if (solid && (v != root) && (v.getWidth() > 0) && (v.getHeight() > 0)) {
 			int[] lo = new int[2];
 			v.getLocationInWindow(lo);
 			int x = lo[0] - ro[0], y = lo[1] - ro[1];
 			android.graphics.Rect rc = new android.graphics.Rect(x, y, x + v.getWidth(), y + v.getHeight());
 			if (rc.intersect(0, 0, rw, rh) && ((rc.width() < rw) || (rc.height() < rh))) out.add(rc); // tam ekran kaplama sayılmaz
-			if (v.isClickable() && !(v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 0 && rc.width() >= rw)) return;
+			if (!contentOnly && v.isClickable() && !(v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 0 && rc.width() >= rw)) return;
 		}
-		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collectObstacles(g.getChildAt(i), skip, ro, rw, rh, out);
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collectObstacles(g.getChildAt(i), skip, ro, rw, rh, out, contentOnly);
+	}
+
+	/** Tek satırlık yazı sığmayıp kısaltılıyorsa yarım görünmez, gizlenir (yer kaplamaya devam eder). */
+	private static void hideIfCut(TextView tv) {
+		tv.addOnLayoutChangeListener((v, l, t0, r, b, ol, ot, or, ob) -> {
+			android.text.Layout ly = tv.getLayout();
+			int vis = ((ly != null) && (ly.getLineCount() > 0) && (ly.getEllipsisCount(0) > 0)) ? View.INVISIBLE : View.VISIBLE;
+			if (tv.getVisibility() != vis) tv.post(() -> tv.setVisibility(vis));
+		});
 	}
 
 	private FrameLayout.LayoutParams signatureLp() {
@@ -1820,8 +1833,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			tag.setEllipsize(TextUtils.TruncateAt.END);
 			tag.setGravity(Gravity.END);
 			FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.END);
-			tl.leftMargin = dp(44); // dar kutuda simgenin üstüne binmesin, sığmazsa kısalsın
+			tl.leftMargin = dp(44); // dar kutuda simgenin üstüne binmesin
 			f.addView(tag, tl);
+			hideIfCut(tag); // "DEVAM…" diye kesik kalmasın: sığmazsa gizli
 		}
 		LinearLayout tx = new LinearLayout(ctx);
 		tx.setOrientation(LinearLayout.VERTICAL);
@@ -1864,11 +1878,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		iy.setSingleLine(true);
 		iy.setEllipsize(TextUtils.TruncateAt.END); // dar ekranda alt satıra kaymasın
 		dl.addView(iy, new LinearLayout.LayoutParams(0, -2, 1f));
-		iy.addOnLayoutChangeListener((v, l, t0, r, b, ol, ot, or, ob) -> { // "· İ…" diye kesik kalmasın: sığmazsa hiç yok
-			android.text.Layout ly = iy.getLayout();
-			int vis = ((ly != null) && (ly.getLineCount() > 0) && (ly.getEllipsisCount(0) > 0)) ? View.INVISIBLE : View.VISIBLE;
-			if (iy.getVisibility() != vis) iy.post(() -> iy.setVisibility(vis));
-		});
+		hideIfCut(iy); // "· İ…" diye kesik kalmasın: sığmazsa hiç yok
 		hello.addView(dl);
 		head.addView(hello, new LinearLayout.LayoutParams(0, -2, 1f));
 		// başlık artık tam genişlikte (video + kartların üstünde tek şerit): selam her zaman sığar
@@ -2046,16 +2056,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (lk.tint()) ic.setImageTintList(ColorStateList.valueOf(tone)); // marka simgesi (YouTube) kendi renginde
 		box.addView(ic, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
 		head.addView(box, new LinearLayout.LayoutParams(dp(44), dp(44)));
-		head.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
 		String tg = tagText(lk.tag, c.title());
 		if (!tg.isEmpty()) {
 			TextView tag = text(ctx, tg, 10, true, YoldaStyle.alpha(K_SUB, 0.85f)); // renk yalnız simge kutusunda: etiketler tek tonda
 			tag.setLetterSpacing(0.1f);
 			tag.setSingleLine(true);
 			tag.setEllipsize(TextUtils.TruncateAt.END);
-			tag.setMaxWidth(dp(120));
 			tag.setPadding(dp(6), dp(2), 0, 0);
-			head.addView(tag);
+			head.addView(tag, new LinearLayout.LayoutParams(0, -2, 1f));
+			tag.setGravity(Gravity.END);
+			hideIfCut(tag); // "CANLI YA…" diye kesik kalmasın
 		}
 		f.addView(head, new LinearLayout.LayoutParams(-1, -2));
 		f.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
