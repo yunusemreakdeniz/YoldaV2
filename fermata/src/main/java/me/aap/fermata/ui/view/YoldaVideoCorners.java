@@ -20,7 +20,7 @@ public final class YoldaVideoCorners extends View {
 	private final Paint stroke;
 	private final Path path = new Path();
 	private final RectF rect = new RectF();
-	private final int[] me = new int[2], host = new int[2];
+	private final int[] self = new int[2], host = new int[2];
 
 	public YoldaVideoCorners(Context ctx, float radiusPx, int strokeColor) {
 		super(ctx);
@@ -51,11 +51,11 @@ public final class YoldaVideoCorners extends View {
 			path.setFillType(Path.FillType.EVEN_ODD);
 			path.addRect(rect, Path.Direction.CW);
 			path.addRoundRect(rect, radius, radius, Path.Direction.CCW);
-			getLocationInWindow(me);
+			getLocationInWindow(self);
 			main.getLocationInWindow(host);
 			int save = c.save();
 			c.clipPath(path);
-			c.translate(host[0] - me[0], host[1] - me[1]);
+			c.translate(host[0] - self[0], host[1] - self[1]);
 			bg.draw(c); // köşelerde tam arkadaki zemin (hava / mevsim sahnesi dahil)
 			c.restoreToCount(save);
 		}
