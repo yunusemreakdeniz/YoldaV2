@@ -1577,6 +1577,17 @@ public class YoldaAtoZTest {
 			onMain(a -> a.showFragment(R.id.home_fragment));
 			assertTrue("Pano'ya dönünce video küçük pencerede (BOTH) sürmeli",
 					waitFor(6000, () -> onMain(a -> a.getBody().isBothMode())));
+			// küçük pencerenin köşeleri oval: video yüzeyinin üstünde köşe katmanı
+			assertTrue("Küçük video penceresinde oval köşe katmanı olmalı", waitFor(4000, () -> onMain(a -> {
+				java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+				q.add(((android.app.Activity) a.getContext()).getWindow().getDecorView());
+				while (!q.isEmpty()) {
+					View v = q.poll();
+					if ((v instanceof me.aap.fermata.ui.view.YoldaVideoCorners) && v.isShown() && (v.getWidth() > 0)) return true;
+					if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+				}
+				return false;
+			})));
 			waitIdle(2500);
 			assertNotNull("Pano kartları görünmeli", onMain(a -> byDescExact(
 					((android.app.Activity) a.getContext()).getWindow().getDecorView(), "Benzinlik")));
