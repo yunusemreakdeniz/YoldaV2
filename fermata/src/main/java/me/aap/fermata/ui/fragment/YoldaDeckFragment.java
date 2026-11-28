@@ -1449,9 +1449,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		now.setOnClickListener(v -> YoldaNowPlaying.open(a));
 		// önizleme: yatayda 16:9 alan (TV / video canlı oynar, YouTube görüntüsü taşınır), dikeyde kare simge
 		FrameLayout art = new FrameLayout(ctx);
-		GradientDrawable ag = new GradientDrawable();
+		GradientDrawable ag = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+				new int[]{YoldaKokpitPalette.blend(kp().deep(), accent, 0.16f), kp().deep()}); // boşken de bilinçli bir çerçeve
 		ag.setCornerRadius(dp(16));
-		ag.setColor(kp().deep());
+		ag.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(accent, 0.22f));
 		art.setBackground(ag);
 		art.setClipToOutline(true);
 		art.setOutlineProvider(new android.view.ViewOutlineProvider() {
@@ -1479,7 +1480,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phNowPlate = new FrameLayout(ctx);
 		phNowIcon = new ImageView(ctx);
 		phNowIcon.setImageResource(R.drawable.yi_music);
-		phNowPlate.addView(phNowIcon, new FrameLayout.LayoutParams(dp(wide ? 40 : 34), dp(wide ? 40 : 34), Gravity.CENTER));
+		phNowPlate.addView(phNowIcon, new FrameLayout.LayoutParams(dp(wide ? 48 : 30), dp(wide ? 48 : 30), Gravity.CENTER));
 		art.addView(phNowPlate, new FrameLayout.LayoutParams(-1, -1));
 		// dikeyde küçük kare: yanında üç düğme (48 + 56 + 48) kesilmeden sığsın
 		int artW = wide ? dp(Math.min(300, Math.round(wdp * 0.30f))) : dp(56);
@@ -1720,8 +1721,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			tag.setLetterSpacing(0.08f);
 			tag.setSingleLine(true);
 			tag.setEllipsize(TextUtils.TruncateAt.END);
-			tag.setMaxWidth(dp(140));
-			f.addView(tag, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+			tag.setGravity(Gravity.END);
+			FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.END);
+			tl.leftMargin = dp(44); // dar kutuda simgenin üstüne binmesin, sığmazsa kısalsın
+			f.addView(tag, tl);
 		}
 		LinearLayout tx = new LinearLayout(ctx);
 		tx.setOrientation(LinearLayout.VERTICAL);
@@ -1764,6 +1767,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		iy.setSingleLine(true);
 		iy.setEllipsize(TextUtils.TruncateAt.END); // dar ekranda alt satıra kaymasın
 		dl.addView(iy, new LinearLayout.LayoutParams(0, -2, 1f));
+		iy.addOnLayoutChangeListener((v, l, t0, r, b, ol, ot, or, ob) -> { // "· İ…" diye kesik kalmasın: sığmazsa hiç yok
+			android.text.Layout ly = iy.getLayout();
+			int vis = ((ly != null) && (ly.getLineCount() > 0) && (ly.getEllipsisCount(0) > 0)) ? View.INVISIBLE : View.VISIBLE;
+			if (iy.getVisibility() != vis) iy.post(() -> iy.setVisibility(vis));
+		});
 		hello.addView(dl);
 		head.addView(hello, new LinearLayout.LayoutParams(0, -2, 1f));
 		// başlık artık tam genişlikte (video + kartların üstünde tek şerit): selam her zaman sığar
@@ -1944,7 +1952,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		head.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
 		String tg = tagText(lk.tag, c.title());
 		if (!tg.isEmpty()) {
-			TextView tag = text(ctx, tg, 10, true, YoldaStyle.alpha(tone, 0.9f));
+			TextView tag = text(ctx, tg, 10, true, YoldaStyle.alpha(K_SUB, 0.85f)); // renk yalnız simge kutusunda: etiketler tek tonda
 			tag.setLetterSpacing(0.1f);
 			tag.setSingleLine(true);
 			tag.setEllipsize(TextUtils.TruncateAt.END);
@@ -2248,7 +2256,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		root.removeAllViews();
 		YoldaStyle.applyScreenBackground(root, t);
 		root.addView(phoneHome(ctx), new FrameLayout.LayoutParams(-1, -1));
-		if (!panoWideBuilt) root.addView(signature(ctx), signatureLp()); // ızgarada da (alt şeridin üstünde) // yatay Pano'da imza Otopark'ın üstüne biniyordu
+		if (!panoWideBuilt) root.addView(signature(ctx), 0, signatureLp()); // kartların altında: üstlerinden geçmez // ızgarada da (alt şeridin üstünde) // yatay Pano'da imza Otopark'ın üstüne biniyordu
 	}
 
 	private void updatePhoneLive() {
@@ -2597,7 +2605,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			root = new FrameLayout(ctx);
 			YoldaStyle.applyScreenBackground(root, t);
 			root.addView(phoneHome(ctx), new FrameLayout.LayoutParams(-1, -1));
-			if (!panoWideBuilt) root.addView(signature(ctx), signatureLp()); // ızgarada da (alt şeridin üstünde)
+			if (!panoWideBuilt) root.addView(signature(ctx), 0, signatureLp()); // kartların altında: üstlerinden geçmez // ızgarada da (alt şeridin üstünde)
 			root.postDelayed(phTick, 1500);
 			root.post(this::fixBodyMode);
 			root.postDelayed(this::fixBodyMode, 1500); // geri yükleme biraz sonra da gelebiliyor
@@ -2895,7 +2903,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		dots.setOnTouchListener((v, e) -> onJumpTouch(e));
 		col.addView(dots, new LinearLayout.LayoutParams(-1, -2));
 
-		root.addView(signature(ctx), signatureLp());
+		root.addView(signature(ctx), 0, signatureLp()); // kartların altında
 		list.removeCallbacks(slackTick);
 		list.postDelayed(slackTick, 2000);
 
