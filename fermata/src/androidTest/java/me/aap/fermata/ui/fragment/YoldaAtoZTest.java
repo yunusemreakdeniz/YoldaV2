@@ -1510,6 +1510,50 @@ public class YoldaAtoZTest {
 		}
 	}
 
+	/** "Akdeniz" imzası her görünümde kaybolmaz ve düzeni bozmaz: önde ise hiçbir dokunulabilir öğeye değmez. */
+	@Test
+	public void imzaBosYereYerlesir() {
+		try {
+			for (String view : new String[]{"deck", "grid", "dash"}) {
+				onMain(a -> {
+					call(deck(a), "setHomeView", view);
+					a.showFragment(R.id.home_fragment);
+					return null;
+				});
+				waitIdle(2500);
+				String err = onMain(a -> {
+					View root = deck(a).getView();
+					View sig = (root == null) ? null : root.findViewWithTag("yolda_signature");
+					if (sig == null) return "imza yok";
+					if (!sig.isShown()) return "imza görünmüyor";
+					android.view.ViewGroup p = (android.view.ViewGroup) sig.getParent();
+					if (p.indexOfChild(sig) == 0) return null; // boş yer yok: kartların arkasında (düzen bozulmaz)
+					int[] so = new int[2];
+					sig.getLocationOnScreen(so);
+					android.graphics.Rect sr = new android.graphics.Rect(so[0], so[1], so[0] + sig.getWidth(), so[1] + sig.getHeight());
+					java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+					q.add(root);
+					while (!q.isEmpty()) {
+						View v = q.poll();
+						if ((v == sig) || !v.isShown()) continue;
+						if (v.isClickable() && (v.getWidth() > 0)) {
+							int[] o = new int[2];
+							v.getLocationOnScreen(o);
+							android.graphics.Rect r = new android.graphics.Rect(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());
+							if (android.graphics.Rect.intersects(r, sr)) return "imza öğeye biniyor: " + v.getContentDescription();
+						}
+						if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+					}
+					return null;
+				});
+				shot("imza_" + view);
+				assertNull(view + ": " + err, err);
+			}
+		} finally {
+			stopAll("deck");
+		}
+	}
+
 	/** Araç klavyesi: YouTube aramasında harf yazar, siler, 48dp tuşlar, ✕ kapatır. */
 	@Test
 	public void aracKlavyesi() {

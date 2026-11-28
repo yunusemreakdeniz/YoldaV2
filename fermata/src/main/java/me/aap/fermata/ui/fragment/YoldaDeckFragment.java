@@ -299,6 +299,103 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return s;
 	}
 
+	@Nullable
+	private TextView sigView;
+	private final Runnable sigPlace = this::placeSignature;
+	private final View.OnLayoutChangeListener sigLayout = (v, l, t0, r, b, ol, ot, or, ob) -> {
+		if ((r - l != or - ol) || (b - t0 != ob - ot)) {
+			v.removeCallbacks(sigPlace);
+			v.postDelayed(sigPlace, 120);
+		}
+	};
+	private final android.view.ViewTreeObserver.OnScrollChangedListener sigScroll = () -> {
+		if (root != null) {
+			root.removeCallbacks(sigPlace);
+			root.postDelayed(sigPlace, 180);
+		}
+	};
+
+	/** İmzayı ekler; yerleşim bitince ve her kaydırma / açılışta kartlara değmeyen boş bir yere taşınır. */
+	private void addSignature(Context ctx) {
+		if (root == null) return;
+		TextView sig = signature(ctx);
+		sigView = sig;
+		sig.setTag("yolda_signature");
+		root.addView(sig, 0, signatureLp()); // yeri bulunana dek kartların altında
+		root.getViewTreeObserver().removeOnScrollChangedListener(sigScroll);
+		root.getViewTreeObserver().addOnScrollChangedListener(sigScroll);
+		root.removeOnLayoutChangeListener(sigLayout); // yeniden kurulumda birikmesin
+		root.addOnLayoutChangeListener(sigLayout);
+		root.postDelayed(sigPlace, 250);
+		root.postDelayed(sigPlace, 1500); // geç gelen kartlar / video penceresi
+	}
+
+	/**
+	 * İmza için boş yer: sağ alttan başlayıp ekranı tarar; hiçbir dokunulabilir öğeye (kart, düğme, çip) ya da
+	 * yazıya değmeyen ilk yere önde yerleşir. Boş yer yoksa kartların arkasında sağ altta kalır (düzen bozulmaz).
+	 */
+	void placeSignature() {
+		FrameLayout r = root;
+		TextView sig = sigView;
+		if ((r == null) || (sig == null) || (sig.getParent() != r) || !r.isShown()) return;
+		int rw = r.getWidth(), rh = r.getHeight();
+		int sw = sig.getWidth(), sh = sig.getHeight();
+		if ((rw == 0) || (rh == 0) || (sw == 0) || (sh == 0)) return;
+		int pad = dp(8);
+		int[] ro = new int[2];
+		r.getLocationInWindow(ro);
+		java.util.List<android.graphics.Rect> obs = new java.util.ArrayList<>();
+		collectObstacles(r, sig, ro, rw, rh, obs);
+		int m = dp(12), step = dp(8);
+		int bx = -1, by = -1;
+		outer:
+		for (int y = rh - sh - m; y >= m; y -= step) { // alttan yukarı, sağdan sola
+			for (int x = rw - sw - m; x >= m; x -= step) {
+				android.graphics.Rect c = new android.graphics.Rect(x - pad, y - pad, x + sw + pad, y + sh + pad);
+				boolean free = true;
+				for (android.graphics.Rect o : obs) {
+					if (android.graphics.Rect.intersects(o, c)) {
+						free = false;
+						break;
+					}
+				}
+				if (free) {
+					bx = x;
+					by = y;
+					break outer;
+				}
+			}
+		}
+		FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) sig.getLayoutParams();
+		boolean found = bx >= 0;
+		FrameLayout.LayoutParams nl = found ? new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START) : signatureLp();
+		if (found) {
+			nl.leftMargin = bx;
+			nl.topMargin = by;
+		}
+		boolean same = (lp.gravity == nl.gravity) && (lp.leftMargin == nl.leftMargin) && (lp.topMargin == nl.topMargin)
+				&& (lp.rightMargin == nl.rightMargin) && (lp.bottomMargin == nl.bottomMargin);
+		int want = found ? r.getChildCount() - 1 : 0;
+		if (same && (r.indexOfChild(sig) == want)) return;
+		r.removeView(sig);
+		r.addView(sig, want, nl); // boş yer bulunduysa önde (görünür), yoksa kartların arkasında
+	}
+
+	private void collectObstacles(View v, View skip, int[] ro, int rw, int rh, java.util.List<android.graphics.Rect> out) {
+		if ((v == skip) || (v.getVisibility() != View.VISIBLE) || (v.getAlpha() < 0.05f)) return;
+		boolean leaf = !(v instanceof ViewGroup) || (((ViewGroup) v).getChildCount() == 0);
+		boolean solid = v.isClickable() || (v instanceof TextView) || (v instanceof ImageView) || leaf;
+		if (solid && (v != root) && (v.getWidth() > 0) && (v.getHeight() > 0)) {
+			int[] lo = new int[2];
+			v.getLocationInWindow(lo);
+			int x = lo[0] - ro[0], y = lo[1] - ro[1];
+			android.graphics.Rect rc = new android.graphics.Rect(x, y, x + v.getWidth(), y + v.getHeight());
+			if (rc.intersect(0, 0, rw, rh) && ((rc.width() < rw) || (rc.height() < rh))) out.add(rc); // tam ekran kaplama sayılmaz
+			if (v.isClickable() && !(v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 0 && rc.width() >= rw)) return;
+		}
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collectObstacles(g.getChildAt(i), skip, ro, rw, rh, out);
+	}
+
 	private FrameLayout.LayoutParams signatureLp() {
 		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
 		lp.rightMargin = dp(22);
@@ -2256,7 +2353,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		root.removeAllViews();
 		YoldaStyle.applyScreenBackground(root, t);
 		root.addView(phoneHome(ctx), new FrameLayout.LayoutParams(-1, -1));
-		if (!panoWideBuilt) root.addView(signature(ctx), 0, signatureLp()); // kartların altında: üstlerinden geçmez // ızgarada da (alt şeridin üstünde) // yatay Pano'da imza Otopark'ın üstüne biniyordu
+		if (!panoWideBuilt) addSignature(ctx); // boş bir yere yerleşir (yatay Pano'da Şimdi çalıyor alanında)
 	}
 
 	private void updatePhoneLive() {
@@ -2605,7 +2702,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			root = new FrameLayout(ctx);
 			YoldaStyle.applyScreenBackground(root, t);
 			root.addView(phoneHome(ctx), new FrameLayout.LayoutParams(-1, -1));
-			if (!panoWideBuilt) root.addView(signature(ctx), 0, signatureLp()); // kartların altında: üstlerinden geçmez // ızgarada da (alt şeridin üstünde)
+			if (!panoWideBuilt) addSignature(ctx); // boş bir yere yerleşir
 			root.postDelayed(phTick, 1500);
 			root.post(this::fixBodyMode);
 			root.postDelayed(this::fixBodyMode, 1500); // geri yükleme biraz sonra da gelebiliyor
@@ -2903,7 +3000,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		dots.setOnTouchListener((v, e) -> onJumpTouch(e));
 		col.addView(dots, new LinearLayout.LayoutParams(-1, -2));
 
-		root.addView(signature(ctx), 0, signatureLp()); // kartların altında
+		addSignature(ctx); // boş bir yere yerleşir
 		list.removeCallbacks(slackTick);
 		list.postDelayed(slackTick, 2000);
 
@@ -4013,6 +4110,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	public void onResume() {
 		super.onResume();
 		if (root != null) root.post(() -> checkStale("açılış"));
+		if (root != null) root.postDelayed(this::placeSignature, 400); // her açılışta imza yeniden boş yere
 		if (list != null) list.post(this::resize);
 		me.aap.utils.app.App.get().getHandler().postDelayed(quakeTick, 4000);
 	}
