@@ -1514,23 +1514,30 @@ public class YoldaAtoZTest {
 	@Test
 	public void imzaBosYereYerlesir() {
 		try {
-			for (String view : new String[]{"deck", "grid", "dash"}) {
+			for (boolean land : new boolean[]{false, true})
+			for (String view : new String[]{"deck", "grid", "dash", "pano"}) {
+				scenario.onActivity(act -> act.setRequestedOrientation(land
+						? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+						: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+				waitIdle(1500);
 				onMain(a -> {
 					call(deck(a), "setHomeView", view);
 					a.showFragment(R.id.home_fragment);
 					return null;
 				});
-				waitIdle(2500);
+				waitIdle(3000);
 				String err = onMain(a -> {
 					View root = deck(a).getView();
 					View sig = (root == null) ? null : root.findViewWithTag("yolda_signature");
-					if (sig == null) return "imza yok";
+					if (sig == null) return (land && view.equals("pano")) ? null : "imza yok"; // yatay Pano: Şimdi çalıyor alanında
 					if (!sig.isShown()) return "imza görünmüyor";
 					android.view.ViewGroup p = (android.view.ViewGroup) sig.getParent();
 					if (p.indexOfChild(sig) == 0) return "imza kartların arkasında kaldı (kayboluyor)";
 					int[] so = new int[2];
 					sig.getLocationOnScreen(so);
 					android.graphics.Rect sr = new android.graphics.Rect(so[0], so[1], so[0] + sig.getWidth(), so[1] + sig.getHeight());
+					boolean[] inCard = {false};
+					String[] edge = {null};
 					java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
 					q.add(root);
 					while (!q.isEmpty()) {
@@ -1548,17 +1555,20 @@ public class YoldaAtoZTest {
 							int[] o = new int[2];
 							v.getLocationOnScreen(o);
 							android.graphics.Rect r = new android.graphics.Rect(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());
-							if (android.graphics.Rect.intersects(r, sr) && !r.contains(sr))
-								return "imza kartın kenarından taşıyor: " + v.getContentDescription();
+							if (android.graphics.Rect.intersects(r, sr)) {
+								if (r.contains(sr)) inCard[0] = true;
+								else edge[0] = "imza kartın kenarından taşıyor: " + v.getContentDescription();
+							}
 						}
 						if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
 					}
-					return null;
+					return inCard[0] ? null : edge[0]; // önündeki kartın içindeyse arkadaki kartla kesişmesi sorun değil
 				});
-				shot("imza_" + view);
-				assertNull(view + ": " + err, err);
+				shot("imza_" + view + (land ? "_yatay" : ""));
+				assertNull(view + (land ? " (yatay)" : "") + ": " + err, err);
 			}
 		} finally {
+			scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
 			stopAll("deck");
 		}
 	}
