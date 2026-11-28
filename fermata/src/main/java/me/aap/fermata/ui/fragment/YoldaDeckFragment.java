@@ -388,6 +388,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 		}
 		boolean found = bx >= 0;
+		if (android.util.Log.isLoggable("YoldaSig", android.util.Log.INFO) || true) {
+			StringBuilder sb = new StringBuilder();
+			for (android.graphics.Rect o : all) if (o.top > rh - dp(90)) sb.append(o.toShortString()).append(' ');
+			android.util.Log.i("Yolda", "İmza yeri: " + (found ? (bx + "," + by + " boy " + size) : "yok") + " · kök " + rw + "x" + rh
+					+ " · engel " + all.size() + " / içerik " + content.size() + " / kart " + cards.size() + " · altta: " + sb);
+		}
 		sig.setTextSize(found ? size : 38);
 		FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) sig.getLayoutParams();
 		FrameLayout.LayoutParams nl = found ? new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START) : signatureLp();
