@@ -1445,7 +1445,6 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		session.setMetadata(metadata);
 	}
 
-	@Override
 	/** Duraklatmayı çağıran ilk iki yer (bu sınıf ve Android çerçevesi dışında), kısa adla. */
 	private static String pauseCaller() {
 		StringBuilder b = new StringBuilder();
@@ -1462,6 +1461,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		return (b.length() == 0) ? "sistem (medya düğmesi / araç)" : b.toString();
 	}
 
+	@Override
 	public void onAudioFocusChange(int focusChange) {
 		Log.i("Audio focus event received: ", focusChange);
 		me.aap.fermata.ui.fragment.YoldaLog.add("Ses odağı: " + switch (focusChange) {
