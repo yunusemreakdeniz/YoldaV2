@@ -340,8 +340,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if ((r == null) || (sig == null) || (sig.getParent() != r) || !r.isShown()) return;
 		int rw = r.getWidth(), rh = r.getHeight();
 		if ((rw == 0) || (rh == 0)) return;
-		int[] ro = new int[2];
-		r.getLocationInWindow(ro);
+		android.graphics.Rect rg = new android.graphics.Rect();
+		if (!r.getGlobalVisibleRect(rg)) return;
+		int[] ro = {rg.left, rg.top}; // görünen alan koordinatları (kaydırma / kırpma dahil)
 		java.util.List<android.graphics.Rect> all = new java.util.ArrayList<>(), content = new java.util.ArrayList<>(),
 				cards = new java.util.ArrayList<>();
 		View win = r.getRootView(); // tüm pencere: alt şerit, yüzen mikrofon gibi ana ekranın dışındaki katmanlar da
@@ -388,12 +389,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 		}
 		boolean found = bx >= 0;
-		if (android.util.Log.isLoggable("YoldaSig", android.util.Log.INFO) || true) {
-			StringBuilder sb = new StringBuilder();
-			for (android.graphics.Rect o : all) if (o.top > rh - dp(90)) sb.append(o.toShortString()).append(' ');
-			android.util.Log.i("Yolda", "İmza yeri: " + (found ? (bx + "," + by + " boy " + size) : "yok") + " · kök " + rw + "x" + rh
-					+ " · engel " + all.size() + " / içerik " + content.size() + " / kart " + cards.size() + " · altta: " + sb);
-		}
 		sig.setTextSize(found ? size : 38);
 		FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) sig.getLayoutParams();
 		FrameLayout.LayoutParams nl = found ? new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START) : signatureLp();
@@ -405,19 +400,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				&& (lp.rightMargin == nl.rightMargin) && (lp.bottomMargin == nl.bottomMargin);
 		int want = found ? r.getChildCount() - 1 : 0;
 		if (same && (r.indexOfChild(sig) == want)) return;
+		android.util.Log.i("Yolda", "İmza yeri: " + (found ? (bx + "," + by + " boy " + size) : "yok (kartların arkasında)") + " · kök " + rw + "x" + rh);
 		r.removeView(sig);
 		r.addView(sig, want, nl); // yer bulunduysa önde (görünür), yoksa (çok nadir) kartların arkasında
 	}
 
-	/** İçinde (herhangi derinlikte) dokunulabilir bir öğe var mı: varsa kart değil, kartları saran kutu. */
-	private static boolean hasClickableChild(ViewGroup g) {
-		for (int i = 0; i < g.getChildCount(); i++) {
-			View c = g.getChildAt(i);
-			if (c.getVisibility() != View.VISIBLE) continue;
-			if (c.isClickable()) return true;
-			if ((c instanceof ViewGroup cg) && hasClickableChild(cg)) return true;
-		}
-		return false;
+	/** Ekranın büyük kısmını kaplayan kutu (kartları saran kapsayıcı): kart da engel de sayılmaz, içine bakılır. */
+	private static boolean huge(View v, int rw, int rh) {
+		return (long) v.getWidth() * v.getHeight() >= 0.6 * rw * rh;
 	}
 
 	private static boolean hits(java.util.List<android.graphics.Rect> obs, android.graphics.Rect c) {
@@ -428,12 +418,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Kartlar: içi dolu, dokunulabilir, ekrandan küçük kutular (imza bunlardan birinin içine oturabilir). */
 	private void collectCards(View v, View skip, int[] ro, int rw, int rh, java.util.List<android.graphics.Rect> out) {
 		if ((v == skip) || (v.getVisibility() != View.VISIBLE)) return;
-		if ((v != root) && v.isClickable() && (v instanceof ViewGroup g0) && (g0.getChildCount() > 0) && !hasClickableChild(g0)) {
-			int[] lo = new int[2];
-			v.getLocationInWindow(lo);
-			int x = lo[0] - ro[0], y = lo[1] - ro[1];
-			android.graphics.Rect rc = new android.graphics.Rect(x, y, x + v.getWidth(), y + v.getHeight());
-			if ((rc.width() < rw) && (v.getHeight() >= dp(64)) && rc.intersect(0, 0, rw, rh)) out.add(rc); // çip / düğme değil, kart
+		if ((v != root) && v.isClickable() && (v instanceof ViewGroup g0) && (g0.getChildCount() > 0) && !huge(v, rw, rh)) {
+			android.graphics.Rect rc = new android.graphics.Rect();
+			if (v.getGlobalVisibleRect(rc)) { // yalnız görünen kısmı (kaydırma alanından taşan kart sayılmaz)
+				rc.offset(-ro[0], -ro[1]);
+				if ((rc.height() >= dp(64)) && rc.intersect(0, 0, rw, rh)) out.add(rc); // çip / düğme değil, kart
+			}
 		}
 		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collectCards(g.getChildAt(i), skip, ro, rw, rh, out);
 	}
@@ -442,14 +432,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			boolean contentOnly) {
 		if ((v == skip) || (v.getVisibility() != View.VISIBLE) || (v.getAlpha() < 0.05f)) return;
 		boolean leaf = !(v instanceof ViewGroup) || (((ViewGroup) v).getChildCount() == 0);
-		boolean wrapper = v.isClickable() && (v instanceof ViewGroup wg) && hasClickableChild(wg); // ekranı saran kutu: içine bak
+		boolean wrapper = v.isClickable() && (v instanceof ViewGroup) && huge(v, rw, rh); // ekranı saran kutu: içine bak
 		boolean solid = contentOnly ? ((v instanceof TextView) || (v instanceof ImageView) || (leaf && v.isClickable()))
 				: (!wrapper && (v.isClickable() || (v instanceof TextView) || (v instanceof ImageView) || leaf));
 		if (solid && (v != root) && (v.getWidth() > 0) && (v.getHeight() > 0)) {
-			int[] lo = new int[2];
-			v.getLocationInWindow(lo);
-			int x = lo[0] - ro[0], y = lo[1] - ro[1];
-			android.graphics.Rect rc = new android.graphics.Rect(x, y, x + v.getWidth(), y + v.getHeight());
+			android.graphics.Rect rc = new android.graphics.Rect();
+			if (!v.getGlobalVisibleRect(rc)) return; // görünmüyor (kaydırma alanının dışında)
+			rc.offset(-ro[0], -ro[1]);
 			if (rc.intersect(0, 0, rw, rh) && ((rc.width() < rw) || (rc.height() < rh))) out.add(rc); // tam ekran kaplama sayılmaz
 			if (!contentOnly && !wrapper && v.isClickable() && !(v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 0 && rc.width() >= rw)) return;
 		}

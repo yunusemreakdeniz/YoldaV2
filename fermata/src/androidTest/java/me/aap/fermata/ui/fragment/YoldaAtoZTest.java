@@ -1533,9 +1533,9 @@ public class YoldaAtoZTest {
 					if (!sig.isShown()) return "imza görünmüyor";
 					android.view.ViewGroup p = (android.view.ViewGroup) sig.getParent();
 					if (p.indexOfChild(sig) == 0) return "imza kartların arkasında kaldı (kayboluyor)";
-					int[] so = new int[2];
-					sig.getLocationOnScreen(so);
-					android.graphics.Rect sr = new android.graphics.Rect(so[0], so[1], so[0] + sig.getWidth(), so[1] + sig.getHeight());
+					android.graphics.Rect sr = new android.graphics.Rect();
+					sig.getGlobalVisibleRect(sr);
+					long rootArea = (long) root.getWidth() * root.getHeight();
 					boolean[] inCard = {false};
 					String[] edge = {null};
 					java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
@@ -1546,16 +1546,14 @@ public class YoldaAtoZTest {
 						boolean content = (v instanceof android.widget.TextView) || (v instanceof android.widget.ImageView)
 								|| (v.isClickable() && !(v instanceof android.view.ViewGroup));
 						if (content && (v.getWidth() > 0)) { // kartın boş köşesine oturabilir; yazı / simge / düğmeye değmez
-							int[] o = new int[2];
-							v.getLocationOnScreen(o);
-							android.graphics.Rect r = new android.graphics.Rect(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());
+							android.graphics.Rect r = new android.graphics.Rect();
+							if (!v.getGlobalVisibleRect(r)) continue; // görünmüyor (kaydırma alanı dışında)
 							if (android.graphics.Rect.intersects(r, sr)) return "imza öğeye biniyor: " + v.getContentDescription();
 						}
 						if (v.isClickable() && (v instanceof android.view.ViewGroup cg) && (cg.getChildCount() > 0) && (v != root)
-								&& (v.getWidth() < root.getWidth()) && (v.getHeight() < root.getHeight()) && !anyClickableIn(cg)) {
-							int[] o = new int[2];
-							v.getLocationOnScreen(o);
-							android.graphics.Rect r = new android.graphics.Rect(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());
+								&& ((long) v.getWidth() * v.getHeight() < 0.6 * rootArea)) { // ekranı saran kutu kart değil
+							android.graphics.Rect r = new android.graphics.Rect();
+							if (!v.getGlobalVisibleRect(r)) continue; // görünmüyor (kaydırma alanı dışında)
 							if (android.graphics.Rect.intersects(r, sr)) {
 								if (r.contains(sr)) inCard[0] = true;
 								else edge[0] = "imza kartın kenarından taşıyor: " + v.getContentDescription();
@@ -2618,16 +2616,6 @@ public class YoldaAtoZTest {
 			call(d, "afterChange", at);
 			return d.getDeck().get(at).key();
 		});
-	}
-
-	private static boolean anyClickableIn(android.view.ViewGroup g) {
-		for (int i = 0; i < g.getChildCount(); i++) {
-			View c = g.getChildAt(i);
-			if (c.getVisibility() != View.VISIBLE) continue;
-			if (c.isClickable()) return true;
-			if ((c instanceof android.view.ViewGroup cg) && anyClickableIn(cg)) return true;
-		}
-		return false;
 	}
 
 	private static YoldaDeckFragment deck(MainActivityDelegate a) {
