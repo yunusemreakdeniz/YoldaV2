@@ -315,11 +315,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			TextView sig = signature(ctx);
 			sig.setTag("yolda_signature");
 			FrameLayout.LayoutParams lp = signatureLp();
-			if (deckSide != null) {
-				sig.setTextSize(30);
+			{ // yatay: sol altta mikrofonun yanında (sağ altta kartın kenarına biniyordu)
+				sig.setTextSize((deckSide != null) ? 30 : 26);
 				lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
 				lp.leftMargin = dp(92);
-				lp.bottomMargin = dp(26);
+				lp.bottomMargin = dp((deckSide != null) ? 26 : 12);
 			}
 			root.addView(sig, lp);
 			return;
@@ -3191,6 +3191,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
 		deckSide = null;
+		wxHidden = false;
 		android.util.Log.i("Yolda", "Deste düzeni: sol sütun " + deckSideWanted(ctx) + " · " + YoldaStyle.widthDp(ctx) + "x"
 				+ YoldaStyle.heightDp(ctx) + " dp · yön " + getResources().getConfiguration().orientation);
 		if (deckSideWanted(ctx)) { // yatay ve yeterince geniş: solda sürüş bilgisi sütunu, sağda kartlar
@@ -3300,6 +3301,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-2, dp(44));
 			wlp.rightMargin = dp(10);
 			top.addView(wxChip, wlp);
+			wxHidden = YoldaStyle.widthDp(ctx) < 480; // çok dar yatay üst satır: hava kapsülüne yer yok
 		}
 		updateWeatherChip();
 		// Hız: üst satırda sabit hap (levha = sınır, yanında anlık hız); kabukta kartın üstüne biniyordu
@@ -5136,10 +5138,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	@androidx.annotation.Nullable
 	private TextView wxChip;
 
+	/** Çok dar yatay Destede (araç) hava kapsülü gösterilmez: üst satır taşmasın. */
+	private boolean wxHidden;
+
 	private void updateWeatherChip() {
 		TextView c = wxChip;
 		if (c == null) return;
-		if (weather == null) {
+		if ((weather == null) || wxHidden) { // çok dar üst satırda yer yok
 			c.setVisibility(View.GONE);
 			return;
 		}
