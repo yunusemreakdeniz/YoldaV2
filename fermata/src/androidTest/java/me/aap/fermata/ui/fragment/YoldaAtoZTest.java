@@ -1510,9 +1510,9 @@ public class YoldaAtoZTest {
 		}
 	}
 
-	/** "Akdeniz" imzası her görünümde kaybolmaz ve düzeni bozmaz: önde ise hiçbir dokunulabilir öğeye değmez. */
+	/** "Akdeniz" imzası her görünümde sabit yerinde: yeniden kurulunca yer değiştirmez, yazı / simgeye binmez. */
 	@Test
-	public void imzaBosYereYerlesir() {
+	public void imzaSabitYerde() {
 		try {
 			for (boolean land : new boolean[]{false, true})
 			for (String view : new String[]{"deck", "grid", "dash", "pano"}) {
@@ -1525,51 +1525,62 @@ public class YoldaAtoZTest {
 					a.showFragment(R.id.home_fragment);
 					return null;
 				});
-				waitIdle(3000);
-				String err = onMain(a -> {
-					View root = deck(a).getView();
-					View sig = (root == null) ? null : root.findViewWithTag("yolda_signature");
-					if (sig == null) return (land && view.equals("pano")) ? null : "imza yok"; // yatay Pano: Şimdi çalıyor alanında
-					if (!sig.isShown()) return "imza görünmüyor";
-					android.view.ViewGroup p = (android.view.ViewGroup) sig.getParent();
-					if (p.indexOfChild(sig) == 0) return "imza kartların arkasında kaldı (kayboluyor)";
-					android.graphics.Rect sr = new android.graphics.Rect();
-					sig.getGlobalVisibleRect(sr);
-					long rootArea = (long) root.getWidth() * root.getHeight();
-					boolean[] inCard = {false};
-					String[] edge = {null};
-					java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
-					q.add(root.getRootView()); // alt şerit, yüzen mikrofon da
-					while (!q.isEmpty()) {
-						View v = q.poll();
-						if ((v == sig) || !v.isShown()) continue;
-						boolean content = (v instanceof android.widget.TextView) || (v instanceof android.widget.ImageView)
-								|| (v.isClickable() && !(v instanceof android.view.ViewGroup));
-						if (content && (v.getWidth() > 0)) { // kartın boş köşesine oturabilir; yazı / simge / düğmeye değmez
-							android.graphics.Rect r = new android.graphics.Rect();
-							if (!v.getGlobalVisibleRect(r)) continue; // görünmüyor (kaydırma alanı dışında)
-							if (android.graphics.Rect.intersects(r, sr)) return "imza öğeye biniyor: " + v.getContentDescription();
-						}
-						if (v.isClickable() && (v instanceof android.view.ViewGroup cg) && (cg.getChildCount() > 0) && (v != root)
-								&& ((long) v.getWidth() * v.getHeight() < 0.6 * rootArea)) { // ekranı saran kutu kart değil
-							android.graphics.Rect r = new android.graphics.Rect();
-							if (!v.getGlobalVisibleRect(r)) continue; // görünmüyor (kaydırma alanı dışında)
-							if (android.graphics.Rect.intersects(r, sr)) {
-								if (r.contains(sr)) inCard[0] = true;
-								else edge[0] = "imza kartın kenarından taşıyor: " + v.getContentDescription();
-							}
-						}
-						if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
-					}
-					return inCard[0] ? null : edge[0]; // önündeki kartın içindeyse arkadaki kartla kesişmesi sorun değil
-				});
+				waitIdle(2500);
+				String name = view + (land ? " (yatay)" : "");
+				android.graphics.Rect first = onMain(a -> sigRect(deck(a).getView()));
 				shot("imza_" + view + (land ? "_yatay" : ""));
-				assertNull(view + (land ? " (yatay)" : "") + ": " + err, err);
+				assertNotNull(name + ": imza görünmeli", first);
+				String over = onMain(a -> sigOverlap(deck(a).getView()));
+				assertNull(name + ": " + over, over);
+				onMain(a -> call(deck(a), "rebuildPhone"));
+				waitIdle(2500);
+				android.graphics.Rect again = onMain(a -> sigRect(deck(a).getView()));
+				assertEquals(name + ": imza yeniden kurulunca aynı yerde kalmalı", first, again);
 			}
 		} finally {
 			scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
 			stopAll("deck");
 		}
+	}
+
+	/** İmzanın ekrandaki yeri: imza yazısı ya da imzayı taşıyan kart (ızgara). */
+	private static android.graphics.Rect sigRect(View root) {
+		if (root == null) return null;
+		java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+		q.add(root);
+		while (!q.isEmpty()) {
+			View v = q.poll();
+			if (!v.isShown()) continue;
+			if ("yolda_signature".equals(v.getTag()) || Boolean.TRUE.equals(v.getTag(R.id.yolda_signature_card))) {
+				android.graphics.Rect r = new android.graphics.Rect();
+				return v.getGlobalVisibleRect(r) ? r : null;
+			}
+			if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+		}
+		return null;
+	}
+
+	/** İmza yazısı başka bir yazı / simge / düğmeyle çakışıyor mu (kartın önündeki imza çizimi hariç). */
+	private static String sigOverlap(View root) {
+		View sig = root.findViewWithTag("yolda_signature");
+		if ((sig == null) || !sig.isShown()) return null;
+		android.graphics.Rect sr = new android.graphics.Rect();
+		sig.getGlobalVisibleRect(sr);
+		sr.inset(Math.round(sr.width() * 0.08f), Math.round(sr.height() * 0.2f)); // eğik yazının boş kenarları
+		java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+		q.add(root.getRootView());
+		while (!q.isEmpty()) {
+			View v = q.poll();
+			if ((v == sig) || !v.isShown()) continue;
+			boolean content = (v instanceof android.widget.TextView) || (v instanceof android.widget.ImageView)
+					|| (v.isClickable() && !(v instanceof android.view.ViewGroup));
+			android.graphics.Rect r = new android.graphics.Rect();
+			if (content && v.getGlobalVisibleRect(r) && android.graphics.Rect.intersects(r, sr)
+					&& (((v instanceof android.widget.TextView t) && (t.getText().length() > 0)) || !(v instanceof android.widget.TextView)))
+				return "imza öğeye biniyor: " + v.getClass().getSimpleName() + " " + v.getContentDescription();
+			if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+		}
+		return null;
 	}
 
 	/** Araç klavyesi: YouTube aramasında harf yazar, siler, 48dp tuşlar, ✕ kapatır. */

@@ -299,150 +299,81 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return s;
 	}
 
+	/** Izgarada imzanın oturduğu kart (son kart, sağ alt köşe); panoCard her ızgara kartında günceller. */
 	@Nullable
-	private TextView sigView;
-	private final Runnable sigPlace = this::placeSignature;
-	private final View.OnLayoutChangeListener sigLayout = (v, l, t0, r, b, ol, ot, or, ob) -> {
-		if ((r - l != or - ol) || (b - t0 != ob - ot)) {
-			v.removeCallbacks(sigPlace);
-			v.postDelayed(sigPlace, 120);
-		}
-	};
-	private final android.view.ViewTreeObserver.OnScrollChangedListener sigScroll = () -> {
-		if (root != null) {
-			root.removeCallbacks(sigPlace);
-			root.postDelayed(sigPlace, 180);
-		}
-	};
-
-	/** İmzayı ekler; yerleşim bitince ve her kaydırma / açılışta kartlara değmeyen boş bir yere taşınır. */
-	private void addSignature(Context ctx) {
-		if (root == null) return;
-		TextView sig = signature(ctx);
-		sigView = sig;
-		sig.setTag("yolda_signature");
-		root.addView(sig, 0, signatureLp()); // yeri bulunana dek kartların altında
-		root.getViewTreeObserver().removeOnScrollChangedListener(sigScroll);
-		root.getViewTreeObserver().addOnScrollChangedListener(sigScroll);
-		root.removeOnLayoutChangeListener(sigLayout); // yeniden kurulumda birikmesin
-		root.addOnLayoutChangeListener(sigLayout);
-		root.postDelayed(sigPlace, 250);
-		root.postDelayed(sigPlace, 1500); // geç gelen kartlar / video penceresi
-	}
+	private View sigCard;
 
 	/**
-	 * İmza için boş yer: sağ alttan başlayıp ekranı tarar; hiçbir dokunulabilir öğeye (kart, düğme, çip) ya da
-	 * yazıya değmeyen ilk yere önde yerleşir. Boş yer yoksa kartların arkasında sağ altta kalır (düzen bozulmaz).
+	 * İmza her görünümde sabit bir yerde (içeriğe göre yer değiştirmez):
+	 * Deste: sağ alt · Izgara: son kartın sağ alt köşesi · dikey Pano / Panel: başlıkta (kendi yapılırken eklenir) ·
+	 * yatay Pano / Panel: oynatıcı alanının sağ alt köşesi (kendi yapılırken eklenir).
 	 */
-	void placeSignature() {
-		FrameLayout r = root;
-		TextView sig = sigView;
-		if ((r == null) || (sig == null) || (sig.getParent() != r) || !r.isShown()) return;
-		int rw = r.getWidth(), rh = r.getHeight();
-		if ((rw == 0) || (rh == 0)) return;
-		android.graphics.Rect rg = new android.graphics.Rect();
-		if (!r.getGlobalVisibleRect(rg)) return;
-		int[] ro = {rg.left, rg.top}; // görünen alan koordinatları (kaydırma / kırpma dahil)
-		java.util.List<android.graphics.Rect> all = new java.util.ArrayList<>(), content = new java.util.ArrayList<>(),
-				cards = new java.util.ArrayList<>();
-		View win = r.getRootView(); // tüm pencere: alt şerit, yüzen mikrofon gibi ana ekranın dışındaki katmanlar da
-		collectObstacles(win, sig, ro, rw, rh, all, false);
-		collectObstacles(win, sig, ro, rw, rh, content, true);
-		collectCards(win, sig, ro, rw, rh, cards);
-		int m = dp(12), step = dp(6), in = dp(8);
-		int bx = -1, by = -1;
-		float size = 38;
-		search:
-		for (float sz : new float[]{38, 32, 26, 22, 20}) { // sığmazsa biraz küçülür
-			sig.setTextSize(sz);
-			sig.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-			int sw = sig.getMeasuredWidth(), sh = sig.getMeasuredHeight();
-			for (int pass = 0; pass < 2; pass++) { // 1) tamamen boş alan 2) tek bir kartın içinde, yazı / simgeye değmeden
-				for (int y = rh - sh - m; y >= m; y -= step) { // alttan yukarı, sağdan sola
-					for (int x = rw - sw - m; x >= m; x -= step) {
-						android.graphics.Rect c = new android.graphics.Rect(x, y, x + sw, y + sh);
-						if (pass == 0) {
-							android.graphics.Rect cp = new android.graphics.Rect(c);
-							cp.inset(-dp(8), -dp(8));
-							if (hits(all, cp)) continue;
-						} else {
-							android.graphics.Rect cp = new android.graphics.Rect(c);
-							cp.inset(-dp(4), -dp(4));
-							if (hits(content, cp)) continue;
-							boolean inside = false;
-							for (android.graphics.Rect k : cards) {
-								android.graphics.Rect ki = new android.graphics.Rect(k);
-								ki.inset(in, in);
-								if (ki.contains(c)) {
-									inside = true;
-									break;
-								}
-							}
-							if (!inside) continue;
-						}
-						bx = x;
-						by = y;
-						size = sz;
-						break search;
-					}
-				}
+	private void addSignature(Context ctx) {
+		if (root == null) return;
+		if (!phoneBuilt) { // Deste
+			TextView sig = signature(ctx);
+			sig.setTag("yolda_signature");
+			root.addView(sig, signatureLp());
+			return;
+		}
+		if (gridBuilt && (sigCard != null)) {
+			sigCard.setForeground(new SignatureDrawable(ctx, dp(10)));
+			sigCard.setTag(R.id.yolda_signature_card, Boolean.TRUE);
+		}
+	}
+
+	/** Kartın sağ alt köşesine çizilen imza (kartın önünde; yerleşimi ve dokunuşu etkilemez). */
+	private static final class SignatureDrawable extends android.graphics.drawable.Drawable {
+		private final android.text.TextPaint p = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		private final int pad;
+
+		SignatureDrawable(Context ctx, int pad) {
+			this.pad = pad;
+			try {
+				p.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.yolda_signature));
+			} catch (Throwable ignore) {
 			}
+			p.setColor(me.aap.fermata.ui.view.YoldaStyle.TEXT_2);
+			float d = ctx.getResources().getDisplayMetrics().density;
+			p.setShadowLayer(3 * d, 0, d, 0x40000000);
+			p.setTextAlign(android.graphics.Paint.Align.RIGHT);
 		}
-		boolean found = bx >= 0;
-		sig.setTextSize(found ? size : 38);
-		FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) sig.getLayoutParams();
-		FrameLayout.LayoutParams nl = found ? new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START) : signatureLp();
-		if (found) {
-			nl.leftMargin = bx;
-			nl.topMargin = by;
+
+		@Override
+		public void draw(@NonNull android.graphics.Canvas c) {
+			android.graphics.Rect b = getBounds();
+			if (b.isEmpty()) return;
+			p.setTextSize(Math.max(b.height() * 0.24f, 14f * 2)); // kart boyuna göre, okunur
+			float w = p.measureText("Akdeniz");
+			float x = b.right - pad, y = b.bottom - pad - p.descent();
+			int save = c.save();
+			c.rotate(-6f, x - w / 2f, y);
+			c.drawText("Akdeniz", x, y, p);
+			c.restoreToCount(save);
 		}
-		boolean same = (lp.gravity == nl.gravity) && (lp.leftMargin == nl.leftMargin) && (lp.topMargin == nl.topMargin)
-				&& (lp.rightMargin == nl.rightMargin) && (lp.bottomMargin == nl.bottomMargin);
-		int want = found ? r.getChildCount() - 1 : 0;
-		if (same && (r.indexOfChild(sig) == want)) return;
-		android.util.Log.i("Yolda", "İmza yeri: " + (found ? (bx + "," + by + " boy " + size) : "yok (kartların arkasında)") + " · kök " + rw + "x" + rh);
-		r.removeView(sig);
-		r.addView(sig, want, nl); // yer bulunduysa önde (görünür), yoksa (çok nadir) kartların arkasında
+
+		@Override
+		public void setAlpha(int a) {
+			p.setAlpha(a);
+		}
+
+		@Override
+		public void setColorFilter(@Nullable android.graphics.ColorFilter cf) {
+			p.setColorFilter(cf);
+		}
+
+		@Override
+		public int getOpacity() {
+			return android.graphics.PixelFormat.TRANSLUCENT;
+		}
 	}
 
-	/** Ekranın büyük kısmını kaplayan kutu (kartları saran kapsayıcı): kart da engel de sayılmaz, içine bakılır. */
-	private static boolean huge(View v, int rw, int rh) {
-		return (long) v.getWidth() * v.getHeight() >= 0.6 * rw * rh;
-	}
-
-	private static boolean hits(java.util.List<android.graphics.Rect> obs, android.graphics.Rect c) {
-		for (android.graphics.Rect o : obs) if (android.graphics.Rect.intersects(o, c)) return true;
-		return false;
-	}
-
-	/** Kartlar: içi dolu, dokunulabilir, ekrandan küçük kutular (imza bunlardan birinin içine oturabilir). */
-	private void collectCards(View v, View skip, int[] ro, int rw, int rh, java.util.List<android.graphics.Rect> out) {
-		if ((v == skip) || (v.getVisibility() != View.VISIBLE)) return;
-		if ((v != root) && v.isClickable() && (v instanceof ViewGroup g0) && (g0.getChildCount() > 0) && !huge(v, rw, rh)) {
-			android.graphics.Rect rc = new android.graphics.Rect();
-			if (v.getGlobalVisibleRect(rc)) { // yalnız görünen kısmı (kaydırma alanından taşan kart sayılmaz)
-				rc.offset(-ro[0], -ro[1]);
-				if ((rc.height() >= dp(64)) && rc.intersect(0, 0, rw, rh)) out.add(rc); // çip / düğme değil, kart
-			}
-		}
-		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collectCards(g.getChildAt(i), skip, ro, rw, rh, out);
-	}
-
-	private void collectObstacles(View v, View skip, int[] ro, int rw, int rh, java.util.List<android.graphics.Rect> out,
-			boolean contentOnly) {
-		if ((v == skip) || (v.getVisibility() != View.VISIBLE) || (v.getAlpha() < 0.05f)) return;
-		boolean leaf = !(v instanceof ViewGroup) || (((ViewGroup) v).getChildCount() == 0);
-		boolean wrapper = v.isClickable() && (v instanceof ViewGroup) && huge(v, rw, rh); // ekranı saran kutu: içine bak
-		boolean solid = contentOnly ? ((v instanceof TextView) || (v instanceof ImageView) || (leaf && v.isClickable()))
-				: (!wrapper && (v.isClickable() || (v instanceof TextView) || (v instanceof ImageView) || leaf));
-		if (solid && (v != root) && (v.getWidth() > 0) && (v.getHeight() > 0)) {
-			android.graphics.Rect rc = new android.graphics.Rect();
-			if (!v.getGlobalVisibleRect(rc)) return; // görünmüyor (kaydırma alanının dışında)
-			rc.offset(-ro[0], -ro[1]);
-			if (rc.intersect(0, 0, rw, rh) && ((rc.width() < rw) || (rc.height() < rh))) out.add(rc); // tam ekran kaplama sayılmaz
-			if (!contentOnly && !wrapper && v.isClickable() && !(v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 0 && rc.width() >= rw)) return;
-		}
-		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collectObstacles(g.getChildAt(i), skip, ro, rw, rh, out, contentOnly);
+	/** Başlık / oynatıcı içine konan küçük imza. */
+	private TextView inlineSignature(Context ctx, float size) {
+		TextView sig = signature(ctx);
+		sig.setTextSize(size);
+		sig.setTag("yolda_signature");
+		return sig;
 	}
 
 	/** Tek satırlık yazı sığmayıp kısaltılıyorsa yarım görünmez, gizlenir (yer kaplamaya devam eder). */
@@ -856,7 +787,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phWeatherPlace.setMaxWidth(dp(120));
 		wt.addView(phWeatherPlace);
 		wpill.addView(wt);
-		hero.addView(wpill, new LinearLayout.LayoutParams(-2, dp(64)));
+		LinearLayout wcol = new LinearLayout(ctx); // imza: hava kutusunun üstünde, sabit
+		wcol.setOrientation(LinearLayout.VERTICAL);
+		wcol.setGravity(Gravity.END);
+		LinearLayout.LayoutParams sgl = new LinearLayout.LayoutParams(-2, -2);
+		sgl.bottomMargin = dp(4);
+		sgl.rightMargin = dp(6);
+		wcol.addView(inlineSignature(ctx, 26), sgl);
+		wcol.addView(wpill, new LinearLayout.LayoutParams(-2, dp(64)));
+		hero.addView(wcol, new LinearLayout.LayoutParams(-2, -2));
 		col.addView(hero);
 
 		boolean pano = panoMode(); // Pano: geniş Şimdi çalıyor kartı + son açılanlar; sürüş satırı yok
@@ -1328,6 +1267,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// "Akdeniz" imzası her görünümde: yatay Pano'da Şimdi çalıyor alanının sağ alt köşesinde (düğmelere binmez)
 		TextView sig = signature(ctx);
 		sig.setTextSize(30);
+		sig.setTag("yolda_signature");
 		FrameLayout.LayoutParams sgl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
 		sgl.rightMargin = dp(14);
 		sgl.bottomMargin = dp(6);
@@ -1580,6 +1520,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phDate.setEllipsize(TextUtils.TruncateAt.END);
 			hc.addView(phDate);
 			hr.addView(hc, new LinearLayout.LayoutParams(0, -2, 1f));
+			hr.addView(inlineSignature(ctx, 24)); // imza: başlık satırının sağında, sabit
 			for (TextView tv : new TextView[]{phClock, hi, phDate}) legible(tv);
 			LinearLayout.LayoutParams hrl = new LinearLayout.LayoutParams(-1, -2);
 			hrl.bottomMargin = dp(6);
@@ -1637,6 +1578,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phNowIcon.setImageResource(R.drawable.yi_music);
 		phNowPlate.addView(phNowIcon, new FrameLayout.LayoutParams(dp(wide ? 48 : 30), dp(wide ? 48 : 30), Gravity.CENTER));
 		art.addView(phNowPlate, new FrameLayout.LayoutParams(-1, -1));
+		if (wide) { // imza: oynatıcı alanının sağ alt köşesinde, sabit
+			FrameLayout.LayoutParams sgl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+			sgl.rightMargin = dp(10);
+			sgl.bottomMargin = dp(2);
+			art.addView(inlineSignature(ctx, 24), sgl);
+		}
 		// dikeyde küçük kare: yanında üç düğme (48 + 56 + 48) kesilmeden sığsın
 		int artW = wide ? dp(Math.min(300, Math.round(wdp * 0.30f))) : dp(56);
 		int artH = wide ? Math.round(artW * 9f / 16f) : dp(56);
@@ -2128,6 +2075,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		sub.setEllipsize(TextUtils.TruncateAt.END);
 		sub.setPadding(0, dp(3), 0, 0);
 		f.addView(sub);
+		if (gridBuilt) sigCard = f; // son ızgara kartı imzayı taşır
 		return f;
 	}
 
@@ -2408,7 +2356,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		root.removeAllViews();
 		YoldaStyle.applyScreenBackground(root, t);
 		root.addView(phoneHome(ctx), new FrameLayout.LayoutParams(-1, -1));
-		if (!panoWideBuilt) addSignature(ctx); // boş bir yere yerleşir (yatay Pano'da Şimdi çalıyor alanında)
+		addSignature(ctx); // her görünümde sabit yerinde
 	}
 
 	private void updatePhoneLive() {
@@ -2757,7 +2705,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			root = new FrameLayout(ctx);
 			YoldaStyle.applyScreenBackground(root, t);
 			root.addView(phoneHome(ctx), new FrameLayout.LayoutParams(-1, -1));
-			if (!panoWideBuilt) addSignature(ctx); // boş bir yere yerleşir
+			addSignature(ctx); // her görünümde sabit yerinde
 			root.postDelayed(phTick, 1500);
 			root.post(this::fixBodyMode);
 			root.postDelayed(this::fixBodyMode, 1500); // geri yükleme biraz sonra da gelebiliyor
@@ -3055,7 +3003,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		dots.setOnTouchListener((v, e) -> onJumpTouch(e));
 		col.addView(dots, new LinearLayout.LayoutParams(-1, -2));
 
-		addSignature(ctx); // boş bir yere yerleşir
+		addSignature(ctx); // sağ alt, sabit
 		list.removeCallbacks(slackTick);
 		list.postDelayed(slackTick, 2000);
 
@@ -4165,7 +4113,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	public void onResume() {
 		super.onResume();
 		if (root != null) root.post(() -> checkStale("açılış"));
-		if (root != null) root.postDelayed(this::placeSignature, 400); // her açılışta imza yeniden boş yere
 		if (list != null) list.post(this::resize);
 		me.aap.utils.app.App.get().getHandler().postDelayed(quakeTick, 4000);
 	}
