@@ -2298,6 +2298,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		n.setEllipsize(TextUtils.TruncateAt.END);
 		tx.addView(n);
 		int pc = e.percent();
+		if (pc < 1) pc = -1; // "%0" yazma, boş çubuk gösterme
 		TextView m = text(ctx, e.kind() + " · " + YoldaPlayHistory.ago(e.at(), System.currentTimeMillis()) + ((pc >= 0) ? (" · %" + pc) : ""),
 				lowFx ? 14 : 12, false, 0xCCFFFFFF);
 		m.setSingleLine(true);
@@ -5728,6 +5729,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			View rbox = resumeBox(ctx);
 			mid.addView(rbox, bl);
 			mid.addOnLayoutChangeListener((mv, l2, t2, r2, b2, ol2, ot2, or2, ob2) -> { // alçak kartta kesik görünmesin
+				rbox.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, r2 - l2), View.MeasureSpec.EXACTLY),
+						View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); // kırpılmamış gerçek boy
 				int vis = ((b2 - t2) >= rbox.getMeasuredHeight() + dp(12)) ? View.VISIBLE : View.INVISIBLE;
 				if (rbox.getVisibility() != vis) mv.post(() -> {
 					rbox.setVisibility(vis);
