@@ -40,6 +40,9 @@ public class YoldaPlayHistoryTest {
 		List<YoldaPlayHistory.Entry> l = List.of(new YoldaPlayHistory.Entry("t", "TRT 1", "TV", null, 0, 0, now - 5 * 60_000),
 				e("s", 42_000, 100_000, 0));
 		assertEquals("TRT 1 · 5 dk önce · Ad s %42", YoldaPlayHistory.line(l, now));
+		// yeni başlamış (%0): yüzde yazılmaz
+		List<YoldaPlayHistory.Entry> z = List.of(new YoldaPlayHistory.Entry("x", "x36xhzz", "Video", null, 200, 600_000, now));
+		assertEquals("x36xhzz · az önce", YoldaPlayHistory.line(z, now));
 	}
 
 	/** Çıplak adres yerine okunur ad (Panel'de "https://test-streams.mux…" yazıyordu). */

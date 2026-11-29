@@ -197,7 +197,7 @@ public final class YoldaPlayHistory {
 			if (b.length() > 0) b.append(" · ");
 			b.append(e.name());
 			int p = e.percent();
-			if (p >= 0) b.append(" %").append(p);
+			if (p >= 1) b.append(" %").append(p); // "%0" anlamsız: yeni başlamışsa yazma
 			if (i == 0) b.append(" · ").append(ago(e.at(), now));
 		}
 		return b.toString();
