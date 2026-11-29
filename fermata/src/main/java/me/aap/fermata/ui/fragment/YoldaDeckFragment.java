@@ -3178,7 +3178,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		col.setOrientation(LinearLayout.VERTICAL);
 		deckSide = null;
 		android.util.DisplayMetrics ddm = getResources().getDisplayMetrics();
-		if ((ddm.widthPixels > ddm.heightPixels) && (YoldaStyle.widthDp(ctx) >= 560)) { // yatay ve yeterince geniş: solda sürüş bilgisi sütunu, sağda kartlar
+		boolean land = (getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+				|| (ddm.widthPixels > ddm.heightPixels);
+		if (land && (YoldaStyle.widthDp(ctx) >= 560)) { // yatay ve yeterince geniş: solda sürüş bilgisi sütunu, sağda kartlar
 			LinearLayout wrap = hrow(ctx);
 			LinearLayout side = new LinearLayout(ctx);
 			side.setOrientation(LinearLayout.VERTICAL);
@@ -4746,13 +4748,30 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			c.setCameraDistance(cardW * 12f);
 			if (!lowFx) c.setTranslationZ(dp(12) * (1f - Math.min(ad, 1f)));
 			// yan kart: yazılar solar (yalnız kartın rengi ve simgesi görünür; kesik yazı yok)
-			if (c.getTag(R.id.yolda_peek_fade) instanceof List<?> fl) {
+			if (peekFade(c) instanceof List<?> fl) {
 				float fa = Math.max(0f, 1f - Math.min(ad, 1f) * 1.6f);
 				for (Object o : fl) if (o instanceof View fv) fv.setAlpha(fa);
 			}
 		}
 		list.invalidate();
 		updateGlow();
+	}
+
+	/** Kartın solan yazı listesi: kartın kendisinde ya da onu saran kabın içinde (iki kat derine kadar). */
+	@Nullable
+	private static Object peekFade(View c) {
+		Object o = c.getTag(R.id.yolda_peek_fade);
+		if (o != null) return o;
+		if (c instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			View ch = g.getChildAt(i);
+			o = ch.getTag(R.id.yolda_peek_fade);
+			if (o != null) return o;
+			if (ch instanceof ViewGroup g2) for (int j = 0; j < g2.getChildCount(); j++) {
+				o = g2.getChildAt(j).getTag(R.id.yolda_peek_fade);
+				if (o != null) return o;
+			}
+		}
+		return null;
 	}
 
 	/** Görünen kartların renklerini ortaya yakınlıklarına göre karıştırıp arka plan ışıklarına verir. */
