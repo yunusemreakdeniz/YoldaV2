@@ -3202,6 +3202,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			side.setPadding(dp(22), YoldaStyle.cutoutTop(ctx) + dp(car ? 10 : 16), dp(6), 0);
 			wrap.addView(side, new LinearLayout.LayoutParams(dp((YoldaStyle.widthDp(ctx) >= 720) ? 248 : (car ? 196 : 216)), -1));
 			wrap.addView(col, new LinearLayout.LayoutParams(0, -1, 1f));
+			col.setClipChildren(true); // kartlar sol sütunun altına taşmasın (solda mavi şerit görünüyordu)
+			col.setClipToPadding(true);
 			root.addView(wrap, new FrameLayout.LayoutParams(-1, -1));
 			deckSide = side;
 		} else {
@@ -4761,7 +4763,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			c.setScaleX(s);
 			c.setScaleY(s);
 			c.setTranslationX(-d * cardW * 0.30f); // komşular merkeze çekilip ortadakinin arkasında kalır
-			c.setAlpha(1f - 0.45f * Math.min(ad, 1f));
+			// yatay / araç: yan kartlar tamamen söner (koyu temada içi boş levha ve kenar çizgisi gibi duruyordu);
+			// kaydırırken yumuşakça belirir, yerlerini sayfa noktaları gösterir
+			boolean solo = (deckSide != null) || lowFx || (getResources().getConfiguration().orientation
+					== android.content.res.Configuration.ORIENTATION_LANDSCAPE);
+			c.setAlpha(solo ? Math.max(0f, 1f - ad * 1.8f) : (1f - 0.45f * Math.min(ad, 1f)));
 			c.setRotationY(-Math.max(-1f, Math.min(1f, d)) * 6f);
 			c.setCameraDistance(cardW * 12f);
 			if (!lowFx) c.setTranslationZ(dp(12) * (1f - Math.min(ad, 1f)));
