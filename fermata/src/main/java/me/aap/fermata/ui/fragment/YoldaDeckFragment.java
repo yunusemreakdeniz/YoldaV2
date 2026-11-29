@@ -332,7 +332,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Izgara: imza, ekranda tamamen görünen kartların en altta / en sağdakinde (kaydırılmadan görünen son kart). */
 	private void placeGridSignature(Context ctx) {
-		if (!gridBuilt || (root == null)) return;
+		if (!isAdded() || !gridBuilt || (root == null)) return; // ekran kapandıysa (gecikmeli çağrı)
 		View best = null;
 		int bb = -1, br = -1;
 		android.graphics.Rect r = new android.graphics.Rect();
@@ -1473,6 +1473,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		right.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 		Runnable fitRows = () -> { // satır boyu gerçek alana göre: iki satır tam sığsın (tahminle hesaplanınca ikinci satır kesiliyordu)
+			if (!isAdded()) return; // ekran kapandıktan sonra gelen gecikmeli çağrı
 			int h = sv.getHeight();
 			if (h <= 0) return;
 			// ızgarada alan yetiyorsa 3 satır görünür (kart en az 112 dp)
@@ -2209,7 +2210,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Çalan yokken hızlı başlat: alan yüksekliğine göre dikey ya da yatay biçim; çalan varsa gizli. */
 	private void updateQuickStart() {
-		if ((phQuickTall == null) || (phQuickWide == null)) return;
+		if (!isAdded() || (phQuickTall == null) || (phQuickWide == null)) return;
 		boolean empty = (phNowTitle != null) && "Şu an çalan yok".contentEquals(phNowTitle.getText());
 		View art = (View) phQuickTall.getParent();
 		boolean tall = (art != null) && (art.getHeight() >= dp(196));
