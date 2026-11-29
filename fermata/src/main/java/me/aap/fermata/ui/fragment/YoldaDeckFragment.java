@@ -3185,6 +3185,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
 		deckSide = null;
+		android.util.Log.i("Yolda", "Deste düzeni: sol sütun " + deckSideWanted(ctx) + " · " + YoldaStyle.widthDp(ctx) + "x"
+				+ YoldaStyle.heightDp(ctx) + " dp · yön " + getResources().getConfiguration().orientation);
 		if (deckSideWanted(ctx)) { // yatay ve yeterince geniş: solda sürüş bilgisi sütunu, sağda kartlar
 			LinearLayout wrap = hrow(ctx);
 			LinearLayout side = new LinearLayout(ctx);
