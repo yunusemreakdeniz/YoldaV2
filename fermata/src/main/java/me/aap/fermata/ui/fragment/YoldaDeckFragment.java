@@ -2749,10 +2749,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Kurulu görünüm seçilenle / ekran yönüyle uyuşmuyor mu (Deste ↔ Pano / Izgara / Panel, dikey ↔ yatay). */
+	/** Deste sol sütunlu yatay düzende mi kurulmalı: yatay ekran ve yeterince geniş. */
+	private boolean deckSideWanted(Context ctx) {
+		android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+		boolean land = (getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+				|| (m.widthPixels > m.heightPixels);
+		return land && (YoldaStyle.widthDp(ctx) >= 560);
+	}
+
 	boolean viewStale() {
 		if ((getContext() == null) || (root == null)) return false;
 		if (phoneMode() != phoneBuilt) return true;
-		if (!phoneBuilt) return false;
+		if (!phoneBuilt) return deckSideWanted(getContext()) != (deckSide != null); // Deste: yön değişince sol sütun
 		boolean dash = dashMode(), grid = !dash && gridMode();
 		boolean wide = wideScreen();
 		boolean pw = !grid && !dash && panoMode() && wide;
@@ -2762,8 +2770,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void checkStale(String why) {
 		if (!isAdded() || isHidden() || !viewStale()) return;
 		YoldaLog.add("Görünüm yeniden kuruldu (" + why + ")");
-		if (phoneMode() != phoneBuilt) {
-			try { // görünüm türü (Deste ↔ diğerleri) değişti: sayfa yeniden kurulur
+		if ((phoneMode() != phoneBuilt) || !phoneBuilt) {
+			try { // görünüm türü (Deste ↔ diğerleri) ya da Destenin yönü değişti: sayfa yeniden kurulur
 				getParentFragmentManager().beginTransaction().detach(this).commitNow();
 				getParentFragmentManager().beginTransaction().attach(this).commitNow();
 			} catch (Throwable ex) {
@@ -3177,10 +3185,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
 		deckSide = null;
-		android.util.DisplayMetrics ddm = getResources().getDisplayMetrics();
-		boolean land = (getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
-				|| (ddm.widthPixels > ddm.heightPixels);
-		if (land && (YoldaStyle.widthDp(ctx) >= 560)) { // yatay ve yeterince geniş: solda sürüş bilgisi sütunu, sağda kartlar
+		if (deckSideWanted(ctx)) { // yatay ve yeterince geniş: solda sürüş bilgisi sütunu, sağda kartlar
 			LinearLayout wrap = hrow(ctx);
 			LinearLayout side = new LinearLayout(ctx);
 			side.setOrientation(LinearLayout.VERTICAL);
