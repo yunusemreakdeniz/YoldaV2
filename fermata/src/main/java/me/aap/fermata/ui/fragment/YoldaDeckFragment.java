@@ -3183,7 +3183,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			LinearLayout side = new LinearLayout(ctx);
 			side.setOrientation(LinearLayout.VERTICAL);
 			side.setPadding(dp(22), YoldaStyle.cutoutTop(ctx) + dp(car ? 10 : 16), dp(6), 0);
-			wrap.addView(side, new LinearLayout.LayoutParams(dp(car ? 196 : 216), -1));
+			wrap.addView(side, new LinearLayout.LayoutParams(dp((YoldaStyle.widthDp(ctx) >= 720) ? 248 : (car ? 196 : 216)), -1));
 			wrap.addView(col, new LinearLayout.LayoutParams(0, -1, 1f));
 			root.addView(wrap, new FrameLayout.LayoutParams(-1, -1));
 			deckSide = side;
@@ -3230,7 +3230,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			});
 		} else if (deckSide != null) { // yatay: saat büyük, altında tarih (sol sütun); üst satırda yalnız düğmeler
 			clock.setTextSize(car ? 36 : 40);
-			deckSide.addView(clock);
+			deckClockRow = null;
+			if (YoldaStyle.widthDp(ctx) >= 720) { // yer varsa hız sınırı saatin hemen yanında
+				clock.setTextSize(34);
+				LinearLayout cr = hrow(ctx);
+				cr.setGravity(Gravity.CENTER_VERTICAL);
+				cr.addView(clock);
+				deckSide.addView(cr);
+				deckClockRow = cr;
+			} else deckSide.addView(clock);
 			date.setTextSize(13);
 			date.setPadding(dp(2), dp(4), 0, 0);
 			deckSide.addView(date, new LinearLayout.LayoutParams(-1, -2));
@@ -3280,8 +3288,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// Hız: üst satırda sabit hap (levha = sınır, yanında anlık hız); kabukta kartın üstüne biniyordu
 		LinearLayout sp = hrow(ctx);
 		sp.setGravity(Gravity.CENTER_VERTICAL);
-		sp.setPadding(dp(3), 0, dp(12), 0);
-		sp.setBackground(YoldaStyle.glass(ctx, t, 999));
+		sp.setPadding(0, 0, dp(6), 0);
+		sp.setBackground(null); // kapsül yok: levha ve hız doğrudan zeminde (saatin yanında / altında)
+		sp.setMinimumHeight(dp(48));
 		sp.setClickable(true);
 		sp.setContentDescription("Hız sınırı göstergesi"); // kabuktaki "Hız ve radar" ile karışmasın
 		sp.setOnClickListener(v -> {
@@ -3295,15 +3304,24 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		dsg.setColor(0xFFFFFFFF);
 		dsg.setStroke(dp(4), 0xFFE53935);
 		deckSign.setBackground(dsg);
-		boolean inDate = false; // hız sınırı küçük kalmasın: tarih satırında değil, kendi kapsülünde
+		boolean inDate = false; // hız sınırı küçük kalmasın
 		dsg.setStroke(dp(5), 0xFFE53935);
-		int ss = 44;
-		sp.setPadding(dp(4), 0, dp(16), 0);
+		int ss = 42;
 		sp.addView(deckSign, new LinearLayout.LayoutParams(dp(ss), dp(ss)));
-		deckSpeed = text(ctx, "", 20, true, t.ink);
+		LinearLayout sc = new LinearLayout(ctx); // anlık hız büyük, altında radar / sınır
+		sc.setOrientation(LinearLayout.VERTICAL);
+		sc.setPadding(dp(10), 0, 0, 0);
+		deckSpeed = text(ctx, "", 21, true, t.ink);
 		deckSpeed.setSingleLine(true);
-		deckSpeed.setPadding(dp(inDate ? 5 : 8), 0, 0, 0);
-		sp.addView(deckSpeed);
+		deckSpeed.setIncludeFontPadding(false);
+		sc.addView(deckSpeed);
+		deckRadar = text(ctx, "", 11, false, t.muted);
+		deckRadar.setSingleLine(true);
+		deckRadar.setPadding(0, dp(2), 0, 0);
+		sc.addView(deckRadar);
+		sp.addView(sc);
+		legible(deckSpeed);
+		legible(deckRadar);
 		if (inDate) {
 			sp.setOnClickListener(null); // küçük: dokunma alanı 48dp altı olmasın, tüm saat bloğu dokunulur
 			sp.setClickable(false);
@@ -3316,15 +3334,19 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			small.setStroke(dp(3), 0xFFE53935);
 			deckSign.setBackground(small);
 			dateLine.addView(sp, 0, new LinearLayout.LayoutParams(-2, dp(28)));
-		} else if (deckSide != null) {
-			LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(-2, dp(52));
-			spl.topMargin = dp(10);
+		} else if ((deckSide != null) && (deckClockRow != null)) { // geniş yatay: saatin yanında
+			LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(-2, -2);
+			spl.leftMargin = dp(12);
+			deckClockRow.addView(sp, spl);
+		} else if (deckSide != null) { // dar sol sütun: saatin ve tarihin altında
+			LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(-2, -2);
+			spl.topMargin = dp(12);
 			deckSide.addView(sp, spl);
 		} else if (!narrowHeader) {
-			LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(-2, dp(52));
-			spl.rightMargin = dp(10);
+			LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(-2, -2);
+			spl.rightMargin = dp(12);
 			top.addView(sp, spl);
-		} // dikey: üst satırın altına kendi satırı (aşağıda, üst satır eklenince)
+		} // dikey: saatin altında kendi satırı (aşağıda, üst satır eklenince)
 		deckSpeedBox = sp;
 		deckSpeedSmall = inDate;
 		deckSpeedWide = true; // her yerde görünür (yığın görünümünde hız sınırı sabit)
@@ -3409,7 +3431,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (narrowHeader && (sp.getParent() == null)) { // dikey: hız kapsülü saatin altında, büyük; sağında imza
 			LinearLayout sr = hrow(ctx);
 			sr.setGravity(Gravity.CENTER_VERTICAL);
-			sr.addView(sp, new LinearLayout.LayoutParams(-2, dp(52)));
+			sr.addView(sp, new LinearLayout.LayoutParams(-2, -2));
 			sr.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
 			TextView sig = signature(ctx);
 			sig.setTextSize(28);
@@ -4723,6 +4745,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			c.setRotationY(-Math.max(-1f, Math.min(1f, d)) * 6f);
 			c.setCameraDistance(cardW * 12f);
 			if (!lowFx) c.setTranslationZ(dp(12) * (1f - Math.min(ad, 1f)));
+			// yan kart: yazılar solar (yalnız kartın rengi ve simgesi görünür; kesik yazı yok)
+			if (c.getTag(R.id.yolda_peek_fade) instanceof List<?> fl) {
+				float fa = Math.max(0f, 1f - Math.min(ad, 1f) * 1.6f);
+				for (Object o : fl) if (o instanceof View fv) fv.setAlpha(fa);
+			}
 		}
 		list.invalidate();
 		updateGlow();
@@ -5113,6 +5140,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		CharSequence ss = deckSpeedSmall ? num : speedText(num); // dar satırda yalnız sayı; kapsülde "48 km/s"
 		if (!ss.toString().contentEquals(deckSpeed.getText())) deckSpeed.setText(ss);
 		deckSpeed.setTextColor(fix && (lim > 0) && (spd > lim) ? 0xFFFF6B6B : t.ink);
+		if (deckRadar != null) {
+			YoldaRadarCore.Ahead ah = YoldaRadar.ahead;
+			String r = (ah != null) ? ("Radar " + RadarFragment.meters(ah.meters()))
+					: (lim > 0) ? ("Sınır " + lim + (YoldaRadar.limitEstimated ? " ~" : "")) : "Radar yok";
+			if (!r.contentEquals(deckRadar.getText())) deckRadar.setText(r);
+			deckRadar.setTextColor((ah != null) ? 0xFFFDBA74 : t.muted);
+		}
 	}
 
 	/** Testler için: destedeki kartın görünümü (bağlıysa). */
@@ -5153,6 +5187,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	private boolean narrowHeader;
+	/** Geniş yatay Deste: saat ile hız sınırının yan yana durduğu satır. */
+	@Nullable
+	private LinearLayout deckClockRow;
+	@Nullable
+	private TextView deckRadar;
 	/** Yatay Deste: solda saat, tarih, hava ve hız sütunu (yoksa null). */
 	@Nullable
 	private LinearLayout deckSide;
@@ -5504,6 +5543,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// Asil: kart koyu cam, renk yalnız vurguda (simge, ince çizgi, kenar, etiket, Aç düğmesi)
 		int accent = noble ? YoldaStyle.nobleAccent(lk.c1) : 0xFFFFFFFF;
 		FrameLayout f = new FrameLayout(ctx);
+		List<View> fade = new ArrayList<>(); // ortadan uzaklaştıkça solan yazılar (yan kartta kesik yazı görünmesin)
+		f.setTag(R.id.yolda_peek_fade, fade);
 		GradientDrawable bg = noble
 				? new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF1B1E28, 0xFF13151C})
 				: new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{mix(lk.c1, t.base | 0xFF000000, 0.28f),
@@ -5607,7 +5648,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		FrameLayout chip = new FrameLayout(ctx);
 		GradientDrawable cb = new GradientDrawable();
 		cb.setCornerRadius(dp(16));
-		cb.setColor(noble ? YoldaStyle.alpha(accent, 0.16f) : (lk.tint ? 0x33FFFFFF : 0xF2FFFFFF));
+		cb.setColor(noble ? YoldaStyle.alpha(accent, 0.16f) : (lk.tint ? 0x29FFFFFF : 0xF2FFFFFF));
+		if (!noble && lk.tint) cb.setStroke(Math.max(1, dp(1)), 0x2EFFFFFF); // cam kutu: ince açık kenar
 		chip.setBackground(cb);
 		ImageView ic = new ImageView(ctx);
 		ic.setImageResource(lk.icon);
@@ -5635,7 +5677,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			tagRow.addView(dot, dlp);
 		}
 		boolean homeCard = c.key().equals(prefs(ctx).getString("home_card", null));
-		TextView tag = text(ctx, (homeCard ? "⌂ ANA KART · " : "") + tagText(lk.tag, c.title()), lowFx ? 14 : 12, true, noble ? accent : 0xE6FFFFFF);
+		TextView tag = text(ctx, (homeCard ? "⌂ ANA KART · " : "") + tagText(lk.tag, c.title()), lowFx ? 14 : 12, true, noble ? accent : 0xB8FFFFFF);
 		if (tag.getText().length() == 0) tagRow.setVisibility(View.GONE); // etiket adın aynısıysa yalnız ad
 		tag.setLetterSpacing(0.14f);
 		tagRow.addView(tag);
@@ -5647,6 +5689,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		names.addView(title, new LinearLayout.LayoutParams(-1, -2));
 		head.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
+		fade.add(names);
 		v.addView(head);
 		if (noble) { // başlığın altında ince vurgu çizgisi: ad bloğunun dışında (simge başlıkla hizalı kalsın)
 			View line = new View(ctx);
@@ -5666,6 +5709,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		sub.setPadding(0, dp(10), 0, 0);
 		if (fz.subLines() == 0) sub.setVisibility(View.GONE); // çok alçak kartta alt yazı yerine içerik
 		v.addView(sub);
+		fade.add(sub);
 		if (YoldaDeck.RADAR.equals(c.type())) {
 			// Satır sayısı sabit: yazı uzayıp kısalınca kart boyu değişmesin (değişince deste yeniden kurulup titriyordu)
 			if (fz.subLines() > 0) sub.setLines(fz.subLines());
@@ -5721,6 +5765,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			hs.setEllipsize(TextUtils.TruncateAt.END);
 			hv.addView(hs);
 			v.addView(hv, new LinearLayout.LayoutParams(-1, 0, 1f));
+			fade.add(hv);
 		} else if (!editing && YoldaDeck.RESUME.equals(c.type()) && (resumeTarget(ctx) != null)) {
 			// Kaldığın yerden: ortada ne kaldığı (kaynak simgesi, ad, tür · ne zaman, ilerleme)
 			FrameLayout mid = new FrameLayout(ctx);
@@ -5738,6 +5783,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				});
 			});
 			v.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1f));
+			fade.add(mid);
 			sub.setVisibility(View.GONE); // açıklama yerine kutu
 		} else v.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
 
@@ -5770,6 +5816,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		cardEdit = cardAdd = null;
 		bottom.addView(openButton(ctx, c, noble, accent, fz), openLp(fz));
 		v.addView(bottom, new LinearLayout.LayoutParams(-1, -2));
+		fade.add(bottom);
 		return f;
 	}
 
@@ -7755,6 +7802,20 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int muted = 0xDDFFFFFF;
 		try {
 			switch (type) {
+				case YoldaDeck.TV, YoldaDeck.RADIO -> { // son izlenen / dinlenen kanal
+					String kind = YoldaDeck.TV.equals(type) ? "TV" : "Radyo";
+					for (YoldaPlayHistory.Entry e : YoldaPlayHistory.all(ctx)) {
+						if (!kind.equals(e.kind())) continue;
+						return new Glance(e.name(), YoldaDeck.TV.equals(type) ? "Son izlenen" : "Son dinlenen",
+								YoldaPlayHistory.ago(e.at(), now), muted);
+					}
+					return null;
+				}
+				case YoldaDeck.MUSIC -> { // son çalan şarkı
+					List<YtMusic.Track> rec = MusicFragment.recent(ctx);
+					if (rec.isEmpty()) return null;
+					return new Glance(rec.get(0).title(), "Son çalan", "", muted);
+				}
 				case YoldaDeck.WEATHER -> {
 					if (weather == null) return null;
 					String al = YoldaWeather.driveAlert(weather); // sürüş riski varsa önce o (turuncu)
