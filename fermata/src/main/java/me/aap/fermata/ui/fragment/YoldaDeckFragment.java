@@ -316,10 +316,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			sig.setTag("yolda_signature");
 			FrameLayout.LayoutParams lp = signatureLp();
 			{ // yatay: sol altta mikrofonun yanında (sağ altta kartın kenarına biniyordu)
-				sig.setTextSize((deckSide != null) ? 30 : 26);
+				boolean tiny = (deckSide == null) && (YoldaStyle.widthDp(ctx) < 480); // dar araç ekranı: noktalara binmesin
+				sig.setTextSize((deckSide != null) ? 30 : tiny ? 18 : 22);
 				lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-				lp.leftMargin = dp(92);
-				lp.bottomMargin = dp((deckSide != null) ? 26 : 12);
+				lp.leftMargin = dp((deckSide != null) ? 92 : 74); // mikrofonun sağında, sayfa noktalarının solunda
+				lp.bottomMargin = dp((deckSide != null) ? 26 : 4);
 			}
 			root.addView(sig, lp);
 			return;
