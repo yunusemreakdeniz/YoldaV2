@@ -324,9 +324,38 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			root.addView(sig, lp);
 			return;
 		}
-		if (gridBuilt && (sigCard != null)) {
-			sigCard.setForeground(new SignatureDrawable(ctx, dp(10)));
-			sigCard.setTag(R.id.yolda_signature_card, Boolean.TRUE);
+		if (gridBuilt) { // yerleşimden sonra (satırlar sığdırılınca da): ekranda tam görünen son kart
+			root.post(() -> placeGridSignature(ctx));
+			root.postDelayed(() -> placeGridSignature(ctx), 600);
+		}
+	}
+
+	/** Izgara: imza, ekranda tamamen görünen kartların en altta / en sağdakinde (kaydırılmadan görünen son kart). */
+	private void placeGridSignature(Context ctx) {
+		if (!gridBuilt || (root == null)) return;
+		View best = null;
+		int bb = -1, br = -1;
+		android.graphics.Rect r = new android.graphics.Rect();
+		for (View v : phoneTileViews.values()) {
+			if ((v == null) || !v.isShown() || !v.getGlobalVisibleRect(r)) continue;
+			if ((r.height() < v.getHeight() - 1) || (r.width() < v.getWidth() - 1)) continue; // kısmen görünen sayılmaz
+			if ((r.bottom > bb + 4) || ((Math.abs(r.bottom - bb) <= 4) && (r.right > br))) {
+				best = v;
+				bb = r.bottom;
+				br = r.right;
+			}
+		}
+		if (best == null) best = sigCard;
+		if (best == null) return;
+		for (View v : phoneTileViews.values()) {
+			if ((v != null) && (v != best) && Boolean.TRUE.equals(v.getTag(R.id.yolda_signature_card))) {
+				v.setForeground(null);
+				v.setTag(R.id.yolda_signature_card, null);
+			}
+		}
+		if (!Boolean.TRUE.equals(best.getTag(R.id.yolda_signature_card))) {
+			best.setForeground(new SignatureDrawable(ctx, dp(10)));
+			best.setTag(R.id.yolda_signature_card, Boolean.TRUE);
 		}
 	}
 
