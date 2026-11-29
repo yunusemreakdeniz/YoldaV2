@@ -3175,7 +3175,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
 		deckSide = null;
-		if (car || (YoldaStyle.widthDp(ctx) >= 600)) { // yatay: solda sürüş bilgisi sütunu, sağda kartlar
+		android.util.DisplayMetrics ddm = getResources().getDisplayMetrics();
+		if (car || (ddm.widthPixels > ddm.heightPixels)) { // yatay: solda sürüş bilgisi sütunu, sağda kartlar
 			LinearLayout wrap = hrow(ctx);
 			LinearLayout side = new LinearLayout(ctx);
 			side.setOrientation(LinearLayout.VERTICAL);
@@ -3207,7 +3208,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		date.setSingleLine(true);
 		date.setEllipsize(TextUtils.TruncateAt.END);
 		// Dar telefon (dikey): tarih ve hava saatin altında ikinci satırda; üst satırda düğmelere yer kalsın
-		narrowHeader = !car && (YoldaStyle.widthDp(ctx) < 600);
+		narrowHeader = !car && (deckSide == null) && (YoldaStyle.widthDp(ctx) < 600);
 		if (narrowHeader) {
 			LinearLayout clockCol = new LinearLayout(ctx);
 			clockCol.setOrientation(LinearLayout.VERTICAL);
