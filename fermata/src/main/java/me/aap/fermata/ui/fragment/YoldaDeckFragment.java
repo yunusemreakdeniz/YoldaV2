@@ -2760,7 +2760,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	boolean viewStale() {
 		if ((getContext() == null) || (root == null)) return false;
 		if (phoneMode() != phoneBuilt) return true;
-		if (!phoneBuilt) return deckSideWanted(getContext()) != (deckSide != null); // Deste: yön değişince sol sütun
+		if (!phoneBuilt) { // Deste: yön değişince sol sütun / üst satır düzeni
+			Context c = getContext();
+			boolean side = deckSideWanted(c);
+			boolean portrait = getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+			boolean narrow = !getActivityDelegate().isCarActivity() && !side && portrait && (YoldaStyle.widthDp(c) < 600);
+			return (side != (deckSide != null)) || (narrow != narrowHeader);
+		}
 		boolean dash = dashMode(), grid = !dash && gridMode();
 		boolean wide = wideScreen();
 		boolean pw = !grid && !dash && panoMode() && wide;
@@ -3219,7 +3225,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		date.setSingleLine(true);
 		date.setEllipsize(TextUtils.TruncateAt.END);
 		// Dar telefon (dikey): tarih ve hava saatin altında ikinci satırda; üst satırda düğmelere yer kalsın
-		narrowHeader = !car && (deckSide == null) && (YoldaStyle.widthDp(ctx) < 600);
+		boolean portrait = getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+		// dikey telefon düzeni (iki satırlık üst kısım) yalnız dikeyde; alçak yatay ekranda tek satır, kartlar büyük
+		narrowHeader = !car && (deckSide == null) && portrait && (YoldaStyle.widthDp(ctx) < 600);
 		if (narrowHeader) {
 			LinearLayout clockCol = new LinearLayout(ctx);
 			clockCol.setOrientation(LinearLayout.VERTICAL);
