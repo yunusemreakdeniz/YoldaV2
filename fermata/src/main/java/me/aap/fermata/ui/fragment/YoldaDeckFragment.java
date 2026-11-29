@@ -3177,7 +3177,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		col.setOrientation(LinearLayout.VERTICAL);
 		deckSide = null;
 		android.util.DisplayMetrics ddm = getResources().getDisplayMetrics();
-		if (car || (ddm.widthPixels > ddm.heightPixels)) { // yatay: solda sürüş bilgisi sütunu, sağda kartlar
+		if ((ddm.widthPixels > ddm.heightPixels) && (YoldaStyle.widthDp(ctx) >= 560)) { // yatay ve yeterince geniş: solda sürüş bilgisi sütunu, sağda kartlar
 			LinearLayout wrap = hrow(ctx);
 			LinearLayout side = new LinearLayout(ctx);
 			side.setOrientation(LinearLayout.VERTICAL);
@@ -3261,10 +3261,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			wxChip.setTextColor(t.muted);
 			wxChip.setPadding(dp(6), 0, dp(6), 0); // "10°Çarşamba" bitişik görünüyordu
 			dateLine.addView(wxChip, 0, new LinearLayout.LayoutParams(-2, -2));
-		} else if (deckSide != null) {
-			LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-2, dp(44));
-			wlp.topMargin = dp(12);
-			deckSide.addView(wxChip, wlp);
+		} else if (deckSide != null) { // sol sütun: tarihin altında sade yazı (kapsül değil; alçak ekranda hız mikrofona inmesin)
+			wxChip.setOnClickListener(null); // küçük yazı: 48dp altı dokunma alanı olmasın
+			wxChip.setClickable(false);
+			wxChip.setBackground(null);
+			wxChip.setTextSize(13);
+			wxChip.setTextColor(t.muted);
+			wxChip.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+			wxChip.setPadding(dp(2), dp(2), 0, 0);
+			deckSide.addView(wxChip, new LinearLayout.LayoutParams(-2, -2));
 		} else {
 			LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-2, dp(44));
 			wlp.rightMargin = dp(10);
@@ -5720,7 +5725,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			FrameLayout mid = new FrameLayout(ctx);
 			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
 			bl.topMargin = dp(12);
-			mid.addView(resumeBox(ctx), bl);
+			View rbox = resumeBox(ctx);
+			mid.addView(rbox, bl);
+			mid.addOnLayoutChangeListener((mv, l2, t2, r2, b2, ol2, ot2, or2, ob2) -> { // alçak kartta kesik görünmesin
+				int vis = ((b2 - t2) >= rbox.getMeasuredHeight() + dp(12)) ? View.VISIBLE : View.INVISIBLE;
+				if (rbox.getVisibility() != vis) mv.post(() -> {
+					rbox.setVisibility(vis);
+					if ((vis != View.VISIBLE) && (fz.subLines() > 0)) sub.setVisibility(View.VISIBLE); // kutu yoksa açıklama
+				});
+			});
 			v.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1f));
 			sub.setVisibility(View.GONE); // açıklama yerine kutu
 		} else v.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
