@@ -310,7 +310,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 */
 	private void addSignature(Context ctx) {
 		if (root == null) return;
-		if (!phoneBuilt) { // Deste: dikeyde sağ alt, yatayda sol sütunun altında (mikrofonun yanında)
+		if (!phoneBuilt) { // Deste: dikeyde hız kapsülünün sağında (orada eklenir), yatayda sol altta mikrofonun yanında
+			if (narrowHeader) return;
 			TextView sig = signature(ctx);
 			sig.setTag("yolda_signature");
 			FrameLayout.LayoutParams lp = signatureLp();
@@ -576,7 +577,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 	}
 
-	@Nullable
 	@Nullable
 	private TextView phWeatherCond;
 	private TextView phNowTitle, phNowTag, phLimit, phRadar, phPark, phClock, phDate, phWeather, phWeatherPlace, phWeatherIcon,
@@ -3369,11 +3369,20 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		top.addView(editBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		groupHeaderButtons(ctx, top); // Görünüm · Tema · Ayarlar · Düzenle tek kapsülde
 		col.addView(top);
-		if (narrowHeader && (sp.getParent() == null)) { // dikey: hız kapsülü saatin altında, büyük
-			LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(-2, dp(52));
-			spl.leftMargin = dp(18);
-			spl.topMargin = dp(8);
-			col.addView(sp, spl);
+		if (narrowHeader && (sp.getParent() == null)) { // dikey: hız kapsülü saatin altında, büyük; sağında imza
+			LinearLayout sr = hrow(ctx);
+			sr.setGravity(Gravity.CENTER_VERTICAL);
+			sr.addView(sp, new LinearLayout.LayoutParams(-2, dp(52)));
+			sr.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
+			TextView sig = signature(ctx);
+			sig.setTextSize(28);
+			sig.setTag("yolda_signature");
+			sr.addView(sig);
+			LinearLayout.LayoutParams srl = new LinearLayout.LayoutParams(-1, -2);
+			srl.leftMargin = dp(18);
+			srl.rightMargin = dp(22);
+			srl.topMargin = dp(8);
+			col.addView(sr, srl);
 		}
 		if (narrowHeader) fitClock(clock, 28, 16); // düğmeler çoksa (çalan + tema + telefon + ayarlar) saat sığacak kadar küçülür
 
