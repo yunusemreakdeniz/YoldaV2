@@ -1077,6 +1077,11 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		return YoldaPlayerBar.durationOf(pi);
 	}
 
+	/** Çalanın süresi (bilinmiyorsa / canlıysa 0). */
+	public static long durationOf(@androidx.annotation.Nullable MediaLib.PlayableItem pi) {
+		return (pi == null) ? 0 : YoldaPlayerBar.durationOf(pi);
+	}
+
 	public static long positionOf(MediaSessionCallback cb) {
 		return position(cb);
 	}
