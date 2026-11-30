@@ -128,10 +128,11 @@ public class YoldaUiUxTest {
 	public void v3AracOlculeri() {
 		List<String> all = new ArrayList<>();
 		try {
-			for (String[] sz : new String[][]{{"800x480", "960x1600"}, {"800x400", "800x1600"}}) { // wm size: doğal (dikey) yönde
+			// emülatör ekranı 1280×640 px (daha büyüğü kırpılıyor): dp ölçüsü yoğunlukla elde edilir
+			for (String[] sz : new String[][]{{"800x480", "640x1066", "213"}, {"800x400", "640x1280", "256"}}) { // wm size: doğal (dikey) yön
 				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				shell("wm size " + sz[1]);
-				shell("wm density 320");
+				shell("wm density " + sz[2]);
 				waitIdle(2500);
 				for (String view : new String[]{"deck", "pano", "grid", "dash"}) {
 					onMain(a -> {
