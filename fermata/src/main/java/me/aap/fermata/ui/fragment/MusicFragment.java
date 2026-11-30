@@ -836,7 +836,15 @@ public class MusicFragment extends MainActivityFragment {
 		YoldaLog.add("Müzik: arkadaki sayfa " + ((f == null) ? "kurulamadı" : ("kuruldu, görünüm "
 				+ ((f instanceof androidx.fragment.app.Fragment fr) && (fr.getView() != null) ? "var, web "
 				+ (findWeb(fr.getView()) != null ? "var" : "yok") : "yok"))));
-		if (f == null) f = a.showFragment(R.id.youtube_fragment);
+		if (f == null) {
+			try { // YouTube sayfası yoksa (eklenti kurulamadıysa) uygulama düşmesin: bildir, dur
+				f = a.showFragment(R.id.youtube_fragment);
+			} catch (IllegalArgumentException ex) {
+				YoldaLog.add("Müzik: YouTube sayfası açılamadı (" + ex.getMessage() + ")");
+				YoldaStyle.toast(a.getContext(), "Müzik şu an çalınamıyor: YouTube sayfası açılamadı");
+				return;
+			}
+		}
 		if (f == null) return;
 		Object ff = f;
 		loadInto(f, url);
