@@ -325,7 +325,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			root.addView(sig, lp);
 			return;
 		}
-		if (gridBuilt) { // yerleşimden sonra (satırlar sığdırılınca da): ekranda tam görünen son kart
+		if (gridBuilt && !railBuilt) { // yerleşimden sonra (satırlar sığdırılınca da): ekranda tam görünen son kart
 			root.post(() -> placeGridSignature(ctx));
 			root.postDelayed(() -> placeGridSignature(ctx), 600);
 		}
@@ -752,6 +752,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phPlay = null;
 			phNow = null;
 		}
+		railBuilt = false;
+		railShortcuts = 0;
 		View v = dashBuilt ? dashHome(ctx) : (panoWideBuilt || gridBuilt) ? panoWide(ctx) : phoneHomeBuild(ctx);
 		showVoiceOrb(!(panoWideBuilt || gridBuilt || dashBuilt)); // üst şeritte mikrofon var: yüzen düğme "Ses"in üstüne biniyordu
 		me.aap.fermata.ui.view.YoldaJank.took("Telefon görünümü", t0, 0);
@@ -1434,12 +1436,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout right = new LinearLayout(ctx);
 		right.setOrientation(LinearLayout.VERTICAL);
 		right.setPadding(gridBuilt ? 0 : dp(16), 0, 0, 0);
-		LinearLayout head = wideHeader(ctx, a, dm);
-		// başlık şeridi: ekranın tam genişliğinde, video ve kartların üstünde (önceden yalnız sağ sütunun üstündeydi,
-		// solda video yukarı taşıyor, üst taraf dengesiz duruyordu)
-		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, dp(56));
-		hlp.bottomMargin = dp(8);
-		outer.addView(head, 0, hlp);
+		boolean rail = deckSideWanted(ctx); // v3: yatayda sol sütun (başlık şeridi yerine)
+		if (!rail) {
+			LinearLayout head = wideHeader(ctx, a, dm);
+			// başlık şeridi: ekranın tam genişliğinde, video ve kartların üstünde
+			LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, dp(56));
+			hlp.bottomMargin = dp(8);
+			outer.addView(head, 0, hlp);
+		} else {
+			outer.setPadding(0, 0, 0, 0);
+			sig.setVisibility(View.GONE); // imza sol sütunda
+		}
 
 		// kartlar: 3 sütun, ekrana iki satır sığar, fazlası kayar
 		ScrollView sv = new ScrollView(ctx);
@@ -1519,8 +1526,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		LinearLayout.LayoutParams ql = new LinearLayout.LayoutParams(-1, -2);
 		ql.topMargin = dp(8);
-		outer.addView(bar, ql);
 		rootRow.addView(right, new LinearLayout.LayoutParams(0, -1, gridBuilt ? 1f : (1f - nw)));
+		if (rail) { // v3: sol sütun; kısayolların hepsi sütuna sığdıysa alttaki şerit yok
+			View w = railWrap(ctx, a, gridBuilt ? "Izgara" : "Pano", outer);
+			if (railShortcuts < 4) outer.addView(bar, ql);
+			updatePhoneLive();
+			return w;
+		}
+		outer.addView(bar, ql);
 		updatePhoneLive();
 		return outer;
 	}
@@ -1587,7 +1600,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		outer.setPadding(dp(16), YoldaStyle.cutoutTop(ctx) + dp(8), dp(16), 0);
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, dp(56));
 		hlp.bottomMargin = dp(8);
-		outer.addView(wideHeader(ctx, a, dm), hlp);
+		boolean rail = deckSideWanted(ctx); // v3: yatayda sol sütun (başlık şeridi yerine)
+		if (rail) outer.setPadding(0, 0, 0, 0);
+		else outer.addView(wideHeader(ctx, a, dm), hlp);
 		if (wdp < 480) { // dikey: başlık şeridinde yalnız düğmeler sığıyor; saat ve selam üstte kendi satırında
 			LinearLayout hr = hrow(ctx);
 			hr.setGravity(Gravity.CENTER_VERTICAL);
@@ -1666,7 +1681,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phNowIcon.setImageResource(R.drawable.yi_music);
 		phNowPlate.addView(phNowIcon, new FrameLayout.LayoutParams(dp(wide ? 48 : 30), dp(wide ? 48 : 30), Gravity.CENTER));
 		art.addView(phNowPlate, new FrameLayout.LayoutParams(-1, -1));
-		if (wide) { // imza: oynatıcı alanının sağ alt köşesinde, sabit
+		if (wide && !deckSideWanted(ctx)) { // imza: oynatıcı alanının sağ alt köşesinde (v3'te sol sütunda)
 			FrameLayout.LayoutParams sgl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
 			sgl.rightMargin = dp(10);
 			sgl.bottomMargin = dp(2);
@@ -1864,6 +1879,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
 			cl.leftMargin = dp(12);
 			row.addView(new View(ctx), cl);
+		}
+		if (rail) {
+			View w = railWrap(ctx, a, "Panel", outer);
+			updatePhoneLive();
+			return w;
 		}
 		updatePhoneLive();
 		return outer;
@@ -2102,7 +2122,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 * v3 sol sütunun ortası: kısayollar alt alta (Eve git, İşe git, Benzinlik, Otopark); kaç tanesi sığıyorsa.
 	 * Altta mikrofon (yüzen düğme) ve imza için yer kalır.
 	 */
-	private void addRailShortcuts(Context ctx, LinearLayout side) {
+	private int addRailShortcuts(Context ctx, LinearLayout side, boolean reserve) {
 		MainActivityDelegate a = getActivityDelegate();
 		int hdp = YoldaStyle.heightDp(ctx);
 		// üst blok ≈ 230 dp (saat, tarih, hava, çizgi, hız), alt pay 80 dp (mikrofon + imza); satır 48 + 8
@@ -2155,7 +2175,135 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			side.addView(r, rl);
 		}
 		side.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
-		side.addView(new View(ctx), new LinearLayout.LayoutParams(-1, dp(80))); // mikrofon ve imza payı
+		if (reserve) side.addView(new View(ctx), new LinearLayout.LayoutParams(-1, dp(80))); // mikrofon ve imza payı
+		return n;
+	}
+
+	/** v3 yatay düzen kuruldu mu (sol sütun); kaç kısayol sütunda (4 değilse altta şerit kalır). */
+	private boolean railBuilt;
+	private int railShortcuts;
+
+	/**
+	 * v3 yatay iskelet (Pano, Izgara, Panel): solda sabit sütun — saat, tarih, hava, hız, kısayollar, mikrofon ve
+	 * imza; sağda başlık + düğme kapsülü ve içerik. Destenin sol sütunuyla aynı ölçüler.
+	 */
+	private View railWrap(Context ctx, MainActivityDelegate a, String title, View body) {
+		boolean car = a.isCarActivity();
+		LinearLayout wrap = hrow(ctx);
+		wrap.setPadding(dp(20), YoldaStyle.cutoutTop(ctx) + dp(car ? 12 : 16), dp(16), dp(12));
+		LinearLayout side = new LinearLayout(ctx);
+		side.setOrientation(LinearLayout.VERTICAL);
+		// saat, tarih, hava: tek dokunma alanı (hava durumu)
+		LinearLayout tb = new LinearLayout(ctx);
+		tb.setOrientation(LinearLayout.VERTICAL);
+		tb.setClickable(true);
+		tb.setContentDescription("Hava durumu");
+		tb.setOnClickListener(v -> a.showFragment(R.id.yolda_weather_fragment));
+		tb.setMinimumHeight(dp(48));
+		phClock = text(ctx, "", 40, true, t.ink);
+		phClock.setSingleLine(true);
+		phClock.setIncludeFontPadding(false);
+		phClock.setLetterSpacing(-0.03f);
+		tb.addView(phClock);
+		phDate = text(ctx, "", 13, false, t.muted);
+		phDate.setSingleLine(true);
+		phDate.setEllipsize(TextUtils.TruncateAt.END);
+		phDate.setPadding(0, dp(6), 0, 0);
+		tb.addView(phDate);
+		LinearLayout wl = hrow(ctx);
+		wl.setGravity(Gravity.CENTER_VERTICAL);
+		wl.setPadding(0, dp(3), 0, 0);
+		phWeatherIcon = text(ctx, (weather != null) ? YoldaWeather.emoji(weather.code()) : "", 13, false, t.muted);
+		wl.addView(phWeatherIcon);
+		phWeather = text(ctx, (weather != null) ? (" " + weather.temp() + "°") : "", 13, false, t.muted);
+		wl.addView(phWeather);
+		phWeatherCond = text(ctx, (weather != null) ? shortCond(weather.code()) : "", 13, false, t.muted);
+		phWeatherCond.setPadding(dp(6), 0, 0, 0);
+		phWeatherCond.setSingleLine(true);
+		wl.addView(phWeatherCond);
+		phWeatherPlace = null;
+		tb.addView(wl);
+		side.addView(tb);
+		View hr = new View(ctx);
+		hr.setBackgroundColor(0x14FFFFFF);
+		LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)));
+		hl.topMargin = hl.bottomMargin = dp(14);
+		side.addView(hr, hl);
+		// hız: levha 52, anlık hız 30, altında radar / sınır
+		LinearLayout sp = hrow(ctx);
+		sp.setGravity(Gravity.CENTER_VERTICAL);
+		sp.setClickable(true);
+		sp.setContentDescription("Hız ve radar");
+		sp.setMinimumHeight(dp(52));
+		sp.setOnClickListener(v -> a.showFragment(R.id.yolda_radar_fragment));
+		phLimitSign = text(ctx, "—", 20, true, 0xFF141014);
+		phLimitSign.setGravity(Gravity.CENTER);
+		GradientDrawable sg = new GradientDrawable();
+		sg.setShape(GradientDrawable.OVAL);
+		sg.setColor(0xFFFFFFFF);
+		sg.setStroke(dp(6), 0xFFE53935);
+		phLimitSign.setBackground(sg);
+		sp.addView(phLimitSign, new LinearLayout.LayoutParams(dp(52), dp(52)));
+		LinearLayout sc = new LinearLayout(ctx);
+		sc.setOrientation(LinearLayout.VERTICAL);
+		sc.setPadding(dp(12), 0, 0, 0);
+		phRadar = text(ctx, "", 30, true, t.ink);
+		phRadar.setSingleLine(true);
+		phRadar.setIncludeFontPadding(false);
+		sc.addView(phRadar);
+		phLimit = text(ctx, "", 12, false, t.muted);
+		phLimit.setSingleLine(true);
+		phLimit.setPadding(0, dp(4), 0, 0);
+		sc.addView(phLimit);
+		sp.addView(sc);
+		side.addView(sp);
+		for (TextView tv : new TextView[]{phClock, phDate, phWeather, phWeatherCond, phRadar, phLimit}) legible(tv);
+		railShortcuts = addRailShortcuts(ctx, side, false);
+		// altta: mikrofon (altın) ve imza
+		LinearLayout mr = hrow(ctx);
+		mr.setGravity(Gravity.CENTER_VERTICAL);
+		ImageView mic = roundButton(ctx, R.drawable.yi_mic, "Hey Yolda", v -> a.startVoiceAssistant());
+		GradientDrawable mg = new GradientDrawable();
+		mg.setShape(GradientDrawable.OVAL);
+		mg.setColor(0x33000000);
+		mg.setStroke(dp(2), 0xFFE0B354);
+		mic.setBackground(mg);
+		mic.setImageTintList(ColorStateList.valueOf(0xFFE0B354));
+		mr.addView(mic, new LinearLayout.LayoutParams(dp(52), dp(52)));
+		TextView sig = inlineSignature(ctx, 24);
+		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
+		sl.leftMargin = dp(12);
+		mr.addView(sig, sl);
+		side.addView(mr);
+		wrap.addView(side, new LinearLayout.LayoutParams(dp(car ? 176 : 196), -1));
+		// sağ: başlık + tek düğme kapsülü, altında içerik
+		LinearLayout main = new LinearLayout(ctx);
+		main.setOrientation(LinearLayout.VERTICAL);
+		LinearLayout top = hrow(ctx);
+		top.setGravity(Gravity.CENTER_VERTICAL);
+		TextView tt = text(ctx, title, 20, true, t.ink);
+		tt.setSingleLine(true);
+		legible(tt);
+		top.addView(tt, new LinearLayout.LayoutParams(0, -2, 1f));
+		LinearLayout seg = hrow(ctx);
+		seg.setGravity(Gravity.CENTER_VERTICAL);
+		seg.setPadding(dp(2), 0, dp(2), 0);
+		seg.setBackground(headPill());
+		seg.addView(segButton(ctx, R.drawable.yi_grid, "Görünüm seç", v -> showViewPicker(ctx)), new LinearLayout.LayoutParams(dp(48), dp(48)));
+		seg.addView(segButton(ctx, R.drawable.yi_palette, "Tema: " + YoldaStyle.label(ctx),
+				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a)), new LinearLayout.LayoutParams(dp(48), dp(48)));
+		seg.addView(segButton(ctx, R.drawable.yi_settings, "Ayarlar", v -> a.showFragment(R.id.yolda_menu_fragment)),
+				new LinearLayout.LayoutParams(dp(48), dp(48)));
+		top.addView(seg, new LinearLayout.LayoutParams(-2, dp(52)));
+		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, dp(52));
+		tl.bottomMargin = dp(10);
+		main.addView(top, tl);
+		main.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
+		LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -1, 1f);
+		ml.leftMargin = dp(18);
+		wrap.addView(main, ml);
+		railBuilt = true;
+		return wrap;
 	}
 
 	/** Destenin üst satırı: Görünüm · Tema · Ayarlar · Düzenle tek kapsülde (çalan ve ↺ ayrı kalır). */
@@ -3501,7 +3649,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			deckRadar.setTextSize(12);
 			deckBigSign = true;
 			deckSide.addView(sp, new LinearLayout.LayoutParams(-2, -2));
-			addRailShortcuts(ctx, deckSide);
+			addRailShortcuts(ctx, deckSide, true);
 		} else if (!narrowHeader) {
 			LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(-2, -2);
 			spl.rightMargin = dp(12);
