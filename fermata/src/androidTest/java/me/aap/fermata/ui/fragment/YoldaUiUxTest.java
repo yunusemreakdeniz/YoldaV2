@@ -128,7 +128,7 @@ public class YoldaUiUxTest {
 	public void v3AracOlculeri() {
 		List<String> all = new ArrayList<>();
 		try {
-			for (String[] sz : new String[][]{{"800x480", "1600x960"}, {"800x400", "1600x800"}}) {
+			for (String[] sz : new String[][]{{"800x480", "960x1600"}, {"800x400", "800x1600"}}) { // wm size: doğal (dikey) yönde
 				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				shell("wm size " + sz[1]);
 				shell("wm density 320");
