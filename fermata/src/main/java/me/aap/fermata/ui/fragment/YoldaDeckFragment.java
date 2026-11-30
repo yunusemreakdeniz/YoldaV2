@@ -1530,7 +1530,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		rootRow.addView(right, new LinearLayout.LayoutParams(0, -1, gridBuilt ? 1f : (1f - nw)));
 		if (rail) { // v3: sol sütun; kısayolların hepsi sütuna sığdıysa alttaki şerit yok
 			View w = railWrap(ctx, a, gridBuilt ? "Izgara" : "Pano", outer);
-			if (railShortcuts < 4) outer.addView(bar, ql);
+			if (railShortcuts < 4) { // şeritte yalnız sol sütuna sığmayan kısayollar (+ Ses, Favoriler): tekrar ve kesik ad yok
+				List<String> inRail = java.util.Arrays.asList("Ev", "İş", "Benzinlik", "Otopark").subList(0, railShortcuts);
+				for (int i = bar.getChildCount() - 1; i >= 0; i--) {
+					CharSequence d = bar.getChildAt(i).getContentDescription();
+					if ((d != null) && inRail.contains(d.toString())) bar.removeViewAt(i);
+				}
+				if (bar.getChildCount() > 0) { // ilk düğmenin sol boşluğu yok (ilk sıradakiler kaldırıldıysa)
+					ViewGroup.LayoutParams l0 = bar.getChildAt(0).getLayoutParams();
+					if (l0 instanceof LinearLayout.LayoutParams ll) ll.leftMargin = 0;
+				}
+				outer.addView(bar, ql);
+			}
 			updatePhoneLive();
 			return w;
 		}
@@ -1690,7 +1701,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		// dikeyde küçük kare: yanında üç düğme (48 + 56 + 48) kesilmeden sığsın
 		int effW = railWanted(ctx) ? (wdp - 230) : wdp; // sol sütun varsa içerik alanı daha dar
-		int artW = wide ? dp(Math.min(300, Math.round(effW * 0.30f))) : dp(56);
+		int artW = wide ? dp(Math.min(300, Math.round(effW * (railWanted(ctx) ? 0.26f : 0.30f)))) : dp(56);
 		int artH = wide ? Math.round(artW * 9f / 16f) : dp(56);
 		now.addView(art, new LinearLayout.LayoutParams(artW, artH));
 		LinearLayout info = new LinearLayout(ctx);
@@ -1744,7 +1755,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					kRoundLp(48, true));
 		info.addView(tr);
 		now.addView(info, new LinearLayout.LayoutParams(0, -2, 1.3f));
-		if (wide && (effW >= 520)) { // son açılanlar: dokun → kaldığı yerden (yer yoksa yok: sözcük bölünmesin)
+		if (wide && (effW >= 600)) { // son açılanlar: dokun → kaldığı yerden (yer yoksa yok: başlık ve sözcük kesilmesin)
 			View div = new View(ctx);
 			div.setBackgroundColor(kp().line());
 			LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Math.max(1, dp(1)), -1);
@@ -2127,8 +2138,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private int addRailShortcuts(Context ctx, LinearLayout side, boolean reserve) {
 		MainActivityDelegate a = getActivityDelegate();
 		int hdp = YoldaStyle.heightDp(ctx);
-		// üst blok ≈ 230 dp (saat, tarih, hava, çizgi, hız), alt pay 80 dp (mikrofon + imza); satır 48 + 8
-		int n = Math.max(0, Math.min(4, (hdp - 230 - 80 + 8) / 56));
+		// sütunun sabit kısmı: üst blok (saat, tarih, hava, çizgi, hız) + alt (mikrofon ve imza) + boşluklar ≈ 250 dp
+		// (Destede yüzen mikrofon payı 20 dp daha); her kısayol 48 + 8 dp
+		int n = Math.max(0, Math.min(4, (hdp - (reserve ? 262 : 242)) / 56));
 		side.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
 		Object[][] q = {{"Eve git", R.drawable.yi_home_fill, 0xFFF59E6B}, {"İşe git", R.drawable.yi_work, 0xFFF2C14E},
 				{"Benzinlik", R.drawable.yi_fuel, 0xFFF59E6B}, {"Otopark", R.drawable.yi_parking, 0xFFF2C14E}};
