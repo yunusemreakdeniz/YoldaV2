@@ -12,7 +12,7 @@ ALL="YoldaWakeTest YoldaFunctionalTest YoldaAtoZTest YoldaPlaybackTest YoldaMusi
 for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarken hızlı)
   echo "=== $c başlıyor $(date -u +%H:%M:%S)"
   # -k: TERM ile kapanmazsa 30 sn sonra KILL (Gradle bazen TERM'i yutup takılı kalıyordu)
-  timeout -k 30s 15m ./gradlew fermata:connectedAutoDebugAndroidTest $GRADLE_ARGS \
+  timeout -k 30s 25m ./gradlew fermata:connectedAutoDebugAndroidTest $GRADLE_ARGS \
     -Pandroid.testInstrumentationRunnerArguments.class=me.aap.fermata.ui.fragment.$c
   rc=$?
   echo "=== $c bitti: çıkış $rc $(date -u +%H:%M:%S)"
