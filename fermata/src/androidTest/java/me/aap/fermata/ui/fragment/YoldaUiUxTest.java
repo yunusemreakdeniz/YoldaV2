@@ -121,6 +121,57 @@ public class YoldaUiUxTest {
 	}
 
 	/**
+	 * v3 tasarımı araç ölçülerinde: 800×480 ve 800×400 dp'de dört görünüm (Deste, Pano, Izgara, Panel); her biri
+	 * denetlenir (taşma, kesik, küçük dokunma alanı) ve ekran görüntüsü tasarımla karşılaştırmak için kaydedilir.
+	 */
+	@Test
+	public void v3AracOlculeri() {
+		List<String> all = new ArrayList<>();
+		try {
+			for (String[] sz : new String[][]{{"800x480", "1600x960"}, {"800x400", "1600x800"}}) {
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				shell("wm size " + sz[1]);
+				shell("wm density 320");
+				waitIdle(2500);
+				for (String view : new String[]{"deck", "pano", "grid", "dash"}) {
+					onMain(a -> {
+						a.showFragment(R.id.home_fragment);
+						return null;
+					});
+					waitIdle(800);
+					onMain(a -> {
+						try {
+							if (a.getActiveFragment() instanceof YoldaDeckFragment d) {
+								java.lang.reflect.Method m = YoldaDeckFragment.class.getDeclaredMethod("setHomeView", String.class);
+								m.setAccessible(true);
+								m.invoke(d, view);
+							}
+						} catch (Exception ex) {
+							throw new RuntimeException(ex);
+						}
+						return null;
+					});
+					waitIdle(2500);
+					all.addAll(audit("v3_" + sz[0] + "_" + view));
+				}
+			}
+		} finally {
+			onMain(a -> {
+				try {
+					if (a.getActiveFragment() instanceof YoldaDeckFragment d) {
+						java.lang.reflect.Method m = YoldaDeckFragment.class.getDeclaredMethod("setHomeView", String.class);
+						m.setAccessible(true);
+						m.invoke(d, "deck");
+					}
+				} catch (Exception ignore) {
+				}
+				return null;
+			});
+		}
+		assertTrue(fmt(all), all.isEmpty());
+	}
+
+	/**
 	 * Yatay tutulan geniş telefon (2340×1080, 420 dpi ≈ 891×411 dp; kullanıcının telefonu): alçak ekranda kartın
 	 * içi kesilmemeli (önceden "Aç" düğmesi ve kutucuklar kartın altından taşıyordu). Oynatıcı çubuğu açıkken de.
 	 */
