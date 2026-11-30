@@ -621,7 +621,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private View phProgress;
 	/** Yatay Pano: çalan yokken hızlı başlat (dikey liste / yatay sıra), canlı rozeti, önceki / sonraki. */
 	@Nullable
-	private View phQuickTall, phQuickWide, phLiveBadge, phPrev, phNext;
+	private View phQuickTall, phQuickWide, phLiveBadge, phPrev, phNext, phResize;
 	@Nullable
 	private ImageView phArtCover;
 	@Nullable
@@ -1402,6 +1402,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		FrameLayout.LayoutParams rsl = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.END);
 		rsl.topMargin = rsl.rightMargin = dp(8);
 		art.addView(rs, rsl);
+		phResize = rs;
 		if (panoBuiltWithVideo) { // video bu kartın oynatıcı alanında oynar; altta ne çaldığı ve düğmeler kalır
 			GradientDrawable vf = new GradientDrawable();
 			vf.setCornerRadius(dp(16));
@@ -1436,7 +1437,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout right = new LinearLayout(ctx);
 		right.setOrientation(LinearLayout.VERTICAL);
 		right.setPadding(gridBuilt ? 0 : dp(16), 0, 0, 0);
-		boolean rail = deckSideWanted(ctx); // v3: yatayda sol sütun (başlık şeridi yerine)
+		boolean rail = railWanted(ctx); // v3: geniş yatayda sol sütun (başlık şeridi yerine)
 		if (!rail) {
 			LinearLayout head = wideHeader(ctx, a, dm);
 			// başlık şeridi: ekranın tam genişliğinde, video ve kartların üstünde
@@ -1600,7 +1601,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		outer.setPadding(dp(16), YoldaStyle.cutoutTop(ctx) + dp(8), dp(16), 0);
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, dp(56));
 		hlp.bottomMargin = dp(8);
-		boolean rail = deckSideWanted(ctx); // v3: yatayda sol sütun (başlık şeridi yerine)
+		boolean rail = railWanted(ctx); // v3: geniş yatayda sol sütun (başlık şeridi yerine)
 		if (rail) outer.setPadding(0, 0, 0, 0);
 		else outer.addView(wideHeader(ctx, a, dm), hlp);
 		if (wdp < 480) { // dikey: başlık şeridinde yalnız düğmeler sığıyor; saat ve selam üstte kendi satırında
@@ -1681,14 +1682,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phNowIcon.setImageResource(R.drawable.yi_music);
 		phNowPlate.addView(phNowIcon, new FrameLayout.LayoutParams(dp(wide ? 48 : 30), dp(wide ? 48 : 30), Gravity.CENTER));
 		art.addView(phNowPlate, new FrameLayout.LayoutParams(-1, -1));
-		if (wide && !deckSideWanted(ctx)) { // imza: oynatıcı alanının sağ alt köşesinde (v3'te sol sütunda)
+		if (wide && !railWanted(ctx)) { // imza: oynatıcı alanının sağ alt köşesinde (v3'te sol sütunda)
 			FrameLayout.LayoutParams sgl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
 			sgl.rightMargin = dp(10);
 			sgl.bottomMargin = dp(2);
 			art.addView(inlineSignature(ctx, 24), sgl);
 		}
 		// dikeyde küçük kare: yanında üç düğme (48 + 56 + 48) kesilmeden sığsın
-		int artW = wide ? dp(Math.min(300, Math.round(wdp * 0.30f))) : dp(56);
+		int effW = railWanted(ctx) ? (wdp - 230) : wdp; // sol sütun varsa içerik alanı daha dar
+		int artW = wide ? dp(Math.min(300, Math.round(effW * 0.30f))) : dp(56);
 		int artH = wide ? Math.round(artW * 9f / 16f) : dp(56);
 		now.addView(art, new LinearLayout.LayoutParams(artW, artH));
 		LinearLayout info = new LinearLayout(ctx);
@@ -1742,7 +1744,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					kRoundLp(48, true));
 		info.addView(tr);
 		now.addView(info, new LinearLayout.LayoutParams(0, -2, 1.3f));
-		if (wide) { // son açılanlar: dokun → kaldığı yerden
+		if (wide && (effW >= 520)) { // son açılanlar: dokun → kaldığı yerden (yer yoksa yok: sözcük bölünmesin)
 			View div = new View(ctx);
 			div.setBackgroundColor(kp().line());
 			LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Math.max(1, dp(1)), -1);
@@ -2179,6 +2181,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return n;
 	}
 
+	/**
+	 * Pano / Izgara / Panel sol sütunla mı kurulsun: yatay ve en az 720 dp (araç ekranı gibi). Daha dar yatay
+	 * ekranda içerik (oynatıcı, kartlar) sol sütunla sıkışıyordu: orada başlık şeridi kalır.
+	 */
+	private boolean railWanted(Context ctx) {
+		return deckSideWanted(ctx) && (YoldaStyle.widthDp(ctx) >= 720);
+	}
+
 	/** v3 yatay düzen kuruldu mu (sol sütun); kaç kısayol sütunda (4 değilse altta şerit kalır). */
 	private boolean railBuilt;
 	private int railShortcuts;
@@ -2424,6 +2434,30 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		View art = (View) phQuickTall.getParent();
 		boolean tall = (art != null) && (art.getHeight() >= dp(196));
 		int vt = (empty && tall) ? View.VISIBLE : View.GONE, vw = (empty && !tall) ? View.VISIBLE : View.GONE;
+		if ((art != null) && (phQuickWide instanceof ViewGroup qg) && (qg.getChildCount() == 3)) {
+			// yan yana üç düğme: sağ üstteki büyüt düğmesine (56 dp) ve kenara yer bırakarak sığdır
+			int itemW = Math.min(dp(60), (art.getWidth() - dp(20)) / 3); // boşken büyüt düğmesi gizli: alanın tamamı
+			boolean labels = itemW >= dp(52);
+			for (int i = 0; i < 3; i++) {
+				View it = qg.getChildAt(i);
+				ViewGroup.LayoutParams lp = it.getLayoutParams();
+				int w = Math.max(dp(44), itemW);
+				if (lp.width != w) {
+					lp.width = w;
+					it.setLayoutParams(lp);
+				}
+				if ((it instanceof ViewGroup ig) && (ig.getChildCount() > 1)) ig.getChildAt(1).setVisibility(labels ? View.VISIBLE : View.GONE);
+				if ((it instanceof ViewGroup ig2) && (ig2.getChildCount() > 0)) {
+					ViewGroup.LayoutParams dl = ig2.getChildAt(0).getLayoutParams();
+					int ds = Math.min(dp(48), w);
+					if (dl.width != ds) {
+						dl.width = dl.height = ds;
+						ig2.getChildAt(0).setLayoutParams(dl);
+					}
+				}
+			}
+		}
+		if (phResize != null) phResize.setVisibility(empty ? View.GONE : View.VISIBLE); // çalan yokken büyütecek bir şey yok
 		if (phQuickTall.getVisibility() != vt) phQuickTall.setVisibility(vt);
 		if (phQuickWide.getVisibility() != vw) phQuickWide.setVisibility(vw);
 	}
