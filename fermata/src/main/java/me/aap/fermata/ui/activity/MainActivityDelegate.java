@@ -976,7 +976,15 @@ public class MainActivityDelegate extends ActivityDelegate
 			while (yoldaHistory.size() > 20) yoldaHistory.removeLast();
 		}
 		long t0 = android.os.SystemClock.uptimeMillis();
-		ActivityFragment f = super.showFragment(id, input);
+		ActivityFragment f;
+		try {
+			f = super.showFragment(id, input);
+		} catch (IllegalArgumentException ex) { // kurulamayan sayfa (eklenti yok vb.): uygulama düşmesin
+			if (!yoldaGoingBack && (prev != 0) && (prev != id) && !yoldaHistory.isEmpty()) yoldaHistory.pop();
+			me.aap.fermata.ui.fragment.YoldaLog.add("Sayfa açılamadı (" + id + "): " + ex.getMessage());
+			me.aap.fermata.ui.view.YoldaStyle.toast(getContext(), "Bu sayfa şu an açılamıyor");
+			return null;
+		}
 		updateBodyTopPadding();
 		if (prev != id) { // ekran geçişi süresi (ilk kare çizilene dek): yavaşsa tanı günlüğüne
 			int fid = id;
