@@ -2279,6 +2279,19 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return null;
 	}
 
+	/** Alçak Kaldığın yerden kartı için "▶ Devam et" (hiç çalınmadıysa null). */
+	@Nullable
+	private View resumePill(Context ctx) {
+		YoldaPlayHistory.Entry e = resumeTarget(ctx);
+		if (e == null) return null;
+		MainActivityDelegate a = getActivityDelegate();
+		MediaLib.PlayableItem li = lastItem;
+		return primaryPill(ctx, "▶  Devam et", "Devam et: " + e.name(), v -> {
+			if ((li != null) && li.getId().equals(e.id())) playItem(a, li);
+			else resumeEntry(a, e);
+		});
+	}
+
 	/** Açık dolgulu, tam yazılı ana düğme (Devam et ile aynı biçim). */
 	private TextView primaryPill(Context ctx, String label, String desc, View.OnClickListener click) {
 		TextView go = text(ctx, label, lowFx ? 18 : 16, true, 0xFF3A1A2C);
@@ -3624,7 +3637,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// Yatayda kartlar geniş (yanlarda komşu kartların ucu görünür kalır)
 		// Araçta da telefonun yatay görünümüyle aynı ölçüler (araç ekranı yatay telefon gibi)
 		int nw = Math.min(Math.round(w * (wide ? 0.74f : 0.8f)), dp(wide ? 820 : 620));
-		if (soloDeck()) nw = Math.min(w - dp(28), dp(860)); // yan kartlar gizli: kart alanı doldurur (sağa sıkışık kalmasın)
+		if (soloDeck()) // yan kartlar gizli: kart alanı doldurur (sağa sıkışık kalmasın); sol sütun yoksa mikrofona yer
+			nw = Math.min(w - dp((deckSide == null) ? 98 : 28), dp(860));
 		int nh = Math.min(h - dp(12), wide ? dp(460) : dp(620));
 		if (car && (nw != cardW)) {
 			View rv = root;
@@ -3642,7 +3656,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		cardW = nw;
 		cardH = nh;
 		int pad = (w - cardW) / 2;
-		list.setPadding(pad, 0, pad, 0);
+		int padL = pad, padR = pad;
+		if (soloDeck() && (deckSide == null)) { // yüzen mikrofon solda: kart onun sağından başlar (üstüne binmesin)
+			padL = dp(84);
+			padR = Math.max(0, w - cardW - padL);
+		}
+		list.setPadding(padL, 0, padR, 0);
 		if (changed) {
 			adapter.notifyDataSetChanged();
 			int hc = homeCardIndex();
@@ -5836,6 +5855,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				if ((nlp instanceof LinearLayout.LayoutParams nl) && (nl.weight > 0)) nl.weight = 2f; // ad kesilmesin, değer kısalsın
 				glp.leftMargin = dp(8);
 				head.addView(gv, glp);
+			}
+			// alçak kartta da tasarımın ana düğmesi (son kanal, karışık çal, devam et, en yakın istasyon)
+			View rp = YoldaDeck.RESUME.equals(c.type()) ? resumePill(ctx) : primaryAction(ctx, c);
+			if (rp != null) {
+				if (rp instanceof TextView rt) rt.setMaxWidth(dp(220));
+				LinearLayout.LayoutParams rpl = new LinearLayout.LayoutParams(-2, Math.max(dp(48), Math.min(dp(56), dp(fz.btn()))));
+				rpl.leftMargin = dp(10);
+				rpl.gravity = Gravity.CENTER_VERTICAL;
+				head.addView(rp, rpl);
+				fade.add(rp);
 			}
 			head.addView(openButton(ctx, c, noble, accent, fz), openLp(fz));
 			return f;
