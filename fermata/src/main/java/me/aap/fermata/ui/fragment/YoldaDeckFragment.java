@@ -5857,7 +5857,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				head.addView(gv, glp);
 			}
 			// alçak kartta da tasarımın ana düğmesi (son kanal, karışık çal, devam et, en yakın istasyon)
-			View rp = YoldaDeck.RESUME.equals(c.type()) ? resumePill(ctx) : primaryAction(ctx, c);
+			View rp = (gv != null) ? null // değer (fiyat, sıcaklık) varken yer ona: düğme değeri sıkıştırmasın
+					: YoldaDeck.RESUME.equals(c.type()) ? resumePill(ctx) : primaryAction(ctx, c);
 			if (rp != null) {
 				if (rp instanceof TextView rt) rt.setMaxWidth(dp(220));
 				LinearLayout.LayoutParams rpl = new LinearLayout.LayoutParams(-2, Math.max(dp(48), Math.min(dp(56), dp(fz.btn()))));
