@@ -2252,6 +2252,54 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		};
 	}
 
+	/** Kartın tam yazılı ana düğmesi (tasarım): yoksa null. */
+	@Nullable
+	private View primaryAction(Context ctx, YoldaDeck.Card c) {
+		if (editing) return null;
+		MainActivityDelegate a = getActivityDelegate();
+		String type = c.type();
+		if (YoldaDeck.TV.equals(type) || YoldaDeck.RADIO.equals(type)) {
+			String kind = YoldaDeck.TV.equals(type) ? "TV" : "Radyo";
+			for (YoldaPlayHistory.Entry e : YoldaPlayHistory.all(ctx))
+				if (kind.equals(e.kind())) return primaryPill(ctx, "▶  " + e.name(), "Aç: " + e.name(), v -> resumeEntry(a, e));
+			return null;
+		}
+		if (YoldaDeck.MUSIC.equals(type)) {
+			List<YtMusic.Track> rec = MusicFragment.recent(ctx);
+			if (rec.isEmpty()) return null;
+			return primaryPill(ctx, "⤮  Karışık çal", "Karışık çal", v -> {
+				List<YtMusic.Track> sh = new ArrayList<>(rec);
+				java.util.Collections.shuffle(sh);
+				MusicFragment.playTracks(a, sh, 0);
+			});
+		}
+		if (YoldaDeck.FUEL.equals(type))
+			return primaryPill(ctx, "En yakın istasyon", "En yakın benzin istasyonu",
+					v -> NavFragment.navigateTo(ctx, "benzin istasyonu", false));
+		return null;
+	}
+
+	/** Açık dolgulu, tam yazılı ana düğme (Devam et ile aynı biçim). */
+	private TextView primaryPill(Context ctx, String label, String desc, View.OnClickListener click) {
+		TextView go = text(ctx, label, lowFx ? 18 : 16, true, 0xFF3A1A2C);
+		go.setGravity(Gravity.CENTER);
+		go.setSingleLine(true);
+		go.setEllipsize(TextUtils.TruncateAt.END);
+		go.setPadding(dp(16), 0, dp(16), 0);
+		GradientDrawable gg = new GradientDrawable();
+		gg.setCornerRadius(dp(999));
+		gg.setColor(0xFFF6F1F4);
+		go.setBackground(gg);
+		go.setClickable(true);
+		go.setContentDescription(desc);
+		go.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			click.onClick(v);
+		});
+		pressEffect(go);
+		return go;
+	}
+
 	/** Kaldığın yerden kartının hedefi: en son çalınan (geçmişteki kaydıyla); hiç yoksa null. */
 	@Nullable
 	private YoldaPlayHistory.Entry resumeTarget(Context ctx) {
@@ -3576,6 +3624,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// Yatayda kartlar geniş (yanlarda komşu kartların ucu görünür kalır)
 		// Araçta da telefonun yatay görünümüyle aynı ölçüler (araç ekranı yatay telefon gibi)
 		int nw = Math.min(Math.round(w * (wide ? 0.74f : 0.8f)), dp(wide ? 820 : 620));
+		if (soloDeck()) nw = Math.min(w - dp(28), dp(860)); // yan kartlar gizli: kart alanı doldurur (sağa sıkışık kalmasın)
 		int nh = Math.min(h - dp(12), wide ? dp(460) : dp(620));
 		if (car && (nw != cardW)) {
 			View rv = root;
@@ -4765,8 +4814,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			c.setTranslationX(-d * cardW * 0.30f); // komşular merkeze çekilip ortadakinin arkasında kalır
 			// yatay / araç: yan kartlar tamamen söner (koyu temada içi boş levha ve kenar çizgisi gibi duruyordu);
 			// kaydırırken yumuşakça belirir, yerlerini sayfa noktaları gösterir
-			boolean solo = (deckSide != null) || lowFx || (getResources().getConfiguration().orientation
-					== android.content.res.Configuration.ORIENTATION_LANDSCAPE);
+			boolean solo = soloDeck();
 			c.setAlpha(solo ? Math.max(0f, 1f - ad * 1.8f) : (1f - 0.45f * Math.min(ad, 1f)));
 			c.setRotationY(-Math.max(-1f, Math.min(1f, d)) * 6f);
 			c.setCameraDistance(cardW * 12f);
@@ -4779,6 +4827,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		list.invalidate();
 		updateGlow();
+	}
+
+	/** Yatay / araç Destesi: tek kart (yan kartlar gizli, kart geniş). */
+	private boolean soloDeck() {
+		return (deckSide != null) || lowFx
+				|| (getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE);
 	}
 
 	/** Kartın solan yazı listesi: kartın kendisinde ya da onu saran kabın içinde (iki kat derine kadar). */
@@ -5849,8 +5903,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		if (lowFx && (content != null)) carSimplify(content); // araçta kısa şerit, kısa yazı
 		if (content == null) content = glanceRow(ctx, c.type(), v2 -> open(c)); // şerit yoksa: kartın değeri büyük
-		if (content != null) bottom.addView(content, new LinearLayout.LayoutParams(0, -2, 1f));
+		View primary = primaryAction(ctx, c);
+		if ((primary != null) && (content != null)) { // tasarım: içerik (logolar / kapaklar) ortada, altta ana düğme
+			LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2);
+			ml.bottomMargin = dp(12);
+			v.addView(content, v.indexOfChild(bottom) < 0 ? v.getChildCount() : v.indexOfChild(bottom), ml);
+			fade.add(content);
+			bottom.addView(primary, new LinearLayout.LayoutParams(0, Math.max(dp(48), dp(fz.chipH())), 1f));
+		} else if (primary != null) {
+			bottom.addView(primary, new LinearLayout.LayoutParams(0, Math.max(dp(48), dp(fz.chipH())), 1f));
+		} else if (content != null) bottom.addView(content, new LinearLayout.LayoutParams(0, -2, 1f));
 		else bottom.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
+		if ((primary != null) || (hero != null)) sub.setVisibility(View.GONE); // açıklama yerine canlı bilgi
 		Runnable ad = cardAdd;
 		if (ad != null) { // ＋ ekle: "Aç"ın hemen solunda
 			ImageView ab = roundButton(ctx, R.drawable.yi_add, cardAddDesc, x -> ad.run());
