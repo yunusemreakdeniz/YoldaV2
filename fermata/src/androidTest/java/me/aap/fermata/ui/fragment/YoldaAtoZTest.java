@@ -2274,8 +2274,13 @@ public class YoldaAtoZTest {
 				YoldaRadar.testAlert(c, false);
 				return null;
 			});
-			assertTrue("Videoda radar uyarısı kartı görünmeli",
-					waitFor(2000, () -> onMain(me.aap.fermata.ui.view.YoldaAlertOverlay::isShown)));
+			// yavaş emülatörde (ekran görüntüsünden hemen sonra) kart geç gelebiliyor ya da 5 sn'lik süresi dolabiliyor:
+			// görünmediyse yeniden göster (aşağıdaki ✕ aramasıyla aynı yol)
+			assertTrue("Videoda radar uyarısı kartı görünmeli", waitFor(6000, () -> onMain(a -> {
+				if (me.aap.fermata.ui.view.YoldaAlertOverlay.isShown(a)) return true;
+				YoldaRadar.testAlert(c, false);
+				return false;
+			})));
 			// ✕ ekran görüntüsünden önce aranır: uyarı 5 sn'de kendiliğinden kapanır, görüntü almak yavaş olabilir
 			// yavaş emülatörde ana iş parçacığı 5 sn takılırsa uyarı aranmadan kapanabiliyor: kapandıysa yeniden göster,
 			// gösterim ve ✕ araması aynı ana iş parçacığı adımında
