@@ -249,28 +249,9 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 		if (textWatcher != null) editText.removeTextChangedListener(textWatcher);
 		editText.addTextChangedListener(w);
 		textWatcher = w;
-		getActivityDelegate().onSuccess(a -> {
-			if (a.getPrefs().getVoiceControlEnabledPref()) {
-				a.startSpeechRecognizer(null, true).onCompletion((q, err) -> {
-					stopInput();
-					if (err instanceof OperationCanceledException) {
-						textWatcher = w;
-						editText.removeTextChangedListener(w);
-						editText.addTextChangedListener(w);
-						if (w instanceof OnEditorActionListener)
-							editText.setOnEditorActionListener((OnEditorActionListener) w);
-						a().startInput(editText);
-					} else if ((q != null) && !q.isEmpty()) {
-						editText.setText(q.get(0));
-						w.afterTextChanged(editText.getText());
-					} else {
-						stopInput();
-					}
-				});
-			} else {
-				a().startInput(editText);
-			}
-		});
+		// Yolda: web sayfasındaki yazı alanında doğrudan aracın klavyesi açılır (önceden yalnız sesle yazma açılıyor,
+		// klavye ancak ses iptal edilince geliyordu). Sesle yazma klavyenin mikrofonuyla ve "Hey Yolda" ile sürer.
+		getActivityDelegate().onSuccess(a -> a().startInput(editText));
 		return editText;
 	}
 
