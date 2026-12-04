@@ -195,6 +195,12 @@ public class BodyLayout extends SplitLayout
 	}
 
 	public void setMode(Mode mode) {
+		// v5 (sabit sütun + alan): bölünmüş görünüm yok; video alanda ya da tam ekranda (Pano kartı hariç). Bölünmüş
+		// kip sahneyi ikiye ayırıp solda soluk deste bırakıyordu.
+		if ((mode == Mode.BOTH) && YoldaStyle.v5 && !inlineHome(getActivity())) { // Pano kartı (alan ölçülmeden önce de) hariç
+			yoldaSplit = false;
+			mode = Mode.VIDEO;
+		}
 		if (mode != Mode.VIDEO) yoldaUserFull = false;
 		this.mode = mode;
 		boolean inlineCard = (mode == Mode.BOTH) && (yoldaInlineRect != null) && inlineHome(getActivity());
