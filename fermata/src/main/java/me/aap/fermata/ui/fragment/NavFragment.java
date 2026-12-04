@@ -539,7 +539,11 @@ public class NavFragment extends MainActivityFragment {
 		TextView c = text(ctx, label, 15, true);
 		c.setSingleLine(true);
 		c.setPadding(dp(18), dp(11), dp(18), dp(11));
-		c.setBackground(on ? YoldaStyle.selected(ctx, 999) : YoldaStyle.glass(ctx, t, 999));
+		c.setBackground(on ? YoldaStyle.accentFill(ctx, 999) : YoldaStyle.glass(ctx, t, 999)); // tasarım: seçili açık dolgu
+		if (on) {
+			c.setTextColor(YoldaStyle.ON_ACCENT);
+			c.setShadowLayer(0, 0, 0, 0);
+		}
 		c.setClickable(true);
 		c.setOnClickListener(click);
 		return c;

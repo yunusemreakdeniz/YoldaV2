@@ -975,7 +975,8 @@ public final class YoldaVoice {
 	 * (internet yok, kota, sunucu) aynı söz yerel asistanla yürütülür, böylece komut boşa gitmez.
 	 */
 	static void askGemini(MainActivityDelegate a, String q, @androidx.annotation.Nullable List<String> alts) {
-		toast(a, "Düşünüyorum…");
+		lastFeedback = "Düşünüyorum…";
+		me.aap.fermata.ui.view.YoldaAnswerCard.show(a, q, null); // soru ve yanıt kartta: kısa bildirim gibi kaybolmaz
 		int seq = voiceSeq;
 		YoldaGemini.state = state(a);
 		YoldaGemini.ask(a.getContext(), q, raw -> {
@@ -986,7 +987,9 @@ public final class YoldaVoice {
 			String ans = YoldaGemini.spoken(raw);
 			List<String> cmds = YoldaActions.commands(ans);
 			if (cmds == null) {
-				reply(a, ans);
+				me.aap.fermata.ui.view.YoldaAnswerCard.show(a, null, ans);
+				lastFeedback = ans;
+				YoldaSpeak.say(a.getContext(), ans);
 				// Gemini soru sorduysa ("Hangi şehir?") konuşma bitince mikrofonu bir kez aç: yeniden "Hey Yolda" deme
 				if (ans.trim().endsWith("?")) YoldaSpeak.afterSpeech(() -> {
 					if (seq == voiceSeq) a.startVoiceAssistant();
@@ -994,6 +997,7 @@ public final class YoldaVoice {
 				return;
 			}
 			// Gemini isteği katalogdaki komutlara çevirdi: yerel çözücü yürütür (geri Gemini'ye dönmez)
+			me.aap.fermata.ui.view.YoldaAnswerCard.hide(a); // komutun kendi geri bildirimi var
 			YoldaLog.add("Gemini komutu: " + String.join(" ; ", cmds));
 			for (int i = 0; i < cmds.size(); i++) {
 				String c = cmds.get(i);
@@ -1015,12 +1019,17 @@ public final class YoldaVoice {
 				YoldaLog.add("Gemini yok (" + err + "), yerel asistan: “" + q + "”");
 				fromGemini = true;
 				try {
-					if (handle(a, alts)) return;
+					if (handle(a, alts)) {
+						me.aap.fermata.ui.view.YoldaAnswerCard.hide(a);
+						return;
+					}
 				} finally {
 					fromGemini = false;
 				}
 			}
-			reply(a, err);
+			me.aap.fermata.ui.view.YoldaAnswerCard.show(a, null, err);
+			lastFeedback = err;
+			YoldaSpeak.say(a.getContext(), err);
 		});
 	}
 
