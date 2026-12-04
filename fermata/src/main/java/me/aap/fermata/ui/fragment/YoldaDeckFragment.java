@@ -1449,6 +1449,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		art.addView(rs, rsl);
 		phResize = rs;
 		if (panoBuiltWithVideo) { // video bu kartın oynatıcı alanında oynar; altta ne çaldığı ve düğmeler kalır
+			// video yüzeyi sayfanın arkasında çizilir: kartın ve sayfanın yarı saydam zemini videonun önünde siyah
+			// perde gibi duruyordu; video oynarken zemin yok (Panel'de de böyle)
+			now.setBackground(null);
+			outer.setBackground(null);
 			GradientDrawable vf = new GradientDrawable();
 			vf.setCornerRadius(dp(16));
 			vf.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
