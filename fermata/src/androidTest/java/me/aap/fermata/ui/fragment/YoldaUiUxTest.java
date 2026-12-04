@@ -101,6 +101,45 @@ public class YoldaUiUxTest {
 		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 		waitIdle(1500);
 		auditAll("dikey");
+		// dikey ana sayfa: kabuk yok (sol üstte kapsül / ⌂ yok), kartlar alttaki Hey Yolda'nın altına girmez
+		onMain(a -> {
+			a.showFragment(me.aap.fermata.R.id.home_fragment);
+			return null;
+		});
+		waitIdle(2000);
+		if (onMain(a -> a.isYoldaHomeBar())) {
+			assertTrue("Dikey ana sayfada yüzen kapsül olmamalı", onMain(a -> (a.getYoldaDock() == null) || !a.getYoldaDock().isShown()));
+			int[] r = onMain(a -> {
+				int[] b = new int[2], p = new int[2];
+				a.getBody().getLocationOnScreen(b);
+				View bar = a.getYoldaPageBarView();
+				bar.getLocationOnScreen(p);
+				return new int[]{b[1] + a.getBody().getHeight(), p[1], bar.isShown() ? 1 : 0};
+			});
+			assertTrue("Altta Hey Yolda çubuğu görünmeli", r[2] == 1);
+			assertTrue("Kartlar Hey Yolda çubuğunun üstünde bitmeli: alan altı " + r[0] + ", çubuk " + r[1], r[0] <= r[1]);
+			// Ayarlar kartı: çipler yana kaymaz, alt alta sarılır (sağda kesik görünmesin)
+			int pos = onMain(a -> ((YoldaDeckFragment) a.getActiveFragment()).getDeck().indexOf(me.aap.fermata.ui.fragment.YoldaDeck.SETTINGS));
+			if (pos >= 0) {
+				onMain(a -> {
+					((YoldaDeckFragment) a.getActiveFragment()).scrollToCard(pos);
+					return null;
+				});
+				waitIdle(1500);
+				boolean hs = onMain(a -> {
+					View cv = ((YoldaDeckFragment) a.getActiveFragment()).cardView(pos);
+					return (cv != null) && hasHScroll(cv);
+				});
+				screenshot("dikey_ayarlar_karti");
+				assertTrue("Dikeyde Ayarlar kartındaki çipler sarılmalı (yana kaymamalı)", !hs);
+			}
+		}
+	}
+
+	private static boolean hasHScroll(View v) {
+		if (v instanceof HorizontalScrollView) return true;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) if (hasHScroll(g.getChildAt(i))) return true;
+		return false;
 	}
 
 	@Test

@@ -2362,6 +2362,8 @@ public class MainActivityDelegate extends ActivityDelegate
 				else top = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + s;
 			}
 			int bottom = framed ? toIntPx(ctx, areaFull ? 10 : 12) : 0;
+			// dikey ana sayfa: kartlar alttaki Hey Yolda çubuğunun üstünde biter (altına giriyordu)
+			if (homeBar) bottom = toIntPx(ctx, me.aap.fermata.ui.view.YoldaStyle.VOICE_DP + me.aap.fermata.ui.view.YoldaStyle.VOICE_BOTTOM_DP + 8);
 			if ((bl.leftMargin != left) || (bl.rightMargin != m) || (bl.topMargin != top) || (bl.bottomMargin != bottom)) {
 				bl.leftMargin = left;
 				bl.rightMargin = m;

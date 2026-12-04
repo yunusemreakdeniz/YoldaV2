@@ -2208,9 +2208,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		GradientDrawable mg = new GradientDrawable();
 		mg.setShape(GradientDrawable.OVAL);
 		mg.setColor(0x33000000);
-		mg.setStroke(dp(2), 0xFFE0B354);
+		mg.setStroke(dp(2), YoldaStyle.signal(ctx));
 		mic.setBackground(mg);
-		mic.setImageTintList(ColorStateList.valueOf(0xFFE0B354));
+		mic.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(ctx)));
 		LinearLayout.LayoutParams mb = new LinearLayout.LayoutParams(dp(52), dp(52));
 		mb.leftMargin = dp(narrowRight ? 4 : 8);
 		head.addView(mic, mb);
@@ -2374,9 +2374,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		GradientDrawable mg = new GradientDrawable();
 		mg.setShape(GradientDrawable.OVAL);
 		mg.setColor(0x33000000);
-		mg.setStroke(dp(2), 0xFFE0B354);
+		mg.setStroke(dp(2), YoldaStyle.signal(ctx));
 		mic.setBackground(mg);
-		mic.setImageTintList(ColorStateList.valueOf(0xFFE0B354));
+		mic.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(ctx)));
 		mr.addView(mic, new LinearLayout.LayoutParams(dp(52), dp(52)));
 		TextView sig = inlineSignature(ctx, 24);
 		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
@@ -3368,9 +3368,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					: live ? ((vid ? "TV" : "Radyo") + " · canlı yayın") : playing ? "Şimdi çalıyor" : "Kaldığın yer");
 			phNowTag.setTextColor(0xFFC5CBD8);
 			int cv = any ? View.VISIBLE : View.GONE;
-			if (phPrev != null) phPrev.setVisibility(live ? View.INVISIBLE : cv);
-			if (phNext != null) phNext.setVisibility(live ? View.INVISIBLE : cv);
-			if (phNowPlate != null) phNowPlate.setVisibility(cv);
+			// videonun üstündeki şeritte canlı yayında önceki / sonraki yer tutmaz, simge yok (ada yer kalsın)
+			int skip = live ? (panoBuiltWithVideo ? View.GONE : View.INVISIBLE) : cv;
+			if (phPrev != null) phPrev.setVisibility(skip);
+			if (phNext != null) phNext.setVisibility(skip);
+			if (phNowPlate != null) phNowPlate.setVisibility(panoBuiltWithVideo ? View.GONE : cv);
 			if (phLiveBadge != null) phLiveBadge.setVisibility((panoBuiltWithVideo && live && playing) ? View.VISIBLE : View.GONE);
 			updateQuickStart();
 		} else if ((phNowTag != null) && (title == null) && (phNow == null)) { // Pano, boş: ne yapılacağını söyle
@@ -3855,11 +3857,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		deckSpeed = text(ctx, "", 21, true, t.ink);
 		deckSpeed.setSingleLine(true);
 		deckSpeed.setIncludeFontPadding(false);
-		sc.addView(deckSpeed);
+		// içerik genişliğinde: "—" iken ölçülüp "100 km/s" olunca yeniden ölçülmüyordu (sağdan kesiliyordu)
+		sc.addView(deckSpeed, new LinearLayout.LayoutParams(-2, -2));
 		deckRadar = text(ctx, "", 11, false, t.muted);
 		deckRadar.setSingleLine(true);
 		deckRadar.setPadding(0, dp(2), 0, 0);
-		sc.addView(deckRadar);
+		sc.addView(deckRadar, new LinearLayout.LayoutParams(-2, -2));
 		sp.addView(sc);
 		legible(deckSpeed);
 		legible(deckRadar);
@@ -6289,6 +6292,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// Simge kutusu etiket + başlık bloğuyla aynı yükseklikte ve dikeyde onunla ortalı (tek satırlı alçak kartta
 		// olağan boy); simge kutuyu daha çok doldurur (renkli simge %72, marka logosu %66)
 		int chipDp = fz.row() ? fz.chip() : (fz.chip() + 8);
+		// dar telefon (dikey, <380 dp): simge kutusu küçülür, ad iki satıra inebilir ("Kaldı…" diye kesiliyordu)
+		boolean narrowCard = !YoldaStyle.v5 && (YoldaStyle.widthDp(ctx) < 380);
+		if (narrowCard) chipDp = Math.min(chipDp, 48);
 		int icn = Math.round(chipDp * (lk.tint ? 0.72f : 0.66f));
 		chip.addView(ic, new FrameLayout.LayoutParams(dp(icn), dp(icn), Gravity.CENTER));
 		head.addView(chip, new LinearLayout.LayoutParams(dp(chipDp), dp(chipDp)));
@@ -6311,13 +6317,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		boolean homeCard = c.key().equals(prefs(ctx).getString("home_card", null));
 		TextView tag = text(ctx, (homeCard ? "⌂ ANA KART · " : "") + tagText(lk.tag, c.title()), lowFx ? 14 : 12, true, noble ? accent : 0xB8FFFFFF);
 		if (tag.getText().length() == 0) tagRow.setVisibility(View.GONE); // etiket adın aynısıysa yalnız ad
-		tag.setLetterSpacing(0.14f);
+		tag.setLetterSpacing(narrowCard ? 0.08f : 0.14f);
+		tag.setSingleLine(true); // "DEVAM / ET" diye ikiye bölünmesin
+		tag.setEllipsize(TextUtils.TruncateAt.END);
 		tagRow.addView(tag);
 		names.addView(tagRow);
 		TextView title = text(ctx, c.title(), fz.title(), true, 0xFFFFFFFF);
-		title.setMaxLines(1);
+		title.setMaxLines((narrowCard && !fz.row()) ? 2 : 1);
 		title.setEllipsize(TextUtils.TruncateAt.END);
-		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title, 16, fz.title(), 1,
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title, narrowCard ? 14 : 16, fz.title(), 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		names.addView(title, new LinearLayout.LayoutParams(-1, -2));
 		head.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -8405,12 +8413,92 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	private View scroll(Context ctx, View row) {
+		// dikey telefonda kart uzun ve dar: yazılı çipler yana kaymak (sağda kesik görünüyordu) yerine alt alta sarılır
+		if (flowWanted(ctx) && (row instanceof LinearLayout l) && (l.getOrientation() == LinearLayout.HORIZONTAL)
+				&& (l.getChildCount() > 1)) {
+			boolean chips = true;
+			for (int i = 0; chips && (i < l.getChildCount()); i++) chips = l.getChildAt(i) instanceof TextView;
+			if (chips) {
+				FlowRow f = new FlowRow(ctx, dp(10));
+				while (l.getChildCount() > 0) {
+					View c = l.getChildAt(0);
+					ViewGroup.LayoutParams p = c.getLayoutParams();
+					l.removeViewAt(0);
+					f.addView(c, new ViewGroup.LayoutParams((p != null) && (p.width > 0) ? p.width : -2,
+							(p != null) && (p.height > 0) ? p.height : -2));
+				}
+				android.widget.ScrollView sv = new android.widget.ScrollView(ctx);
+				sv.setVerticalScrollBarEnabled(false);
+				sv.setVerticalFadingEdgeEnabled(true);
+				sv.setFadingEdgeLength(dp(20));
+				sv.addView(f, new ViewGroup.LayoutParams(-1, -2));
+				return sv;
+			}
+		}
 		HorizontalScrollView hs = new ChipScroll(ctx);
 		hs.setHorizontalScrollBarEnabled(false);
 		hs.setHorizontalFadingEdgeEnabled(true);
 		hs.setFadingEdgeLength(dp(28));
 		hs.addView(row);
 		return hs;
+	}
+
+	/** Dikey telefon (uzun kart): yazılı çip şeritleri sarılır. */
+	private static boolean flowWanted(Context ctx) {
+		android.content.res.Configuration c = ctx.getResources().getConfiguration();
+		return !YoldaStyle.v5 && (c.screenHeightDp > c.screenWidthDp) && (c.screenHeightDp >= 560);
+	}
+
+	/** Çipleri satıra sığdığı kadar dizer, sığmayanı alt satıra geçirir. */
+	private static final class FlowRow extends ViewGroup {
+		private final int gap;
+
+		FlowRow(Context ctx, int gap) {
+			super(ctx);
+			this.gap = gap;
+		}
+
+		@Override
+		protected void onMeasure(int ws, int hs) {
+			int max = (MeasureSpec.getMode(ws) == MeasureSpec.UNSPECIFIED) ? Integer.MAX_VALUE : MeasureSpec.getSize(ws);
+			int x = 0, y = 0, lh = 0, used = 0;
+			for (int i = 0; i < getChildCount(); i++) {
+				View c = getChildAt(i);
+				if (c.getVisibility() == GONE) continue;
+				ViewGroup.LayoutParams p = c.getLayoutParams();
+				int cws = (p.width > 0) ? MeasureSpec.makeMeasureSpec(Math.min(p.width, max), MeasureSpec.EXACTLY)
+						: MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST);
+				int chs = (p.height > 0) ? MeasureSpec.makeMeasureSpec(p.height, MeasureSpec.EXACTLY)
+						: MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+				c.measure(cws, chs);
+				int cw = c.getMeasuredWidth(), ch = c.getMeasuredHeight();
+				if ((x > 0) && (x + cw > max)) {
+					y += lh + gap;
+					x = lh = 0;
+				}
+				used = Math.max(used, x + cw);
+				x += cw + gap;
+				lh = Math.max(lh, ch);
+			}
+			setMeasuredDimension(resolveSize(used, ws), resolveSize(y + lh, hs));
+		}
+
+		@Override
+		protected void onLayout(boolean changed, int l, int t, int r, int b) {
+			int max = r - l, x = 0, y = 0, lh = 0;
+			for (int i = 0; i < getChildCount(); i++) {
+				View c = getChildAt(i);
+				if (c.getVisibility() == GONE) continue;
+				int cw = c.getMeasuredWidth(), ch = c.getMeasuredHeight();
+				if ((x > 0) && (x + cw > max)) {
+					y += lh + gap;
+					x = lh = 0;
+				}
+				c.layout(x, y, x + cw, y + ch);
+				x += cw + gap;
+				lh = Math.max(lh, ch);
+			}
+		}
 	}
 
 	/**

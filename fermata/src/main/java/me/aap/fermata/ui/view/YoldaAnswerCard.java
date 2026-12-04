@@ -67,7 +67,7 @@ public final class YoldaAnswerCard extends LinearLayout {
 		head.setGravity(Gravity.CENTER_VERTICAL);
 		ImageView mic = new ImageView(ctx);
 		mic.setImageResource(R.drawable.yi_mic);
-		mic.setImageTintList(ColorStateList.valueOf(0xFFF0C978));
+		mic.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(getContext())));
 		head.addView(mic, new LayoutParams(dp(18), dp(18)));
 		question = text(ctx, 13, false, 0xB3FFFFFF);
 		question.setSingleLine(true);

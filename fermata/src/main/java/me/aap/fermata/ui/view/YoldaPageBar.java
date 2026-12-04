@@ -72,7 +72,7 @@ public final class YoldaPageBar extends LinearLayout {
 		// hız / radar: kabuktaki sol kenar göstergesi yerine çubuğun sağında; uyarıda çubuğun kenarı uyarı renginde
 		speed = new YoldaSpeedRail(ctx);
 		speed.setHorizontal();
-		speed.setPinned(true);
+		speed.setVideo(true); // yalnız önemli anda (radar yakın, aşım, bölge): hız zaten destenin üst satırında
 		speed.setAllowed(false); // yalnız ana sayfa kipinde (gizli çubukta görünür sayılmasın)
 		speed.onChange = this::speedChanged;
 		wide.addView(speed, new LayoutParams(-2, -1));
