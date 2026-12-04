@@ -104,6 +104,17 @@ public final class YoldaStyle {
 		return Color.HSVToColor(h);
 	}
 
+	/** Hey Yolda, kısayollar ve hızlı erişimin vurgu rengi: seçili temanın vurgusu (önceden sabit altındı). */
+	public static int signal(Context ctx) {
+		return current(ctx).accent | 0xFF000000;
+	}
+
+	/** Hey Yolda dairesinin koyu dolgusu: vurgunun koyu tonları. */
+	public static int[] signalDot(Context ctx) {
+		int a = signal(ctx);
+		return new int[]{calm(a, 0.9f, 0.32f), calm(a, 0.9f, 0.15f)};
+	}
+
 	/** Rengin saydamlığını ayarlar (0-1). */
 	public static int alpha(int c, float a) {
 		return (Math.round(a * 255) << 24) | (c & 0xFFFFFF);

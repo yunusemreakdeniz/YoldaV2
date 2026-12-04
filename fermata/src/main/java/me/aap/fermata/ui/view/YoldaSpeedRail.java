@@ -124,6 +124,31 @@ public class YoldaSpeedRail extends LinearLayout {
 		super.onDetachedFromWindow();
 	}
 
+	/**
+	 * Yatay kip: dikey ana sayfada altta geniş Hey Yolda çubuğunun sağında (yüzen kabuk yok). Levha, hız ve radar
+	 * yan yana; zemin yok, yükseklik çubuğa sığar.
+	 */
+	public void setHorizontal() {
+		setOrientation(HORIZONTAL);
+		setGravity(Gravity.CENTER_VERTICAL);
+		setPadding(0, 0, 0, 0);
+		setElevation(0);
+		radar.setOrientation(HORIZONTAL);
+		radar.setPadding(dp(6), dp(2), dp(8), dp(2));
+		for (int i = 0; i < getChildCount(); i++) {
+			android.view.View c = getChildAt(i);
+			LayoutParams l = (LayoutParams) c.getLayoutParams();
+			LayoutParams n = (c == sign) ? new LayoutParams(dp(38), dp(38)) : new LayoutParams(LayoutParams.WRAP_CONTENT,
+					(c == speed) ? LayoutParams.WRAP_CONTENT : dp(38));
+			if (i > 0) n.leftMargin = dp(8);
+			if (c != speed) c.setMinimumWidth(dp(38));
+			c.setLayoutParams(n);
+		}
+		horizontal = true;
+		update();
+	}
+
+	private boolean horizontal;
 	private boolean video;
 
 	/**
@@ -204,7 +229,7 @@ public class YoldaSpeedRail extends LinearLayout {
 		if (lim > 0) {
 			sign.setVisibility(VISIBLE);
 			setIf(sign, String.valueOf(lim));
-			sign.setTextSize(TypedValue.COMPLEX_UNIT_SP, (lim >= 100) ? 15 : 18);
+			sign.setTextSize(TypedValue.COMPLEX_UNIT_SP, horizontal ? ((lim >= 100) ? 13 : 15) : (lim >= 100) ? 15 : 18);
 			if (overAnim == null) sign.setAlpha(YoldaRadar.limitEstimated ? 0.75f : 1f); // tahmini sınır (etiketsiz yol) soluk
 		} else if (pinned) {
 			sign.setVisibility(VISIBLE);
@@ -217,11 +242,11 @@ public class YoldaSpeedRail extends LinearLayout {
 		boolean over = (lim > 0) && (sp > lim);
 		// Kısa ekranda (araç) levha ve radar yetsin: hız aracın göstergesinde zaten var (aşımda yine görünür)
 		android.view.View parent = (android.view.View) getParent();
-		boolean compact = (parent != null) && (parent.getHeight() > 0) && (parent.getHeight() < dp(470));
+		boolean compact = !horizontal && (parent != null) && (parent.getHeight() > 0) && (parent.getHeight() < dp(470));
 		if ((sp >= 0) && YoldaRadar.hasFix() && ((!compact && !video) || (lim == 0) || over)) {
 			speed.setVisibility(VISIBLE);
 			setIf(speed, sp + "\nkm/s");
-			speed.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+			speed.setTextSize(TypedValue.COMPLEX_UNIT_SP, horizontal ? 14 : 15);
 			speed.setTextColor(YoldaRadarCore.overSpeed(sp, lim) ? 0xFFEF4444 : over ? 0xFFFBBF24 : t.ink);
 		} else {
 			speed.setVisibility(GONE);

@@ -797,6 +797,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phNowTitle = phNowTag = phPark = phWeatherPlace = null;
 			phNowIcon = null;
 			phNowPlate = null;
+			phOverlay = null;
 			phPlay = null;
 			phNow = null;
 		}
@@ -1237,6 +1238,23 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private boolean panoBuiltWithVideo;
 
 	/** Videoyu Şimdi çalıyor kartının alanına yerleştir (alan null: video eski yerine). */
+	@Nullable
+	private View phOverlay;
+	private final Runnable hideOverlay = () -> {
+		View o = phOverlay;
+		if ((o != null) && o.isAttachedToWindow()) o.animate().alpha(0f).setDuration(300).start();
+	};
+
+	/** Pano videosu: üstteki ad / düğme şeridini göster, 5 sn sonra gizle (videoyu kapatmasın). */
+	private void showVideoOverlay() {
+		View o = phOverlay;
+		if (o == null) return;
+		o.animate().cancel();
+		o.setAlpha(1f);
+		o.removeCallbacks(hideOverlay);
+		o.postDelayed(hideOverlay, 5000);
+	}
+
 	private void placeInlineVideo(@Nullable View area) {
 		try {
 			me.aap.fermata.ui.view.BodyLayout body = getActivityDelegate().getBody();
@@ -1421,12 +1439,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		nr.addView(phPlay, ppl);
 		phNext = nowCtl(ctx, R.drawable.yi_next, "Sonraki", v -> a.getMediaSessionCallback().onSkipToNext());
 		nr.addView(phNext, new LinearLayout.LayoutParams(dp(48), dp(48)));
-		now.addView(nr, new LinearLayout.LayoutParams(-1, -2));
+		// video oynarken ad ve düğmeler videonun üstünde (altta ayrı satır videoyu küçültüyordu): aşağıda yerleşir
+		if (!panoBuiltWithVideo) {
+			now.addView(nr, new LinearLayout.LayoutParams(-1, -2));
+			phOverlay = null;
+		}
 		LinearLayout acts = bar;
 		// alt şerit: hepsi aynı biçim (renkli yuvarlak simge + ad); "Aç" yok: video alanına dokunmak açıyor
 		String[][] an = {{"Ses", "eq"}, {"Favoriler", "fav"}};
 		int[] ai = {R.drawable.equalizer, R.drawable.yi_star};
-		int[] ac = {0xFFC084FC, 0xFFFACC15};
+		int[] ac = {0xFFC084FC, YoldaStyle.signal(ctx)}; // Favoriler temanın vurgusunda
 		for (int i = 0; i < an.length; i++) {
 			String k = an[i][1];
 			acts.addView(barChip(ctx, an[i][0], ai[i], ac[i], v -> {
@@ -1481,6 +1503,21 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			lbl.topMargin = dp(19);
 			lbl.leftMargin = dp(62);
 			art.addView(phLiveBadge, lbl);
+			// alt şerit videonun üstünde: koyu geçişli zemin, birkaç saniye sonra kaybolur, dokununca geri gelir
+			nr.setPadding(dp(12), dp(18), dp(12), dp(10));
+			GradientDrawable sc = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xB3000000, 0x00000000});
+			float rr = dp(16);
+			sc.setCornerRadii(new float[]{0, 0, 0, 0, rr, rr, rr, rr});
+			nr.setBackground(sc);
+			phNowPlate.setVisibility(View.GONE); // simge videoda gereksiz: ad için yer
+			phPlay.setPadding(dp(12), dp(12), dp(12), dp(12));
+			art.addView(nr, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+			phOverlay = nr;
+			showVideoOverlay();
+			art.setOnTouchListener((v, e) -> {
+				if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) showVideoOverlay();
+				return false;
+			});
 			art.post(() -> placeInlineVideo(art));
 			art.addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, orr, ob) -> { // ölçü değişince yeniden yerleştir
 				if (((r - l) != (orr - ol)) || ((b - t2) != (ob - ot)) || (l != ol) || (t2 != ot)) v.post(() -> placeInlineVideo(art));
@@ -1570,7 +1607,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				{"Benzinlik", R.drawable.yi_fuel}, {"Otopark", R.drawable.yi_parking}};
 		for (Object[] o : q) {
 			String nm = (String) o[0];
-			quick.addView(barChip(ctx, nm, (int) o[1], 0xFFF59E0B, v -> {
+			quick.addView(barChip(ctx, nm, (int) o[1], YoldaStyle.signal(ctx), v -> {
 				switch (nm) {
 					case "Ev" -> NavFragment.voiceGo(a, "home", null);
 					case "İş" -> NavFragment.voiceGo(a, "work", null);
@@ -2706,7 +2743,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			View fill = new View(ctx);
 			GradientDrawable fg = new GradientDrawable();
 			fg.setCornerRadius(dp(2));
-			fg.setColor(0xFFE2B866);
+			fg.setColor(YoldaStyle.signal(ctx));
 			fill.setBackground(fg);
 			fill.setPivotX(0);
 			fill.setScaleX(pc / 100f);
