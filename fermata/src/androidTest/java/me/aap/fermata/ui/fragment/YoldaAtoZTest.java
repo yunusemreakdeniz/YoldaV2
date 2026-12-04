@@ -1748,7 +1748,9 @@ public class YoldaAtoZTest {
 			waitIdle(1500);
 			String label = String.valueOf(ctx().getPackageManager().getApplicationLabel(ctx().getApplicationInfo().packageName
 					.equals(pkg) ? ctx().getApplicationInfo() : appInfo(pkg)));
-			assertNotNull("Eklenen uygulama kartta görünmeli: " + label, onMain(a -> byDescExact(a.getActiveFragment().getView(), label)));
+			boolean shown = waitFor(4000, () -> onMain(a -> byDescExact(a.getActiveFragment().getView(), label)) != null);
+			shot("telefon_karti_uygulama");
+			assertTrue("Eklenen uygulama kartta görünmeli: " + label, shown);
 			View add = onMain(a -> byDesc(a.getActiveFragment().getView(), "Uygulama ekle"));
 			assertNotNull("＋ (Uygulama ekle) olmalı", add);
 			onMain(a -> {
