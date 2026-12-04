@@ -4065,7 +4065,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int nh = Math.min(h - dp(12), wide ? dp(460) : dp(620));
 		if (YoldaStyle.v5) { // v5: kart biraz küçük, sağda ve solda komşu kartlar az görünür
 			nw = Math.min(Math.round(w * 0.68f), dp(460));
-			nh = Math.min(Math.round(h * 0.9f), dp(420));
+			nh = Math.min(h - dp(6), dp(440)); // alanın neredeyse tamamı: kart alttaki göstergeye yakın (arada boşluk kalmasın)
 		}
 		if (car && (nw != cardW)) {
 			View rv = root;
@@ -4135,7 +4135,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		topRow.setPadding((deckSide != null) ? dp(8) : dp(22), YoldaStyle.cutoutTop(ctx) + dp(sh ? 2 : 12), dp(18), 0);
 		if (clockView != null) clockView.setTextSize((deckSide != null) ? (sh ? 34 : 40) : (sh ? 22 : 28));
-		if (dots != null) dots.setPadding(0, dp(sh ? 2 : 6), 0, dp(sh ? 4 : 14));
+		if (dots != null) dots.setPadding(0, dp((sh || YoldaStyle.v5) ? 0 : 6), 0, dp(sh ? 4 : 14));
 		if (list != null) {
 			ViewGroup.LayoutParams lp = list.getLayoutParams();
 			if (lp instanceof LinearLayout.LayoutParams llp) {
