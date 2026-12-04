@@ -2328,6 +2328,16 @@ public class MainActivityDelegate extends ActivityDelegate
 			yoldaPageBarFid = fid;
 			App.get().getHandler().post(this::updateBodyTopPadding);
 		}
+		// araç çubuğunun sol payı (sayfa çubuğu varsa yanında): yalnız kurulurken hesaplanıyordu, çubuk sonradan
+		// gelince sayfa düğmeleri mikrofonla çakışıyordu
+		View tbv = findViewById(R.id.tool_bar);
+		if ((tbv != null) && (tbv.getLayoutParams() instanceof ConstraintLayout.LayoutParams tbl)) {
+			int lm = toIntPx(ctx, me.aap.fermata.ui.view.YoldaStyle.searchLeftDp() + toolbarBarPad());
+			if (tbl.leftMargin != lm) {
+				tbl.leftMargin = lm;
+				tbv.setLayoutParams(tbl);
+			}
+		}
 		if (yoldaPageBar != null) {
 			yoldaPageBar.setLandHome(pageBar && landHome);
 			yoldaPageBar.setHome(homeBar);
