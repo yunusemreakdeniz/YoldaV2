@@ -6436,6 +6436,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		midSpace = null;
 		if ((mid != null) && (content != null)) { // içerik kartın ortasında, dikeyde ortalı; altta ana düğme ve ›
 			mid.addView(content, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
+			// orta alan en az içeriğin boyu (kalan yer de onun): kısa kartta çipler kırpılıyordu
+			LinearLayout.LayoutParams mlp = (LinearLayout.LayoutParams) mid.getLayoutParams();
+			mlp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+			mid.setLayoutParams(mlp);
 			fade.add(content);
 			if (primary != null) bottom.addView(primary, new LinearLayout.LayoutParams(0, Math.max(dp(48), dp(fz.chipH())), 1f));
 			else bottom.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
