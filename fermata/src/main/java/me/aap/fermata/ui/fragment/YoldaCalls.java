@@ -154,6 +154,8 @@ public final class YoldaCalls {
 	public static void call(MainActivityDelegate a, Contact c) {
 		Context ctx = a.getContext();
 		YoldaLog.add("Arama: " + c.name());
+		me.aap.fermata.ui.view.YoldaCallScreen.lastName = c.name(); // arama ekranında ad görünsün
+		me.aap.fermata.ui.view.YoldaCallScreen.lastNumber = c.number();
 		if (ctx.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
 			if (place(ctx, c)) return;
 			start(ctx, new Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(c.number()))), c);

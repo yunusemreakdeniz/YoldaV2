@@ -173,6 +173,139 @@ public class YoldaUiUxTest {
 	}
 
 	/**
+	 * v5 (araç, 800×480 dp): solda sabit sütun, sağda çalışma alanı; kabuk yok. Sütun alanla çakışmaz, imza
+	 * sütunda saatin yanında, sesli komut düğmesi geniş, sayfalarda Geri / Ana sayfa sütunda, destede komşu kartlar
+	 * kenardan görünür, her görünümde Düzenle var, kart renkleri (skala / tek renk) uygulanır.
+	 */
+	@Test
+	public void v5SutunVeAlan() {
+		List<String> all = new ArrayList<>();
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		shell("wm size 640x1066");
+		shell("wm density 213");
+		waitIdle(3000);
+		try {
+			onMain(a -> {
+				a.showFragment(R.id.home_fragment);
+				return null;
+			});
+			setView("deck");
+			waitIdle(2500);
+			String geo = onMain(a -> {
+				Activity act = (Activity) a.getContext();
+				me.aap.fermata.ui.view.YoldaRail r = a.getYoldaRail();
+				View body = act.findViewById(R.id.body_layout);
+				float d = act.getResources().getDisplayMetrics().density;
+				StringBuilder err = new StringBuilder();
+				if (!me.aap.fermata.ui.view.YoldaStyle.v5) err.append("v5 açık değil; ");
+				if ((r == null) || (r.getVisibility() != View.VISIBLE)) return err.append("sütun görünmüyor").toString();
+				if (rect(body).left < rect(r).right - 2) err.append("alan sütunun üstüne biniyor; ");
+				View mic = r.getMicButton();
+				if ((mic.getWidth() < 150 * d) || (mic.getHeight() < 52 * d)) err.append("ses düğmesi dar: ").append(mic.getWidth() / d).append("; ");
+				if (a.getYoldaVoiceButton() != mic) err.append("sesli düğme sütundaki değil; ");
+				View sig = r.findViewWithTag("yolda_signature");
+				if ((sig == null) || !sig.isShown()) err.append("imza sütunda yok; ");
+				// kabuk yok: sütun dışında görünür sesli / geri / ana sayfa düğmesi kalmamalı
+				View db = a.getDeckBackButton();
+				if ((db != null) && db.isShown()) err.append("kabuktaki ana sayfa düğmesi görünüyor; ");
+				return err.toString();
+			});
+			if (!geo.isEmpty()) all.add("v5 deste: " + geo);
+			// destede komşu kartlar kenardan görünür
+			float side = onMain(a -> {
+				if (!(a.getActiveFragment() instanceof YoldaDeckFragment d)) return 0f;
+				androidx.recyclerview.widget.RecyclerView rv = findRv(d.getView());
+				if (rv == null) return 0f;
+				float best = 0f;
+				int mid = rv.getWidth() / 2;
+				for (int i = 0; i < rv.getChildCount(); i++) {
+					View c = rv.getChildAt(i);
+					if (Math.abs((c.getLeft() + c.getRight()) / 2 - mid) < c.getWidth() / 3) continue;
+					if ((c.getRight() > 0) && (c.getLeft() < rv.getWidth())) best = Math.max(best, c.getAlpha());
+				}
+				return best;
+			});
+			if (side < 0.2f) all.add("v5 deste: komşu kartlar görünmüyor (saydamlık " + side + ")");
+			all.addAll(audit("v5_deste"));
+			for (String view : new String[]{"pano", "grid", "dash"}) {
+				setView(view);
+				waitIdle(2500);
+				boolean edit = onMain(a -> hasDesc(a.getActiveFragment().getView(), "Kartları düzenle"));
+				if (!edit) all.add("v5 " + view + ": Düzenle düğmesi yok");
+				all.addAll(audit("v5_" + view));
+			}
+			setView("deck");
+			waitIdle(2000);
+			// sayfa açılınca: Geri ve Ana sayfa sütunda; Geri ana sayfaya döndürür
+			onMain(a -> {
+				a.showFragment(R.id.yolda_weather_fragment);
+				return null;
+			});
+			waitIdle(2500);
+			all.addAll(audit("v5_hava"));
+			boolean back = onMain(a -> {
+				View g = findDesc(a.getYoldaRail(), "Geri");
+				if ((g == null) || !g.isShown()) return false;
+				g.performClick();
+				return true;
+			});
+			if (!back) all.add("v5 sayfa: sütunda Geri yok");
+			waitIdle(1500);
+			if (onMain(a -> a.getActiveFragmentId()) != R.id.home_fragment) all.add("v5: Geri ana sayfaya dönmedi");
+			// kart renkleri: skala ve tek renk
+			for (String m : new String[]{"scale:0", "single:5"}) {
+				me.aap.fermata.ui.view.YoldaCardColors.set(ctx(), m);
+				waitIdle(2500);
+				screenshot("v5_kart_renkleri_" + m.replace(':', '_'));
+			}
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaThemePicker.show(a);
+				return null;
+			});
+			waitIdle(1200);
+			all.addAll(audit("v5_tema_secici"));
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaThemePicker.hide(a);
+				return null;
+			});
+		} finally {
+			me.aap.fermata.ui.view.YoldaCardColors.set(ctx(), "theme");
+			setView("deck");
+		}
+		assertTrue(fmt(all), all.isEmpty());
+	}
+
+	private void setView(String view) {
+		onMain(a -> {
+			try {
+				if (a.getActiveFragment() instanceof YoldaDeckFragment d) {
+					java.lang.reflect.Method m = YoldaDeckFragment.class.getDeclaredMethod("setHomeView", String.class);
+					m.setAccessible(true);
+					m.invoke(d, view);
+				}
+			} catch (Exception ex) {
+				throw new RuntimeException(ex);
+			}
+			return null;
+		});
+	}
+
+	private static boolean hasDesc(View v, String d) {
+		return findDesc(v, d) != null;
+	}
+
+	@androidx.annotation.Nullable
+	private static View findDesc(View v, String d) {
+		if (v == null) return null;
+		if (v.isShown() && (v.getContentDescription() != null) && d.contentEquals(v.getContentDescription())) return v;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			View f = findDesc(g.getChildAt(i), d);
+			if (f != null) return f;
+		}
+		return null;
+	}
+
+	/**
 	 * Yatay tutulan geniş telefon (2340×1080, 420 dpi ≈ 891×411 dp; kullanıcının telefonu): alçak ekranda kartın
 	 * içi kesilmemeli (önceden "Aç" düğmesi ve kutucuklar kartın altından taşıyordu). Oynatıcı çubuğu açıkken de.
 	 */
@@ -202,7 +335,9 @@ public class YoldaUiUxTest {
 			return (card == null) ? new int[]{0, 1, 0, 0} : new int[]{card.getWidth(), rv.getWidth(), card.getTop(), rv.getHeight()};
 		});
 		android.util.Log.i(TAG, "Yatay kart: " + cw[0] + "/" + cw[1] + " px genişlik, üstten " + cw[2] + " px");
-		assertTrue("Yatayda kart listenin en az %70'i genişliğinde olmalı: " + cw[0] + "/" + cw[1], cw[0] >= cw[1] * 0.7f);
+		// v5'te (sabit sütun) kart biraz küçük: komşu kartlar kenarlardan görünür
+		float minW = me.aap.fermata.ui.view.YoldaStyle.v5 ? 0.6f : 0.7f;
+		assertTrue("Yatayda kart listenin en az %" + Math.round(minW * 100) + "'i genişliğinde olmalı: " + cw[0] + "/" + cw[1], cw[0] >= cw[1] * minW);
 		assertTrue("Yatayda kart üstte olmalı: " + cw[2], cw[2] <= Math.round(8 * ctx().getResources().getDisplayMetrics().density));
 		onMain(a -> {
 			a.getControlPanel().setVisibility(View.VISIBLE);

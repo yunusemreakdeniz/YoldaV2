@@ -1,0 +1,419 @@
+package me.aap.fermata.ui.view;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.Nullable;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+import me.aap.fermata.R;
+import me.aap.fermata.media.lib.MediaLib;
+import me.aap.fermata.media.service.MediaSessionCallback;
+import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.fragment.NavFragment;
+import me.aap.fermata.ui.fragment.RadarFragment;
+import me.aap.fermata.ui.fragment.YoldaRadar;
+import me.aap.fermata.ui.fragment.YoldaRadarCore;
+import me.aap.fermata.ui.fragment.YoldaWeather;
+
+/**
+ * v5 sabit sol sütun (yatay, en az 720 dp; araç ekranı): saat ve yanında imza, tarih, hava, hız sınırı / anlık hız /
+ * radar, menü öğeleri (ana sayfada kısayollar; diğer sayfalarda ‹ Geri ve ⌂ Ana sayfa), yalnız ses halinde mini
+ * oynatıcı ve en altta geniş "Hey Yolda" düğmesi. Sağda tek çalışma alanı: bütün sayfalar, video ve arama orada
+ * açılır. Kabuk (yüzen düğmeler) bu düzende yoktur.
+ */
+public final class YoldaRail extends LinearLayout {
+	public static final int WIDTH_DP = 184;
+	private final MainActivityDelegate a;
+	private final TextView clock, date, wx, sign, speed, speedSub;
+	private final LinearLayout menu;
+	private final LinearLayout mini;
+	private final TextView miniTitle, miniSub;
+	private final ImageView miniPlay;
+	private final LinearLayout mic;
+	private final Runnable radarListener = this::updateSpeed;
+	private final Runnable tick = new Runnable() {
+		@Override
+		public void run() {
+			if (++ticks % 30 == 0) lastClock = ""; // hava yazısı yarım dakikada bir yenilensin
+			updateClock();
+			updateMini();
+			postDelayed(this, 1000);
+		}
+	};
+	private int menuKey = -1;
+	private int ticks;
+
+	public YoldaRail(MainActivityDelegate a) {
+		super(a.getContext());
+		this.a = a;
+		Context ctx = getContext();
+		YoldaStyle.Theme t = YoldaStyle.current(ctx);
+		setOrientation(VERTICAL);
+		setClipChildren(false);
+		setClickable(false);
+
+		// saat + imza (imza her ekranda saatin sağında, sabit)
+		LinearLayout top = new LinearLayout(ctx);
+		top.setGravity(Gravity.BOTTOM);
+		top.setClickable(true);
+		top.setContentDescription("Hava durumu");
+		top.setOnClickListener(v -> a.showFragment(R.id.yolda_weather_fragment));
+		clock = text(ctx, "", 40, true, t.ink);
+		clock.setIncludeFontPadding(false);
+		clock.setLetterSpacing(-0.03f);
+		clock.setSingleLine(true);
+		top.addView(clock, new LayoutParams(0, -2, 1f));
+		TextView sig = new TextView(ctx);
+		sig.setText("Akdeniz");
+		try {
+			sig.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.yolda_signature));
+		} catch (Throwable ignore) {
+		}
+		sig.setTextSize(22);
+		sig.setTextColor(0x80F5F2F6);
+		sig.setRotation(-5f);
+		sig.setIncludeFontPadding(false);
+		sig.setSingleLine(true);
+		sig.setTag("yolda_signature");
+		sig.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+		LayoutParams sl = new LayoutParams(-2, -2);
+		sl.bottomMargin = dp(5);
+		top.addView(sig, sl);
+		addView(top);
+		date = text(ctx, "", 13, false, t.muted);
+		date.setSingleLine(true);
+		date.setEllipsize(TextUtils.TruncateAt.END);
+		date.setPadding(0, dp(6), 0, 0);
+		date.setOnClickListener(v -> a.showFragment(R.id.yolda_weather_fragment));
+		addView(date);
+		wx = text(ctx, "", 13, false, t.muted);
+		wx.setSingleLine(true);
+		wx.setEllipsize(TextUtils.TruncateAt.END);
+		wx.setPadding(0, dp(3), 0, 0);
+		wx.setOnClickListener(v -> a.showFragment(R.id.yolda_weather_fragment));
+		addView(wx);
+		View hr = new View(ctx);
+		hr.setBackgroundColor(0x14FFFFFF);
+		LayoutParams hl = new LayoutParams(-1, Math.max(1, dp(1)));
+		hl.topMargin = hl.bottomMargin = dp(12);
+		addView(hr, hl);
+
+		// hız: levha (sınır) 52, anlık hız 30, altında radar / sınır
+		LinearLayout sp = new LinearLayout(ctx);
+		sp.setGravity(Gravity.CENTER_VERTICAL);
+		sp.setClickable(true);
+		sp.setContentDescription("Hız ve radar");
+		sp.setMinimumHeight(dp(52));
+		sp.setOnClickListener(v -> a.showFragment(R.id.yolda_radar_fragment));
+		sign = text(ctx, "—", 20, true, 0xFF141014);
+		sign.setGravity(Gravity.CENTER);
+		GradientDrawable sg = new GradientDrawable();
+		sg.setShape(GradientDrawable.OVAL);
+		sg.setColor(0xFFFFFFFF);
+		sg.setStroke(dp(6), 0xFFE53935);
+		sign.setBackground(sg);
+		sp.addView(sign, new LayoutParams(dp(52), dp(52)));
+		LinearLayout sc = new LinearLayout(ctx);
+		sc.setOrientation(VERTICAL);
+		sc.setPadding(dp(12), 0, 0, 0);
+		speed = text(ctx, "—", 30, true, t.ink);
+		speed.setSingleLine(true);
+		speed.setIncludeFontPadding(false);
+		sc.addView(speed);
+		speedSub = text(ctx, "", 12, false, t.muted);
+		speedSub.setSingleLine(true);
+		speedSub.setEllipsize(TextUtils.TruncateAt.END);
+		speedSub.setPadding(0, dp(4), 0, 0);
+		sc.addView(speedSub);
+		sp.addView(sc, new LayoutParams(0, -2, 1f));
+		addView(sp);
+
+		addView(new View(ctx), new LayoutParams(-1, 0, 1f));
+		menu = new LinearLayout(ctx);
+		menu.setOrientation(VERTICAL);
+		addView(menu, new LayoutParams(-1, -2));
+		addView(new View(ctx), new LayoutParams(-1, 0, 1f));
+
+		// yalnız ses: mini oynatıcı (dokun: alana / çalana dön, ▶❚❚, uzun bas: kapat)
+		mini = new LinearLayout(ctx);
+		mini.setGravity(Gravity.CENTER_VERTICAL);
+		mini.setPadding(dp(8), dp(8), dp(8), dp(8));
+		GradientDrawable mg = new GradientDrawable();
+		mg.setCornerRadius(dp(16));
+		mg.setColor(0x22FFFFFF);
+		mg.setStroke(Math.max(1, dp(1)), 0x59E2B866);
+		mini.setBackground(mg);
+		mini.setClickable(true);
+		mini.setContentDescription("Çalan");
+		mini.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			YoldaNowPlaying.open(a);
+		});
+		mini.setOnLongClickListener(v -> {
+			YoldaStyle.haptic(v);
+			a.yoldaClosePlayer();
+			updateMini();
+			return true;
+		});
+		LinearLayout mt = new LinearLayout(ctx);
+		mt.setOrientation(VERTICAL);
+		miniTitle = text(ctx, "", 12.5f, true, t.ink);
+		miniTitle.setSingleLine(true);
+		miniTitle.setEllipsize(TextUtils.TruncateAt.END);
+		mt.addView(miniTitle);
+		miniSub = text(ctx, "Yalnız ses · uzun bas: kapat", 10.5f, false, t.muted);
+		miniSub.setSingleLine(true);
+		miniSub.setEllipsize(TextUtils.TruncateAt.END);
+		mt.addView(miniSub);
+		LayoutParams ml = new LayoutParams(0, -2, 1f);
+		ml.leftMargin = dp(4);
+		mini.addView(mt, ml);
+		miniPlay = new ImageView(ctx);
+		miniPlay.setImageResource(R.drawable.yi_pause);
+		miniPlay.setImageTintList(ColorStateList.valueOf(0xFF24151F));
+		int pp = dp(9);
+		miniPlay.setPadding(pp, pp, pp, pp);
+		GradientDrawable pg = new GradientDrawable();
+		pg.setShape(GradientDrawable.OVAL);
+		pg.setColor(0xFFF5F2F6);
+		miniPlay.setBackground(pg);
+		miniPlay.setContentDescription("Oynat / duraklat");
+		miniPlay.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			YoldaNowPlaying.togglePlay(a);
+			updateMini();
+		});
+		mini.addView(miniPlay, new LayoutParams(dp(40), dp(40)));
+		mini.setVisibility(GONE);
+		LayoutParams mpl = new LayoutParams(-1, -2);
+		mpl.bottomMargin = dp(10);
+		addView(mini, mpl);
+
+		// geniş sesli komut düğmesi
+		mic = new LinearLayout(ctx);
+		mic.setGravity(Gravity.CENTER_VERTICAL);
+		mic.setPadding(dp(6), 0, dp(14), 0);
+		GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x33E2B866, 0x12E2B866});
+		bg.setCornerRadius(dp(999));
+		bg.setStroke(Math.max(1, dp(1.5f)), 0xBFE2B866);
+		mic.setBackground(bg);
+		mic.setClickable(true);
+		mic.setFocusable(true);
+		mic.setContentDescription("Sesli komut");
+		mic.setOnClickListener(v -> {
+			v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(80)
+					.withEndAction(() -> v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()).start();
+			a.startVoiceAssistant();
+		});
+		FrameLayout dot = new FrameLayout(ctx);
+		GradientDrawable dg = new GradientDrawable();
+		dg.setShape(GradientDrawable.OVAL);
+		dg.setColors(new int[]{0xFF4A3818, 0xFF231A0E});
+		dg.setStroke(Math.max(1, dp(1)), 0x80F0C978);
+		dot.setBackground(dg);
+		ImageView mi = new ImageView(ctx);
+		mi.setImageResource(R.drawable.yi_mic);
+		mi.setImageTintList(ColorStateList.valueOf(0xFFF0C978));
+		dot.addView(mi, new FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER));
+		mic.addView(dot, new LayoutParams(dp(46), dp(46)));
+		LinearLayout mtx = new LinearLayout(ctx);
+		mtx.setOrientation(VERTICAL);
+		mtx.setPadding(dp(12), 0, 0, 0);
+		TextView m1 = text(ctx, "Hey Yolda", 16, true, 0xFFF3D48F);
+		m1.setSingleLine(true);
+		mtx.addView(m1);
+		TextView m2 = text(ctx, "Dokun ya da söyle", 11, false, 0x9EF3D48F);
+		m2.setSingleLine(true);
+		mtx.addView(m2);
+		mic.addView(mtx, new LayoutParams(0, -2, 1f));
+		addView(mic, new LayoutParams(-1, dp(58)));
+	}
+
+	/** Sesli komut düğmesi (testler ve "dinliyor" göstergesi için). */
+	public View getMicButton() {
+		return mic;
+	}
+
+	@Override
+	protected void onAttachedToWindow() {
+		super.onAttachedToWindow();
+		YoldaRadar.addListener(radarListener);
+		removeCallbacks(tick);
+		post(tick);
+		updateSpeed();
+		refresh();
+	}
+
+	@Override
+	protected void onDetachedFromWindow() {
+		YoldaRadar.removeListener(radarListener);
+		removeCallbacks(tick);
+		super.onDetachedFromWindow();
+	}
+
+	/** Sayfa değişti / ölçü değişti: menü öğelerini (Geri, Ana sayfa, kısayollar) yeniden kur. */
+	public void refresh() {
+		int id = a.getActiveFragmentId();
+		boolean home = id == R.id.home_fragment;
+		int hdp = Math.round(getResources().getConfiguration().screenHeightDp);
+		boolean miniOn = mini.getVisibility() == VISIBLE;
+		// sabit kısım: saat bloğu ~84, çizgi 25, hız 52, mikrofon 58, boşluklar ~40; mini oynatıcı 66
+		int rows = Math.max(home ? 0 : 2, Math.min(4, (hdp - 262 - (miniOn ? 66 : 0)) / 54));
+		int key = (home ? 1000 : 0) + rows;
+		if (key == menuKey) return;
+		menuKey = key;
+		menu.removeAllViews();
+		Context ctx = getContext();
+		int n = 0;
+		if (!home) {
+			addRow(ctx, "Geri", R.drawable.yi_left, 0xFFF5F2F6, v -> a.yoldaBack(), n++);
+			addRow(ctx, "Ana sayfa", R.drawable.yi_home_fill, 0xFFF5F2F6, v -> a.yoldaGoHome(), n++);
+		}
+		Object[][] q = {{"Eve git", R.drawable.yi_home_fill, 0xFFF59E6B}, {"İşe git", R.drawable.yi_work, 0xFFF2C14E},
+				{"Benzinlik", R.drawable.yi_fuel, 0xFFF59E6B}, {"Otopark", R.drawable.yi_parking, 0xFFF2C14E}};
+		for (int i = 0; (i < q.length) && (n < rows); i++) {
+			String nm = (String) q[i][0];
+			addRow(ctx, nm, (int) q[i][1], (int) q[i][2], v -> {
+				switch (nm) {
+					case "Eve git" -> NavFragment.voiceGo(a, "home", null);
+					case "İşe git" -> NavFragment.voiceGo(a, "work", null);
+					case "Benzinlik" -> NavFragment.navigateTo(ctx, "benzin istasyonu", false);
+					default -> NavFragment.navigateTo(ctx, "otopark", false);
+				}
+			}, n++);
+		}
+	}
+
+	private void addRow(Context ctx, String name, int icon, int col, OnClickListener click, int index) {
+		LinearLayout r = new LinearLayout(ctx);
+		r.setGravity(Gravity.CENTER_VERTICAL);
+		r.setPadding(dp(7), 0, dp(12), 0);
+		GradientDrawable rb = new GradientDrawable();
+		rb.setCornerRadius(dp(14));
+		rb.setColor(0x14FFFFFF);
+		rb.setStroke(Math.max(1, dp(1)), 0x17FFFFFF);
+		r.setBackground(rb);
+		r.setClickable(true);
+		r.setFocusable(true);
+		r.setContentDescription(name);
+		r.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			click.onClick(v);
+		});
+		FrameLayout ib = new FrameLayout(ctx);
+		GradientDrawable ig = new GradientDrawable();
+		ig.setCornerRadius(dp(9));
+		ig.setColor(YoldaStyle.alpha(col, 0.16f));
+		ig.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(col, 0.30f));
+		ib.setBackground(ig);
+		ImageView ii = new ImageView(ctx);
+		ii.setImageResource(icon);
+		ii.setImageTintList(ColorStateList.valueOf(col));
+		ib.addView(ii, new FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER));
+		r.addView(ib, new LayoutParams(dp(28), dp(28)));
+		TextView tx = text(ctx, name, 14, true, YoldaStyle.current(ctx).ink);
+		tx.setSingleLine(true);
+		tx.setEllipsize(TextUtils.TruncateAt.END);
+		tx.setPadding(dp(10), 0, 0, 0);
+		r.addView(tx, new LayoutParams(0, -2, 1f));
+		r.addView(text(ctx, "›", 18, false, 0x66FFFFFF));
+		LayoutParams rl = new LayoutParams(-1, dp(46));
+		if (index > 0) rl.topMargin = dp(8);
+		menu.addView(r, rl);
+	}
+
+	private String lastClock = "";
+
+	private void updateClock() {
+		Date now = new Date();
+		String c = new SimpleDateFormat("HH:mm", Locale.ROOT).format(now);
+		if (c.equals(lastClock)) return;
+		lastClock = c;
+		clock.setText(c);
+		String d = new SimpleDateFormat("EEEE, d MMMM", new Locale("tr")).format(now);
+		date.setText(d.isEmpty() ? d : (Character.toUpperCase(d.charAt(0)) + d.substring(1)));
+		YoldaWeather.Now w = YoldaWeather.cachedNow();
+		wx.setText((w == null) ? "" : (YoldaWeather.emoji(w.code()) + " " + w.temp() + "° · " + shortCond(w.code())));
+		wx.setVisibility((w == null) ? GONE : VISIBLE);
+	}
+
+	/** Hava yeni geldi: hemen yaz (dakikayı beklemeden). */
+	public void weatherChanged() {
+		lastClock = "";
+		updateClock();
+	}
+
+	private static String shortCond(int code) {
+		String s = YoldaWeather.text(code);
+		return s.startsWith("Parçalı") ? "Parçalı" : s;
+	}
+
+	private void updateSpeed() {
+		Context ctx = getContext();
+		int lim = YoldaRadar.limit;
+		sign.setText((lim > 0) ? String.valueOf(lim) : "—");
+		boolean fix = YoldaRadar.hasFix() && (YoldaRadar.speed >= 0);
+		speed.setText(fix ? String.valueOf(YoldaRadar.speed) : "—");
+		boolean over = (lim > 0) && fix && YoldaRadarCore.overSpeed(YoldaRadar.speed, lim) && !YoldaRadar.limitEstimated;
+		speed.setTextColor(over ? 0xFFFF6B6B : YoldaStyle.current(ctx).ink);
+		YoldaRadarCore.Ahead ah = YoldaRadar.ahead;
+		speedSub.setTextColor((ah != null) ? 0xFFFDBA74 : YoldaStyle.current(ctx).muted);
+		speedSub.setText(!YoldaRadar.isEnabled(ctx) ? "Radar kapalı" : (ah != null) ? ("Radar " + RadarFragment.meters(ah.meters()))
+				: (lim > 0) ? ("km/s · Sınır " + lim + (YoldaRadar.limitEstimated ? " ~" : "")) : "km/s · Sınır bilinmiyor");
+	}
+
+	/** Mini oynatıcı: çalan bir şey var ve görüntü alanda değil (yalnız ses / müzik / radyo). */
+	private void updateMini() {
+		MediaSessionCallback cb = a.getMediaSessionCallback();
+		MediaLib.PlayableItem pi = a.getCurrentPlayable();
+		BodyLayout b = a.getBody();
+		boolean on = (pi != null) && (b != null) && b.isFrameMode() && (cb.isPlaying() || !YoldaNowPlaying.isStopped(cb));
+		if (on) {
+			String tt = YoldaNowPlaying.titleOf(cb);
+			miniTitle.setText((tt != null) ? tt : pi.getName());
+			miniSub.setText(pi.isVideo() ? "Yalnız ses · uzun bas: kapat" : "Çalıyor · uzun bas: kapat");
+			miniPlay.setImageResource(cb.isPlaying() ? R.drawable.yi_pause : R.drawable.yi_play);
+		}
+		int vis = on ? VISIBLE : GONE;
+		if (mini.getVisibility() != vis) {
+			mini.setVisibility(vis);
+			menuKey = -1; // menü satır sayısı mini oynatıcıya göre
+			refresh();
+		}
+	}
+
+	private TextView text(Context ctx, String s, float size, boolean bold, int color) {
+		TextView v = new TextView(ctx);
+		v.setText(s);
+		v.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+		v.setTextColor(color);
+		if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
+		v.setShadowLayer(dp(2), 0, dp(1), 0x40000000);
+		return v;
+	}
+
+	private int dp(float v) {
+		return Math.round(v * getResources().getDisplayMetrics().density);
+	}
+
+	@Nullable
+	public static YoldaRail find(@Nullable View host) {
+		if (!(host instanceof android.view.ViewGroup g)) return null;
+		for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof YoldaRail r) return r;
+		return null;
+	}
+}

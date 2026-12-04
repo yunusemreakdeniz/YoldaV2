@@ -459,7 +459,7 @@ public class RadarFragment extends MainActivityFragment {
 		return row;
 	}
 
-	static String meters(int m) {
+	public static String meters(int m) {
 		return (m >= 1000) ? String.format(new Locale("tr"), "%.1f km", m / 1000f) : (m + " m");
 	}
 

@@ -403,7 +403,7 @@ public final class YoldaStyle {
 	 * düğmeler kanal kartlarının, menü satırlarının üstüne binmez). Dikey telefonda düğmeler içeriğin üstünde yüzer.
 	 */
 	public static boolean sideRail(Context ctx) {
-		if (!DECK) return false;
+		if (!DECK || v5) return false;
 		try {
 			if (me.aap.fermata.ui.activity.MainActivityDelegate.get(ctx).isCarActivity()) return true;
 		} catch (Throwable ignore) {
@@ -588,7 +588,21 @@ public final class YoldaStyle {
 		return 0;
 	}
 
+	/**
+	 * v5 düzeni açık mı: solda sabit sütun (YoldaRail), sağda tek çalışma alanı; kabuk (yüzen sesli / geri / ana
+	 * sayfa düğmeleri) yok. Yatay ve en az 720 dp (araç ekranı).
+	 */
+	public static volatile boolean v5;
+
+	/** Ekran v5 düzenine uygun mu (yatay, en az 720 dp genişlik). */
+	public static boolean v5Wanted(Context ctx) {
+		if (!DECK) return false;
+		android.content.res.Configuration c = ctx.getResources().getConfiguration();
+		return (c.screenWidthDp > c.screenHeightDp) && (c.screenWidthDp >= 720);
+	}
+
 	public static int searchLeftDp() {
+		if (v5) return 12; // v5: kabuk yok, alanın kendi kenarı
 		if (DECK) return 16 + shellOffsetDp + VOICE_DP + 12; // V2: sesli düğmenin sağında, aynı hizada (araçta gövde zaten kaydırılmış)
 		return railMode ? 18 : 22; // sesli asistan artık alt menünün yanında
 	}
@@ -953,7 +967,7 @@ public final class YoldaStyle {
 
 	/** Alt menü + sesli asistan düğmesinin altında içerik kalmasın diye alt boşluk (dp). */
 	public static int bottom(android.content.Context c) {
-		return 100;
+		return v5 ? 24 : 100; // v5: altta yüzen düğme / çubuk yok
 	}
 
 	// ---- menüler ve diyaloglar: koyu cam panel, büyük dokunma alanları ----
