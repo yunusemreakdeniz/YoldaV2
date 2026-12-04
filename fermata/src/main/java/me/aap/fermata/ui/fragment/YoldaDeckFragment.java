@@ -2385,6 +2385,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			top.removeView(editBtn);
 			LinearLayout ep = editPill(ctx, v -> editBtn.performClick());
 			ep.removeViewAt(0); // hapın kendi simgesi yerine düzenle düğmesinin simgesi (✎ / ✓)
+			editBtn.setClickable(false); // dokunma hapın tamamında (simge ayrı küçük hedef olmasın)
+			editBtn.setFocusable(false);
 			ep.addView(editBtn, 0, new LinearLayout.LayoutParams(dp(30), dp(30)));
 			editBtn.setBackground(null);
 			editBtn.setPadding(dp(5), dp(5), dp(5), dp(5));
@@ -5106,7 +5108,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	public void onHiddenChanged(boolean hidden) {
 		super.onHiddenChanged(hidden);
 		if (hidden) me.aap.fermata.ui.view.YoldaTubeInline.restore(); // Pano'daki YouTube görüntüsü yerine dönsün
-		showVoiceOrb(hidden || !panoWideBuilt); // başka sayfada yüzen mikrofon görünür
+		showVoiceOrb(hidden || !(panoWideBuilt || gridBuilt || dashBuilt)); // başka sayfada yüzen mikrofon görünür; Izgara / Panel'in kendi mikrofonu var
 		if (!hidden) me.aap.utils.app.App.get().getHandler().postDelayed(quakeTick, 4000);
 		if (!hidden && (getView() != null)) getView().postDelayed(sizeCheck, 400); // gizliyken alan ölçüsü değiştiyse
 		if (!hidden && (root != null) && (phoneMode() != phoneBuilt)) { // Menü'den görünüm değişti: yeniden kur

@@ -66,12 +66,14 @@ public final class YoldaRail extends LinearLayout {
 		setClipChildren(false);
 		setClickable(false);
 
-		// saat + imza (imza her ekranda saatin sağında, sabit)
+		// saat, tarih, hava: tek dokunma alanı (hava durumu); imza her ekranda saatin sağında, sabit
+		LinearLayout tb = new LinearLayout(ctx);
+		tb.setOrientation(VERTICAL);
+		tb.setClickable(true);
+		tb.setContentDescription("Hava durumu");
+		tb.setOnClickListener(v -> a.showFragment(R.id.yolda_weather_fragment));
 		LinearLayout top = new LinearLayout(ctx);
 		top.setGravity(Gravity.BOTTOM);
-		top.setClickable(true);
-		top.setContentDescription("Hava durumu");
-		top.setOnClickListener(v -> a.showFragment(R.id.yolda_weather_fragment));
 		clock = text(ctx, "", 40, true, t.ink);
 		clock.setIncludeFontPadding(false);
 		clock.setLetterSpacing(-0.03f);
@@ -93,19 +95,18 @@ public final class YoldaRail extends LinearLayout {
 		LayoutParams sl = new LayoutParams(-2, -2);
 		sl.bottomMargin = dp(5);
 		top.addView(sig, sl);
-		addView(top);
+		tb.addView(top);
 		date = text(ctx, "", 13, false, t.muted);
 		date.setSingleLine(true);
 		date.setEllipsize(TextUtils.TruncateAt.END);
 		date.setPadding(0, dp(6), 0, 0);
-		date.setOnClickListener(v -> a.showFragment(R.id.yolda_weather_fragment));
-		addView(date);
+		tb.addView(date);
 		wx = text(ctx, "", 13, false, t.muted);
 		wx.setSingleLine(true);
 		wx.setEllipsize(TextUtils.TruncateAt.END);
 		wx.setPadding(0, dp(3), 0, 0);
-		wx.setOnClickListener(v -> a.showFragment(R.id.yolda_weather_fragment));
-		addView(wx);
+		tb.addView(wx);
+		addView(tb);
 		View hr = new View(ctx);
 		hr.setBackgroundColor(0x14FFFFFF);
 		LayoutParams hl = new LayoutParams(-1, Math.max(1, dp(1)));

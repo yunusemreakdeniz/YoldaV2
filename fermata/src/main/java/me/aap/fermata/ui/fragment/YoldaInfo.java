@@ -174,6 +174,12 @@ public final class YoldaInfo {
 		c.setConnectTimeout(8000);
 		c.setReadTimeout(12000);
 		c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) YoldaV2/2");
+		c.setInstanceFollowRedirects(true);
+		int code = c.getResponseCode();
+		if (code >= 400) { // günlükte nedeni görünsün (önceden yalnız FileNotFoundException yazıyordu)
+			c.disconnect();
+			throw new java.io.IOException("HTTP " + code + " " + url.replaceAll("[?].*", ""));
+		}
 		try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 			byte[] b = new byte[16384];
 			for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
@@ -227,12 +233,14 @@ public final class YoldaInfo {
 		boolean moved = Math.abs(la - prefs(ctx).getFloat("pr_lat", 0)) > 0.3 || Math.abs(lo - prefs(ctx).getFloat("pr_lon", 0)) > 0.3;
 		if (refresh && (!day.equals(prefs(ctx).getString("pr_day", "")) || moved)) {
 			try {
-				String js = get(String.format(Locale.ROOT, "https://api.aladhan.com/v1/timings?latitude=%.4f&longitude=%.4f&method=13", la, lo));
+				java.util.Calendar cal = java.util.Calendar.getInstance(); // tarihli adres: servis tarihsizden yönlendiriyordu
+				String js = get(String.format(Locale.ROOT, "https://api.aladhan.com/v1/timings/%02d-%02d-%04d?latitude=%.4f&longitude=%.4f&method=13",
+						cal.get(java.util.Calendar.DAY_OF_MONTH), cal.get(java.util.Calendar.MONTH) + 1, cal.get(java.util.Calendar.YEAR), la, lo));
 				parsePrayer(js); // geçerli mi
 				store(ctx, "pr", js);
 				prefs(ctx).edit().putString("pr_day", day).putFloat("pr_lat", (float) la).putFloat("pr_lon", (float) lo).apply();
 			} catch (Throwable ex) {
-				YoldaLog.add("Namaz vakitleri alınamadı: " + ex.getClass().getSimpleName());
+				YoldaLog.add("Namaz vakitleri alınamadı: " + ex.getClass().getSimpleName() + " " + ex.getMessage());
 			}
 		}
 		try {
