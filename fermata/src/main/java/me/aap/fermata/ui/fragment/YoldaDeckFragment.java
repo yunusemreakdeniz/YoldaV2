@@ -293,6 +293,28 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return (k == null) ? -1 : deck.indexOf(k);
 	}
 
+	/** Üst kapsülde ⌂ "Ana karta dön": ana kart (seçilmediyse ilk kart) ortada değilken görünür. */
+	@Nullable
+	private ImageView homeCardBtn;
+
+	private int homeTarget() {
+		int hc = homeCardIndex();
+		return (hc >= 0) ? hc : 0;
+	}
+
+	private void updateHomeCardBtn() {
+		if ((homeCardBtn == null) || (list == null)) return;
+		int c = centerPosition();
+		int vis = ((c >= 0) && (c != homeTarget()) && !editing) ? View.VISIBLE : View.GONE;
+		if (homeCardBtn.getVisibility() != vis) homeCardBtn.setVisibility(vis);
+	}
+
+	/** Ana karta (seçilmediyse ilk karta) kayarak dön. */
+	public void goHomeTarget() {
+		if ((list == null) || (deck == null) || (deck.size() == 0)) return;
+		list.smoothScrollToPosition(Math.min(homeTarget(), deck.size() - 1));
+	}
+
 	/** Ortadaki kart ana kart değilse (ve ana kart seçildiyse) true: kapsülde ⌂ görünsün. */
 	public boolean awayFromHomeCard() {
 		int hc = homeCardIndex();
@@ -2385,6 +2407,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// geçmiş (kaldırılan kartlar) ve düzenle de aynı kapsülde, başta (yalnız simge)
 		if ((editBtn != null) && (editBtn.getParent() == top)) pick.add(0, editBtn);
 		if ((restoreBtn != null) && (restoreBtn.getParent() == top)) pick.add(0, restoreBtn);
+		if ((homeCardBtn != null) && (homeCardBtn.getParent() == top)) pick.add(0, homeCardBtn);
 		LinearLayout seg = capsule(ctx);
 		android.util.TypedValue tv = new android.util.TypedValue();
 		ctx.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true);
@@ -3880,6 +3903,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams slp2 = new LinearLayout.LayoutParams(dp(48), dp(48));
 		slp2.rightMargin = hg;
 		top.addView(setBtn, slp2);
+		homeCardBtn = roundButton(ctx, R.drawable.yi_home_fill, "Ana karta dön", v -> {
+			YoldaStyle.haptic(v);
+			goHomeTarget();
+		});
+		top.addView(homeCardBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
+		homeCardBtn.setVisibility(View.GONE);
 		restoreBtn = roundButton(ctx, R.drawable.yi_history, "Kaldırılan kartlar", v -> {
 			YoldaStyle.haptic(v);
 			showRestoreMenu();
@@ -3951,6 +3980,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					int p = centerPosition();
 					if (p >= 0) prefs(rv.getContext()).edit().putInt(PREF_POS, p).apply();
 					updateDots();
+					updateHomeCardBtn();
 					showDots(); // kaydırma bitti: birkaç saniye görünür, sonra kendiliğinden gizlenir
 					try {
 						getActivityDelegate().yoldaDockChanged(); // ⌂ düğmesi: ana karttan uzaktaysa görünür
@@ -5797,6 +5827,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int keep = centerPosition(); // düzenleme kipine girip çıkarken ortadaki kart değişmesin
 		editing = on;
 		railRefresh();
+		updateHomeCardBtn();
 		updateRestoreBtn();
 		editBtn.setImageResource(on ? R.drawable.yi_check : R.drawable.yi_edit);
 		if ((editPillView != null) && (editBtn.getParent() == editPillView)) {

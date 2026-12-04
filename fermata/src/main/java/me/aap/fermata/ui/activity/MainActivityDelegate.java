@@ -1868,7 +1868,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Nullable
 	public View getYoldaVoiceButton() {
 		if (me.aap.fermata.ui.view.YoldaStyle.v5 && (yoldaRail != null)) return yoldaRail.getMicButton(); // v5: sütundaki geniş düğme
-		if (yoldaPageBarOn && (yoldaPageBar != null)) return yoldaPageBar.getMicButton(); // dar ekran iç sayfa: çubuktaki
+		if ((yoldaPageBarOn || yoldaHomeBarOn) && (yoldaPageBar != null)) return yoldaPageBar.getMicButton(); // dar ekran: çubuktaki
 		return voiceButton;
 	}
 
@@ -2055,6 +2055,8 @@ public class MainActivityDelegate extends ActivityDelegate
 	private me.aap.fermata.ui.view.YoldaPageBar yoldaPageBar;
 	/** Dar ekranda iç sayfa: sabit sayfa çubuğu görünür, kabuk yok. */
 	private boolean yoldaPageBarOn;
+	/** Dikey telefon ana sayfası: altta geniş Hey Yolda, kabuk yok. */
+	private boolean yoldaHomeBarOn;
 
 	/** Testler için: dar ekranın sayfa çubuğu (yoksa / gizliyse null). */
 	@Nullable
@@ -2068,18 +2070,19 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (pb == null) return;
 		int vis = on ? VISIBLE : GONE;
 		if (pb.getVisibility() != vis) pb.setVisibility(vis);
-		if (!on || !(pb.getLayoutParams() instanceof ConstraintLayout.LayoutParams l)) return;
+		if (!on || yoldaHomeBarOn || !(pb.getLayoutParams() instanceof ConstraintLayout.LayoutParams l)) return; // ana sayfa kipi ayrı yerleşir
 		Context ctx = getContext();
 		int s = toIntPx(ctx, me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP);
 		int top = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx);
 		int w = land ? s : 0, h = land ? 0 : s;
-		if ((l.width != w) || (l.height != h) || (l.topMargin != top) || (l.endToEnd != (land ? ConstraintLayout.LayoutParams.UNSET : ConstraintLayout.LayoutParams.PARENT_ID))) {
+		if ((l.width != w) || (l.height != h) || (l.topMargin != top) || (l.bottomMargin != 0) || (l.endToEnd != (land ? ConstraintLayout.LayoutParams.UNSET : ConstraintLayout.LayoutParams.PARENT_ID))) {
 			l.width = w;
 			l.height = h;
 			l.startToStart = l.leftToLeft = l.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
 			l.endToEnd = l.rightToRight = land ? ConstraintLayout.LayoutParams.UNSET : ConstraintLayout.LayoutParams.PARENT_ID;
 			l.bottomToBottom = land ? ConstraintLayout.LayoutParams.PARENT_ID : ConstraintLayout.LayoutParams.UNSET;
 			l.topMargin = top;
+			l.bottomMargin = l.leftMargin = l.rightMargin = 0;
 			pb.setLayoutParams(l);
 		}
 		pb.setVertical(land);
@@ -2258,12 +2261,31 @@ public class MainActivityDelegate extends ActivityDelegate
 		boolean land = cfg.screenWidthDp > cfg.screenHeightDp;
 		boolean pageBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode
 				&& (getActiveFragmentId() != R.id.home_fragment);
+		// dikey telefon ana sayfası: yüzen kabuk yerine altta geniş Hey Yolda (tasarımdaki telefon düzeni)
+		boolean homeBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode && !land && !isCarActivity()
+				&& (getActiveFragmentId() == R.id.home_fragment);
+		yoldaHomeBarOn = homeBar;
 		me.aap.fermata.ui.view.YoldaStyle.pageBar = pageBar;
 		if (pageBar != yoldaPageBarOn) {
 			yoldaPageBarOn = pageBar;
 			App.get().getHandler().post(this::updateBodyTopPadding); // kabuk payı artık yok
 		}
-		placePageBar(pageBar, land);
+		if (yoldaPageBar != null) yoldaPageBar.setHome(homeBar);
+		placePageBar(pageBar || homeBar, land && !homeBar);
+		if (homeBar && (yoldaPageBar != null) && (yoldaPageBar.getLayoutParams() instanceof ConstraintLayout.LayoutParams hl)) {
+			int s = toIntPx(ctx, me.aap.fermata.ui.view.YoldaStyle.VOICE_DP);
+			int bm = toIntPx(ctx, me.aap.fermata.ui.view.YoldaStyle.VOICE_BOTTOM_DP);
+			if ((hl.height != s) || (hl.topToTop != ConstraintLayout.LayoutParams.UNSET) || (hl.bottomMargin != bm)) {
+				hl.width = 0;
+				hl.height = s;
+				hl.startToStart = hl.leftToLeft = hl.endToEnd = hl.rightToRight = hl.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+				hl.topToTop = ConstraintLayout.LayoutParams.UNSET;
+				hl.topMargin = 0;
+				hl.bottomMargin = bm;
+				hl.leftMargin = hl.rightMargin = toIntPx(ctx, 16);
+				yoldaPageBar.setLayoutParams(hl);
+			}
+		}
 		int vis = show ? VISIBLE : GONE;
 		if (r.getVisibility() != vis) r.setVisibility(vis);
 		if (r.getLayoutParams() instanceof ConstraintLayout.LayoutParams rl) {
@@ -2324,7 +2346,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			b.setClipToOutline(false);
 			b.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
 		}
-		if (want || pageBar) hideShell();
+		if (want || pageBar || homeBar) hideShell();
 		else showShell();
 		placeControlPanel(want);
 		if (want != was) {
