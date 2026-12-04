@@ -208,7 +208,7 @@ public final class YoldaRouteRadars {
 	/**
 	 * Konuma en yakın ilçe: {id, lat×1e6, lon×1e6}. İl önce konumun il adından (telefonun adres servisi); ad
 	 * bulunamazsa ya da listedekiyle eşleşmezse (ör. "Istanbul Province", adres servisi olmayan araç ünitesi) il
-	 * merkezlerine uzaklıktan en yakın iki il denenir.
+	 * merkezlerine uzaklıktan en yakın üç il denenir.
 	 */
 	@Nullable
 	private static int[] district(Context app, CookieManager jar, JSONArray cities, double la, double lo) throws Exception {
@@ -232,7 +232,7 @@ public final class YoldaRouteRadars {
 		return best;
 	}
 
-	/** Denenecek iller: adla eşleşen; yoksa il merkezine en yakın iki il (servisin il listesindeki adla). */
+	/** Denenecek iller: adla eşleşen; yoksa il merkezine en yakın üç il (servisin il listesindeki adla). */
 	static List<Integer> citiesFor(JSONArray cities, @Nullable String il, double la, double lo) throws Exception {
 		List<Integer> out = new ArrayList<>();
 		String fi = (il != null) ? fold(il) : "";
@@ -244,19 +244,22 @@ public final class YoldaRouteRadars {
 			}
 			if (!out.isEmpty()) return out;
 		}
-		// en yakın iki il merkezi
-		String[] near = new String[2];
-		double[] nd = {Double.MAX_VALUE, Double.MAX_VALUE};
+		// en yakın üç il merkezi (sınıra yakın konumda ilçe komşu ilde olabilir)
+		String[] near = new String[3];
+		double[] nd = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
 		for (int k = 0; k < IL.length; k += 3) {
 			double d = YoldaRadarCore.dist(la, lo, (double) IL[k + 1], (double) IL[k + 2]);
-			if (d < nd[0]) {
-				nd[1] = nd[0];
-				near[1] = near[0];
-				nd[0] = d;
-				near[0] = (String) IL[k];
-			} else if (d < nd[1]) {
-				nd[1] = d;
-				near[1] = (String) IL[k];
+			String nm = (String) IL[k];
+			for (int j = 0; j < 3; j++) {
+				if (d < nd[j]) {
+					for (int m = 2; m > j; m--) {
+						nd[m] = nd[m - 1];
+						near[m] = near[m - 1];
+					}
+					nd[j] = d;
+					near[j] = nm;
+					break;
+				}
 			}
 		}
 		for (String nm : near) {

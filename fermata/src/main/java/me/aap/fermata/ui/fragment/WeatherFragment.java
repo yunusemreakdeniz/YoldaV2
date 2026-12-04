@@ -108,7 +108,9 @@ public class WeatherFragment extends MainActivityFragment {
 		scroll.setVerticalScrollBarEnabled(false);
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(YoldaStyle.side(ctx)), dp(YoldaStyle.top(ctx)), dp(YoldaStyle.side(ctx)), dp(190));
+		boolean land = wide(ctx); // yatay / araç: iki sütun (solda şimdi ve saatlik, sağda 7 gün)
+		int sidePad = YoldaStyle.v5 ? 16 : YoldaStyle.side(ctx);
+		col.setPadding(dp(sidePad), dp(YoldaStyle.v5 ? 14 : YoldaStyle.top(ctx)), dp(sidePad), dp(YoldaStyle.bottom(ctx) + 16));
 		scroll.addView(col, new ScrollView.LayoutParams(-1, -2));
 		root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
 
@@ -138,25 +140,42 @@ public class WeatherFragment extends MainActivityFragment {
 			return;
 		}
 
+		// iki sütun: yatayda yan yana, dikeyde alt alta
+		LinearLayout left = col, right = col;
+		if (land) {
+			LinearLayout cols = new LinearLayout(ctx);
+			cols.setOrientation(LinearLayout.HORIZONTAL);
+			left = new LinearLayout(ctx);
+			left.setOrientation(LinearLayout.VERTICAL);
+			right = new LinearLayout(ctx);
+			right.setOrientation(LinearLayout.VERTICAL);
+			cols.addView(left, new LinearLayout.LayoutParams(0, -2, 1.1f));
+			LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -2, 1f);
+			rl.leftMargin = dp(14);
+			cols.addView(right, rl);
+			col.addView(cols, new LinearLayout.LayoutParams(-1, -2));
+		}
+
 		// Şimdi
 		LinearLayout now = card(ctx);
 		LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
 		nlp.topMargin = dp(14);
-		col.addView(now, nlp);
+		left.addView(now, nlp);
 		LinearLayout big = new LinearLayout(ctx);
 		big.setOrientation(LinearLayout.HORIZONTAL);
 		big.setGravity(Gravity.CENTER_VERTICAL);
-		big.addView(text(ctx, YoldaWeather.emoji(d.code()), 54, false, t.ink));
+		big.addView(text(ctx, YoldaWeather.emoji(d.code()), land ? 40 : 54, false, t.ink));
 		LinearLayout bt = new LinearLayout(ctx);
 		bt.setOrientation(LinearLayout.VERTICAL);
 		bt.setPadding(dp(16), 0, 0, 0);
-		bt.addView(text(ctx, d.temp() + "°", 52, true, t.ink));
-		bt.addView(text(ctx, YoldaWeather.text(d.code()), 18, true, t.ink));
+		bt.addView(text(ctx, d.temp() + "°", land ? 40 : 52, true, t.ink));
+		bt.addView(text(ctx, YoldaWeather.text(d.code()), land ? 16 : 18, true, t.ink));
 		big.addView(bt);
 		now.addView(big);
 		TextView facts = text(ctx, "Hissedilen " + d.feels() + "° · Nem %" + d.humidity() + " · Rüzgâr " + d.wind() + " km/s"
 				+ (d.sunrise().isEmpty() ? "" : ("\nGün doğumu " + d.sunrise() + " · Gün batımı " + d.sunset())), 15, false, t.muted);
 		facts.setPadding(0, dp(10), 0, 0);
+		if (land) facts.setTextSize(13);
 		now.addView(facts);
 		double uv = YoldaWeather.uvNow();
 		if (uv >= 1) { // UV indeksi (gündüz): bant rengiyle tek satır
@@ -185,7 +204,7 @@ public class WeatherFragment extends MainActivityFragment {
 		}
 
 		// Saatlik
-		col.addView(section(ctx, "Saatlik"));
+		left.addView(section(ctx, "Saatlik"));
 		LinearLayout hours = new LinearLayout(ctx);
 		hours.setOrientation(LinearLayout.HORIZONTAL);
 		for (YoldaWeather.HourD h : d.hours()) {
@@ -204,10 +223,12 @@ public class WeatherFragment extends MainActivityFragment {
 		HorizontalScrollView hs = new HorizontalScrollView(ctx);
 		hs.setHorizontalScrollBarEnabled(false);
 		hs.addView(hours);
-		col.addView(hs);
+		left.addView(hs);
 
 		// 7 gün
-		col.addView(section(ctx, "7 gün"));
+		TextView dsec = section(ctx, "7 gün");
+		if (land) dsec.setPadding(dp(4), dp(14), dp(4), 0);
+		right.addView(dsec);
 		SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
 		SimpleDateFormat out = new SimpleDateFormat("EEEE", new Locale("tr"));
 		for (int i = 0; i < d.days().size(); i++) {
@@ -226,7 +247,7 @@ public class WeatherFragment extends MainActivityFragment {
 			LinearLayout r = card(ctx);
 			r.setOrientation(LinearLayout.HORIZONTAL);
 			r.setGravity(Gravity.CENTER_VERTICAL);
-			r.setPadding(dp(16), dp(10), dp(16), dp(10));
+			r.setPadding(dp(16), dp(land ? 7 : 10), dp(16), dp(land ? 7 : 10));
 			TextView dn = text(ctx, name, 16, true, t.ink);
 			r.addView(dn, new LinearLayout.LayoutParams(0, -2, 1f));
 			r.addView(text(ctx, YoldaWeather.emoji(day.code()), 22, false, t.ink));
@@ -239,12 +260,20 @@ public class WeatherFragment extends MainActivityFragment {
 			r.setContentDescription(name + ", " + YoldaWeather.text(day.code()) + ", en yüksek " + day.max() + ", en düşük "
 					+ day.min() + ((day.pop() > 0) ? (", yağış yüzde " + day.pop()) : ""));
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-			lp.topMargin = dp(8);
-			col.addView(r, lp);
+			lp.topMargin = dp(land ? 6 : 8);
+			right.addView(r, lp);
 		}
 		TextView src = text(ctx, "Kaynak: Open-Meteo", 12, false, t.muted);
 		src.setPadding(dp(4), dp(16), dp(4), 0);
 		col.addView(src);
+	}
+
+	/** Alan yatay ve yeterince geniş mi (iki sütun). */
+	private boolean wide(Context ctx) {
+		int w = (root != null) && (root.getWidth() > 0) ? Math.round(root.getWidth() / getResources().getDisplayMetrics().density)
+				: YoldaStyle.widthDp(ctx) - (YoldaStyle.v5 ? 240 : 0);
+		android.content.res.Configuration c = getResources().getConfiguration();
+		return (c.screenWidthDp > c.screenHeightDp) && (w >= 520);
 	}
 
 	private LinearLayout card(Context ctx) {

@@ -859,6 +859,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		showYoldaBack(videoMode && !inline);
 		me.aap.fermata.ui.view.YoldaQualityPill.update(this); // video izlerken sağ üstte kalite düğmesi
 		updateBodyTopPadding(); // tam ekran videoda soldaki pay kalkar
+		if (!videoMode) yoldaV5Full = false;
+		applyYoldaRail();
 		if (cp != null) cp.yoldaRefreshVisibility();
 
 		if (!checkMirroringMode(false)) {
@@ -1126,6 +1128,10 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (me.aap.fermata.ui.view.YoldaThemePicker.hide(this)) return; // açık tema seçimi önce kapanır
 		if (me.aap.fermata.ui.view.YoldaNowPlaying.hide(this)) return; // önce "Şimdi çalıyor" kapanır
 		BodyLayout b = getBody();
+		if (yoldaV5Full && videoMode) { // v5: tam ekrandan alana dön (video sürer)
+			setYoldaFull(false);
+			return;
+		}
 		if ((b != null) && (b.isVideoMode() || b.isBothMode())) { // tam ekran / bölünmüş videodan çık: yayın sürer
 			BodyLayout.yoldaSplit = false;
 			b.setMode(BodyLayout.Mode.FRAME);
@@ -1146,6 +1152,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		View host = findViewById(R.id.main_activity);
 		if (!(host instanceof ConstraintLayout cl)) return;
 		if (!show) {
+			if (yoldaFullBtn != null) yoldaFullBtn.setVisibility(GONE);
 			if (yoldaBack != null) yoldaBack.setVisibility(GONE);
 			if (yoldaSplit != null) yoldaSplit.setVisibility(GONE);
 			if (yoldaClose != null) yoldaClose.setVisibility(GONE);
@@ -1179,6 +1186,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		yoldaBack.animate().alpha(0.92f).setDuration(200).start();
 		showSplitButton(cl);
 		showCloseButton(cl);
+		showFullButton(cl);
+		anchorVideoButtons();
 	}
 
 	/** Tam ekran videoda sağ üstte ✕: videoyu doğrudan kapatır (durdurur, video ekranından çıkar). */
@@ -1388,6 +1397,10 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	private void yoldaBackPressed() {
+		if (yoldaV5Full && videoMode) { // v5: tam ekrandan alana dön
+			setYoldaFull(false);
+			return;
+		}
 		onBackPressed(); // video → çerçeve; web tam ekranı → normal sayfa
 		App.get().getHandler().postDelayed(() -> {
 			if (videoMode) setVideoMode(false, null); // hâlâ tam ekransa zorla çık
@@ -1846,6 +1859,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	@Nullable
 	public View getYoldaVoiceButton() {
+		if (me.aap.fermata.ui.view.YoldaStyle.v5 && (yoldaRail != null)) return yoldaRail.getMicButton(); // v5: sütundaki geniş düğme
 		return voiceButton;
 	}
 
@@ -1998,6 +2012,237 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 		me.aap.fermata.ui.fragment.YoldaLog.add("Tema: " + me.aap.fermata.ui.view.YoldaStyle.current(ctx).name
 				+ " (" + (isCarActivity() ? "araç" : "telefon") + ")");
+	}
+
+	// ---- v5: sabit sol sütun + tek çalışma alanı (kabuk yok) ----
+
+	@Nullable
+	private me.aap.fermata.ui.view.YoldaRail yoldaRail;
+	/** v5: video tam ekranda (sütun gizli); küçültünce alana döner. */
+	private boolean yoldaV5Full;
+	@Nullable
+	private AppCompatImageView yoldaFullBtn;
+	private boolean yoldaStageBg;
+	@Nullable
+	private android.graphics.drawable.Drawable yoldaBodyBg;
+
+	@Nullable
+	public me.aap.fermata.ui.view.YoldaRail getYoldaRail() {
+		return yoldaRail;
+	}
+
+	/** Ana sayfa (sütundaki "Ana sayfa" ve kabuktaki ⌂ ile aynı). */
+	public void yoldaGoHome() {
+		me.aap.fermata.ui.view.YoldaNowPlaying.hide(this);
+		showFragment(R.id.home_fragment);
+		App.get().getHandler().postDelayed(() -> {
+			if (getActiveFragment() instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d) d.goHomeCard();
+		}, 120);
+	}
+
+	/** v5 video tam ekranda mı. */
+	public boolean isYoldaFull() {
+		return yoldaV5Full;
+	}
+
+	/** v5: videoyu tam ekran yap (sütun gizlenir) ya da alana geri al. */
+	public void setYoldaFull(boolean full) {
+		if (yoldaV5Full == full) return;
+		yoldaV5Full = full;
+		me.aap.fermata.ui.fragment.YoldaLog.add(full ? "Video tam ekran" : "Video alana döndü");
+		applyYoldaRail();
+		updateFullButton();
+	}
+
+	private void installYoldaRail(ConstraintLayout host) {
+		Context ctx = host.getContext();
+		me.aap.fermata.ui.view.YoldaRail r = new me.aap.fermata.ui.view.YoldaRail(this);
+		r.setId(View.generateViewId());
+		r.setElevation(toIntPx(ctx, 13));
+		ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(
+				toIntPx(ctx, me.aap.fermata.ui.view.YoldaRail.WIDTH_DP + 22), 0);
+		lp.startToStart = lp.topToTop = lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+		host.addView(r, lp);
+		yoldaRail = r;
+		r.setVisibility(GONE);
+		for (int id : new int[]{R.id.body_layout, R.id.tool_bar, R.id.control_panel}) {
+			View v = host.findViewById(id);
+			if ((v != null) && (v.getLayoutParams() instanceof ConstraintLayout.LayoutParams vl)) {
+				vl.startToStart = ConstraintLayout.LayoutParams.UNSET;
+				vl.startToEnd = r.getId();
+				v.setLayoutParams(vl);
+			}
+		}
+		// Kabuk v5'te hiç görünmez: düğmelerin kendi güncellemeleri yeniden açsa da her çizimden önce kapatılır
+		host.getViewTreeObserver().addOnPreDrawListener(() -> {
+			if (me.aap.fermata.ui.view.YoldaStyle.v5) hideShell();
+			return true;
+		});
+		host.addOnLayoutChangeListener((v, l, t, rr, b, ol, ot, or, ob) -> {
+			if ((rr - l != or - ol) || (b - t != ob - ot)) v.post(this::applyYoldaRail);
+		});
+		addBroadcastListener((me.aap.utils.ui.activity.ActivityListener) (a, e) -> {
+			if (e == me.aap.utils.ui.activity.ActivityListener.FRAGMENT_CHANGED) {
+				applyYoldaRail();
+				if (yoldaRail != null) yoldaRail.refresh();
+			}
+		});
+		host.post(this::applyYoldaRail);
+		me.aap.fermata.ui.view.YoldaCallScreen.start(this); // telefon araması: çalışma alanında arama ekranı
+	}
+
+	private void hideShell() {
+		for (View v : new View[]{voiceButton, deckBack, deckPrev, deckPark, dock, orb, speedRail}) {
+			if ((v != null) && (v.getVisibility() != GONE)) v.setVisibility(GONE);
+		}
+		ControlPanelView cp = getControlPanel();
+		// alttaki oynatıcı çubuğu yok: çalan sütundaki mini oynatıcıda; videoda denetimler videonun üstünde kalır
+		if (!videoMode && (cp != null) && (cp.getVisibility() == VISIBLE)) cp.setVisibility(GONE);
+	}
+
+	/** v5 düzenini uygula: sütun, çalışma alanının çerçevesi ve tam ekran. Ekran ölçüsü / sayfa / video değişince. */
+	public void applyYoldaRail() {
+		me.aap.fermata.ui.view.YoldaRail r = yoldaRail;
+		BodyLayout b = getBody();
+		if ((r == null) || (b == null)) return;
+		Context ctx = getContext();
+		boolean want = me.aap.fermata.ui.view.YoldaStyle.v5Wanted(ctx);
+		boolean was = me.aap.fermata.ui.view.YoldaStyle.v5;
+		me.aap.fermata.ui.view.YoldaStyle.v5 = want;
+		if (!want) yoldaV5Full = false;
+		boolean full = want && videoMode && yoldaV5Full;
+		boolean show = want && !full;
+		int vis = show ? VISIBLE : GONE;
+		if (r.getVisibility() != vis) r.setVisibility(vis);
+		if (r.getLayoutParams() instanceof ConstraintLayout.LayoutParams rl) {
+			int top = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, isCarActivity() ? 14 : 18);
+			if ((r.getPaddingTop() != top) || (r.getPaddingLeft() != toIntPx(ctx, 22)))
+				r.setPadding(toIntPx(ctx, 22), top, 0, toIntPx(ctx, 14));
+			int w = toIntPx(ctx, me.aap.fermata.ui.view.YoldaRail.WIDTH_DP + 22);
+			if (rl.width != w) {
+				rl.width = w;
+				r.setLayoutParams(rl);
+			}
+		}
+		if (b.getLayoutParams() instanceof ConstraintLayout.LayoutParams bl) {
+			int m = show ? toIntPx(ctx, 14) : 0;
+			int top = show ? (me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, isCarActivity() ? 10 : 14)) : 0;
+			int bottom = show ? toIntPx(ctx, 12) : 0;
+			if ((bl.leftMargin != m) || (bl.rightMargin != m) || (bl.topMargin != top) || (bl.bottomMargin != bottom)) {
+				bl.leftMargin = bl.rightMargin = m;
+				bl.topMargin = top;
+				bl.bottomMargin = bottom;
+				b.setLayoutParams(bl);
+			}
+		}
+		// çalışma alanı: ince cam çerçeve (tasarımdaki sahne); kapanınca eski zemin
+		if (show && !yoldaStageBg) {
+			yoldaBodyBg = b.getBackground();
+			android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+					android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x0CFFFFFF, 0x05FFFFFF});
+			g.setCornerRadius(toIntPx(ctx, 24));
+			g.setStroke(Math.max(1, toIntPx(ctx, 1)), 0x16FFFFFF);
+			b.setBackground(g);
+			yoldaStageBg = true;
+		} else if (!show && yoldaStageBg) {
+			b.setBackground(yoldaBodyBg);
+			yoldaBodyBg = null;
+			yoldaStageBg = false;
+		}
+		// çalışma alanı: yuvarlak köşeli çerçeve (içerik köşelerden taşmaz)
+		if (show && !b.getClipToOutline()) {
+			float rad = toIntPx(ctx, 24);
+			b.setOutlineProvider(new android.view.ViewOutlineProvider() {
+				@Override
+				public void getOutline(View view, android.graphics.Outline outline) {
+					outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rad);
+				}
+			});
+			b.setClipToOutline(true);
+		} else if (!show && b.getClipToOutline()) {
+			b.setClipToOutline(false);
+			b.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+		}
+		if (want) hideShell();
+		if (want != was) {
+			me.aap.fermata.ui.fragment.YoldaLog.add(want ? "v5 düzeni: sabit sütun + çalışma alanı" : "v5 düzeni kapandı (dar / dikey ekran)");
+			if (!want) updateDeckButtons(); // kabuk geri gelsin
+			for (androidx.fragment.app.Fragment f : getSupportFragmentManager().getFragments())
+				if (f instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d) d.v5Changed();
+		}
+		anchorVideoButtons();
+		updateFullButton();
+		me.aap.fermata.ui.view.YoldaCallScreen.start(this); // izin sonradan verildiyse de dinlemeye başlasın
+	}
+
+	/** v5: video düğmeleri (geri, bölünmüş, kapat, tam ekran) ekranın değil çalışma alanının köşelerinde. */
+	private void anchorVideoButtons() {
+		boolean stage = me.aap.fermata.ui.view.YoldaStyle.v5 && !yoldaV5Full;
+		int start = stage ? R.id.body_layout : ConstraintLayout.LayoutParams.PARENT_ID;
+		Context ctx = getContext();
+		int top = stage ? toIntPx(ctx, 12) : (me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, 14));
+		int side = stage ? toIntPx(ctx, 12) : toIntPx(ctx, 16);
+		if ((yoldaBack != null) && (yoldaBack.getLayoutParams() instanceof ConstraintLayout.LayoutParams l)
+				&& ((l.startToStart != start) || (l.topMargin != top))) {
+			l.startToStart = start;
+			l.topToTop = start;
+			l.leftMargin = side;
+			l.topMargin = top;
+			yoldaBack.setLayoutParams(l);
+		}
+		if ((yoldaClose != null) && (yoldaClose.getLayoutParams() instanceof ConstraintLayout.LayoutParams l)
+				&& ((l.endToEnd != start) || (l.topMargin != top))) {
+			l.endToEnd = start;
+			l.topToTop = start;
+			l.rightMargin = side;
+			l.topMargin = top;
+			yoldaClose.setLayoutParams(l);
+		}
+	}
+
+	/** v5: kapat düğmesinin solunda ⤢ tam ekran / ⌄ küçült. */
+	private void showFullButton(ConstraintLayout cl) {
+		if (!me.aap.fermata.ui.view.YoldaStyle.v5 || (yoldaClose == null)) {
+			if (yoldaFullBtn != null) yoldaFullBtn.setVisibility(GONE);
+			return;
+		}
+		Context ctx = getContext();
+		if (yoldaFullBtn == null) {
+			AppCompatImageView v = new AppCompatImageView(ctx);
+			v.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
+			int p = toIntPx(ctx, 14);
+			v.setPadding(p, p, p, p);
+			v.setBackground(me.aap.fermata.ui.view.YoldaStyle.glass(ctx, me.aap.fermata.ui.view.YoldaStyle.current(ctx), 999));
+			v.setClickable(true);
+			v.setFocusable(true);
+			v.setElevation(toIntPx(ctx, 25));
+			v.setOnClickListener(x -> {
+				me.aap.fermata.ui.view.YoldaStyle.haptic(x);
+				setYoldaFull(!yoldaV5Full);
+			});
+			int s = toIntPx(ctx, isCarActivity() ? 56 : 52);
+			ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(s, s);
+			if (yoldaClose.getId() == View.NO_ID) yoldaClose.setId(View.generateViewId());
+			lp.endToStart = yoldaClose.getId();
+			lp.topToTop = yoldaClose.getId();
+			lp.rightMargin = toIntPx(ctx, 10);
+			cl.addView(v, lp);
+			yoldaFullBtn = v;
+		}
+		yoldaFullBtn.setVisibility(VISIBLE);
+		updateFullButton();
+	}
+
+	private void updateFullButton() {
+		AppCompatImageView v = yoldaFullBtn;
+		if (v == null) return;
+		if (!me.aap.fermata.ui.view.YoldaStyle.v5 || !videoMode || (yoldaClose == null) || (yoldaClose.getVisibility() != VISIBLE)) {
+			if (v.getVisibility() != GONE) v.setVisibility(GONE);
+			return;
+		}
+		v.setVisibility(VISIBLE);
+		v.setImageResource(yoldaV5Full ? R.drawable.yi_down : R.drawable.expand);
+		v.setContentDescription(yoldaV5Full ? "Küçült" : "Tam ekran");
 	}
 
 	/** Her sayfada sol altta, menünün hemen üstünde sesli asistan düğmesi (video tam ekranda gizlenir). */
@@ -2908,6 +3153,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			styleYoldaPlayer();
 			if (root instanceof ConstraintLayout cl) {
 				addVoiceButton(cl);
+				installYoldaRail(cl);
 				showYoldaSplash(cl);
 			}
 		}

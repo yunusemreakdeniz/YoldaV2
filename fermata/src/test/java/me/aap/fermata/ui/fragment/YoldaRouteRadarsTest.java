@@ -79,9 +79,9 @@ public class YoldaRouteRadarsTest {
 				+ "{\"Id\":6,\"Name\":\"ANKARA\"}]");
 		assertEquals(java.util.List.of(34), YoldaRouteRadars.citiesFor(c, "Istanbul Province", 41.0, 29.0));
 		assertEquals(java.util.List.of(34), YoldaRouteRadars.citiesFor(c, "İstanbul", 41.0, 29.0));
-		// adres servisi yok: il merkezine uzaklıktan (Gebze: Kocaeli ve İstanbul)
+		// adres servisi yok: il merkezine uzaklıktan en yakın üç il (Gebze: Yalova, Kocaeli, İstanbul)
 		java.util.List<Integer> g = YoldaRouteRadars.citiesFor(c, null, 40.80, 29.43);
-		assertTrue(g.contains(41) && g.contains(34));
+		assertTrue(g.toString(), g.contains(41) && g.contains(34));
 		assertEquals(java.util.List.of(6), YoldaRouteRadars.citiesFor(c, "Bilinmeyen", 39.9, 32.8).subList(0, 1));
 	}
 }
