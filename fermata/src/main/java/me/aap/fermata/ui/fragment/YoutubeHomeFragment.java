@@ -196,6 +196,17 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 			sl.setMargins(dp(side), dp(10), dp(side), 0);
 			col.addView(search, 1, sl);
 			grid.setPadding(dp(side), dp(12), dp(side), dp(20));
+		} else if (YoldaStyle.v5) { // v5 (tasarım): arama üst satırda, durum yazısının yerinde; altta kartların üstüne binmez
+			search.setElevation(0);
+			search.setTextSize(15 * YoldaStyle.textScale(ctx));
+			status.setLayoutParams(new LinearLayout.LayoutParams(-2, -2)); // durum (Yükleniyor…) kısa, yer aramada
+			status.setMaxWidth(dp(140));
+			int at = top.indexOfChild(status);
+			LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, dp(48), 1f);
+			sl.leftMargin = dp(14);
+			sl.rightMargin = dp(10);
+			top.addView(search, at + 1, sl);
+			grid.setPadding(dp(side), dp(12), dp(side), dp(20));
 		} else {
 			root.addView(YoldaStyle.bottomScrim(ctx, t), YoldaStyle.bottomScrimLp(ctx));
 			root.addView(search, slp);

@@ -591,7 +591,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			showFragment(R.id.home_fragment);
 		}
 		carPausedAt = 0;
-		me.aap.fermata.ui.fragment.YoldaWake.start(this); // "Hey Yolda" dinlemeye başla (açıksa)
+		me.aap.fermata.ui.fragment.YoldaWake.resumed(this); // "Hey Yolda" dinlemeye başla (açıksa)
 		for (FermataAddon addon : AddonManager.get().getAddons()) {
 			if (addon instanceof FermataActivityAddon)
 				((FermataActivityAddon) addon).onActivityResume(this);
@@ -603,6 +603,11 @@ public class MainActivityDelegate extends ActivityDelegate
 		super.onActivityPause();
 		if (isCarActivity()) carPausedAt = android.os.SystemClock.elapsedRealtime();
 		me.aap.fermata.ui.fragment.YoldaWake.pause(this); // yalnız bu ekran dinliyorsa durur
+		if (!isCarActivity() && (speechListener != null)) { // telefonda uygulamadan çıkıldı: sesli asistan da mikrofonu bıraksın
+			SpeechListener sl = speechListener;
+			speechListener = null;
+			sl.destroy();
+		}
 		for (FermataAddon addon : AddonManager.get().getAddons()) {
 			if (addon instanceof FermataActivityAddon)
 				((FermataActivityAddon) addon).onActivityPause(this);
