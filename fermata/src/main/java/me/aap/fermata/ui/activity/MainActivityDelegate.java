@@ -2071,6 +2071,9 @@ public class MainActivityDelegate extends ActivityDelegate
 				// başlangıç kısıtı soldaki karşılığına da çözülmüş olur: ikisi birlikte değişmeli (yoksa alan sütunun altında kalıyordu)
 				vl.startToStart = vl.leftToLeft = ConstraintLayout.LayoutParams.UNSET;
 				vl.startToEnd = vl.leftToRight = r.getId();
+				// genişlik "match_parent" ise yatay kısıtlar yok sayılır (alan ekranın solundan başlıyordu): kısıtlara göre
+				vl.width = ConstraintLayout.LayoutParams.MATCH_CONSTRAINT;
+				vl.endToEnd = vl.rightToRight = ConstraintLayout.LayoutParams.PARENT_ID;
 				v.setLayoutParams(vl);
 			}
 		}
