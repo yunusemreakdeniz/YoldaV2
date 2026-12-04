@@ -247,16 +247,19 @@ public class WeatherFragment extends MainActivityFragment {
 			LinearLayout r = card(ctx);
 			r.setOrientation(LinearLayout.HORIZONTAL);
 			r.setGravity(Gravity.CENTER_VERTICAL);
-			r.setPadding(dp(16), dp(land ? 7 : 10), dp(16), dp(land ? 7 : 10));
-			TextView dn = text(ctx, name, 16, true, t.ink);
+			r.setPadding(dp(land ? 12 : 16), dp(land ? 7 : 10), dp(land ? 12 : 16), dp(land ? 7 : 10));
+			TextView dn = text(ctx, name, land ? 14 : 16, true, t.ink);
+			dn.setSingleLine(true); // dar sütunda sözcük bölünmesin
+			dn.setEllipsize(TextUtils.TruncateAt.END);
 			r.addView(dn, new LinearLayout.LayoutParams(0, -2, 1f));
 			r.addView(text(ctx, YoldaWeather.emoji(day.code()), 22, false, t.ink));
 			TextView pop = text(ctx, (day.pop() > 0) ? ("💧" + day.pop() + "%") : "", 13, false, 0xFF7DD3FC);
 			pop.setGravity(Gravity.END);
-			r.addView(pop, new LinearLayout.LayoutParams(dp(64), -2));
-			TextView mm = text(ctx, day.max() + "° / " + day.min() + "°", 16, true, t.ink);
+			r.addView(pop, new LinearLayout.LayoutParams(dp(land ? 52 : 64), -2));
+			TextView mm = text(ctx, day.max() + "° / " + day.min() + "°", land ? 14 : 16, true, t.ink);
+			mm.setSingleLine(true);
 			mm.setGravity(Gravity.END);
-			r.addView(mm, new LinearLayout.LayoutParams(dp(96), -2));
+			r.addView(mm, new LinearLayout.LayoutParams(dp(land ? 78 : 96), -2));
 			r.setContentDescription(name + ", " + YoldaWeather.text(day.code()) + ", en yüksek " + day.max() + ", en düşük "
 					+ day.min() + ((day.pop() > 0) ? (", yağış yüzde " + day.pop()) : ""));
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
