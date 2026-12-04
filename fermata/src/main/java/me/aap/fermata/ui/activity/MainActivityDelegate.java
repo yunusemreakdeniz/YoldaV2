@@ -2077,7 +2077,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		me.aap.fermata.ui.view.YoldaPageBar pb = yoldaPageBar;
 		if (pb == null) return;
 		// çalan ekranı (tam ekran) açıkken çubuk gizli: üstüne binmesin
-		int vis = on ? (me.aap.fermata.ui.view.YoldaNowPlaying.isShown(this) ? INVISIBLE : VISIBLE) : GONE;
+		int vis = on ? (me.aap.fermata.ui.view.YoldaNowPlaying.isShown(this) ? View.INVISIBLE : VISIBLE) : GONE;
 		if (pb.getVisibility() != vis) pb.setVisibility(vis);
 		if (!on || yoldaHomeBarOn || !(pb.getLayoutParams() instanceof ConstraintLayout.LayoutParams l)) return; // ana sayfa kipi ayrı yerleşir
 		Context ctx = getContext();
