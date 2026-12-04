@@ -982,7 +982,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		android.content.res.Configuration pcfg = getContext().getResources().getConfiguration();
 		me.aap.fermata.ui.view.YoldaStyle.pageBar = me.aap.fermata.ui.view.YoldaStyle.DECK
 				&& !me.aap.fermata.ui.view.YoldaStyle.v5Wanted(getContext())
-				&& ((id != R.id.home_fragment) || (pcfg.screenWidthDp > pcfg.screenHeightDp)); // dar yatay ana sayfada da sütun
+				&& ((id != R.id.home_fragment) || ((pcfg.screenWidthDp > pcfg.screenHeightDp) && (pcfg.screenWidthDp >= 560))); // dar yatay ana sayfada da sütun
 		if (isCarActivity()) {
 			try {
 				me.aap.fermata.ui.fragment.YoldaLog.add("araç ekranı: " + getContext().getResources().getResourceEntryName(id));
@@ -2311,7 +2311,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		boolean land = cfg.screenWidthDp > cfg.screenHeightDp;
 		boolean homeId = getActiveFragmentId() == R.id.home_fragment;
 		// dar yatay telefon ana sayfası da: solda sütun (hız göstergesi + mikrofon), yüzen kabuk yok
-		boolean landHome = homeId && land; // araçta da (540 dp'den dar araç ekranı): kabuk yok
+		// araçta da (540 dp'den dar araç ekranı): kabuk yok; çok dar ekranda (<560 dp) sütun üst satırı taşırıyordu
+		boolean landHome = homeId && land && (cfg.screenWidthDp >= 560);
 		boolean pageBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode && (!homeId || landHome);
 		// dikey telefon ana sayfası: yüzen kabuk yerine altta geniş Hey Yolda (tasarımdaki telefon düzeni)
 		boolean homeBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode && !land && !isCarActivity()

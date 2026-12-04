@@ -1694,6 +1694,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		MainActivityDelegate a = getActivityDelegate();
 		android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
 		int wdp = Math.round(dm.widthPixels / dm.density);
+		if (YoldaStyle.pageBar && (dm.widthPixels > dm.heightPixels)) wdp -= me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP; // solda sütun
 		boolean wide = wdp >= 560;
 		int accent = kokpitAccent();
 		panoBuiltWithVideo = dashInline && inlineVideoShown();
@@ -3625,6 +3626,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		list.post(() -> {
 			transform();
 			updateDots();
+			updateHomeCardBtn(); // kaydırma olayı olmadan atlandı: kapsüldeki ⌂ da güncellensin
 		});
 	}
 
@@ -6327,10 +6329,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		tagRow.addView(tag);
 		names.addView(tagRow);
 		TextView title = text(ctx, c.title(), fz.title(), true, 0xFFFFFFFF);
-		title.setMaxLines((narrowCard && !fz.row()) ? 2 : 1);
+		// iki satır yalnız çok kelimeli adda ("Ayar / lar" diye kelime bölünmesin); dar kartta ad en çok 22 sp
+		boolean twoLines = narrowCard && !fz.row() && c.title().trim().contains(" ");
+		title.setMaxLines(twoLines ? 2 : 1);
 		title.setEllipsize(TextUtils.TruncateAt.END);
-		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title, narrowCard ? 14 : 16, fz.title(), 1,
-				android.util.TypedValue.COMPLEX_UNIT_SP);
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title, narrowCard ? 14 : 16,
+				narrowCard ? Math.min(22, fz.title()) : fz.title(), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
 		names.addView(title, new LinearLayout.LayoutParams(-1, -2));
 		head.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
 		fade.add(names);
@@ -8428,6 +8432,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					View c = l.getChildAt(0);
 					ViewGroup.LayoutParams p = c.getLayoutParams();
 					l.removeViewAt(0);
+					if (c instanceof TextView tc) { // çip tek satır: dar ekranda yazı çipin içinde ikiye bölünmesin
+						tc.setSingleLine(true);
+						tc.setEllipsize(TextUtils.TruncateAt.END);
+					}
 					f.addView(c, new ViewGroup.LayoutParams((p != null) && (p.width > 0) ? p.width : -2,
 							(p != null) && (p.height > 0) ? p.height : -2));
 				}

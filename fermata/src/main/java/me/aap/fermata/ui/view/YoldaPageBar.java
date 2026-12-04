@@ -23,8 +23,8 @@ public final class YoldaPageBar extends LinearLayout {
 	private final FrameLayout mic;
 	private final LinearLayout wide;
 	private boolean vertical, home;
-	private final YoldaSpeedRail speed, vspeed;
-	private boolean active, landHome;
+	private final YoldaSpeedRail speed;
+	private boolean landHome;
 	private int edge;
 
 	public YoldaPageBar(MainActivityDelegate a) {
@@ -35,15 +35,7 @@ public final class YoldaPageBar extends LinearLayout {
 		setClickable(true); // arkadaki sayfaya dokunuş geçmesin
 		addView(button(ctx, R.drawable.yi_left, "Geri", v -> a.yoldaBack()));
 		addView(button(ctx, R.drawable.yi_home_fill, "Ana sayfa", v -> a.yoldaGoHome()));
-		// ara boşluk: yatay sütunda hız / radar göstergesi üstte (kabuktaki sol kenar göstergesi yerine)
-		FrameLayout gap = new FrameLayout(ctx);
-		vspeed = new YoldaSpeedRail(ctx);
-		vspeed.setPinned(true);
-		vspeed.setAllowed(false);
-		vspeed.setPadding(0, dp(4), 0, dp(4)); // 64 dp sütuna sığsın
-		vspeed.setElevation(0);
-		gap.addView(vspeed, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-		addView(gap);
+		addView(new View(ctx)); // ara boşluk (hız ana sayfanın üst satırında; sütunda yer yok, mikrofonu aşağı itiyordu)
 		mic = button(ctx, R.drawable.yi_mic, "Sesli komut", v -> a.startVoiceAssistant());
 		addView(mic);
 		// dikey ana sayfa: altta geniş "Hey Yolda" (tasarımdaki telefon düzeni; yüzen kabuk yok)
@@ -156,8 +148,6 @@ public final class YoldaPageBar extends LinearLayout {
 
 	/** Çubuk ekranda mı (gizli çubuktaki gösterge görünür sayılmasın). */
 	public void setActive(boolean on) {
-		active = on;
-		syncSpeed();
 	}
 
 	/** Dar yatay ana sayfa: sütunda yalnız hız göstergesi ve mikrofon (Geri / Ana sayfa yok). */
@@ -168,7 +158,6 @@ public final class YoldaPageBar extends LinearLayout {
 	}
 
 	private void syncSpeed() {
-		vspeed.setAllowed(active && vertical && !home);
 	}
 
 	public View getMicButton() {
@@ -189,7 +178,7 @@ public final class YoldaPageBar extends LinearLayout {
 		for (int i = 0; i < 4; i++) {
 			View c = getChildAt(i);
 			LayoutParams l;
-			if (i == 2) l = v ? new LayoutParams(-1, 0, 1f) : new LayoutParams(0, 1, 1f); // ara boşluk (yatayda hız göstergesi)
+			if (i == 2) l = v ? new LayoutParams(1, 0, 1f) : new LayoutParams(0, 1, 1f); // ara boşluk
 			else {
 				l = new LayoutParams(s, s);
 				if ((i == 1) || (i == 3)) {
