@@ -82,6 +82,15 @@ public final class YoldaCalls {
 	}
 
 	/** Kişi ekle (aynı numara varsa güncellenir); en çok 8. */
+	/** Kişiler kartının alt satırı: "Son arama: Annem · 12 dk önce" (Yolda'dan yapılan son arama; yoksa null). */
+	@Nullable
+	public static String lastCallLine(Context ctx) {
+		String n = prefs(ctx).getString("last_name", null);
+		long at = prefs(ctx).getLong("last_at", 0);
+		if ((n == null) || (at <= 0)) return null;
+		return "Son arama: " + n + " · " + YoldaPlayHistory.ago(at, System.currentTimeMillis());
+	}
+
 	public static void addFavorite(Context ctx, Contact c) {
 		List<Contact> l = favorites(ctx);
 		l.removeIf(x -> norm(x.number()).equals(norm(c.number())));
@@ -154,6 +163,7 @@ public final class YoldaCalls {
 	public static void call(MainActivityDelegate a, Contact c) {
 		Context ctx = a.getContext();
 		YoldaLog.add("Arama: " + c.name());
+		prefs(ctx).edit().putString("last_name", c.name()).putLong("last_at", System.currentTimeMillis()).apply(); // kartta "Son arama"
 		me.aap.fermata.ui.view.YoldaCallScreen.lastName = c.name(); // arama ekranında ad görünsün
 		me.aap.fermata.ui.view.YoldaCallScreen.lastNumber = c.number();
 		if (ctx.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
