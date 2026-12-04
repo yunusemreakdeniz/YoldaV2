@@ -962,6 +962,9 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Nullable
 	@Override
 	public ActivityFragment showFragment(int id, Object input) {
+		// sayfa kurulmadan önce: dar ekranda iç sayfada sayfa çubuğu olacak (arama kutuları kabuk payı bırakmasın)
+		me.aap.fermata.ui.view.YoldaStyle.pageBar = me.aap.fermata.ui.view.YoldaStyle.DECK
+				&& !me.aap.fermata.ui.view.YoldaStyle.v5Wanted(getContext()) && (id != R.id.home_fragment);
 		if (isCarActivity()) {
 			try {
 				me.aap.fermata.ui.fragment.YoldaLog.add("araç ekranı: " + getContext().getResources().getResourceEntryName(id));
@@ -1530,7 +1533,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				|| (id == R.id.yolda_nearby_fragment) || (id == R.id.yolda_notes_fragment);
 		int top = yolda ? 0 : yoldaTopTop;
 		int left = (me.aap.fermata.ui.view.YoldaStyle.sideRail(getContext()) && yolda && (id != R.id.home_fragment)
-				&& !videoMode)
+				&& !videoMode && !yoldaPageBarOn) // sayfa çubuğu varken kabuk payı yok (içerik çubuğun yanında)
 				? toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp() - 8) : 0;
 		if ((body.getPaddingTop() != top) || (body.getPaddingLeft() != left))
 			body.setPadding(left, top, body.getPaddingRight(), body.getPaddingBottom());
@@ -1865,6 +1868,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Nullable
 	public View getYoldaVoiceButton() {
 		if (me.aap.fermata.ui.view.YoldaStyle.v5 && (yoldaRail != null)) return yoldaRail.getMicButton(); // v5: sütundaki geniş düğme
+		if (yoldaPageBarOn && (yoldaPageBar != null)) return yoldaPageBar.getMicButton(); // dar ekran iç sayfa: çubuktaki
 		return voiceButton;
 	}
 
@@ -2047,6 +2051,40 @@ public class MainActivityDelegate extends ActivityDelegate
 		}, 120);
 	}
 
+	@Nullable
+	private me.aap.fermata.ui.view.YoldaPageBar yoldaPageBar;
+	/** Dar ekranda iç sayfa: sabit sayfa çubuğu görünür, kabuk yok. */
+	private boolean yoldaPageBarOn;
+
+	/** Testler için: dar ekranın sayfa çubuğu (yoksa / gizliyse null). */
+	@Nullable
+	public View getYoldaPageBar() {
+		return yoldaPageBarOn ? yoldaPageBar : null;
+	}
+
+	/** Sayfa çubuğunu yerleştir: yatayda solda sütun, dikeyde üstte şerit. */
+	private void placePageBar(boolean on, boolean land) {
+		me.aap.fermata.ui.view.YoldaPageBar pb = yoldaPageBar;
+		if (pb == null) return;
+		int vis = on ? VISIBLE : GONE;
+		if (pb.getVisibility() != vis) pb.setVisibility(vis);
+		if (!on || !(pb.getLayoutParams() instanceof ConstraintLayout.LayoutParams l)) return;
+		Context ctx = getContext();
+		int s = toIntPx(ctx, me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP);
+		int top = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx);
+		int w = land ? s : 0, h = land ? 0 : s;
+		if ((l.width != w) || (l.height != h) || (l.topMargin != top) || (l.endToEnd != (land ? ConstraintLayout.LayoutParams.UNSET : ConstraintLayout.LayoutParams.PARENT_ID))) {
+			l.width = w;
+			l.height = h;
+			l.startToStart = l.leftToLeft = l.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
+			l.endToEnd = l.rightToRight = land ? ConstraintLayout.LayoutParams.UNSET : ConstraintLayout.LayoutParams.PARENT_ID;
+			l.bottomToBottom = land ? ConstraintLayout.LayoutParams.PARENT_ID : ConstraintLayout.LayoutParams.UNSET;
+			l.topMargin = top;
+			pb.setLayoutParams(l);
+		}
+		pb.setVertical(land);
+	}
+
 	/** v5 video tam ekranda mı. */
 	public boolean isYoldaFull() {
 		return yoldaV5Full;
@@ -2128,6 +2166,12 @@ public class MainActivityDelegate extends ActivityDelegate
 		host.addView(r, lp);
 		yoldaRail = r;
 		r.setVisibility(GONE);
+		// dar ekranda iç sayfaların sabit çubuğu (yüzen kabuğun yerine)
+		me.aap.fermata.ui.view.YoldaPageBar pb = new me.aap.fermata.ui.view.YoldaPageBar(this);
+		pb.setElevation(toIntPx(ctx, 13));
+		pb.setVisibility(GONE);
+		host.addView(pb, new ConstraintLayout.LayoutParams(0, 0));
+		yoldaPageBar = pb;
 		for (int id : new int[]{R.id.body_layout, R.id.tool_bar, R.id.control_panel}) {
 			View v = host.findViewById(id);
 			if ((v != null) && (v.getLayoutParams() instanceof ConstraintLayout.LayoutParams vl)) {
@@ -2209,6 +2253,17 @@ public class MainActivityDelegate extends ActivityDelegate
 		boolean full = videoFull || areaFull;
 		boolean show = want && !full;
 		updateAreaTab(areaFull);
+		// dar ekran (v5 yok): iç sayfalarda kabuk yerine sabit sayfa çubuğu
+		android.content.res.Configuration cfg = ctx.getResources().getConfiguration();
+		boolean land = cfg.screenWidthDp > cfg.screenHeightDp;
+		boolean pageBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode
+				&& (getActiveFragmentId() != R.id.home_fragment);
+		me.aap.fermata.ui.view.YoldaStyle.pageBar = pageBar;
+		if (pageBar != yoldaPageBarOn) {
+			yoldaPageBarOn = pageBar;
+			App.get().getHandler().post(this::updateBodyTopPadding); // kabuk payı artık yok
+		}
+		placePageBar(pageBar, land);
 		int vis = show ? VISIBLE : GONE;
 		if (r.getVisibility() != vis) r.setVisibility(vis);
 		if (r.getLayoutParams() instanceof ConstraintLayout.LayoutParams rl) {
@@ -2226,6 +2281,11 @@ public class MainActivityDelegate extends ActivityDelegate
 			int m = framed ? toIntPx(ctx, areaFull ? 10 : 14) : 0;
 			int left = areaFull ? toIntPx(ctx, 32) : m;
 			int top = framed ? (me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, isCarActivity() ? 10 : (areaFull ? 10 : 14))) : 0;
+			if (pageBar) { // içerik sayfa çubuğunun yanında (yatay) / altında (dikey)
+				int s = toIntPx(ctx, me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP);
+				if (land) left = s;
+				else top = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + s;
+			}
 			int bottom = framed ? toIntPx(ctx, areaFull ? 10 : 12) : 0;
 			if ((bl.leftMargin != left) || (bl.rightMargin != m) || (bl.topMargin != top) || (bl.bottomMargin != bottom)) {
 				bl.leftMargin = left;
@@ -2264,7 +2324,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			b.setClipToOutline(false);
 			b.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
 		}
-		if (want) hideShell();
+		if (want || pageBar) hideShell();
 		else showShell();
 		placeControlPanel(want);
 		if (want != was) {
@@ -2565,6 +2625,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	@Nullable
 	public View getDeckBackButton() {
+		if (yoldaPageBarOn && (yoldaPageBar != null)) return yoldaPageBar.getChildAt(0); // dar ekran iç sayfa: çubuktaki ‹ Geri
 		return deckBack;
 	}
 

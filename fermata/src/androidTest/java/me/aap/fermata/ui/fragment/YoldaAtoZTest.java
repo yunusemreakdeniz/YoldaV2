@@ -2334,46 +2334,26 @@ public class YoldaAtoZTest {
 			});
 			assertTrue(waitFor(3000, () -> onMain(MainActivityDelegate::getActiveFragmentId) == R.id.yolda_menu_fragment));
 			waitIdle(1200);
-			assertTrue("İç ekranda kapsül çizilmeli", onMain(a -> a.getYoldaDock().isShownDock()));
-			android.graphics.RectF b = onMain(a -> a.getYoldaDock().bounds());
+			// iç sayfada yüzen kapsül yok: yerine sabit sayfa çubuğu (Geri · Ana sayfa · Sesli komut)
+			assertFalse("İç ekranda yüzen kapsül olmamalı", onMain(a -> (a.getYoldaDock() != null) && a.getYoldaDock().isShown()
+					&& a.getYoldaDock().isShownDock()));
+			View bar = onMain(MainActivityDelegate::getYoldaPageBar);
+			assertNotNull("İç ekranda sayfa çubuğu olmalı", bar);
 			for (String desc : new String[]{"Sesli komut", "Ana sayfa", "Geri"}) {
-				View v = onMain(a -> byDesc(((android.app.Activity) a.getContext()).getWindow().getDecorView(), desc));
-				assertNotNull(desc, v);
-				android.graphics.RectF vr = new android.graphics.RectF(v.getLeft(), v.getTop(), v.getRight(), v.getBottom());
-				assertTrue(desc + " kapsülün içinde olmalı: " + vr + " / " + b, b.contains(vr));
+				View v = onMain(a -> byDesc(bar, desc));
+				assertNotNull(desc + " sayfa çubuğunda olmalı", v);
 			}
-			// dikey telefonda tek sıra (listelerin soluna binmesin), yatayda tek sütun
-			boolean portrait = false; // kabuk her yerde tek sütun
-			float thin = portrait ? b.height() : b.width();
-			assertTrue("Kapsül ince olmalı (" + (portrait ? "tek sıra" : "tek sütun") + "): " + thin,
-					thin < 90 * c.getResources().getDisplayMetrics().density);
-			shot("kapsul_ic_ekran");
-			// Çentikli telefon yatayda: kök görünümün solunda boşluk olur; cam yine düğmeleri sarmalı (kaymamalı)
-			onMain(a -> {
-				View root = ((android.app.Activity) a.getContext()).findViewById(R.id.main_activity);
-				root.setPadding(110, root.getPaddingTop(), root.getPaddingRight(), root.getPaddingBottom());
-				return null;
-			});
-			waitIdle(1200);
-			try {
-				android.graphics.RectF b2 = onMain(a -> a.getYoldaDock().bounds());
-				View home = onMain(a -> byDesc(((android.app.Activity) a.getContext()).getWindow().getDecorView(), "Ana sayfa"));
-				View dk = onMain(a -> a.getYoldaDock());
-				android.graphics.RectF hr = new android.graphics.RectF(home.getLeft() - dk.getLeft(), home.getTop() - dk.getTop(),
-						home.getRight() - dk.getLeft(), home.getBottom() - dk.getTop());
-				assertTrue("Sol boşlukta da cam düğmeyi sarmalı: " + hr + " / " + b2, b2.contains(hr));
-				shot("kapsul_centik");
-			} finally {
-				onMain(a -> {
-					View root = ((android.app.Activity) a.getContext()).findViewById(R.id.main_activity);
-					root.setPadding(0, root.getPaddingTop(), root.getPaddingRight(), root.getPaddingBottom());
-					return null;
-				});
-				waitIdle(800);
-			}
+			float thin = onMain(a -> (float) Math.min(bar.getWidth(), bar.getHeight()));
+			assertTrue("Sayfa çubuğu ince olmalı: " + thin, thin < 90 * c.getResources().getDisplayMetrics().density);
+			// içerik çubuğun üstüne binmez
+			assertTrue("İçerik sayfa çubuğunun yanında / altında başlamalı", onMain(a -> {
+				View body = a.getBody();
+				return (body.getLeft() >= bar.getRight() - 2) || (body.getTop() >= bar.getBottom() - 2);
+			}));
+			shot("sayfa_cubugu");
 			onMain(a -> a.showFragment(R.id.home_fragment));
 			waitIdle(1500);
-			assertFalse("Ana sayfada yalnız sesli komut: kapsül yok", onMain(a -> a.getYoldaDock().isShownDock()));
+			assertNull("Ana sayfada sayfa çubuğu yok", onMain(MainActivityDelegate::getYoldaPageBar));
 			shot("kapsul_ana_sayfa");
 		} finally {
 			onMain(a -> {
