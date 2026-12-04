@@ -2545,7 +2545,12 @@ public class YoldaAtoZTest {
 				return null;
 			});
 			waitIdle(500);
-			View home = onMain(a -> byDescExact(((android.app.Activity) a.getContext()).getWindow().getDecorView(), "Ana sayfa"));
+			// kabuksuz düzende ⌂ üst kapsülde ("Ana karta dön"); kabuklu düzende sol alttaki ⌂
+			View home = onMain(a -> {
+				View root = ((android.app.Activity) a.getContext()).getWindow().getDecorView();
+				View h = byDescShown(root, "Ana karta dön");
+				return (h != null) ? h : byDescShown(root, "Ana sayfa");
+			});
 			assertNotNull("Ana karttan uzakken ⌂ görünmeli", home);
 			shot("ana_kart_dugmesi");
 			onMain(a -> home.performClick());
