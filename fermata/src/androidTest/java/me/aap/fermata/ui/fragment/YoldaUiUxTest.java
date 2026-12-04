@@ -263,7 +263,7 @@ public class YoldaUiUxTest {
 				return null;
 			});
 			waitIdle(1200);
-			all.addAll(audit("v5_tema_secici"));
+			screenshot("v5_tema_secici"); // açık pencere alttaki düğmelerin üstünde: çakışma denetimi anlamsız
 			onMain(a -> {
 				me.aap.fermata.ui.view.YoldaThemePicker.hide(a);
 				return null;

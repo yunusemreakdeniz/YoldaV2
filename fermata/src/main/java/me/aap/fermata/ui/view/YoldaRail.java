@@ -74,18 +74,19 @@ public final class YoldaRail extends LinearLayout {
 		tb.setOnClickListener(v -> a.showFragment(R.id.yolda_weather_fragment));
 		LinearLayout top = new LinearLayout(ctx);
 		top.setGravity(Gravity.BOTTOM);
-		clock = text(ctx, "", 40, true, t.ink);
+		clock = text(ctx, "", 38, true, t.ink);
 		clock.setIncludeFontPadding(false);
 		clock.setLetterSpacing(-0.03f);
 		clock.setSingleLine(true);
-		top.addView(clock, new LayoutParams(0, -2, 1f));
+		top.addView(clock, new LayoutParams(-2, -2)); // saat kendi genişliğinde (kesilmesin), imza sağda
+		top.addView(new View(ctx), new LayoutParams(0, 1, 1f));
 		TextView sig = new TextView(ctx);
 		sig.setText("Akdeniz");
 		try {
 			sig.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.yolda_signature));
 		} catch (Throwable ignore) {
 		}
-		sig.setTextSize(22);
+		sig.setTextSize(19);
 		sig.setTextColor(0x80F5F2F6);
 		sig.setRotation(-5f);
 		sig.setIncludeFontPadding(false);

@@ -2383,7 +2383,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (ds.equals("Görünüm seç") || ds.startsWith("Tema:") || ds.equals("Ayarlar")) pick.add(v);
 		}
 		if (pick.size() < 2) return;
-		if ((editBtn != null) && (editBtn.getParent() == top) && !narrowHeader) { // Düzenle: yazılı ayrı hap, kapsülün solunda (her temada)
+		if ((editBtn != null) && (editBtn.getParent() == top) && !narrowHeader && (deckSide != null)) { // yalnız sol sütunlu (geniş) düzende: dar üst satır taşmasın // Düzenle: yazılı ayrı hap, kapsülün solunda (her temada)
 			top.removeView(editBtn);
 			LinearLayout ep = editPill(ctx, v -> setEditing(!editing));
 			ep.setContentDescription(editing ? "Bitti" : "Düzenle"); // dokunma ve ad hapın tamamında
