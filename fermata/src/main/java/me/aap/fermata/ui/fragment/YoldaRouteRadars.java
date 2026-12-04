@@ -49,6 +49,9 @@ public final class YoldaRouteRadars {
 	@Nullable
 	public static volatile String status;
 	public static volatile long fetchedAt;
+	/** Son hata (Radar ekranında gösterilir). */
+	@Nullable
+	public static volatile String lastError;
 	private static volatile double destLat = Double.NaN, destLon = Double.NaN;
 	private static volatile long routeAt;
 	private static volatile boolean busy;
@@ -188,8 +191,9 @@ public final class YoldaRouteRadars {
 			failSaid = false;
 		} catch (Throwable ex) {
 			YoldaLog.add("Resmi radarlar alınamadı: " + ex.getMessage());
+			lastError = ex.getMessage();
 			if (cams.isEmpty()) {
-				status = "Resmi radarlar alınamadı; OpenStreetMap radarları kullanılıyor";
+				status = "Resmi radarlar alınamadı (" + ex.getMessage() + "); OpenStreetMap radarları kullanılıyor";
 				if (!failSaid) { // bu hedefte bir kez
 					failSaid = true;
 					say("Bakanlığın radar listesi alınamadı. Radar kaynağı OpenStreetMap");
@@ -201,16 +205,15 @@ public final class YoldaRouteRadars {
 		}
 	}
 
-	/** Konuma en yakın ilçe: {id, lat×1e6, lon×1e6}. İl, adına göre (konumun il adı) ya da en yakın ilçeye göre. */
+	/**
+	 * Konuma en yakın ilçe: {id, lat×1e6, lon×1e6}. İl önce konumun il adından (telefonun adres servisi); ad
+	 * bulunamazsa ya da listedekiyle eşleşmezse (ör. "Istanbul Province", adres servisi olmayan araç ünitesi) il
+	 * merkezlerine uzaklıktan en yakın iki il denenir.
+	 */
 	@Nullable
 	private static int[] district(Context app, CookieManager jar, JSONArray cities, double la, double lo) throws Exception {
-		String il = adminArea(app, la, lo);
-		List<Integer> tryCities = new ArrayList<>();
-		for (int i = 0; i < cities.length(); i++) {
-			JSONObject c = cities.getJSONObject(i);
-			if ((il != null) && fold(c.optString("Name")).equals(fold(il))) tryCities.add(c.getInt("Id"));
-		}
-		if (tryCities.isEmpty()) return null;
+		List<Integer> tryCities = citiesFor(cities, adminArea(app, la, lo), la, lo);
+		if (tryCities.isEmpty()) throw new IllegalStateException("il listesi boş ya da eşleşmedi (" + cities.length() + " il)");
 		int[] best = null;
 		double bd = Double.MAX_VALUE;
 		for (int cityId : tryCities) {
@@ -228,6 +231,68 @@ public final class YoldaRouteRadars {
 		}
 		return best;
 	}
+
+	/** Denenecek iller: adla eşleşen; yoksa il merkezine en yakın iki il (servisin il listesindeki adla). */
+	static List<Integer> citiesFor(JSONArray cities, @Nullable String il, double la, double lo) throws Exception {
+		List<Integer> out = new ArrayList<>();
+		String fi = (il != null) ? fold(il) : "";
+		if (!fi.isEmpty()) {
+			for (int i = 0; i < cities.length(); i++) {
+				JSONObject c = cities.getJSONObject(i);
+				String n = fold(c.optString("Name"));
+				if (!n.isEmpty() && (n.equals(fi) || fi.startsWith(n) || n.startsWith(fi))) out.add(c.getInt("Id"));
+			}
+			if (!out.isEmpty()) return out;
+		}
+		// en yakın iki il merkezi
+		String[] near = new String[2];
+		double[] nd = {Double.MAX_VALUE, Double.MAX_VALUE};
+		for (int k = 0; k < IL.length; k += 3) {
+			double d = YoldaRadarCore.dist(la, lo, (double) IL[k + 1], (double) IL[k + 2]);
+			if (d < nd[0]) {
+				nd[1] = nd[0];
+				near[1] = near[0];
+				nd[0] = d;
+				near[0] = (String) IL[k];
+			} else if (d < nd[1]) {
+				nd[1] = d;
+				near[1] = (String) IL[k];
+			}
+		}
+		for (String nm : near) {
+			if (nm == null) continue;
+			String f = fold(nm);
+			for (int i = 0; i < cities.length(); i++) {
+				JSONObject c = cities.getJSONObject(i);
+				if (fold(c.optString("Name")).equals(f)) out.add(c.getInt("Id"));
+			}
+		}
+		return out;
+	}
+
+	/** 81 il merkezi (yaklaşık): ad, enlem, boylam. */
+	private static final Object[] IL = {
+			"Adana", 37.00, 35.32, "Adıyaman", 37.76, 38.28, "Afyonkarahisar", 38.76, 30.54, "Ağrı", 39.72, 43.05,
+			"Amasya", 40.65, 35.83, "Ankara", 39.93, 32.86, "Antalya", 36.89, 30.71, "Artvin", 41.18, 41.82,
+			"Aydın", 37.85, 27.85, "Balıkesir", 39.65, 27.88, "Bilecik", 40.14, 29.98, "Bingöl", 38.88, 40.50,
+			"Bitlis", 38.40, 42.11, "Bolu", 40.74, 31.61, "Burdur", 37.72, 30.29, "Bursa", 40.19, 29.06,
+			"Çanakkale", 40.15, 26.41, "Çankırı", 40.60, 33.62, "Çorum", 40.55, 34.95, "Denizli", 37.78, 29.09,
+			"Diyarbakır", 37.91, 40.24, "Edirne", 41.68, 26.56, "Elazığ", 38.68, 39.22, "Erzincan", 39.75, 39.49,
+			"Erzurum", 39.90, 41.27, "Eskişehir", 39.78, 30.52, "Gaziantep", 37.07, 37.38, "Giresun", 40.91, 38.39,
+			"Gümüşhane", 40.46, 39.48, "Hakkari", 37.58, 43.74, "Hatay", 36.20, 36.16, "Isparta", 37.76, 30.55,
+			"Mersin", 36.81, 34.64, "İstanbul", 41.01, 28.98, "İzmir", 38.42, 27.14, "Kars", 40.60, 43.10,
+			"Kastamonu", 41.38, 33.78, "Kayseri", 38.73, 35.48, "Kırklareli", 41.73, 27.22, "Kırşehir", 39.15, 34.16,
+			"Kocaeli", 40.77, 29.92, "Konya", 37.87, 32.48, "Kütahya", 39.42, 29.98, "Malatya", 38.36, 38.31,
+			"Manisa", 38.61, 27.43, "Kahramanmaraş", 37.58, 36.94, "Mardin", 37.31, 40.74, "Muğla", 37.22, 28.36,
+			"Muş", 38.74, 41.49, "Nevşehir", 38.62, 34.71, "Niğde", 37.97, 34.68, "Ordu", 40.98, 37.88,
+			"Rize", 41.03, 40.52, "Sakarya", 40.76, 30.40, "Samsun", 41.29, 36.33, "Siirt", 37.93, 41.94,
+			"Sinop", 42.03, 35.15, "Sivas", 39.75, 37.02, "Tekirdağ", 40.98, 27.51, "Tokat", 40.31, 36.55,
+			"Trabzon", 41.00, 39.72, "Tunceli", 39.11, 39.55, "Şanlıurfa", 37.17, 38.79, "Uşak", 38.68, 29.41,
+			"Van", 38.49, 43.38, "Yozgat", 39.82, 34.81, "Zonguldak", 41.45, 31.79, "Aksaray", 38.37, 34.03,
+			"Bayburt", 40.26, 40.23, "Karaman", 37.18, 33.22, "Kırıkkale", 39.85, 33.51, "Batman", 37.89, 41.13,
+			"Şırnak", 37.52, 42.46, "Bartın", 41.64, 32.34, "Ardahan", 41.11, 42.70, "Iğdır", 39.92, 44.05,
+			"Yalova", 40.65, 29.27, "Karabük", 41.20, 32.62, "Kilis", 36.72, 37.12, "Osmaniye", 37.07, 36.25,
+			"Düzce", 40.84, 31.16};
 
 	/**
 	 * CreateRoute yanıtı → radarlar ve hız koridorları (sayfa gibi yalnız etkin olanlar: radar activity 3 ve owner 2,
@@ -277,7 +342,7 @@ public final class YoldaRouteRadars {
 	}
 
 	static String fold(String s) {
-		String t = s.toLowerCase(new Locale("tr")).replace('ı', 'i');
+		String t = s.replace('İ', 'i').replace('I', 'ı').toLowerCase(new Locale("tr")).replace('ı', 'i');
 		return Normalizer.normalize(t, Normalizer.Form.NFD).replaceAll("\\p{Mn}+", "").replaceAll("[^a-z]", "");
 	}
 

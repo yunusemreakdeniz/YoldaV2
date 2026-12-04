@@ -3060,9 +3060,45 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// Araç ekranı bağlanınca ilk kurulum telefonun ölçüsüyle yapılabiliyor (Pano / Panel yerine dikey düzen
 		// geliyordu, görünüm düğmesine basınca düzeliyordu): gerçek ölçü gelince seçilen görünüm doğru mu bak
 		view.addOnLayoutChangeListener((v, l, tp, r, b, ol, ot, or, ob) -> {
-			if ((r - l != or - ol) || (b - tp != ob - ot)) v.post(() -> checkStale("ekran ölçüsü " + (r - l) + "×" + (b - tp)));
+			if ((r - l != or - ol) || (b - tp != ob - ot)) {
+				v.removeCallbacks(sizeCheck);
+				v.postDelayed(sizeCheck, 350); // ölçü otursun (geçişte birkaç kez değişir)
+			}
 		});
 	}
+
+	/** Kartların kurulduğu alan ölçüsü (px); 0: henüz ölçülmedi. */
+	private int builtW, builtH;
+
+	/**
+	 * Alan ölçüsü değişince: görünüm türü / yön değiştiyse yeniden kur; değişmediyse de kartlar eski ölçüde kalmasın
+	 * (alan küçülüp büyüyünce kartlar küçük kalıyordu, ekranı yeniden boyutlandırmak gerekiyordu).
+	 */
+	private final Runnable sizeCheck = () -> {
+		View v = getView();
+		if ((v == null) || !isAdded()) return;
+		int w = v.getWidth(), h = v.getHeight();
+		if ((w <= 0) || (h <= 0)) return;
+		if (viewStale()) {
+			checkStale("ekran ölçüsü " + w + "×" + h);
+		} else if ((builtW > 0) && ((Math.abs(w - builtW) > dp(24)) || (Math.abs(h - builtH) > dp(24))) && !isHidden()) {
+			YoldaLog.add("Alan ölçüsü değişti (" + builtW + "×" + builtH + " → " + w + "×" + h + "): kartlar yeniden kuruldu");
+			builtW = w;
+			builtH = h;
+			if (phoneBuilt) rebuildPhone();
+			else {
+				try {
+					getParentFragmentManager().beginTransaction().detach(this).commitNow();
+					getParentFragmentManager().beginTransaction().attach(this).commitNow();
+				} catch (Throwable ex) {
+					YoldaLog.add("Kartlar yeniden kurulamadı: " + ex);
+				}
+			}
+			return;
+		}
+		builtW = w;
+		builtH = h;
+	};
 
 	/** Kurulu görünüm seçilenle / ekran yönüyle uyuşmuyor mu (Deste ↔ Pano / Izgara / Panel, dikey ↔ yatay). */
 	/** Deste sol sütunlu yatay düzende mi kurulmalı: yatay ekran ve yeterince geniş. */
@@ -4999,6 +5035,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (hidden) me.aap.fermata.ui.view.YoldaTubeInline.restore(); // Pano'daki YouTube görüntüsü yerine dönsün
 		showVoiceOrb(hidden || !panoWideBuilt); // başka sayfada yüzen mikrofon görünür
 		if (!hidden) me.aap.utils.app.App.get().getHandler().postDelayed(quakeTick, 4000);
+		if (!hidden && (getView() != null)) getView().postDelayed(sizeCheck, 400); // gizliyken alan ölçüsü değiştiyse
 		if (!hidden && (root != null) && (phoneMode() != phoneBuilt)) { // Menü'den görünüm değişti: yeniden kur
 			root.post(() -> setPhoneView(phoneMode()));
 			return;
@@ -5747,6 +5784,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private Look look(YoldaDeck.Card c) {
 		Look lk = baseLook(c);
 		int[] cc = customColors(c.key());
+		if ((cc == null) && (deck != null) && (getContext() != null)) { // tema seçicideki "Kart renkleri": skala ya da tek renk
+			java.util.List<YoldaDeck.Card> all = deck.cards();
+			int n = 0, pos = 0;
+			for (YoldaDeck.Card x : all) {
+				if (YoldaDeck.ADD.equals(x.type())) continue;
+				if (x == c) pos = n;
+				n++;
+			}
+			cc = me.aap.fermata.ui.view.YoldaCardColors.colors(me.aap.fermata.ui.view.YoldaCardColors.mode(requireContext()), pos, n);
+		}
 		if (cc != null) lk = new Look(cc[0], cc[1], lk.icon(), lk.tint(), lk.tag(), lk.sub());
 		// Canlı temalarda kart renkleri temanın renklerine doğru kayar: her tema destede gerçekten farklı görünür
 		// (önceden yalnız arka plan ışıkları değişiyordu, kartlar hep aynı renkteydi). Kendi seçtiğin renk korunur.

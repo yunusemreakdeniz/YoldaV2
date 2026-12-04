@@ -140,13 +140,13 @@ public final class YoldaStyle {
 	public static final String PREF_AUTO = "theme_auto", PREF_DAY = "theme_day", PREF_NIGHT = "theme_night";
 	/** Tema seçimini etkileyen ayarlar (değişince ekranlar yenilenir). */
 	public static final java.util.Set<String> THEME_KEYS = java.util.Collections.unmodifiableSet(
-			new java.util.HashSet<>(java.util.Arrays.asList("theme", "car_theme", PREF_AUTO, PREF_DAY, PREF_NIGHT)));
+			new java.util.HashSet<>(java.util.Arrays.asList("theme", "car_theme", PREF_AUTO, PREF_DAY, PREF_NIGHT, "card_colors")));
 	public static final int DEFAULT_DAY = 1, DEFAULT_NIGHT = 5; // Gece mavi / Asil
 	/** Araç gece kipi (farlar / araç ışık algılayıcısı): araç ekranı açıkken o belirler. */
 	private static volatile boolean carNight;
 	private static volatile long carNightAt;
 
-	private static android.content.SharedPreferences prefs(Context ctx) {
+	static android.content.SharedPreferences prefs(Context ctx) {
 		return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 	}
 

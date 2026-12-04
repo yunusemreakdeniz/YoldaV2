@@ -71,4 +71,17 @@ public class YoldaRouteRadarsTest {
 		assertEquals(YoldaRouteRadars.id('r', 40.8, 29.5), YoldaRouteRadars.id('r', 40.8, 29.5));
 		assertNotEquals(YoldaRouteRadars.id('r', 40.8, 29.5), YoldaRouteRadars.id('r', 40.8, 29.6));
 	}
+
+	/** İl adı eşleşmese (ör. "Istanbul Province") ya da hiç gelmese de il bulunur. */
+	@Test
+	public void ilBulunur() throws Exception {
+		org.json.JSONArray c = new org.json.JSONArray("[{\"Id\":34,\"Name\":\"İSTANBUL\"},{\"Id\":41,\"Name\":\"KOCAELİ\"},"
+				+ "{\"Id\":6,\"Name\":\"ANKARA\"}]");
+		assertEquals(java.util.List.of(34), YoldaRouteRadars.citiesFor(c, "Istanbul Province", 41.0, 29.0));
+		assertEquals(java.util.List.of(34), YoldaRouteRadars.citiesFor(c, "İstanbul", 41.0, 29.0));
+		// adres servisi yok: il merkezine uzaklıktan (Gebze: Kocaeli ve İstanbul)
+		java.util.List<Integer> g = YoldaRouteRadars.citiesFor(c, null, 40.80, 29.43);
+		assertTrue(g.contains(41) && g.contains(34));
+		assertEquals(java.util.List.of(6), YoldaRouteRadars.citiesFor(c, "Bilinmeyen", 39.9, 32.8).subList(0, 1));
+	}
 }

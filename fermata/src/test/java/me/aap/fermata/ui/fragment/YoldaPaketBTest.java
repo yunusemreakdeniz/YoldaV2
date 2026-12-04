@@ -112,7 +112,8 @@ public class YoldaPaketBTest {
 		assertTrue(YoldaSky.particles(YoldaSky.RAIN, 360, 640) >= 12);
 		assertEquals(70, YoldaSky.particles(YoldaSky.RAIN, 1080, 1920));
 		assertEquals(70, YoldaSky.particles(YoldaSky.RAIN, 2560, 1600));
-		assertEquals(0, YoldaSky.particles(YoldaSky.SUN, 1080, 1920));
+		assertEquals(34, YoldaSky.particles(YoldaSky.SUN, 1080, 1920)); // ışıkta süzülen toz
+		assertEquals(150, YoldaSky.particles(YoldaSky.SNOW, 1080, 1920)); // yoğun kar
 		// sözde rastgele: aralıkta ve her çağrıda aynı
 		for (int i = 0; i < 200; i++) {
 			float r = YoldaSky.rnd(i, 7);

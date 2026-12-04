@@ -335,6 +335,12 @@ public class BodyLayout extends SplitLayout
 		if (f instanceof SubtitlesFragment) a.goToCurrent();
 		else if (!f.isVideoModeSupported()) return;
 		MediaEngine eng = a.getMediaServiceBinder().getCurrentEngine();
+		// Kanal değişirken yeni motor henüz kurulmamış olabilir: videodan yalnız sese düşürme (TV'de bir iki
+		// kanal geçince görüntü gelmiyordu); motor hazır olunca görüntü aynı yüzeye bağlanır
+		if ((newItem != null) && newItem.isVideo() && ((eng == null) || !newItem.equals(eng.getSource())) && !isFrameMode()) {
+			getVideoView().showVideo(false);
+			return;
+		}
 
 		if ((newItem == null) || !newItem.isVideo() || (eng == null) || !eng.isSplitModeSupported()) {
 			setMode(Mode.FRAME);
