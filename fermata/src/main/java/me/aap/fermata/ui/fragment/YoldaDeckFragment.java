@@ -918,7 +918,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phPlay = roundButton(ctx, R.drawable.yi_play, "Oynat / duraklat", v -> {
 			var cb = a.getMediaSessionCallback();
 			if (cb.isPlaying()) cb.onPause();
-			else YoldaNowPlaying.togglePlay(a);
+			else if (!playShownLast(a)) YoldaNowPlaying.togglePlay(a);
 			root.postDelayed(this::updatePhoneLive, 300);
 		});
 		now.addView(phPlay, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -1307,7 +1307,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ag.setCornerRadius(dp(16));
 		art.setBackground(ag);
 		art.setClickable(true);
-		art.setOnClickListener(v -> YoldaNowPlaying.open(a));
+		art.setOnClickListener(v -> { // çalan yoksa kartta yazan son yayını aç (müzik çalar ekranı değil)
+			if (!playShownLast(a)) YoldaNowPlaying.open(a);
+		});
 		// kartta oynatılamayan video (YouTube web oynatıcısı) için kapak: alanı doldurur, dokununca tam ekran
 		phArtCover = new ImageView(ctx);
 		phArtCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -8111,6 +8113,19 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private static String groupOf(MediaLib.PlayableItem pi) {
 		MediaLib.BrowsableItem p = pi.getParent();
 		return (p != null) ? p.getName() : "";
+	}
+
+	/**
+	 * Pano oynatıcısı: hiçbir şey çalmıyor ve hazırda bekleyen yoksa kartta yazan son yayını (ör. "1. TRT 1") açar.
+	 * Uygulama yeniden açılınca ▶ hiçbir şey yapmıyor, alana dokununca müzik çalar geliyordu.
+	 * @return açtıysa true
+	 */
+	private boolean playShownLast(MainActivityDelegate a) {
+		var cb = a.getMediaSessionCallback();
+		if (cb.isPlaying() || (a.getCurrentPlayable() != null) || (lastItem == null) || !YoldaNowPlaying.isStopped(cb)) return false;
+		YoldaLog.add("Pano: son yayın açıldı (" + lastItem.getName() + ")");
+		playItem(a, lastItem);
+		return true;
 	}
 
 	private void playItem(MainActivityDelegate a, MediaLib.PlayableItem pi) {
