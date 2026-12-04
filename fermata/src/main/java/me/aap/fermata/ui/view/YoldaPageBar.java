@@ -79,6 +79,21 @@ public final class YoldaPageBar extends LinearLayout {
 		setVertical(true);
 	}
 
+	/** Tema değişti: düğmelerin camı yeni temayla. */
+	public void applyTheme() {
+		Context ctx = getContext();
+		for (int i : new int[]{0, 1}) getChildAt(i).setBackground(YoldaStyle.glass(ctx, YoldaStyle.current(ctx), 999));
+		GradientDrawable mg = new GradientDrawable();
+		mg.setShape(GradientDrawable.OVAL);
+		mg.setColors(new int[]{0xFF4A3818, 0xFF231A0E});
+		mg.setStroke(Math.max(1, dp(1.5f)), 0xBFE2B866);
+		mic.setBackground(mg);
+		GradientDrawable wb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x55241A0E, 0x33241A0E});
+		wb.setCornerRadius(dp(999));
+		wb.setStroke(Math.max(1, dp(1.5f)), 0xBFE2B866);
+		wide.setBackground(wb);
+	}
+
 	/** Dikey ana sayfa kipi: yalnız altta geniş Hey Yolda (Geri / Ana sayfa yok). */
 	public void setHome(boolean h) {
 		if (home == h) return;

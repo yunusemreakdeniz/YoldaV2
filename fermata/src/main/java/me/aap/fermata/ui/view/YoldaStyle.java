@@ -599,7 +599,14 @@ public final class YoldaStyle {
 	public static boolean v5Wanted(Context ctx) {
 		if (!DECK) return false;
 		android.content.res.Configuration c = ctx.getResources().getConfiguration();
-		return (c.screenWidthDp > c.screenHeightDp) && (c.screenWidthDp >= 720);
+		if (c.screenWidthDp <= c.screenHeightDp) return false;
+		if (c.screenWidthDp >= 720) return true;
+		// araç ekranı (Android Auto) çoğu zaman 720 dp'den dar: orada da sabit sütun (yüzen kabuk karta biniyordu)
+		try {
+			if (me.aap.fermata.ui.activity.MainActivityDelegate.get(ctx).isCarActivity()) return c.screenWidthDp >= 540;
+		} catch (Throwable ignore) {
+		}
+		return false;
 	}
 
 	/** Dar ekranda iç sayfa: sabit sayfa çubuğu var, yüzen kabuk yok. */
