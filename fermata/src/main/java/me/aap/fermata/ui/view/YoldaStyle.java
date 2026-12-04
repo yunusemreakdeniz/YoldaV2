@@ -602,8 +602,11 @@ public final class YoldaStyle {
 		return (c.screenWidthDp > c.screenHeightDp) && (c.screenWidthDp >= 720);
 	}
 
+	/** Dar ekranda iç sayfa: sabit sayfa çubuğu var, yüzen kabuk yok. */
+	public static volatile boolean pageBar;
+
 	public static int searchLeftDp() {
-		if (v5) return 12; // v5: kabuk yok, alanın kendi kenarı
+		if (v5 || pageBar) return 12; // v5 / sayfa çubuğu: kabuk yok, alanın kendi kenarı
 		if (DECK) return 16 + shellOffsetDp + VOICE_DP + 12; // V2: sesli düğmenin sağında, aynı hizada (araçta gövde zaten kaydırılmış)
 		return railMode ? 18 : 22; // sesli asistan artık alt menünün yanında
 	}
