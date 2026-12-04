@@ -300,6 +300,29 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				+ YoldaStyle.THEMES[YoldaStyle.nightTheme(ctx)].name) : ("Tema: " + YoldaStyle.label(ctx));
 		set.addView(item(ctx, R.drawable.yi_palette, tl, 0xFFDDD6FE, 0xFF7C3AED,
 				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a)));
+		// Bekleme saati: ana ekranda bir süre dokunulmazsa çalışma alanında analog saat (varsayılan kapalı)
+		int idle = me.aap.fermata.ui.view.YoldaIdleClock.minutes(ctx);
+		set.addView(item(ctx, R.drawable.timer, "Bekleme saati: " + ((idle == 0) ? "Kapalı" : (idle + " dk dokunulmazsa")) + " · dokun: değiştir",
+				0xFFFDE68A, 0xFFB45309, v -> {
+					int n = me.aap.fermata.ui.view.YoldaIdleClock.nextMinutes(ctx);
+					YoldaStyle.toast(ctx, (n == 0) ? "Bekleme saati kapalı: ana ekran olduğu gibi kalır"
+							: ("Bekleme saati: ana ekranda " + n + " dk dokunulmazsa analog saat"));
+					render();
+				}));
+		if (idle > 0) {
+			boolean simple = me.aap.fermata.ui.view.YoldaIdleClock.simpleFace(ctx);
+			set.addView(item(ctx, R.drawable.timer, "Saat yüzü: " + (simple ? "Sade (çalan bilgisiyle)" : "Klasik (rakamlı)") + " · dokun: değiştir",
+					0xFFFDE68A, 0xFFB45309, v -> {
+						me.aap.fermata.ui.view.YoldaIdleClock.setSimpleFace(ctx, !simple);
+						render();
+					}));
+			boolean dim = me.aap.fermata.ui.view.YoldaIdleClock.nightDim(ctx);
+			set.addView(item(ctx, R.drawable.timer, "Gece kısık: " + (dim ? "Açık" : "Kapalı") + " · hava kararınca saat loş",
+					0xFFFDE68A, 0xFFB45309, v -> {
+						me.aap.fermata.ui.view.YoldaIdleClock.setNightDim(ctx, !dim);
+						render();
+					}));
+		}
 		set.addView(item(ctx, R.drawable.yi_mic, "Sesli komut", 0xFFA7F3D0, 0xFF059669, v -> a.startVoiceAssistant()));
 		android.content.SharedPreferences yp = ctx.getApplicationContext()
 				.getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE);

@@ -2199,6 +2199,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		});
 		host.post(this::applyYoldaRail);
 		me.aap.fermata.ui.view.YoldaCallScreen.start(this); // telefon araması: çalışma alanında arama ekranı
+		me.aap.fermata.ui.view.YoldaIdleClock.install(this, host); // bekleme saati (ayardan açılır)
 	}
 
 	/** v5'te düzenden çıkarılan kabuk düğmeleri: yerine dönmeleri için sıra ve yerleşim. */
