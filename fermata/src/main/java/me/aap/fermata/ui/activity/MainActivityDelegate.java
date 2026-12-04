@@ -3051,10 +3051,19 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (me.aap.fermata.ui.view.YoldaThemePicker.hide(this)) return;
 		if (me.aap.fermata.ui.view.YoldaNowPlaying.hide(this)) return;
 		ActivityFragment af = getActiveFragment();
+		int cur0 = getActiveFragmentId();
+		long now = android.os.SystemClock.elapsedRealtime();
+		// aynı sayfada art arda 3. Geri (4 sn içinde): sayfa kendini yönlendiriyor olabilir (web), önceki ekrana çık
+		yoldaBackRun = ((cur0 == yoldaBackId) && (now - yoldaBackAt < 4000)) ? (yoldaBackRun + 1) : 1;
+		yoldaBackId = cur0;
+		yoldaBackAt = now;
+		boolean force = (yoldaBackRun >= 3) && (cur0 != R.id.home_fragment); // ana sayfada kart içi kapanır, çıkılmaz
 		try {
-			if ((af != null) && af.onBackPressed()) return;
+			if (!force && (af != null) && af.onBackPressed()) return;
 		} catch (Throwable ignore) {
 		}
+		if (force) me.aap.fermata.ui.fragment.YoldaLog.add("Geri: sayfa geri gidemedi, önceki ekrana dönüldü");
+		yoldaBackRun = 0;
 		int cur = getActiveFragmentId();
 		Integer to = null;
 		while (!yoldaHistory.isEmpty()) {
@@ -3071,6 +3080,9 @@ public class MainActivityDelegate extends ActivityDelegate
 			yoldaGoingBack = false;
 		}
 	}
+
+	private int yoldaBackId, yoldaBackRun;
+	private long yoldaBackAt;
 
 	/** V2: ana sayfa düğmesinin üstünde geri düğmesi. */
 	@Nullable
