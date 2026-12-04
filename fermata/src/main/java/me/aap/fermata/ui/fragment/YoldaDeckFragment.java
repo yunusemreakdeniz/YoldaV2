@@ -6340,9 +6340,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		tagRow.addView(tag);
 		names.addView(tagRow);
 		TextView title = text(ctx, c.title(), fz.title(), true, 0xFFFFFFFF);
-		// iki satır yalnız çok kelimeli adda ("Ayar / lar" diye kelime bölünmesin); dar kartta ad en çok 22 sp
-		boolean twoLines = narrowCard && !fz.row() && c.title().trim().contains(" ");
-		title.setMaxLines(twoLines ? 2 : 1);
+		// tek satır: başlık satırının boyu sabit, iki satırlık ad satırdan taşıyor ve taşma payı durmadan büyüyüp
+		// bütün kartları tek satıra indiriyordu. Dar kartta ad 14 sp'ye dek küçülür
+		title.setMaxLines(1);
 		title.setEllipsize(TextUtils.TruncateAt.END);
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title, narrowCard ? 14 : 16,
 				narrowCard ? Math.min(22, fz.title()) : fz.title(), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
