@@ -275,10 +275,10 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 			if (sel) {
 				GradientDrawable w = new GradientDrawable();
 				w.setColor(0xF2FFFFFF);
-				w.setCornerRadius(dp(10));
+				w.setCornerRadius(dp(999)); // tasarım: hap biçimli çip
 				v.setBackground(w);
 			} else {
-				v.setBackground(YoldaStyle.glass(ctx, t, 10));
+				v.setBackground(YoldaStyle.glass(ctx, t, 999));
 			}
 			v.setOnClickListener(x -> {
 				chip = c[0];

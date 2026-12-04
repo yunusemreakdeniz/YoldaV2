@@ -397,11 +397,12 @@ public class ChannelsFragment extends MainActivityFragment {
 			if (RADIO_GROUP.equals(g)) continue; // Radyo ayrı segmentte
 			if (radio && !ALL.equals(g) && !FAV.equals(g)) continue;
 			boolean on = g.equals(group);
-			TextView c = text(ctx, g, 15, true, 0xFFFFFFFF);
+			// tasarım: seçili çip açık dolgulu, koyu yazı; diğerleri cam
+			TextView c = text(ctx, g, 15, true, on ? YoldaStyle.ON_ACCENT : 0xFFFFFFFF);
 			c.setPadding(dp(18), dp(10), dp(18), dp(10));
 			c.setMinHeight(dp(44));
 			c.setGravity(Gravity.CENTER);
-			c.setBackground(on ? YoldaStyle.selected(ctx, 999) : YoldaStyle.glass(ctx, t, 999));
+			c.setBackground(on ? YoldaStyle.accentFill(ctx, 999) : YoldaStyle.glass(ctx, t, 999));
 			c.setClickable(true);
 			c.setOnClickListener(v -> {
 				group = g;
