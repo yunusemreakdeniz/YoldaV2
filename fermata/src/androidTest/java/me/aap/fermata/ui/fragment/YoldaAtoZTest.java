@@ -566,6 +566,20 @@ public class YoldaAtoZTest {
 		return null;
 	}
 
+	/** Ekranda gerçekten görünen (üst öğeleri de görünür) ve adı tam eşleşen ilk görünüm. */
+	private static View byDescShown(View v, String s) {
+		if ((v == null) || !v.isShown()) return null;
+		CharSequence d = v.getContentDescription();
+		if ((d != null) && s.contentEquals(d)) return v;
+		if (v instanceof ViewGroup g) {
+			for (int i = 0; i < g.getChildCount(); i++) {
+				View f = byDescShown(g.getChildAt(i), s);
+				if (f != null) return f;
+			}
+		}
+		return null;
+	}
+
 	private static View byDescExact(View v, String s) {
 		if (v == null) return null;
 		CharSequence d = v.getContentDescription();
@@ -890,7 +904,7 @@ public class YoldaAtoZTest {
 			waitIdle(1500);
 			View root = onMain(a -> ((android.app.Activity) a.getContext()).getWindow().getDecorView());
 			for (String desc : new String[]{"Geri", "Videoyu kapat"}) {
-				View v = onMain(a -> byDescExact(root, desc));
+				View v = onMain(a -> byDescShown(root, desc)); // gizli sayfa çubuğundaki "Geri" sayılmaz
 				assertTrue("Tam ekran videoda görünmeli: " + desc, (v != null) && onMain(a -> v.isShown()));
 			}
 			shot("deste_video_tam_ekran");
