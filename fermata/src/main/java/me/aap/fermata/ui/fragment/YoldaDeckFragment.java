@@ -2422,12 +2422,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 */
 	private LinearLayout headCapsule(Context ctx, MainActivityDelegate a, View.OnClickListener edit) {
 		LinearLayout seg = capsule(ctx);
-		seg.addView(segButton(ctx, R.drawable.yi_edit, "Kartları düzenle", edit), new LinearLayout.LayoutParams(dp(SEG_DP), dp(SEG_DP)));
-		seg.addView(segButton(ctx, R.drawable.yi_grid, "Görünüm seç", v -> showViewPicker(ctx)), new LinearLayout.LayoutParams(dp(SEG_DP), dp(SEG_DP)));
+		seg.addView(segButton(ctx, R.drawable.yi_edit, "Kartları düzenle", edit), new LinearLayout.LayoutParams(dp(SEG_W), dp(SEG_DP)));
+		seg.addView(segButton(ctx, R.drawable.yi_grid, "Görünüm seç", v -> showViewPicker(ctx)), new LinearLayout.LayoutParams(dp(SEG_W), dp(SEG_DP)));
 		seg.addView(segButton(ctx, R.drawable.yi_palette, "Tema: " + YoldaStyle.label(ctx),
-				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a)), new LinearLayout.LayoutParams(dp(SEG_DP), dp(SEG_DP)));
+				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a)), new LinearLayout.LayoutParams(dp(SEG_W), dp(SEG_DP)));
 		seg.addView(segButton(ctx, R.drawable.yi_settings, "Ayarlar", v -> a.showFragment(R.id.yolda_menu_fragment)),
-				new LinearLayout.LayoutParams(dp(SEG_DP), dp(SEG_DP)));
+				new LinearLayout.LayoutParams(dp(SEG_W), dp(SEG_DP)));
 		return seg;
 	}
 
@@ -2445,6 +2445,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 * görünüş sade, basılan alan küçülmez.
 	 */
 	private static final int SEG_DP = 48;
+	/** Kapsülde düğmeler sık (⌂ de görünce dar ekranda üst satır taşıyordu). */
+	private static final int SEG_W = 42;
 
 	/** Destenin üst satırı: Görünüm · Tema · Ayarlar · Düzenle tek kapsülde (çalan ve ↺ ayrı kalır). */
 	private void groupHeaderButtons(Context ctx, LinearLayout top) {
@@ -2467,8 +2469,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		for (View v : pick) {
 			top.removeView(v);
 			v.setBackgroundResource(tv.resourceId);
-			v.setPadding(dp(14), dp(14), dp(14), dp(14));
-			seg.addView(v, new LinearLayout.LayoutParams(dp(SEG_DP), dp(SEG_DP)));
+			v.setPadding(dp(11), dp(14), dp(11), dp(14));
+			seg.addView(v, new LinearLayout.LayoutParams(dp(SEG_W), dp(SEG_DP)));
 		}
 		top.addView(seg, new LinearLayout.LayoutParams(-2, dp(SEG_DP)));
 	}
@@ -2479,8 +2481,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		android.util.TypedValue tv = new android.util.TypedValue();
 		ctx.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true);
 		b.setBackgroundResource(tv.resourceId); // basınca dalga, zemin kapsülde
-		int p = dp(14); // simge 20 dp
-		b.setPadding(p, p, p, p);
+		b.setPadding(dp(11), dp(14), dp(11), dp(14)); // simge 20 dp
 		return b;
 	}
 
