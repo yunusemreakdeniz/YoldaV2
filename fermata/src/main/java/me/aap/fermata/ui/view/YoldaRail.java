@@ -8,6 +8,7 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -44,6 +45,9 @@ public final class YoldaRail extends LinearLayout {
 	private final TextView miniTitle, miniSub;
 	private final ImageView miniPlay;
 	private final LinearLayout mic;
+	private final View hr;
+	private final TextView micSub;
+	private boolean shortRail;
 	private final Runnable radarListener = this::updateSpeed;
 	private final Runnable tick = new Runnable() {
 		@Override
@@ -51,6 +55,7 @@ public final class YoldaRail extends LinearLayout {
 			if (++ticks % 30 == 0) lastClock = ""; // hava yazısı yarım dakikada bir yenilensin
 			updateClock();
 			updateMini();
+			refresh(); // sayfa değişimi kaçırılsa da (kart içi açıldı / kapandı) menü doğru kalsın; değişmediyse iş yok
 			postDelayed(this, 1000);
 		}
 	};
@@ -109,7 +114,7 @@ public final class YoldaRail extends LinearLayout {
 		wx.setPadding(0, dp(3), 0, 0);
 		tb.addView(wx);
 		addView(tb);
-		View hr = new View(ctx);
+		hr = new View(ctx);
 		hr.setBackgroundColor(0x14FFFFFF);
 		LayoutParams hl = new LayoutParams(-1, Math.max(1, dp(1)));
 		hl.topMargin = hl.bottomMargin = dp(12);
@@ -145,11 +150,19 @@ public final class YoldaRail extends LinearLayout {
 		sp.addView(sc, new LayoutParams(0, -2, 1f));
 		addView(sp);
 
-		addView(new View(ctx), new LayoutParams(-1, 0, 1f));
+		// menü: kalan bütün yükseklik; kaç satır sığıyorsa o kadar (ölçülen yüksekliğe göre, taşma yok)
 		menu = new LinearLayout(ctx);
 		menu.setOrientation(VERTICAL);
-		addView(menu, new LayoutParams(-1, -2));
-		addView(new View(ctx), new LayoutParams(-1, 0, 1f));
+		menu.setGravity(Gravity.CENTER_VERTICAL);
+		LayoutParams mnl = new LayoutParams(-1, 0, 1f);
+		mnl.topMargin = mnl.bottomMargin = dp(8);
+		addView(menu, mnl);
+		menu.addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, or, ob) -> {
+			if ((b - t2) != (ob - ot)) {
+				menuKey = -1;
+				post(this::refresh);
+			}
+		});
 
 		// yalnız ses: mini oynatıcı (dokun: alana / çalana dön, ▶❚❚, uzun bas: kapat)
 		mini = new LinearLayout(ctx);
@@ -203,6 +216,7 @@ public final class YoldaRail extends LinearLayout {
 		mini.addView(miniPlay, new LayoutParams(dp(40), dp(40)));
 		mini.setVisibility(GONE);
 		LayoutParams mpl = new LayoutParams(-1, -2);
+		mpl.topMargin = 0;
 		mpl.bottomMargin = dp(10);
 		addView(mini, mpl);
 
@@ -239,7 +253,7 @@ public final class YoldaRail extends LinearLayout {
 		TextView m1 = text(ctx, "Hey Yolda", 16, true, 0xFFF3D48F);
 		m1.setSingleLine(true);
 		mtx.addView(m1);
-		TextView m2 = text(ctx, "Dokun ya da söyle", 11, false, 0x9EF3D48F);
+		TextView m2 = micSub = text(ctx, "Dokun ya da söyle", 11, false, 0x9EF3D48F);
 		m2.setSingleLine(true);
 		mtx.addView(m2);
 		mic.addView(mtx, new LayoutParams(0, -2, 1f));
@@ -249,6 +263,34 @@ public final class YoldaRail extends LinearLayout {
 	/** Sesli komut düğmesi (testler ve "dinliyor" göstergesi için). */
 	public View getMicButton() {
 		return mic;
+	}
+
+	/** Alçak ekran (yatay telefon): mini oynatıcı ve mikrofon küçülür, çizgi gizlenir; menüye yer kalsın. */
+	@Override
+	protected void onSizeChanged(int w, int h, int ow, int oh) {
+		super.onSizeChanged(w, h, ow, oh);
+		boolean s = (h > 0) && (h / getResources().getDisplayMetrics().density < 420);
+		if (s == shortRail) return;
+		shortRail = s;
+		post(() -> {
+			ViewGroup.LayoutParams ml = mic.getLayoutParams();
+			ml.height = dp(s ? 48 : 58);
+			mic.setLayoutParams(ml);
+			micSub.setVisibility(s ? GONE : VISIBLE);
+			if (hr.getLayoutParams() instanceof LayoutParams hl) {
+				hl.topMargin = hl.bottomMargin = dp(s ? 8 : 12);
+				hr.setLayoutParams(hl);
+			}
+			mini.setPadding(dp(8), dp(s ? 4 : 8), dp(6), dp(s ? 4 : 8));
+			ViewGroup.LayoutParams pl = miniPlay.getLayoutParams();
+			pl.width = pl.height = dp(s ? 34 : 40);
+			miniPlay.setLayoutParams(pl);
+			miniSub.setVisibility(s ? GONE : VISIBLE);
+			if (mini.getLayoutParams() instanceof LayoutParams mpl) {
+				mpl.bottomMargin = dp(s ? 6 : 10);
+				mini.setLayoutParams(mpl);
+			}
+		});
 	}
 
 	@Override
@@ -271,20 +313,26 @@ public final class YoldaRail extends LinearLayout {
 	/** Sayfa değişti / ölçü değişti: menü öğelerini (Geri, Ana sayfa, kısayollar) yeniden kur. */
 	public void refresh() {
 		int id = a.getActiveFragmentId();
-		boolean home = id == R.id.home_fragment;
-		int hdp = Math.round(getResources().getConfiguration().screenHeightDp);
-		boolean miniOn = mini.getVisibility() == VISIBLE;
-		// sabit kısım: saat bloğu ~84, çizgi 25, hız 52, mikrofon 58, boşluklar ~40; mini oynatıcı 66
-		int rows = Math.max(home ? 0 : 2, Math.min(4, (hdp - 262 - (miniOn ? 66 : 0)) / 54));
-		int key = (home ? 1000 : 0) + rows;
+		// ana sayfa: kart içi (liste / seçici) açıkken değil; o zaman da Geri ve Ana sayfa görünür (çıkılamıyordu)
+		boolean home = (id == R.id.home_fragment) && !a.yoldaHomeInner();
+		int avail = Math.round(menu.getHeight() / getResources().getDisplayMetrics().density);
+		if (avail <= 0) avail = 160; // henüz ölçülmedi: yerleşimden sonra yeniden kurulur
+		int rows = Math.min(4, (avail + 8) / 54); // satır 46 + aralık 8
+		int key = (home ? 1000 : 0) + rows * 10 + (a.isYoldaAreaFull() ? 1 : 0);
 		if (key == menuKey) return;
 		menuKey = key;
 		menu.removeAllViews();
 		Context ctx = getContext();
 		int n = 0;
 		if (!home) {
-			addRow(ctx, "Geri", R.drawable.yi_left, 0xFFF5F2F6, v -> a.yoldaBack(), n++);
-			addRow(ctx, "Ana sayfa", R.drawable.yi_home_fill, 0xFFF5F2F6, v -> a.yoldaGoHome(), n++);
+			if (rows >= 3) {
+				addRow(ctx, "Geri", R.drawable.yi_left, 0xFFF5F2F6, v -> a.yoldaBack(), n++);
+				addRow(ctx, "Ana sayfa", R.drawable.yi_home_fill, 0xFFF5F2F6, v -> a.yoldaGoHome(), n++);
+				addRow(ctx, "Tam ekran", R.drawable.expand, 0xFFF5F2F6, v -> a.setYoldaAreaFull(true), n++);
+			} else { // yer dar: üçü tek satırda, yalnız simge
+				navBar(ctx, Math.max(36, Math.min(46, avail)));
+			}
+			return;
 		}
 		Object[][] q = {{"Eve git", R.drawable.yi_home_fill, 0xFFF59E6B}, {"İşe git", R.drawable.yi_work, 0xFFF2C14E},
 				{"Benzinlik", R.drawable.yi_fuel, 0xFFF59E6B}, {"Otopark", R.drawable.yi_parking, 0xFFF2C14E}};
@@ -299,6 +347,41 @@ public final class YoldaRail extends LinearLayout {
 				}
 			}, n++);
 		}
+	}
+
+	/** Dar sütunda Geri · Ana sayfa · Tam ekran tek satırda (yalnız simge, eşit genişlik). */
+	private void navBar(Context ctx, int hdp) {
+		LinearLayout row = new LinearLayout(ctx);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		Object[][] b = {{"Geri", R.drawable.yi_left}, {"Ana sayfa", R.drawable.yi_home_fill}, {"Tam ekran", R.drawable.expand}};
+		for (int i = 0; i < b.length; i++) {
+			String nm = (String) b[i][0];
+			FrameLayout f = new FrameLayout(ctx);
+			GradientDrawable rb = new GradientDrawable();
+			rb.setCornerRadius(dp(14));
+			rb.setColor(0x14FFFFFF);
+			rb.setStroke(Math.max(1, dp(1)), 0x17FFFFFF);
+			f.setBackground(rb);
+			f.setClickable(true);
+			f.setFocusable(true);
+			f.setContentDescription(nm);
+			f.setOnClickListener(v -> {
+				YoldaStyle.haptic(v);
+				switch (nm) {
+					case "Geri" -> a.yoldaBack();
+					case "Ana sayfa" -> a.yoldaGoHome();
+					default -> a.setYoldaAreaFull(true);
+				}
+			});
+			ImageView ii = new ImageView(ctx);
+			ii.setImageResource((int) b[i][1]);
+			ii.setImageTintList(ColorStateList.valueOf(0xFFF5F2F6));
+			f.addView(ii, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
+			LayoutParams l = new LayoutParams(0, -1, 1f);
+			if (i > 0) l.leftMargin = dp(8);
+			row.addView(f, l);
+		}
+		menu.addView(row, new LayoutParams(-1, dp(hdp)));
 	}
 
 	private void addRow(Context ctx, String name, int icon, int col, OnClickListener click, int index) {

@@ -147,7 +147,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		}
 		titles.addView(titleRow);
 		LinearLayout segRow = null;
-		if (carUi) { // araç: seçici başlığın yanında, tek satır (kanallara daha çok yer)
+		if (carUi || YoldaStyle.v5) { // araç / geniş yatay: seçici başlığın yanında, tek satır (üstte boş yer kalmasın)
 			LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-2, -2);
 			il.leftMargin = dp(16);
 			titleRow.addView(seg, il);
@@ -169,14 +169,16 @@ public class ChannelsFragment extends MainActivityFragment {
 		titles.addView(status);
 		if (carUi) status.setVisibility(View.GONE);
 		head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
-		ImageView adv = new ImageView(ctx);
-		adv.setImageResource(R.drawable.yi_add);
-		adv.setColorFilter(t.ink);
-		adv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-		adv.setPadding(dp(12), dp(12), dp(12), dp(12));
-		adv.setContentDescription("Kanal listesi ekle");
-		adv.setBackground(YoldaStyle.glass(ctx, t, 999));
-		adv.setClickable(true);
+		// Son açılanlar · Kanal ekle · Düzenle: tek cam kapsülde, yalnız simge (üst menüyle aynı yapı)
+		LinearLayout cap = new LinearLayout(ctx);
+		cap.setOrientation(LinearLayout.HORIZONTAL);
+		cap.setGravity(Gravity.CENTER_VERTICAL);
+		cap.setPadding(dp(3), 0, dp(3), 0);
+		cap.setBackground(YoldaStyle.glass(ctx, t, 999));
+		ImageView rec = capButton(ctx, R.drawable.yi_history, "Son açılanlar");
+		rec.setOnClickListener(v -> showRecentMenu(v, a));
+		cap.addView(rec, new LinearLayout.LayoutParams(dp(48), dp(48)));
+		ImageView adv = capButton(ctx, R.drawable.yi_add, "Kanal listesi ekle");
 		adv.setOnClickListener(v -> {
 			bypassOnce();
 			a.showFragment(R.id.tv_fragment);
@@ -194,22 +196,18 @@ public class ChannelsFragment extends MainActivityFragment {
 			head.addView(ara, alp);
 		}
 		LinearLayout actions = (segRow != null) ? segRow : head;
-		actions.addView(adv, new LinearLayout.LayoutParams(dp(48), dp(48)));
-		TextView edit = text(ctx, "Düzenle", 15, true, t.ink);
-		edit.setSingleLine(true);
-		edit.setGravity(Gravity.CENTER);
-		edit.setPadding(dp(14), dp(12), dp(14), dp(12));
-		edit.setBackground(YoldaStyle.glass(ctx, t, 999));
-		edit.setClickable(true);
+		cap.addView(adv, new LinearLayout.LayoutParams(dp(48), dp(48)));
+		ImageView edit = capButton(ctx, R.drawable.yi_edit, "");
 		edit.setContentDescription(radio ? "Radyoları düzenle: sırala, favori, gizle" : "Kanalları düzenle: sırala, favori, gizle");
 		edit.setOnClickListener(v -> { // tek düzenleyici (TV / Radyo kartındakiyle aynı): sırala, favori, gizle
 			List<MediaLib.PlayableItem> mine = new ArrayList<>();
 			for (MediaLib.PlayableItem pi : items) if (radio == RADIO_GROUP.equals(groupOf(pi))) mine.add(pi);
 			YoldaChannelEditor.show(a, radio, mine, this::showGrid);
 		});
-		LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-2, -2);
+		cap.addView(edit, new LinearLayout.LayoutParams(dp(48), dp(48)));
+		LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-2, dp(52));
 		elp.leftMargin = dp(8);
-		actions.addView(edit, elp);
+		actions.addView(cap, elp);
 		col.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
 		// Arama: altta sabit, cam görünümlü (kartların üstünde süzülür)
@@ -264,17 +262,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		hlp.topMargin = dp(carUi ? 8 : 12);
 		col.addView(hs, hlp);
 
-		// Son açılanlar: o türde (TV / radyo) son açtığın kanallar tek dokunuşla (95 kanalda aramadan)
-		HorizontalScrollView rs = new HorizontalScrollView(ctx);
-		rs.setHorizontalScrollBarEnabled(false);
-		recentRow = new LinearLayout(ctx);
-		recentRow.setOrientation(LinearLayout.HORIZONTAL);
-		recentRow.setGravity(Gravity.CENTER_VERTICAL);
-		rs.addView(recentRow);
-		recentBox = rs;
-		LinearLayout.LayoutParams rsl = new LinearLayout.LayoutParams(-1, -2);
-		rsl.topMargin = dp(carUi ? 6 : 10);
-		col.addView(rs, rsl);
+		// Son açılanlar artık üstteki kapsülde menü (↺): şerit kanallara yer bırakır
 
 		ScrollView scroll = new ScrollView(ctx);
 		scroll.setClipToPadding(false);
@@ -424,6 +412,67 @@ public class ChannelsFragment extends MainActivityFragment {
 			lp.rightMargin = dp(10);
 			chips.addView(c, lp);
 		}
+	}
+
+	/** Kapsül düğmesi: zemin kapsülde, basınca dalga, 48dp. */
+	private ImageView capButton(Context ctx, int icon, String desc) {
+		ImageView b = new ImageView(ctx);
+		b.setImageResource(icon);
+		b.setColorFilter(t.ink);
+		b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+		b.setPadding(dp(12), dp(12), dp(12), dp(12));
+		b.setContentDescription(desc);
+		android.util.TypedValue tv = new android.util.TypedValue();
+		ctx.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true);
+		b.setBackgroundResource(tv.resourceId);
+		b.setClickable(true);
+		b.setFocusable(true);
+		return b;
+	}
+
+	/** ↺ Son açılanlar: o türde (TV / radyo) son açtığın kanallar, düğmenin altında cam menüde. */
+	private void showRecentMenu(View anchor, MainActivityDelegate a) {
+		Context ctx = anchor.getContext();
+		List<String> ids = YoldaPlayHistory.recentIds(YoldaPlayHistory.all(ctx), radio ? "Radyo" : "TV", 8);
+		LinearLayout box = new LinearLayout(ctx);
+		box.setOrientation(LinearLayout.VERTICAL);
+		box.setPadding(dp(8), dp(8), dp(8), dp(8));
+		box.setBackground(YoldaStyle.menuPanel(ctx));
+		TextView h = text(ctx, "Son açılanlar", 13, true, YoldaStyle.TEXT_2);
+		h.setPadding(dp(12), dp(4), dp(12), dp(6));
+		box.addView(h);
+		android.widget.PopupWindow pw = new android.widget.PopupWindow(box, dp(280), ViewGroup.LayoutParams.WRAP_CONTENT, true);
+		for (String id : ids) {
+			MediaLib.PlayableItem pi = null;
+			for (MediaLib.PlayableItem x : items) if (x.getId().equals(id)) pi = x;
+			if (pi == null) continue;
+			MediaLib.PlayableItem fp = pi;
+			TextView c = text(ctx, pi.getName(), 16, true, t.ink);
+			c.setSingleLine(true);
+			c.setEllipsize(android.text.TextUtils.TruncateAt.END);
+			c.setGravity(Gravity.CENTER_VERTICAL);
+			c.setPadding(dp(12), 0, dp(12), 0);
+			c.setMinHeight(dp(48));
+			android.util.TypedValue tv = new android.util.TypedValue();
+			ctx.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
+			c.setBackgroundResource(tv.resourceId);
+			c.setClickable(true);
+			c.setContentDescription("Son açılan: " + pi.getName());
+			c.setOnClickListener(v -> {
+				pw.dismiss();
+				a.getBody().playItem(fp);
+			});
+			box.addView(c, new LinearLayout.LayoutParams(-1, dp(48)));
+		}
+		if (box.getChildCount() == 1) {
+			TextView e = text(ctx, "Henüz açılan " + (radio ? "radyo" : "kanal") + " yok", 15, false, t.muted);
+			e.setPadding(dp(12), dp(8), dp(12), dp(12));
+			box.addView(e);
+		}
+		pw.setElevation(dp(16));
+		pw.setOutsideTouchable(true);
+		pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+		pw.showAsDropDown(anchor, -dp(120), dp(6));
 	}
 
 	@Nullable

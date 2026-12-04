@@ -250,6 +250,28 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return super.onBackPressed();
 	}
 
+	/** v5 sütunu: kart içi açıldı / kapandı, menü (Geri · Ana sayfa) hemen güncellensin. */
+	private void railRefresh() {
+		try {
+			me.aap.fermata.ui.view.YoldaRail r = getActivityDelegate().getYoldaRail();
+			if (r != null) r.refresh();
+		} catch (Throwable ignore) {
+		}
+	}
+
+	/** Sayfa noktaları kendiliğinden gizlenir: kaydırınca / dokununca görünür, 2,5 sn sonra solar (yer tutar). */
+	private final Runnable hideDots = () -> {
+		if ((dots != null) && !editing) dots.animate().alpha(0f).setDuration(450).start();
+	};
+
+	private void showDots() {
+		LinearLayout d = dots;
+		if (d == null) return;
+		d.removeCallbacks(hideDots);
+		if (d.getAlpha() < 1f) d.animate().alpha(1f).setDuration(150).start();
+		d.postDelayed(hideDots, 2500);
+	}
+
 	/** Testler için: destedeki kartlar. */
 	public YoldaDeck getDeck() {
 		return deck;
@@ -1490,7 +1512,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			// tek sütunda (büyük video) kartlar 3 satır: iki satırda tek kart dar ve uzun kalıyordu
 			// tek sütunda kartlar 3 satır (sığıyorsa; çok alçak ekranda 2)
 			int rows = ((gridBuilt && ((h - dp(8)) / 3 - dp(8) >= dp(112)))
-					|| ((cols == 1) && ((h - dp(8)) / 3 - dp(8) >= dp(56)))) ? 3 : 2;
+					|| ((cols == 1) && ((h - dp(8)) / 3 - dp(8) >= dp(84)))) ? 3 : 2; // alçak ekranda (yatay telefon) karo adı kesilmesin
 			// satırlar alana tam sığar: alttaki kart ortadan kesilmez (alt sınır yalnız çok alçak ekranda)
 			int rh = Math.max(dp(48), (h - dp(8)) / rows - dp(8));
 			boolean tight = rh < dp(112); // alçak ekran: simge küçük, alt yazı yok (ad kesiliyordu)
@@ -2107,15 +2129,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			hello.setVisibility(View.INVISIBLE); // "Gü / 26 K" diye kesiliyordu; yer tutar, düğmeler sağda kalır
 		}
 		// Görünüm · Tema · Ayarlar tek kapsülde (üç ayrı yuvarlak yerine); mikrofon ayrı ve belirgin
-		LinearLayout seg = hrow(ctx);
-		seg.setGravity(Gravity.CENTER_VERTICAL);
-		seg.setPadding(dp(2), 0, dp(2), 0);
-		seg.setBackground(headPill());
-		seg.addView(segButton(ctx, R.drawable.yi_grid, "Görünüm seç", v -> showViewPicker(ctx)), new LinearLayout.LayoutParams(dp(48), dp(48)));
-		seg.addView(segButton(ctx, R.drawable.yi_palette, "Tema: " + YoldaStyle.label(ctx),
-				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a)), new LinearLayout.LayoutParams(dp(48), dp(48)));
-		seg.addView(segButton(ctx, R.drawable.yi_settings, "Ayarlar", v -> a.showFragment(R.id.yolda_menu_fragment)),
-				new LinearLayout.LayoutParams(dp(48), dp(48)));
+		LinearLayout seg = headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx));
 		LinearLayout.LayoutParams sgp = new LinearLayout.LayoutParams(-2, dp(52));
 		sgp.leftMargin = dp(narrowRight ? 4 : 8);
 		head.addView(seg, sgp);
@@ -2312,17 +2326,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		tt.setSingleLine(true);
 		legible(tt);
 		top.addView(tt, new LinearLayout.LayoutParams(0, -2, 1f));
-		LinearLayout seg = hrow(ctx);
-		seg.setGravity(Gravity.CENTER_VERTICAL);
-		seg.setPadding(dp(2), 0, dp(2), 0);
-		seg.setBackground(headPill());
-		seg.addView(segButton(ctx, R.drawable.yi_grid, "Görünüm seç", v -> showViewPicker(ctx)), new LinearLayout.LayoutParams(dp(48), dp(48)));
-		seg.addView(segButton(ctx, R.drawable.yi_palette, "Tema: " + YoldaStyle.label(ctx),
-				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a)), new LinearLayout.LayoutParams(dp(48), dp(48)));
-		seg.addView(segButton(ctx, R.drawable.yi_settings, "Ayarlar", v -> a.showFragment(R.id.yolda_menu_fragment)),
-				new LinearLayout.LayoutParams(dp(48), dp(48)));
-		top.addView(editPill(ctx, v -> showPhoneCardsEditor(ctx)), editPillLp());
-		top.addView(seg, new LinearLayout.LayoutParams(-2, dp(52)));
+		top.addView(headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx)), new LinearLayout.LayoutParams(-2, dp(52)));
 		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, dp(52));
 		tl.bottomMargin = dp(10);
 		main.addView(top, tl);
@@ -2340,36 +2344,28 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	@Nullable
 	private View editPillView;
 
-	/** Her görünümde ve her temada aynı: yazılı "✎ Düzenle" hapı (Görünüm · Tema · Ayarlar kapsülünün solunda). */
-	private LinearLayout editPill(Context ctx, View.OnClickListener click) {
-		LinearLayout p = hrow(ctx);
-		p.setGravity(Gravity.CENTER_VERTICAL);
-		p.setPadding(dp(10), 0, dp(16), 0);
-		p.setBackground(headPill());
-		p.setClickable(true);
-		p.setFocusable(true);
-		p.setContentDescription("Kartları düzenle");
-		p.setOnClickListener(v -> {
-			YoldaStyle.haptic(v);
-			click.onClick(v);
-		});
-		pressEffect(p);
-		TextView tx = text(ctx, editing ? "Bitti" : "Düzenle", 14, true, t.ink);
-		tx.setSingleLine(true);
-		tx.setPadding(dp(4), 0, 0, 0);
-		ImageView ic = new ImageView(ctx);
-		ic.setImageResource(R.drawable.yi_edit);
-		ic.setImageTintList(ColorStateList.valueOf(t.ink));
-		p.addView(ic, new LinearLayout.LayoutParams(dp(18), dp(18)));
-		p.addView(tx);
-		editLabel = tx;
-		return p;
+	/**
+	 * Üst menü: her görünümde ve her temada aynı tek cam (liquid) kapsül, yalnız simgeler:
+	 * ✎ Düzenle · Görünüm · Tema · Ayarlar.
+	 */
+	private LinearLayout headCapsule(Context ctx, MainActivityDelegate a, View.OnClickListener edit) {
+		LinearLayout seg = capsule(ctx);
+		seg.addView(segButton(ctx, R.drawable.yi_edit, "Kartları düzenle", edit), new LinearLayout.LayoutParams(dp(48), dp(48)));
+		seg.addView(segButton(ctx, R.drawable.yi_grid, "Görünüm seç", v -> showViewPicker(ctx)), new LinearLayout.LayoutParams(dp(48), dp(48)));
+		seg.addView(segButton(ctx, R.drawable.yi_palette, "Tema: " + YoldaStyle.label(ctx),
+				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a)), new LinearLayout.LayoutParams(dp(48), dp(48)));
+		seg.addView(segButton(ctx, R.drawable.yi_settings, "Ayarlar", v -> a.showFragment(R.id.yolda_menu_fragment)),
+				new LinearLayout.LayoutParams(dp(48), dp(48)));
+		return seg;
 	}
 
-	private LinearLayout.LayoutParams editPillLp() {
-		LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, dp(48));
-		l.rightMargin = dp(8);
-		return l;
+	/** Boş üst menü kapsülü: temanın camı (her temada aynı yapı). */
+	private LinearLayout capsule(Context ctx) {
+		LinearLayout seg = hrow(ctx);
+		seg.setGravity(Gravity.CENTER_VERTICAL);
+		seg.setPadding(dp(3), 0, dp(3), 0);
+		seg.setBackground(YoldaStyle.glass(ctx, t, 999));
+		return seg;
 	}
 
 	/** Destenin üst satırı: Görünüm · Tema · Ayarlar · Düzenle tek kapsülde (çalan ve ↺ ayrı kalır). */
@@ -2383,26 +2379,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (ds.equals("Görünüm seç") || ds.startsWith("Tema:") || ds.equals("Ayarlar")) pick.add(v);
 		}
 		if (pick.size() < 2) return;
-		if ((editBtn != null) && (editBtn.getParent() == top) && !narrowHeader && (deckSide != null)) { // yalnız sol sütunlu (geniş) düzende: dar üst satır taşmasın // Düzenle: yazılı ayrı hap, kapsülün solunda (her temada)
-			top.removeView(editBtn);
-			LinearLayout ep = editPill(ctx, v -> setEditing(!editing));
-			ep.setContentDescription(editing ? "Bitti" : "Düzenle"); // dokunma ve ad hapın tamamında
-			editPillView = ep;
-			ep.removeViewAt(0); // hapın kendi simgesi yerine düzenle düğmesinin simgesi (✎ / ✓)
-			editBtn.setOnClickListener(null); // simge yalnız görüntü (ayrı küçük dokunma hedefi olmasın)
-			editBtn.setClickable(false);
-			editBtn.setFocusable(false);
-			editBtn.setContentDescription(null);
-			editBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-			ep.addView(editBtn, 0, new LinearLayout.LayoutParams(dp(30), dp(30)));
-			editBtn.setBackground(null);
-			editBtn.setPadding(dp(5), dp(5), dp(5), dp(5));
-			top.addView(ep, editPillLp());
-		}
-		LinearLayout seg = hrow(ctx);
-		seg.setGravity(Gravity.CENTER_VERTICAL);
-		seg.setPadding(dp(2), 0, dp(2), 0);
-		seg.setBackground(YoldaStyle.glass(ctx, t, 999));
+		// geçmiş (kaldırılan kartlar) ve düzenle de aynı kapsülde, başta (yalnız simge)
+		if ((editBtn != null) && (editBtn.getParent() == top)) pick.add(0, editBtn);
+		if ((restoreBtn != null) && (restoreBtn.getParent() == top)) pick.add(0, restoreBtn);
+		LinearLayout seg = capsule(ctx);
 		android.util.TypedValue tv = new android.util.TypedValue();
 		ctx.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true);
 		for (View v : pick) {
@@ -3510,6 +3490,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return c.title();
 	}
 
+	/** Kartın içi (liste, seçici, düzenleyici) açık mı: sütunda Geri / Ana sayfa görünsün (çıkış her zaman var). */
+	public boolean hasInner() {
+		return (overlay != null) || editing;
+	}
+
+	/** Ana sayfa: açık kart içini ve düzenleme kipini kapat. */
+	public void closeInner() {
+		if (overlay != null) closeOverlay();
+		if (editing) setEditing(false);
+	}
+
 	/** Ana karta kayarak dön. @return ana kart varsa true. */
 	public boolean goHomeCard() {
 		int hc = homeCardIndex();
@@ -3949,11 +3940,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					View ch = rv.getChildAt(i);
 					if (ch.getLayerType() != lt) ch.setLayerType(lt, null);
 				}
-				if (state != RecyclerView.SCROLL_STATE_IDLE) me.aap.fermata.ui.view.YoldaGlow.hold(400);
+				if (state != RecyclerView.SCROLL_STATE_IDLE) {
+					me.aap.fermata.ui.view.YoldaGlow.hold(400);
+					showDots();
+				}
 				if (state == RecyclerView.SCROLL_STATE_IDLE) {
 					int p = centerPosition();
 					if (p >= 0) prefs(rv.getContext()).edit().putInt(PREF_POS, p).apply();
 					updateDots();
+					showDots(); // kaydırma bitti: birkaç saniye görünür, sonra kendiliğinden gizlenir
 					try {
 						getActivityDelegate().yoldaDockChanged(); // ⌂ düğmesi: ana karttan uzaktaysa görünür
 					} catch (Throwable ignore) {
@@ -3985,8 +3980,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		dots.setPadding(0, dp(6), 0, dp(car ? 8 : 14));
 		dots.setMinimumHeight(dp(36)); // parmakla kolay basılsın
 		dots.setContentDescription("Kartlar arasında hızlı geçiş: basılı tutup kaydır");
-		dots.setOnTouchListener((v, e) -> onJumpTouch(e));
+		dots.setOnTouchListener((v, e) -> {
+			showDots();
+			return onJumpTouch(e);
+		});
 		col.addView(dots, new LinearLayout.LayoutParams(-1, -2));
+		dots.postDelayed(hideDots, 3000);
 
 		addSignature(ctx); // sağ alt, sabit
 		list.removeCallbacks(slackTick);
@@ -5794,6 +5793,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		int keep = centerPosition(); // düzenleme kipine girip çıkarken ortadaki kart değişmesin
 		editing = on;
+		railRefresh();
 		updateRestoreBtn();
 		editBtn.setImageResource(on ? R.drawable.yi_check : R.drawable.yi_edit);
 		if ((editPillView != null) && (editBtn.getParent() == editPillView)) {
@@ -6253,7 +6253,24 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (fz.row()) { // tek satır: düğme(ler) başlığın sağında, dikeyde ortada
 			v.setGravity(Gravity.CENTER_VERTICAL);
 			if (editing) {
-				head.addView(editBar(ctx, c, pos), new LinearLayout.LayoutParams(-2, -2));
+				// Düzenleme düğmeleri adın yanına sığmıyordu (ad sıkışıp harf harf alt alta diziliyordu): yer varsa
+				// adın altında ayrı satırda; çok alçak kartta yanında, ama etiket gizli ve ad tek satır
+				int hdp = Math.round(cardH / getResources().getDisplayMetrics().density) - fitSlackDp;
+				title.setSingleLine(true);
+				tag.setSingleLine(true);
+				tag.setEllipsize(TextUtils.TruncateAt.END);
+				if (hdp >= 112) {
+					LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-1, -2);
+					elp.topMargin = dp(8);
+					v.addView(editBar(ctx, c, pos), elp);
+				} else {
+					tagRow.setVisibility(View.GONE);
+					LinearLayout.LayoutParams nlp = (LinearLayout.LayoutParams) names.getLayoutParams();
+					nlp.width = dp(110); // ad en az bu kadar yer tutar; düğmeler kalanı paylaşır
+					nlp.weight = 0;
+					names.setLayoutParams(nlp);
+					head.addView(editBar(ctx, c, pos), new LinearLayout.LayoutParams(0, -2, 1f));
+				}
 				return f;
 			}
 			// Sürüş: alçak kartta simge düğmeleri başlığın sağında (anahtarın önünde); kartın tamamı açar, "Aç" yok
@@ -7950,6 +7967,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		panel.setScaleY(0.96f);
 		panel.animate().scaleX(1f).scaleY(1f).setDuration(200).start();
 		overlay = ov;
+		railRefresh();
 		return panel;
 	}
 
@@ -7958,6 +7976,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		overlay = null;
 		pickerRows = null;
 		if (v != null) v.animate().alpha(0f).setDuration(140).withEndAction(() -> root.removeView(v)).start();
+		railRefresh();
 	}
 
 	// ---- kaldığın yer, favoriler, hava ----

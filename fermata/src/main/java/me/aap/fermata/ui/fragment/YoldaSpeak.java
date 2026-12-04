@@ -55,6 +55,9 @@ public final class YoldaSpeak {
 		lastSpoken = text;
 		YoldaLog.add("Hey Yolda yanıtı: " + text);
 		if (!isEnabled(ctx)) return;
+		// Konuşma istendiği andan bitene dek "konuşuyor": Gemini sesi inerken / çalarken de (yoksa mikrofon
+		// 1,2 sn sonra açılıp Gemini'nin söylediklerini yazıyor, "Hey Yolda" da onun sesiyle uyanıyordu)
+		markBusy();
 		if (YoldaGeminiVoice.on(ctx)) { // isteğe bağlı Gemini doğal sesi; olmazsa telefonun sesi
 			YoldaGeminiVoice.speak(ctx, text, () -> speakNow(ctx, text));
 			return;
@@ -69,6 +72,7 @@ public final class YoldaSpeak {
 	}
 
 	private static void speakNow(Context ctx, String text) {
+		markBusy(); // telefonun sesi başlayana dek de konuşuyor sayılır
 		Context app = ctx.getApplicationContext();
 		App.get().getHandler().post(() -> {
 			try {
@@ -90,6 +94,8 @@ public final class YoldaSpeak {
 			if (status != TextToSpeech.SUCCESS) {
 				YoldaLog.add("Sesli yanıt: konuşma motoru açılamadı (" + status + ")");
 				tts = null;
+				pending = null;
+				done(); // bekleyen mikrofon açılışı takılı kalmasın
 				return;
 			}
 			Locale tr = new Locale("tr", "TR");
@@ -102,7 +108,7 @@ public final class YoldaSpeak {
 			tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
 				@Override
 				public void onStart(String id) {
-					speaking = true;
+					markBusy();
 					notifyLong(longText);
 				}
 
@@ -143,7 +149,8 @@ public final class YoldaSpeak {
 
 	/** Şu an konuşuyor mu. */
 	public static boolean isSpeaking() {
-		return speaking;
+		// konuşma başlamadan takılı kalırsa (motor yanıt vermedi) 45 sn sonra konuşmuyor say
+		return speaking && (android.os.SystemClock.elapsedRealtime() - busyAt < 45_000);
 	}
 
 	/** Konuşmayı hemen kes (haber okuma, uzun yanıt): ekrandaki düğme, duraklat tuşu, "dur / sus", mikrofon. */
@@ -157,6 +164,7 @@ public final class YoldaSpeak {
 			if (tts != null) tts.stop();
 		} catch (Throwable ignore) {
 		}
+		YoldaGeminiVoice.stopPlayback();
 		if (was) YoldaLog.add("Sesli okuma durduruldu");
 		notifyLong(false);
 	}
@@ -191,10 +199,31 @@ public final class YoldaSpeak {
 	 */
 	public static void afterSpeech(Runnable r) {
 		after = r;
-		App.get().getHandler().postDelayed(() -> {
-			if (!speaking && (after == r)) runAfter(); // konuşma hiç başlamadıysa (ses kapalı) beklemeden
-		}, 1200);
+		long t0 = android.os.SystemClock.elapsedRealtime();
+		App.get().getHandler().postDelayed(new Runnable() {
+			@Override
+			public void run() {
+				if (after != r) return;
+				// konuşma bitti (ya da hiç başlamadı: ses kapalı); takılı kalan durum 60 sn sonra yok sayılır
+				if (!isSpeaking() || (android.os.SystemClock.elapsedRealtime() - t0 > 60_000)) runAfter();
+				else App.get().getHandler().postDelayed(this, 300);
+			}
+		}, 600);
 	}
+
+	/** Konuşma istendi (henüz başlamamış olabilir: Gemini sesi iniyor, motor hazırlanıyor). */
+	static void markBusy() {
+		busyAt = android.os.SystemClock.elapsedRealtime();
+		speaking = true;
+	}
+
+	/** Gemini sesi bitti / kesildi: konuşma bitti say (bekleyen mikrofon açılışı şimdi). */
+	static void done() {
+		speaking = false;
+		spokeAt = android.os.SystemClock.elapsedRealtime();
+	}
+
+	private static volatile long busyAt;
 
 	private static void runAfter() {
 		Runnable r = after;
@@ -207,7 +236,7 @@ public final class YoldaSpeak {
 
 	/** Yolda şu an konuşuyor ya da az önce konuştu ("Ben Yolda…" kendi sesiyle "Hey Yolda"yı açmasın). */
 	public static boolean recentlySpoke() {
-		return speaking || (android.os.SystemClock.elapsedRealtime() - spokeAt < 1500);
+		return isSpeaking() || (android.os.SystemClock.elapsedRealtime() - spokeAt < 2500); // yankı kuyruğu da sayılır
 	}
 
 	/** "Hey Yolda" duyulunca kısa bip: dinlemeye başladığını ekrana bakmadan anla. */

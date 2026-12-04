@@ -415,11 +415,11 @@ public class YoldaAtoZTest {
 			// sıra: tema · ayarlar · düzenle (hepsi aynı satırda, yan yana)
 			View sb = onMain(a -> byDesc(a.getActiveFragment().getView(), "Ayarlar"));
 			assertNotNull(sb);
-			// tema ve ayarlar tek kapsülde; yazılı Düzenle hapı aynı satırda, kapsülün hemen solunda
-			assertTrue("Tema, ayarlar ve düzenle yan yana", onMain(a -> {
+			// üst menü tek kapsül (her temada aynı): düzenle · görünüm · tema · ayarlar, yalnız simge
+			assertTrue("Düzenle, tema ve ayarlar aynı kapsülde, sırayla", onMain(a -> {
 				View cap = (View) btn.getParent();
-				return (sb.getParent() == cap) && (btn.getRight() <= sb.getLeft()) && (edit.getParent() == cap.getParent())
-						&& (edit.getRight() <= cap.getLeft()) && (cap.getLeft() - edit.getRight() < btn.getWidth());
+				return (sb.getParent() == cap) && (edit.getParent() == cap) && (btn.getRight() <= sb.getLeft())
+						&& (edit.getRight() <= btn.getLeft()) && (edit instanceof android.widget.ImageView);
 			}));
 			View setb = onMain(a -> byDesc(a.getActiveFragment().getView(), "Ayarlar"));
 			assertNotNull("Ayarlar düğmesi tema düğmesinin yanında olmalı", setb);

@@ -46,15 +46,36 @@ public class YoldaQualityPill extends LinearLayout {
 		boolean want = a.yoldaVideoOnScreen() && !BodyLayout.yoldaInlineCard(a); // kart içi videoda yok (Pano düğmelerine biniyordu)
 		if (want && (cur == null)) {
 			YoldaQualityPill p = new YoldaQualityPill(a);
-			ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(-2, -2);
-			lp.topToTop = lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
-			lp.topMargin = YoldaStyle.cutoutTop(a.getContext()) + p.dp(16);
-			lp.rightMargin = p.dp(16 + 56 + 10); // sağ üstte ✕ (videoyu kapat) var: onun solunda
-			cl.addView(p, lp);
+			cl.addView(p, p.params(cl));
 			p.poke();
 		} else if (!want && (cur != null)) {
 			cl.removeView(cur);
+		} else if (cur != null) { // düğmeler yer değiştirdi (tam ekran / alan): yine onların solunda
+			ConstraintLayout.LayoutParams lp = cur.params(cl);
+			ViewGroup.LayoutParams old = cur.getLayoutParams();
+			if (!(old instanceof ConstraintLayout.LayoutParams o) || (o.endToStart != lp.endToStart) || (o.endToEnd != lp.endToEnd)
+					|| (o.topMargin != lp.topMargin) || (o.rightMargin != lp.rightMargin)) cur.setLayoutParams(lp);
 		}
+	}
+
+	/**
+	 * Yer: sağ üstteki video düğmelerinin (⤢ tam ekran / ✕ kapat) hemen solunda, aynı hizada; üstlerine binmez
+	 * (önceden kalite düğmesi küçült düğmesinin üstüne geliyordu).
+	 */
+	private ConstraintLayout.LayoutParams params(ConstraintLayout cl) {
+		ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(-2, -2);
+		View anchor = a.yoldaVideoTopRight();
+		if ((anchor != null) && (anchor.getId() != View.NO_ID) && (anchor.getParent() == cl)) {
+			lp.endToStart = anchor.getId();
+			lp.topToTop = anchor.getId();
+			lp.bottomToBottom = anchor.getId();
+			lp.rightMargin = dp(10);
+		} else {
+			lp.topToTop = lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
+			lp.topMargin = YoldaStyle.cutoutTop(a.getContext()) + dp(16);
+			lp.rightMargin = dp(16 + 56 + 10); // sağ üstte ✕ (videoyu kapat) var: onun solunda
+		}
+		return lp;
 	}
 
 	private static YoldaQualityPill find(ViewGroup g) {
@@ -115,11 +136,14 @@ public class YoldaQualityPill extends LinearLayout {
 		b.setGravity(Gravity.CENTER);
 		b.setPadding(dp(16), 0, dp(16), 0);
 		b.setMinWidth(dp(56));
-		GradientDrawable g = new GradientDrawable();
-		g.setCornerRadius(dp(999));
-		g.setColor(sel ? 0xFFFFF4D6 : 0xB3101420);
-		g.setStroke(Math.max(1, dp(1)), 0x55FFFFFF);
-		b.setBackground(g);
+		if (sel) {
+			GradientDrawable g = new GradientDrawable();
+			g.setCornerRadius(dp(999));
+			g.setColor(0xFFFFF4D6);
+			b.setBackground(g);
+		} else { // diğer video düğmeleriyle aynı cam (liquid)
+			b.setBackground(YoldaStyle.glass(ctx, YoldaStyle.current(ctx), 999));
+		}
 		b.setClickable(true);
 		return b;
 	}
