@@ -1275,7 +1275,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		now.setPadding(dp(12), dp(12), dp(12), dp(10));
 		YoldaKokpitPalette nk = kp();
 		GradientDrawable nb = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-				new int[]{(nk.well() & 0x00FFFFFF) | 0xEB000000, (nk.wellEnd() & 0x00FFFFFF) | 0xEB000000});
+				new int[]{nk.well(), nk.wellEnd()});
 		nb.setCornerRadius(dp(24));
 		nb.setStroke(Math.max(1, dp(1)), nk.line());
 		now.setBackground(nb);
@@ -1684,7 +1684,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// önizleme: yatayda 16:9 alan (TV / video canlı oynar, YouTube görüntüsü taşınır), dikeyde kare simge
 		FrameLayout art = new FrameLayout(ctx);
 		GradientDrawable ag = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-				new int[]{YoldaKokpitPalette.blend(kp().deep(), accent, 0.16f), kp().deep()}); // boşken de bilinçli bir çerçeve
+				new int[]{YoldaStyle.alpha(YoldaKokpitPalette.blend(0xFF0E1014, accent, 0.10f), 0.72f), kp().deep()}); // boşken de bilinçli çerçeve; yarı saydam (zeminle uyumlu)
 		ag.setCornerRadius(dp(16));
 		ag.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(accent, 0.22f));
 		art.setBackground(ag);
@@ -1937,8 +1937,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private YoldaKokpitPalette kp() {
 		if ((kpCache == null) || (kpTheme != t)) {
 			kpTheme = t;
-			kpCache = (t == null) ? YoldaKokpitPalette.of(K_GOLD, new int[0], YoldaKokpitPalette.NOBLE)
+			YoldaKokpitPalette p = (t == null) ? YoldaKokpitPalette.of(K_GOLD, new int[0], YoldaKokpitPalette.NOBLE)
 					: YoldaKokpitPalette.of(t.accent, t.blobs, t.cards);
+			// Yüzeyler nötr koyu cam (yarı saydam): zemin (tema + hava efekti) kartların arkasından görünür. Temanın
+			// ışık renginden üretilen opak yüzeyler zeminle çatışıyordu (mavi gökyüzünde bordo kartlar). Renk yalnız vurguda.
+			kpCache = new YoldaKokpitPalette(p.accent(), 0xB8181A20, 0xB8121419, 0xC70E1014, 0x2EFFFFFF);
 		}
 		return kpCache;
 	}
@@ -2801,7 +2804,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.setOrientation(LinearLayout.VERTICAL);
 		f.setPadding(dp(16), dp(14), dp(16), dp(12));
 		GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-				new int[]{(k.well() & 0x00FFFFFF) | 0xEB000000, (k.wellEnd() & 0x00FFFFFF) | 0xEB000000});
+				new int[]{k.well(), k.wellEnd()});
 		bg.setCornerRadius(dp(20));
 		bg.setStroke(Math.max(1, dp(1)), k.line());
 		f.setBackground(bg);
