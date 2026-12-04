@@ -2309,7 +2309,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		boolean land = cfg.screenWidthDp > cfg.screenHeightDp;
 		boolean homeId = getActiveFragmentId() == R.id.home_fragment;
 		// dar yatay telefon ana sayfası da: solda sütun (hız göstergesi + mikrofon), yüzen kabuk yok
-		boolean landHome = homeId && land && !isCarActivity();
+		boolean landHome = homeId && land; // araçta da (540 dp'den dar araç ekranı): kabuk yok
 		boolean pageBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode && (!homeId || landHome);
 		// dikey telefon ana sayfası: yüzen kabuk yerine altta geniş Hey Yolda (tasarımdaki telefon düzeni)
 		boolean homeBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode && !land && !isCarActivity()
