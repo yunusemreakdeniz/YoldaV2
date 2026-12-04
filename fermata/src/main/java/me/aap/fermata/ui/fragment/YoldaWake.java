@@ -65,8 +65,37 @@ public final class YoldaWake {
 
 	/** Ekran kapandı: ona bağlı dinleyici sahipliği bırakılır. */
 	public static void forget(MainActivityDelegate a) {
+		visible.remove(a);
 		if (carOwner == a) carOwner = null;
 		if (owner == a) owner = (carOwner != null) ? carOwner : null;
+		releaseIfHidden(a.getContext());
+	}
+
+	/** Ekranda olan Yolda ekranları (telefon / araç). */
+	private static final java.util.Set<MainActivityDelegate> visible = new java.util.HashSet<>();
+
+	/**
+	 * Mikrofon yalnız Yolda ekrandayken ya da araç ekranı bağlıyken açık olabilir. Uygulama kapatılınca / arka plana
+	 * geçince (araç yoksa) dinleme ve mikrofon hizmeti kesin kapanır; hata ya da asistan bitişi yeniden açamaz
+	 * (önceden kapatılan uygulama mikrofonu kullanmayı sürdürüyordu).
+	 */
+	static boolean allowed() {
+		return !visible.isEmpty() || (carOwner != null);
+	}
+
+	/** Ekran öne geldi: dinlemeye izin ver ve başla (açıksa). */
+	public static void resumed(MainActivityDelegate a) {
+		visible.add(a);
+		start(a);
+	}
+
+	private static void releaseIfHidden(Context ctx) {
+		if (allowed()) return;
+		paused = true;
+		assistantBusy = false;
+		stopService();
+		YoldaWakeService.stop(ctx);
+		YoldaLog.add("Hey Yolda: uygulama ekranda değil, mikrofon kapatıldı");
 	}
 	private static boolean paused;
 	private static boolean downloading;
@@ -109,8 +138,9 @@ public final class YoldaWake {
 	/** Uygulama ekrana gelince (ve sesli asistan bitince) çağrılır. */
 	public static void start(MainActivityDelegate a) {
 		Context ctx = a.getContext();
-		owner = a;
 		if (a.isCarActivity()) carOwner = a;
+		if (!allowed()) return; // ekranda değil: mikrofon açılmaz
+		owner = a;
 		paused = false;
 		if (!isEnabled(ctx) || (service != null) || starting) return;
 		if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -153,13 +183,13 @@ public final class YoldaWake {
 					if (!paused) retrySoon(3000);
 					return;
 				}
-				if ((g != gen) || paused || (owner == null) || !isEnabled(ctx) || (service != null)) {
+				if ((g != gen) || paused || (owner == null) || !isEnabled(ctx) || (service != null) || !allowed()) {
 					try {
 						fs.shutdown();
 					} catch (Throwable ignore) {
 					}
 					// bu arada durdurulup yeniden istendiyse (asistan bitti) şimdi başlat
-					if (!paused && (owner != null) && (service == null) && isEnabled(ctx)) start(owner);
+					if (!paused && (owner != null) && (service == null) && isEnabled(ctx) && allowed()) start(owner);
 					return;
 				}
 				service = fs;
@@ -210,6 +240,11 @@ public final class YoldaWake {
 	 * dinlerken telefonun duraklaması dinlemeyi kapatmamalı (önceki hata buydu).
 	 */
 	public static void pause(MainActivityDelegate a) {
+		visible.remove(a);
+		if (!allowed()) { // ne telefonda ne araçta ekranda: her şeyi kapat
+			releaseIfHidden(a.getContext());
+			return;
+		}
 		if ((owner != null) && (owner != a)) return;
 		YoldaLog.add("Hey Yolda: dinleme durdu (ekran arka planda)");
 		pause();
@@ -222,6 +257,7 @@ public final class YoldaWake {
 
 	/** Sesli asistan bitince biraz bekleyip yeniden dinlemeye başla. */
 	public static void resumeSoon() {
+		if (!allowed()) return; // uygulama kapatıldı / arka planda: yeniden dinleme yok
 		paused = false;
 		retrySoon(1200);
 	}
@@ -237,7 +273,7 @@ public final class YoldaWake {
 				if (!paused) retrySoon(1500);
 				return;
 			}
-			if ((owner == a) && (service == null) && !paused) start(a);
+			if ((owner == a) && (service == null) && !paused && allowed()) start(a);
 		}, delay);
 	}
 
