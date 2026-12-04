@@ -76,7 +76,8 @@ public final class YoldaChannelRail extends FrameLayout {
 		int w = video.getWidth();
 		int rw = Math.round(Math.min(320 * d, Math.max(230 * d, w * 0.32f)));
 		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(rw, -1, Gravity.END);
-		lp.topMargin = lp.bottomMargin = lp.rightMargin = Math.round(12 * d);
+		lp.bottomMargin = lp.rightMargin = Math.round(12 * d);
+		lp.topMargin = Math.round((12 + 56 + 12) * d); // sağ üstteki video düğmelerinin (kalite, büyüt, kapat) altından
 		return lp;
 	}
 

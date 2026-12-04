@@ -1353,7 +1353,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			yoldaSplit = v;
 		}
 		updateSplitButton();
-		yoldaSplit.setVisibility(VISIBLE);
+		yoldaSplit.setVisibility(me.aap.fermata.ui.view.YoldaStyle.v5 ? GONE : VISIBLE); // v5'te bölünmüş görünüm yok
 	}
 
 	private void updateSplitButton() {
