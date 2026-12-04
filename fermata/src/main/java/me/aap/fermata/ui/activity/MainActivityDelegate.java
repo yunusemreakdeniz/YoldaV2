@@ -215,10 +215,10 @@ public class MainActivityDelegate extends ActivityDelegate
 		return (u != null) && INTENT_SCHEME.equals(u.getScheme()) ? u.getHost() : null;
 	}
 
-	@Override
 	/** Etkinlik önceki oturumdan geri yüklendi (açılış bekçisi: son sayfa yerine ana sayfa). */
 	private boolean yoldaRestored;
 
+	@Override
 	public void onActivityCreate(@Nullable Bundle state) {
 		yoldaRestored = (state != null);
 		super.onActivityCreate(state);
