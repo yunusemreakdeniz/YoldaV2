@@ -2337,6 +2337,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** "Düzenle" yazısı (kart düzenleme) ve hapın kendisi. */
 	@Nullable
 	private TextView editLabel;
+	@Nullable
+	private View editPillView;
 
 	/** Her görünümde ve her temada aynı: yazılı "✎ Düzenle" hapı (Görünüm · Tema · Ayarlar kapsülünün solunda). */
 	private LinearLayout editPill(Context ctx, View.OnClickListener click) {
@@ -2381,12 +2383,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (ds.equals("Görünüm seç") || ds.startsWith("Tema:") || ds.equals("Ayarlar")) pick.add(v);
 		}
 		if (pick.size() < 2) return;
-		if ((editBtn != null) && (editBtn.getParent() == top)) { // Düzenle: yazılı ayrı hap, kapsülün solunda (her temada)
+		if ((editBtn != null) && (editBtn.getParent() == top) && !narrowHeader) { // Düzenle: yazılı ayrı hap, kapsülün solunda (her temada)
 			top.removeView(editBtn);
-			LinearLayout ep = editPill(ctx, v -> editBtn.performClick());
+			LinearLayout ep = editPill(ctx, v -> setEditing(!editing));
+			ep.setContentDescription(editing ? "Bitti" : "Düzenle"); // dokunma ve ad hapın tamamında
+			editPillView = ep;
 			ep.removeViewAt(0); // hapın kendi simgesi yerine düzenle düğmesinin simgesi (✎ / ✓)
-			editBtn.setClickable(false); // dokunma hapın tamamında (simge ayrı küçük hedef olmasın)
+			editBtn.setOnClickListener(null); // simge yalnız görüntü (ayrı küçük dokunma hedefi olmasın)
+			editBtn.setClickable(false);
 			editBtn.setFocusable(false);
+			editBtn.setContentDescription(null);
+			editBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 			ep.addView(editBtn, 0, new LinearLayout.LayoutParams(dp(30), dp(30)));
 			editBtn.setBackground(null);
 			editBtn.setPadding(dp(5), dp(5), dp(5), dp(5));
@@ -3613,6 +3620,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
 		deckSide = null;
+		editPillView = null;
+		editLabel = null;
 		wxHidden = false;
 		deckBigSign = false;
 		android.util.Log.i("Yolda", "Deste düzeni: sol sütun " + deckSideWanted(ctx) + " · " + YoldaStyle.widthDp(ctx) + "x"
@@ -3818,7 +3827,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		playing.setGravity(Gravity.CENTER_VERTICAL);
 		playing.setPadding(dp(16), 0, dp(18), 0);
 		// dar ekranda ve araçta (hız hapı da var) yalnız simge: üst satır taşmasın (ayarlar düğmesi kesiliyordu)
-		pillIconOnly = car || (YoldaStyle.widthDp(ctx) < 600);
+		pillIconOnly = car || YoldaStyle.v5 || (YoldaStyle.widthDp(ctx) < 600); // v5: Düzenle hapına yer kalsın
 		playing.setMaxWidth(dp(car ? 340 : 260));
 		if (pillIconOnly) {
 			playing.setPadding(0, 0, 0, 0);
@@ -5787,7 +5796,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		editing = on;
 		updateRestoreBtn();
 		editBtn.setImageResource(on ? R.drawable.yi_check : R.drawable.yi_edit);
-		editBtn.setContentDescription(on ? "Bitti" : "Düzenle");
+		if ((editPillView != null) && (editBtn.getParent() == editPillView)) {
+			editPillView.setContentDescription(on ? "Bitti" : "Düzenle");
+		} else {
+			editBtn.setContentDescription(on ? "Bitti" : "Düzenle");
+		}
 		if (editLabel != null) editLabel.setText(on ? "Bitti" : "Düzenle");
 		adapter.notifyDataSetChanged();
 		list.post(() -> {

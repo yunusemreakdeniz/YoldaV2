@@ -117,7 +117,7 @@ public final class YoldaRail extends LinearLayout {
 		LinearLayout sp = new LinearLayout(ctx);
 		sp.setGravity(Gravity.CENTER_VERTICAL);
 		sp.setClickable(true);
-		sp.setContentDescription("Hız ve radar");
+		sp.setContentDescription("Hız sınırı ve radar"); // kabuktaki "Hız ve radar" göstergesiyle karışmasın
 		sp.setMinimumHeight(dp(52));
 		sp.setOnClickListener(v -> a.showFragment(R.id.yolda_radar_fragment));
 		sign = text(ctx, "—", 20, true, 0xFF141014);

@@ -415,9 +415,12 @@ public class YoldaAtoZTest {
 			// sıra: tema · ayarlar · düzenle (hepsi aynı satırda, yan yana)
 			View sb = onMain(a -> byDesc(a.getActiveFragment().getView(), "Ayarlar"));
 			assertNotNull(sb);
-			assertTrue("Tema, ayarlar ve düzenle yan yana", onMain(a -> (btn.getParent() == edit.getParent())
-					&& (sb.getParent() == edit.getParent()) && (btn.getRight() <= sb.getLeft())
-					&& (sb.getRight() <= edit.getLeft()) && (edit.getLeft() - btn.getRight() < 3 * btn.getWidth())));
+			// tema ve ayarlar tek kapsülde; yazılı Düzenle hapı aynı satırda, kapsülün hemen solunda
+			assertTrue("Tema, ayarlar ve düzenle yan yana", onMain(a -> {
+				View cap = (View) btn.getParent();
+				return (sb.getParent() == cap) && (btn.getRight() <= sb.getLeft()) && (edit.getParent() == cap.getParent())
+						&& (edit.getRight() <= cap.getLeft()) && (cap.getLeft() - edit.getRight() < btn.getWidth());
+			}));
 			View setb = onMain(a -> byDesc(a.getActiveFragment().getView(), "Ayarlar"));
 			assertNotNull("Ayarlar düğmesi tema düğmesinin yanında olmalı", setb);
 			scenario.onActivity(x -> themeAct = x); // tıklamadan önce (sonra animasyon bitmesi beklenmesin)
