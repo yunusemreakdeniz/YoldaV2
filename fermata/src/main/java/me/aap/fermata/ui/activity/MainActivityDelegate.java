@@ -2034,6 +2034,8 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** Ana sayfa (sütundaki "Ana sayfa" ve kabuktaki ⌂ ile aynı). */
 	public void yoldaGoHome() {
 		me.aap.fermata.ui.view.YoldaNowPlaying.hide(this);
+		me.aap.fermata.ui.view.YoldaThemePicker.hide(this);
+		if (getActiveFragment() instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d) d.closeInner();
 		showFragment(R.id.home_fragment);
 		App.get().getHandler().postDelayed(() -> {
 			if (getActiveFragment() instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d) d.goHomeCard();
@@ -2043,6 +2045,62 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** v5 video tam ekranda mı. */
 	public boolean isYoldaFull() {
 		return yoldaV5Full;
+	}
+
+	/** Ana sayfada kartın içi açık mı (sütunda Geri / Ana sayfa gösterilir). */
+	public boolean yoldaHomeInner() {
+		return (getActiveFragment() instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d) && d.hasInner();
+	}
+
+	/** v5: çalışma alanı tam ekran (sütun gizli; tarayıcı vb. için). Soldaki dil ya da Geri ile eski haline döner. */
+	private boolean yoldaAreaFull;
+	@Nullable
+	private AppCompatImageView yoldaAreaTab;
+
+	public boolean isYoldaAreaFull() {
+		return yoldaAreaFull;
+	}
+
+	public void setYoldaAreaFull(boolean full) {
+		if (yoldaAreaFull == full) return;
+		yoldaAreaFull = full;
+		me.aap.fermata.ui.fragment.YoldaLog.add(full ? "Çalışma alanı tam ekran" : "Çalışma alanı eski haline döndü");
+		applyYoldaRail();
+		if (yoldaRail != null) yoldaRail.refresh();
+	}
+
+	/** Alan tam ekranken solda ince dil: dokununca sütun geri gelir. */
+	private void updateAreaTab(boolean show) {
+		if (!(findViewById(R.id.main_activity) instanceof ConstraintLayout cl)) return;
+		Context ctx = getContext();
+		if (show && (yoldaAreaTab == null)) {
+			AppCompatImageView v = new AppCompatImageView(ctx);
+			v.setImageResource(R.drawable.yi_right);
+			v.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
+			int p = toIntPx(ctx, 4);
+			v.setPadding(p, p, p, p);
+			android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+			g.setCornerRadii(new float[]{0, 0, toIntPx(ctx, 14), toIntPx(ctx, 14), toIntPx(ctx, 14), toIntPx(ctx, 14), 0, 0});
+			g.setColor(0x80202028);
+			g.setStroke(Math.max(1, toIntPx(ctx, 1)), 0x33FFFFFF);
+			v.setBackground(g);
+			v.setContentDescription("Sütunu göster");
+			v.setClickable(true);
+			v.setFocusable(true);
+			v.setElevation(toIntPx(ctx, 26));
+			v.setOnClickListener(x -> {
+				me.aap.fermata.ui.view.YoldaStyle.haptic(x);
+				setYoldaAreaFull(false);
+			});
+			ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(toIntPx(ctx, 26), toIntPx(ctx, 76));
+			lp.startToStart = lp.leftToLeft = lp.topToTop = lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+			cl.addView(v, lp);
+			yoldaAreaTab = v;
+		}
+		if (yoldaAreaTab != null) {
+			int vis = show ? VISIBLE : GONE;
+			if (yoldaAreaTab.getVisibility() != vis) yoldaAreaTab.setVisibility(vis);
+		}
 	}
 
 	/** v5: videoyu tam ekran yap (sütun gizlenir) ya da alana geri al. */
@@ -2139,9 +2197,13 @@ public class MainActivityDelegate extends ActivityDelegate
 		boolean want = me.aap.fermata.ui.view.YoldaStyle.v5Wanted(ctx);
 		boolean was = me.aap.fermata.ui.view.YoldaStyle.v5;
 		me.aap.fermata.ui.view.YoldaStyle.v5 = want;
-		if (!want) yoldaV5Full = false;
-		boolean full = want && videoMode && yoldaV5Full;
+		if (!want) yoldaV5Full = yoldaAreaFull = false;
+		if (yoldaAreaFull && (getActiveFragmentId() == R.id.home_fragment) && !yoldaHomeInner()) yoldaAreaFull = false; // ana sayfada sütun hep var
+		boolean videoFull = want && videoMode && yoldaV5Full;
+		boolean areaFull = want && !videoFull && yoldaAreaFull;
+		boolean full = videoFull || areaFull;
 		boolean show = want && !full;
+		updateAreaTab(areaFull);
 		int vis = show ? VISIBLE : GONE;
 		if (r.getVisibility() != vis) r.setVisibility(vis);
 		if (r.getLayoutParams() instanceof ConstraintLayout.LayoutParams rl) {
@@ -2155,18 +2217,22 @@ public class MainActivityDelegate extends ActivityDelegate
 			}
 		}
 		if (b.getLayoutParams() instanceof ConstraintLayout.LayoutParams bl) {
-			int m = show ? toIntPx(ctx, 14) : 0;
-			int top = show ? (me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, isCarActivity() ? 10 : 14)) : 0;
-			int bottom = show ? toIntPx(ctx, 12) : 0;
-			if ((bl.leftMargin != m) || (bl.rightMargin != m) || (bl.topMargin != top) || (bl.bottomMargin != bottom)) {
-				bl.leftMargin = bl.rightMargin = m;
+			boolean framed = show || areaFull; // alan tam ekranda da çerçeveli (solda dil için pay)
+			int m = framed ? toIntPx(ctx, areaFull ? 10 : 14) : 0;
+			int left = areaFull ? toIntPx(ctx, 32) : m;
+			int top = framed ? (me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, isCarActivity() ? 10 : (areaFull ? 10 : 14))) : 0;
+			int bottom = framed ? toIntPx(ctx, areaFull ? 10 : 12) : 0;
+			if ((bl.leftMargin != left) || (bl.rightMargin != m) || (bl.topMargin != top) || (bl.bottomMargin != bottom)) {
+				bl.leftMargin = left;
+				bl.rightMargin = m;
 				bl.topMargin = top;
 				bl.bottomMargin = bottom;
 				b.setLayoutParams(bl);
 			}
 		}
 		// çalışma alanı: ince cam çerçeve (tasarımdaki sahne); kapanınca eski zemin
-		if (show && !yoldaStageBg) {
+		boolean stage = show || areaFull;
+		if (stage && !yoldaStageBg) {
 			yoldaBodyBg = b.getBackground();
 			android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
 					android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x0CFFFFFF, 0x05FFFFFF});
@@ -2174,13 +2240,13 @@ public class MainActivityDelegate extends ActivityDelegate
 			g.setStroke(Math.max(1, toIntPx(ctx, 1)), 0x16FFFFFF);
 			b.setBackground(g);
 			yoldaStageBg = true;
-		} else if (!show && yoldaStageBg) {
+		} else if (!stage && yoldaStageBg) {
 			b.setBackground(yoldaBodyBg);
 			yoldaBodyBg = null;
 			yoldaStageBg = false;
 		}
 		// çalışma alanı: yuvarlak köşeli çerçeve (içerik köşelerden taşmaz)
-		if (show && !b.getClipToOutline()) {
+		if (stage && !b.getClipToOutline()) {
 			float rad = toIntPx(ctx, 24);
 			b.setOutlineProvider(new android.view.ViewOutlineProvider() {
 				@Override
@@ -2189,7 +2255,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				}
 			});
 			b.setClipToOutline(true);
-		} else if (!show && b.getClipToOutline()) {
+		} else if (!stage && b.getClipToOutline()) {
 			b.setClipToOutline(false);
 			b.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
 		}
@@ -2232,6 +2298,14 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 	}
 
+	/** Video sağ üst düğme grubunun en solundaki (kalite düğmesi bunun solunda durur); yoksa null. */
+	@Nullable
+	public View yoldaVideoTopRight() {
+		if ((yoldaFullBtn != null) && (yoldaFullBtn.getVisibility() == VISIBLE)) return yoldaFullBtn;
+		if ((yoldaClose != null) && (yoldaClose.getVisibility() == VISIBLE)) return yoldaClose;
+		return null;
+	}
+
 	/** v5: kapat düğmesinin solunda ⤢ tam ekran / ⌄ küçült. */
 	private void showFullButton(ConstraintLayout cl) {
 		if (!me.aap.fermata.ui.view.YoldaStyle.v5 || (yoldaClose == null)) {
@@ -2258,6 +2332,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			lp.endToStart = yoldaClose.getId();
 			lp.topToTop = yoldaClose.getId();
 			lp.rightMargin = toIntPx(ctx, 10);
+			v.setId(View.generateViewId());
 			cl.addView(v, lp);
 			yoldaFullBtn = v;
 		}
@@ -2269,12 +2344,16 @@ public class MainActivityDelegate extends ActivityDelegate
 		AppCompatImageView v = yoldaFullBtn;
 		if (v == null) return;
 		if (!me.aap.fermata.ui.view.YoldaStyle.v5 || !videoMode || (yoldaClose == null) || (yoldaClose.getVisibility() != VISIBLE)) {
-			if (v.getVisibility() != GONE) v.setVisibility(GONE);
+			if (v.getVisibility() != GONE) {
+				v.setVisibility(GONE);
+				me.aap.fermata.ui.view.YoldaQualityPill.update(this);
+			}
 			return;
 		}
 		v.setVisibility(VISIBLE);
 		v.setImageResource(yoldaV5Full ? R.drawable.yi_down : R.drawable.expand);
 		v.setContentDescription(yoldaV5Full ? "Küçült" : "Tam ekran");
+		me.aap.fermata.ui.view.YoldaQualityPill.update(this); // kalite düğmesi bu düğmenin solunda kalsın
 	}
 
 	/** Her sayfada sol altta, menünün hemen üstünde sesli asistan düğmesi (video tam ekranda gizlenir). */

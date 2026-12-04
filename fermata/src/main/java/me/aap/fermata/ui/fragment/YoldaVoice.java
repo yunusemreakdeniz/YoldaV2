@@ -1087,8 +1087,8 @@ public final class YoldaVoice {
 		retries++;
 		YoldaWake.assistantBusy = true; // bekleme arasında "Hey Yolda" mikrofonu almasın
 		YoldaSpeak.say(ctx, "Anlayamadım, tekrar söyler misin?");
-		long wait = YoldaSpeak.isEnabled(ctx) ? 2400 : 600; // soru bitsin, mikrofon kendi sesini duymasın
-		App.get().getHandler().postDelayed(() -> {
+		// soru bitince (Gemini sesi dahil) mikrofon açılır: kendi sesini duyup yazmasın
+		YoldaSpeak.afterSpeech(() -> {
 			try {
 				YoldaLog.add("Sesli komut: yeniden dinleniyor (" + retries + ". deneme)");
 				a.startVoiceAssistant();
@@ -1096,7 +1096,7 @@ public final class YoldaVoice {
 				YoldaWake.assistantBusy = false;
 				YoldaLog.add("Yeniden dinleme açılamadı: " + ex);
 			}
-		}, wait);
+		});
 	}
 
 	// ---- eski yardımcılar (birim testleri kullanıyor) ----

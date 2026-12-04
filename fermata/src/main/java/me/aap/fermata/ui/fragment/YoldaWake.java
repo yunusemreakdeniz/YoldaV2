@@ -391,6 +391,7 @@ public final class YoldaWake {
 
 	private static void check(String json) {
 		if ((json != null) && json.contains("yol")) YoldaLog.add("Hey Yolda: duyulan " + json.replaceAll("\\s+", " "));
+		if (assistantBusy) return; // asistan zaten açık / dinliyor: kendiliğinden ikinci kez açılmasın
 		boolean playing = false;
 		try {
 			MainActivityDelegate o = (carOwner != null) ? carOwner : owner;

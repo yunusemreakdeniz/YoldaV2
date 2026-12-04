@@ -82,6 +82,7 @@ public final class YoldaGeminiVoice {
 			fallback.run();
 			return;
 		}
+		int gen0 = stopGen;
 		new Thread(() -> {
 			byte[] pcm = null;
 			try {
@@ -108,8 +109,29 @@ public final class YoldaGeminiVoice {
 				me.aap.utils.app.App.get().getHandler().post(fallback);
 				return;
 			}
+			if (stopGen != gen0) { // bu arada "dur" denildi
+				YoldaSpeak.done();
+				return;
+			}
+			YoldaSpeak.markBusy(); // çalarken de konuşuyor
 			play(app, pcm);
+			YoldaSpeak.done(); // Gemini sesi bitti: bekleyen mikrofon açılışı şimdi (kendi sesini duymadan)
 		}, "gemini-voice").start();
+	}
+
+	@Nullable
+	private static volatile AudioTrack current;
+	private static volatile int stopGen;
+
+	/** "Dur", duraklat, mikrofon: Gemini sesini hemen kes. */
+	static void stopPlayback() {
+		stopGen++;
+		AudioTrack t = current;
+		if (t != null) try {
+			t.pause();
+			t.flush();
+		} catch (Throwable ignore) {
+		}
 	}
 
 	private static void play(Context ctx, byte[] pcm) {
@@ -126,12 +148,15 @@ public final class YoldaGeminiVoice {
 							.setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
 					.setBufferSizeInBytes(pcm.length).setTransferMode(AudioTrack.MODE_STATIC).build();
 			t.write(pcm, 0, pcm.length);
+			int g = stopGen;
+			current = t;
 			t.play();
-			long ms = pcm.length * 1000L / (RATE * 2L);
-			Thread.sleep(ms + 200);
+			long end = System.currentTimeMillis() + pcm.length * 1000L / (RATE * 2L) + 200;
+			while ((System.currentTimeMillis() < end) && (g == stopGen)) Thread.sleep(50); // "dur" denince hemen biter
 		} catch (Throwable ex) {
 			YoldaLog.add("Gemini sesi çalınamadı: " + ex.getClass().getSimpleName());
 		} finally {
+			current = null;
 			if (t != null) try {
 				t.stop();
 				t.release();
