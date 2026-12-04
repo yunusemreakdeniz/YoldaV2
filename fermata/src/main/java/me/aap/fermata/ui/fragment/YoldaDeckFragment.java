@@ -6142,6 +6142,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					"Yol tarifi, ev, iş ve son gidilen yerler");
 			case YoldaDeck.CALLS -> new Look(0xFF4ADE80, 0xFF15803D, R.drawable.yi_call, true, "ARAMA", // ahize: "Telefon" kartından ayrı
 					YoldaCalls.favorites(requireContext()).isEmpty() ? "Sık aradıklarını ekle · sesle: “Annemi ara”"
+							: (YoldaCalls.lastCallLine(requireContext()) != null) ? YoldaCalls.lastCallLine(requireContext())
 							: "Dokun, ara · basılı tut: kaldır · sesle: “Annemi ara”");
 			case YoldaDeck.PHONE -> new Look(0xFF34D399, 0xFF047857, R.drawable.yi_grid, true, "TELEFON", // uygulamalar
 					"Telefondaki uygulamaları araçta kullan");
