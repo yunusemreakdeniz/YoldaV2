@@ -23,6 +23,8 @@ public final class YoldaPageBar extends LinearLayout {
 	private final FrameLayout mic;
 	private final LinearLayout wide;
 	private boolean vertical, home;
+	private final YoldaSpeedRail speed;
+	private int edge;
 
 	public YoldaPageBar(MainActivityDelegate a) {
 		super(a.getContext());
@@ -34,21 +36,11 @@ public final class YoldaPageBar extends LinearLayout {
 		addView(button(ctx, R.drawable.yi_home_fill, "Ana sayfa", v -> a.yoldaGoHome()));
 		addView(new View(ctx));
 		mic = button(ctx, R.drawable.yi_mic, "Sesli komut", v -> a.startVoiceAssistant());
-		GradientDrawable mg = new GradientDrawable();
-		mg.setShape(GradientDrawable.OVAL);
-		mg.setColors(new int[]{0xFF4A3818, 0xFF231A0E});
-		mg.setStroke(Math.max(1, dp(1.5f)), 0xBFE2B866);
-		mic.setBackground(mg);
-		((ImageView) mic.getChildAt(0)).setImageTintList(ColorStateList.valueOf(0xFFF0C978));
 		addView(mic);
 		// dikey ana sayfa: altta geniş "Hey Yolda" (tasarımdaki telefon düzeni; yüzen kabuk yok)
 		wide = new LinearLayout(ctx);
 		wide.setGravity(Gravity.CENTER_VERTICAL);
 		wide.setPadding(dp(6), 0, dp(16), 0);
-		GradientDrawable wb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x55241A0E, 0x33241A0E});
-		wb.setCornerRadius(dp(999));
-		wb.setStroke(Math.max(1, dp(1.5f)), 0xBFE2B866);
-		wide.setBackground(wb);
 		wide.setClickable(true);
 		wide.setFocusable(true);
 		wide.setContentDescription("Sesli komut");
@@ -56,42 +48,83 @@ public final class YoldaPageBar extends LinearLayout {
 			YoldaStyle.haptic(v);
 			a.startVoiceAssistant();
 		});
-		FrameLayout dot = new FrameLayout(ctx);
-		GradientDrawable dg = new GradientDrawable();
-		dg.setShape(GradientDrawable.OVAL);
-		dg.setColors(new int[]{0xFF4A3818, 0xFF231A0E});
-		dg.setStroke(Math.max(1, dp(1)), 0x80F0C978);
-		dot.setBackground(dg);
-		ImageView mi = new ImageView(ctx);
+		FrameLayout dot = wideDot = new FrameLayout(ctx);
+		ImageView mi = wideIcon = new ImageView(ctx);
 		mi.setImageResource(R.drawable.yi_mic);
-		mi.setImageTintList(ColorStateList.valueOf(0xFFF0C978));
 		dot.addView(mi, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
 		wide.addView(dot, new LayoutParams(dp(44), dp(44)));
 		android.widget.TextView tx = new android.widget.TextView(ctx);
 		tx.setText("Hey Yolda");
 		tx.setTextSize(17);
 		tx.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-		tx.setTextColor(0xFFF3D48F);
+		wideText = tx;
 		tx.setPadding(dp(12), 0, 0, 0);
 		wide.addView(tx, new LayoutParams(0, -2, 1f));
+		// hız / radar: kabuktaki sol kenar göstergesi yerine çubuğun sağında; uyarıda çubuğun kenarı uyarı renginde
+		speed = new YoldaSpeedRail(ctx);
+		speed.setHorizontal();
+		speed.setPinned(true);
+		speed.setAllowed(false); // yalnız ana sayfa kipinde (gizli çubukta görünür sayılmasın)
+		speed.onChange = this::speedChanged;
+		wide.addView(speed, new LayoutParams(-2, -1));
 		wide.setVisibility(GONE);
 		addView(wide);
 		setVertical(true);
+		applyTheme();
 	}
+
+	private FrameLayout wideDot;
+	private ImageView wideIcon;
+	private android.widget.TextView wideText;
 
 	/** Tema değişti: düğmelerin camı yeni temayla. */
 	public void applyTheme() {
 		Context ctx = getContext();
 		for (int i : new int[]{0, 1}) getChildAt(i).setBackground(YoldaStyle.glass(ctx, YoldaStyle.current(ctx), 999));
+		int s = YoldaStyle.signal(ctx);
 		GradientDrawable mg = new GradientDrawable();
 		mg.setShape(GradientDrawable.OVAL);
-		mg.setColors(new int[]{0xFF4A3818, 0xFF231A0E});
-		mg.setStroke(Math.max(1, dp(1.5f)), 0xBFE2B866);
+		mg.setColors(YoldaStyle.signalDot(ctx));
+		mg.setStroke(Math.max(1, dp(1.5f)), YoldaStyle.alpha(s, 0.75f));
 		mic.setBackground(mg);
-		GradientDrawable wb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x55241A0E, 0x33241A0E});
+		((ImageView) mic.getChildAt(0)).setImageTintList(ColorStateList.valueOf(s));
+		int[] d = YoldaStyle.signalDot(ctx);
+		GradientDrawable wb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+				new int[]{YoldaStyle.alpha(d[1], 0.55f), YoldaStyle.alpha(d[1], 0.33f)});
 		wb.setCornerRadius(dp(999));
-		wb.setStroke(Math.max(1, dp(1.5f)), 0xBFE2B866);
+		wb.setStroke(Math.max(1, dp(1.5f)), YoldaStyle.alpha(s, 0.75f));
 		wide.setBackground(wb);
+		GradientDrawable dg = new GradientDrawable();
+		dg.setShape(GradientDrawable.OVAL);
+		dg.setColors(d);
+		dg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(s, 0.5f));
+		wideDot.setBackground(dg);
+		wideIcon.setImageTintList(ColorStateList.valueOf(s));
+		wideText.setTextColor(s);
+		wideBg2 = wb;
+		edge = -1; // yeni zeminin kenarı da uyarı rengini alsın
+		speedChanged();
+	}
+
+	private GradientDrawable wideBg2;
+
+	private void speedChanged() {
+		int c = speed.alertColor();
+		if (c == edge) return;
+		edge = c;
+		GradientDrawable g = wideBg2;
+		if (g == null) return;
+		g.setStroke(Math.max(1, dp((c != 0) ? 2.5f : 1.5f)), (c != 0) ? c : YoldaStyle.alpha(YoldaStyle.signal(getContext()), 0.75f));
+	}
+
+	/** Testler için: çubuğun kenarındaki uyarı rengi (yoksa 0). */
+	public int alertColor() {
+		return edge;
+	}
+
+	/** Testler için: çubuktaki hız / radar göstergesi. */
+	public YoldaSpeedRail getSpeedRail() {
+		return speed;
 	}
 
 	/** Dikey ana sayfa kipi: yalnız altta geniş Hey Yolda (Geri / Ana sayfa yok). */
@@ -100,6 +133,7 @@ public final class YoldaPageBar extends LinearLayout {
 		home = h;
 		for (int i = 0; i < 4; i++) getChildAt(i).setVisibility(h ? GONE : VISIBLE);
 		wide.setVisibility(h ? VISIBLE : GONE);
+		speed.setAllowed(h);
 		if (h) {
 			setOrientation(HORIZONTAL);
 			setPadding(0, 0, 0, 0);

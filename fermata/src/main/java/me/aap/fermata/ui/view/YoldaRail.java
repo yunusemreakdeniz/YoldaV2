@@ -178,8 +178,9 @@ public final class YoldaRail extends LinearLayout {
 		GradientDrawable mg = new GradientDrawable();
 		mg.setCornerRadius(dp(16));
 		mg.setColor(0x22FFFFFF);
-		mg.setStroke(Math.max(1, dp(1)), 0x59E2B866);
+		mg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(YoldaStyle.signal(ctx), 0.35f));
 		mini.setBackground(mg);
+		miniBg = mg;
 		mini.setClickable(true);
 		mini.setContentDescription("Çalan");
 		mini.setOnClickListener(v -> {
@@ -231,10 +232,6 @@ public final class YoldaRail extends LinearLayout {
 		mic = new LinearLayout(ctx);
 		mic.setGravity(Gravity.CENTER_VERTICAL);
 		mic.setPadding(dp(6), 0, dp(14), 0);
-		GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x33E2B866, 0x12E2B866});
-		bg.setCornerRadius(dp(999));
-		bg.setStroke(Math.max(1, dp(1.5f)), 0xBFE2B866);
-		mic.setBackground(bg);
 		mic.setClickable(true);
 		mic.setFocusable(true);
 		mic.setContentDescription("Sesli komut");
@@ -244,20 +241,14 @@ public final class YoldaRail extends LinearLayout {
 			a.startVoiceAssistant();
 		});
 		FrameLayout dot = micDot = new FrameLayout(ctx);
-		GradientDrawable dg = new GradientDrawable();
-		dg.setShape(GradientDrawable.OVAL);
-		dg.setColors(new int[]{0xFF4A3818, 0xFF231A0E});
-		dg.setStroke(Math.max(1, dp(1)), 0x80F0C978);
-		dot.setBackground(dg);
-		ImageView mi = new ImageView(ctx);
+		ImageView mi = micIcon = new ImageView(ctx);
 		mi.setImageResource(R.drawable.yi_mic);
-		mi.setImageTintList(ColorStateList.valueOf(0xFFF0C978));
 		dot.addView(mi, new FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER));
 		mic.addView(dot, new LayoutParams(dp(46), dp(46)));
 		LinearLayout mtx = new LinearLayout(ctx);
 		mtx.setOrientation(VERTICAL);
 		mtx.setPadding(dp(12), 0, 0, 0);
-		TextView m1 = text(ctx, "Hey Yolda", 16, true, 0xFFF3D48F);
+		TextView m1 = micTitle = text(ctx, "Hey Yolda", 16, true, 0xFFF3D48F);
 		m1.setSingleLine(true);
 		mtx.addView(m1);
 		TextView m2 = micSub = text(ctx, "Dokun ya da söyle", 11, false, 0x9EF3D48F);
@@ -265,6 +256,36 @@ public final class YoldaRail extends LinearLayout {
 		mtx.addView(m2);
 		mic.addView(mtx, new LayoutParams(0, -2, 1f));
 		addView(mic, new LayoutParams(-1, dp(58)));
+		styleMic();
+	}
+
+	private ImageView micIcon;
+	private TextView micTitle;
+	private GradientDrawable miniBg;
+
+	/** Tema değişti: Hey Yolda ve kısayollar temanın vurgu renginde (önceden sabit altın kalıyordu). */
+	public void applyTheme() {
+		styleMic();
+		refresh();
+	}
+
+	private void styleMic() {
+		Context ctx = getContext();
+		int s = YoldaStyle.signal(ctx);
+		GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+				new int[]{YoldaStyle.alpha(s, 0.20f), YoldaStyle.alpha(s, 0.07f)});
+		bg.setCornerRadius(dp(999));
+		bg.setStroke(Math.max(1, dp(1.5f)), YoldaStyle.alpha(s, 0.75f));
+		mic.setBackground(bg);
+		GradientDrawable dg = new GradientDrawable();
+		dg.setShape(GradientDrawable.OVAL);
+		dg.setColors(YoldaStyle.signalDot(ctx));
+		dg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(s, 0.5f));
+		micDot.setBackground(dg);
+		micIcon.setImageTintList(ColorStateList.valueOf(s));
+		micTitle.setTextColor(s);
+		micSub.setTextColor(YoldaStyle.alpha(s, 0.62f));
+		if (miniBg != null) miniBg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(s, 0.35f));
 	}
 
 	/** Sesli komut düğmesi (testler ve "dinliyor" göstergesi için). */
@@ -350,8 +371,9 @@ public final class YoldaRail extends LinearLayout {
 			}
 			return;
 		}
-		Object[][] q = {{"Eve git", R.drawable.yi_home_fill, 0xFFF59E6B}, {"İşe git", R.drawable.yi_work, 0xFFF2C14E},
-				{"Benzinlik", R.drawable.yi_fuel, 0xFFF59E6B}, {"Otopark", R.drawable.yi_parking, 0xFFF2C14E}};
+		int sg = YoldaStyle.signal(ctx), sg2 = YoldaStyle.calm(sg, 1.1f, 0.85f); // temanın vurgusu
+		Object[][] q = {{"Eve git", R.drawable.yi_home_fill, sg}, {"İşe git", R.drawable.yi_work, sg2},
+				{"Benzinlik", R.drawable.yi_fuel, sg}, {"Otopark", R.drawable.yi_parking, sg2}};
 		for (int i = 0; (i < q.length) && (n < rows); i++) {
 			String nm = (String) q[i][0];
 			addRow(ctx, nm, (int) q[i][1], (int) q[i][2], v -> {

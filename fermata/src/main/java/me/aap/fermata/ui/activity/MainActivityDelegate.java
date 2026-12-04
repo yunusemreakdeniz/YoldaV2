@@ -1999,6 +1999,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 		if (voiceButton != null) styleVoiceButton(voiceButton);
 		if (yoldaPageBar != null) yoldaPageBar.applyTheme(); // sayfa çubuğu ve alttaki Hey Yolda da yeni temayla
+		if (yoldaRail != null) yoldaRail.applyTheme(); // sütundaki Hey Yolda ve kısayollar temanın vurgusunda
 		if (yoldaBack != null) {
 			yoldaBack.setBackground(me.aap.fermata.ui.view.YoldaStyle.glass(ctx,
 					me.aap.fermata.ui.view.YoldaStyle.current(ctx), 999));
@@ -2084,6 +2085,17 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	/** Testler için: dar ekranın sayfa çubuğu (yoksa / gizliyse null). */
 	@Nullable
+	/** Dikey telefon ana sayfası: altta geniş Hey Yolda (hız göstergesi onun içinde, yüzen kabuk yok). */
+	public boolean isYoldaHomeBar() {
+		return yoldaHomeBarOn;
+	}
+
+	/** Testler için: sayfa çubuğu kipinden bağımsız (ana sayfa kipinde de). */
+	@Nullable
+	public me.aap.fermata.ui.view.YoldaPageBar getYoldaPageBarView() {
+		return yoldaPageBar;
+	}
+
 	public View getYoldaPageBar() {
 		return yoldaPageBarOn ? yoldaPageBar : null;
 	}
@@ -2381,8 +2393,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			b.setClipToOutline(false);
 			b.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
 		}
-		if (want || pageBar) hideShell(false);
-		else if (homeBar) hideShell(true); // dikey ana sayfa: yalnız yüzen mikrofon kalkar (hız göstergesi, ⌂ kalır)
+		if (want || pageBar || homeBar) hideShell(false); // dikey ana sayfada hız çubukta, ⌂ yerine yığındaki ana kart düğmesi
 		else showShell();
 		placeControlPanel(want);
 		if (want != was) {

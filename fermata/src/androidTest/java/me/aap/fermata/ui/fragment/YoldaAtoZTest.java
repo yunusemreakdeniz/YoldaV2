@@ -1916,7 +1916,9 @@ public class YoldaAtoZTest {
 			shot("radar_gostergesi");
 			assertTrue("Radar uyarısında sol kenar yanıp sönmeli",
 					((me.aap.fermata.ui.view.YoldaSpeedRail) rail).blinkCount > 0);
-			int edge = onMain(a -> a.getYoldaDock().alertColor());
+			// dikey ana sayfada gösterge altta Hey Yolda çubuğunda (yüzen kabuk yok): kenar rengi çubukta
+			int edge = onMain(a -> a.isYoldaHomeBar()
+					? a.getYoldaPageBarView().alertColor() : a.getYoldaDock().alertColor());
 			assertTrue("Radar yakınken kapsülün kenarı uyarı renginde olmalı: " + Integer.toHexString(edge), edge != 0);
 
 			// Hız sınırı aşımı: konuşmadan çift bip, levha aşım sürdükçe yanıp söner
