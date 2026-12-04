@@ -74,6 +74,7 @@ public final class YoldaRail extends LinearLayout {
 		tb.setOnClickListener(v -> a.showFragment(R.id.yolda_weather_fragment));
 		LinearLayout top = new LinearLayout(ctx);
 		top.setGravity(Gravity.BOTTOM);
+		top.setBaselineAligned(false); // taban çizgisi hizası saati satırın dışına itiyordu (6 dp)
 		clock = text(ctx, "", 38, true, t.ink);
 		clock.setIncludeFontPadding(false);
 		clock.setLetterSpacing(-0.03f);
