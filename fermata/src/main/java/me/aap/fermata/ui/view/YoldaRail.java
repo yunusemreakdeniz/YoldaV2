@@ -47,6 +47,7 @@ public final class YoldaRail extends LinearLayout {
 	private final LinearLayout mic;
 	private final View hr;
 	private final TextView micSub;
+	private final FrameLayout micDot;
 	private boolean shortRail;
 	private final Runnable radarListener = this::updateSpeed;
 	private final Runnable tick = new Runnable() {
@@ -236,7 +237,7 @@ public final class YoldaRail extends LinearLayout {
 					.withEndAction(() -> v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()).start();
 			a.startVoiceAssistant();
 		});
-		FrameLayout dot = new FrameLayout(ctx);
+		FrameLayout dot = micDot = new FrameLayout(ctx);
 		GradientDrawable dg = new GradientDrawable();
 		dg.setShape(GradientDrawable.OVAL);
 		dg.setColors(new int[]{0xFF4A3818, 0xFF231A0E});
@@ -276,6 +277,10 @@ public final class YoldaRail extends LinearLayout {
 			ViewGroup.LayoutParams ml = mic.getLayoutParams();
 			ml.height = dp(s ? 48 : 58);
 			mic.setLayoutParams(ml);
+			ViewGroup.LayoutParams dl = micDot.getLayoutParams(); // daire düğmenin içinde kalsın (kenara taşmasın)
+			dl.width = dl.height = dp(s ? 38 : 46);
+			micDot.setLayoutParams(dl);
+			mic.setPadding(dp(s ? 5 : 6), 0, dp(14), 0);
 			micSub.setVisibility(s ? GONE : VISIBLE);
 			if (hr.getLayoutParams() instanceof LayoutParams hl) {
 				hl.topMargin = hl.bottomMargin = dp(s ? 8 : 12);
