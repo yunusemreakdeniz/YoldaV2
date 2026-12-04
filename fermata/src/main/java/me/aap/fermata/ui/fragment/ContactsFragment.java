@@ -127,7 +127,7 @@ public class ContactsFragment extends MainActivityFragment {
 			av.setGravity(Gravity.CENTER);
 			GradientDrawable ab = new GradientDrawable();
 			ab.setShape(GradientDrawable.OVAL);
-			ab.setColor(AVATAR[Math.floorMod(c.name().hashCode(), AVATAR.length)]);
+			ab.setColor(YoldaStyle.avatar(ctx, c.name())); // temanın tonlarında
 			av.setBackground(ab);
 			row.addView(av, new LinearLayout.LayoutParams(dp(48), dp(48)));
 			LinearLayout nm = new LinearLayout(ctx);
@@ -187,7 +187,6 @@ public class ContactsFragment extends MainActivityFragment {
 		}
 	}
 
-	private static final int[] AVATAR = {0xFF2563EB, 0xFF059669, 0xFFD97706, 0xFFDB2777, 0xFF7C3AED, 0xFF0891B2};
 
 	private void move(Context ctx, int i, int dir) {
 		List<YoldaCalls.Contact> l = YoldaCalls.favorites(ctx);

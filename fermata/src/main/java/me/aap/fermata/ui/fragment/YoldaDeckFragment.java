@@ -5058,8 +5058,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		FrameLayout circle = new FrameLayout(ctx);
 		GradientDrawable g = new GradientDrawable();
 		g.setShape(GradientDrawable.OVAL);
-		int[] pal = {0xFF22C55E, 0xFF3B82F6, 0xFFF97316, 0xFFA855F7, 0xFFEF4444, 0xFF14B8A6, 0xFFEAB308, 0xFFEC4899};
-		g.setColor((c == null) ? 0x33FFFFFF : pal[Math.abs(c.name().hashCode()) % pal.length]);
+		g.setColor((c == null) ? 0x33FFFFFF : YoldaStyle.avatar(ctx, c.name())); // temanın tonlarında
 		g.setStroke(Math.max(1, dp(2)), 0x66FFFFFF);
 		circle.setBackground(g);
 		circle.setClipToOutline(true);

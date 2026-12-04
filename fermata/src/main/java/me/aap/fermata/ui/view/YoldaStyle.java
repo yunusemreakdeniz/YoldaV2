@@ -109,6 +109,22 @@ public final class YoldaStyle {
 		return current(ctx).accent | 0xFF000000;
 	}
 
+	/**
+	 * Kişi avatarının rengi: temanın ışıklarından ve vurgusundan (sabit gökkuşağı değil); aynı ad hep aynı ton.
+	 * Beyaz baş harf okunsun diye parlaklık orta bantta tutulur.
+	 */
+	public static int avatar(Context ctx, String name) {
+		Theme t = current(ctx);
+		int[] src = {t.blobs[0], t.blobs[1], t.blobs[2], t.accent};
+		int h = (name == null) ? 0 : name.hashCode();
+		float[] hsv = new float[3];
+		Color.colorToHSV(src[Math.floorMod(h, src.length)] | 0xFF000000, hsv);
+		hsv[0] = (hsv[0] + ((Math.floorMod(h >> 3, 5) - 2) * 9f) + 360f) % 360f; // aynı kaynaktan iki kişi ayrışsın
+		if (hsv[1] > 0.08f) hsv[1] = Math.max(0.35f, Math.min(hsv[1], 0.75f)); // gri temalar gri kalır
+		hsv[2] = Math.max(0.42f, Math.min(hsv[2], 0.66f));
+		return Color.HSVToColor(hsv);
+	}
+
 	/** Hey Yolda dairesinin koyu dolgusu: vurgunun koyu tonları. */
 	public static int[] signalDot(Context ctx) {
 		int a = signal(ctx);
