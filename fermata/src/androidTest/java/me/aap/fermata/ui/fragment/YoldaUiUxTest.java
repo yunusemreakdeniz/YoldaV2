@@ -258,6 +258,42 @@ public class YoldaUiUxTest {
 				waitIdle(2500);
 				screenshot("v5_kart_renkleri_" + m.replace(':', '_'));
 			}
+			// iç sayfalar v5'te (tasarım karşılaştırması için ekran görüntüsü)
+			int[] pages = {R.id.yolda_channels_fragment, R.id.yolda_youtube, R.id.yolda_radar_fragment,
+					R.id.yolda_pharmacy_fragment, R.id.yolda_nav_fragment, R.id.yolda_contacts_fragment, R.id.yolda_menu_fragment};
+			for (int id : pages) {
+				onMain(a -> {
+					a.showFragment(id);
+					return null;
+				});
+				waitIdle(2500);
+				screenshot("v5_sayfa_" + ctx().getResources().getResourceEntryName(id));
+			}
+			// alan tam ekran: sütun gizlenir, soldaki dil ile geri gelir
+			boolean full = onMain(a -> {
+				View f = findDesc(a.getYoldaRail(), "Tam ekran");
+				if ((f == null) || !f.isShown()) return false;
+				f.performClick();
+				return true;
+			});
+			if (!full) all.add("v5 sayfa: sütunda Tam ekran yok");
+			waitIdle(1500);
+			screenshot("v5_alan_tam_ekran");
+			if (onMain(a -> a.getYoldaRail().getVisibility() == View.VISIBLE)) all.add("v5: Tam ekranda sütun gizlenmedi");
+			boolean tab = onMain(a -> {
+				View t = findDesc(a.findViewById(R.id.main_activity), "Sütunu göster");
+				if ((t == null) || !t.isShown()) return false;
+				t.performClick();
+				return true;
+			});
+			if (!tab) all.add("v5: tam ekranda Sütunu göster dili yok");
+			waitIdle(1200);
+			if (onMain(a -> a.getYoldaRail().getVisibility() != View.VISIBLE)) all.add("v5: sütun geri gelmedi");
+			onMain(a -> {
+				a.showFragment(R.id.home_fragment);
+				return null;
+			});
+			waitIdle(1500);
 			onMain(a -> {
 				me.aap.fermata.ui.view.YoldaThemePicker.show(a);
 				return null;
