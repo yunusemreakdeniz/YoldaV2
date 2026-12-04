@@ -136,9 +136,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			// satır sığsa da içindeki öğe satırdan uzun olabilir (ör. "Aç" düğmesi): o da taşmadır
 			for (int i = 0; i < v.getChildCount(); i++) {
 				if (!(v.getChildAt(i) instanceof ViewGroup g) || (g.getVisibility() != View.VISIBLE)) continue;
+				// kaydırılan içerik (dikeyde alt alta sarılan çipler) kendi alanından uzun olabilir: taşma değil.
+				// Sayılınca pay 240 dp'ye dek büyüyüp bütün kartlar tek satıra iniyordu (Telefon kartında uygulamalar yoktu)
+				if (scrolls(g)) continue;
 				for (int k = 0; k < g.getChildCount(); k++) {
 					View cc = g.getChildAt(k);
-					if (cc.getVisibility() != View.VISIBLE) continue;
+					if ((cc.getVisibility() != View.VISIBLE) || scrolls(cc)) continue;
 					over = Math.max(over, Math.max(cc.getBottom() - g.getHeight(), -cc.getTop()));
 				}
 			}
@@ -4106,6 +4109,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaVoice.preload(getActivityDelegate()); // sesli komutta kanal adları hazır olsun ("TRT Haber aç")
 		YoldaRadar.addListener(radarListener);
 		return root;
+	}
+
+	private static boolean scrolls(View v) {
+		return (v instanceof android.widget.ScrollView) || (v instanceof HorizontalScrollView);
 	}
 
 	private SharedPreferences prefs(Context ctx) {
