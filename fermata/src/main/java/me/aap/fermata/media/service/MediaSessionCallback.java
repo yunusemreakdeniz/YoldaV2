@@ -269,8 +269,15 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 					// Yolda: araç bağlanınca son dinleneni çal (Ayarlar kartından kapatılabilir)
 					if (!carConnected && connected && !isPlaying() && ctx.getSharedPreferences(
 							me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).getBoolean("car_autoplay", true)) {
-						me.aap.fermata.ui.fragment.YoldaLog.add("Araç bağlandı: son dinlenen çalınıyor");
-						onPlay();
+						// TV'de kaldıysa açılışta kendiliğinden oynatma (kullanıcı isteği); müzik / radyo sürer
+						lib.getLastPlayedItem().main().onSuccess(last -> {
+							if (yoldaIsTv(last)) {
+								me.aap.fermata.ui.fragment.YoldaLog.add("Araç bağlandı: son çalan TV, kendiliğinden açılmadı");
+							} else if (!isPlaying()) {
+								me.aap.fermata.ui.fragment.YoldaLog.add("Araç bağlandı: son dinlenen çalınıyor");
+								onPlay();
+							}
+						});
 					}
 					carConnected = connected;
 				}
@@ -528,8 +535,43 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		return true;
 	}
 
+	/** Canlı TV kanalı mı (görüntülü yayın). */
+	public static boolean yoldaIsTv(@Nullable PlayableItem i) {
+		return (i != null) && i.isStream() && i.isVideo();
+	}
+
+	/** Oturum (servis) açıldığı an: açılışta dışarıdan gelen "oynat" isteğini ayırmak için. */
+	private final long yoldaCreated = android.os.SystemClock.elapsedRealtime();
+
+	/**
+	 * Açılışta dışarıdan (Android Auto, kulaklık, araç) gelen "oynat": son çalan TV ise kendiliğinden açılmaz
+	 * (kullanıcı isteği). Uygulamanın kendi düğmeleri her zaman oynatır.
+	 */
+	private boolean yoldaBlockStartTv() {
+		if (android.os.SystemClock.elapsedRealtime() - yoldaCreated > 120_000) return false;
+		try {
+			var ci = session.getCurrentControllerInfo();
+			if ((ci == null) || lib.getContext().getPackageName().equals(ci.getPackageName())) return false;
+		} catch (Throwable ex) {
+			return false;
+		}
+		return true;
+	}
+
 	@Override
 	public void onPlay() {
+		if ((getPlaybackState().getState() != PlaybackStateCompat.STATE_PAUSED) && yoldaBlockStartTv()) {
+			lib.getLastPlayedItem().main().onSuccess(last -> {
+				if (yoldaIsTv(last)) {
+					me.aap.fermata.ui.fragment.YoldaLog.add("Açılışta dışarıdan oynat isteği: son çalan TV, kendiliğinden açılmadı");
+				} else {
+					yoldaUnmute("oynat");
+					playerTask.cancel();
+					playerTask = play();
+				}
+			});
+			return;
+		}
 		yoldaUnmute("oynat");
 		playerTask.cancel();
 		playerTask = play();
@@ -1201,20 +1243,45 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		PlayableItem i = eng.getSource();
 		if ((i == null) || !i.isVideo()) return;
 		String id = i.getId();
+		if (!id.equals(yoldaReattachId)) { // yeni yayın: sayaç sıfırdan (önceki kanalın denemeleri taşınmasın)
+			yoldaReattachId = id;
+			yoldaReattach = 0;
+			yoldaRestarted = false;
+		}
+		yoldaVideoCheck(eng, id, 3500);
+	}
+
+	private String yoldaReattachId;
+	private boolean yoldaRestarted;
+
+	private void yoldaVideoCheck(MediaEngine eng, String id, long delay) {
 		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
 			if ((engine != eng) || (eng.getSource() == null) || !id.equals(eng.getSource().getId()) || !isPlaying()) return;
-			VideoView v = getVideoView();
-			if ((v == null) || (eng.getVideoWidth() > 0)) {
+			if (eng.getVideoWidth() > 0) {
 				yoldaReattach = 0;
 				return;
 			}
-			if (yoldaReattach >= 2) return;
-			yoldaReattach++;
-			me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü yok (" + i.getName() + "), video yüzeyi yeniden bağlanıyor · "
-					+ eng.getClass().getSimpleName());
-			eng.setVideoView(null);
-			eng.setVideoView(v);
-		}, 3500);
+			VideoView v = getVideoView();
+			PlayableItem i = eng.getSource();
+			if (v == null) { // görüntü yüzeyi yok: ekran video göstermiyorsa (bilerek yalnız ses) dokunma
+				me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü yüzeyi yok (" + i.getName() + "): ekran videoyu göstermiyor");
+				return;
+			}
+			if (yoldaReattach < 2) {
+				yoldaReattach++;
+				me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü yok (" + i.getName() + "), video yüzeyi yeniden bağlanıyor · "
+						+ eng.getClass().getSimpleName());
+				eng.setVideoView(null);
+				eng.setVideoView(v);
+				eng.setVideoHidden(false);
+				yoldaVideoCheck(eng, id, 4000);
+			} else if (!yoldaRestarted && i.isStream()) {
+				// yüzey bağlı ama görüntü hâlâ yok (kod çözücü takıldı): yayını bir kez baştan aç
+				yoldaRestarted = true;
+				me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü gelmedi (" + i.getName() + "), yayın yeniden açılıyor");
+				playPreparedItem(i, -1);
+			}
+		}, delay);
 	}
 
 	private void setPlayingState(MediaEngine engine, boolean playing, long pos, float speed) {

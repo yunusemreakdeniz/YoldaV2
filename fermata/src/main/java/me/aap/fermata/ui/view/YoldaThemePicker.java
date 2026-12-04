@@ -139,6 +139,8 @@ public final class YoldaThemePicker extends FrameLayout {
 				: ("off".equals(fx) ? "Kapalı: yalnız tema ışıltısı." : ("season".equals(fx) ? ("Mevsime göre: şu an " + YoldaSky.label(YoldaSky.current()) + ".")
 						: (YoldaSky.modeLabel(fx) + ": hava ne olursa olsun her zaman; gece güneş yerine yıldızlı gök.")))));
 
+		cardColors(ctx);
+
 		if (!auto) {
 			col.addView(note(ctx, "Seçtiğin tema her zaman kullanılır."));
 			grid(ctx, YoldaStyle.index(ctx), i -> YoldaStyle.setTheme(ctx, i));
@@ -150,6 +152,86 @@ public final class YoldaThemePicker extends FrameLayout {
 			grid(ctx, YoldaStyle.dayTheme(ctx), i -> YoldaStyle.setDayTheme(ctx, i));
 			col.addView(section(ctx, "🌙 Gece teması"));
 			grid(ctx, YoldaStyle.nightTheme(ctx), i -> YoldaStyle.setNightTheme(ctx, i));
+		}
+	}
+
+	/** Kart renkleri: temaya göre, renk skalası (kartlar sırayla renk değiştirir) ya da tek renk. */
+	private void cardColors(Context ctx) {
+		col.addView(section(ctx, "Kart renkleri"));
+		String mode = YoldaCardColors.mode(ctx);
+		String kind = YoldaCardColors.kind(mode);
+		LinearLayout r = new LinearLayout(ctx);
+		r.setPadding(0, dp(4), 0, dp(4));
+		String[][] kinds = {{YoldaCardColors.THEME, "Temaya göre"}, {YoldaCardColors.SCALE, "Renk skalası"},
+				{YoldaCardColors.SINGLE, "Tek renk"}};
+		for (int i = 0; i < kinds.length; i++) {
+			String k = kinds[i][0];
+			LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(48), 1f);
+			if (i > 0) l.leftMargin = dp(8);
+			r.addView(seg(ctx, kinds[i][1], k.equals(kind), () -> {
+				YoldaCardColors.set(ctx, YoldaCardColors.THEME.equals(k) ? k : (k + ":0"));
+				render();
+			}), l);
+		}
+		col.addView(r);
+		if (YoldaCardColors.SCALE.equals(kind)) {
+			int sel = YoldaCardColors.index(mode, YoldaCardColors.SCALES.length);
+			chips(ctx, YoldaCardColors.SCALES.length, sel, i -> {
+				int[] st = (int[]) YoldaCardColors.SCALES[i][1];
+				GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, st);
+				return new Object[]{g, YoldaCardColors.SCALES[i][0]};
+			}, i -> YoldaCardColors.set(ctx, YoldaCardColors.SCALE + ":" + i));
+			col.addView(note(ctx, "Kartlar sırayla skalanın bir ucundan öteki ucuna renk değiştirir; her temada geçerli."));
+		} else if (YoldaCardColors.SINGLE.equals(kind)) {
+			int sel = YoldaCardColors.index(mode, YoldaCardColors.SINGLES.length);
+			chips(ctx, YoldaCardColors.SINGLES.length, sel, i -> {
+				Object[] c = YoldaCardColors.SINGLES[i];
+				GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{(int) c[1], (int) c[2]});
+				return new Object[]{g, c[0]};
+			}, i -> YoldaCardColors.set(ctx, YoldaCardColors.SINGLE + ":" + i));
+			col.addView(note(ctx, "Bütün kartlar aynı renk; kartın kendi seçtiğin rengi korunur."));
+		} else {
+			col.addView(note(ctx, "Kartlar türüne ve temaya göre renklenir."));
+		}
+	}
+
+	/** Renk örnekleri (satırda 3-4): dokununca seçilir. */
+	private void chips(Context ctx, int count, int sel, java.util.function.IntFunction<Object[]> look,
+										 java.util.function.IntConsumer pick) {
+		int per = (getResources().getDisplayMetrics().widthPixels > dp(560)) ? 4 : 3;
+		LinearLayout row = null;
+		for (int i = 0; i < count; i++) {
+			if (i % per == 0) {
+				row = new LinearLayout(ctx);
+				row.setPadding(0, dp(4), 0, dp(4));
+				col.addView(row);
+			}
+			Object[] lk = look.apply(i);
+			GradientDrawable g = (GradientDrawable) lk[0];
+			g.setCornerRadius(dp(14));
+			if (i == sel) g.setStroke(dp(3), 0xFFFFFFFF);
+			TextView b = text(ctx, (i == sel ? "✓ " : "") + lk[1], 14, true, 0xFFFFFFFF);
+			b.setShadowLayer(dp(3), 0, dp(1), 0x99000000);
+			b.setGravity(Gravity.CENTER);
+			b.setBackground(g);
+			b.setClickable(true);
+			b.setContentDescription("Kart rengi: " + lk[1] + ((i == sel) ? " (seçili)" : ""));
+			int idx = i;
+			b.setOnClickListener(v -> {
+				pick.accept(idx);
+				YoldaStyle.haptic(this);
+				render();
+			});
+			LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(52), 1f);
+			if (i % per != 0) l.leftMargin = dp(8);
+			row.addView(b, l);
+		}
+		if ((row != null) && (count % per != 0)) {
+			for (int k = count % per; k < per; k++) {
+				LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(52), 1f);
+				l.leftMargin = dp(8);
+				row.addView(new View(ctx), l);
+			}
 		}
 	}
 

@@ -1936,9 +1936,15 @@ public class MainActivityDelegate extends ActivityDelegate
 		yoldaRefreshThemeIfChanged();
 	}
 
+	/** Uygulanan kart renkleri kipi (değişince ekranlar yeniden boyanır). */
+	private String appliedCardColors;
+
 	private void yoldaRefreshThemeIfChanged() {
 		int i = me.aap.fermata.ui.view.YoldaStyle.index(getContext());
-		if (i == appliedTheme) return;
+		String cc = me.aap.fermata.ui.view.YoldaCardColors.mode(getContext());
+		boolean ccChanged = (appliedCardColors != null) && !appliedCardColors.equals(cc);
+		appliedCardColors = cc;
+		if ((i == appliedTheme) && !ccChanged) return;
 		boolean first = appliedTheme < 0;
 		appliedTheme = i;
 		if (!first) yoldaRefreshTheme();
@@ -2074,6 +2080,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				me.aap.fermata.ui.view.YoldaStyle.rememberCarTheme(ctx);
 			}
 			appliedTheme = me.aap.fermata.ui.view.YoldaStyle.index(ctx);
+			appliedCardColors = me.aap.fermata.ui.view.YoldaCardColors.mode(ctx);
 			themeTickOn = true;
 			App.get().getHandler().postDelayed(autoThemeTick, 5_000);
 		}

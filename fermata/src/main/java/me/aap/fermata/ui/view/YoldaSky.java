@@ -169,10 +169,11 @@ public final class YoldaSky {
 		float k = Math.min(1f, (w * h) / (1080f * 1920f));
 		int max = switch (scene) {
 			case RAIN, STORM -> 70;
-			case SNOW, WINTER -> 46;
-			case STARS -> 38;
-			case SPRING -> 26;
-			case AUTUMN -> 20;
+			case SNOW, WINTER -> 150; // yoğun kar (önceki 46 seyrek kalıyordu)
+			case STARS -> 110;
+			case SPRING -> 60;
+			case AUTUMN -> 48;
+			case SUN, SUMMER -> 34; // ışıkta süzülen toz / polen
 			default -> 0;
 		};
 		return Math.max((max > 0) ? 12 : 0, Math.round(max * Math.max(0.35f, k)));
@@ -434,6 +435,26 @@ public final class YoldaSky {
 		c.restore();
 	}
 
+	/** Altı kollu kar kristali (kollarda küçük dallar), yavaşça döner. */
+	private static void crystal(Canvas c, Paint p, float x, float y, float r, float rot, int a) {
+		p.setShader(null);
+		p.setStyle(Paint.Style.STROKE);
+		p.setStrokeCap(Paint.Cap.ROUND);
+		p.setStrokeWidth(Math.max(1f, r * 0.12f));
+		p.setColor((Math.min(255, a) << 24) | 0xFFFFFF);
+		c.save();
+		c.translate(x, y);
+		c.rotate((float) Math.toDegrees(rot * 0.5f));
+		for (int k = 0; k < 6; k++) {
+			c.drawLine(0, 0, 0, -r, p);
+			c.drawLine(0, -r * 0.55f, -r * 0.22f, -r * 0.75f, p);
+			c.drawLine(0, -r * 0.55f, r * 0.22f, -r * 0.75f, p);
+			c.rotate(60f);
+		}
+		c.restore();
+		p.setStyle(Paint.Style.FILL);
+	}
+
 	/** Sahneyi çiz; s = saniye (sabitken 0). Animasyon gerekiyorsa true. */
 	static boolean draw(Canvas c, Paint p, Rect bd, int scene, float s) {
 		float w = bd.width(), h = bd.height();
@@ -456,6 +477,20 @@ public final class YoldaSky {
 				glowOval(c, p, cx, cy + h * 0.02f, w * 0.85f, Math.max(2f, h * 0.0045f), 0xFFFFFFFF, 0x5C);
 				glow(c, p, cx, cy, big * 0.13f, 0xFFFFF4DE, 0xB0); // parlak disk
 				glow(c, p, cx, cy, big * 0.055f, 0xFFFFFFFF, 0xF0); // beyaz çekirdek
+				// mercek parlaması: güneşten çapraz aşağı dizilen yumuşak halkalar
+				for (int k = 1; k <= 4; k++) {
+					float f = k * 0.17f;
+					glow(c, p, cx - w * f, cy + h * f * 1.1f, big * (0.018f + 0.012f * (k % 3)), k % 2 == 0 ? 0xFFFFD6A0 : 0xFFB8E1FF, 0x46);
+				}
+				// ışıkta süzülen toz / polen: yavaş, parıldayan
+				int n = particles(scene, w, h);
+				for (int i = 0; i < n; i++) {
+					float d = rnd(i, 151);
+					float x = (rnd(i, 152) + s * 0.006f * (0.4f + d) + 0.02f * (float) Math.sin(s * 0.3f + i)) % 1f;
+					float y = (rnd(i, 153) + 0.03f * (float) Math.sin(s * 0.22f + i * 1.7f) + 1f) % 1f;
+					float tw = 0.5f + 0.5f * (float) Math.sin(s * (0.8f + rnd(i, 154)) + i);
+					glow(c, p, bd.left + x * w, bd.top + y * h, u * (2f + 5f * d), 0xFFFFE7B8, qa((50 + 90 * d) * tw));
+				}
 				return true;
 			}
 			case SPRING -> {
@@ -570,7 +605,7 @@ public final class YoldaSky {
 				int body = night ? 0xFF7D8AA6 : 0xFFF4F7FC, shade = night ? 0xFF2A3348 : 0xFF9AA8BF;
 				// üç katman: uzak (küçük, soluk, yavaş), orta, yakın (büyük, belirgin, hızlı); gündüz üstü ışıklı
 				float[][] L = {{0.0025f, 0.13f, 0.06f, 0.10f}, {0.0045f, 0.2f, 0.16f, 0.14f}, {0.0075f, 0.3f, 0.26f, 0.16f}};
-				int[] cnt = {4, 3, 2}, al = night ? new int[]{0x20, 0x28, 0x34} : new int[]{0x30, 0x40, 0x56};
+				int[] cnt = {5, 4, 3}, al = night ? new int[]{0x34, 0x44, 0x58} : new int[]{0x4C, 0x64, 0x84};
 				for (int l = 0; l < 3; l++) {
 					for (int i = 0; i < cnt[l]; i++) {
 						int seed = l * 10 + i;
@@ -588,7 +623,7 @@ public final class YoldaSky {
 				// renkleri bastıran hafif bir örtü ve alta doğru koyulaşan pus
 				c.drawColor(night ? 0x14A0AAB8 : 0x1CE6EAF0);
 				skyGradient(c, p, bd, fc, night ? 0x20 : 0x30, 1f);
-				glowOval(c, p, bd.left + w * 0.5f, bd.bottom, w * 1.3f, h * 0.55f, fc, night ? 0x30 : 0x48);
+				glowOval(c, p, bd.left + w * 0.5f, bd.bottom, w * 1.3f, h * 0.6f, fc, night ? 0x48 : 0x6A);
 				// sisin içinden dağılan ışık: gündüz soluk güneş, gece sokak lambası gibi sıcak bir kaynak
 				if (night) glow(c, p, bd.left + w * 0.72f, bd.top + h * 0.3f, Math.min(w, h) * 0.55f, 0xFFFFD49A, 0x26);
 				else glow(c, p, bd.left + w * 0.7f, bd.top + h * 0.1f, Math.max(w, h) * 0.5f, 0xFFFFFFFF, 0x2C);
@@ -599,7 +634,7 @@ public final class YoldaSky {
 						float dir = ((l + i) % 2 == 0) ? 1f : -1f, sp = (0.004f + 0.004f * l) * (0.8f + 0.4f * rnd(seed, 81));
 						float x = (((rnd(seed, 82) + dir * s * sp) % 1f) + 1f) % 1f;
 						float y = 0.2f + 0.22f * l + 0.18f * rnd(seed, 86) + 0.015f * (float) Math.sin(s * 0.12f + seed);
-						int a = (night ? 0x10 : 0x18) + (night ? 0x08 : 0x0C) * l;
+						int a = (night ? 0x1C : 0x2A) + (night ? 0x0E : 0x14) * l;
 						float rx = w * (0.6f + 0.25f * l + 0.2f * rnd(seed, 84)), ry = h * (0.04f + 0.025f * l + 0.02f * rnd(seed, 85));
 						glowOval(c, p, bd.left + x * w, bd.top + y * h, rx, ry, fc, a);
 						glowOval(c, p, bd.left + (x - 1f) * w, bd.top + y * h, rx, ry, fc, a); // kenardan taşan kısmı karşı yandan
@@ -690,27 +725,41 @@ public final class YoldaSky {
 				return draw(c, p, bd, SNOW, s);
 			}
 			case SNOW -> {
-				// soğuk, aydınlık gökyüzü ve altta yumuşak kar birikintisi parıltısı
-				glowOval(c, p, bd.left + w * 0.5f, bd.top, w * 1.1f, h * 0.45f, 0xFFD6E2F5, 0x1C);
-				glowOval(c, p, bd.left + w * 0.5f, bd.bottom + h * 0.02f, w * 1.0f, h * 0.13f, 0xFFFFFFFF, 0x30);
+				// yoğun kar: soğuk aydınlık gök, köşelerde buzlanma, rüzgârla savrulan üç derinlikte taneler, yakında
+				// dönen altı kollu kristaller, altta parıldayan kar birikintisi
+				skyGradient(c, p, bd, 0xFFCFDDF2, 0x3C, 0.75f);
+				glowOval(c, p, bd.left, bd.top, w * 0.42f, h * 0.24f, 0xFFFFFFFF, 0x30);
+				glowOval(c, p, bd.right, bd.top, w * 0.42f, h * 0.24f, 0xFFFFFFFF, 0x30);
+				float gust = 0.5f + 0.5f * (float) Math.sin(s * 0.21f); // ara ara rüzgâr
 				int n = particles(scene, w, h);
 				for (int i = 0; i < n; i++) {
 					float depth = rnd(i, 25); // 0 uzak, 1 yakın
-					float sp = 0.3f + 0.7f * depth;
-					float y = ((rnd(i, 21) + s * 0.055f * sp) % 1.1f) - 0.05f;
-					float sway = 0.02f * (0.4f + depth) * (float) Math.sin(s * (0.4f + 0.6f * rnd(i, 26)) + i * 2.3f);
-					float x = (rnd(i, 23) + sway + 1f) % 1f;
+					float sp = 0.35f + 0.85f * depth;
+					float y = ((rnd(i, 21) + s * 0.07f * sp) % 1.1f) - 0.05f;
+					float sway = 0.025f * (0.4f + depth) * (float) Math.sin(s * (0.4f + 0.6f * rnd(i, 26)) + i * 2.3f);
+					float x = (rnd(i, 23) + sway + s * 0.018f * sp * gust + 2f) % 1f;
 					float px = bd.left + x * w, py = bd.top + y * h;
-					float rr = u * (0.7f + 3.4f * depth * depth);
-					if (depth > 0.78f) { // çok yakın: odak dışı, büyük ve flu ışık lekesi (bokeh)
-						glow(c, p, px, py, rr * 2.6f, 0xFFFFFFFF, qa(60 + 50 * depth));
-					} else { // yumuşak tane: flu hale ve küçük parlak çekirdek
-						glow(c, p, px, py, rr * 2.4f, 0xFFF2F6FF, qa(40 + 70 * depth));
+					float rr = u * (0.8f + 3.6f * depth * depth);
+					if (depth > 0.9f) { // çok yakın: odak dışı, büyük ve flu
+						glow(c, p, px, py, rr * 2.8f, 0xFFFFFFFF, qa(80 + 60 * depth));
+					} else if (depth > 0.72f) { // yakın: dönen kar kristali
+						crystal(c, p, px, py, rr * 2.2f, s * (0.4f + rnd(i, 27)) + i, (int) (150 + 90 * depth));
+					} else { // yumuşak tane: flu hale ve parlak çekirdek
+						glow(c, p, px, py, rr * 2.4f, 0xFFF2F6FF, qa(60 + 90 * depth));
 						p.setShader(null);
 						p.setStyle(Paint.Style.FILL);
-						p.setColor(((int) (120 + 110 * depth) << 24) | 0xFFFFFF);
-						c.drawCircle(px, py, Math.max(u * 0.4f, rr * 0.55f), p);
+						p.setColor(((int) (150 + 100 * depth) << 24) | 0xFFFFFF);
+						c.drawCircle(px, py, Math.max(u * 0.45f, rr * 0.6f), p);
 					}
+				}
+				// altta kar birikintisi: beyaz yumuşak tepeler ve üstünde parıltılar
+				for (int k = 0; k < 6; k++) {
+					float x = bd.left + w * (k / 5f), r = w * (0.16f + 0.06f * rnd(k, 161));
+					glowOval(c, p, x, bd.bottom + h * 0.01f, r, h * (0.07f + 0.03f * rnd(k, 162)), 0xFFFFFFFF, 0x70);
+				}
+				for (int i = 0; i < 14; i++) {
+					float tw = (float) Math.max(0, Math.sin(s * (1.2f + rnd(i, 171)) + i * 2.1f));
+					glow(c, p, bd.left + w * rnd(i, 172), bd.bottom - h * 0.03f * rnd(i, 173), u * 3f, 0xFFFFFFFF, qa(200 * tw * tw));
 				}
 				return true;
 			}
