@@ -2075,6 +2075,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	private me.aap.fermata.ui.view.YoldaPageBar yoldaPageBar;
 	/** Dar ekranda iç sayfa: sabit sayfa çubuğu görünür, kabuk yok. */
 	private boolean yoldaPageBarOn;
+	private int yoldaPageBarFid;
 	/** Dikey telefon ana sayfası: altta geniş Hey Yolda, kabuk yok. */
 	private boolean yoldaHomeBarOn;
 
@@ -2085,8 +2086,6 @@ public class MainActivityDelegate extends ActivityDelegate
 				? me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP : 0;
 	}
 
-	/** Testler için: dar ekranın sayfa çubuğu (yoksa / gizliyse null). */
-	@Nullable
 	/** Dikey telefon ana sayfası: altta geniş Hey Yolda (hız göstergesi onun içinde, yüzen kabuk yok). */
 	public boolean isYoldaHomeBar() {
 		return yoldaHomeBarOn;
@@ -2098,6 +2097,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		return yoldaPageBar;
 	}
 
+	/** Testler için: dar ekranın sayfa çubuğu (yoksa / gizliyse null). */
+	@Nullable
 	public View getYoldaPageBar() {
 		return yoldaPageBarOn ? yoldaPageBar : null;
 	}
@@ -2319,9 +2320,13 @@ public class MainActivityDelegate extends ActivityDelegate
 				&& (getActiveFragmentId() == R.id.home_fragment);
 		yoldaHomeBarOn = homeBar;
 		me.aap.fermata.ui.view.YoldaStyle.pageBar = pageBar;
-		if (pageBar != yoldaPageBarOn) {
+		int fid = getActiveFragmentId();
+		if ((pageBar != yoldaPageBarOn) || (pageBar && (fid != yoldaPageBarFid))) {
+			// sayfa değişince de (dar yatay ana sayfada da çubuk var: kip değişmeden iç sayfaya geçiliyor) araç
+			// çubuğunun sol payı yeniden hesaplansın; yoksa sayfa düğmeleri mikrofonla çakışıyordu
 			yoldaPageBarOn = pageBar;
-			App.get().getHandler().post(this::updateBodyTopPadding); // kabuk payı artık yok
+			yoldaPageBarFid = fid;
+			App.get().getHandler().post(this::updateBodyTopPadding);
 		}
 		if (yoldaPageBar != null) {
 			yoldaPageBar.setLandHome(pageBar && landHome);
