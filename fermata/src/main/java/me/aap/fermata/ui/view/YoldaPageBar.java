@@ -23,7 +23,8 @@ public final class YoldaPageBar extends LinearLayout {
 	private final FrameLayout mic;
 	private final LinearLayout wide;
 	private boolean vertical, home;
-	private final YoldaSpeedRail speed;
+	private final YoldaSpeedRail speed, vspeed;
+	private boolean active, landHome;
 	private int edge;
 
 	public YoldaPageBar(MainActivityDelegate a) {
@@ -34,7 +35,15 @@ public final class YoldaPageBar extends LinearLayout {
 		setClickable(true); // arkadaki sayfaya dokunuş geçmesin
 		addView(button(ctx, R.drawable.yi_left, "Geri", v -> a.yoldaBack()));
 		addView(button(ctx, R.drawable.yi_home_fill, "Ana sayfa", v -> a.yoldaGoHome()));
-		addView(new View(ctx));
+		// ara boşluk: yatay sütunda hız / radar göstergesi üstte (kabuktaki sol kenar göstergesi yerine)
+		FrameLayout gap = new FrameLayout(ctx);
+		vspeed = new YoldaSpeedRail(ctx);
+		vspeed.setPinned(true);
+		vspeed.setAllowed(false);
+		vspeed.setPadding(0, dp(4), 0, dp(4)); // 64 dp sütuna sığsın
+		vspeed.setElevation(0);
+		gap.addView(vspeed, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+		addView(gap);
 		mic = button(ctx, R.drawable.yi_mic, "Sesli komut", v -> a.startVoiceAssistant());
 		addView(mic);
 		// dikey ana sayfa: altta geniş "Hey Yolda" (tasarımdaki telefon düzeni; yüzen kabuk yok)
@@ -131,9 +140,10 @@ public final class YoldaPageBar extends LinearLayout {
 	public void setHome(boolean h) {
 		if (home == h) return;
 		home = h;
-		for (int i = 0; i < 4; i++) getChildAt(i).setVisibility(h ? GONE : VISIBLE);
+		for (int i = 0; i < 4; i++) getChildAt(i).setVisibility((h || (landHome && (i < 2))) ? GONE : VISIBLE);
 		wide.setVisibility(h ? VISIBLE : GONE);
 		speed.setAllowed(h);
+		syncSpeed();
 		if (h) {
 			setOrientation(HORIZONTAL);
 			setPadding(0, 0, 0, 0);
@@ -144,6 +154,23 @@ public final class YoldaPageBar extends LinearLayout {
 		}
 	}
 
+	/** Çubuk ekranda mı (gizli çubuktaki gösterge görünür sayılmasın). */
+	public void setActive(boolean on) {
+		active = on;
+		syncSpeed();
+	}
+
+	/** Dar yatay ana sayfa: sütunda yalnız hız göstergesi ve mikrofon (Geri / Ana sayfa yok). */
+	public void setLandHome(boolean h) {
+		if (landHome == h) return;
+		landHome = h;
+		if (!home) for (int i : new int[]{0, 1}) getChildAt(i).setVisibility(h ? GONE : VISIBLE);
+	}
+
+	private void syncSpeed() {
+		vspeed.setAllowed(active && vertical && !home);
+	}
+
 	public View getMicButton() {
 		return home ? wide : mic;
 	}
@@ -152,6 +179,7 @@ public final class YoldaPageBar extends LinearLayout {
 	public void setVertical(boolean v) {
 		if (home || ((vertical == v) && (getTag() != null))) {
 			vertical = v;
+			syncSpeed();
 			return;
 		}
 		setTag(Boolean.TRUE);
@@ -161,7 +189,7 @@ public final class YoldaPageBar extends LinearLayout {
 		for (int i = 0; i < 4; i++) {
 			View c = getChildAt(i);
 			LayoutParams l;
-			if (i == 2) l = v ? new LayoutParams(1, 0, 1f) : new LayoutParams(0, 1, 1f); // ara boşluk
+			if (i == 2) l = v ? new LayoutParams(-1, 0, 1f) : new LayoutParams(0, 1, 1f); // ara boşluk (yatayda hız göstergesi)
 			else {
 				l = new LayoutParams(s, s);
 				if ((i == 1) || (i == 3)) {
@@ -172,6 +200,7 @@ public final class YoldaPageBar extends LinearLayout {
 			c.setLayoutParams(l);
 		}
 		setPadding(dp(v ? 6 : 12), dp(v ? 12 : 6), dp(v ? 6 : 12), dp(v ? 12 : 6));
+		syncSpeed();
 	}
 
 	private FrameLayout button(Context ctx, int icon, String desc, OnClickListener click) {

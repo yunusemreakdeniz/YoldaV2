@@ -2107,6 +2107,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		// çalan ekranı (tam ekran) açıkken çubuk gizli: üstüne binmesin
 		int vis = on ? (me.aap.fermata.ui.view.YoldaNowPlaying.isShown(this) ? View.INVISIBLE : VISIBLE) : GONE;
 		if (pb.getVisibility() != vis) pb.setVisibility(vis);
+		pb.setActive(vis == VISIBLE);
 		if (!on || yoldaHomeBarOn || !(pb.getLayoutParams() instanceof ConstraintLayout.LayoutParams l)) return; // ana sayfa kipi ayrı yerleşir
 		Context ctx = getContext();
 		int s = toIntPx(ctx, me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP);
@@ -2306,8 +2307,10 @@ public class MainActivityDelegate extends ActivityDelegate
 		// dar ekran (v5 yok): iç sayfalarda kabuk yerine sabit sayfa çubuğu
 		android.content.res.Configuration cfg = ctx.getResources().getConfiguration();
 		boolean land = cfg.screenWidthDp > cfg.screenHeightDp;
-		boolean pageBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode
-				&& (getActiveFragmentId() != R.id.home_fragment);
+		boolean homeId = getActiveFragmentId() == R.id.home_fragment;
+		// dar yatay telefon ana sayfası da: solda sütun (hız göstergesi + mikrofon), yüzen kabuk yok
+		boolean landHome = homeId && land && !isCarActivity();
+		boolean pageBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode && (!homeId || landHome);
 		// dikey telefon ana sayfası: yüzen kabuk yerine altta geniş Hey Yolda (tasarımdaki telefon düzeni)
 		boolean homeBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode && !land && !isCarActivity()
 				&& (getActiveFragmentId() == R.id.home_fragment);
@@ -2317,7 +2320,10 @@ public class MainActivityDelegate extends ActivityDelegate
 			yoldaPageBarOn = pageBar;
 			App.get().getHandler().post(this::updateBodyTopPadding); // kabuk payı artık yok
 		}
-		if (yoldaPageBar != null) yoldaPageBar.setHome(homeBar);
+		if (yoldaPageBar != null) {
+			yoldaPageBar.setLandHome(pageBar && landHome);
+			yoldaPageBar.setHome(homeBar);
+		}
 		placePageBar(pageBar || homeBar, land && !homeBar);
 		if (homeBar && (yoldaPageBar != null) && (yoldaPageBar.getLayoutParams() instanceof ConstraintLayout.LayoutParams hl)) {
 			int s = toIntPx(ctx, me.aap.fermata.ui.view.YoldaStyle.VOICE_DP);

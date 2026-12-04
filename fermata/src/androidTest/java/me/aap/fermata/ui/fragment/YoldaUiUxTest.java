@@ -108,6 +108,17 @@ public class YoldaUiUxTest {
 		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(2000);
 		auditAll("yatay");
+		// dar yatay ana sayfa: yüzen kabuk yok, solda sabit sütun (hız göstergesi + mikrofon)
+		onMain(a -> {
+			a.showFragment(me.aap.fermata.R.id.home_fragment);
+			return null;
+		});
+		waitIdle(2000);
+		if (!me.aap.fermata.ui.view.YoldaStyle.v5) {
+			assertTrue("Dar yatay ana sayfada solda sütun olmalı", onMain(a -> (a.getYoldaPageBar() != null) && a.getYoldaPageBar().isShown()));
+			assertTrue("Dar yatay ana sayfada yüzen kapsül olmamalı", onMain(a -> (a.getYoldaDock() == null) || !a.getYoldaDock().isShown()));
+		}
+		audit("yatay_ana_sutun");
 	}
 
 	/** Android Auto ekranına benzer: geniş ve alçak (800×400 dp). */
