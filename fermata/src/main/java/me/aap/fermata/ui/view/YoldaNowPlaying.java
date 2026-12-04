@@ -236,7 +236,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		return (st != null) && (st.getState() == PlaybackStateCompat.STATE_ERROR) && (pending(cb) == null);
 	}
 
-	static boolean isStopped(MediaSessionCallback cb) {
+	public static boolean isStopped(MediaSessionCallback cb) {
 		PlaybackStateCompat st = cb.getPlaybackState();
 		int s = (st != null) ? st.getState() : PlaybackStateCompat.STATE_NONE;
 		return (s == PlaybackStateCompat.STATE_STOPPED) || (s == PlaybackStateCompat.STATE_NONE)
