@@ -2074,10 +2074,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			}
 		}
 		// Kabuk v5'te hiç görünmez: düğmelerin kendi güncellemeleri yeniden açsa da her çizimden önce kapatılır
-		host.getViewTreeObserver().addOnPreDrawListener(() -> {
-			if (me.aap.fermata.ui.view.YoldaStyle.v5) hideShell();
-			return true;
-		});
+		host.getViewTreeObserver().addOnPreDrawListener(() -> // değiştiyse bu kare çizilmez (düğme bir an bile görünmesin)
+				!me.aap.fermata.ui.view.YoldaStyle.v5 || !hideShell());
 		host.addOnLayoutChangeListener((v, l, t, rr, b, ol, ot, or, ob) -> {
 			if ((rr - l != or - ol) || (b - t != ob - ot)) v.post(this::applyYoldaRail);
 		});
@@ -2091,13 +2089,22 @@ public class MainActivityDelegate extends ActivityDelegate
 		me.aap.fermata.ui.view.YoldaCallScreen.start(this); // telefon araması: çalışma alanında arama ekranı
 	}
 
-	private void hideShell() {
+	/** Kabuğu gizle; bir şey değiştiyse true. */
+	private boolean hideShell() {
+		boolean changed = false;
 		for (View v : new View[]{voiceButton, deckBack, deckPrev, deckPark, dock, orb, speedRail}) {
-			if ((v != null) && (v.getVisibility() != GONE)) v.setVisibility(GONE);
+			if ((v != null) && (v.getVisibility() != GONE)) {
+				v.setVisibility(GONE);
+				changed = true;
+			}
 		}
 		ControlPanelView cp = getControlPanel();
 		// alttaki oynatıcı çubuğu yok: çalan sütundaki mini oynatıcıda; videoda denetimler videonun üstünde kalır
-		if (!videoMode && (cp != null) && (cp.getVisibility() == VISIBLE)) cp.setVisibility(GONE);
+		if (!videoMode && (cp != null) && (cp.getVisibility() == VISIBLE)) {
+			cp.setVisibility(GONE);
+			changed = true;
+		}
+		return changed;
 	}
 
 	/** v5 düzenini uygula: sütun, çalışma alanının çerçevesi ve tam ekran. Ekran ölçüsü / sayfa / video değişince. */

@@ -18,7 +18,8 @@ import java.util.List;
 public final class YoldaSports {
 	private static final String PREFS = "yolda_sports";
 	static final String LEAGUE = "4339"; // Türkiye Süper Lig
-	private static final String API = "https://www.thesportsdb.com/api/v1/json/3/";
+	// eski "3" deneme anahtarı servis tarafından kapatıldı (403); yeni herkese açık deneme anahtarı "123"
+	private static final String API = "https://www.thesportsdb.com/api/v1/json/123/";
 
 	/** Maç: ev, deplasman, skorlar (oynanmadıysa -1), tarih (yyyy-MM-dd), saat (HH:mm, boş olabilir). */
 	public record Match(String home, String away, int hs, int as, String date, String time) {
@@ -89,7 +90,7 @@ public final class YoldaSports {
 				String next = YoldaInfo.get(API + "eventsnextleague.php?id=" + LEAGUE);
 				p.edit().putString("past", past).putString("next", next).putLong("at", System.currentTimeMillis()).apply();
 			} catch (Throwable ex) {
-				YoldaLog.add("Spor sonuçları alınamadı: " + ex.getClass().getSimpleName());
+				YoldaLog.add("Spor sonuçları alınamadı: " + ex.getClass().getSimpleName() + " " + ex.getMessage());
 			}
 		}
 		String t0 = team(ctx);
