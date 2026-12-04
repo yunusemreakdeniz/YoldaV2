@@ -979,8 +979,10 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Override
 	public ActivityFragment showFragment(int id, Object input) {
 		// sayfa kurulmadan önce: dar ekranda iç sayfada sayfa çubuğu olacak (arama kutuları kabuk payı bırakmasın)
+		android.content.res.Configuration pcfg = getContext().getResources().getConfiguration();
 		me.aap.fermata.ui.view.YoldaStyle.pageBar = me.aap.fermata.ui.view.YoldaStyle.DECK
-				&& !me.aap.fermata.ui.view.YoldaStyle.v5Wanted(getContext()) && (id != R.id.home_fragment);
+				&& !me.aap.fermata.ui.view.YoldaStyle.v5Wanted(getContext())
+				&& ((id != R.id.home_fragment) || (pcfg.screenWidthDp > pcfg.screenHeightDp)); // dar yatay ana sayfada da sütun
 		if (isCarActivity()) {
 			try {
 				me.aap.fermata.ui.fragment.YoldaLog.add("araç ekranı: " + getContext().getResources().getResourceEntryName(id));

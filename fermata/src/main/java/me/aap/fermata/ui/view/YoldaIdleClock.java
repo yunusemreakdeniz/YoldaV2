@@ -176,10 +176,28 @@ public final class YoldaIdleClock extends View {
 		setAlpha(0f);
 		setVisibility(VISIBLE);
 		animate().alpha(1f).setDuration(600).start();
+		BodyLayout b = a.getBody();
+		if (b != null) b.animate().alpha(0f).setDuration(600).start(); // kartlar saatin arkasında görünmesin
+	}
+
+	private void restoreBody() {
+		BodyLayout b = a.getBody();
+		if (b != null) {
+			b.animate().cancel();
+			b.animate().alpha(1f).setDuration(200).start();
+		}
+	}
+
+	@Override
+	protected void onDetachedFromWindow() {
+		BodyLayout b = a.getBody();
+		if (b != null) b.setAlpha(1f);
+		super.onDetachedFromWindow();
 	}
 
 	private void hide() {
 		if (getVisibility() != VISIBLE) return;
+		restoreBody();
 		animate().alpha(0f).setDuration(200).withEndAction(() -> setVisibility(GONE)).start();
 	}
 
@@ -202,15 +220,24 @@ public final class YoldaIdleClock extends View {
 		boolean simple = simpleFace(ctx);
 		float k = night ? 0.62f : 1f; // gece: her şey loş
 		int ink = night ? 0xFFB8A9A0 : 0xFFF5F2F6;
-		int accent = night ? 0xFFC0463F : (simple ? 0xFF5EC8F0 : 0xFFE2B866);
+		int accent = night ? 0xFFC0463F : YoldaStyle.signal(ctx); // temanın vurgusu (önceden sabit altın / mavi)
 
-		// zemin: alanın kendi camı (arkadaki kartlar görünmez)
+		// zemin: koyu kutu yok (yalnız saatin arkası kararıyordu); arkadaki kartlar gizlenir, temanın zemini görünür.
+		// v5'te çalışma alanının ince cam çerçevesi; gece hafif karartma
 		p.setShader(null);
 		p.setStyle(Paint.Style.FILL);
-		p.setColor(night ? 0xF7050407 : 0xF0161019);
 		float rad = YoldaStyle.v5 ? dp(24) : 0;
 		r.set(0, 0, w, h);
+		p.setColor(night ? 0x8C000000 : 0x0CFFFFFF);
 		cv.drawRoundRect(r, rad, rad, p);
+		if (YoldaStyle.v5) {
+			p.setStyle(Paint.Style.STROKE);
+			p.setStrokeWidth(Math.max(1, dp(1)));
+			p.setColor(0x16FFFFFF);
+			r.inset(dp(0.5f), dp(0.5f));
+			cv.drawRoundRect(r, rad, rad, p);
+			p.setStyle(Paint.Style.FILL);
+		}
 
 		boolean playing = simple && isPlaying();
 		float textBlock = dp(playing ? 118 : 70);
