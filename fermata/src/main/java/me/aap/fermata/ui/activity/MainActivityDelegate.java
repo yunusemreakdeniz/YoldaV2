@@ -2068,14 +2068,13 @@ public class MainActivityDelegate extends ActivityDelegate
 		for (int id : new int[]{R.id.body_layout, R.id.tool_bar, R.id.control_panel}) {
 			View v = host.findViewById(id);
 			if ((v != null) && (v.getLayoutParams() instanceof ConstraintLayout.LayoutParams vl)) {
-				vl.startToStart = ConstraintLayout.LayoutParams.UNSET;
-				vl.startToEnd = r.getId();
+				// başlangıç kısıtı soldaki karşılığına da çözülmüş olur: ikisi birlikte değişmeli (yoksa alan sütunun altında kalıyordu)
+				vl.startToStart = vl.leftToLeft = ConstraintLayout.LayoutParams.UNSET;
+				vl.startToEnd = vl.leftToRight = r.getId();
 				v.setLayoutParams(vl);
 			}
 		}
 		// Kabuk v5'te hiç görünmez: düğmelerin kendi güncellemeleri yeniden açsa da her çizimden önce kapatılır
-		host.getViewTreeObserver().addOnPreDrawListener(() -> // değiştiyse bu kare çizilmez (düğme bir an bile görünmesin)
-				!me.aap.fermata.ui.view.YoldaStyle.v5 || !hideShell());
 		host.addOnLayoutChangeListener((v, l, t, rr, b, ol, ot, or, ob) -> {
 			if ((rr - l != or - ol) || (b - t != ob - ot)) v.post(this::applyYoldaRail);
 		});
@@ -2089,22 +2088,43 @@ public class MainActivityDelegate extends ActivityDelegate
 		me.aap.fermata.ui.view.YoldaCallScreen.start(this); // telefon araması: çalışma alanında arama ekranı
 	}
 
-	/** Kabuğu gizle; bir şey değiştiyse true. */
-	private boolean hideShell() {
-		boolean changed = false;
-		for (View v : new View[]{voiceButton, deckBack, deckPrev, deckPark, dock, orb, speedRail}) {
-			if ((v != null) && (v.getVisibility() != GONE)) {
-				v.setVisibility(GONE);
-				changed = true;
-			}
+	/** v5'te düzenden çıkarılan kabuk düğmeleri: yerine dönmeleri için sıra ve yerleşim. */
+	private final java.util.List<Object[]> yoldaShellOut = new java.util.ArrayList<>();
+
+	/**
+	 * Kabuk v5'te hiç görünmez: düğmeler düzenden çıkarılır (kendi güncellemeleri görünür yapsa da ekranda yoklar;
+	 * her karede gizlemek düzen döngüsüne yol açıyordu). v5 kapanınca aynı sırayla geri eklenir.
+	 */
+	private void hideShell() {
+		if (!yoldaShellOut.isEmpty() || !(findViewById(R.id.main_activity) instanceof ConstraintLayout host)) return;
+		java.util.List<View> all = new java.util.ArrayList<>();
+		for (View v : new View[]{voiceButton, deckBack, deckPrev, deckPark, dock, orb, speedRail})
+			if ((v != null) && (v.getParent() == host)) all.add(v);
+		all.sort((x, y) -> Integer.compare(host.indexOfChild(x), host.indexOfChild(y)));
+		for (View v : all) yoldaShellOut.add(new Object[]{v, host.indexOfChild(v), v.getLayoutParams()});
+		for (int i = all.size() - 1; i >= 0; i--) host.removeView(all.get(i));
+	}
+
+	private void showShell() {
+		if (yoldaShellOut.isEmpty() || !(findViewById(R.id.main_activity) instanceof ConstraintLayout host)) return;
+		for (Object[] o : yoldaShellOut) {
+			View v = (View) o[0];
+			if (v.getParent() != null) continue;
+			host.addView(v, Math.min((int) o[1], host.getChildCount()), (android.view.ViewGroup.LayoutParams) o[2]);
 		}
+		yoldaShellOut.clear();
+	}
+
+	/**
+	 * v5'te alttaki oynatıcı çubuğu yok (çalan sütundaki mini oynatıcıda): ekran dışına alınır; videoda denetimler
+	 * videonun üstünde kalır. Görünürlüğüne dokunulmaz (kendi mantığı bozulmasın).
+	 */
+	private void placeControlPanel(boolean v5) {
 		ControlPanelView cp = getControlPanel();
-		// alttaki oynatıcı çubuğu yok: çalan sütundaki mini oynatıcıda; videoda denetimler videonun üstünde kalır
-		if (!videoMode && (cp != null) && (cp.getVisibility() == VISIBLE)) {
-			cp.setVisibility(GONE);
-			changed = true;
-		}
-		return changed;
+		if (cp == null) return;
+		boolean away = v5 && !videoMode;
+		float ty = away ? 100_000f : 0f;
+		if (cp.getTranslationY() != ty) cp.setTranslationY(ty);
 	}
 
 	/** v5 düzenini uygula: sütun, çalışma alanının çerçevesi ve tam ekran. Ekran ölçüsü / sayfa / video değişince. */
@@ -2171,6 +2191,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			b.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
 		}
 		if (want) hideShell();
+		else showShell();
+		placeControlPanel(want);
 		if (want != was) {
 			me.aap.fermata.ui.fragment.YoldaLog.add(want ? "v5 düzeni: sabit sütun + çalışma alanı" : "v5 düzeni kapandı (dar / dikey ekran)");
 			if (!want) updateDeckButtons(); // kabuk geri gelsin
