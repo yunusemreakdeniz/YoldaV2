@@ -216,7 +216,11 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	@Override
+	/** Etkinlik önceki oturumdan geri yüklendi (açılış bekçisi: son sayfa yerine ana sayfa). */
+	private boolean yoldaRestored;
+
 	public void onActivityCreate(@Nullable Bundle state) {
+		yoldaRestored = (state != null);
 		super.onActivityCreate(state);
 		Intent intent = getIntent();
 		if ((intent != null) && INTENT_ACTION_FINISH.equals(intent.getAction())) {
@@ -369,8 +373,11 @@ public class MainActivityDelegate extends ActivityDelegate
 			if (act.isFinishing() || act.isDestroyed()) return;
 			var f = getActiveFragment();
 			String fix = null;
-			if (isCarActivity() && (f != null) && (getActiveFragmentId() != R.id.home_fragment) && when.startsWith("2,5")) {
-				fix = "araç " + f.getClass().getSimpleName() + " ile açılmıştı";
+			android.content.Intent li = act.getIntent();
+			boolean launcher = yoldaRestored && ((li == null) || android.content.Intent.ACTION_MAIN.equals(li.getAction()));
+			if ((isCarActivity() || launcher) && (f != null) && (getActiveFragmentId() != R.id.home_fragment) && when.startsWith("2,5")) {
+				// simgeden açılış: her zaman ana sayfa (önceki oturumun boş kalan sayfası + kabuk geliyordu)
+				fix = (isCarActivity() ? "araç " : "") + f.getClass().getSimpleName() + " ile açılmıştı";
 				showFragment(R.id.home_fragment);
 			} else if (f == null) {
 				fix = "sayfa yoktu";
@@ -401,6 +408,15 @@ public class MainActivityDelegate extends ActivityDelegate
 					fix = ((fix == null) ? "" : fix + ", ") + "sayfa alanı gizliydi";
 				}
 			}
+			// ana sayfa kurulmuş ama içi boş (ölçüsüz / kartsız): yeniden kur
+			if ((getActiveFragment() instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d) && d.looksEmpty()) {
+				d.forceRebuild();
+				fix = ((fix == null) ? "" : fix + ", ") + "ana sayfa boştu";
+			}
+			// düzen (v5 sütunu / kabuk) şimdiki ekrana göre: açılışta kabuk kalmasın
+			boolean shellOut = !yoldaShellOut.isEmpty();
+			applyYoldaRail();
+			if (shellOut != !yoldaShellOut.isEmpty()) fix = ((fix == null) ? "" : fix + ", ") + "düzen yenilendi";
 			if (fix != null) me.aap.fermata.ui.fragment.YoldaLog.add("Açılış bekçisi (" + when + "): " + fix + ", düzeltildi");
 		} catch (Throwable ex) {
 			me.aap.fermata.ui.fragment.YoldaLog.add("Açılış bekçisi: " + ex.getClass().getSimpleName());

@@ -3191,6 +3191,25 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Etkinlik v5 düzenini açtı / kapattı: görünüm uymuyorsa yeniden kur. */
+	/** Açılış bekçisi: görünüm kurulmuş ama boş mu (ölçüsüz, çocuksuz ya da destede kart yok). */
+	public boolean looksEmpty() {
+		View v = getView();
+		if ((v == null) || (root == null) || isHidden()) return false; // gizli / kurulmamış: başka denetim
+		if ((root.getWidth() == 0) || (root.getHeight() == 0) || (root.getChildCount() == 0)) return true;
+		return !phoneBuilt && (list != null) && ((list.getAdapter() == null) || (list.getAdapter().getItemCount() == 0)
+				|| (list.getChildCount() == 0));
+	}
+
+	/** Görünümü baştan kur. */
+	public void forceRebuild() {
+		try {
+			getParentFragmentManager().beginTransaction().detach(this).commitNow();
+			getParentFragmentManager().beginTransaction().attach(this).commitNow();
+		} catch (Throwable ex) {
+			YoldaLog.add("Ana sayfa yeniden kurulamadı: " + ex);
+		}
+	}
+
 	public void v5Changed() {
 		if (root != null) root.post(() -> checkStale("v5 düzeni " + (YoldaStyle.v5 ? "açıldı" : "kapandı")));
 	}
