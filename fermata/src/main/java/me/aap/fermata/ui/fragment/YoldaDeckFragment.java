@@ -6442,7 +6442,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			mid.setLayoutParams(midLp);
 			fade.add(content);
 			if (primary != null) bottom.addView(primary, new LinearLayout.LayoutParams(0, Math.max(dp(48), dp(fz.chipH())), 1f));
-			else bottom.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
+			else headOnly = true; // ana düğme yok: › başlığın sağında, alt satır yok (kısa kartta içerik taşıyordu)
 		} else if ((primary != null) && (content != null)) { // tasarım: içerik (logolar / kapaklar) ortada, altta ana düğme
 			LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2);
 			ml.bottomMargin = dp(12);
@@ -6463,11 +6463,24 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			bottom.addView(ab, alp);
 		}
 		cardEdit = cardAdd = null;
+		if (headOnly) { // ＋ ve › başlık satırının sağında
+			headOnly = false;
+			for (int i = 0; i < bottom.getChildCount(); ) {
+				View ch = bottom.getChildAt(i);
+				bottom.removeViewAt(i);
+				head.addView(ch);
+			}
+			head.addView(openButton(ctx, c, noble, accent, fz), openLp(fz));
+			return f;
+		}
 		bottom.addView(openButton(ctx, c, noble, accent, fz), openLp(fz));
 		v.addView(bottom, new LinearLayout.LayoutParams(-1, -2));
 		fade.add(bottom);
 		return f;
 	}
+
+	/** Kurulan kartta alt satır yok (› başlıkta). */
+	private boolean headOnly;
 
 	private LinearLayout.LayoutParams openLp(Fit fz) {
 		int ob = Math.max(48, Math.min(fz.btn(), 56)); // yuvarlak simge düğmesi: alçak satırda taşmasın (en az 48dp)
