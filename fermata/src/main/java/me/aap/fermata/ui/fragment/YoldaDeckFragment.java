@@ -186,7 +186,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int chipH = Math.max(minTap, Math.min(lowFx ? 80 : 72, bottom)); // çipler: yer varsa büyük (en az 56 / araçta 64)
 		int big = compact ? 32 : small ? 40 : 52;
 		// Çok alçak kart (yatay telefon, çubuk açık): tek satır — simge, ad, "Aç" yan yana; içerik şeridi yok
-		if (h < 150) {
+		if (h < (YoldaStyle.v5 ? 118 : 150)) { // v5: alan daha alçak; içerik ancak çok alçakta gizlenir (kart boş görünüyordu)
 			int rp = (h < 90) ? 8 : 12;
 			int inner = Math.max(36, h - 2 * rp);
 			return new Fit(true, true, rp, Math.min(44, inner), (h < 90) ? 18 : 22, 0, 0, 0, Math.min(48, inner),
@@ -194,6 +194,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		return new Fit(small, compact, pad, chip, title, subLines, tile, logo, btn, chipH, big, false);
 	}
+	/** Kurulan kartın orta alanı (içerik buraya yerleşir); kart kurulurken geçici. */
+	@Nullable
+	private FrameLayout midSpace;
 	private DeckAdapter adapter;
 	private PagerSnapHelper snap;
 	private boolean editing;
@@ -6343,6 +6346,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			return f;
 		}
 		// Kartın ortası boş kalmasın: tek bakış değeri (14°, 31 dk, 69,31…) burada büyük; alttaki şeritte tekrar edilmez
+		midSpace = null; // önceki kartın orta alanı kalmasın
 		Glance hero = editing ? null : glance(ctx, c.type());
 		if (hero != null) {
 			LinearLayout hv = new LinearLayout(ctx);
@@ -6387,7 +6391,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			v.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1f));
 			fade.add(mid);
 			sub.setVisibility(View.GONE); // açıklama yerine kutu
-		} else v.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
+		} else {
+			midSpace = new FrameLayout(ctx); // kartın ortası: içerik (kişiler, kanallar, saatler) buraya; boş kalmaz
+			v.addView(midSpace, new LinearLayout.LayoutParams(-1, 0, 1f));
+		}
 
 		if (editing) {
 			v.addView(editBar(ctx, c, pos), new LinearLayout.LayoutParams(-1, -2));
@@ -6406,7 +6413,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (lowFx && (content != null)) carSimplify(content); // araçta kısa şerit, kısa yazı
 		if (content == null) content = glanceRow(ctx, c.type(), v2 -> open(c)); // şerit yoksa: kartın değeri büyük
 		View primary = primaryAction(ctx, c);
-		if ((primary != null) && (content != null)) { // tasarım: içerik (logolar / kapaklar) ortada, altta ana düğme
+		FrameLayout mid = midSpace;
+		midSpace = null;
+		if ((mid != null) && (content != null)) { // içerik kartın ortasında, dikeyde ortalı; altta ana düğme ve ›
+			mid.addView(content, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
+			fade.add(content);
+			if (primary != null) bottom.addView(primary, new LinearLayout.LayoutParams(0, Math.max(dp(48), dp(fz.chipH())), 1f));
+			else bottom.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
+		} else if ((primary != null) && (content != null)) { // tasarım: içerik (logolar / kapaklar) ortada, altta ana düğme
 			LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2);
 			ml.bottomMargin = dp(12);
 			v.addView(content, v.indexOfChild(bottom) < 0 ? v.getChildCount() : v.indexOfChild(bottom), ml);

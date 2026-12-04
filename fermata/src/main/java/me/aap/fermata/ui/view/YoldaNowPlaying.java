@@ -353,6 +353,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		v.setAlpha(0f);
 		v.setTranslationY(v.dp(48));
 		v.animate().alpha(1f).translationY(0).setInterpolator(new DecelerateInterpolator(2f)).setDuration(260).start();
+		a.applyYoldaRail(); // sayfa çubuğu çalan ekranının üstüne binmesin
 	}
 
 	/** Açıksa kapatır; kapattıysa true (geri tuşu için). */
@@ -364,7 +365,10 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		v.setTag(TAG_KEY, null);
 		View body = a.getBody();
 		if (body != null) body.setVisibility(VISIBLE);
-		v.animate().alpha(0f).translationY(v.dp(48)).setDuration(180).withEndAction(() -> g.removeView(v)).start();
+		v.animate().alpha(0f).translationY(v.dp(48)).setDuration(180).withEndAction(() -> {
+			g.removeView(v);
+			a.applyYoldaRail(); // sayfa çubuğu geri
+		}).start();
 		View nb = a.getNavBar();
 		if ((nb != null) && !a.isBarsHidden() && !YoldaStyle.DECK) nb.setVisibility(VISIBLE);
 		return true;

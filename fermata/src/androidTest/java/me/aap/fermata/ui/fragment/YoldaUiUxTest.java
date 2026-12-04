@@ -177,6 +177,49 @@ public class YoldaUiUxTest {
 	 * sütunda saatin yanında, sesli komut düğmesi geniş, sayfalarda Geri / Ana sayfa sütunda, destede komşu kartlar
 	 * kenardan görünür, her görünümde Düzenle var, kart renkleri (skala / tek renk) uygulanır.
 	 */
+	/** Bekleme saati: ayar açıkken ana ekranda süre dolunca çalışma alanında saat; dokununca kapanır; kapalıyken gelmez. */
+	@Test
+	public void beklemeSaati() {
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		shell("wm size 640x1066");
+		shell("wm density 213");
+		waitIdle(3000);
+		android.content.SharedPreferences p = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
+		try {
+			onMain(a -> {
+				a.showFragment(R.id.home_fragment);
+				return null;
+			});
+			waitIdle(2000);
+			p.edit().putInt("idle_clock_min", 0).commit();
+			me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+			waitIdle(4000);
+			assertTrue("Kapalıyken bekleme saati gelmemeli",
+					!onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity))));
+			p.edit().putInt("idle_clock_min", 1).commit();
+			me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+			waitIdle(4000);
+			assertTrue("Süre dolunca ana ekranda bekleme saati gelmeli",
+					onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity))));
+			screenshot("bekleme_saati_klasik");
+			p.edit().putString("idle_clock_face", "simple").commit();
+			waitIdle(1500);
+			screenshot("bekleme_saati_sade");
+			// dokununca kapanır
+			onMain(a -> {
+				View host = a.findViewById(R.id.main_activity);
+				if (host instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++)
+					if (g.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaIdleClock c) c.performClick();
+				return null;
+			});
+			waitIdle(1500);
+			assertTrue("Dokununca bekleme saati kapanmalı",
+					!onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity))));
+		} finally {
+			p.edit().putInt("idle_clock_min", 0).putString("idle_clock_face", "classic").commit();
+		}
+	}
+
 	@Test
 	public void v5SutunVeAlan() {
 		List<String> all = new ArrayList<>();

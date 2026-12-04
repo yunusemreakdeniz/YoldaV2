@@ -38,6 +38,11 @@ import me.aap.fermata.ui.fragment.YoldaWeather;
  */
 public final class YoldaRail extends LinearLayout {
 	public static final int WIDTH_DP = 184;
+
+	/** Sütun genişliği: dar araç ekranında (720 dp altı) biraz dar, çalışma alanına yer kalsın. */
+	public static int widthDp(Context ctx) {
+		return (ctx.getResources().getConfiguration().screenWidthDp < 720) ? 164 : WIDTH_DP;
+	}
 	private final MainActivityDelegate a;
 	private final TextView clock, date, wx, sign, speed, speedSub;
 	private final LinearLayout menu;
@@ -48,6 +53,7 @@ public final class YoldaRail extends LinearLayout {
 	private final View hr;
 	private final TextView micSub;
 	private final FrameLayout micDot;
+	private final TextView sig;
 	private boolean shortRail;
 	private final Runnable radarListener = this::updateSpeed;
 	private final Runnable tick = new Runnable() {
@@ -87,7 +93,7 @@ public final class YoldaRail extends LinearLayout {
 		clock.setSingleLine(true);
 		top.addView(clock, new LayoutParams(-2, -2)); // saat kendi genişliğinde (kesilmesin), imza sağda
 		top.addView(new View(ctx), new LayoutParams(0, 1, 1f));
-		TextView sig = new TextView(ctx);
+		TextView sig = this.sig = new TextView(ctx);
 		sig.setText("Akdeniz");
 		try {
 			sig.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.yolda_signature));
@@ -270,6 +276,11 @@ public final class YoldaRail extends LinearLayout {
 	@Override
 	protected void onSizeChanged(int w, int h, int ow, int oh) {
 		super.onSizeChanged(w, h, ow, oh);
+		if (w > 0) { // dar sütun (araç): saat ve imza sığsın
+			boolean narrow = w / getResources().getDisplayMetrics().density < 200;
+			clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, narrow ? 32 : 38);
+			sig.setTextSize(TypedValue.COMPLEX_UNIT_SP, narrow ? 16 : 19);
+		}
 		boolean s = (h > 0) && (h / getResources().getDisplayMetrics().density < 420);
 		if (s == shortRail) return;
 		shortRail = s;

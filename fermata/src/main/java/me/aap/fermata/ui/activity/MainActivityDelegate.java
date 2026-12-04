@@ -1440,7 +1440,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			tl.bottomToTop = unset;
 			tl.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
 			tl.verticalBias = 1f;
-			tl.leftMargin = toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp()); // solunda sesli düğme
+			tl.leftMargin = toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp() + toolbarBarPad()); // solunda sesli düğme / sayfa çubuğu
 			tl.bottomMargin = toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.VOICE_BOTTOM_DP);
 			// oynatıcı gizliyken de aynı boşluk (önceki zincirde çubuk ekranın altından ~20dp taşıyordu)
 			tl.goneBottomMargin = tl.bottomMargin;
@@ -1982,6 +1982,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		} catch (Throwable ignore) {
 		}
 		if (voiceButton != null) styleVoiceButton(voiceButton);
+		if (yoldaPageBar != null) yoldaPageBar.applyTheme(); // sayfa çubuğu ve alttaki Hey Yolda da yeni temayla
 		if (yoldaBack != null) {
 			yoldaBack.setBackground(me.aap.fermata.ui.view.YoldaStyle.glass(ctx,
 					me.aap.fermata.ui.view.YoldaStyle.current(ctx), 999));
@@ -2058,6 +2059,13 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** Dikey telefon ana sayfası: altta geniş Hey Yolda, kabuk yok. */
 	private boolean yoldaHomeBarOn;
 
+	/** Yatayda sayfa çubuğu soldaysa araç çubuğu (Fermata klasörleri) onun sağından başlar (dp). */
+	private int toolbarBarPad() {
+		android.content.res.Configuration c = getContext().getResources().getConfiguration();
+		return (me.aap.fermata.ui.view.YoldaStyle.pageBar && (c.screenWidthDp > c.screenHeightDp))
+				? me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP : 0;
+	}
+
 	/** Testler için: dar ekranın sayfa çubuğu (yoksa / gizliyse null). */
 	@Nullable
 	public View getYoldaPageBar() {
@@ -2068,7 +2076,8 @@ public class MainActivityDelegate extends ActivityDelegate
 	private void placePageBar(boolean on, boolean land) {
 		me.aap.fermata.ui.view.YoldaPageBar pb = yoldaPageBar;
 		if (pb == null) return;
-		int vis = on ? VISIBLE : GONE;
+		// çalan ekranı (tam ekran) açıkken çubuk gizli: üstüne binmesin
+		int vis = on ? (me.aap.fermata.ui.view.YoldaNowPlaying.isShown(this) ? INVISIBLE : VISIBLE) : GONE;
 		if (pb.getVisibility() != vis) pb.setVisibility(vis);
 		if (!on || yoldaHomeBarOn || !(pb.getLayoutParams() instanceof ConstraintLayout.LayoutParams l)) return; // ana sayfa kipi ayrı yerleşir
 		Context ctx = getContext();
@@ -2164,7 +2173,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		r.setId(View.generateViewId());
 		r.setElevation(toIntPx(ctx, 13));
 		ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(
-				toIntPx(ctx, me.aap.fermata.ui.view.YoldaRail.WIDTH_DP + 22), 0);
+				toIntPx(ctx, me.aap.fermata.ui.view.YoldaRail.widthDp(ctx) + 22), 0);
 		lp.startToStart = lp.topToTop = lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
 		host.addView(r, lp);
 		yoldaRail = r;
@@ -2199,6 +2208,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		});
 		host.post(this::applyYoldaRail);
 		me.aap.fermata.ui.view.YoldaCallScreen.start(this); // telefon araması: çalışma alanında arama ekranı
+		me.aap.fermata.ui.view.YoldaIdleClock.install(this, host); // bekleme saati (ayardan açılır)
 	}
 
 	/** v5'te düzenden çıkarılan kabuk düğmeleri: yerine dönmeleri için sıra ve yerleşim. */
@@ -2208,10 +2218,19 @@ public class MainActivityDelegate extends ActivityDelegate
 	 * Kabuk v5'te hiç görünmez: düğmeler düzenden çıkarılır (kendi güncellemeleri görünür yapsa da ekranda yoklar;
 	 * her karede gizlemek düzen döngüsüne yol açıyordu). v5 kapanınca aynı sırayla geri eklenir.
 	 */
+	private boolean shellPartial;
+
 	private void hideShell() {
+		hideShell(false);
+	}
+
+	/** @param micOnly yalnız yüzen sesli düğme ve küre (dikey ana sayfa: altta geniş Hey Yolda var) */
+	private void hideShell(boolean micOnly) {
+		if (!yoldaShellOut.isEmpty() && (shellPartial != micOnly)) showShell(); // kip değişti: önce geri koy
 		if (!yoldaShellOut.isEmpty() || !(findViewById(R.id.main_activity) instanceof ConstraintLayout host)) return;
+		shellPartial = micOnly;
 		java.util.List<View> all = new java.util.ArrayList<>();
-		for (View v : new View[]{voiceButton, deckBack, deckPrev, deckPark, dock, orb, speedRail})
+		for (View v : micOnly ? new View[]{voiceButton, orb} : new View[]{voiceButton, deckBack, deckPrev, deckPark, dock, orb, speedRail})
 			if ((v != null) && (v.getParent() == host)) all.add(v);
 		all.sort((x, y) -> Integer.compare(host.indexOfChild(x), host.indexOfChild(y)));
 		for (View v : all) yoldaShellOut.add(new Object[]{v, host.indexOfChild(v), v.getLayoutParams()});
@@ -2292,7 +2311,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			int top = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, isCarActivity() ? 14 : 18);
 			if ((r.getPaddingTop() != top) || (r.getPaddingLeft() != toIntPx(ctx, 22)))
 				r.setPadding(toIntPx(ctx, 22), top, 0, toIntPx(ctx, 14));
-			int w = toIntPx(ctx, me.aap.fermata.ui.view.YoldaRail.WIDTH_DP + 22);
+			int w = toIntPx(ctx, me.aap.fermata.ui.view.YoldaRail.widthDp(ctx) + 22);
 			if (rl.width != w) {
 				rl.width = w;
 				r.setLayoutParams(rl);
@@ -2346,7 +2365,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			b.setClipToOutline(false);
 			b.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
 		}
-		if (want || pageBar || homeBar) hideShell();
+		if (want || pageBar) hideShell(false);
+		else if (homeBar) hideShell(true); // dikey ana sayfa: yalnız yüzen mikrofon kalkar (hız göstergesi, ⌂ kalır)
 		else showShell();
 		placeControlPanel(want);
 		if (want != was) {
@@ -3178,7 +3198,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		voiceButton.setLayoutParams(vl);
 		View tb = findViewById(R.id.tool_bar);
 		if ((tb != null) && (tb.getLayoutParams() instanceof ConstraintLayout.LayoutParams tl)) {
-			tl.leftMargin = toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp());
+			tl.leftMargin = toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp() + toolbarBarPad());
 			tb.setLayoutParams(tl);
 		}
 		updateBodyTopPadding();
