@@ -7318,6 +7318,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private View editBar(Context ctx, YoldaDeck.Card c, int pos) {
 		LinearLayout row = hrow(ctx);
 		int eb = (cardH > 0) && fit().row() ? Math.min(44, fit().btn()) : 56;
+		// dar kart (dikey telefon): 4 × 56 dp + aralar ≈ 266 dp, kartın içi ~216 dp; son düğme kesiliyordu
+		if ((cardW > 0) && (Math.round(cardW / getResources().getDisplayMetrics().density) < 300)) eb = Math.min(eb, 44);
 		row.setGravity(Gravity.CENTER);
 		row.addView(roundButton(ctx, R.drawable.yi_left, "Sola taşı", v -> {
 			int j = deck.move(pos, -1);
