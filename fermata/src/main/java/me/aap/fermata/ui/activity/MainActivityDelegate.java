@@ -3437,6 +3437,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		me.aap.fermata.ui.fragment.YoldaLog.install(getContext());
 		me.aap.fermata.ui.fragment.YoldaLog.add("Açılış: " + (isCarActivity() ? "ARAÇ" : "telefon")
 				+ " · " + me.aap.fermata.BuildConfig.VERSION_NAME);
+		// araç tanısı kurulumun başında zamanlanır: kurulum yarıda kalsa da (hata) satır yazılsın
+		if (isCarActivity()) App.get().getHandler().postDelayed(this::yoldaCarDiag, 3000);
 		a.setContentView(getLayout());
 		if (me.aap.fermata.ui.view.YoldaStyle.DECK) toolbarToBottom(a);
 		getContext().registerComponentCallbacks(memCallbacks = new android.content.ComponentCallbacks2() {
@@ -3500,9 +3502,6 @@ public class MainActivityDelegate extends ActivityDelegate
 				installYoldaRail(cl);
 				showYoldaSplash(cl);
 			}
-		}
-		if (isCarActivity()) { // araçta kesin çalışan yer: tanı ve açılış düzeltmesi buradan da (önceki yerler araçta çalışmadı)
-			App.get().getHandler().postDelayed(this::yoldaCarDiag, 3000);
 		}
 
 		if ((VERSION.SDK_INT < VERSION_CODES.VANILLA_ICE_CREAM) && !a.isCarActivity()) {
