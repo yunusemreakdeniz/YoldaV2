@@ -83,6 +83,16 @@ public final class YoldaIdleClock extends View {
 		return "simple".equals(prefs(ctx).getString(FACE, "classic"));
 	}
 
+	/** Ayar penceresi: süreyi doğrudan seç (0: kapalı). */
+	public static void setMinutes(Context ctx, int min) {
+		prefs(ctx).edit().putInt(PREF, min).apply();
+		touched();
+	}
+
+	public static int[] minuteOptions() {
+		return MINUTES.clone();
+	}
+
 	public static void setSimpleFace(Context ctx, boolean simple) {
 		prefs(ctx).edit().putString(FACE, simple ? "simple" : "classic").apply();
 	}

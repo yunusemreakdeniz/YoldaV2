@@ -1809,7 +1809,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		// dikeyde küçük kare: yanında üç düğme (48 + 56 + 48) kesilmeden sığsın
 		int effW = railWanted(ctx) ? (wdp - 230) : wdp; // sol sütun varsa içerik alanı daha dar
-		int artW = wide ? dp(Math.min(300, Math.round(effW * (railWanted(ctx) ? 0.26f : 0.30f)))) : dp(56);
+		// sol sütunda TV önizlemesi küçük kalıyordu (içerik alanının dörtte biri): %40'a, en çok 380 dp'ye büyür
+		int artWdp = wide ? Math.min(railWanted(ctx) ? 380 : 300, Math.round(effW * (railWanted(ctx) ? 0.40f : 0.30f))) : 56;
+		int artW = dp(artWdp);
 		int artH = wide ? Math.round(artW * 9f / 16f) : dp(56);
 		now.addView(art, new LinearLayout.LayoutParams(artW, artH));
 		LinearLayout info = new LinearLayout(ctx);
@@ -1863,7 +1865,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					kRoundLp(48, true));
 		info.addView(tr);
 		now.addView(info, new LinearLayout.LayoutParams(0, -2, 1.3f));
-		if (wide && (effW >= 600)) { // son açılanlar: dokun → kaldığı yerden (yer yoksa yok: başlık ve sözcük kesilmesin)
+		if (wide && (effW >= 600) && (effW - artWdp >= 440)) { // son açılanlar: dokun → kaldığı yerden (yer yoksa yok: başlık ve sözcük kesilmesin)
 			View div = new View(ctx);
 			div.setBackgroundColor(kp().line());
 			LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Math.max(1, dp(1)), -1);

@@ -81,9 +81,13 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		if (getView() != null) getView().post(this::render);
 	}
 
+	/** Son kurulan kaydırma alanı: ayar değişince ekran baştan kurulurken yer korunur (başa atıyordu). */
+	private ScrollView lastScroll;
+
 	private void render() {
 		Context ctx = requireContext();
 		t = YoldaStyle.current(ctx);
+		int keepY = (lastScroll != null) ? lastScroll.getScrollY() : 0;
 		root.removeAllViews();
 		YoldaStyle.applyScreenBackground(root, t);
 		MainActivityDelegate a = getActivityDelegate();
@@ -96,6 +100,8 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		col.setPadding(dp(me.aap.fermata.ui.view.YoldaStyle.side(ctx)), dp(me.aap.fermata.ui.view.YoldaStyle.top(ctx)), dp(me.aap.fermata.ui.view.YoldaStyle.side(ctx)), dp(me.aap.fermata.ui.view.YoldaStyle.bottom(ctx)));
 		scroll.addView(col, new ScrollView.LayoutParams(-1, -2));
 		root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+		lastScroll = scroll;
+		if (keepY > 0) scroll.post(() -> scroll.scrollTo(0, keepY));
 
 		TextView title = text(ctx, "Menü", me.aap.fermata.ui.view.YoldaStyle.titleSp(ctx), true);
 		title.setLetterSpacing(-0.025f);
@@ -244,19 +250,27 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		// Uyku zamanlayıcısı (Mola'dan): dokun Kapalı → 15 → 30 → 60 dk → Kapalı; kuruluyken kalan süre
 		long left = (YoldaVoice.sleepAt == 0) ? 0 : Math.max(0, YoldaVoice.sleepAt - android.os.SystemClock.elapsedRealtime());
 		int leftMin = (int) ((left + 59_999) / 60_000);
-		int ns = YoldaCardStats.nextSleep(leftMin);
-		set.addView(item(ctx, R.drawable.yi_history, "Uyku zamanlayıcısı: " + ((leftMin > 0) ? (leftMin + " dk kaldı") : "Kapalı")
-						+ " · dokun: " + ((ns == 0) ? "kapat" : (ns + " dk")),
-				0xFFC7D2FE, 0xFF4F46E5, v -> {
-					int n = ns;
-					if (n == 0) {
-						YoldaVoice.cancelSleep();
-						YoldaStyle.toast(ctx, "Uyku zamanlayıcısı kapatıldı");
-					} else {
-						YoldaVoice.sleep(a, n);
-						YoldaStyle.toast(ctx, n + " dakika sonra oynatma duracak");
+		set.addView(item(ctx, R.drawable.yi_history, "Uyku zamanlayıcısı: " + ((leftMin > 0) ? (leftMin + " dk kaldı") : "Kapalı"),
+				0xFFC7D2FE, 0xFF4F46E5, v -> { // tek seferde seç (önceden her dokunuş bir sonrakine geçiyordu)
+					int[] opts = {0, 15, 30, 45, 60, 90};
+					String[] names = new String[opts.length];
+					int sel = 0;
+					for (int i = 0; i < opts.length; i++) {
+						names[i] = (opts[i] == 0) ? "Kapalı" : (opts[i] + " dakika");
+						if ((leftMin > 0) && (opts[i] >= leftMin) && (sel == 0)) sel = i;
 					}
-					render();
+					new android.app.AlertDialog.Builder(ctx).setTitle("Uyku zamanlayıcısı")
+							.setSingleChoiceItems(names, sel, (d, w) -> {
+								d.dismiss();
+								if (opts[w] == 0) {
+									YoldaVoice.cancelSleep();
+									YoldaStyle.toast(ctx, "Uyku zamanlayıcısı kapatıldı");
+								} else {
+									YoldaVoice.sleep(a, opts[w]);
+									YoldaStyle.toast(ctx, opts[w] + " dakika sonra oynatma duracak");
+								}
+								if (isAdded()) render();
+							}).setNegativeButton("Vazgeç", null).show();
 				}));
 		// Gelen mesajları araçta sesli okuma: aç / kapat (önceden her mesaj okunuyordu, kapatılamıyordu)
 		boolean mr = YoldaMessages.isEnabled(ctx);
@@ -278,16 +292,21 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		boolean wOn = YoldaWelcome.isOn(ctx);
 		String wn = YoldaWelcome.name(ctx);
 		View wi = item(ctx, R.drawable.yi_mic, "Sesli karşılama: " + (wOn ? ("Açık" + (wn.isEmpty() ? "" : (" · " + wn))
-						+ (YoldaWelcome.once(ctx) ? " · günde bir" : " · her bağlanışta")) : "Kapalı") + " (basılı tut: ayarla)",
-				0xFFFBCFE8, 0xFFDB2777, v -> { // Kapalı → günde bir → her bağlanışta → Kapalı
-					boolean once = YoldaWelcome.once(ctx);
-					if (!wOn) YoldaWelcome.set(ctx, true, null, true);
-					else if (once) YoldaWelcome.set(ctx, true, null, false);
-					else YoldaWelcome.set(ctx, false, null, true);
-					YoldaStyle.toast(ctx, !wOn ? "Araca bağlanınca günde bir kez karşılanacaksın"
-							: once ? "Her bağlanışta karşılanacaksın" : "Sesli karşılama kapatıldı");
-					if (!wOn && YoldaWelcome.name(ctx).isEmpty()) askWelcomeName(ctx);
-					render();
+						+ (YoldaWelcome.once(ctx) ? " · günde bir" : " · her bağlanışta")) : "Kapalı"),
+				0xFFFBCFE8, 0xFFDB2777, v -> { // tek seferde seç; isim de aynı pencereden
+					String[] names = {"Kapalı", "Günde bir kez", "Her bağlanışta"};
+					int sel = !wOn ? 0 : YoldaWelcome.once(ctx) ? 1 : 2;
+					new android.app.AlertDialog.Builder(ctx).setTitle("Sesli karşılama")
+							.setSingleChoiceItems(names, sel, (d, w) -> {
+								d.dismiss();
+								YoldaWelcome.set(ctx, w != 0, null, w != 2);
+								YoldaStyle.toast(ctx, (w == 0) ? "Sesli karşılama kapatıldı" : (w == 1)
+										? "Araca bağlanınca günde bir kez karşılanacaksın" : "Her bağlanışta karşılanacaksın");
+								if ((w != 0) && YoldaWelcome.name(ctx).isEmpty()) askWelcomeName(ctx);
+								if (isAdded()) render();
+							})
+							.setNeutralButton(wn.isEmpty() ? "İsim ekle" : "İsmi değiştir", (d, w) -> askWelcomeName(ctx))
+							.setNegativeButton("Vazgeç", null).show();
 				});
 		wi.setOnLongClickListener(v -> {
 			askWelcomeName(ctx);
@@ -301,28 +320,11 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		set.addView(item(ctx, R.drawable.yi_palette, tl, 0xFFDDD6FE, 0xFF7C3AED,
 				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a)));
 		// Bekleme saati: ana ekranda bir süre dokunulmazsa çalışma alanında analog saat (varsayılan kapalı)
+		// tek satır; süre, saat yüzü ve gece kısık tek pencerede (önceden üç satır, her dokunuş bir sonrakine)
 		int idle = me.aap.fermata.ui.view.YoldaIdleClock.minutes(ctx);
-		set.addView(item(ctx, R.drawable.timer, "Bekleme saati: " + ((idle == 0) ? "Kapalı" : (idle + " dk dokunulmazsa")) + " · dokun: değiştir",
-				0xFFFDE68A, 0xFFB45309, v -> {
-					int n = me.aap.fermata.ui.view.YoldaIdleClock.nextMinutes(ctx);
-					YoldaStyle.toast(ctx, (n == 0) ? "Bekleme saati kapalı: ana ekran olduğu gibi kalır"
-							: ("Bekleme saati: ana ekranda " + n + " dk dokunulmazsa analog saat"));
-					render();
-				}));
-		if (idle > 0) {
-			boolean simple = me.aap.fermata.ui.view.YoldaIdleClock.simpleFace(ctx);
-			set.addView(item(ctx, R.drawable.timer, "Saat yüzü: " + (simple ? "Sade (çalan bilgisiyle)" : "Klasik (rakamlı)") + " · dokun: değiştir",
-					0xFFFDE68A, 0xFFB45309, v -> {
-						me.aap.fermata.ui.view.YoldaIdleClock.setSimpleFace(ctx, !simple);
-						render();
-					}));
-			boolean dim = me.aap.fermata.ui.view.YoldaIdleClock.nightDim(ctx);
-			set.addView(item(ctx, R.drawable.timer, "Gece kısık: " + (dim ? "Açık" : "Kapalı") + " · hava kararınca saat loş",
-					0xFFFDE68A, 0xFFB45309, v -> {
-						me.aap.fermata.ui.view.YoldaIdleClock.setNightDim(ctx, !dim);
-						render();
-					}));
-		}
+		set.addView(item(ctx, R.drawable.timer, "Bekleme saati: " + ((idle == 0) ? "Kapalı" : (idle + " dk dokunulmazsa · "
+						+ (me.aap.fermata.ui.view.YoldaIdleClock.simpleFace(ctx) ? "sade" : "klasik"))),
+				0xFFFDE68A, 0xFFB45309, v -> showClockDialog(ctx)));
 		set.addView(item(ctx, R.drawable.yi_mic, "Sesli komut", 0xFFA7F3D0, 0xFF059669, v -> a.startVoiceAssistant()));
 		android.content.SharedPreferences yp = ctx.getApplicationContext()
 				.getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE);
@@ -479,6 +481,67 @@ public class YoldaMenuFragment extends MainActivityFragment {
 								showKeys(ctx);
 							}).setNegativeButton("Geri", (d2, w2) -> showKeys(ctx)).show();
 				}).setNegativeButton("Kapat", null).show();
+	}
+
+	/** Bekleme saati: süre, saat yüzü ve gece kısık aynı pencerede; seçim hemen uygulanır, kapatınca menü güncellenir. */
+	private void showClockDialog(Context ctx) {
+		Context c = ctx;
+		LinearLayout box = new LinearLayout(c);
+		box.setOrientation(LinearLayout.VERTICAL);
+		box.setPadding(dp(22), dp(8), dp(22), dp(4));
+		box.addView(dlgLabel(c, "Ana ekranda dokunulmazsa"));
+		android.widget.RadioGroup mg = new android.widget.RadioGroup(c);
+		int cur = me.aap.fermata.ui.view.YoldaIdleClock.minutes(c);
+		for (int m : me.aap.fermata.ui.view.YoldaIdleClock.minuteOptions()) {
+			android.widget.RadioButton rb = new android.widget.RadioButton(c);
+			rb.setId(View.generateViewId());
+			rb.setText((m == 0) ? "Kapalı" : (m + " dakika sonra saat"));
+			rb.setMinHeight(dp(44));
+			mg.addView(rb);
+			if (m == cur) rb.setChecked(true);
+			rb.setOnClickListener(v -> me.aap.fermata.ui.view.YoldaIdleClock.setMinutes(c, m));
+		}
+		box.addView(mg);
+		box.addView(dlgLabel(c, "Saat yüzü"));
+		android.widget.RadioGroup fg = new android.widget.RadioGroup(c);
+		boolean simple = me.aap.fermata.ui.view.YoldaIdleClock.simpleFace(c);
+		String[] faces = {"Klasik (rakamlı)", "Sade (çalan bilgisiyle)"};
+		for (int i = 0; i < 2; i++) {
+			android.widget.RadioButton rb = new android.widget.RadioButton(c);
+			rb.setId(View.generateViewId());
+			rb.setText(faces[i]);
+			rb.setMinHeight(dp(44));
+			fg.addView(rb);
+			if ((i == 1) == simple) rb.setChecked(true);
+			boolean s = (i == 1);
+			rb.setOnClickListener(v -> me.aap.fermata.ui.view.YoldaIdleClock.setSimpleFace(c, s));
+		}
+		box.addView(fg);
+		android.widget.CheckBox dim = new android.widget.CheckBox(c);
+		dim.setText("Gece kısık (hava kararınca saat loş)");
+		dim.setMinHeight(dp(44));
+		dim.setChecked(me.aap.fermata.ui.view.YoldaIdleClock.nightDim(c));
+		dim.setOnCheckedChangeListener((b, on) -> me.aap.fermata.ui.view.YoldaIdleClock.setNightDim(c, on));
+		LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+		dl.topMargin = dp(8);
+		box.addView(dim, dl);
+		ScrollView sv = new ScrollView(c);
+		sv.addView(box);
+		new android.app.AlertDialog.Builder(c).setTitle("Bekleme saati").setView(sv)
+				.setPositiveButton("Tamam", null)
+				.setOnDismissListener(d -> {
+					if (isAdded()) render();
+				}).show();
+	}
+
+	private TextView dlgLabel(Context c, String s) {
+		TextView tv = new TextView(c);
+		tv.setText(s);
+		tv.setTextSize(13);
+		tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+		tv.setPadding(0, dp(10), 0, dp(2));
+		tv.setAlpha(0.75f);
+		return tv;
 	}
 
 	/** Sesli karşılamada söylenecek isim; ardından günde bir kez mi her bağlanışta mı. */
