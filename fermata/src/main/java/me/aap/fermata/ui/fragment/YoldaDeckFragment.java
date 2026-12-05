@@ -392,8 +392,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (gridBuilt && !railBuilt) { // yerleşimden sonra (satırlar sığdırılınca da): ekranda tam görünen son kart
 			root.post(() -> placeGridSignature(ctx));
 			root.postDelayed(() -> placeGridSignature(ctx), 600);
+			// satırlar geç sığdırılınca (600 ms'den sonra) alt satır sonradan tam görünür oluyordu; imza üst satırda
+			// kalıp yeniden kurulunca yer değiştiriyordu: her yerleşim değişikliğinde yeniden seç
+			if (gridSigWatched != root) {
+				gridSigWatched = root;
+				root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(() -> placeGridSignature(ctx)));
+			}
 		}
 	}
+
+	/** Izgara imzası için yerleşim dinleyicisi eklenmiş kök (iki kez eklenmesin). */
+	@Nullable
+	private View gridSigWatched;
 
 	/** Izgara: imza, ekranda tamamen görünen kartların en altta / en sağdakinde (kaydırılmadan görünen son kart). */
 	private void placeGridSignature(Context ctx) {
