@@ -80,7 +80,15 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 
 	@Override
 	protected void attachBaseContext(Context base) {
-		super.attachBaseContext(MainActivityDelegate.attachBaseContext(base));
+		Context c = MainActivityDelegate.attachBaseContext(base);
+		// Yolda: araç ekranının kendi kaynakları (yapılandırması) olsun. Telefonla ortak kalınca telefon dikeyken araç da
+		// kendini dikey sanıyordu: sol sütun yok, kabuk var, açılışta ana sayfa boş; gerçek ölçü de yazılamıyordu.
+		try {
+			c = c.createConfigurationContext(new Configuration(c.getResources().getConfiguration()));
+		} catch (Throwable ex) {
+			me.aap.fermata.ui.fragment.YoldaLog.add("Araç ekranı: ayrı yapılandırma kurulamadı: " + ex);
+		}
+		super.attachBaseContext(c);
 	}
 
 	@Override
@@ -195,6 +203,8 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 		if (root.getWidth() > 0) root.post(() -> fixConfig(d, root.getWidth(), root.getHeight()));
 	}
 
+	private boolean toastShown;
+
 	@SuppressWarnings("deprecation")
 	private void fixConfig(MainActivityDelegate d, int wPx, int hPx) {
 		try {
@@ -211,11 +221,16 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 					+ "), " + dm.densityDpi + " dpi";
 			if (same) {
 				me.aap.fermata.ui.fragment.YoldaLog.add(msg + " · uyumlu");
+				if (!toastShown) {
+					toastShown = true;
+					me.aap.fermata.ui.view.YoldaStyle.toast(getContext(), msg + " · uyumlu");
+				}
 				return;
 			}
 			if (res == me.aap.fermata.FermataApplication.get().getResources()) {
 				// telefonla ortak kaynak: değiştirilirse telefon ekranı bozulur
 				me.aap.fermata.ui.fragment.YoldaLog.add(msg + " · uyumsuz ama kaynak ortak, düzeltilmedi");
+				me.aap.fermata.ui.view.YoldaStyle.toast(getContext(), msg + " · ortak, düzeltilmedi");
 				return;
 			}
 			Configuration c = new Configuration(cfg);
@@ -225,6 +240,10 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 			c.orientation = land ? Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
 			res.updateConfiguration(c, dm);
 			me.aap.fermata.ui.fragment.YoldaLog.add(msg + " · düzeltildi, düzen yeniden kuruldu");
+			if (!toastShown) {
+				toastShown = true;
+				me.aap.fermata.ui.view.YoldaStyle.toast(getContext(), msg + " · düzeltildi");
+			}
 			d.applyYoldaRail();
 			if (d.getActiveFragment() instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment deck) deck.forceRebuild();
 			d.yoldaGoHome();
