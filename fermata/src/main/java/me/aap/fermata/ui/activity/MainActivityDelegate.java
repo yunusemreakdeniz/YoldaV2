@@ -2372,7 +2372,10 @@ public class MainActivityDelegate extends ActivityDelegate
 	public void applyYoldaRail() {
 		me.aap.fermata.ui.view.YoldaRail r = yoldaRail;
 		BodyLayout b = getBody();
-		if ((r == null) || (b == null)) return;
+		if ((r == null) || (b == null)) {
+			hideShell(false); // sütun kurulmamış olsa da kabuk görünmesin
+			return;
+		}
 		Context ctx = getContext();
 		boolean want = me.aap.fermata.ui.view.YoldaStyle.v5Wanted(ctx);
 		boolean was = me.aap.fermata.ui.view.YoldaStyle.v5;
@@ -2394,7 +2397,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		// araçta da (540 dp'den dar araç ekranı): kabuk yok; çok dar ekranda (<560 dp) sütun üst satırı taşırıyordu
 		boolean car = isCarActivity();
 		// araçta (440 dp'den dar ekran) ana sayfada da ince sütun: sol kısım hiç yok kalmasın
-		boolean landHome = homeId && land && ((cfg.screenWidthDp >= 560) || car);
+		// kabuk hiçbir yerde yok: yatay ana sayfada sütun yoksa her genişlikte sayfa çubuğu
+		boolean landHome = homeId && land;
 		if (car) {
 			String key = cfg.screenWidthDp + "x" + cfg.screenHeightDp + "@" + cfg.densityDpi;
 			if (!key.equals(yoldaCarSizeLogged)) { // gerçek araç ekranı boyutu (düzen kararını görmek için)
@@ -2508,8 +2512,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			b.setClipToOutline(false);
 			b.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
 		}
-		if (want || pageBar || homeBar) hideShell(false); // dikey ana sayfada hız çubukta, ⌂ yerine yığındaki ana kart düğmesi
-		else showShell();
+		// Yüzen kabuk hiçbir yerde yok (kullanıcı isteği): gezinme sol sütunda, sayfa çubuğunda ya da altta Hey Yolda'da
+		hideShell(false);
 		placeControlPanel(want);
 		if ((want != was) || (want != wasRail)) {
 			if (want != was) me.aap.fermata.ui.fragment.YoldaLog.add(want ? "v5 düzeni: sabit sütun + çalışma alanı" : "v5 düzeni kapandı (dar / dikey ekran)");
@@ -3534,6 +3538,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				yoldaStep("sesli düğme", () -> addVoiceButton(cl));
 				yoldaStep("sol sütun", () -> installYoldaRail(cl));
 				yoldaStep("açılış ekranı", () -> showYoldaSplash(cl));
+				yoldaStep("kabuk gizle", () -> hideShell(false)); // yüzen kabuk hiçbir yerde yok
 			} else if (isCarActivity()) {
 				me.aap.fermata.ui.fragment.YoldaLog.add("Kurulum: kök düzen yok ya da beklenen türde değil (" + root + ")");
 			}
