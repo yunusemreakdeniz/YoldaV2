@@ -157,7 +157,7 @@ public class NearbyFragment extends MainActivityFragment {
 		LinearLayout col = YoldaKit.page(root, ctx);
 		int icon = CHARGER.equals(mode) ? R.drawable.yi_ev : ROADWORKS.equals(mode) ? R.drawable.yi_work : R.drawable.yi_parking;
 		int color = CHARGER.equals(mode) ? YoldaKit.GOOD : ROADWORKS.equals(mode) ? YoldaKit.WARN : 0xFF60A5FA;
-		col.addView(YoldaKit.header(ctx, getTitle().toString(), loading ? "Aranıyor…" : status,
+		col.addView(YoldaKit.header(ctx, getTitle().toString(), loading ? "Aranıyor…" : (spots.isEmpty() ? "OpenStreetMap · yakınındakiler" : status),
 				YoldaKit.round(ctx, R.drawable.yi_refresh, "Yenile", YoldaKit.Kind.GHOST, 52, v -> load())));
 		if (spots.isEmpty()) {
 			YoldaKit.add(col, YoldaKit.empty(ctx, loading ? "Yakındaki yerler aranıyor…" : ((status.isEmpty()) ? "Sonuç yok" : status),

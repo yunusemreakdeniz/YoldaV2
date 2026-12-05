@@ -179,7 +179,9 @@ public final class YoldaKit {
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		tl.addView(tv, new LinearLayout.LayoutParams(-1, -2));
 		if ((sub != null) && !sub.isEmpty()) {
-			TextView sv = one(c, sub, 14, false, theme(c).muted);
+			TextView sv = text(c, sub, 14, false, theme(c).muted);
+			sv.setMaxLines(2); // uzun durum satırı ("Alınamadı (internet …") iki satıra iner
+			sv.setEllipsize(TextUtils.TruncateAt.END);
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
 			lp.topMargin = dp(c, 4);
 			tl.addView(sv, lp);
@@ -295,6 +297,7 @@ public final class YoldaKit {
 	public static LinearLayout grid(Context c, int gapDp, View... cells) {
 		LinearLayout row = hbox(c);
 		row.setGravity(Gravity.TOP);
+		for (View v : cells) fitText(v);
 		for (int i = 0; i < cells.length; i++) {
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
 			if (i > 0) lp.leftMargin = dp(c, gapDp);
@@ -312,6 +315,15 @@ public final class YoldaKit {
 			add(col, grid(c, gapDp, rowCells), gapDp);
 		}
 		return col;
+	}
+
+	/** Eşit genişlikli hücredeki tek satırlık düğme yazısı sığmazsa küçülür ("Uyarıyı dene" "Uyarıy…" olmasın). */
+	private static void fitText(View v) {
+		if (!(v instanceof TextView tv) || (tv.getMaxLines() != 1)) return;
+		float sp = tv.getTextSize() / v.getResources().getDisplayMetrics().scaledDensity;
+		int max = Math.max(13, Math.round(sp));
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tv, Math.min(12, max), max, 1,
+				android.util.TypedValue.COMPLEX_UNIT_SP);
 	}
 
 	// ---- düğmeler ----
@@ -630,6 +642,7 @@ public final class YoldaKit {
 		for (int i = 0; i < buttons.length; i++) {
 			View b = buttons[i];
 			boolean fixed = b instanceof ImageView;
+			if (!fixed) fitText(b);
 			LinearLayout.LayoutParams lp = fixed ? new LinearLayout.LayoutParams(dp(c, 52), dp(c, 52))
 					: new LinearLayout.LayoutParams(0, dp(c, 52), (i == 0) ? 2f : 1f);
 			if (i > 0) lp.leftMargin = dp(c, 8);

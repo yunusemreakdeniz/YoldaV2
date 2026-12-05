@@ -413,7 +413,7 @@ public class NavFragment extends MainActivityFragment {
 
 	private String savedLabel(String key) {
 		String s = prefs().getString(key, null);
-		return (s == null) ? "Dokun: adres kaydet" : s;
+		return (s == null) ? "Adres kaydet" : s;
 	}
 
 	private View nearby(Context ctx, @DrawableRes int ic, String title, String query, int c1, int c2) {

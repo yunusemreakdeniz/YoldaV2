@@ -129,7 +129,9 @@ public class WeatherFragment extends MainActivityFragment {
 		TextView temp = YoldaKit.one(ctx, d.temp() + "°", 60, false, t.ink);
 		temp.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
 		bt.addView(temp);
-		bt.addView(YoldaKit.one(ctx, YoldaWeather.text(d.code()) + " · hissedilen " + d.feels() + "°", 16, true, t.ink));
+		TextView cond = YoldaKit.text(ctx, YoldaWeather.text(d.code()) + " · hissedilen " + d.feels() + "°", 16, true, t.ink);
+		cond.setMaxLines(2); // dar kartta "Kapalı · hissedilen…" kesilmesin
+		bt.addView(cond);
 		LinearLayout.LayoutParams btl = new LinearLayout.LayoutParams(0, -2, 1f);
 		btl.leftMargin = dp(14);
 		top.addView(bt, btl);
@@ -141,7 +143,7 @@ public class WeatherFragment extends MainActivityFragment {
 		}
 		now.addView(top);
 		YoldaKit.add(now, YoldaKit.grid(ctx, 8, mini(ctx, "Rüzgâr", d.wind() + " km/s"), mini(ctx, "Nem", "%" + d.humidity()),
-				mini(ctx, d.sunset().isEmpty() ? "Hissedilen" : "Gün batımı", d.sunset().isEmpty() ? (d.feels() + "°") : d.sunset())), 14);
+				mini(ctx, d.sunset().isEmpty() ? "Hissedilen" : "Batış", d.sunset().isEmpty() ? (d.feels() + "°") : d.sunset())), 14);
 		LinearLayout badges = YoldaKit.hbox(ctx);
 		double uv = YoldaWeather.uvNow();
 		if (uv >= 1) {

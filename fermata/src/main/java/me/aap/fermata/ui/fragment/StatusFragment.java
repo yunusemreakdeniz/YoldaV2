@@ -143,7 +143,7 @@ public class StatusFragment extends MainActivityFragment {
 		boxes.add(YoldaKit.stat(ctx, 0, 0, "Pil", (b[0] >= 0) ? ("%" + b[0]) : "?", (b[1] == 1) ? "Şarj oluyor" : "Şarjda değil"));
 		boxes.add(YoldaKit.stat(ctx, 0, 0, "Bağlantı", net, YoldaData.onMobile(ctx) ? "Veri sayılıyor" : "Veri sayılmıyor"));
 		boxes.add(YoldaKit.stat(ctx, 0, 0, "Sinyal", (sg >= 0) ? (sg + "/4") : "?", "Mobil şebeke"));
-		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 110, 8, boxes), 16);
+		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 96, 8, boxes), 16);
 
 		LinearLayout[] cs = YoldaKit.columns(col, 1, 1);
 		// Mobil veri
@@ -168,12 +168,21 @@ public class StatusFragment extends MainActivityFragment {
 			names[i] = (LIMITS_MB[i] == 0) ? "Kapalı" : YoldaData.size(LIMITS_MB[i] * 1024L * 1024L);
 			if (LIMITS_MB[i] == lim) act = i;
 		}
-		YoldaKit.add(cs[0], YoldaKit.chips(ctx, names, act, i -> {
+		// sınır seçimi: dar alanda alt satıra iner (yatay kayan çipler sağdan taşıyordu)
+		java.util.List<View> lims = new java.util.ArrayList<>();
+		for (int i = 0; i < LIMITS_MB.length; i++) {
 			int mb = LIMITS_MB[i];
-			YoldaData.setLimitMb(ctx, mb);
-			YoldaStyle.toast(ctx, (mb == 0) ? "Veri sınırı kapalı" : ("Veri sınırı " + YoldaData.size(mb * 1024L * 1024L)));
-			render();
-		}), 10);
+			TextView c = YoldaKit.pill(ctx, names[i], (i == act) ? YoldaKit.Kind.PRIMARY : YoldaKit.Kind.GHOST, 0, v -> {
+				YoldaData.setLimitMb(ctx, mb);
+				YoldaStyle.toast(ctx, (mb == 0) ? "Veri sınırı kapalı" : ("Veri sınırı " + YoldaData.size(mb * 1024L * 1024L)));
+				render();
+			});
+			c.setPadding(YoldaKit.dp(ctx, 8), 0, YoldaKit.dp(ctx, 8), 0);
+			c.setMinHeight(YoldaKit.dp(ctx, 48));
+			c.setContentDescription("Veri sınırı " + names[i] + ((i == act) ? ", seçili" : ""));
+			lims.add(c);
+		}
+		YoldaKit.add(cs[0], new YoldaKit.AutoGrid(ctx, 84, 8, lims), 10);
 		if ((pc >= 100) && !YoldaData.continued(ctx)) {
 			YoldaKit.add(cs[0], YoldaKit.pill(ctx, "Devam et · bu ay yeniden uyarma", YoldaKit.Kind.DANGER, 0, v -> {
 				YoldaData.continueAnyway(ctx);

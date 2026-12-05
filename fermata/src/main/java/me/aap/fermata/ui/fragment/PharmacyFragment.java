@@ -284,13 +284,10 @@ public class PharmacyFragment extends MainActivityFragment {
 	/** Eczane satırı (listede): ad, semt / adres, uzaklık, yol tarifi; dokununca yol tarifi. */
 	private View rowOf(Context ctx, Pharmacy p) {
 		String sub = !p.district().isEmpty() ? p.district() : p.address();
+		// uzaklık alt satırda: ad dar satırda düğmelerle sıkışıp "Merve E…" diye kesiliyordu
+		if ((myLoc != null) && p.hasLocation())
+			sub = YoldaPharmacy.fmtKm(YoldaPharmacy.km(myLoc[0], myLoc[1], p.lat(), p.lon())) + " · " + sub;
 		LinearLayout right = hrow(ctx);
-		if ((myLoc != null) && p.hasLocation()) {
-			TextView km = YoldaKit.one(ctx, YoldaPharmacy.fmtKm(YoldaPharmacy.km(myLoc[0], myLoc[1], p.lat(), p.lon())), 15, true, t.ink);
-			LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-2, -2);
-			kl.rightMargin = dp(10);
-			right.addView(km, kl);
-		}
 		if (!p.phone().isEmpty()) {
 			View call = YoldaKit.round(ctx, R.drawable.yi_phone, "Ara: " + p.phone(), YoldaKit.Kind.GHOST, 44, v -> call(p));
 			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(44), dp(44));
