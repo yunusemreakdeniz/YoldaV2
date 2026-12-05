@@ -107,6 +107,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (java.util.Objects.equals(slackKey, playKey())) return false;
 		YoldaLog.add("Deste: çalan değişti, taşma payı " + fitSlackDp + " dp sıfırlandı");
 		fitSlackDp = 0;
+		lastOverAdd = 0;
 		slackKey = null;
 		rebuildReason = "çalan değişti";
 		adapter.notifyDataSetChanged();
@@ -133,6 +134,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if ((v.getChildCount() == 0) || (v.getHeight() <= 0)) return;
 			View last = v.getChildAt(v.getChildCount() - 1);
 			int over = last.getBottom() - (v.getHeight() - v.getPaddingBottom());
+			View culprit = last;
 			// satır sığsa da içindeki öğe satırdan uzun olabilir (ör. "Aç" düğmesi): o da taşmadır
 			for (int i = 0; i < v.getChildCount(); i++) {
 				if (!(v.getChildAt(i) instanceof ViewGroup g) || (g.getVisibility() != View.VISIBLE)) continue;
@@ -142,15 +144,26 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				for (int k = 0; k < g.getChildCount(); k++) {
 					View cc = g.getChildAt(k);
 					if ((cc.getVisibility() != View.VISIBLE) || scrolls(cc)) continue;
-					over = Math.max(over, Math.max(cc.getBottom() - g.getHeight(), -cc.getTop()));
+					int o = Math.max(cc.getBottom() - g.getHeight(), -cc.getTop());
+					if (o > over) {
+						over = o;
+						culprit = cc;
+					}
 				}
 			}
 			if (over <= dp(1)) return;
 			int add = Math.round(over / getResources().getDisplayMetrics().density) + 2;
 			int want = base + add;
 			if ((want <= fitSlackDp) || (want > 240)) return;
+			// pay büyüdü ama taşma hiç azalmadı: içerik payla küçülmüyor; büyütmeyi sürdürmek bütün kartları
+			// tek satıra indiriyordu. Durdur
+			if ((base > 0) && (add >= lastOverAdd) && (lastOverAdd > 0)) {
+				YoldaLog.add("Deste: taşma payla azalmıyor (" + add + " dp, " + desc(culprit) + "): pay " + base + " dp'de kaldı");
+				return;
+			}
+			lastOverAdd = add;
 			float dn = getResources().getDisplayMetrics().density;
-			YoldaLog.add("Deste: kart içeriği " + add + " dp taştı (kart " + Math.round(cardH / dn) + " dp, iç "
+			YoldaLog.add("Deste: kart içeriği " + add + " dp taştı [" + desc(culprit) + "] (kart " + Math.round(cardH / dn) + " dp, iç "
 					+ Math.round(v.getHeight() / dn) + " dp, pay " + base + "→" + want + ")");
 			fitSlackDp = want;
 			slackKey = playKey();
@@ -4111,6 +4124,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return root;
 	}
 
+	/** Taşma payı artarken son taşma (dp): payla azalmıyorsa büyütme durur. */
+	private int lastOverAdd;
+
+	private static String desc(View v) {
+		CharSequence d = v.getContentDescription();
+		String t = (v instanceof TextView tv) ? (" \"" + tv.getText() + "\"") : "";
+		return v.getClass().getSimpleName() + ((d != null) ? (" (" + d + ")") : "") + t;
+	}
+
 	private static boolean scrolls(View v) {
 		return (v instanceof android.widget.ScrollView) || (v instanceof HorizontalScrollView);
 	}
@@ -4158,6 +4180,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		boolean changed = (nw != cardW) || (nh != cardH);
 		if (changed) {
 			fitSlackDp = 0;
+			lastOverAdd = 0;
 			rebuildReason = "kart boyu " + cardW + "×" + cardH + " → " + nw + "×" + nh;
 		}
 		cardW = nw;
