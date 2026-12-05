@@ -67,6 +67,12 @@ public class VlcEngine extends MediaEngineBase
 	private MediaPlayer player;
 	/** Oynatıcıda bir yayın var mı (varsa yeni yayından önce eski oynatıcı arka planda kapatılır). */
 	private boolean hasMedia;
+	/**
+	 * Yolda: oynatıcının açık görüntü çıkışı sayısı (VLC "Vout" olayı). Kanal değişince yeni oynatıcı, eskisi
+	 * yüzeyi henüz bırakmadan aynı yüzeye bağlanıyordu; görüntü çıkışı kurulamıyor, yalnız ses geliyordu.
+	 * Bekçi buna bakar (0 ise yüzeyi yeniden bağlar / kurar).
+	 */
+	private volatile int vouts;
 	private boolean muted;
 	/**
 	 * Yolda: VLC'nin stop() ve setMedia() çağrıları önceki yayının okuma iş parçacığını bekler; ağda takılı bir
@@ -189,6 +195,7 @@ public class VlcEngine extends MediaEngineBase
 	public void stop() {
 		stopped(false);
 		pendingPosition = -1;
+		vouts = 0;
 		if (hasMedia) retirePlayer(false); // durdurma arka planda (takılı yayın arayüzü dondurmasın)
 		else player.detachViews();
 		source.close();
@@ -280,6 +287,11 @@ public class VlcEngine extends MediaEngineBase
 			out.attachViews(this);
 			setSurfaceSize(view);
 		}
+	}
+
+	@Override
+	public boolean isVideoRendering() {
+		return vouts > 0;
 	}
 
 	@Override
@@ -453,6 +465,7 @@ public class VlcEngine extends MediaEngineBase
 		} catch (Throwable ignore) {
 		}
 		MediaPlayer p = new MediaPlayer(vlc);
+		vouts = 0;
 		p.setEventListener(this);
 		if (muted) p.setVolume(0);
 		player = p;
@@ -486,6 +499,7 @@ public class VlcEngine extends MediaEngineBase
 	@Override
 	public void onEvent(MediaPlayer.Event event) {
 		switch (event.type) {
+			case MediaPlayer.Event.Vout -> vouts = event.getVoutCount();
 			case MediaPlayer.Event.Buffering -> {
 				float percent = event.getBuffering();
 				if (percent == 100F) listener.onEngineBufferingCompleted(this);
