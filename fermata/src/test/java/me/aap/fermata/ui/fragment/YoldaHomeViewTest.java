@@ -8,8 +8,8 @@ import org.junit.Test;
 public class YoldaHomeViewTest {
 	@Test
 	public void sira() {
-		assertEquals("phone", YoldaDeckFragment.nextHomeView("deck", false));
-		assertEquals("pano", YoldaDeckFragment.nextHomeView("phone", false));
+		assertEquals("pano", YoldaDeckFragment.nextHomeView("deck", false)); // ayrı telefon görünümü kaldırıldı
+		assertEquals("deck", YoldaDeckFragment.nextHomeView("phone", false)); // eski kayıt: desteye döner
 		assertEquals("grid", YoldaDeckFragment.nextHomeView("pano", false));
 		assertEquals("dash", YoldaDeckFragment.nextHomeView("grid", false));
 		assertEquals("deck", YoldaDeckFragment.nextHomeView("dash", false));
@@ -18,7 +18,7 @@ public class YoldaHomeViewTest {
 		assertEquals("dash", YoldaDeckFragment.nextHomeView("grid", true));
 		assertEquals("deck", YoldaDeckFragment.nextHomeView("dash", true));
 		assertEquals("Panel", YoldaDeckFragment.homeViewName("dash"));
-		assertEquals("Telefon", YoldaDeckFragment.homeViewName("phone"));
+		assertEquals("Deste", YoldaDeckFragment.homeViewName("phone"));
 		assertEquals("Izgara", YoldaDeckFragment.homeViewName("grid"));
 	}
 

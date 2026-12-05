@@ -330,10 +330,10 @@ public final class YoldaIntents {
 				|| c.matches("(bugün )?(neler oluyor|ne haber var|haberlerde ne var)"))
 			return Intent.of(Kind.NEWS);
 
-		// görünüm: "telefon görünümüne geç", "araç görünümü", "ızgara görünümü"
-		if (c.matches("(telefon|ızgara) (görünümü|görünümüne geç|görünümünü aç|modu|moduna geç)"))
+		// görünüm: "ızgara görünümü", "kart destesi görünümü" (ayrı telefon görünümü kaldırıldı)
+		if (c.matches("(ızgara) (görünümü|görünümüne geç|görünümünü aç|modu|moduna geç)"))
 			return Intent.of(Kind.VIEW_MODE, 1);
-		if (c.matches("(araç|deste|kart) (görünümü|görünümüne geç|görünümünü aç|modu|moduna geç)"))
+		if (c.matches("(araç|deste|kart|telefon) (görünümü|görünümüne geç|görünümünü aç|modu|moduna geç)"))
 			return Intent.of(Kind.VIEW_MODE, 0);
 
 		// video kalitesi: "video kalitesini 720 yap", "kaliteyi düşür", "görüntü kalitesi otomatik"

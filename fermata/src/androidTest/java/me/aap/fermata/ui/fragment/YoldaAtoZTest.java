@@ -594,58 +594,6 @@ public class YoldaAtoZTest {
 	}
 
 	/**
-	 * Telefon görünümü (tasarım taslağındaki düzen): Telefon | Araç anahtarı, hava, hızlı erişim (Ev, İş, Rota,
-	 * Hey Yolda), destedeki her kart ızgarada ve "Kart ekle"; dokunulabilen her şey en az 48dp; Araç'a geri dönülür.
-	 */
-	@Test
-	public void telefonGorunumuTasarimdakiGibi() {
-		onMain(a -> {
-			call(deck(a), "setPhoneView", true);
-			return null;
-		});
-		waitIdle(2000);
-		try {
-			View root = onMain(a -> ((android.app.Activity) a.getContext()).getWindow().getDecorView());
-			for (String d : new String[]{"Hava durumu", "Ev", "İş", "Rota", "Benzinlik", "Kart ekle"}) {
-				View v = onMain(a -> byDescExact(root, d));
-				assertNotNull("Telefon görünümünde olmalı: " + d, v);
-				int h = onMain(a -> v.getHeight());
-				float dens = onMain(a -> v.getResources().getDisplayMetrics().density);
-				assertTrue(d + " en az 48dp olmalı: " + (h / dens), h >= Math.round(48 * dens) - 1);
-			}
-			List<String> titles = onMain(a -> {
-				List<String> l = new ArrayList<>();
-				for (YoldaDeck.Card c : deck(a).getDeck().cards()) if (!YoldaDeck.ADD.equals(c.type())) l.add(c.title());
-				return l;
-			});
-			for (String t : titles) assertNotNull("Izgarada kart olmalı: " + t, onMain(a -> byDescExact(root, t)));
-			shot("telefon_gorunumu");
-			// Görünüm seç düğmesi her görünümde: ızgarada var; desteye geçince orada da var; ızgaraya dönülür
-			assertNotNull("Görünüm seç düğmesi olmalı", onMain(a -> byDescExact(root, "Görünüm seç")));
-			onMain(a -> {
-				call(deck(a), "setHomeView", "deck");
-				return null;
-			});
-			waitIdle(1500);
-			assertNotNull("Destede de görünüm seç düğmesi olmalı",
-					onMain(a -> byDescExact(((android.app.Activity) a.getContext()).getWindow().getDecorView(), "Görünüm seç")));
-			onMain(a -> {
-				call(deck(a), "setHomeView", "phone");
-				return null;
-			});
-			waitIdle(1500);
-			assertNotNull("Telefon görünümüne dönülmeli",
-					onMain(a -> byDescExact(((android.app.Activity) a.getContext()).getWindow().getDecorView(), "Kart ekle")));
-		} finally {
-			onMain(a -> {
-				call(deck(a), "setPhoneView", false);
-				return null;
-			});
-			waitIdle(1500);
-		}
-	}
-
-	/**
 	 * Pano görünümü (Mola tarzı): üstte geniş Şimdi çalıyor kartı (önceki / oynat / sonraki), altında her kart;
 	 * dokunulabilenler en az 48dp. Ekran görüntüsü: pano_gorunumu.
 	 */

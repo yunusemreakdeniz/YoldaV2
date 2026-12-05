@@ -504,16 +504,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return lp;
 	}
 
-	// ---- Telefon görünümü (dikey telefonda düzenli ızgara; "Araç" seçilince deste) ----
+	// ---- Deste dışı görünümler (Pano, Izgara, Panel). Ayrı "Telefon" görünümü kaldırıldı: dikeyde de deste ----
 
-	/** Telefon görünümü açık mı (telefonda; araçta her zaman deste). */
+	/** Deste dışı bir görünüm (Pano, Izgara, Panel) seçili mi; seçili değilse deste. */
 	private boolean phoneMode() {
 		Context ctx = getContext();
 		if (ctx == null) return false;
 		if (getActivityDelegate().isCarActivity()) // araçta: Deste, Pano, Izgara ya da Panel
 			return prefs(ctx).getBoolean(PREF_CAR_PANO, false) || prefs(ctx).getBoolean(PREF_CAR_GRID, false)
 					|| prefs(ctx).getBoolean(PREF_CAR_DASH, false);
-		return prefs(ctx).getBoolean(PREF_PHONE_VIEW, !underTest());
+		return prefs(ctx).getBoolean(PREF_PANO, false) || prefs(ctx).getBoolean(PREF_GRID, false)
+				|| prefs(ctx).getBoolean(PREF_DASH, false);
 	}
 
 	/** Izgara görünümü (Mola'daki "ızgara"): bütün kartlar ekrana sığan sütunlarda; araçta da seçilir. */
@@ -553,7 +554,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Araçta (Android Auto) Pano seçili mi; telefondaki seçimden ayrı saklanır. */
 	static final String PREF_CAR_PANO = "car_pano_view";
 
-	private static final String PREF_PHONE_VIEW = "phone_view";
 	/** Telefon görünümünün Pano biçimi (Mola tarzı: üstte geniş Şimdi çalıyor + son açılanlar, altında yatay kartlar). */
 	static final String PREF_PANO = "pano_view";
 
@@ -565,9 +565,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return phoneMode() && prefs(ctx).getBoolean(PREF_PANO, false);
 	}
 
-	/** Şu an seçili görünüm: "deck", "phone" ya da "pano". */
+	/** Şu an seçili görünüm: "deck", "pano", "grid" ya da "dash". */
 	String homeView() {
-		return dashMode() ? "dash" : gridMode() ? "grid" : panoMode() ? "pano" : phoneMode() ? "phone" : "deck";
+		return dashMode() ? "dash" : gridMode() ? "grid" : panoMode() ? "pano" : "deck";
 	}
 
 	/**
@@ -575,24 +575,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 * çalıyor + son açılanlar + yatay kartlar). Araçta Izgara yok.
 	 */
 	private void showViewPicker(Context ctx) {
-		// Pencere açmadan: her dokunuş sıradaki görünüme geçer (telefonda Deste → Izgara → Pano; araçta Deste ↔ Pano)
+		// Pencere açmadan: her dokunuş sıradaki görünüme geçer (Deste → Pano → Izgara → Panel → Deste)
 		boolean car = getActivityDelegate().isCarActivity();
 		String next = nextHomeView(homeView(), car);
 		YoldaStyle.toast(ctx, "Görünüm: " + homeViewName(next));
 		setHomeView(next);
 	}
 
-	/** Sıradaki görünüm: telefonda deck → phone → pano → deck, araçta deck ↔ pano. */
+	/** Sıradaki görünüm (telefonda ve araçta aynı): Deste → Pano → Izgara → Panel → Deste. */
 	static String nextHomeView(String cur, boolean car) {
-		if (car) return switch (cur) { // araçta: Deste → Pano → Izgara → Panel → Deste
+		return switch (cur) {
 			case "deck" -> "pano";
-			case "pano" -> "grid";
-			case "grid" -> "dash";
-			default -> "deck";
-		};
-		return switch (cur) { // telefonda: Deste → Telefon → Pano → Izgara → Panel → Deste
-			case "deck" -> "phone";
-			case "phone" -> "pano";
 			case "pano" -> "grid";
 			case "grid" -> "dash";
 			default -> "deck";
@@ -601,7 +594,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	static String homeViewName(String v) {
 		return switch (v) {
-			case "phone" -> "Telefon";
 			case "pano" -> "Pano";
 			case "grid" -> "Izgara";
 			case "dash" -> "Panel";
@@ -610,7 +602,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 
-	/** Görünüm seç: "phone" ızgara, "pano" Pano, "deck" araç destesi. */
+	/** Görünüm seç: "deck" deste, "pano" Pano, "grid" Izgara, "dash" Panel (bilinmeyen / eski "phone": deste). */
 	public void setHomeView(String mode) {
 		Context ctx = getContext();
 		if (ctx == null) return;
@@ -622,7 +614,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		prefs(ctx).edit().putBoolean(PREF_PANO, "pano".equals(mode)).putBoolean(PREF_GRID, "grid".equals(mode))
 				.putBoolean(PREF_DASH, "dash".equals(mode)).apply();
-		setPhoneView(!"deck".equals(mode));
+		rebuildHome();
 	}
 
 	private void rebuildHome() {
@@ -639,46 +631,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Telefon / Pano görünümü kurulu mu (değilse Deste). */
 	public boolean isPhoneView() {
 		return phoneBuilt;
-	}
-
-	/**
-	 * Cihaz testleri desteyi sınar: yalnız gerçekten bir test çalışıyorsa (kayıtlı test sürücüsü varsa) varsayılan
-	 * deste. Önceden yalnız sınıfın varlığına bakılıyordu; sınıf uygulamanın içinde de olduğundan gerçek telefonda
-	 * da deste açılıyor, telefon görünümü hiç gelmiyordu.
-	 */
-	private static Boolean underTest;
-
-	private static boolean underTest() {
-		Boolean u = underTest;
-		if (u != null) return u;
-		boolean r;
-		try {
-			Object ins = Class.forName("androidx.test.platform.app.InstrumentationRegistry")
-					.getMethod("getInstrumentation").invoke(null);
-			r = ins != null; // test yoksa "No instrumentation registered" hatası atar
-		} catch (Throwable ex) {
-			r = false;
-		}
-		underTest = r;
-		return r;
-	}
-
-	/** Sesle / menüden: telefon (true) ya da araç (false) görünümü. */
-	public void setViewMode(boolean phone) {
-		setPhoneView(phone);
-	}
-
-	/** Telefon | Araç anahtarı: seçilince ana ekran yeniden kurulur. */
-	private void setPhoneView(boolean on) {
-		Context ctx = getContext();
-		if (ctx == null) return;
-		prefs(ctx).edit().putBoolean(PREF_PHONE_VIEW, on).apply();
-		try {
-			getParentFragmentManager().beginTransaction().detach(this).commitNow();
-			getParentFragmentManager().beginTransaction().attach(this).commitNow();
-		} catch (Throwable ex) {
-			YoldaLog.add("Görünüm değiştirilemedi: " + ex);
-		}
 	}
 
 	@Nullable
@@ -5295,7 +5247,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!hidden) me.aap.utils.app.App.get().getHandler().postDelayed(quakeTick, 4000);
 		if (!hidden && (getView() != null)) getView().postDelayed(sizeCheck, 400); // gizliyken alan ölçüsü değiştiyse
 		if (!hidden && (root != null) && (phoneMode() != phoneBuilt)) { // Menü'den görünüm değişti: yeniden kur
-			root.post(() -> setPhoneView(phoneMode()));
+			root.post(this::rebuildHome);
 			return;
 		}
 		if (!hidden && (list != null)) list.post(() -> {
