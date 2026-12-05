@@ -173,7 +173,11 @@ public final class YoldaKit {
 		LinearLayout row = hbox(c);
 		LinearLayout tl = vbox(c);
 		TextView tv = one(c, title, YoldaStyle.titleSp(c), true, theme(c).ink);
-		tl.addView(tv);
+		// dar dikey ekranda, yanında düğme varken başlık "…" ile kesilmesin: 18 sp'ye dek küçülür
+		int max = Math.round(YoldaStyle.type(YoldaStyle.titleSp(c)) * YoldaStyle.textScale(c));
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tv, Math.min(18, max), Math.max(18, max), 1,
+				android.util.TypedValue.COMPLEX_UNIT_SP);
+		tl.addView(tv, new LinearLayout.LayoutParams(-1, -2));
 		if ((sub != null) && !sub.isEmpty()) {
 			TextView sv = one(c, sub, 14, false, theme(c).muted);
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);

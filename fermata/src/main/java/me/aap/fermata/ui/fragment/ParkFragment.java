@@ -132,7 +132,13 @@ public class ParkFragment extends MainActivityFragment {
 			hero.addView(top);
 			View walk = YoldaKit.pill(ctx, "Yürüyerek git", YoldaKit.Kind.PRIMARY, R.drawable.yi_nav, v -> YoldaRadar.walkTo(ctx, last[0], last[1]));
 			View share = YoldaKit.round(ctx, R.drawable.yi_globe, "Park yerini paylaş", YoldaKit.Kind.GHOST, 52, v -> share(ctx, last));
-			YoldaKit.add(hero, YoldaKit.actions(ctx, walk, share), 14);
+			View delLast = YoldaKit.round(ctx, R.drawable.yi_close, "Bu park yerini sil", YoldaKit.Kind.GHOST, 52, v -> {
+				YoldaRadar.deletePark(ctx, (long) last[2]);
+				YoldaStyle.toast(ctx, "Park yeri silindi");
+				addr = null;
+				render();
+			});
+			YoldaKit.add(hero, YoldaKit.actions(ctx, walk, share, delLast), 14);
 			cs[0].addView(hero);
 
 			// Park süresi hatırlatıcısı

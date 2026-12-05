@@ -596,9 +596,16 @@ public class PharmacyFragment extends MainActivityFragment {
 		l.setLetterSpacing(0.1f);
 		txt.addView(l);
 		TextView v = text(ctx, value, 16, true, t.ink);
-		v.setMaxLines(2); // "Bugün · 5 Aralık Cumartesi" kesilmesin
-		v.setEllipsize(TextUtils.TruncateAt.END);
-		txt.addView(v);
+		if (value.trim().contains(" ")) {
+			v.setMaxLines(2); // "Bugün · 5 Aralık Cumartesi" kesilmesin
+			v.setEllipsize(TextUtils.TruncateAt.END);
+			txt.addView(v);
+		} else { // tek sözcük ("Kızılcahamam") ortadan bölünmesin: tek satır, sığmazsa küçülür
+			v.setSingleLine(true);
+			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(v, 11, 16, 1,
+					android.util.TypedValue.COMPLEX_UNIT_SP);
+			txt.addView(v, new LinearLayout.LayoutParams(-1, -2));
+		}
 		b.addView(txt, new LinearLayout.LayoutParams(0, -2, 1f));
 		ImageView ch = new ImageView(ctx);
 		ch.setImageResource(R.drawable.yi_chevron);

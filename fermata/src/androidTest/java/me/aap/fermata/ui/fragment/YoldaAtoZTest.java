@@ -1999,12 +1999,12 @@ public class YoldaAtoZTest {
 			assertTrue(waitFor(3000, () -> onMain(MainActivityDelegate::getActiveFragmentId) == R.id.yolda_radar_fragment));
 			waitIdle(1000);
 			shot("surus_yardimcilari");
-			View avgRow = onMain(a -> byDesc(a.getActiveFragment().getView(), "Ortalama hız koridoru: açık"));
+			View avgRow = onMain(a -> byDesc(a.getActiveFragment().getView(), "Ortalama hız koridoru, açık"));
 			assertNotNull("Koridor düğmesi olmalı", avgRow);
 			onMain(a -> avgRow.performClick());
 			waitIdle(800);
 			assertFalse("Koridor kapatılmalı", YoldaRadar.feature(c, "avg"));
-			View stopsHead = onMain(a -> byText(a.getActiveFragment().getView(), "Önündeki mola yerleri"));
+			View stopsHead = onMain(a -> byText(a.getActiveFragment().getView(), "ÖNÜNDEKİ MOLA YERLERİ"));
 			assertNotNull("Mola yerleri listesi görünmeli", stopsHead);
 
 			// Kapalıyken koridor başlamaz
@@ -2093,10 +2093,10 @@ public class YoldaAtoZTest {
 			// Park sayfası (park ve yolculuklar artık kendi sayfalarında)
 			onMain(a -> a.showFragment(R.id.yolda_park_fragment));
 			waitIdle(1200);
-			assertNotNull(onMain(a -> byText(a.getActiveFragment().getView(), "Park yerleri · en üstteki aracın")));
+			assertNotNull(onMain(a -> byText(a.getActiveFragment().getView(), "ARACIN BURADA")));
 			assertEquals("Araç ayrılınca otomatik kayıt", 1.0, YoldaRadar.parks(c).get(0)[3], 0);
 			// Park yeri listeden silinir
-			View del = onMain(a -> byText(a.getActiveFragment().getView(), "Sil"));
+			View del = onMain(a -> byDesc(a.getActiveFragment().getView(), "Bu park yerini sil"));
 			assertNotNull("Park yerinde Sil olmalı", del);
 			int before = YoldaRadar.parks(c).size();
 			onMain(a -> del.performClick());
