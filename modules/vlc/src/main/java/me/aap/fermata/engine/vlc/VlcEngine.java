@@ -289,6 +289,19 @@ public class VlcEngine extends MediaEngineBase
 		}
 	}
 
+	/**
+	 * Kanal geçişinde yeni oynatıcı, eskisi yüzeyi bırakmadan bağlandığı için görüntü çıkışı kurulmuyordu
+	 * (emülatörde her geçişte). Çalmaya başladıktan kısa süre sonra çıkış yoksa yüzeye hemen yeniden bağlanır;
+	 * bekçinin 3,5 sn beklemesine gerek kalmaz.
+	 */
+	private void quickVoutCheck(MediaPlayer p) {
+		new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+			if ((player != p) || (vouts > 0) || (videoView == null) || !(source instanceof VideoSource)) return;
+			me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü çıkışı kurulmadı, yüzeye hemen yeniden bağlanıyor (VLC)");
+			setVideoView(videoView);
+		}, 700);
+	}
+
 	@Override
 	public boolean isVideoRendering() {
 		return vouts > 0;
@@ -506,6 +519,7 @@ public class VlcEngine extends MediaEngineBase
 				else listener.onEngineBuffering(this, (int) percent);
 			}
 			case MediaPlayer.Event.Playing -> {
+				if ((this.source instanceof VideoSource) && (videoView != null)) quickVoutCheck(player);
 				if (this.source instanceof VideoSource vs) {
 					PlayableItemPrefs prefs = vs.getItem().getPrefs();
 					MediaEngine.selectMediaStream(prefs::getAudioIdPref, prefs::getAudioLangPref,
