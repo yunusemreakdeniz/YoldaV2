@@ -191,8 +191,8 @@ public class VlcEngine extends MediaEngineBase
 	@Override
 	public void start() {
 		player.play();
-		me.aap.fermata.ui.fragment.YoldaLog.add("VLC başlat: " + source.getClass().getSimpleName()
-				+ ((videoView != null) ? " · yüzey var" : " · yüzey yok"));
+		if ((source instanceof VideoSource) && (videoView == null))
+			me.aap.fermata.ui.fragment.YoldaLog.add("VLC video yüzeysiz başladı");
 		// "Playing" olayı kanal geçişinde gelmiyor (CI günlüğü): görüntü çıkışı denetimi buradan kurulur
 		if ((source instanceof VideoSource) && (videoView != null)) {
 			quickVoutCheck(player, 900);

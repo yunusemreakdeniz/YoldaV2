@@ -1736,6 +1736,11 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		Log.i("Start playing ", engine.getSource().getLocation(), " with ",
 				engine.getClass().getSimpleName());
 		engine.setSpeed(speed);
+		// Yolda: kanal geçişinde motor yüzeysiz başlıyordu (günlük: "VLC başlat: yüzey yok"); görüntü ancak bekçi
+		// 3,5 sn sonra yüzeyi verince geliyordu. Ekranda video yüzeyi varsa başlamadan bağlanır.
+		PlayableItem src = engine.getSource();
+		VideoView v = getVideoView();
+		if ((src != null) && src.isVideo() && (v != null)) engine.setVideoView(v);
 		engine.start();
 	}
 
