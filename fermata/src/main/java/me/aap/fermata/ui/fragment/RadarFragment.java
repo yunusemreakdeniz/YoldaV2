@@ -19,12 +19,14 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.YoldaRadarCore.Ahead;
+import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaStyle;
 
 /**
@@ -98,12 +100,25 @@ public class RadarFragment extends MainActivityFragment {
 		Context ctx = getContext();
 		if (ctx == null) return;
 		setIf(liveSign, (YoldaRadar.limit > 0) ? String.valueOf(YoldaRadar.limit) : "–");
-		setIf(liveSpeed, speedLine(ctx));
+		setIf(liveSpeed, speedNum(ctx));
+		setIf(liveUnit, speedUnit(ctx));
 		setIf(liveLimit, limLine());
 	}
 
 	@Nullable
-	private TextView liveSign, liveSpeed, liveLimit;
+	private TextView liveSign, liveSpeed, liveUnit, liveLimit;
+
+	/** Büyük hız rakamı ("48") ya da durum yokken "–". */
+	private static String speedNum(Context ctx) {
+		if (!YoldaRadar.isEnabled(ctx) || !YoldaRadar.hasPermission(ctx) || !YoldaRadar.hasFix() || (YoldaRadar.speed < 0)) return "–";
+		return String.valueOf(YoldaRadar.speed);
+	}
+
+	/** Rakamın yanındaki birim ya da durum ("km/s", "GPS bekleniyor…"). */
+	private String speedUnit(Context ctx) {
+		String l = speedLine(ctx);
+		return l.endsWith(" km/s") ? "km/s" : l;
+	}
 
 	private static void setIf(@Nullable TextView t, String s) {
 		if ((t != null) && !android.text.TextUtils.equals(t.getText(), s)) t.setText(s);
@@ -134,130 +149,155 @@ public class RadarFragment extends MainActivityFragment {
 		int scrollY = 0;
 		if ((root.getChildCount() > 0) && (root.getChildAt(0) instanceof ScrollView sv)) scrollY = sv.getScrollY();
 		root.removeAllViews();
-		YoldaStyle.applyScreenBackground(root, t);
-		ScrollView scroll = new ScrollView(ctx);
-		scroll.setVerticalScrollBarEnabled(false);
-		LinearLayout col = new LinearLayout(ctx);
-		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(YoldaStyle.side(ctx)), dp(YoldaStyle.top(ctx)), dp(YoldaStyle.side(ctx)), dp(190));
-		scroll.addView(col, new ScrollView.LayoutParams(-1, -2));
-		root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+		LinearLayout col = YoldaKit.page(root, ctx);
+		ScrollView scroll = (ScrollView) root.getChildAt(root.getChildCount() - 1);
 		int sy = scrollY;
 		scroll.post(() -> scroll.scrollTo(0, sy));
 
-		TextView title = text(ctx, "Sürüş", YoldaStyle.titleSp(ctx), true, t.ink);
-		title.setSingleLine(true);
-		col.addView(title);
-
 		boolean on = YoldaRadar.isEnabled(ctx);
 		boolean perm = YoldaRadar.hasPermission(ctx);
+		String gps = !on ? "Radar uyarıları kapalı" : !perm ? "Konum izni gerekli" : YoldaRadar.hasFix() ? "GPS hazır" : "GPS bekleniyor…";
+		col.addView(YoldaKit.header(ctx, "Sürüş ve radar", gps,
+				YoldaKit.round(ctx, R.drawable.yi_volume, "Radar uyarısını dinle", YoldaKit.Kind.GHOST, 48, v -> YoldaRadar.testAlert(ctx, false))));
+		if (on && !perm) YoldaKit.add(col, YoldaKit.note(ctx, R.drawable.yi_radar, YoldaKit.WARN,
+				"Radar uyarıları için konum izni gerekiyor. Dokun: izin ver."), 12).setOnClickListener(v -> askPermission(a));
 
-		// Anlık durum
-		LinearLayout now = new LinearLayout(ctx);
-		now.setOrientation(LinearLayout.HORIZONTAL);
-		now.setGravity(Gravity.CENTER_VERTICAL);
-		now.setBackground(YoldaStyle.glass(ctx, t, 22));
-		now.setPadding(dp(16), dp(14), dp(16), dp(14));
-		LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
-		nlp.topMargin = dp(14);
-		col.addView(now, nlp);
+		LinearLayout[] cs = YoldaKit.columns(col, 1.1f, 1f);
+		LinearLayout left = cs[0], right = cs[1];
+
+		// Anlık: büyük hız, sağda hız sınırı levhası, altında önde radar
+		LinearLayout now = YoldaKit.card(ctx, 18, 24);
+		LinearLayout nr = YoldaKit.hbox(ctx);
+		LinearLayout info = YoldaKit.vbox(ctx);
+		info.addView(YoldaKit.label(ctx, "Hızın"));
+		LinearLayout sp = YoldaKit.hbox(ctx);
+		sp.setGravity(Gravity.BOTTOM);
+		liveSpeed = YoldaKit.one(ctx, speedNum(ctx), 64, true, t.ink);
+		liveSpeed.setLetterSpacing(-0.03f);
+		sp.addView(liveSpeed);
+		liveUnit = YoldaKit.one(ctx, speedUnit(ctx), 16, true, t.muted);
+		LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(-2, -2);
+		ul.leftMargin = dp(6);
+		ul.bottomMargin = dp(8);
+		sp.addView(liveUnit, ul);
+		info.addView(sp);
+		nr.addView(info, new LinearLayout.LayoutParams(0, -2, 1f));
 		int lim = YoldaRadar.limit;
-		TextView sign = text(ctx, (lim > 0) ? String.valueOf(lim) : "–", 22, true, 0xFF111111);
+		TextView sign = YoldaKit.one(ctx, (lim > 0) ? String.valueOf(lim) : "–", 30, true, 0xFF111111);
 		sign.setGravity(Gravity.CENTER);
 		GradientDrawable sd = new GradientDrawable();
 		sd.setShape(GradientDrawable.OVAL);
 		sd.setColor(0xFFFFFFFF);
-		sd.setStroke(dp(6), 0xFFDC2626);
+		sd.setStroke(dp(9), 0xFFE53935);
 		sign.setBackground(sd);
-		now.addView(sign, new LinearLayout.LayoutParams(dp(64), dp(64)));
-		LinearLayout info = new LinearLayout(ctx);
-		info.setOrientation(LinearLayout.VERTICAL);
-		info.setPadding(dp(16), 0, 0, 0);
-		now.addView(info, new LinearLayout.LayoutParams(0, -2, 1f));
+		sign.setContentDescription("Hız sınırı");
+		nr.addView(sign, new LinearLayout.LayoutParams(dp(92), dp(92)));
 		liveSign = sign;
-		liveSpeed = text(ctx, speedLine(ctx), 22, true, t.ink);
-		info.addView(liveSpeed);
-		liveLimit = text(ctx, limLine(), 14, false, t.muted);
+		now.addView(nr);
+		liveLimit = YoldaKit.text(ctx, limLine(), 14, false, t.muted);
 		liveLimit.setMinLines(2); // önde radar satırı gelip gidince ekran kaymasın
-		info.addView(liveLimit);
+		YoldaKit.add(now, liveLimit, 10);
+		left.addView(now);
 
-		// Park ve yolculuklar kendi kartlarında / sayfalarında (Park, Yolculuklar); bu ekranda yalnız radar ve hız
+		// Dene: gerçek uyarının aynısı (kırmızı kart, bip, sesli uyarı, sol kenar)
+		LinearLayout tests = YoldaKit.section(ctx, "Dene");
+		YoldaKit.add(tests, YoldaKit.grid(ctx, 8,
+				YoldaKit.pill(ctx, "Uyarıyı dene", YoldaKit.Kind.GHOST, R.drawable.yi_volume, v -> YoldaRadar.testAlert(ctx, false)),
+				YoldaKit.pill(ctx, "Acil uyarı", YoldaKit.Kind.DANGER, R.drawable.yi_radar, v -> YoldaRadar.testAlert(ctx, true))), 8);
+		YoldaKit.add(left, tests, 16);
 
-		// Ayarlar
-		col.addView(toggle(ctx, "Radar ve sürüş yardımcıları", on ? "Açık · aşağıdakiler tek tek kapatılabilir"
-				: "Hepsi kapalı · konum izlenmiyor", on, v -> {
-			if (!on && !YoldaRadar.hasPermission(ctx)) askPermission(a);
-			YoldaRadar.setEnabled(ctx, !on);
-			YoldaStyle.toast(ctx, on ? "Radar uyarıları kapatıldı" : "Radar uyarıları açıldı");
-			render();
-		}));
-		if (on && !perm) col.addView(button(ctx, "Konum iznini ver", v -> askPermission(a)));
-		col.addView(feature(ctx, "cams", "Radar uyarısı", "Radara 1000 / 500 / 150 m kala bip ve uyarı"));
-		// Uyarıyı dene: gerçek uyarının aynısı (kırmızı kart, bip, sesli uyarı, sol kenar)
-		LinearLayout tests = new LinearLayout(ctx);
-		tests.setOrientation(LinearLayout.HORIZONTAL);
-		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, dp(48), 1f);
-		tests.addView(button(ctx, "▶ Uyarıyı dene", v -> YoldaRadar.testAlert(ctx, false)), tl);
-		LinearLayout.LayoutParams tr2 = new LinearLayout.LayoutParams(0, dp(48), 1f);
-		tr2.leftMargin = dp(10);
-		tests.addView(button(ctx, "▶ Acil uyarıyı dene", v -> YoldaRadar.testAlert(ctx, true)), tr2);
-		LinearLayout.LayoutParams tsl = new LinearLayout.LayoutParams(-1, -2);
-		tsl.topMargin = dp(6);
-		tsl.bottomMargin = dp(6);
-		col.addView(tests, tsl);
-		String rs = YoldaRouteRadars.status;
-		col.addView(feature(ctx, "official", "Rotadaki resmi radarlar",
-				"Hedef girince İçişleri Bakanlığı'ndan · " + ((rs != null) ? rs : "hedef yok: OpenStreetMap radarları")));
-		col.addView(feature(ctx, YoldaWeatherWatch.FEATURE, "Hava uyarıları",
-				"Araçtayken bulunduğun yerin havası izlenir; yağmur, kar, sis, buzlanma ve düzelme bildirilir ve söylenir"));
+		// Uyarılar
+		LinearLayout al = YoldaKit.section(ctx, "Uyarılar");
 		boolean voice = YoldaRadar.voice(ctx);
-		col.addView(toggle(ctx, "Sesli uyarı", voice ? "“500 metre sonra radar, hız sınırı 70”" : "Yalnız bip ve yazı", voice,
-				v -> {
+		boolean over = YoldaRadar.overspeedWarn(ctx);
+		String rs = YoldaRouteRadars.status;
+		YoldaKit.add(al, YoldaKit.list(ctx,
+				YoldaKit.switchRow(ctx, "Radar ve sürüş yardımcıları", on ? "Açık · aşağıdakiler tek tek kapatılabilir"
+						: "Hepsi kapalı · konum izlenmiyor", on, () -> {
+					if (!on && !YoldaRadar.hasPermission(ctx)) askPermission(a);
+					YoldaRadar.setEnabled(ctx, !on);
+					YoldaStyle.toast(ctx, on ? "Radar uyarıları kapatıldı" : "Radar uyarıları açıldı");
+					render();
+				}),
+				feature(ctx, "cams", "Radar uyarısı", "Radara 1000 / 500 / 150 m kala bip ve uyarı"),
+				YoldaKit.switchRow(ctx, "Sesli uyarı", voice ? "“500 metre sonra radar, hız sınırı 70”" : "Yalnız bip ve yazı", voice, () -> {
 					YoldaRadar.setVoice(ctx, !voice);
 					render();
-				}));
-		boolean over = YoldaRadar.overspeedWarn(ctx);
-		col.addView(toggle(ctx, "Hız aşımı uyarısı", over ? "Sınırın %10'u aşılınca çift bip (konuşmaz), levha yanıp söner" : "Kapalı", over, v -> {
-			YoldaRadar.setOverspeedWarn(ctx, !over);
-			render();
-		}));
-		col.addView(feature(ctx, "avg", "Ortalama hız koridoru", YoldaRadar.avg.isActive()
-				? ("Koridordasın · ortalaman " + Math.max(0, YoldaRadar.avg.average()) + " km/s · " + meters(YoldaRadar.avg.meters()))
-				: "Denetim noktasından geçince ortalamanı gösterir, aşarsan uyarır"));
-		col.addView(feature(ctx, "zones", "Okul ve hastane bölgesi", "Yaklaşınca uyarır (okullar hafta içi 07:00-18:30)"));
-		// yol tehlikeleri: her biri sesli, ayrı ayrı aç / kapat
-		for (char k : YoldaHazards.KINDS.toCharArray())
-			col.addView(feature(ctx, YoldaHazards.feature(k), YoldaHazards.label(k), YoldaHazards.hint(k)));
-		col.addView(feature(ctx, "stops", "Yol üstü mola yerleri", "Önündeki akaryakıt ve dinlenme tesisleri"));
-		col.addView(feature(ctx, "fatigue", "Mola hatırlatıcısı", "2 saat ara vermeden sürünce hatırlatır · şu an "
-				+ YoldaDriveCore.duration(YoldaRadar.fatigue.drivingMs())));
-		col.addView(feature(ctx, "bg", "Arka planda da çalış", "Android Auto'da haritaya geçince, telefon kilitliyken de sesli uyarır"
-				+ (YoldaDriveService.running ? " · çalışıyor" : "")));
-
-		// Uyarı geçmişi: son verilen uyarılar (zaman, tür, yer); yere dokununca haritada açılır
-		List<YoldaAlertLog.Entry> hist = YoldaAlertLog.all(ctx);
-		TextView hh = new TextView(ctx);
-		hh.setText(hist.isEmpty() ? "Uyarı geçmişi boş" : ("Son uyarılar (" + hist.size() + ")"));
-		hh.setTextSize(18);
-		hh.setTypeface(Typeface.DEFAULT_BOLD);
-		hh.setTextColor(t.ink);
-		hh.setPadding(0, dp(24), 0, dp(8));
-		col.addView(hh);
-		int showN = histAll ? Math.min(100, hist.size()) : Math.min(8, hist.size());
-		for (int i = 0; i < showN; i++) col.addView(alertRow(ctx, t, hist.get(i)));
-		if (!hist.isEmpty()) {
-			LinearLayout acts = new LinearLayout(ctx);
-			if (hist.size() > 8) {
-				TextView more = histPill(ctx, histAll ? "Daha az göster" : "Tümünü göster");
-				more.setOnClickListener(v -> {
-					histAll = !histAll;
+				}),
+				YoldaKit.switchRow(ctx, "Hız aşımı uyarısı", over ? "Sınırın %10'u aşılınca çift bip, levha yanıp söner" : "Kapalı", over, () -> {
+					YoldaRadar.setOverspeedWarn(ctx, !over);
 					render();
-				});
-				acts.addView(more, new LinearLayout.LayoutParams(0, -1, 1f));
+				}),
+				feature(ctx, "official", "Rotadaki resmi radarlar",
+						"Hedef girince İçişleri Bakanlığı'ndan · " + ((rs != null) ? rs : "hedef yok: OpenStreetMap radarları")),
+				feature(ctx, YoldaWeatherWatch.FEATURE, "Hava uyarıları", "Yağmur, kar, sis, buzlanma ve düzelme söylenir")), 8);
+		YoldaKit.add(left, al, 16);
+
+		// Yol yardımcıları
+		LinearLayout hl = YoldaKit.section(ctx, "Yol yardımcıları");
+		List<View> help = new ArrayList<>();
+		help.add(feature(ctx, "avg", "Ortalama hız koridoru", YoldaRadar.avg.isActive()
+				? ("Koridordasın · ortalaman " + Math.max(0, YoldaRadar.avg.average()) + " km/s · " + meters(YoldaRadar.avg.meters()))
+				: "Denetim noktasından geçince ortalamanı gösterir"));
+		help.add(feature(ctx, "zones", "Okul ve hastane bölgesi", "Yaklaşınca uyarır (okullar hafta içi 07:00-18:30)"));
+		for (char k : YoldaHazards.KINDS.toCharArray()) help.add(feature(ctx, YoldaHazards.feature(k), YoldaHazards.label(k), YoldaHazards.hint(k)));
+		help.add(feature(ctx, "stops", "Yol üstü mola yerleri", "Önündeki akaryakıt ve dinlenme tesisleri"));
+		help.add(feature(ctx, "fatigue", "Mola hatırlatıcısı", "2 saat ara vermeden sürünce · şu an "
+				+ YoldaDriveCore.duration(YoldaRadar.fatigue.drivingMs())));
+		help.add(feature(ctx, "bg", "Arka planda da çalış", "Haritaya geçince, telefon kilitliyken de sesli uyarır"
+				+ (YoldaDriveService.running ? " · çalışıyor" : "")));
+		YoldaKit.add(hl, YoldaKit.list(ctx, help), 8);
+		right.addView(hl);
+
+		// Önündeki mola yerleri
+		if (on && YoldaRadar.feature(ctx, "stops")) {
+			List<YoldaDriveCore.Stop> st = YoldaRadar.stops;
+			LinearLayout ss = YoldaKit.section(ctx, st.isEmpty() ? "Önünde mola yeri yok (30 km)" : "Önündeki mola yerleri");
+			if (!st.isEmpty()) {
+				List<View> rows = new ArrayList<>();
+				for (YoldaDriveCore.Stop s : st) rows.add(stopRow(ctx, a, s));
+				YoldaKit.add(ss, YoldaKit.list(ctx, rows), 8);
 			}
+			YoldaKit.add(right, ss, 16);
+		}
+
+		// Yakındaki radarlar
+		List<Ahead> near = Double.isNaN(YoldaRadar.lat) ? java.util.Collections.emptyList()
+				: YoldaRadarCore.nearby(YoldaRadar.lat, YoldaRadar.lon, YoldaRadar.cams(), 30_000, 20);
+		LinearLayout ns = YoldaKit.section(ctx, near.isEmpty() ? "Yakında radar yok (30 km)" : "Yakındaki radarlar");
+		if (!near.isEmpty()) {
+			List<View> rows = new ArrayList<>();
+			for (Ahead n : near) rows.add(camRow(ctx, n));
+			YoldaKit.add(ns, YoldaKit.list(ctx, rows), 8);
+		}
+		YoldaKit.add(ns, YoldaKit.grid(ctx, 8,
+				YoldaKit.pill(ctx, "Buraya radar ekle", YoldaKit.Kind.GHOST, R.drawable.yi_add, v -> {
+					if (YoldaRadar.addHere(ctx)) YoldaStyle.toast(ctx, "Radar eklendi; buradan geçerken uyaracak");
+					else YoldaStyle.toast(ctx, "Konum henüz bilinmiyor");
+					render();
+				}),
+				YoldaKit.pill(ctx, "Listeyi güncelle", YoldaKit.Kind.GHOST, R.drawable.yi_refresh, v -> {
+					YoldaStyle.toast(ctx, "Radar listesi güncelleniyor…");
+					YoldaRadar.update(ctx, r -> {
+						YoldaStyle.toast(ctx, r);
+						render();
+					});
+				})), 10);
+		YoldaKit.add(right, ns, 16);
+
+		// Uyarı geçmişi
+		List<YoldaAlertLog.Entry> hist = YoldaAlertLog.all(ctx);
+		LinearLayout hs = YoldaKit.section(ctx, hist.isEmpty() ? "Uyarı geçmişi boş" : ("Son uyarılar (" + hist.size() + ")"));
+		int showN = histAll ? Math.min(100, hist.size()) : Math.min(8, hist.size());
+		for (int i = 0; i < showN; i++) YoldaKit.add(hs, alertRow(ctx, t, hist.get(i)), (i == 0) ? 8 : 0);
+		if (!hist.isEmpty()) {
+			List<View> btn = new ArrayList<>();
+			if (hist.size() > 8) btn.add(YoldaKit.pill(ctx, histAll ? "Daha az göster" : "Tümünü göster", YoldaKit.Kind.GHOST, 0, v -> {
+				histAll = !histAll;
+				render();
+			}));
 			boolean sure = System.currentTimeMillis() - histClearAt < 4000;
-			TextView clr = histPill(ctx, sure ? "Emin misin? Tekrar dokun" : "Geçmişi temizle");
-			clr.setOnClickListener(v -> {
+			btn.add(YoldaKit.pill(ctx, sure ? "Emin misin? Tekrar dokun" : "Geçmişi temizle", YoldaKit.Kind.DANGER, 0, v -> {
 				if (System.currentTimeMillis() - histClearAt < 4000) {
 					histClearAt = 0;
 					YoldaAlertLog.clear(ctx);
@@ -266,62 +306,17 @@ public class RadarFragment extends MainActivityFragment {
 					histClearAt = System.currentTimeMillis();
 				}
 				render();
-			});
-			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
-			if (acts.getChildCount() > 0) cl.leftMargin = dp(8);
-			acts.addView(clr, cl);
-			LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, dp(52));
-			al.topMargin = dp(8);
-			col.addView(acts, al);
+			}));
+			YoldaKit.add(hs, YoldaKit.grid(ctx, 8, btn.toArray(new View[0])), 4);
 		}
-
-
-
-		LinearLayout acts = new LinearLayout(ctx);
-		acts.setOrientation(LinearLayout.HORIZONTAL);
-		LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
-		alp.topMargin = dp(12);
-		col.addView(acts, alp);
-		acts.addView(button(ctx, "＋ Buraya radar ekle", v -> {
-			if (YoldaRadar.addHere(ctx)) YoldaStyle.toast(ctx, "Radar eklendi; buradan geçerken uyaracak");
-			else YoldaStyle.toast(ctx, "Konum henüz bilinmiyor");
-			render();
-		}), new LinearLayout.LayoutParams(0, dp(52), 1f));
-		LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(0, dp(52), 1f);
-		ulp.leftMargin = dp(10);
-		acts.addView(button(ctx, "↻ Listeyi güncelle", v -> {
-			YoldaStyle.toast(ctx, "Radar listesi güncelleniyor…");
-			YoldaRadar.update(ctx, r -> {
-				YoldaStyle.toast(ctx, r);
-				render();
-			});
-		}), ulp);
-
-		// Önündeki mola yerleri
-		if (on && YoldaRadar.feature(ctx, "stops")) {
-			List<YoldaDriveCore.Stop> st = YoldaRadar.stops;
-			TextView sh = text(ctx, st.isEmpty() ? "Önünde mola yeri bulunamadı (30 km)" : "Önündeki mola yerleri", 18, true, t.ink);
-			sh.setPadding(dp(4), dp(20), dp(4), dp(8));
-			col.addView(sh);
-			for (YoldaDriveCore.Stop s : st) col.addView(stopRow(ctx, a, s));
-		}
-
-		// Yakındaki radarlar
-		List<Ahead> near = Double.isNaN(YoldaRadar.lat) ? java.util.Collections.emptyList()
-				: YoldaRadarCore.nearby(YoldaRadar.lat, YoldaRadar.lon, YoldaRadar.cams(), 30_000, 20);
-		TextView h = text(ctx, near.isEmpty() ? "Yakında radar yok (30 km)" : "Yakındaki radarlar", 18, true, t.ink);
-		h.setPadding(dp(4), dp(20), dp(4), dp(8));
-		col.addView(h);
-		for (Ahead n : near) col.addView(camRow(ctx, n));
+		YoldaKit.add(col, hs, 16);
 
 		long up = YoldaRadar.updatedAt(ctx);
 		String src = "Türkiye'de " + YoldaRadar.cams().size() + " radar · kaynak: OpenStreetMap katkıcıları"
 				+ ((up > 0) ? (" · güncelleme " + new java.text.SimpleDateFormat("d MMM", new Locale("tr")).format(new java.util.Date(up)))
 				: " · uygulamayla gelen liste")
 				+ ". Radar yerleri eksik ya da eski olabilir; her zaman trafik işaretlerine uy.";
-		TextView foot = text(ctx, src, 12, false, t.muted);
-		foot.setPadding(dp(4), dp(18), dp(4), 0);
-		col.addView(foot);
+		YoldaKit.add(col, YoldaKit.text(ctx, src, 12, false, t.muted), 18);
 	}
 
 	private void askPermission(MainActivityDelegate a) {
@@ -336,11 +331,8 @@ public class RadarFragment extends MainActivityFragment {
 		LinearLayout row = new LinearLayout(ctx);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
-		row.setBackground(YoldaStyle.glass(ctx, t, 16));
-		row.setPadding(dp(14), dp(10), dp(10), dp(10));
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-		lp.topMargin = dp(8);
-		row.setLayoutParams(lp);
+		row.setMinimumHeight(dp(56));
+		row.setPadding(0, dp(8), 0, dp(8));
 		TextView d = text(ctx, meters(n.meters()), 16, true, t.ink);
 		d.setMinWidth(dp(72));
 		row.addView(d);
@@ -429,7 +421,7 @@ public class RadarFragment extends MainActivityFragment {
 
 	private View feature(Context ctx, String key, String label, String sub) {
 		boolean f = YoldaRadar.feature(ctx, key);
-		return toggle(ctx, label, f ? sub : "Kapalı", f, v -> {
+		return YoldaKit.switchRow(ctx, label, f ? sub : "Kapalı", f, () -> {
 			YoldaRadar.setFeature(ctx, key, !f);
 			YoldaStyle.toast(ctx, label + (f ? " kapatıldı" : " açıldı"));
 			render();
@@ -440,11 +432,8 @@ public class RadarFragment extends MainActivityFragment {
 		LinearLayout row = new LinearLayout(ctx);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
-		row.setBackground(YoldaStyle.glass(ctx, t, 16));
-		row.setPadding(dp(14), dp(10), dp(10), dp(10));
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-		lp.topMargin = dp(8);
-		row.setLayoutParams(lp);
+		row.setMinimumHeight(dp(56));
+		row.setPadding(0, dp(8), 0, dp(8));
 		TextView d = text(ctx, meters(s.meters()), 16, true, t.ink);
 		d.setMinWidth(dp(72));
 		row.addView(d);

@@ -29,6 +29,7 @@ import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.YoldaPharmacy.Pharmacy;
 import me.aap.fermata.ui.fragment.YoldaPharmacy.Place;
+import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaStyle;
 
 /**
@@ -124,65 +125,41 @@ public class PharmacyFragment extends MainActivityFragment {
 		Place ilce = YoldaPharmacy.selectedIlce(ctx);
 		if (il != null) offset = Math.max(YoldaPharmacy.minOffset(il), Math.min(YoldaPharmacy.maxOffset(il), offset));
 
-		ScrollView scroll = new ScrollView(ctx);
-		scroll.setVerticalScrollBarEnabled(false);
-		LinearLayout col = new LinearLayout(ctx);
-		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(YoldaStyle.side(ctx)), dp(YoldaStyle.top(ctx)), dp(YoldaStyle.side(ctx)), dp(190));
-		scroll.addView(col, new ScrollView.LayoutParams(-1, -2));
-		root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+		LinearLayout col = YoldaKit.page(root, ctx);
+		validity = YoldaKit.one(ctx, "", 14, false, t.muted);
+		View head = YoldaKit.header(ctx, "Nöbetçi eczane", null);
+		((LinearLayout) ((LinearLayout) head).getChildAt(0)).addView(validity);
+		col.addView(head);
 
-		TextView title = text(ctx, "Nöbetçi eczaneler", YoldaStyle.titleSp(ctx), true, t.ink);
-		title.setSingleLine(true);
-		title.setEllipsize(TextUtils.TruncateAt.END);
-		col.addView(title);
-
-		// Tarih: ‹ Bugün · 13 Kasım Cuma ›
-		LinearLayout dateRow = hrow(ctx);
-		LinearLayout.LayoutParams drp = new LinearLayout.LayoutParams(-1, -2);
-		drp.topMargin = dp(14);
-		col.addView(dateRow, drp);
+		// Gün (‹ GÜN ›) ve bölge (il, ilçe): büyük seçiciler, yazılar kesilmez
 		boolean canPrev = (il != null) && (offset > YoldaPharmacy.minOffset(il));
 		boolean canNext = (il != null) && (offset < YoldaPharmacy.maxOffset(il));
+		LinearLayout dateRow = hrow(ctx);
 		dateRow.addView(round(ctx, R.drawable.yi_left, "Önceki gün", canPrev, v -> {
 			offset--;
 			render();
 		}), sq(52));
-		TextView date = text(ctx, YoldaPharmacy.dayLabel(offset), 18, true, t.ink);
-		date.setGravity(Gravity.CENTER);
-		date.setSingleLine(true);
-		date.setEllipsize(TextUtils.TruncateAt.END);
-		date.setBackground(YoldaStyle.glass(ctx, t, 999));
-		date.setPadding(dp(16), 0, dp(16), 0);
-		date.setContentDescription("Tarih: " + YoldaPharmacy.dayLabel(offset) + ". Bugüne dönmek için dokun");
-		date.setOnClickListener(v -> {
+		View day = selector(ctx, "Gün", YoldaPharmacy.dayLabel(offset), v -> {
 			offset = 0;
 			render();
 		});
-		LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(0, dp(52), 1f);
-		dlp.leftMargin = dlp.rightMargin = dp(10);
-		dateRow.addView(date, dlp);
+		day.setContentDescription("Tarih: " + YoldaPharmacy.dayLabel(offset) + ". Bugüne dönmek için dokun");
+		LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(0, -2, 1f);
+		dlp.leftMargin = dlp.rightMargin = dp(8);
+		dateRow.addView(day, dlp);
 		dateRow.addView(round(ctx, R.drawable.yi_right, "Sonraki gün", canNext, v -> {
 			offset++;
 			render();
 		}), sq(52));
-		validity = text(ctx, "", 13, false, t.muted);
-		validity.setPadding(dp(4), dp(8), dp(4), 0);
-		col.addView(validity);
-
-		// İl ve ilçe
-		LinearLayout filters = hrow(ctx);
-		LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
-		flp.topMargin = dp(14);
-		col.addView(filters, flp);
-		filters.addView(selector(ctx, "İl", (il != null) ? il.name() : "Seç", v -> pickIl()),
-				new LinearLayout.LayoutParams(0, dp(56), 1f));
-		LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, dp(56), 1f);
-		ilp.leftMargin = dp(10);
-		filters.addView(selector(ctx, "İlçe", (ilce != null) ? ilce.name() : "Tüm ilçeler", v -> {
-			if (il != null) pickIlce(il);
-			else pickIl();
-		}), ilp);
+		LinearLayout filters = YoldaKit.grid(ctx, 8,
+				selector(ctx, "İl", (il != null) ? il.name() : "Seç", v -> pickIl()),
+				selector(ctx, "İlçe", (ilce != null) ? ilce.name() : "Tüm ilçeler", v -> {
+					if (il != null) pickIlce(il);
+					else pickIl();
+				}));
+		LinearLayout[] sel = YoldaKit.columns(col, 1f, 1f);
+		sel[0].addView(dateRow);
+		sel[1].addView(filters);
 
 		// Yıldızlılar: tek dokunuşla seçilir
 		View stars = starChips(ctx, il, ilce);
@@ -193,7 +170,7 @@ public class PharmacyFragment extends MainActivityFragment {
 		}
 
 		status = text(ctx, "", 14, false, t.muted);
-		status.setPadding(dp(4), dp(14), dp(4), dp(6));
+		status.setPadding(dp(4), dp(16), dp(4), dp(8));
 		status.setSingleLine(true);
 		status.setEllipsize(TextUtils.TruncateAt.END);
 		col.addView(status);
@@ -294,19 +271,40 @@ public class PharmacyFragment extends MainActivityFragment {
 		}
 		status.setText(l.size() + " nöbetçi eczane" + near);
 		if ((offset == 0) && (myLoc != null)) YoldaPharmacy.rememberNearest(ctx, l); // kart ve telefon karosu için
-		for (Pharmacy p : l) {
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-			lp.bottomMargin = dp(12);
-			listBox.addView(card(ctx, p), lp);
+		// En yakın (ya da ilk) eczane büyük kartta; kalanlar mesafeli satırlar
+		LinearLayout[] cs = YoldaKit.columns(listBox, 1.1f, 1f);
+		cs[0].addView(card(ctx, l.get(0), (myLoc != null) && l.get(0).hasLocation()));
+		if (l.size() > 1) {
+			List<View> rows = new ArrayList<>();
+			for (int i = 1; i < l.size(); i++) rows.add(rowOf(ctx, l.get(i)));
+			cs[1].addView(YoldaKit.list(ctx, rows));
 		}
 	}
 
-	private View card(Context ctx, Pharmacy p) {
-		LinearLayout c = new LinearLayout(ctx);
-		c.setOrientation(LinearLayout.VERTICAL);
-		c.setBackground(YoldaStyle.glass(ctx, t, 22));
-		c.setPadding(dp(18), dp(16), dp(18), dp(16));
+	/** Eczane satırı (listede): ad, semt / adres, uzaklık, yol tarifi; dokununca yol tarifi. */
+	private View rowOf(Context ctx, Pharmacy p) {
+		String sub = !p.district().isEmpty() ? p.district() : p.address();
+		LinearLayout right = hrow(ctx);
+		if ((myLoc != null) && p.hasLocation()) {
+			TextView km = YoldaKit.one(ctx, YoldaPharmacy.fmtKm(YoldaPharmacy.km(myLoc[0], myLoc[1], p.lat(), p.lon())), 15, true, t.ink);
+			LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-2, -2);
+			kl.rightMargin = dp(10);
+			right.addView(km, kl);
+		}
+		if (!p.phone().isEmpty()) {
+			View call = YoldaKit.round(ctx, R.drawable.yi_phone, "Ara: " + p.phone(), YoldaKit.Kind.GHOST, 44, v -> call(p));
+			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(44), dp(44));
+			cl.rightMargin = dp(6);
+			right.addView(call, cl);
+		}
+		right.addView(YoldaKit.round(ctx, R.drawable.yi_nav, "Yol tarifi: " + p.name(), YoldaKit.Kind.GHOST, 44, v -> navigate(p)));
+		return YoldaKit.row(ctx, 0, 0, p.name(), sub, right, v -> navigate(p));
+	}
+
+	private View card(Context ctx, Pharmacy p, boolean nearest) {
+		LinearLayout c = YoldaKit.tinted(ctx, 0xFFF87171, 16);
 		c.setContentDescription(p.name());
+		c.addView(YoldaKit.label(ctx, nearest ? "En yakın" : "Nöbetçi", 0xFFFCA5A5));
 
 		LinearLayout top = hrow(ctx);
 		ImageView ic = new ImageView(ctx);
@@ -587,7 +585,8 @@ public class PharmacyFragment extends MainActivityFragment {
 	private View selector(Context ctx, String label, String value, View.OnClickListener click) {
 		LinearLayout b = hrow(ctx);
 		b.setBackground(YoldaStyle.glass(ctx, t, 18));
-		b.setPadding(dp(16), 0, dp(12), 0);
+		b.setPadding(dp(14), dp(8), dp(10), dp(8));
+		b.setMinimumHeight(dp(58));
 		b.setClickable(true);
 		b.setOnClickListener(click);
 		b.setContentDescription(label + ": " + value);
@@ -596,8 +595,8 @@ public class PharmacyFragment extends MainActivityFragment {
 		TextView l = text(ctx, label.toUpperCase(new java.util.Locale("tr", "TR")), 11, true, t.muted);
 		l.setLetterSpacing(0.1f);
 		txt.addView(l);
-		TextView v = text(ctx, value, 17, true, t.ink);
-		v.setSingleLine(true);
+		TextView v = text(ctx, value, 16, true, t.ink);
+		v.setMaxLines(2); // "Bugün · 5 Aralık Cumartesi" kesilmesin
 		v.setEllipsize(TextUtils.TruncateAt.END);
 		txt.addView(v);
 		b.addView(txt, new LinearLayout.LayoutParams(0, -2, 1f));

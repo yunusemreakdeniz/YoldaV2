@@ -48,10 +48,10 @@ public final class YoldaKit {
 		return theme(c).accent | 0xFF000000;
 	}
 
-	/** İki sütun: araçta ya da geniş yatay ekranda. */
+	/** Geniş yatay ekran (alt boşluk ve yoğunluk kararları için; sütun kararı {@link Adaptive}'te). */
 	public static boolean wide(Context c) {
 		int w = YoldaStyle.widthDp(c), h = YoldaStyle.heightDp(c);
-		return (w >= 600) && (w > h);
+		return w > h;
 	}
 
 	// ---- yazı ----
@@ -210,26 +210,78 @@ public final class YoldaKit {
 		return l;
 	}
 
-	/** İki sütun (geniş ekranda yan yana, dar ekranda alt alta). Döner: [sol, sağ]. */
+	/** İki sütun: kullanılabilir genişlik 560 dp'yi geçince yan yana, değilse alt alta. Döner: [sol, sağ]. */
 	public static LinearLayout[] columns(LinearLayout parent, float leftWeight, float rightWeight) {
 		Context c = parent.getContext();
-		boolean w = wide(c);
-		LinearLayout box = w ? hbox(c) : vbox(c);
-		if (w) box.setGravity(Gravity.TOP);
+		Adaptive box = new Adaptive(c, leftWeight, rightWeight);
 		LinearLayout l = vbox(c), r = vbox(c);
-		if (w) {
-			box.addView(l, new LinearLayout.LayoutParams(0, -2, leftWeight));
-			LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -2, rightWeight);
-			rp.leftMargin = dp(c, 14);
-			box.addView(r, rp);
-		} else {
-			box.addView(l, new LinearLayout.LayoutParams(-1, -2));
-			LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-			rp.topMargin = dp(c, 14);
-			box.addView(r, rp);
-		}
+		box.addView(l);
+		box.addView(r);
 		add(parent, box);
 		return new LinearLayout[]{l, r};
+	}
+
+	/** Genişliğe göre yönünü kendisi seçen iki sütunlu kutu (araçta sol sütunun yanındaki alan dar kalabilir). */
+	public static final class Adaptive extends LinearLayout {
+		private final float lw, rw;
+
+		Adaptive(Context c, float lw, float rw) {
+			super(c);
+			this.lw = lw;
+			this.rw = rw;
+		}
+
+		@Override
+		protected void onMeasure(int ws, int hs) {
+			int w = MeasureSpec.getSize(ws);
+			boolean side = (MeasureSpec.getMode(ws) != MeasureSpec.UNSPECIFIED) && (w >= dp(getContext(), 560));
+			if ((getChildCount() == 2) && ((getOrientation() == HORIZONTAL) != side || (getTag() == null))) {
+				setTag(Boolean.TRUE);
+				setOrientation(side ? HORIZONTAL : VERTICAL);
+				LayoutParams a = side ? new LayoutParams(0, -2, lw) : new LayoutParams(-1, -2);
+				LayoutParams b = side ? new LayoutParams(0, -2, rw) : new LayoutParams(-1, -2);
+				if (side) b.leftMargin = dp(getContext(), 14);
+				else b.topMargin = dp(getContext(), 14);
+				getChildAt(0).setLayoutParams(a);
+				getChildAt(1).setLayoutParams(b);
+			}
+			super.onMeasure(ws, hs);
+		}
+	}
+
+	/** Kullanılabilir genişliğe göre sütun sayısı seçen ızgara (ör. kanal logoları). */
+	public static final class AutoGrid extends LinearLayout {
+		private final int minCellDp, gapDp;
+		private final java.util.List<View> cells;
+		private int cols = -1;
+
+		public AutoGrid(Context c, int minCellDp, int gapDp, java.util.List<View> cells) {
+			super(c);
+			setOrientation(VERTICAL);
+			this.minCellDp = minCellDp;
+			this.gapDp = gapDp;
+			this.cells = cells;
+		}
+
+		@Override
+		protected void onMeasure(int ws, int hs) {
+			int w = MeasureSpec.getSize(ws);
+			int n = Math.max(1, (w + dp(getContext(), gapDp)) / dp(getContext(), minCellDp + gapDp));
+			if (n != cols) {
+				cols = n;
+				removeAllViews();
+				for (View v : cells) if (v.getParent() instanceof ViewGroup g) g.removeView(v);
+				for (int i = 0; i < cells.size(); i += n) {
+					View[] rc = new View[n];
+					for (int k = 0; k < n; k++) rc[k] = (i + k < cells.size()) ? cells.get(i + k) : new View(getContext());
+					LinearLayout row = grid(getContext(), gapDp, rc);
+					LayoutParams lp = new LayoutParams(-1, -2);
+					if (i > 0) lp.topMargin = dp(getContext(), gapDp);
+					addView(row, lp);
+				}
+			}
+			super.onMeasure(ws, hs);
+		}
 	}
 
 	/** Eşit genişlikte yan yana ızgara satırı. */
