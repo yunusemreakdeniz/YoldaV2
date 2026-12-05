@@ -10,7 +10,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -19,6 +18,7 @@ import androidx.annotation.Nullable;
 import me.aap.fermata.R;
 import me.aap.fermata.media.engine.YoldaEq;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaStyle;
 
 /**
@@ -94,79 +94,53 @@ public class EqFragment extends MainActivityFragment {
 		MainActivityDelegate a = getActivityDelegate();
 		t = YoldaStyle.current(ctx);
 		root.removeAllViews();
-		YoldaStyle.applyScreenBackground(root, t);
-		ScrollView sv = new ScrollView(ctx);
-		sv.setVerticalScrollBarEnabled(false);
-		LinearLayout col = new LinearLayout(ctx);
-		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(YoldaStyle.side(ctx)), dp(YoldaStyle.top(ctx)), dp(YoldaStyle.side(ctx)), dp(160));
-		sv.addView(col, new ScrollView.LayoutParams(-1, -2));
-		root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
-
-		col.addView(text(ctx, "Ekolayzer", YoldaStyle.titleSp(ctx), true, t.ink));
-		TextView sub = text(ctx, "Sesle: “rock ekolayzer”, “ses modunu konuşma yap”, “ekolayzeri kapat”", 14, false, t.muted);
-		sub.setPadding(0, dp(4), 0, dp(8));
-		col.addView(sub);
-
+		LinearLayout col = YoldaKit.page(root, ctx);
 		String cur = YoldaEq.current(ctx);
-		String[] names = YoldaEq.names();
-		for (int i = 0; i < names.length; i += 2) {
-			LinearLayout rw = new LinearLayout(ctx);
-			LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(88));
-			rl.topMargin = dp(8);
-			for (int c = 0; c < 2; c++) {
-				LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, -1, 1f);
-				if (c == 1) bl.leftMargin = dp(8);
-				if (i + c >= names.length) {
-					rw.addView(new View(ctx), bl);
-					continue;
-				}
-				String n = names[i + c];
-				boolean sel = n.equals(cur);
-				LinearLayout b = new LinearLayout(ctx);
-				b.setOrientation(LinearLayout.VERTICAL);
-				b.setGravity(Gravity.CENTER_VERTICAL);
-				b.setPadding(dp(16), dp(8), dp(16), dp(8));
-				if (sel) {
-					GradientDrawable g = new GradientDrawable();
-					g.setCornerRadius(dp(20));
-					g.setColor(0xFFFFF4D6);
-					b.setBackground(g);
-				} else {
-					b.setBackground(YoldaStyle.glass(ctx, t, 20));
-				}
-				b.addView(text(ctx, (sel ? "✓ " : "") + n, 20, true, sel ? 0xFF111827 : t.ink));
-				b.addView(text(ctx, hint(n), 13, false, sel ? 0xFF374151 : t.muted));
-				b.setClickable(true);
-				b.setContentDescription("Ses ayarı " + n + (sel ? ", seçili" : ""));
-				b.setOnClickListener(v -> {
-					YoldaEq.setCurrent(ctx, n);
-					a.getMediaSessionCallback().yoldaEqChanged();
-					YoldaStyle.toast(ctx, "Ses ayarı: " + n);
-					render();
-				});
-				rw.addView(b, bl);
-			}
-			col.addView(rw, rl);
-		}
-
-		col.addView(bandsPanel(ctx, a, cur));
-
 		var eng = a.getMediaSessionCallback().getEngine();
 		boolean can = (eng != null) && (eng.getAudioEffects() != null);
-		TextView bands = text(ctx, can ? "Gelişmiş ayarlar (Fermata)" : "Gelişmiş ayarlar (önce bir şey çal)", 16, true, can ? t.ink : t.muted);
-		bands.setGravity(Gravity.CENTER);
-		bands.setBackground(YoldaStyle.glass(ctx, t, 999));
-		bands.setClickable(true);
-		bands.setContentDescription("Gelişmiş ekolayzer ayarları");
-		bands.setOnClickListener(v -> {
-			var e = a.getMediaSessionCallback().getEngine();
-			if ((e != null) && (e.getAudioEffects() != null)) a.showFragment(R.id.audio_effects_fragment);
-			else YoldaStyle.toast(ctx, "Bant ayarları için önce bir şey çal");
-		});
-		LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(56));
-		bl.topMargin = dp(24);
-		col.addView(bands, bl);
+		col.addView(YoldaKit.header(ctx, "Ekolayzer", "Şu an: " + cur + " · " + hint(cur),
+				YoldaKit.round(ctx, R.drawable.yi_settings, can ? "Gelişmiş ayarlar" : "Gelişmiş ayarlar (önce bir şey çal)",
+						YoldaKit.Kind.GHOST, 52, v -> {
+							var e = a.getMediaSessionCallback().getEngine();
+							if ((e != null) && (e.getAudioEffects() != null)) a.showFragment(R.id.audio_effects_fragment);
+							else YoldaStyle.toast(ctx, "Bant ayarları için önce bir şey çal");
+						})));
+		LinearLayout[] cs = YoldaKit.columns(col, 1, 1);
+
+		// Hazır ayarlar
+		YoldaKit.add(cs[0], YoldaKit.label(ctx, "Hazır ayarlar"), 0);
+		java.util.List<View> tiles = new java.util.ArrayList<>();
+		for (String n : YoldaEq.names()) {
+			boolean sel = n.equals(cur);
+			LinearLayout b = YoldaKit.vbox(ctx);
+			b.setGravity(Gravity.CENTER_VERTICAL);
+			b.setPadding(dp(14), dp(10), dp(14), dp(10));
+			b.setMinimumHeight(dp(76));
+			YoldaKit.select(b, sel);
+			b.addView(YoldaKit.one(ctx, n, 18, true, t.ink));
+			TextView h = YoldaKit.text(ctx, hint(n), 12, false, t.muted);
+			h.setMaxLines(2);
+			h.setEllipsize(android.text.TextUtils.TruncateAt.END);
+			LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-2, -2);
+			hp.topMargin = dp(3);
+			b.addView(h, hp);
+			b.setClickable(true);
+			b.setContentDescription("Ses ayarı " + n + (sel ? ", seçili" : ""));
+			b.setOnClickListener(v -> {
+				YoldaStyle.haptic(v);
+				YoldaEq.setCurrent(ctx, n);
+				a.getMediaSessionCallback().yoldaEqChanged();
+				YoldaStyle.toast(ctx, "Ses ayarı: " + n);
+				render();
+			});
+			tiles.add(b);
+		}
+		YoldaKit.add(cs[0], new YoldaKit.AutoGrid(ctx, 140, 8, tiles), 8);
+		YoldaKit.add(cs[0], YoldaKit.note(ctx, R.drawable.yi_mic, YoldaKit.accent(ctx),
+				"Sesle: “rock ekolayzer”, “ses modunu konuşma yap”, “ekolayzeri kapat”"), 12);
+
+		// Bantlar
+		YoldaKit.add(cs[1], bandsPanel(ctx, a, cur), 0);
 	}
 
 	/**

@@ -10,7 +10,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -21,6 +20,7 @@ import java.util.List;
 import me.aap.fermata.R;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaStyle;
 
 /**
@@ -81,78 +81,35 @@ public class HistoryFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		t = YoldaStyle.current(ctx);
 		root.removeAllViews();
-		YoldaStyle.applyScreenBackground(root, t);
-		ScrollView sv = new ScrollView(ctx);
-		sv.setVerticalScrollBarEnabled(false);
-		LinearLayout col = new LinearLayout(ctx);
-		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(YoldaStyle.side(ctx)), dp(YoldaStyle.top(ctx)), dp(YoldaStyle.side(ctx)), dp(160));
-		sv.addView(col, new ScrollView.LayoutParams(-1, -2));
-		root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
-
-		col.addView(text(ctx, "Kaldığın yerden", YoldaStyle.titleSp(ctx), true, t.ink));
+		LinearLayout col = YoldaKit.page(root, ctx);
 		List<YoldaPlayHistory.Entry> l = YoldaPlayHistory.all(ctx);
+		col.addView(YoldaKit.header(ctx, "Kaldığın yerden", l.isEmpty() ? "Dinlediklerin burada" : (l.size() + " kayıt")));
 		if (l.isEmpty()) {
-			TextView m = text(ctx, "Henüz bir şey dinlemedin. Kanal, radyo, şarkı ya da video açınca burada listelenir.", 16, false, t.muted);
-			m.setPadding(0, dp(16), 0, 0);
-			col.addView(m);
+			YoldaKit.add(col, YoldaKit.empty(ctx, "Henüz bir şey dinlemedin. Kanal, radyo, şarkı ya da video açınca burada listelenir.", null), 16);
 			return;
 		}
 		long now = System.currentTimeMillis();
 		MainActivityDelegate a = getActivityDelegate();
+		LinearLayout[] cs = YoldaKit.columns(col, 1, 1.1f);
 
 		// En üstte: sonuncuyu sürdür
 		YoldaPlayHistory.Entry first = l.get(0);
-		LinearLayout hero = new LinearLayout(ctx);
-		hero.setOrientation(LinearLayout.VERTICAL);
-		hero.setBackground(YoldaStyle.selected(ctx, 20));
-		hero.setPadding(dp(16), dp(16), dp(16), dp(16));
-		hero.addView(text(ctx, first.kind() + " · " + YoldaPlayHistory.ago(first.at(), now), 14, false, t.ink));
-		TextView hn = text(ctx, "▶  " + first.name(), 24, true, t.ink);
+		LinearLayout hero = YoldaKit.tinted(ctx, YoldaKit.accent(ctx), 18);
+		hero.addView(YoldaKit.label(ctx, first.kind() + " · " + YoldaPlayHistory.ago(first.at(), now)));
+		TextView hn = YoldaKit.text(ctx, first.name(), 24, true, t.ink);
 		hn.setMaxLines(2);
 		hn.setEllipsize(TextUtils.TruncateAt.END);
-		hero.addView(hn);
-		if (first.percent() >= 0) hero.addView(progress(ctx, first.percent()));
-		hero.setClickable(true);
+		YoldaKit.add(hero, hn, 8);
+		if (first.percent() >= 0) {
+			YoldaKit.add(hero, YoldaKit.bar(ctx, first.percent(), YoldaKit.accent(ctx)), 12);
+			YoldaKit.add(hero, YoldaKit.one(ctx, "%" + first.percent() + " dinlendi", 13, false, t.muted), 6);
+		}
+		YoldaKit.add(hero, YoldaKit.pill(ctx, (first.percent() > 0) ? "Devam et" : "Aç", YoldaKit.Kind.PRIMARY, R.drawable.yi_play,
+				v -> play(a, first)), 14);
 		hero.setContentDescription("Sürdür: " + first.name());
-		hero.setOnClickListener(v -> play(a, first));
-		LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
-		hl.topMargin = dp(16);
-		col.addView(hero, hl);
-
-		// Geri kalanı
-		if (l.size() > 1) {
-			TextView sec = text(ctx, "Önceki", 18, true, t.ink);
-			sec.setPadding(0, dp(24), 0, dp(4));
-			col.addView(sec);
-		}
-		for (int i = 1; i < l.size(); i++) {
-			YoldaPlayHistory.Entry e = l.get(i);
-			LinearLayout row = new LinearLayout(ctx);
-			row.setGravity(Gravity.CENTER_VERTICAL);
-			row.setBackground(YoldaStyle.glass(ctx, t, 16));
-			row.setPadding(dp(16), dp(8), dp(8), dp(8));
-			row.setMinimumHeight(dp(64));
-			LinearLayout tx = new LinearLayout(ctx);
-			tx.setOrientation(LinearLayout.VERTICAL);
-			TextView n = text(ctx, e.name(), 16, true, t.ink);
-			n.setSingleLine(true);
-			n.setEllipsize(TextUtils.TruncateAt.END);
-			tx.addView(n);
-			int pc = e.percent();
-			tx.addView(text(ctx, e.kind() + " · " + YoldaPlayHistory.ago(e.at(), now) + ((pc >= 0) ? (" · %" + pc + " dinlendi") : ""),
-					13, false, t.muted));
-			if (pc >= 0) tx.addView(progress(ctx, pc));
-			row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
-			row.addView(button(ctx, (pc > 0) ? "Devam et" : "Aç", v -> play(a, e)), new LinearLayout.LayoutParams(-2, dp(48)));
-			row.setContentDescription(e.name() + ", " + YoldaPlayHistory.ago(e.at(), now));
-			LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
-			rl.topMargin = dp(8);
-			col.addView(row, rl);
-		}
-
+		YoldaKit.add(cs[0], hero, 0);
 		boolean sure = System.currentTimeMillis() - clearAskedAt < 4000;
-		TextView clr = button(ctx, sure ? "Emin misin? Tekrar dokun" : "Geçmişi temizle", v -> {
+		YoldaKit.add(cs[0], YoldaKit.pill(ctx, sure ? "Emin misin? Tekrar dokun" : "Geçmişi temizle", YoldaKit.Kind.DANGER, 0, v -> {
 			if (System.currentTimeMillis() - clearAskedAt < 4000) {
 				clearAskedAt = 0;
 				YoldaPlayHistory.clear(ctx);
@@ -161,10 +118,32 @@ public class HistoryFragment extends MainActivityFragment {
 				clearAskedAt = System.currentTimeMillis();
 			}
 			render();
-		});
-		LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, dp(52));
-		cl.topMargin = dp(24);
-		col.addView(clr, cl);
+		}), 12);
+
+		// Geri kalanı
+		if (l.size() > 1) {
+			YoldaKit.add(cs[1], YoldaKit.label(ctx, "Önceki"), 0);
+			java.util.List<View> rows = new java.util.ArrayList<>();
+			for (int i = 1; i < l.size(); i++) {
+				YoldaPlayHistory.Entry e = l.get(i);
+				int pc = e.percent();
+				rows.add(YoldaKit.row(ctx, icon(e.kind()), YoldaKit.accent(ctx), e.name(),
+						e.kind() + " · " + YoldaPlayHistory.ago(e.at(), now) + ((pc >= 0) ? (" · %" + pc + " dinlendi") : ""),
+						YoldaKit.round(ctx, R.drawable.yi_play, ((pc > 0) ? "Devam et: " : "Aç: ") + e.name(), YoldaKit.Kind.GHOST, 44,
+								v -> play(a, e)), v -> play(a, e)));
+			}
+			YoldaKit.add(cs[1], YoldaKit.list(ctx, rows), 8);
+		}
+	}
+
+	private static int icon(String kind) {
+		if (kind == null) return R.drawable.yi_play;
+		return switch (kind) {
+			case "TV" -> R.drawable.yi_tv;
+			case "Radyo" -> R.drawable.yi_live;
+			case "Video", "YouTube" -> R.drawable.yi_youtube;
+			default -> R.drawable.yi_music;
+		};
 	}
 
 	/** Geçmişteki öğeyi aç: adresiyle (radyo dizini / yedek TV) ya da kütüphane kimliğiyle. */
@@ -179,41 +158,6 @@ public class HistoryFragment extends MainActivityFragment {
 			if (it instanceof MediaLib.PlayableItem pi) a.getBody().playItem(pi);
 			else YoldaStyle.toast(a.getContext(), e.name() + " bulunamadı");
 		});
-	}
-
-	private View progress(Context ctx, int percent) {
-		FrameLayout bar = new FrameLayout(ctx);
-		android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-		bg.setCornerRadius(dp(3));
-		bg.setColor(0x33FFFFFF);
-		bar.setBackground(bg);
-		View fill = new View(ctx);
-		android.graphics.drawable.GradientDrawable fg = new android.graphics.drawable.GradientDrawable();
-		fg.setCornerRadius(dp(3));
-		fg.setColor(t.accent | 0xFF000000);
-		fill.setBackground(fg);
-		bar.addView(fill, new FrameLayout.LayoutParams(0, -1));
-		bar.post(() -> {
-			ViewGroup.LayoutParams lp = fill.getLayoutParams();
-			lp.width = bar.getWidth() * percent / 100;
-			fill.setLayoutParams(lp);
-		});
-		LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, dp(6));
-		l.topMargin = dp(8);
-		bar.setLayoutParams(l);
-		return bar;
-	}
-
-	private TextView button(Context ctx, String label, View.OnClickListener click) {
-		TextView b = text(ctx, label, 15, true, t.ink);
-		b.setGravity(Gravity.CENTER);
-		b.setSingleLine(true);
-		b.setBackground(YoldaStyle.glass(ctx, t, 999));
-		b.setPadding(dp(16), 0, dp(16), 0);
-		b.setClickable(true);
-		b.setOnClickListener(click);
-		b.setContentDescription(label);
-		return b;
 	}
 
 	private static TextView text(Context ctx, String s, float size, boolean bold, int color) {

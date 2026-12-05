@@ -183,7 +183,9 @@ public final class YoldaKit {
 		row.addView(tl, new LinearLayout.LayoutParams(0, -2, 1f));
 		if (actions != null) for (View a : actions) {
 			if (a == null) continue;
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+			ViewGroup.LayoutParams own = a.getLayoutParams();
+			LinearLayout.LayoutParams lp = (own != null) ? new LinearLayout.LayoutParams(own.width, own.height)
+					: new LinearLayout.LayoutParams(-2, -2);
 			lp.leftMargin = dp(c, 8);
 			row.addView(a, lp);
 		}
@@ -193,7 +195,8 @@ public final class YoldaKit {
 
 	/** Dikey boşlukla ekler. */
 	public static <V extends View> V add(LinearLayout parent, V v, int topDp) {
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+		ViewGroup.LayoutParams own = v.getLayoutParams();
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, ((own != null) && (own.height > 0)) ? own.height : -2);
 		if (parent.getChildCount() > 0) lp.topMargin = dp(parent.getContext(), topDp);
 		parent.addView(v, lp);
 		return v;
@@ -384,6 +387,16 @@ public final class YoldaKit {
 		});
 		b.setLayoutParams(new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp)));
 		return b;
+	}
+
+	/** Satır sonundaki küçük ok (dokunulabilir satır işareti). */
+	public static ImageView chevron(Context c) {
+		ImageView iv = new ImageView(c);
+		iv.setImageResource(me.aap.fermata.R.drawable.yi_chevron);
+		iv.setImageTintList(ColorStateList.valueOf(theme(c).muted));
+		iv.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 22), dp(c, 22)));
+		iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+		return iv;
 	}
 
 	/** Renkli kare simge kutusu. */

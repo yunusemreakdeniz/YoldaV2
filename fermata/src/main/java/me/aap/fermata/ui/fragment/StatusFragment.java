@@ -4,26 +4,23 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.BatteryManager;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.telephony.SignalStrength;
 import android.telephony.TelephonyManager;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import me.aap.fermata.R;
+import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaStyle;
 
 /**
@@ -134,160 +131,82 @@ public class StatusFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		t = YoldaStyle.current(ctx);
 		root.removeAllViews();
-		YoldaStyle.applyScreenBackground(root, t);
-		ScrollView sv = new ScrollView(ctx);
-		sv.setVerticalScrollBarEnabled(false);
-		LinearLayout col = new LinearLayout(ctx);
-		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(YoldaStyle.side(ctx)), dp(YoldaStyle.top(ctx)), dp(YoldaStyle.side(ctx)), dp(160));
-		sv.addView(col, new ScrollView.LayoutParams(-1, -2));
-		root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
-		col.addView(text(ctx, "Telefon durumu", YoldaStyle.titleSp(ctx), true, t.ink));
-
-		// Üç kutu: pil, bağlantı, sinyal
+		LinearLayout col = YoldaKit.page(root, ctx);
 		int[] b = battery(ctx);
 		int sg = signal(ctx);
-		String[][] boxes = {{"Pil", (b[0] >= 0) ? ("%" + b[0]) : "?", (b[1] == 1) ? "Şarj oluyor" : "Şarjda değil"},
-				{"Bağlantı", network(ctx), YoldaData.onMobile(ctx) ? "Veri sayılıyor" : "Veri sayılmıyor"},
-				{"Sinyal", (sg >= 0) ? ("▂▄▆█".substring(0, Math.max(1, sg)) + " " + sg + "/4") : "?", "Mobil şebeke"}};
-		LinearLayout rw = new LinearLayout(ctx);
-		LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(104));
-		rl.topMargin = dp(16);
-		for (int i = 0; i < boxes.length; i++) {
-			LinearLayout bx = card(ctx);
-			bx.setGravity(Gravity.CENTER_VERTICAL);
-			bx.addView(text(ctx, boxes[i][0], 13, false, t.muted));
-			bx.addView(text(ctx, boxes[i][1], 22, true, t.ink));
-			bx.addView(text(ctx, boxes[i][2], 12, false, t.muted));
-			LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, -1, 1f);
-			if (i > 0) bl.leftMargin = dp(8);
-			rw.addView(bx, bl);
-		}
-		col.addView(rw, rl);
+		String net = network(ctx);
+		col.addView(YoldaKit.header(ctx, "Telefon durumu", ((b[0] >= 0) ? ("Pil %" + b[0]) : "Pil ?") + " · " + net,
+				YoldaKit.round(ctx, R.drawable.yi_refresh, "Yenile", YoldaKit.Kind.GHOST, 52, v -> render())));
 
+		// Üç kutu: pil, bağlantı, sinyal (dar alanda alt alta kayar)
+		java.util.List<View> boxes = new java.util.ArrayList<>();
+		boxes.add(YoldaKit.stat(ctx, 0, 0, "Pil", (b[0] >= 0) ? ("%" + b[0]) : "?", (b[1] == 1) ? "Şarj oluyor" : "Şarjda değil"));
+		boxes.add(YoldaKit.stat(ctx, 0, 0, "Bağlantı", net, YoldaData.onMobile(ctx) ? "Veri sayılıyor" : "Veri sayılmıyor"));
+		boxes.add(YoldaKit.stat(ctx, 0, 0, "Sinyal", (sg >= 0) ? (sg + "/4") : "?", "Mobil şebeke"));
+		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 110, 8, boxes), 16);
+
+		LinearLayout[] cs = YoldaKit.columns(col, 1, 1);
 		// Mobil veri
 		long used = YoldaData.usedThisMonth(ctx);
 		int lim = YoldaData.limitMb(ctx);
 		int pc = YoldaData.percent(used, lim);
-		LinearLayout dc = card(ctx);
-		LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
-		dl.topMargin = dp(16);
-		dc.addView(text(ctx, "Bu ay mobil veri (Yolda)", 14, false, t.muted));
-		dc.addView(text(ctx, YoldaData.size(used) + ((lim > 0) ? (" / " + YoldaData.size(lim * 1024L * 1024L) + " · %" + pc) : ""), 26, true,
-				(pc >= 100) ? 0xFFF87171 : t.ink));
-		if (lim > 0) dc.addView(bar(ctx, Math.min(100, pc)));
-		col.addView(dc, dl);
-		TextView lh = text(ctx, "Aylık sınır ve uyarı (%80'de ve sınırda sesli uyarır, sınırda video 360p'ye iner)", 14, false, t.muted);
-		lh.setPadding(0, dp(16), 0, dp(4));
-		col.addView(lh);
-		LinearLayout chips = new LinearLayout(ctx);
-		for (int mb : LIMITS_MB) {
-			boolean sel = mb == lim;
-			TextView c = pill(ctx, (mb == 0) ? "Kapalı" : YoldaData.size(mb * 1024L * 1024L), sel);
-			c.setOnClickListener(v -> {
-				YoldaData.setLimitMb(ctx, mb);
-				YoldaStyle.toast(ctx, (mb == 0) ? "Veri sınırı kapalı" : ("Veri sınırı " + YoldaData.size(mb * 1024L * 1024L)));
-				render();
-			});
-			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, dp(48));
-			cl.rightMargin = dp(8);
-			chips.addView(c, cl);
+		LinearLayout dc = YoldaKit.card(ctx);
+		dc.addView(YoldaKit.label(ctx, "Bu ay mobil veri · Yolda"));
+		TextView big = YoldaKit.big(ctx, YoldaData.size(used), (lim > 0) ? ("/ " + YoldaData.size(lim * 1024L * 1024L)) : "", 34);
+		if (pc >= 100) big.setTextColor(0xFFF87171);
+		YoldaKit.add(dc, big, 8);
+		if (lim > 0) {
+			YoldaKit.add(dc, YoldaKit.bar(ctx, Math.min(100, pc), (pc >= 80) ? 0xFFF87171 : YoldaKit.accent(ctx)), 10);
+			YoldaKit.add(dc, YoldaKit.one(ctx, "%" + pc + " kullanıldı", 13, false, t.muted), 6);
 		}
-		HorizontalScrollView hs = new HorizontalScrollView(ctx);
-		hs.setHorizontalScrollBarEnabled(false);
-		hs.addView(chips);
-		col.addView(hs);
+		YoldaKit.add(cs[0], dc, 0);
+		YoldaKit.add(cs[0], YoldaKit.label(ctx, "Aylık sınır"), 16);
+		YoldaKit.add(cs[0], YoldaKit.text(ctx, "%80'de ve sınırda sesli uyarır; sınırda video 360p'ye iner.", 13, false, t.muted), 6);
+		String[] names = new String[LIMITS_MB.length];
+		int act = 0;
+		for (int i = 0; i < LIMITS_MB.length; i++) {
+			names[i] = (LIMITS_MB[i] == 0) ? "Kapalı" : YoldaData.size(LIMITS_MB[i] * 1024L * 1024L);
+			if (LIMITS_MB[i] == lim) act = i;
+		}
+		YoldaKit.add(cs[0], YoldaKit.chips(ctx, names, act, i -> {
+			int mb = LIMITS_MB[i];
+			YoldaData.setLimitMb(ctx, mb);
+			YoldaStyle.toast(ctx, (mb == 0) ? "Veri sınırı kapalı" : ("Veri sınırı " + YoldaData.size(mb * 1024L * 1024L)));
+			render();
+		}), 10);
 		if ((pc >= 100) && !YoldaData.continued(ctx)) {
-			TextView cont = pill(ctx, "Devam et (bu ay yeniden uyarma)", false);
-			cont.setOnClickListener(v -> {
+			YoldaKit.add(cs[0], YoldaKit.pill(ctx, "Devam et · bu ay yeniden uyarma", YoldaKit.Kind.DANGER, 0, v -> {
 				YoldaData.continueAnyway(ctx);
 				YoldaStyle.toast(ctx, "Tamam, ay sonuna kadar uyarmayacağım");
 				render();
-			});
-			LinearLayout.LayoutParams ccl = new LinearLayout.LayoutParams(-1, dp(52));
-			ccl.topMargin = dp(8);
-			col.addView(cont, ccl);
+			}), 10);
 		}
 
 		// Hızlı ayarlar
-		TextView qh = text(ctx, "Hızlı ayarlar", 18, true, t.ink);
-		qh.setPadding(0, dp(24), 0, dp(4));
-		col.addView(qh);
-		String[][] qs = {{"Wi-Fi", Settings.Panel.ACTION_WIFI}, {"İnternet", Settings.Panel.ACTION_INTERNET_CONNECTIVITY},
-				{"Ses", Settings.Panel.ACTION_VOLUME}, {"Bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS},
-				{"Rahatsız etmeyin", Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS}, {"Pil tasarrufu", Settings.ACTION_BATTERY_SAVER_SETTINGS}};
-		for (int i = 0; i < qs.length; i += 2) {
-			LinearLayout r = new LinearLayout(ctx);
-			LinearLayout.LayoutParams qrl = new LinearLayout.LayoutParams(-1, dp(56));
-			qrl.topMargin = dp(8);
-			for (int k = 0; k < 2; k++) {
-				String[] q = qs[i + k];
-				TextView c = pill(ctx, q[0], false);
-				c.setOnClickListener(v -> {
-					try {
-						String act = q[1];
-						if ((android.os.Build.VERSION.SDK_INT < 29) && act.startsWith("android.settings.panel")) // Android 9: panel yok
-							act = act.contains("VOLUME") ? Settings.ACTION_SOUND_SETTINGS : Settings.ACTION_WIRELESS_SETTINGS;
-						startActivity(new Intent(act).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-					} catch (Throwable ex) {
-						YoldaStyle.toast(ctx, q[0] + " ayarı açılamadı");
-					}
-				});
-				LinearLayout.LayoutParams ql = new LinearLayout.LayoutParams(0, -1, 1f);
-				if (k == 1) ql.leftMargin = dp(8);
-				r.addView(c, ql);
-			}
-			col.addView(r, qrl);
+		YoldaKit.add(cs[1], YoldaKit.label(ctx, "Hızlı ayarlar"), 0);
+		Object[][] qs = {{"Wi-Fi", Settings.Panel.ACTION_WIFI, R.drawable.yi_globe, "Ağ seç, aç/kapat"},
+				{"İnternet", Settings.Panel.ACTION_INTERNET_CONNECTIVITY, R.drawable.yi_live, "Mobil veri ve Wi-Fi"},
+				{"Ses", Settings.Panel.ACTION_VOLUME, R.drawable.yi_volume, "Medya, arama, bildirim"},
+				{"Bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS, R.drawable.yi_car, "Araç ve kulaklık"},
+				{"Rahatsız etmeyin", Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS, R.drawable.yi_close, "Sürerken bildirimleri sustur"},
+				{"Pil tasarrufu", Settings.ACTION_BATTERY_SAVER_SETTINGS, R.drawable.yi_ev, "Pil azalınca"}};
+		java.util.List<View> rows = new java.util.ArrayList<>();
+		for (Object[] q : qs) {
+			String name = (String) q[0];
+			rows.add(YoldaKit.row(ctx, (Integer) q[2], YoldaKit.accent(ctx), name, (String) q[3],
+					YoldaKit.chevron(ctx), v -> openSetting(ctx, name, (String) q[1])));
 		}
+		YoldaKit.add(cs[1], YoldaKit.list(ctx, rows), 8);
 	}
 
-	private View bar(Context ctx, int percent) {
-		FrameLayout bar = new FrameLayout(ctx);
-		GradientDrawable bg = new GradientDrawable();
-		bg.setCornerRadius(dp(4));
-		bg.setColor(0x33FFFFFF);
-		bar.setBackground(bg);
-		View fill = new View(ctx);
-		GradientDrawable fg = new GradientDrawable();
-		fg.setCornerRadius(dp(4));
-		fg.setColor((percent >= 80) ? 0xFFF87171 : (t.accent | 0xFF000000));
-		fill.setBackground(fg);
-		bar.addView(fill, new FrameLayout.LayoutParams(0, -1));
-		bar.post(() -> {
-			ViewGroup.LayoutParams lp = fill.getLayoutParams();
-			lp.width = bar.getWidth() * percent / 100;
-			fill.setLayoutParams(lp);
-		});
-		LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, dp(8));
-		l.topMargin = dp(8);
-		bar.setLayoutParams(l);
-		return bar;
-	}
-
-	private LinearLayout card(Context ctx) {
-		LinearLayout l = new LinearLayout(ctx);
-		l.setOrientation(LinearLayout.VERTICAL);
-		l.setBackground(YoldaStyle.glass(ctx, t, 20));
-		l.setPadding(dp(16), dp(12), dp(16), dp(12));
-		return l;
-	}
-
-	private TextView pill(Context ctx, String s, boolean sel) {
-		TextView b = text(ctx, s, 15, true, sel ? 0xFF111827 : t.ink);
-		b.setGravity(Gravity.CENTER);
-		b.setIncludeFontPadding(false);
-		b.setPadding(dp(16), 0, dp(16), 0);
-		if (sel) {
-			GradientDrawable g = new GradientDrawable();
-			g.setCornerRadius(dp(999));
-			g.setColor(0xFFFFF4D6);
-			b.setBackground(g);
-		} else {
-			b.setBackground(YoldaStyle.glass(ctx, t, 999));
+	private void openSetting(Context ctx, String name, String act) {
+		try {
+			if ((android.os.Build.VERSION.SDK_INT < 29) && act.startsWith("android.settings.panel")) // Android 9: panel yok
+				act = act.contains("VOLUME") ? Settings.ACTION_SOUND_SETTINGS : Settings.ACTION_WIRELESS_SETTINGS;
+			startActivity(new Intent(act).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+		} catch (Throwable ex) {
+			YoldaStyle.toast(ctx, name + " ayarı açılamadı");
 		}
-		b.setClickable(true);
-		b.setContentDescription(s);
-		return b;
 	}
 
 	private static TextView text(Context ctx, String s, float size, boolean bold, int color) {

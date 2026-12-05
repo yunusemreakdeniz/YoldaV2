@@ -12,7 +12,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -23,6 +22,7 @@ import java.util.Calendar;
 import java.util.List;
 
 import me.aap.fermata.R;
+import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaStyle;
 
 /**
@@ -126,38 +126,24 @@ public class InfoFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		t = YoldaStyle.current(ctx);
 		root.removeAllViews();
-		YoldaStyle.applyScreenBackground(root, t);
-		ScrollView sv = new ScrollView(ctx);
-		sv.setVerticalScrollBarEnabled(false);
-		LinearLayout col = new LinearLayout(ctx);
-		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(YoldaStyle.side(ctx)), dp(YoldaStyle.top(ctx)), dp(YoldaStyle.side(ctx)), dp(160));
-		sv.addView(col, new ScrollView.LayoutParams(-1, -2));
-		root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
-
-		col.addView(text(ctx, title(mode), YoldaStyle.titleSp(ctx), true, t.ink));
+		LinearLayout col = YoldaKit.page(root, ctx);
+		String src = switch (mode) {
+			case PRAYER -> "Aladhan · Diyanet hesap yöntemi, bulunduğun yere göre";
+			case NEWS -> "TRT Haber son dakika · Anadolu Ajansı";
+			default -> "TCMB günlük kurları (döviz satış) · Truncgil (altın)";
+		};
+		col.addView(YoldaKit.header(ctx, title(mode), loading ? "Yenileniyor…" : src,
+				YoldaKit.round(ctx, R.drawable.yi_refresh, "Yenile", YoldaKit.Kind.GHOST, 52, v -> load(true))));
 		switch (mode) {
 			case PRAYER -> renderPrayer(ctx, col);
 			case NEWS -> renderNews(ctx, col);
 			default -> renderFx(ctx, col);
 		}
-		TextView rf = button(ctx, loading ? "Yenileniyor…" : "Yenile", v -> load(true));
-		LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(52));
-		rl.topMargin = dp(24);
-		col.addView(rf, rl);
-		TextView src = text(ctx, switch (mode) {
-			case PRAYER -> "Kaynak: Aladhan (Diyanet hesap yöntemi), bulunduğun yere göre";
-			case NEWS -> "Kaynak: TRT Haber son dakika, Anadolu Ajansı";
-			default -> "Kaynak: TCMB günlük kurları (döviz satış), Truncgil (altın)";
-		}, 12, false, t.muted);
-		src.setPadding(0, dp(12), 0, 0);
-		col.addView(src);
 	}
 
 	private void empty(Context ctx, LinearLayout col) {
-		TextView m = text(ctx, loading ? "Yükleniyor…" : "Veri alınamadı. İnternet bağlantısını kontrol et.", 16, false, t.muted);
-		m.setPadding(0, dp(16), 0, 0);
-		col.addView(m);
+		YoldaKit.add(col, YoldaKit.empty(ctx, loading ? "Yükleniyor…" : "Veri alınamadı. İnternet bağlantısını kontrol et.",
+				loading ? null : YoldaKit.pill(ctx, "Yenile", YoldaKit.Kind.PRIMARY, R.drawable.yi_refresh, v -> load(true))), 16);
 	}
 
 	private void renderFx(Context ctx, LinearLayout col) {
@@ -165,17 +151,21 @@ public class InfoFragment extends MainActivityFragment {
 			empty(ctx, col);
 			return;
 		}
+		java.util.List<View> tiles = new java.util.ArrayList<>();
 		for (YoldaInfo.Rate r : rates) {
-			LinearLayout row = row(ctx);
-			LinearLayout tx = new LinearLayout(ctx);
-			tx.setOrientation(LinearLayout.VERTICAL);
-			tx.addView(text(ctx, r.name(), 18, true, t.ink));
-			tx.addView(text(ctx, "Alış " + YoldaInfo.money(r.buy()), 13, false, t.muted));
-			row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
-			row.addView(text(ctx, YoldaInfo.money(r.sell()), 22, true, t.ink));
-			row.setContentDescription(r.name() + " " + YoldaInfo.money(r.sell()));
-			col.addView(row, rowLp());
+			LinearLayout b = YoldaKit.card(ctx, 14, 20);
+			b.addView(YoldaKit.label(ctx, r.name()));
+			TextView v = YoldaKit.one(ctx, YoldaInfo.money(r.sell()), 26, true, t.ink);
+			LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-2, -2);
+			vp.topMargin = YoldaKit.dp(ctx, 8);
+			b.addView(v, vp);
+			LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+			sp.topMargin = YoldaKit.dp(ctx, 4);
+			b.addView(YoldaKit.one(ctx, "Satış · alış " + YoldaInfo.money(r.buy()), 12, false, t.muted), sp);
+			b.setContentDescription(r.name() + " satış " + YoldaInfo.money(r.sell()) + ", alış " + YoldaInfo.money(r.buy()));
+			tiles.add(b);
 		}
+		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 150, 8, tiles), 16);
 	}
 
 	private void renderPrayer(Context ctx, LinearLayout col) {
@@ -186,21 +176,24 @@ public class InfoFragment extends MainActivityFragment {
 		Calendar c = Calendar.getInstance();
 		int now = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
 		YoldaInfo.Prayer nx = YoldaInfo.next(prayers, now);
+		LinearLayout[] cs = YoldaKit.columns(col, 1, 1);
 		if (nx != null) {
-			TextView h = text(ctx, "Sıradaki: " + nx.name() + " " + nx.time() + " · " + YoldaInfo.left(nx, now) + " kaldı", 16, true,
-					t.accent | 0xFF000000);
-			h.setPadding(0, dp(8), 0, 0);
-			col.addView(h);
+			LinearLayout hero = YoldaKit.tinted(ctx, YoldaKit.accent(ctx), 18);
+			hero.addView(YoldaKit.label(ctx, "Sıradaki vakit"));
+			YoldaKit.add(hero, YoldaKit.one(ctx, nx.name(), 22, true, t.ink), 6);
+			YoldaKit.add(hero, YoldaKit.big(ctx, nx.time(), "", 56), 4);
+			YoldaKit.add(hero, YoldaKit.one(ctx, YoldaInfo.left(nx, now) + " kaldı", 15, true, YoldaKit.accent(ctx)), 4);
+			YoldaKit.add(cs[0], hero, 0);
 		}
+		java.util.List<View> rows = new java.util.ArrayList<>();
 		for (YoldaInfo.Prayer p : prayers) {
 			boolean sel = (nx != null) && p.name().equals(nx.name());
-			LinearLayout row = row(ctx);
-			if (sel) row.setBackground(YoldaStyle.selected(ctx, 16));
-			row.addView(text(ctx, p.name(), 18, sel, t.ink), new LinearLayout.LayoutParams(0, -2, 1f));
-			row.addView(text(ctx, p.time(), 22, true, t.ink));
-			row.setContentDescription(p.name() + " " + p.time());
-			col.addView(row, rowLp());
+			TextView tm = YoldaKit.one(ctx, p.time(), 22, true, sel ? YoldaKit.accent(ctx) : t.ink);
+			LinearLayout r = YoldaKit.row(ctx, 0, 0, p.name(), sel ? "Sıradaki" : null, tm, null);
+			r.setContentDescription(p.name() + " " + p.time() + (sel ? ", sıradaki" : ""));
+			rows.add(r);
 		}
+		YoldaKit.add(cs[1], YoldaKit.list(ctx, rows), 0);
 	}
 
 	private void renderNews(Context ctx, LinearLayout col) {
@@ -208,61 +201,42 @@ public class InfoFragment extends MainActivityFragment {
 			empty(ctx, col);
 			return;
 		}
-		TextView all = button(ctx, "🔊 İlk beş başlığı oku · ⏹ yeniden dokun: durdur", v -> {
-			if (YoldaSpeak.isSpeaking()) YoldaSpeak.stop();
-			else YoldaSpeak.sayAlways(ctx, YoldaInfo.newsSpoken(news, 5));
-		});
-		LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, dp(52));
-		al.topMargin = dp(16);
-		col.addView(all, al);
+		YoldaKit.add(col, YoldaKit.pill(ctx, YoldaSpeak.isSpeaking() ? "Okumayı durdur" : "İlk beş başlığı oku", YoldaKit.Kind.PRIMARY,
+				R.drawable.yi_volume, v -> {
+					if (YoldaSpeak.isSpeaking()) YoldaSpeak.stop();
+					else YoldaSpeak.sayAlways(ctx, YoldaInfo.newsSpoken(news, 5));
+				}), 16);
+		java.util.List<View> rows = new java.util.ArrayList<>();
 		for (YoldaInfo.News n : news) {
-			LinearLayout row = row(ctx);
-			TextView tv = text(ctx, n.title(), 16, false, t.ink);
+			LinearLayout r = YoldaKit.hbox(ctx);
+			r.setMinimumHeight(YoldaKit.dp(ctx, 60));
+			r.setPadding(0, YoldaKit.dp(ctx, 10), 0, YoldaKit.dp(ctx, 10));
+			TextView tv = YoldaKit.text(ctx, n.title(), 16, true, t.ink);
 			tv.setMaxLines(3);
 			tv.setEllipsize(TextUtils.TruncateAt.END);
-			row.addView(tv, new LinearLayout.LayoutParams(-1, -2));
-			row.setClickable(true);
-			row.setContentDescription(n.title());
-			row.setOnClickListener(v -> {
+			r.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
+			if (!n.link().isEmpty()) {
+				View open = YoldaKit.round(ctx, R.drawable.yi_globe, "Haberi aç", YoldaKit.Kind.GHOST, 44, v -> {
+					try {
+						startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(n.link())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+					} catch (Throwable ex) {
+						YoldaStyle.toast(ctx, "Haber açılamadı");
+					}
+				});
+				LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(YoldaKit.dp(ctx, 44), YoldaKit.dp(ctx, 44));
+				op.leftMargin = YoldaKit.dp(ctx, 10);
+				r.addView(open, op);
+			}
+			r.setClickable(true);
+			r.setContentDescription(n.title() + ", dokun: sesli oku");
+			r.setOnClickListener(v -> {
+				YoldaStyle.haptic(v);
 				if (YoldaSpeak.isSpeaking()) YoldaSpeak.stop();
 				else YoldaSpeak.sayAlways(ctx, n.title());
 			});
-			row.setOnLongClickListener(v -> {
-				if (n.link().isEmpty()) return false;
-				try {
-					startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(n.link())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-				} catch (Throwable ex) {
-					YoldaStyle.toast(ctx, "Haber açılamadı");
-				}
-				return true;
-			});
-			col.addView(row, rowLp());
+			rows.add(r);
 		}
-	}
-
-	private LinearLayout row(Context ctx) {
-		LinearLayout r = new LinearLayout(ctx);
-		r.setGravity(Gravity.CENTER_VERTICAL);
-		r.setBackground(YoldaStyle.glass(ctx, t, 16));
-		r.setPadding(dp(16), dp(10), dp(16), dp(10));
-		r.setMinimumHeight(dp(56));
-		return r;
-	}
-
-	private LinearLayout.LayoutParams rowLp() {
-		LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
-		l.topMargin = dp(8);
-		return l;
-	}
-
-	private TextView button(Context ctx, String label, View.OnClickListener click) {
-		TextView b = text(ctx, label, 16, true, t.ink);
-		b.setGravity(Gravity.CENTER);
-		b.setBackground(YoldaStyle.glass(ctx, t, 999));
-		b.setClickable(true);
-		b.setOnClickListener(click);
-		b.setContentDescription(label);
-		return b;
+		YoldaKit.add(col, YoldaKit.list(ctx, rows), 12);
 	}
 
 	private static TextView text(Context ctx, String s, float size, boolean bold, int color) {

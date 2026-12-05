@@ -209,6 +209,13 @@ public class ChannelsFragment extends MainActivityFragment {
 		elp.leftMargin = dp(8);
 		actions.addView(cap, elp);
 		col.addView(head, new LinearLayout.LayoutParams(-1, -2));
+		// "Kaldığın yerden": bu türde (TV / radyo) son açılan yayın, tek dokunuşla
+		FrameLayout resume = new FrameLayout(ctx);
+		resume.setVisibility(View.GONE);
+		LinearLayout.LayoutParams rsl = new LinearLayout.LayoutParams(-1, -2);
+		rsl.topMargin = dp(carUi ? 8 : 12);
+		col.addView(resume, rsl);
+		recentBox = resume;
 
 		// Arama: altta sabit, cam görünümlü (kartların üstünde süzülür)
 		EditText search = a.createEditText(ctx);
@@ -481,37 +488,58 @@ public class ChannelsFragment extends MainActivityFragment {
 	@Nullable
 	private View recentBox;
 
-	/** "Son açılanlar" şeridi: aramada ve Favoriler'de gizli; kanal listede yoksa atlanır. */
+	/** "Kaldığın yerden" kartı: aramada ve Favoriler'de gizli; son açılan listede yoksa gizli. */
 	private void fillRecent(Context ctx, MainActivityDelegate a) {
-		LinearLayout row = recentRow;
-		if ((row == null) || (recentBox == null)) return;
-		row.removeAllViews();
-		List<String> ids = YoldaPlayHistory.recentIds(YoldaPlayHistory.all(ctx), radio ? "Radyo" : "TV", 6);
-		if (query.isEmpty() && !FAV.equals(group)) {
-			for (String id : ids) {
-				MediaLib.PlayableItem pi = null;
-				for (MediaLib.PlayableItem x : items) if (x.getId().equals(id)) pi = x;
-				if (pi == null) continue;
-				MediaLib.PlayableItem fp = pi;
-				TextView c = text(ctx, "↺ " + pi.getName(), 15, true, t.ink);
-				c.setSingleLine(true);
-				c.setGravity(Gravity.CENTER);
-				c.setPadding(dp(16), 0, dp(16), 0);
-				c.setBackground(YoldaStyle.glass(ctx, t, 999));
-				c.setClickable(true);
-				c.setContentDescription("Son açılan: " + pi.getName());
-				c.setOnClickListener(v -> a.getBody().playItem(fp));
-				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(48));
-				lp.rightMargin = dp(8);
-				row.addView(c, lp);
-			}
+		if (!(recentBox instanceof FrameLayout box)) return;
+		box.removeAllViews();
+		MediaLib.PlayableItem pi = null;
+		if (query.isEmpty() && !FAV.equals(group) && !editing) {
+			List<String> ids = YoldaPlayHistory.recentIds(YoldaPlayHistory.all(ctx), radio ? "Radyo" : "TV", 1);
+			if (!ids.isEmpty()) for (MediaLib.PlayableItem x : items) if (x.getId().equals(ids.get(0))) pi = x;
 		}
-		if (row.getChildCount() > 0) { // başta küçük başlık
-			TextView h = text(ctx, "Son açılanlar", 13, true, YoldaStyle.TEXT_2);
-			h.setPadding(dp(2), 0, dp(10), 0);
-			row.addView(h, 0);
+		if (pi == null) {
+			box.setVisibility(View.GONE);
+			return;
 		}
-		recentBox.setVisibility((row.getChildCount() > 0) ? View.VISIBLE : View.GONE);
+		MediaLib.PlayableItem fp = pi;
+		LinearLayout card = me.aap.fermata.ui.view.YoldaKit.tinted(ctx, t.accent | 0xFF000000, 10);
+		card.setOrientation(LinearLayout.HORIZONTAL);
+		card.setGravity(Gravity.CENTER_VERTICAL);
+		FrameLayout plate = new FrameLayout(ctx);
+		plate.setBackground(me.aap.fermata.ui.view.YoldaKit.fill(ctx, 0xFFFFFFFF, 14));
+		TextView ini = text(ctx, initials(pi.getName()), 15, true, color(pi.getName()));
+		ini.setShadowLayer(0, 0, 0, 0);
+		ini.setGravity(Gravity.CENTER);
+		plate.addView(ini, new FrameLayout.LayoutParams(-1, -1));
+		ImageView logo = new ImageView(ctx);
+		logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		logo.setPadding(dp(6), dp(6), dp(6), dp(6));
+		plate.addView(logo, new FrameLayout.LayoutParams(-1, -1));
+		pi.getIconUri().main().onCompletion((u, err) -> {
+			if (u == null) return;
+			a.getLib().getBitmap(u.toString(), true, true).main().onCompletion((bmp, e2) -> {
+				if (bmp == null) return;
+				logo.setImageBitmap(bmp);
+				ini.setText("");
+			});
+		});
+		card.addView(plate, new LinearLayout.LayoutParams(dp(52), dp(52)));
+		LinearLayout tl = new LinearLayout(ctx);
+		tl.setOrientation(LinearLayout.VERTICAL);
+		tl.addView(me.aap.fermata.ui.view.YoldaKit.label(ctx, "Kaldığın yerden", t.accent | 0xFF000000));
+		TextView nm = me.aap.fermata.ui.view.YoldaKit.one(ctx, pi.getName(), 16, true, t.ink);
+		tl.addView(nm);
+		LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
+		tlp.leftMargin = tlp.rightMargin = dp(12);
+		card.addView(tl, tlp);
+		View open = me.aap.fermata.ui.view.YoldaKit.pill(ctx, "Aç", me.aap.fermata.ui.view.YoldaKit.Kind.ACCENT, R.drawable.yi_play,
+				v -> a.getBody().playItem(fp));
+		open.setContentDescription(pi.getName() + " aç");
+		card.addView(open, new LinearLayout.LayoutParams(-2, dp(48)));
+		card.setClickable(true);
+		card.setOnClickListener(v -> a.getBody().playItem(fp));
+		box.addView(card, new FrameLayout.LayoutParams(-1, -2));
+		box.setVisibility(View.VISIBLE);
 	}
 
 	/** Izgara kurulum sırası: yeni arama / sekme gelince yarım kalan kademeli kurulum durur. */
@@ -680,9 +708,10 @@ public class ChannelsFragment extends MainActivityFragment {
 			});
 		});
 
-		TextView name = text(ctx, pi.getName(), 15, true, 0xFFFFFFFF);
-		name.setMaxLines(1);
-		name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+		TextView name = text(ctx, pi.getName(), 14, true, 0xFFFFFFFF);
+		name.setMaxLines(1); // uzun ad ("TRT Diyanet Çocuk") kesilmesin: sığana kadar küçülür
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(name, 10, 14, 1,
+				android.util.TypedValue.COMPLEX_UNIT_SP);
 		name.setPadding(dp(4), dp(10), dp(4), 0);
 		name.setGravity(Gravity.CENTER_HORIZONTAL);
 		f.addView(name, new LinearLayout.LayoutParams(-1, -2));

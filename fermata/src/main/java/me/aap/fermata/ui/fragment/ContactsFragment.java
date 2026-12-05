@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -12,7 +11,6 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -22,6 +20,7 @@ import java.util.List;
 
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaStyle;
 
 /**
@@ -88,105 +87,85 @@ public class ContactsFragment extends MainActivityFragment {
 		MainActivityDelegate a = MainActivityDelegate.get(ctx);
 		t = YoldaStyle.current(ctx);
 		root.removeAllViews();
-		YoldaStyle.applyScreenBackground(root, t);
-		ScrollView sv = new ScrollView(ctx);
-		sv.setVerticalScrollBarEnabled(false);
-		LinearLayout col = new LinearLayout(ctx);
-		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(YoldaStyle.side(ctx)), dp(YoldaStyle.top(ctx)), dp(YoldaStyle.side(ctx)), dp(160));
-		sv.addView(col, new ScrollView.LayoutParams(-1, -2));
-		root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
-
+		LinearLayout col = YoldaKit.page(root, ctx);
 		List<YoldaCalls.Contact> l = YoldaCalls.favorites(ctx);
-		LinearLayout head = new LinearLayout(ctx);
-		head.setGravity(Gravity.CENTER_VERTICAL);
-		head.addView(text(ctx, "Kişiler", YoldaStyle.titleSp(ctx), true, t.ink), new LinearLayout.LayoutParams(0, -2, 1f));
-		if (!l.isEmpty()) {
-			TextView ed = pill(ctx, editing ? "Bitti" : "Düzenle");
-			ed.setOnClickListener(v -> {
-				editing = !editing;
-				render();
-			});
-			head.addView(ed, new LinearLayout.LayoutParams(-2, dp(48)));
+		Runnable pick = () -> YoldaCalls.pick(a, ok -> {
+			if (isAdded()) render();
+		});
+		View edit = l.isEmpty() ? null : YoldaKit.round(ctx, editing ? R.drawable.yi_check : R.drawable.yi_edit,
+				editing ? "Düzenlemeyi bitir" : "Düzenle", editing ? YoldaKit.Kind.PRIMARY : YoldaKit.Kind.GHOST, 52, v -> {
+					editing = !editing;
+					render();
+				});
+		View addB = YoldaKit.round(ctx, R.drawable.yi_add, "Kişi ekle", YoldaKit.Kind.ACCENT, 52, v -> pick.run());
+		col.addView(YoldaKit.header(ctx, "Kişiler", editing ? "Sırala ya da kaldır" : "Dokun → ara · sesle: “Hey Yolda, annemi ara”",
+				edit, addB));
+		if (l.isEmpty()) {
+			YoldaKit.add(col, YoldaKit.empty(ctx, "Henüz kişi yok. Eklediğin kişiler burada ve Kişiler kartında görünür; tek dokunuşla aranır.",
+					YoldaKit.pill(ctx, "Kişi ekle", YoldaKit.Kind.PRIMARY, R.drawable.yi_add, v -> pick.run())), 16);
+			return;
 		}
-		col.addView(head);
-		TextView hint = text(ctx, editing ? "▲ ▼ ile sırala, ✕ ile kaldır" : "Dokun → ara · sesle: \"Hey Yolda, annemi ara\"",
-				14, false, t.muted);
-		hint.setPadding(0, dp(8), 0, dp(8));
-		col.addView(hint);
-
-		for (int i = 0; i < l.size(); i++) {
-			YoldaCalls.Contact c = l.get(i);
-			int idx = i;
-			LinearLayout row = new LinearLayout(ctx);
-			row.setGravity(Gravity.CENTER_VERTICAL);
-			row.setPadding(dp(12), 0, dp(8), 0);
-			row.setBackground(YoldaStyle.glass(ctx, t, 20));
-			// baş harfler
-			TextView av = text(ctx, c.initials(), 18, true, 0xFFFFFFFF);
-			av.setGravity(Gravity.CENTER);
-			GradientDrawable ab = new GradientDrawable();
-			ab.setShape(GradientDrawable.OVAL);
-			ab.setColor(YoldaStyle.avatar(ctx, c.name())); // temanın tonlarında
-			av.setBackground(ab);
-			row.addView(av, new LinearLayout.LayoutParams(dp(48), dp(48)));
-			LinearLayout nm = new LinearLayout(ctx);
-			nm.setOrientation(LinearLayout.VERTICAL);
-			nm.setPadding(dp(16), 0, dp(8), 0);
-			TextView n = text(ctx, c.name(), 18, true, t.ink);
-			n.setSingleLine(true);
-			n.setEllipsize(TextUtils.TruncateAt.END);
-			nm.addView(n);
-			nm.addView(text(ctx, c.number(), 13, false, t.muted));
-			row.addView(nm, new LinearLayout.LayoutParams(0, -2, 1f));
-			if (editing) {
-				row.addView(btn(ctx, R.drawable.yi_up, "Yukarı: " + c.name(), (idx > 0), v -> move(ctx, idx, -1)), sq());
-				row.addView(btn(ctx, R.drawable.yi_down, "Aşağı: " + c.name(), (idx < l.size() - 1), v -> move(ctx, idx, 1)), sq());
-				row.addView(btn(ctx, R.drawable.yi_close, "Kaldır: " + c.name(), true, v -> {
+		if (editing) {
+			java.util.List<View> rows = new java.util.ArrayList<>();
+			for (int i = 0; i < l.size(); i++) {
+				YoldaCalls.Contact c = l.get(i);
+				int idx = i;
+				LinearLayout r = YoldaKit.hbox(ctx);
+				r.setMinimumHeight(YoldaKit.dp(ctx, 64));
+				r.addView(avatar(ctx, c, 40));
+				LinearLayout tl = YoldaKit.vbox(ctx);
+				tl.setPadding(YoldaKit.dp(ctx, 12), 0, YoldaKit.dp(ctx, 8), 0);
+				tl.addView(YoldaKit.one(ctx, c.name(), 16, true, t.ink));
+				tl.addView(YoldaKit.one(ctx, c.number(), 13, false, t.muted));
+				r.addView(tl, new LinearLayout.LayoutParams(0, -2, 1f));
+				r.addView(btn(ctx, R.drawable.yi_up, "Yukarı: " + c.name(), (idx > 0), v -> move(ctx, idx, -1)), sq());
+				r.addView(btn(ctx, R.drawable.yi_down, "Aşağı: " + c.name(), (idx < l.size() - 1), v -> move(ctx, idx, 1)), sq());
+				r.addView(btn(ctx, R.drawable.yi_close, "Kaldır: " + c.name(), true, v -> {
 					YoldaCalls.removeFavorite(ctx, c.number());
 					YoldaStyle.toast(ctx, "Kaldırıldı: " + c.name());
 					render();
 				}), sq());
-			} else {
-				row.addView(btn(ctx, R.drawable.yi_phone, c.name() + " ara", true, v -> YoldaCalls.call(a, c)), sq());
-				row.setClickable(true);
-				row.setOnClickListener(v -> YoldaCalls.call(a, c));
+				rows.add(r);
 			}
-			row.setContentDescription(c.name());
-			LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(72));
-			rl.topMargin = dp(8);
-			col.addView(row, rl);
+			YoldaKit.add(col, YoldaKit.list(ctx, rows), 16);
+			return;
 		}
-
-		// ＋ Kişi ekle (listenin sonunda)
-		LinearLayout add = new LinearLayout(ctx);
-		add.setGravity(Gravity.CENTER);
-		GradientDrawable g = new GradientDrawable();
-		g.setCornerRadius(dp(20));
-		g.setStroke(Math.max(1, dp(1)), 0x4DFFFFFF, dp(6), dp(5));
-		add.setBackground(g);
-		add.setClickable(true);
-		add.setContentDescription("Kişi ekle");
-		ImageView ai = new ImageView(ctx);
-		ai.setImageResource(R.drawable.yi_add);
-		ai.setImageTintList(android.content.res.ColorStateList.valueOf(t.ink));
-		add.addView(ai, new LinearLayout.LayoutParams(dp(24), dp(24)));
-		TextView at = text(ctx, "  Kişi ekle", 16, true, t.ink);
-		add.addView(at);
-		add.setOnClickListener(v -> YoldaCalls.pick(a, ok -> {
-			if (isAdded()) render();
-		}));
-		LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, dp(64));
-		al.topMargin = dp(16);
-		col.addView(add, al);
-		if (l.isEmpty()) {
-			TextView e = text(ctx, "Henüz kişi yok. Eklediğin kişiler burada ve Kişiler kartında görünür; tek dokunuşla aranır.",
-					15, false, t.muted);
-			e.setPadding(0, dp(16), 0, 0);
-			col.addView(e);
+		java.util.List<View> tiles = new java.util.ArrayList<>();
+		for (YoldaCalls.Contact c : l) {
+			LinearLayout tile = YoldaKit.card(ctx, 14, 22);
+			tile.setGravity(Gravity.CENTER_HORIZONTAL);
+			tile.addView(avatar(ctx, c, 56));
+			TextView n = YoldaKit.one(ctx, c.name(), 16, true, t.ink);
+			n.setGravity(Gravity.CENTER);
+			LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2);
+			np.topMargin = YoldaKit.dp(ctx, 10);
+			tile.addView(n, np);
+			TextView num = YoldaKit.one(ctx, c.number(), 12, false, t.muted);
+			num.setGravity(Gravity.CENTER);
+			tile.addView(num, new LinearLayout.LayoutParams(-1, -2));
+			TextView call = YoldaKit.pill(ctx, "Ara", YoldaKit.Kind.PRIMARY, R.drawable.yi_call, v -> YoldaCalls.call(a, c));
+			LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, YoldaKit.dp(ctx, 48));
+			cp.topMargin = YoldaKit.dp(ctx, 12);
+			tile.addView(call, cp);
+			tile.setClickable(true);
+			tile.setContentDescription(c.name() + " ara");
+			tile.setOnClickListener(v -> YoldaCalls.call(a, c));
+			tiles.add(tile);
 		}
+		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 150, 10, tiles), 16);
 	}
 
+	private View avatar(Context ctx, YoldaCalls.Contact c, int sizeDp) {
+		TextView av = YoldaKit.text(ctx, c.initials(), sizeDp * 0.36f, true, 0xFFFFFFFF);
+		av.setGravity(Gravity.CENTER);
+		GradientDrawable ab = new GradientDrawable();
+		ab.setShape(GradientDrawable.OVAL);
+		ab.setColor(YoldaStyle.avatar(ctx, c.name())); // temanın tonlarında
+		av.setBackground(ab);
+		av.setLayoutParams(new LinearLayout.LayoutParams(YoldaKit.dp(ctx, sizeDp), YoldaKit.dp(ctx, sizeDp)));
+		av.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+		return av;
+	}
 
 	private void move(Context ctx, int i, int dir) {
 		List<YoldaCalls.Contact> l = YoldaCalls.favorites(ctx);
@@ -213,16 +192,6 @@ public class ContactsFragment extends MainActivityFragment {
 
 	private LinearLayout.LayoutParams sq() {
 		return new LinearLayout.LayoutParams(dp(48), dp(48));
-	}
-
-	private TextView pill(Context ctx, String s) {
-		TextView b = text(ctx, s, 15, true, t.ink);
-		b.setGravity(Gravity.CENTER);
-		b.setPadding(dp(16), 0, dp(16), 0);
-		b.setBackground(YoldaStyle.glass(ctx, t, 999));
-		b.setClickable(true);
-		b.setContentDescription(s);
-		return b;
 	}
 
 	private static TextView text(Context ctx, String s, float size, boolean bold, int color) {

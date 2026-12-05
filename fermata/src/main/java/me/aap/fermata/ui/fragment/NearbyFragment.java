@@ -10,7 +10,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -21,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 
 import me.aap.fermata.R;
+import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaStyle;
 
 /**
@@ -154,59 +154,49 @@ public class NearbyFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		t = YoldaStyle.current(ctx);
 		root.removeAllViews();
-		YoldaStyle.applyScreenBackground(root, t);
-		ScrollView sv = new ScrollView(ctx);
-		sv.setVerticalScrollBarEnabled(false);
-		LinearLayout col = new LinearLayout(ctx);
-		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(YoldaStyle.side(ctx)), dp(YoldaStyle.top(ctx)), dp(YoldaStyle.side(ctx)), dp(160));
-		sv.addView(col, new ScrollView.LayoutParams(-1, -2));
-		root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
-		col.addView(text(ctx, getTitle().toString(), YoldaStyle.titleSp(ctx), true, t.ink));
-		TextView st = text(ctx, status, 14, false, t.muted);
-		st.setPadding(0, dp(4), 0, dp(8));
-		col.addView(st);
-		for (YoldaNearby.Spot s : spots) {
-			LinearLayout row = new LinearLayout(ctx);
-			row.setGravity(Gravity.CENTER_VERTICAL);
-			row.setBackground(YoldaStyle.glass(ctx, t, 16));
-			row.setPadding(dp(16), dp(8), dp(8), dp(8));
-			row.setMinimumHeight(dp(64));
-			LinearLayout tx = new LinearLayout(ctx);
-			tx.setOrientation(LinearLayout.VERTICAL);
-			TextView n = text(ctx, s.name(), 16, true, t.ink);
-			n.setSingleLine(true);
-			n.setEllipsize(TextUtils.TruncateAt.END);
-			tx.addView(n);
-			String sub = YoldaPlaceSuggest.distance(s.meters()) + (s.info().isEmpty() ? "" : (" · " + s.info()));
-			TextView sb = text(ctx, sub, 13, false, t.muted);
-			sb.setMaxLines(2);
-			tx.addView(sb);
-			row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
-			TextView go = text(ctx, "Git", 15, true, t.ink);
-			go.setGravity(Gravity.CENTER);
-			go.setPadding(dp(20), 0, dp(20), 0);
-			go.setBackground(YoldaStyle.glass(ctx, t, 999));
-			go.setClickable(true);
-			go.setContentDescription("Git: " + s.name());
-			go.setOnClickListener(v -> NavFragment.navigateTo(ctx, String.format(Locale.ROOT, "%.6f,%.6f", s.lat(), s.lon()), false));
-			row.addView(go, new LinearLayout.LayoutParams(-2, dp(48)));
-			row.setContentDescription(s.name() + ", " + sub);
-			LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
-			rl.topMargin = dp(8);
-			col.addView(row, rl);
+		LinearLayout col = YoldaKit.page(root, ctx);
+		int icon = CHARGER.equals(mode) ? R.drawable.yi_ev : ROADWORKS.equals(mode) ? R.drawable.yi_work : R.drawable.yi_parking;
+		int color = CHARGER.equals(mode) ? YoldaKit.GOOD : ROADWORKS.equals(mode) ? YoldaKit.WARN : 0xFF60A5FA;
+		col.addView(YoldaKit.header(ctx, getTitle().toString(), loading ? "Aranıyor…" : status,
+				YoldaKit.round(ctx, R.drawable.yi_refresh, "Yenile", YoldaKit.Kind.GHOST, 52, v -> load())));
+		if (spots.isEmpty()) {
+			YoldaKit.add(col, YoldaKit.empty(ctx, loading ? "Yakındaki yerler aranıyor…" : ((status.isEmpty()) ? "Sonuç yok" : status),
+					loading ? null : YoldaKit.pill(ctx, "Yenile", YoldaKit.Kind.PRIMARY, R.drawable.yi_refresh, v -> load())), 16);
+		} else {
+			YoldaNearby.Spot first = spots.get(0);
+			LinearLayout[] cs = YoldaKit.columns(col, 1, 1.1f);
+			LinearLayout hero = YoldaKit.tinted(ctx, color, 18);
+			hero.addView(YoldaKit.label(ctx, "En yakın"));
+			TextView hn = YoldaKit.text(ctx, first.name(), 22, true, t.ink);
+			hn.setMaxLines(2);
+			hn.setEllipsize(TextUtils.TruncateAt.END);
+			YoldaKit.add(hero, hn, 6);
+			YoldaKit.add(hero, YoldaKit.big(ctx, YoldaPlaceSuggest.distance(first.meters()), "", 34), 8);
+			if (!first.info().isEmpty()) {
+				TextView in = YoldaKit.text(ctx, first.info(), 13, false, t.muted);
+				in.setMaxLines(2);
+				in.setEllipsize(TextUtils.TruncateAt.END);
+				YoldaKit.add(hero, in, 4);
+			}
+			YoldaKit.add(hero, YoldaKit.pill(ctx, "Yol tarifi", YoldaKit.Kind.PRIMARY, R.drawable.yi_nav, v -> go(ctx, first)), 14);
+			YoldaKit.add(cs[0], hero, 0);
+			if (spots.size() > 1) {
+				YoldaKit.add(cs[1], YoldaKit.label(ctx, "Diğerleri · " + (spots.size() - 1)), 0);
+				java.util.List<View> rows = new java.util.ArrayList<>();
+				for (int i = 1; i < spots.size(); i++) {
+					YoldaNearby.Spot s = spots.get(i);
+					String sub = YoldaPlaceSuggest.distance(s.meters()) + (s.info().isEmpty() ? "" : (" · " + s.info()));
+					rows.add(YoldaKit.row(ctx, icon, color, s.name(), sub,
+							YoldaKit.round(ctx, R.drawable.yi_nav, "Git: " + s.name(), YoldaKit.Kind.GHOST, 44, v -> go(ctx, s)), v -> go(ctx, s)));
+				}
+				YoldaKit.add(cs[1], YoldaKit.list(ctx, rows), 8);
+			}
 		}
-		TextView rf = text(ctx, loading ? "Aranıyor…" : "Yenile", 16, true, t.ink);
-		rf.setGravity(Gravity.CENTER);
-		rf.setBackground(YoldaStyle.glass(ctx, t, 999));
-		rf.setClickable(true);
-		rf.setOnClickListener(v -> load());
-		LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, dp(52));
-		fl.topMargin = dp(24);
-		col.addView(rf, fl);
-		TextView src = text(ctx, "Veri: OpenStreetMap katkıcıları (ODbL)", 12, false, t.muted);
-		src.setPadding(0, dp(12), 0, 0);
-		col.addView(src);
+		YoldaKit.add(col, YoldaKit.one(ctx, "Veri: OpenStreetMap katkıcıları (ODbL)", 12, false, t.muted), 16);
+	}
+
+	private static void go(Context ctx, YoldaNearby.Spot s) {
+		NavFragment.navigateTo(ctx, String.format(Locale.ROOT, "%.6f,%.6f", s.lat(), s.lon()), false);
 	}
 
 	private static TextView text(Context ctx, String s, float size, boolean bold, int color) {

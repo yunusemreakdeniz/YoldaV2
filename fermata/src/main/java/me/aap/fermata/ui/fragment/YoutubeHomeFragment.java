@@ -316,32 +316,17 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		});
 	}
 
-	/** Kartlar: geniş ekranda 3-4 sütun, telefonda tek sütun büyük kart. */
+	/**
+	 * Kartlar: kullanılabilir genişliğe göre sütun (her kart en az 200 dp): telefonda tek büyük kart, araçta ve
+	 * geniş ekranda iki-dört sütun (ekran genişliğine bakınca araçta sol sütunun yanında tek dev kart kalıyordu).
+	 */
 	private void showCards(Context ctx, @Nullable List<YtMusic.Track> list) {
 		grid.removeAllViews();
-		int w = YoldaStyle.widthDp(ctx);
-		int cols = Math.max(1, Math.min(4, w / 280));
-		int n = (list == null) ? cols * 2 : list.size();
-		LinearLayout row = null;
-		for (int i = 0; i < n; i++) {
-			if (i % cols == 0) {
-				row = new LinearLayout(ctx);
-				row.setOrientation(LinearLayout.HORIZONTAL);
-				LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-				rlp.bottomMargin = dp(16);
-				grid.addView(row, rlp);
-			}
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-			if (i % cols != 0) lp.leftMargin = dp(14);
-			row.addView((list == null) ? placeholder(ctx) : card(ctx, list.get(i)), lp);
-		}
-		if (row != null) {
-			for (int i = n % cols; (i > 0) && (i < cols); i++) {
-				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-				lp.leftMargin = dp(14);
-				row.addView(new View(ctx), lp);
-			}
-		}
+		int n = (list == null) ? 4 : list.size();
+		List<View> cells = new java.util.ArrayList<>();
+		for (int i = 0; i < n; i++) cells.add((list == null) ? placeholder(ctx) : card(ctx, list.get(i)));
+		int min = (YoldaStyle.widthDp(ctx) < 600) && !getActivityDelegate().isCarActivity() ? 320 : 200;
+		grid.addView(new me.aap.fermata.ui.view.YoldaKit.AutoGrid(ctx, min, 14, cells), new LinearLayout.LayoutParams(-1, -2));
 	}
 
 	private View card(Context ctx, YtMusic.Track tr) {
