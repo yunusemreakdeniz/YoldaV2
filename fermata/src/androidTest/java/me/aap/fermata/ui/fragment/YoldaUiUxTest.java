@@ -17,12 +17,14 @@ import android.view.ViewParent;
 import android.webkit.WebView;
 import android.widget.HorizontalScrollView;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -538,6 +540,48 @@ public class YoldaUiUxTest {
 				View f = findEdit(g.getChildAt(i));
 				if (f != null) return f;
 			}
+		}
+		return null;
+	}
+
+	/** Menüde aşağıdaki bir ayar değişince sayfa başa atmaz (ekran yeniden kurulurken kaydırma yeri korunur). */
+	@Test
+	public void ayarDegisinceBasaAtmaz() {
+		onMain(a -> a.showFragment(R.id.yolda_menu_fragment));
+		waitIdle(1500);
+		int y0 = onMain(a -> {
+			ScrollView sv = firstScroll(a.getActiveFragment().getView());
+			sv.scrollTo(0, sv.getChildAt(0).getHeight());
+			return sv.getScrollY();
+		});
+		Assume.assumeTrue("Menü kaydırılacak kadar uzun değil", y0 > 0);
+		for (int k = 0; k < 2; k++) { // iki kez: ayar eski hâline döner
+			waitIdle(400);
+			assertTrue("Reklam engelleyici satırı bulunmalı", onMain(a -> {
+				View v = textContaining(a.getActiveFragment().getView(), "Reklam engelleyici");
+				while ((v != null) && !v.isClickable()) v = (View) v.getParent();
+				return (v != null) && v.performClick();
+			}));
+			waitIdle(1200);
+			int y = onMain(a -> firstScroll(a.getActiveFragment().getView()).getScrollY());
+			assertTrue("Ayar değişince sayfa başa atmamalı (önce " + y0 + ", sonra " + y + ")", y >= (y0 * 0.8));
+		}
+	}
+
+	private static ScrollView firstScroll(View v) {
+		if (v instanceof ScrollView s) return s;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			ScrollView s = firstScroll(g.getChildAt(i));
+			if (s != null) return s;
+		}
+		return null;
+	}
+
+	private static View textContaining(View v, String s) {
+		if ((v instanceof TextView tv) && (tv.getText() != null) && tv.getText().toString().contains(s)) return v;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			View r = textContaining(g.getChildAt(i), s);
+			if (r != null) return r;
 		}
 		return null;
 	}
