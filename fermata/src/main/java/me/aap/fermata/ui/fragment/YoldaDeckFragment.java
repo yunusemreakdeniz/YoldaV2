@@ -2709,6 +2709,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return go;
 	}
 
+	/** Kartın altındaki ana düğmenin yüksekliği; büyük yazıda (%115+) 48 dp (üstteki şerit uzayıp düğme karttan taşıyordu). */
+	private int primaryH(Context ctx, Fit fz) {
+		float fs = ctx.getResources().getConfiguration().fontScale;
+		return (fs > 1.15f) ? dp(48) : Math.max(dp(48), dp(fz.chipH()));
+	}
+
 	/** Kaldığın yerden kartının hedefi: en son çalınan (geçmişteki kaydıyla); hiç yoksa null. */
 	@Nullable
 	private YoldaPlayHistory.Entry resumeTarget(Context ctx) {
@@ -6533,16 +6539,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			midLp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
 			mid.setLayoutParams(midLp);
 			fade.add(content);
-			if (primary != null) bottom.addView(primary, new LinearLayout.LayoutParams(0, Math.max(dp(48), dp(fz.chipH())), 1f));
+			if (primary != null) bottom.addView(primary, new LinearLayout.LayoutParams(0, primaryH(ctx, fz), 1f));
 			else headOnly = true; // ana düğme yok: › başlığın sağında, alt satır yok (kısa kartta içerik taşıyordu)
 		} else if ((primary != null) && (content != null)) { // tasarım: içerik (logolar / kapaklar) ortada, altta ana düğme
 			LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2);
 			ml.bottomMargin = dp(12);
 			v.addView(content, v.indexOfChild(bottom) < 0 ? v.getChildCount() : v.indexOfChild(bottom), ml);
 			fade.add(content);
-			bottom.addView(primary, new LinearLayout.LayoutParams(0, Math.max(dp(48), dp(fz.chipH())), 1f));
+			bottom.addView(primary, new LinearLayout.LayoutParams(0, primaryH(ctx, fz), 1f));
 		} else if (primary != null) {
-			bottom.addView(primary, new LinearLayout.LayoutParams(0, Math.max(dp(48), dp(fz.chipH())), 1f));
+			bottom.addView(primary, new LinearLayout.LayoutParams(0, primaryH(ctx, fz), 1f));
 		} else if (content != null) bottom.addView(content, new LinearLayout.LayoutParams(0, -2, 1f));
 		else bottom.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
 		if ((primary != null) || (hero != null)) sub.setVisibility(View.GONE); // açıklama yerine canlı bilgi
