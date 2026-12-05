@@ -1,6 +1,5 @@
 package me.aap.fermata.ui.fragment;
 
-import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -58,7 +57,8 @@ public final class YoldaChannelEditor {
 			YoldaStyle.toast(ctx, "Kanal listesi henüz yüklenmedi");
 			return;
 		}
-		Activity act = (Activity) a.getAppActivity();
+		// araçta etkinlik android.app.Activity değil (CarActivity): dönüşüm çöküyordu
+		var act = a.getAppActivity();
 		ViewGroup host = act.findViewById(android.R.id.content);
 		if (host == null) return;
 		YoldaStyle.Theme t = YoldaStyle.current(ctx);
