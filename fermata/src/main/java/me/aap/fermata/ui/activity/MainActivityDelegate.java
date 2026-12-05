@@ -369,13 +369,15 @@ public class MainActivityDelegate extends ActivityDelegate
 	 */
 	void yoldaStartupGuard(String when) {
 		try {
-			android.app.Activity act = (android.app.Activity) getAppActivity();
-			if (act.isFinishing() || act.isDestroyed()) return;
+			// araç ekranı (CarActivity) android Activity değil: önceden burada ClassCastException ile bekçi araçta hiç çalışmıyordu
+			android.app.Activity act = (getAppActivity() instanceof android.app.Activity aa) ? aa : null;
+			if ((act != null) && (act.isFinishing() || act.isDestroyed())) return;
 			var f = getActiveFragment();
 			String fix = null;
-			android.content.Intent li = act.getIntent();
+			android.content.Intent li = (act != null) ? act.getIntent() : getIntent();
 			boolean launcher = yoldaRestored && ((li == null) || android.content.Intent.ACTION_MAIN.equals(li.getAction()));
 			if (isCarActivity() && when.startsWith("2,5")) {
+				yoldaCarGuardDone = true;
 				// araçta açılışta tema zemini + kabuk kalıyordu, kabuktaki ⌂ ile düzeliyordu: aynısı kendiliğinden.
 				// Hangi durumun araya girdiği günlüğe yazılır (Şimdi çalıyor, iç sayfa, gövde kipi, boş ana sayfa).
 				BodyLayout cb = getBody();
@@ -2303,6 +2305,27 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	private static String yoldaCarSizeLogged;
+	private boolean yoldaCarGuardDone;
+
+	/** Araç açılışından 3 sn sonra: düzenin durumu günlüğe; açılış düzeltmesi daha önce çalışmadıysa şimdi. */
+	private void yoldaCarDiag() {
+		try {
+			Context ctx = getContext();
+			Configuration c = ctx.getResources().getConfiguration();
+			float d = ctx.getResources().getDisplayMetrics().density;
+			View root = getAppActivity().findViewById(R.id.main_activity);
+			String real = (root == null) ? "kök yok" : (Math.round(root.getWidth() / d) + "x" + Math.round(root.getHeight() / d) + " dp");
+			me.aap.fermata.ui.fragment.YoldaLog.add("Araç tanı: yapılandırma " + c.screenWidthDp + "x" + c.screenHeightDp
+					+ " dp, gerçek " + real + ", yoğunluk " + d + " · cam tema " + me.aap.fermata.ui.view.YoldaStyle.glassActive
+					+ " · sütun " + ((yoldaRail == null) ? "kurulmadı" : (yoldaRail.getVisibility() == VISIBLE) ? "görünür" : "gizli")
+					+ " · v5 " + me.aap.fermata.ui.view.YoldaStyle.v5 + " (bu ekran " + yoldaRailVisible + ")"
+					+ " · kabuk " + (yoldaShellOut.isEmpty() ? "açık" : "gizli")
+					+ " · sayfa " + getActiveFragmentId() + " · bekçi " + (yoldaCarGuardDone ? "çalıştı" : "çalışmadı"));
+			if (!yoldaCarGuardDone) yoldaStartupGuard("2,5 sn (araç, geç)");
+		} catch (Throwable ex) {
+			me.aap.fermata.ui.fragment.YoldaLog.add("Araç tanı: " + ex);
+		}
+	}
 
 	/**
 	 * Bu etkinlikte sabit sol sütun (v5) kullanılıyor mu. YoldaStyle.v5 telefonla araç arasında ortak (statik): telefon
@@ -2723,7 +2746,9 @@ public class MainActivityDelegate extends ActivityDelegate
 		me.aap.fermata.ui.fragment.YoldaChannelAlt.warmUp(ctx); // TV yedek adres listesi (haftada bir yenilenir)
 		me.aap.fermata.ui.fragment.YoldaData.start(ctx); // mobil veri sayacı ve sınır uyarısı
 		// Yavaş kare ölçer: takılan / donan ekran tanı günlüğüne (gerçek telefonda akıcılık sorununu bulmak için)
-		me.aap.fermata.ui.view.YoldaJank.attach((android.app.Activity) getAppActivity(), () -> {
+		// araç ekranı (CarActivity) android Activity değil: önceki dönüşüm burada ClassCastException atıp araç ekranının
+		// kurulumunu yarıda kesiyordu (sol sütun, kabuk gizleme, açılış bekçisi hiç çalışmıyordu)
+		if (getAppActivity() instanceof android.app.Activity jankAct) me.aap.fermata.ui.view.YoldaJank.attach(jankAct, () -> {
 			int id = getActiveFragmentId();
 			if (id == 0) return isCarActivity() ? "araç" : "telefon";
 			try {
@@ -3475,6 +3500,9 @@ public class MainActivityDelegate extends ActivityDelegate
 				installYoldaRail(cl);
 				showYoldaSplash(cl);
 			}
+		}
+		if (isCarActivity()) { // araçta kesin çalışan yer: tanı ve açılış düzeltmesi buradan da (önceki yerler araçta çalışmadı)
+			App.get().getHandler().postDelayed(this::yoldaCarDiag, 3000);
 		}
 
 		if ((VERSION.SDK_INT < VERSION_CODES.VANILLA_ICE_CREAM) && !a.isCarActivity()) {
