@@ -2228,6 +2228,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			spt.setVisibility(View.GONE);
 			hello.setVisibility(View.INVISIBLE); // "Gü / 26 K" diye kesiliyordu; yer tutar, düğmeler sağda kalır
 		}
+		// solda sütun varken saat ve hız orada: başlıkta ikinci kez gösterilmez (araçta iki saat, iki hız vardı)
+		if (YoldaStyle.v5 && a.isYoldaRailVisible()) {
+			phClock.setVisibility(View.GONE);
+			spd.setVisibility(View.GONE);
+		}
 		// Görünüm · Tema · Ayarlar tek kapsülde (üç ayrı yuvarlak yerine); mikrofon ayrı ve belirgin
 		LinearLayout seg = headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx));
 		LinearLayout.LayoutParams sgp = new LinearLayout.LayoutParams(-2, dp(SEG_DP));
@@ -4191,7 +4196,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			nw = Math.min(w - dp((deckSide == null) ? 98 : 28), dp(860));
 		int nh = Math.min(h - dp(12), wide ? dp(460) : dp(620));
 		if (YoldaStyle.v5) { // v5: kart biraz küçük, sağda ve solda komşu kartlar az görünür
-			nw = Math.min(Math.round(w * 0.68f), dp(460));
+			// dar çalışma alanında (araç, <560 dp) kart alanın çoğu: %68'de başlık kesiliyordu ("DEVAM…", "Kaldığın y…")
+			nw = Math.min(Math.round(w * ((w < dp(560)) ? 0.86f : 0.68f)), dp(460));
 			nh = Math.min(h - dp(6), dp(440)); // alanın neredeyse tamamı: kart alttaki göstergeye yakın (arada boşluk kalmasın)
 		}
 		if (car && (nw != cardW)) {
