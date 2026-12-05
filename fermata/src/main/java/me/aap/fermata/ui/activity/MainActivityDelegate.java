@@ -2304,6 +2304,16 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	private static String yoldaCarSizeLogged;
 
+	/**
+	 * Bu etkinlikte sabit sol sütun (v5) kullanılıyor mu. YoldaStyle.v5 telefonla araç arasında ortak (statik): telefon
+	 * yataydayken araç ekranındaki destenin sol sütunu da gizleniyordu, araçta sol kısım hiç kalmıyordu.
+	 */
+	private boolean yoldaRailVisible;
+
+	public boolean isYoldaRailVisible() {
+		return yoldaRailVisible;
+	}
+
 	/** v5 düzenini uygula: sütun, çalışma alanının çerçevesi ve tam ekran. Ekran ölçüsü / sayfa / video değişince. */
 	public void applyYoldaRail() {
 		me.aap.fermata.ui.view.YoldaRail r = yoldaRail;
@@ -2319,6 +2329,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		boolean areaFull = want && !videoFull && yoldaAreaFull;
 		boolean full = videoFull || areaFull;
 		boolean show = want && !full;
+		boolean wasRail = yoldaRailVisible; // bu etkinliğin önceki durumu (statik v5 öteki etkinlikten gelmiş olabilir)
+		yoldaRailVisible = want;
 		updateAreaTab(areaFull);
 		// dar ekran (v5 yok): iç sayfalarda kabuk yerine sabit sayfa çubuğu
 		android.content.res.Configuration cfg = ctx.getResources().getConfiguration();
@@ -2445,8 +2457,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (want || pageBar || homeBar) hideShell(false); // dikey ana sayfada hız çubukta, ⌂ yerine yığındaki ana kart düğmesi
 		else showShell();
 		placeControlPanel(want);
-		if (want != was) {
-			me.aap.fermata.ui.fragment.YoldaLog.add(want ? "v5 düzeni: sabit sütun + çalışma alanı" : "v5 düzeni kapandı (dar / dikey ekran)");
+		if ((want != was) || (want != wasRail)) {
+			if (want != was) me.aap.fermata.ui.fragment.YoldaLog.add(want ? "v5 düzeni: sabit sütun + çalışma alanı" : "v5 düzeni kapandı (dar / dikey ekran)");
 			if (!want) updateDeckButtons(); // kabuk geri gelsin
 			for (androidx.fragment.app.Fragment f : getSupportFragmentManager().getFragments())
 				if (f instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d) d.v5Changed();

@@ -3297,6 +3297,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!phoneBuilt) { // Deste: yön değişince sol sütun / üst satır düzeni
 			Context c = getContext();
 			boolean side = deckSideWanted(c);
+			if ((deckSide != null) && ((deckSide.getVisibility() == View.GONE)
+					!= (YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible()))) return true; // sütun etkinliğe geçti / kalktı
 			boolean portrait = getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE;
 			boolean narrow = !getActivityDelegate().isCarActivity() && !side && portrait && (YoldaStyle.widthDp(c) < 600);
 			return (side != (deckSide != null)) || (narrow != narrowHeader);
@@ -3753,7 +3755,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			side.setOrientation(LinearLayout.VERTICAL);
 			side.setPadding(dp(20), YoldaStyle.cutoutTop(ctx) + dp(car ? 12 : 18), dp(4), 0);
 			wrap.addView(side, new LinearLayout.LayoutParams(dp(car ? 176 : 196), -1));
-			if (YoldaStyle.v5) side.setVisibility(View.GONE); // v5: sabit sütun etkinlikte (tek yerde)
+			// v5: sabit sütun etkinlikte (tek yerde); ama yalnız BU etkinlikte sütun varsa (v5 telefonla ortak)
+			if (YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible()) side.setVisibility(View.GONE);
 			wrap.addView(col, new LinearLayout.LayoutParams(0, -1, 1f));
 			col.setClipChildren(true); // kartlar sol sütunun altına taşmasın (solda mavi şerit görünüyordu)
 			col.setClipToPadding(true);
