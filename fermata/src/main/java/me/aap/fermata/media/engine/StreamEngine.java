@@ -347,6 +347,11 @@ public class StreamEngine implements MediaEngine, MediaEngine.Listener {
 	}
 
 	@Override
+	public boolean isVideoRendering() {
+		return eng.isVideoRendering();
+	}
+
+	@Override
 	@Nullable
 	public AudioEffects getAudioEffects() {
 		return eng.getAudioEffects();

@@ -251,6 +251,15 @@ public interface MediaEngine extends Closeable {
 		return false;
 	}
 
+	/**
+	 * Yolda: görüntü gerçekten yüzeye çiziliyor mu. Varsayılan: video boyutu biliniyorsa evet. ExoPlayer
+	 * boyutu görüntü hiç çizilmeden de bildirdiği için ilk çizilen kareye bakar (kanal geçişinde ses var,
+	 * görüntü yok durumunu bekçi böylece görür).
+	 */
+	default boolean isVideoRendering() {
+		return getVideoWidth() > 0;
+	}
+
 	default boolean requestAudioFocus(@Nullable AudioManager audioManager,
 																		@Nullable AudioFocusRequestCompat audioFocusReq) {
 		return (audioManager == null) || (audioFocusReq == null) ||

@@ -105,6 +105,8 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	private final AudioEffects audioEffects;
 	private volatile PlayableItem source;
 	private boolean preparing;
+	/** Yolda: geçerli yayından ve geçerli yüzeye en az bir kare çizildi. */
+	private boolean frameRendered;
 	private boolean buffering;
 	private boolean isHls;
 	private Runnable drainBuffer;
@@ -264,6 +266,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		this.source = source;
 		accessor.sourceChanged(source);
 		preparing = true;
+		frameRendered = false;
 		buffering = false;
 
 		Uri uri = source.getLocation();
@@ -286,6 +289,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		saveBandwidth();
 		stopped(false);
 		player.stop();
+		frameRendered = false;
 		source = null;
 		accessor.sourceChanged(null);
 	}
@@ -364,7 +368,18 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	@Override
 	public void setVideoView(VideoView view) {
 		super.setVideoView(view);
+		frameRendered = false; // yeni yüzey: ilk kare yeniden çizilince doğrulanır
 		player.setVideoSurfaceHolder((view == null) ? null : view.getVideoSurface().getHolder());
+	}
+
+	@Override
+	public void onRenderedFirstFrame() {
+		frameRendered = true;
+	}
+
+	@Override
+	public boolean isVideoRendering() {
+		return frameRendered && (getVideoWidth() > 0);
 	}
 
 	@Override
