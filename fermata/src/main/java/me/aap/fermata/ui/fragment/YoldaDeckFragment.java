@@ -2228,6 +2228,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			spt.setVisibility(View.GONE);
 			hello.setVisibility(View.INVISIBLE); // "Gü / 26 K" diye kesiliyordu; yer tutar, düğmeler sağda kalır
 		}
+		// solda sütun varken saat ve hız orada: başlıkta ikinci kez gösterilmez (araçta iki saat, iki hız vardı)
+		if (YoldaStyle.v5 && a.isYoldaRailVisible()) {
+			phClock.setVisibility(View.GONE);
+			spd.setVisibility(View.GONE);
+		}
 		// Görünüm · Tema · Ayarlar tek kapsülde (üç ayrı yuvarlak yerine); mikrofon ayrı ve belirgin
 		LinearLayout seg = headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx));
 		LinearLayout.LayoutParams sgp = new LinearLayout.LayoutParams(-2, dp(SEG_DP));
@@ -4038,6 +4043,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		editBtn = roundButton(ctx, R.drawable.yi_edit, "Düzenle", v -> setEditing(!editing));
 		top.addView(editBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		groupHeaderButtons(ctx, top); // Görünüm · Tema · Ayarlar · Düzenle tek kapsülde
+		deckSpeedDropped = false;
+		// tek satırlık üst kısım sığmazsa (yatayda solda sayfa çubuğu, dar araç ekranı) önce hava, sonra hız gizlenir:
+		// düğme kapsülü ekranın sağından taşıyordu
+		if ((deckSide == null) && !narrowHeader)
+			top.addOnLayoutChangeListener((v, l, tp, r, b, ol, ot, or, ob) -> fitTopRow(top));
 		col.addView(top);
 		if (narrowHeader && (sp.getParent() == null)) { // dikey: hız kapsülü saatin altında, büyük; sağında imza
 			LinearLayout sr = hrow(ctx);
@@ -4191,7 +4201,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			nw = Math.min(w - dp((deckSide == null) ? 98 : 28), dp(860));
 		int nh = Math.min(h - dp(12), wide ? dp(460) : dp(620));
 		if (YoldaStyle.v5) { // v5: kart biraz küçük, sağda ve solda komşu kartlar az görünür
-			nw = Math.min(Math.round(w * 0.68f), dp(460));
+			// dar çalışma alanında (araç, <560 dp) kart alanın çoğu: %68'de başlık kesiliyordu ("DEVAM…", "Kaldığın y…")
+			nw = Math.min(Math.round(w * ((w < dp(560)) ? 0.86f : 0.68f)), dp(460));
 			nh = Math.min(h - dp(6), dp(440)); // alanın neredeyse tamamı: kart alttaki göstergeye yakın (arada boşluk kalmasın)
 		}
 		if (car && (nw != cardW)) {
@@ -5795,10 +5806,41 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private View deckSpeedBox;
 	private boolean deckSpeedWide, deckSpeedSmall, deckBigSign;
 
+	/** Üst satır sığmadığı için hız hapı kaldırıldı (bu kurulumda). */
+	private boolean deckSpeedDropped;
+
+	/** Tek satırlık üst kısım sığmıyorsa sırayla hava ve hız gizlenir (son öğe satırın sağından taşıyordu). */
+	private void fitTopRow(LinearLayout top) {
+		if (top != topRow) return;
+		View last = null;
+		for (int i = top.getChildCount() - 1; i >= 0; i--) {
+			View c = top.getChildAt(i);
+			if (c.getVisibility() == View.VISIBLE) {
+				last = c;
+				break;
+			}
+		}
+		if ((last == null) || (last.getRight() <= top.getWidth() - top.getPaddingRight() + dp(1))) return;
+		if ((wxChip != null) && (wxChip.getParent() == top) && !wxHidden) {
+			wxHidden = true;
+			YoldaLog.add("Deste: üst satır sığmadı, hava gizlendi");
+			top.post(this::updateWeatherChip);
+		} else if ((deckSpeedBox != null) && (deckSpeedBox.getParent() == top) && !deckSpeedDropped) {
+			deckSpeedDropped = true;
+			YoldaLog.add("Deste: üst satır sığmadı, hız gizlendi");
+			View sp = deckSpeedBox;
+			top.post(() -> sp.setVisibility(View.GONE));
+		}
+	}
+
 	/** Deste üst satırındaki hız hapı: levha sınırı, yanında anlık hız; radar kapalıysa gizli. */
 	private void updateDeckSpeed() {
 		Context ctx = getContext();
 		if ((ctx == null) || (deckSign == null) || (deckSpeed == null) || (deckSpeedBox == null)) return;
+		if (deckSpeedDropped) {
+			if (deckSpeedBox.getVisibility() != View.GONE) deckSpeedBox.setVisibility(View.GONE);
+			return;
+		}
 		boolean on = deckSpeedWide && YoldaRadar.isEnabled(ctx);
 		// kapalıyken yer tutar (INVISIBLE): üst satırın boyu değişip deste yeniden dizilmesin, kart kaymasın
 		int vis = on ? View.VISIBLE : View.INVISIBLE;
