@@ -191,6 +191,11 @@ public class VlcEngine extends MediaEngineBase
 	@Override
 	public void start() {
 		player.play();
+		// "Playing" olayı kanal geçişinde gelmiyor (CI günlüğü): görüntü çıkışı denetimi buradan kurulur
+		if ((source instanceof VideoSource) && (videoView != null)) {
+			quickVoutCheck(player, 900);
+			quickVoutCheck(player, 1800);
+		}
 	}
 
 	@Override
@@ -535,10 +540,6 @@ public class VlcEngine extends MediaEngineBase
 				else listener.onEngineBuffering(this, (int) percent);
 			}
 			case MediaPlayer.Event.Playing -> {
-				if ((this.source instanceof VideoSource) && (videoView != null)) {
-					quickVoutCheck(player, 700);
-					quickVoutCheck(player, 1600);
-				}
 				if (this.source instanceof VideoSource vs) {
 					PlayableItemPrefs prefs = vs.getItem().getPrefs();
 					MediaEngine.selectMediaStream(prefs::getAudioIdPref, prefs::getAudioLangPref,
