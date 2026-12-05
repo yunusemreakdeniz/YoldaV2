@@ -185,23 +185,10 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 		} catch (RuntimeException | Error ex) {
 			// Araç açılışındaki hata bağlantı geleceğinin içinde sessizce yutuluyordu (sol sütun, kabuk, ana sayfa
 			// kurulmadan kalıyordu, günlükte iz yoktu): kaynağıyla günlüğe yaz
-			me.aap.fermata.ui.fragment.YoldaLog.add("Araç açılış hatası: " + ex + where(ex));
+			me.aap.fermata.ui.fragment.YoldaLog.add("Araç açılış hatası: " + ex + MainActivityDelegate.yoldaWhere(ex));
 			throw ex;
 		}
 		return d;
-	}
-
-	/** Hatanın Yolda kodundaki ilk üç satırı (kısa iz). */
-	static String where(Throwable ex) {
-		StringBuilder b = new StringBuilder();
-		int n = 0;
-		for (StackTraceElement e : ex.getStackTrace()) {
-			if (!e.getClassName().startsWith("me.aap.")) continue;
-			b.append(n == 0 ? " @ " : " ← ").append(e.getClassName().substring(e.getClassName().lastIndexOf('.') + 1))
-					.append('.').append(e.getMethodName()).append(':').append(e.getLineNumber());
-			if (++n == 3) break;
-		}
-		return b.toString();
 	}
 
 	/**
