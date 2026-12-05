@@ -375,7 +375,18 @@ public class MainActivityDelegate extends ActivityDelegate
 			String fix = null;
 			android.content.Intent li = act.getIntent();
 			boolean launcher = yoldaRestored && ((li == null) || android.content.Intent.ACTION_MAIN.equals(li.getAction()));
-			if ((isCarActivity() || launcher) && (f != null) && (getActiveFragmentId() != R.id.home_fragment) && when.startsWith("2,5")) {
+			if (isCarActivity() && when.startsWith("2,5")) {
+				// araçta açılışta tema zemini + kabuk kalıyordu, kabuktaki ⌂ ile düzeliyordu: aynısı kendiliğinden.
+				// Hangi durumun araya girdiği günlüğe yazılır (Şimdi çalıyor, iç sayfa, gövde kipi, boş ana sayfa).
+				BodyLayout cb = getBody();
+				String st = "sayfa " + ((f != null) ? f.getClass().getSimpleName() : "yok")
+						+ (me.aap.fermata.ui.view.YoldaNowPlaying.isShown(this) ? " · Şimdi çalıyor açık" : "")
+						+ (yoldaHomeInner() ? " · iç sayfa açık" : "")
+						+ ((cb != null) ? (" · gövde " + cb.getMode() + ((cb.getVisibility() != VISIBLE) ? " gizli" : "")) : "")
+						+ (((f instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment dd) && dd.looksEmpty()) ? " · ana sayfa boş" : "");
+				me.aap.fermata.ui.fragment.YoldaLog.add("Araç açılışı (" + when + "): " + st + " → ana sayfa");
+				yoldaGoHome();
+			} else if (launcher && (f != null) && (getActiveFragmentId() != R.id.home_fragment) && when.startsWith("2,5")) {
 				// simgeden açılış: her zaman ana sayfa (önceki oturumun boş kalan sayfası + kabuk geliyordu)
 				fix = (isCarActivity() ? "araç " : "") + f.getClass().getSimpleName() + " ile açılmıştı";
 				showFragment(R.id.home_fragment);
@@ -600,11 +611,11 @@ public class MainActivityDelegate extends ActivityDelegate
 		super.onActivityResume();
 		checkMirroringMode(true);
 		if (isCarActivity() && (carPausedAt > 0)
-				&& (android.os.SystemClock.elapsedRealtime() - carPausedAt > 15_000)
-				&& (getActiveFragmentId() != R.id.home_fragment)) {
-			// araçtan inip yeniden bağlanınca son sayfa (YouTube, tarayıcı) değil ana ekran: o sayfa araçta boş kalıyordu
+				&& (android.os.SystemClock.elapsedRealtime() - carPausedAt > 15_000)) {
+			// araçtan inip yeniden bağlanınca son sayfa (YouTube, tarayıcı) değil ana ekran: o sayfa araçta boş kalıyordu;
+			// ana sayfadayken de (tema zemini + kabuk kalıyordu, ⌂ ile düzeliyordu) ⌂'nin yaptığı yapılır
 			me.aap.fermata.ui.fragment.YoldaLog.add("Araç yeniden bağlandı: ana ekran açıldı");
-			showFragment(R.id.home_fragment);
+			yoldaGoHome();
 		}
 		carPausedAt = 0;
 		me.aap.fermata.ui.fragment.YoldaWake.resumed(this); // "Hey Yolda" dinlemeye başla (açıksa)
