@@ -23,6 +23,8 @@ import androidx.annotation.Nullable;
 import me.aap.fermata.R;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.YoldaIdleClock;
+import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.utils.ui.UiUtils;
 
@@ -483,65 +485,161 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				}).setNegativeButton("Kapat", null).show();
 	}
 
-	/** Bekleme saati: süre, saat yüzü ve gece kısık aynı pencerede; seçim hemen uygulanır, kapatınca menü güncellenir. */
+	/**
+	 * Bekleme saati ayarı: alttan açılan panel. Üstte saatin canlı önizlemesi, süre için tek satır seçici, iki büyük
+	 * saat yüzü kartı, gece kısık anahtarı; altta "Şimdi göster" ve "Tamam". Her seçim hemen kaydedilir.
+	 */
 	private void showClockDialog(Context ctx) {
-		Context c = ctx;
-		LinearLayout box = new LinearLayout(c);
-		box.setOrientation(LinearLayout.VERTICAL);
-		box.setPadding(dp(22), dp(8), dp(22), dp(4));
-		box.addView(dlgLabel(c, "Ana ekranda dokunulmazsa"));
-		android.widget.RadioGroup mg = new android.widget.RadioGroup(c);
-		int cur = me.aap.fermata.ui.view.YoldaIdleClock.minutes(c);
-		for (int m : me.aap.fermata.ui.view.YoldaIdleClock.minuteOptions()) {
-			android.widget.RadioButton rb = new android.widget.RadioButton(c);
-			rb.setId(View.generateViewId());
-			rb.setText((m == 0) ? "Kapalı" : (m + " dakika sonra saat"));
-			rb.setMinHeight(dp(44));
-			mg.addView(rb);
-			if (m == cur) rb.setChecked(true);
-			rb.setOnClickListener(v -> me.aap.fermata.ui.view.YoldaIdleClock.setMinutes(c, m));
+		android.app.Dialog d = new android.app.Dialog(ctx);
+		d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+		FrameLayout host = new FrameLayout(ctx);
+		d.setContentView(host);
+		Runnable[] draw = new Runnable[1];
+		draw[0] = () -> {
+			host.removeAllViews();
+			host.addView(clockSheet(ctx, d, draw[0]), new FrameLayout.LayoutParams(-1, -2));
+		};
+		draw[0].run();
+		android.view.Window w = d.getWindow();
+		if (w != null) {
+			w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+			w.setGravity(Gravity.BOTTOM);
+			int sw = getResources().getDisplayMetrics().widthPixels;
+			w.setLayout(Math.min(sw, dp(560)), ViewGroup.LayoutParams.WRAP_CONTENT);
+			w.setDimAmount(0.55f);
 		}
-		box.addView(mg);
-		box.addView(dlgLabel(c, "Saat yüzü"));
-		android.widget.RadioGroup fg = new android.widget.RadioGroup(c);
-		boolean simple = me.aap.fermata.ui.view.YoldaIdleClock.simpleFace(c);
-		String[] faces = {"Klasik (rakamlı)", "Sade (çalan bilgisiyle)"};
-		for (int i = 0; i < 2; i++) {
-			android.widget.RadioButton rb = new android.widget.RadioButton(c);
-			rb.setId(View.generateViewId());
-			rb.setText(faces[i]);
-			rb.setMinHeight(dp(44));
-			fg.addView(rb);
-			if ((i == 1) == simple) rb.setChecked(true);
-			boolean s = (i == 1);
-			rb.setOnClickListener(v -> me.aap.fermata.ui.view.YoldaIdleClock.setSimpleFace(c, s));
-		}
-		box.addView(fg);
-		android.widget.CheckBox dim = new android.widget.CheckBox(c);
-		dim.setText("Gece kısık (hava kararınca saat loş)");
-		dim.setMinHeight(dp(44));
-		dim.setChecked(me.aap.fermata.ui.view.YoldaIdleClock.nightDim(c));
-		dim.setOnCheckedChangeListener((b, on) -> me.aap.fermata.ui.view.YoldaIdleClock.setNightDim(c, on));
-		LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
-		dl.topMargin = dp(8);
-		box.addView(dim, dl);
-		ScrollView sv = new ScrollView(c);
-		sv.addView(box);
-		new android.app.AlertDialog.Builder(c).setTitle("Bekleme saati").setView(sv)
-				.setPositiveButton("Tamam", null)
-				.setOnDismissListener(d -> {
-					if (isAdded()) render();
-				}).show();
+		d.setOnDismissListener(x -> {
+			if (isAdded()) render();
+		});
+		d.show();
 	}
 
-	private TextView dlgLabel(Context c, String s) {
-		TextView tv = new TextView(c);
-		tv.setText(s);
-		tv.setTextSize(13);
-		tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-		tv.setPadding(0, dp(10), 0, dp(2));
-		tv.setAlpha(0.75f);
-		return tv;
+	private View clockSheet(Context c, android.app.Dialog d, Runnable redraw) {
+		YoldaStyle.Theme th = YoldaStyle.current(c);
+		LinearLayout box = YoldaKit.vbox(c);
+		android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
+				android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+				new int[]{androidx.core.graphics.ColorUtils.blendARGB(th.base | 0xFF000000, th.hero1 | 0xFF000000, 0.35f), th.base | 0xFF000000});
+		float r = dp(28);
+		bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+		bg.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
+		box.setBackground(bg);
+		box.setPadding(dp(20), dp(10), dp(20), dp(20));
+		ScrollView sv = new ScrollView(c);
+		sv.addView(box);
+
+		// tutamaç
+		View grip = new View(c);
+		grip.setBackground(YoldaKit.fill(c, 0x40FFFFFF, 999));
+		LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(dp(40), dp(5));
+		gp.gravity = Gravity.CENTER_HORIZONTAL;
+		gp.bottomMargin = dp(12);
+		box.addView(grip, gp);
+
+		int min = YoldaIdleClock.minutes(c);
+		boolean simple = YoldaIdleClock.simpleFace(c);
+		boolean night = YoldaIdleClock.nightDim(c);
+		box.addView(YoldaKit.header(c, "Bekleme saati", (min == 0) ? "Kapalı" : ("Ana ekranda " + min + " dk dokunulmazsa açılır")));
+
+		YoldaKit.add(box, clockPreview(c, simple, night), 12);
+
+		YoldaKit.add(box, YoldaKit.label(c, "Ne zaman açılsın"), 18);
+		int[] opts = YoldaIdleClock.minuteOptions();
+		String[] names = new String[opts.length];
+		int act = 0;
+		for (int i = 0; i < opts.length; i++) {
+			names[i] = (opts[i] == 0) ? "Kapalı" : (opts[i] + " dk");
+			if (opts[i] == min) act = i;
+		}
+		YoldaKit.add(box, YoldaKit.segmented(c, names, act, i -> {
+			YoldaIdleClock.setMinutes(c, opts[i]);
+			redraw.run();
+		}), 8);
+
+		YoldaKit.add(box, YoldaKit.label(c, "Saat yüzü"), 18);
+		View classic = faceCard(c, "Klasik", "Büyük rakamlar ve tarih", false, !simple, () -> {
+			YoldaIdleClock.setSimpleFace(c, false);
+			redraw.run();
+		});
+		View sade = faceCard(c, "Sade", "Saat ve çalan parça", true, simple, () -> {
+			YoldaIdleClock.setSimpleFace(c, true);
+			redraw.run();
+		});
+		YoldaKit.add(box, YoldaKit.grid(c, 10, classic, sade), 8);
+
+		YoldaKit.add(box, YoldaKit.list(c, YoldaKit.switchRow(c, "Gece karart", "Hava kararınca saat loş görünür", night, () -> {
+			YoldaIdleClock.setNightDim(c, !night);
+			redraw.run();
+		})), 14);
+
+		View show = YoldaKit.pill(c, "Şimdi göster", YoldaKit.Kind.GHOST, 0, v -> {
+			if (YoldaIdleClock.minutes(c) == 0) YoldaIdleClock.setMinutes(c, 5);
+			YoldaIdleClock.showSoon();
+			d.dismiss();
+			MainActivityDelegate a = getActivityDelegate();
+			if (a != null) a.yoldaGoHome();
+		});
+		View ok = YoldaKit.pill(c, "Tamam", YoldaKit.Kind.PRIMARY, 0, v -> d.dismiss());
+		YoldaKit.add(box, YoldaKit.grid(c, 10, show, ok), 18);
+		return sv;
+	}
+
+	/** Seçili yüzün küçük önizlemesi (gece karart açıksa ve hava karanlıksa loş). */
+	private View clockPreview(Context c, boolean simple, boolean night) {
+		LinearLayout p = YoldaKit.vbox(c);
+		p.setGravity(Gravity.CENTER);
+		p.setBackground(YoldaKit.fill(c, 0xFF0B0710, 22));
+		p.setPadding(dp(16), dp(18), dp(16), dp(18));
+		p.setMinimumHeight(dp(150));
+		java.util.Calendar now = java.util.Calendar.getInstance();
+		String hm = String.format(java.util.Locale.ROOT, "%02d:%02d", now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE));
+		boolean dim = night && YoldaStyle.isNight(c);
+		int ink = dim ? 0xFF8A7A84 : 0xFFFFFFFF;
+		TextView time = YoldaKit.one(c, hm, simple ? 48 : 64, !simple, ink);
+		time.setGravity(Gravity.CENTER);
+		if (simple) time.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+		p.addView(time, new LinearLayout.LayoutParams(-2, -2));
+		String sub;
+		if (simple) {
+			MainActivityDelegate a = getActivityDelegate();
+			me.aap.fermata.media.lib.MediaLib.PlayableItem pi = (a != null) ? a.getCurrentPlayable() : null;
+			sub = (pi != null) ? ("♪ " + pi.getName()) : "♪ Çalan parça burada görünür";
+		} else {
+			sub = new java.text.SimpleDateFormat("d MMMM EEEE", new java.util.Locale("tr")).format(now.getTime());
+		}
+		TextView s = YoldaKit.one(c, sub, 15, false, dim ? 0xFF6B5E66 : 0xFFD6C7CF);
+		s.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+		sp.topMargin = dp(6);
+		p.addView(s, sp);
+		p.setContentDescription("Önizleme: " + hm + ", " + sub);
+		return p;
+	}
+
+	private View faceCard(Context c, String title, String sub, boolean simple, boolean on, Runnable pick) {
+		LinearLayout b = YoldaKit.vbox(c);
+		b.setPadding(dp(12), dp(12), dp(12), dp(12));
+		YoldaKit.select(b, on);
+		TextView mini = YoldaKit.one(c, "12:45", simple ? 22 : 28, !simple, 0xFFFFFFFF);
+		if (simple) mini.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+		mini.setGravity(Gravity.CENTER);
+		mini.setBackground(YoldaKit.fill(c, 0xFF0B0710, 12));
+		b.addView(mini, new LinearLayout.LayoutParams(-1, dp(64)));
+		TextView t = YoldaKit.one(c, title, 16, true, 0xFFFFFFFF);
+		LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+		tp.topMargin = dp(10);
+		b.addView(t, tp);
+		TextView s = YoldaKit.text(c, sub, 13, false, YoldaStyle.current(c).muted);
+		LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+		sp.topMargin = dp(2);
+		b.addView(s, sp);
+		b.setClickable(true);
+		b.setContentDescription(title + " saat yüzü, " + sub + (on ? ", seçili" : ""));
+		b.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			pick.run();
+		});
+		return b;
 	}
 
 	/** Sesli karşılamada söylenecek isim; ardından günde bir kez mi her bağlanışta mı. */

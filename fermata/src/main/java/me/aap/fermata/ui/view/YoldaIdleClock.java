@@ -110,8 +110,18 @@ public final class YoldaIdleClock extends View {
 		lastTouch = SystemClock.elapsedRealtime() - 3_600_000L;
 	}
 
+	/** Ayar panelindeki "Şimdi göster": süre dolmuş sayılır, ana sayfaya dönülünce saat hemen açılır. */
+	public static void showSoon() {
+		lastTouch = SystemClock.elapsedRealtime() - 3_600_000L;
+		showSoonUntil = SystemClock.elapsedRealtime() + 10_000L;
+	}
+
+	/** "Şimdi göster"den sonraki birkaç saniyede dokunuş süreyi baştan almaz (paneli kapatan dokunuş). */
+	private static long showSoonUntil;
+
 	/** Kullanıcı ekrana dokundu: süre baştan. */
 	public static void touched() {
+		if (SystemClock.elapsedRealtime() < showSoonUntil) return;
 		lastTouch = SystemClock.elapsedRealtime();
 	}
 
@@ -183,6 +193,7 @@ public final class YoldaIdleClock extends View {
 
 	private void show() {
 		me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati açıldı");
+		showSoonUntil = 0;
 		setAlpha(0f);
 		setVisibility(VISIBLE);
 		animate().alpha(1f).setDuration(600).start();

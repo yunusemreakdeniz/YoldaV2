@@ -1,0 +1,571 @@
+package me.aap.fermata.ui.view;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import androidx.annotation.DrawableRes;
+import androidx.annotation.Nullable;
+
+import java.util.function.IntConsumer;
+
+/**
+ * İç sayfa tasarım kiti (tasarım tuvalindeki dil): başlık + tek satır özet + sağda ana eylem, büyük harfli bölüm
+ * etiketleri, cam kartlar, tek ana düğme, açıklamalı anahtarlar. Telefonda tek sütun; geniş yatay ekranda ve araçta
+ * {@link #columns} iki sütun yan yana. Geri düğmesi yok: geri zaten sol sütunda / sayfa çubuğunda.
+ */
+public final class YoldaKit {
+	public static final int PRIMARY_BG = 0xFFF6F1F4, PRIMARY_INK = 0xFF3A1A2C;
+	public static final int GOOD = 0xFF86EFAC, BAD = 0xFFFCA5A5, WARN = 0xFFFDBA74;
+
+	public enum Kind {GHOST, PRIMARY, ACCENT, DANGER}
+
+	private YoldaKit() {
+	}
+
+	public static int dp(Context c, float v) {
+		return Math.round(v * c.getResources().getDisplayMetrics().density);
+	}
+
+	public static YoldaStyle.Theme theme(Context c) {
+		return YoldaStyle.current(c);
+	}
+
+	/** Vurgu: temanın vurgusu (açık temalarda okunur kalsın diye doygun). */
+	public static int accent(Context c) {
+		return theme(c).accent | 0xFF000000;
+	}
+
+	/** İki sütun: araçta ya da geniş yatay ekranda. */
+	public static boolean wide(Context c) {
+		int w = YoldaStyle.widthDp(c), h = YoldaStyle.heightDp(c);
+		return (w >= 600) && (w > h);
+	}
+
+	// ---- yazı ----
+
+	public static TextView text(Context c, CharSequence s, float sp, boolean bold, int color) {
+		TextView v = new TextView(c);
+		v.setText(s);
+		v.setTextSize(YoldaStyle.type(sp) * YoldaStyle.textScale(c));
+		v.setTextColor(color);
+		v.setIncludeFontPadding(false);
+		v.setLineSpacing(0, 1.12f);
+		if (bold) v.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+		return v;
+	}
+
+	public static TextView one(Context c, CharSequence s, float sp, boolean bold, int color) {
+		TextView v = text(c, s, sp, bold, color);
+		v.setSingleLine(true);
+		v.setEllipsize(TextUtils.TruncateAt.END);
+		return v;
+	}
+
+	/** Büyük harfli küçük bölüm etiketi. */
+	public static TextView label(Context c, String s) {
+		return label(c, s, theme(c).muted);
+	}
+
+	public static TextView label(Context c, String s, int color) {
+		TextView v = one(c, s.toUpperCase(new java.util.Locale("tr")), 12, true, color);
+		v.setLetterSpacing(0.1f);
+		return v;
+	}
+
+	/** Çok büyük değer (hız, sıcaklık, fiyat) ve yanında küçük birim. */
+	public static TextView big(Context c, String value, String unit, float sp) {
+		android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(value);
+		if ((unit != null) && !unit.isEmpty()) {
+			int s = b.length();
+			b.append(' ').append(unit);
+			b.setSpan(new android.text.style.RelativeSizeSpan(0.36f), s, b.length(), 0);
+			b.setSpan(new android.text.style.ForegroundColorSpan(theme(c).muted), s, b.length(), 0);
+		}
+		TextView v = text(c, b, sp, true, theme(c).ink);
+		v.setSingleLine(true);
+		v.setLetterSpacing(-0.02f);
+		return v;
+	}
+
+	// ---- kaplar ----
+
+	public static LinearLayout vbox(Context c) {
+		LinearLayout l = new LinearLayout(c);
+		l.setOrientation(LinearLayout.VERTICAL);
+		return l;
+	}
+
+	public static LinearLayout hbox(Context c) {
+		LinearLayout l = new LinearLayout(c);
+		l.setOrientation(LinearLayout.HORIZONTAL);
+		l.setGravity(Gravity.CENTER_VERTICAL);
+		return l;
+	}
+
+	/** Cam kart (dikey). */
+	public static LinearLayout card(Context c) {
+		return card(c, 16, 22);
+	}
+
+	public static LinearLayout card(Context c, int padDp, int radiusDp) {
+		LinearLayout l = vbox(c);
+		l.setBackground(YoldaStyle.glass(c, theme(c), radiusDp));
+		l.setPadding(dp(c, padDp), dp(c, padDp), dp(c, padDp), dp(c, padDp));
+		return l;
+	}
+
+	/** Renkli ince kenarlı uyarı / vurgu kartı. */
+	public static LinearLayout tinted(Context c, int color, int padDp) {
+		LinearLayout l = vbox(c);
+		GradientDrawable g = new GradientDrawable();
+		g.setCornerRadius(dp(c, 22));
+		g.setColor((color & 0x00FFFFFF) | 0x24000000);
+		g.setStroke(Math.max(1, dp(c, 1)), (color & 0x00FFFFFF) | 0x80000000);
+		l.setBackground(g);
+		l.setPadding(dp(c, padDp), dp(c, padDp), dp(c, padDp), dp(c, padDp));
+		return l;
+	}
+
+	/** Seçili kutu: vurgu kenarlı. */
+	public static void select(View v, boolean on) {
+		Context c = v.getContext();
+		if (!on) {
+			v.setBackground(YoldaStyle.glass(c, theme(c), 18));
+			return;
+		}
+		int a = accent(c);
+		GradientDrawable g = new GradientDrawable();
+		g.setCornerRadius(dp(c, 18));
+		g.setColor((a & 0x00FFFFFF) | 0x1F000000);
+		g.setStroke(dp(c, 2), a);
+		v.setBackground(g);
+	}
+
+	/** Kaydırılan sayfa: kenar boşlukları tutarlı, altta oynatıcıya yer. */
+	public static LinearLayout page(FrameLayout root, Context c) {
+		YoldaStyle.applyScreenBackground(root, theme(c));
+		ScrollView sv = new ScrollView(c);
+		sv.setVerticalScrollBarEnabled(false);
+		sv.setClipToPadding(false);
+		LinearLayout col = vbox(c);
+		boolean w = wide(c);
+		col.setPadding(dp(c, YoldaStyle.side(c)), dp(c, YoldaStyle.top(c)), dp(c, YoldaStyle.side(c)), dp(c, w ? 24 : 160));
+		sv.addView(col, new ScrollView.LayoutParams(-1, -2));
+		root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+		return col;
+	}
+
+	/** Başlık satırı: başlık + alt satır, sağda eylem(ler). */
+	public static View header(Context c, String title, @Nullable String sub, @Nullable View... actions) {
+		LinearLayout row = hbox(c);
+		LinearLayout tl = vbox(c);
+		TextView tv = one(c, title, YoldaStyle.titleSp(c), true, theme(c).ink);
+		tl.addView(tv);
+		if ((sub != null) && !sub.isEmpty()) {
+			TextView sv = one(c, sub, 14, false, theme(c).muted);
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+			lp.topMargin = dp(c, 4);
+			tl.addView(sv, lp);
+		}
+		row.addView(tl, new LinearLayout.LayoutParams(0, -2, 1f));
+		if (actions != null) for (View a : actions) {
+			if (a == null) continue;
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+			lp.leftMargin = dp(c, 8);
+			row.addView(a, lp);
+		}
+		row.setMinimumHeight(dp(c, 56));
+		return row;
+	}
+
+	/** Dikey boşlukla ekler. */
+	public static <V extends View> V add(LinearLayout parent, V v, int topDp) {
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+		if (parent.getChildCount() > 0) lp.topMargin = dp(parent.getContext(), topDp);
+		parent.addView(v, lp);
+		return v;
+	}
+
+	public static <V extends View> V add(LinearLayout parent, V v) {
+		return add(parent, v, 14);
+	}
+
+	/** Bölüm: etiket + içerik. */
+	public static LinearLayout section(Context c, String title) {
+		LinearLayout l = vbox(c);
+		l.addView(label(c, title));
+		return l;
+	}
+
+	/** İki sütun (geniş ekranda yan yana, dar ekranda alt alta). Döner: [sol, sağ]. */
+	public static LinearLayout[] columns(LinearLayout parent, float leftWeight, float rightWeight) {
+		Context c = parent.getContext();
+		boolean w = wide(c);
+		LinearLayout box = w ? hbox(c) : vbox(c);
+		if (w) box.setGravity(Gravity.TOP);
+		LinearLayout l = vbox(c), r = vbox(c);
+		if (w) {
+			box.addView(l, new LinearLayout.LayoutParams(0, -2, leftWeight));
+			LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -2, rightWeight);
+			rp.leftMargin = dp(c, 14);
+			box.addView(r, rp);
+		} else {
+			box.addView(l, new LinearLayout.LayoutParams(-1, -2));
+			LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+			rp.topMargin = dp(c, 14);
+			box.addView(r, rp);
+		}
+		add(parent, box);
+		return new LinearLayout[]{l, r};
+	}
+
+	/** Eşit genişlikte yan yana ızgara satırı. */
+	public static LinearLayout grid(Context c, int gapDp, View... cells) {
+		LinearLayout row = hbox(c);
+		row.setGravity(Gravity.TOP);
+		for (int i = 0; i < cells.length; i++) {
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+			if (i > 0) lp.leftMargin = dp(c, gapDp);
+			row.addView(cells[i], lp);
+		}
+		return row;
+	}
+
+	/** Hücreleri n sütunlu satırlara dizer; son satır boşlukla doldurulur. */
+	public static LinearLayout gridN(Context c, int cols, int gapDp, java.util.List<View> cells) {
+		LinearLayout col = vbox(c);
+		for (int i = 0; i < cells.size(); i += cols) {
+			View[] rowCells = new View[cols];
+			for (int k = 0; k < cols; k++) rowCells[k] = (i + k < cells.size()) ? cells.get(i + k) : new View(c);
+			add(col, grid(c, gapDp, rowCells), gapDp);
+		}
+		return col;
+	}
+
+	// ---- düğmeler ----
+
+	public static Drawable fill(Context c, int color, float radiusDp) {
+		GradientDrawable g = new GradientDrawable();
+		g.setCornerRadius(dp(c, radiusDp));
+		g.setColor(color);
+		return g;
+	}
+
+	private static Drawable kindBg(Context c, Kind k) {
+		return switch (k) {
+			case PRIMARY -> fill(c, PRIMARY_BG, 999);
+			case ACCENT -> fill(c, accent(c), 999);
+			case DANGER -> {
+				GradientDrawable g = (GradientDrawable) fill(c, 0x24F87171, 999);
+				g.setStroke(Math.max(1, dp(c, 1)), 0x8CF87171);
+				yield g;
+			}
+			default -> YoldaStyle.glass(c, theme(c), 999);
+		};
+	}
+
+	private static int kindInk(Context c, Kind k) {
+		if (k == Kind.PRIMARY) return PRIMARY_INK;
+		if (k == Kind.ACCENT) {
+			boolean light = androidx.core.graphics.ColorUtils.calculateLuminance(accent(c)) > 0.45;
+			return light ? 0xFF2A1220 : 0xFFFFFFFF;
+		}
+		return theme(c).ink;
+	}
+
+	/** Hap düğme: yazı (ve isteğe bağlı simge); yükseklik 52 dp. */
+	public static TextView pill(Context c, String text, Kind k, @DrawableRes int icon, View.OnClickListener click) {
+		TextView b = one(c, text, 16, true, kindInk(c, k));
+		b.setGravity(Gravity.CENTER);
+		b.setBackground(kindBg(c, k));
+		b.setPadding(dp(c, 20), 0, dp(c, 20), 0);
+		b.setMinHeight(dp(c, 52));
+		b.setMinimumHeight(dp(c, 52));
+		if (icon != 0) {
+			Drawable d = c.getDrawable(icon);
+			if (d != null) {
+				d = d.mutate();
+				d.setTint(kindInk(c, k));
+				d.setBounds(0, 0, dp(c, 20), dp(c, 20));
+				b.setCompoundDrawablesRelative(d, null, null, null);
+				b.setCompoundDrawablePadding(dp(c, 8));
+			}
+		}
+		b.setClickable(true);
+		b.setFocusable(true);
+		b.setContentDescription(text);
+		b.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			if (click != null) click.onClick(v);
+		});
+		return b;
+	}
+
+	/** Yuvarlak simge düğmesi. */
+	public static ImageView round(Context c, @DrawableRes int icon, String desc, Kind k, int sizeDp, View.OnClickListener click) {
+		ImageView b = new ImageView(c);
+		b.setImageResource(icon);
+		b.setImageTintList(ColorStateList.valueOf(kindInk(c, k)));
+		b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+		int p = Math.round(sizeDp * 0.27f);
+		b.setPadding(dp(c, p), dp(c, p), dp(c, p), dp(c, p));
+		b.setBackground(kindBg(c, k));
+		b.setContentDescription(desc);
+		b.setClickable(true);
+		b.setFocusable(true);
+		b.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			if (click != null) click.onClick(v);
+		});
+		b.setLayoutParams(new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp)));
+		return b;
+	}
+
+	/** Renkli kare simge kutusu. */
+	public static FrameLayout iconTile(Context c, @DrawableRes int icon, int color, int sizeDp) {
+		FrameLayout f = new FrameLayout(c);
+		f.setBackground(fill(c, (color & 0x00FFFFFF) | 0x2E000000, sizeDp * 0.3f));
+		ImageView iv = new ImageView(c);
+		iv.setImageResource(icon);
+		iv.setImageTintList(ColorStateList.valueOf(color | 0xFF000000));
+		int s = Math.round(sizeDp * 0.55f);
+		f.addView(iv, new FrameLayout.LayoutParams(dp(c, s), dp(c, s), Gravity.CENTER));
+		f.setLayoutParams(new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp)));
+		f.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+		return f;
+	}
+
+	// ---- satırlar ----
+
+	/** Liste satırı: simge, başlık + alt satır, sağda öğe. Tüm satır dokunulabilir (click varsa). */
+	public static LinearLayout row(Context c, @DrawableRes int icon, int iconColor, String title, @Nullable String sub,
+																 @Nullable View right, @Nullable View.OnClickListener click) {
+		LinearLayout r = hbox(c);
+		r.setMinimumHeight(dp(c, 60));
+		r.setPadding(0, dp(c, 8), 0, dp(c, 8));
+		if (icon != 0) {
+			View it = iconTile(c, icon, iconColor, 40);
+			LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(c, 40), dp(c, 40));
+			ip.rightMargin = dp(c, 12);
+			r.addView(it, ip);
+		}
+		LinearLayout tl = vbox(c);
+		tl.addView(one(c, title, 16, true, theme(c).ink));
+		if ((sub != null) && !sub.isEmpty()) {
+			TextView s = text(c, sub, 13, false, theme(c).muted);
+			s.setMaxLines(2);
+			s.setEllipsize(TextUtils.TruncateAt.END);
+			LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+			sp.topMargin = dp(c, 3);
+			tl.addView(s, sp);
+		}
+		r.addView(tl, new LinearLayout.LayoutParams(0, -2, 1f));
+		if (right != null) {
+			LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
+			rp.leftMargin = dp(c, 10);
+			r.addView(right, rp);
+		}
+		if (click != null) {
+			r.setClickable(true);
+			r.setFocusable(true);
+			r.setContentDescription(title + ((sub != null) ? (", " + sub) : ""));
+			r.setOnClickListener(v -> {
+				YoldaStyle.haptic(v);
+				click.onClick(v);
+			});
+		}
+		return r;
+	}
+
+	/** Satırları ince ayırıcılarla tek cam kartta toplar. */
+	public static LinearLayout list(Context c, View... rows) {
+		LinearLayout l = card(c, 0, 20);
+		l.setPadding(dp(c, 14), dp(c, 2), dp(c, 14), dp(c, 2));
+		for (int i = 0; i < rows.length; i++) {
+			if (i > 0) {
+				View sep = new View(c);
+				sep.setBackgroundColor(0x14FFFFFF);
+				l.addView(sep, new LinearLayout.LayoutParams(-1, Math.max(1, dp(c, 1))));
+			}
+			l.addView(rows[i], new LinearLayout.LayoutParams(-1, -2));
+		}
+		return l;
+	}
+
+	public static LinearLayout list(Context c, java.util.List<View> rows) {
+		return list(c, rows.toArray(new View[0]));
+	}
+
+	/** Açıklamalı anahtar satırı (bütün satır dokununca değişir). */
+	public static LinearLayout switchRow(Context c, String title, @Nullable String sub, boolean on, Runnable toggle) {
+		View sw = YoldaStyle.toggleSwitch(c, on, accent(c));
+		sw.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 52), dp(c, 30)));
+		LinearLayout r = row(c, 0, 0, title, sub, sw, v -> toggle.run());
+		r.setContentDescription(title + ", " + (on ? "açık" : "kapalı"));
+		r.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+			@Override
+			public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+				super.onInitializeAccessibilityNodeInfo(host, info);
+				info.setCheckable(true);
+				info.setChecked(on);
+			}
+		});
+		return r;
+	}
+
+	/** Değer kutusu: başlık, büyük değer, alt satır. */
+	public static LinearLayout stat(Context c, @DrawableRes int icon, int color, String title, String value, @Nullable String sub) {
+		LinearLayout b = card(c, 12, 18);
+		LinearLayout top = hbox(c);
+		if (icon != 0) {
+			View it = iconTile(c, icon, color, 32);
+			LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(c, 32), dp(c, 32));
+			ip.rightMargin = dp(c, 8);
+			top.addView(it, ip);
+		}
+		top.addView(one(c, title, 14, true, theme(c).muted), new LinearLayout.LayoutParams(0, -2, 1f));
+		b.addView(top);
+		TextView v = one(c, value, 24, true, theme(c).ink);
+		LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-2, -2);
+		vp.topMargin = dp(c, 8);
+		b.addView(v, vp);
+		if ((sub != null) && !sub.isEmpty()) {
+			TextView s = one(c, sub, 13, false, theme(c).muted);
+			LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+			sp.topMargin = dp(c, 4);
+			b.addView(s, sp);
+		}
+		b.setContentDescription(title + " " + value + ((sub != null) ? (", " + sub) : ""));
+		return b;
+	}
+
+	/** İlerleme çubuğu (0–100). */
+	public static View bar(Context c, int pct, int color) {
+		FrameLayout f = new FrameLayout(c);
+		f.setBackground(fill(c, 0x24FFFFFF, 999));
+		View v = new View(c);
+		v.setBackground(fill(c, color | 0xFF000000, 999));
+		f.addView(v, new FrameLayout.LayoutParams(0, -1));
+		f.addOnLayoutChangeListener((vv, l, t, r, b, ol, ot, or, ob) -> {
+			int w = Math.round((r - l) * Math.max(0, Math.min(100, pct)) / 100f);
+			ViewGroup.LayoutParams lp = v.getLayoutParams();
+			if (lp.width != w) {
+				lp.width = w;
+				v.post(() -> v.setLayoutParams(lp));
+			}
+		});
+		f.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(c, 6)));
+		f.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+		return f;
+	}
+
+	/** Yatay kayan çipler; seçili olan açık zeminli. */
+	public static HorizontalScrollView chips(Context c, String[] items, int active, IntConsumer pick) {
+		HorizontalScrollView hs = new HorizontalScrollView(c);
+		hs.setHorizontalScrollBarEnabled(false);
+		hs.setClipToPadding(false);
+		LinearLayout row = hbox(c);
+		for (int i = 0; i < items.length; i++) {
+			int k = i;
+			boolean on = i == active;
+			TextView t = one(c, items[i], 15, true, on ? PRIMARY_INK : theme(c).ink);
+			t.setGravity(Gravity.CENTER);
+			t.setPadding(dp(c, 18), 0, dp(c, 18), 0);
+			t.setBackground(on ? fill(c, PRIMARY_BG, 999) : YoldaStyle.glass(c, theme(c), 999));
+			t.setClickable(true);
+			t.setContentDescription(items[i] + (on ? ", seçili" : ""));
+			t.setOnClickListener(v -> {
+				YoldaStyle.haptic(v);
+				pick.accept(k);
+			});
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(c, 44));
+			if (i > 0) lp.leftMargin = dp(c, 8);
+			row.addView(t, lp);
+		}
+		hs.addView(row);
+		return hs;
+	}
+
+	/** Parçalı seçici (eşit genişlikte, tek satır). */
+	public static LinearLayout segmented(Context c, String[] items, int active, IntConsumer pick) {
+		LinearLayout row = hbox(c);
+		row.setPadding(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4));
+		row.setBackground(fill(c, 0x40000000, 16));
+		for (int i = 0; i < items.length; i++) {
+			int k = i;
+			boolean on = i == active;
+			TextView t = one(c, items[i], 15, true, on ? PRIMARY_INK : theme(c).ink);
+			t.setGravity(Gravity.CENTER);
+			t.setBackground(on ? fill(c, PRIMARY_BG, 12) : null);
+			t.setClickable(true);
+			t.setContentDescription(items[i] + (on ? ", seçili" : ""));
+			t.setOnClickListener(v -> {
+				YoldaStyle.haptic(v);
+				pick.accept(k);
+			});
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(c, 44), 1f);
+			if (i > 0) lp.leftMargin = dp(c, 4);
+			row.addView(t, lp);
+		}
+		return row;
+	}
+
+	/** Bilgi notu (ör. "yalnız park hâlinde"). */
+	public static LinearLayout note(Context c, @DrawableRes int icon, int color, String text) {
+		LinearLayout l = tinted(c, color, 12);
+		l.setOrientation(LinearLayout.HORIZONTAL);
+		l.setGravity(Gravity.CENTER_VERTICAL);
+		if (icon != 0) {
+			ImageView iv = new ImageView(c);
+			iv.setImageResource(icon);
+			iv.setImageTintList(ColorStateList.valueOf(color | 0xFF000000));
+			LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(c, 22), dp(c, 22));
+			ip.rightMargin = dp(c, 10);
+			l.addView(iv, ip);
+		}
+		l.addView(text(c, text, 14, false, theme(c).ink), new LinearLayout.LayoutParams(0, -2, 1f));
+		return l;
+	}
+
+	/** Boş / yükleniyor durumu: ortalanmış kısa metin ve isteğe bağlı düğme. */
+	public static LinearLayout empty(Context c, String text, @Nullable View action) {
+		LinearLayout l = card(c, 20, 22);
+		l.setGravity(Gravity.CENTER_HORIZONTAL);
+		TextView t = text(c, text, 16, false, theme(c).muted);
+		t.setGravity(Gravity.CENTER);
+		l.addView(t, new LinearLayout.LayoutParams(-1, -2));
+		if (action != null) {
+			LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-2, -2);
+			ap.topMargin = dp(c, 14);
+			l.addView(action, ap);
+		}
+		return l;
+	}
+
+	/** Yan yana iki/üç düğme satırı: ilk düğme geniş. */
+	public static LinearLayout actions(Context c, View... buttons) {
+		LinearLayout row = hbox(c);
+		for (int i = 0; i < buttons.length; i++) {
+			View b = buttons[i];
+			boolean fixed = b instanceof ImageView;
+			LinearLayout.LayoutParams lp = fixed ? new LinearLayout.LayoutParams(dp(c, 52), dp(c, 52))
+					: new LinearLayout.LayoutParams(0, dp(c, 52), (i == 0) ? 2f : 1f);
+			if (i > 0) lp.leftMargin = dp(c, 8);
+			row.addView(b, lp);
+		}
+		return row;
+	}
+}
