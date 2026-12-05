@@ -191,6 +191,8 @@ public class VlcEngine extends MediaEngineBase
 	@Override
 	public void start() {
 		player.play();
+		me.aap.fermata.ui.fragment.YoldaLog.add("VLC başlat: " + source.getClass().getSimpleName()
+				+ ((videoView != null) ? " · yüzey var" : " · yüzey yok"));
 		// "Playing" olayı kanal geçişinde gelmiyor (CI günlüğü): görüntü çıkışı denetimi buradan kurulur
 		if ((source instanceof VideoSource) && (videoView != null)) {
 			quickVoutCheck(player, 900);
@@ -501,6 +503,9 @@ public class VlcEngine extends MediaEngineBase
 			out.setSubtitlesView(videoView.getSubtitleSurface());
 			out.attachViews(this);
 			setSurfaceSize(videoView);
+			// asıl sorunlu an: eski oynatıcı yüzeyi bırakmadan yenisi bağlandı; çıkış kurulmazsa hemen yeniden bağla
+			quickVoutCheck(p, 1200);
+			quickVoutCheck(p, 2200);
 		}
 		RETIRE.execute(() -> {
 			try {
