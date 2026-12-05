@@ -146,6 +146,87 @@ public class YoldaCarSimTest {
 		assertTrue("⌂ sonrası kabuk gizli: " + st, !onMain(YoldaCarSimTest::shellVisible));
 	}
 
+	private static final int[] CAR_PAGES = {R.id.yolda_channels_fragment, R.id.yolda_youtube, R.id.yolda_nav_fragment,
+			R.id.yolda_menu_fragment, R.id.yolda_music, R.id.yolda_pharmacy_fragment, R.id.yolda_radar_fragment, R.id.yolda_park_fragment,
+			R.id.yolda_fuel_fragment, R.id.yolda_history_fragment, R.id.yolda_eq_fragment, R.id.yolda_info_fragment, R.id.yolda_status_fragment,
+			R.id.yolda_nearby_fragment, R.id.yolda_notes_fragment, R.id.yolda_trip_fragment, R.id.yolda_contacts_fragment,
+			R.id.yolda_weather_fragment};
+
+	/**
+	 * Gerçek araç kipinde (isCarActivity true) her iç sayfa: açılır, boş değil, sol sütun görünür, kabuk gizli. Kesik yazılar
+	 * ve ekran dışına taşan dokunma öğeleri günlüğe yazılır (tasarım turu için); ekran görüntüsü arac_ic_* olarak kaydedilir.
+	 */
+	@Test
+	public void aractaIcSayfalar() {
+		setCarView("deck");
+		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		waitIdle(6000);
+		List<String> fails = new ArrayList<>();
+		for (int id : CAR_PAGES) {
+			String name = ctx().getResources().getResourceEntryName(id).replace("_fragment", "").replace("yolda_", "");
+			onMain(a -> {
+				a.showFragment(id);
+				return null;
+			});
+			waitIdle(2500);
+			shot("arac_ic_" + name);
+			String why = onMain(a -> {
+				StringBuilder w = new StringBuilder();
+				if (!a.isCarActivity()) w.append("araç değil; ");
+				if (a.getActiveFragmentId() != id) w.append("sayfa açılmadı; ");
+				View rail = a.getYoldaRail();
+				if ((rail == null) || !rail.isShown()) w.append("sol sütun yok; ");
+				if (shellVisible(a)) w.append("kabuk görünür; ");
+				if (visibleTexts(a) < 2) w.append("boş; ");
+				return w.toString();
+			});
+			String notes = onMain(YoldaCarSimTest::layoutNotes);
+			Log.i(TAG, "Araç iç sayfa " + name + ": " + (why.isEmpty() ? "TAMAM" : why) + (notes.isEmpty() ? "" : " · " + notes));
+			if (!why.isEmpty()) fails.add(name + ": " + why);
+		}
+		assertTrue("Araç iç sayfaları: " + fails, fails.isEmpty());
+	}
+
+	/** Etkin sayfada kesik yazılar (… ile) ve ekranın sağına/altına taşan tıklanabilir öğeler. */
+	private static String layoutNotes(MainActivityDelegate a) {
+		Fragment f = a.getActiveFragment();
+		View root = (f != null) ? f.getView() : null;
+		if (root == null) return "";
+		List<View> all = new ArrayList<>();
+		collectAll(root, all);
+		android.util.DisplayMetrics dm = a.getContext().getResources().getDisplayMetrics();
+		StringBuilder b = new StringBuilder();
+		int cut = 0, out = 0;
+		Rect r = new Rect();
+		int[] xy = new int[2];
+		for (View v : all) {
+			if (!v.isShown() || (alpha(v) < 0.2f)) continue;
+			if ((v instanceof TextView t) && (t.getLayout() != null) && (t.getText().length() > 0)) {
+				android.text.Layout l = t.getLayout();
+				for (int i = 0; i < l.getLineCount(); i++) {
+					if (l.getEllipsisCount(i) > 0) {
+						if (cut++ < 6) b.append("kesik \"").append(t.getText().toString().replace('\n', ' '), 0,
+								Math.min(30, t.getText().length())).append("\" ");
+						break;
+					}
+				}
+			}
+			if (v.isClickable() && (v.getWidth() > 0) && v.getGlobalVisibleRect(r)) {
+				v.getLocationOnScreen(xy);
+				if ((xy[0] + v.getWidth() > dm.widthPixels + 2) && (r.width() < v.getWidth() * 0.6f) && (out++ < 4))
+					b.append("taşan ").append(v.getClass().getSimpleName()).append(' ').append(v.getContentDescription()).append(' ');
+			}
+		}
+		if (cut > 6) b.append("(+").append(cut - 6).append(" kesik)");
+		return b.toString().trim();
+	}
+
+	private static void collectAll(View v, List<View> out) {
+		out.add(v);
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collectAll(g.getChildAt(i), out);
+	}
+
 	// ---- durum ----
 
 	private String state() {
