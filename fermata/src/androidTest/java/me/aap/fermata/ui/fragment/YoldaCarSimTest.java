@@ -1,0 +1,288 @@
+package me.aap.fermata.ui.fragment;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.app.UiAutomation;
+import android.content.Context;
+import android.content.pm.ActivityInfo;
+import android.graphics.Rect;
+import android.os.ParcelFileDescriptor;
+import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.fragment.app.Fragment;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.FileInputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+
+import me.aap.fermata.FermataApplication;
+import me.aap.fermata.R;
+import me.aap.fermata.ui.activity.MainActivity;
+import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.YoldaStyle;
+
+/**
+ * Android Auto taklidi: uygulamanın yansıtma kipi açılır (araç ekranıyla aynı kod yolu: isCarActivity() true, araç
+ * teması, araç görünüm ayarları) ve ekran araç boyutuna (800×480, yoğunluk 1.0) getirilir. Soğuk açılışta ana sayfa
+ * kartlarla dolu görünmeli, sol sütun görünür, yüzen kabuk gizli olmalı (araçta boş ekran + kabuk kalıyordu).
+ * Her görünümde (Deste, Pano, Izgara, Panel) ayrı denetlenir; durum, tanı günlüğü ve ekran görüntüsü kaydedilir.
+ */
+@RunWith(AndroidJUnit4.class)
+public class YoldaCarSimTest {
+	private static final String TAG = "YoldaTest";
+	private static final String SHOT_DIR = "/data/local/tmp/yolda-ui";
+	private static final String[] CAR_VIEWS = {"deck", "pano", "grid", "dash"};
+
+	private ActivityScenario<MainActivity> scenario;
+
+	@org.junit.Rule
+	public final org.junit.rules.Timeout timeout = org.junit.rules.Timeout.seconds(420);
+
+	@Before
+	public void start() throws Exception {
+		MainActivityDelegate.skipSetupThisRun = true;
+		String pkg = ctx().getPackageName();
+		for (String p : new String[]{"android.permission.READ_EXTERNAL_STORAGE", "android.permission.RECORD_AUDIO",
+				"android.permission.POST_NOTIFICATIONS", "android.permission.ACCESS_FINE_LOCATION"}) {
+			try {
+				ui().grantRuntimePermission(pkg, p);
+			} catch (Exception ignore) {
+			}
+		}
+		prefs().edit().putBoolean("wake_enabled", false).commit();
+		setMirroring(1); // yatay yansıtma: araç ekranı
+		shell("wm size 800x480");
+		shell("wm density 160");
+		Thread.sleep(1500);
+	}
+
+	@After
+	public void stop() throws Exception {
+		if (scenario != null) scenario.close();
+		scenario = null;
+		setMirroring(0);
+		shell("wm size reset");
+		shell("wm density reset");
+		prefs().edit().remove(YoldaDeckFragment.PREF_CAR_PANO).remove(YoldaDeckFragment.PREF_CAR_GRID)
+				.remove(YoldaDeckFragment.PREF_CAR_DASH).commit();
+	}
+
+	/** Her araç görünümünde soğuk açılış: ana sayfa dolu, sol sütun görünür, kabuk gizli. */
+	@Test
+	public void aracAcilisiDoluVeKabuksuz() {
+		List<String> fails = new ArrayList<>();
+		for (String view : CAR_VIEWS) {
+			setCarView(view);
+			YoldaLog.clear(ctx());
+			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			// açılıştan hemen sonra (bekçiden önce) ve bekçiden sonra iki kez bak
+			waitIdle(1500);
+			String early = state();
+			shot("arac_" + view + "_1sn");
+			waitIdle(5000);
+			String late = state();
+			shot("arac_" + view + "_6sn");
+			Log.i(TAG, "Araç taklidi " + view + " · 1,5 sn: " + early);
+			Log.i(TAG, "Araç taklidi " + view + " · 6,5 sn: " + late);
+			for (String l : YoldaLog.read(ctx()).split("\n")) if (!l.isEmpty()) Log.i(TAG, "Araç taklidi " + view + " günlük: " + l);
+			Boolean ok = onMain(a -> {
+				boolean car = a.isCarActivity();
+				View rail = a.getYoldaRail();
+				boolean railOn = (rail != null) && rail.isShown() && (rail.getWidth() > 0);
+				boolean shellHidden = !shellVisible(a);
+				boolean home = a.getActiveFragmentId() == R.id.home_fragment;
+				int texts = visibleTexts(a);
+				String why = (car ? "" : "araç değil; ") + (railOn ? "" : "sol sütun yok; ") + (shellHidden ? "" : "kabuk görünür; ")
+						+ (home ? "" : "ana sayfa değil; ") + ((texts >= 3) ? "" : ("ana sayfa boş (" + texts + " yazı); "));
+				if (!why.isEmpty()) fails.add(view + ": " + why);
+				return why.isEmpty();
+			});
+			Log.i(TAG, "Araç taklidi " + view + ": " + (Boolean.TRUE.equals(ok) ? "TAMAM" : "SORUN"));
+			scenario.close();
+			scenario = null;
+			waitIdle(1500);
+		}
+		assertTrue("Araç açılışı: " + fails, fails.isEmpty());
+	}
+
+	/** Araçta ana sayfadan iç sayfaya gidip ⌂ ile dönünce de dolu ve kabuksuz. */
+	@Test
+	public void aractaIcSayfadanDonus() {
+		setCarView("deck");
+		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		waitIdle(6000);
+		onMain(a -> {
+			a.showFragment(R.id.yolda_menu_fragment);
+			return null;
+		});
+		waitIdle(2500);
+		shot("arac_menu");
+		Log.i(TAG, "Araç taklidi menü: " + state());
+		onMain(a -> {
+			a.yoldaGoHome();
+			return null;
+		});
+		waitIdle(2500);
+		shot("arac_menu_sonra_ev");
+		String st = state();
+		Log.i(TAG, "Araç taklidi ⌂ sonrası: " + st);
+		assertEquals("⌂ sonrası ana sayfa", Integer.valueOf(R.id.home_fragment), onMain(MainActivityDelegate::getActiveFragmentId));
+		assertTrue("⌂ sonrası ana sayfa dolu: " + st, onMain(YoldaCarSimTest::visibleTexts) >= 3);
+		assertTrue("⌂ sonrası kabuk gizli: " + st, !onMain(YoldaCarSimTest::shellVisible));
+	}
+
+	// ---- durum ----
+
+	private String state() {
+		return onMain(a -> {
+			StringBuilder b = new StringBuilder();
+			android.content.res.Configuration c = a.getContext().getResources().getConfiguration();
+			b.append("ekran ").append(c.screenWidthDp).append('x').append(c.screenHeightDp).append(" dp");
+			b.append(" · araç ").append(a.isCarActivity());
+			b.append(" · cam ").append(YoldaStyle.glassActive).append(" · v5 ").append(YoldaStyle.v5);
+			View rail = a.getYoldaRail();
+			b.append(" · sütun ").append((rail == null) ? "yok" : (rail.isShown() ? ("görünür " + rail.getWidth() + "px") : "gizli"));
+			b.append(" · kabuk ").append(shellVisible(a) ? "görünür" : "gizli");
+			Fragment f = a.getActiveFragment();
+			b.append(" · sayfa ").append((f == null) ? "yok" : f.getClass().getSimpleName());
+			if (f != null) {
+				View v = f.getView();
+				b.append((v == null) ? " görünümsüz" : (" " + v.getWidth() + "x" + v.getHeight() + (v.isShown() ? "" : " gizli")
+						+ " alfa " + alpha(v)));
+				if (f instanceof YoldaDeckFragment d) b.append(" · görünüm ").append(d.homeView()).append(d.looksEmpty() ? " BOŞ" : "");
+			}
+			View body = a.getBody();
+			if (body != null) b.append(" · gövde ").append(body.isShown() ? "görünür" : "gizli").append(' ')
+					.append(body.getWidth()).append('x').append(body.getHeight());
+			b.append(" · yazı ").append(visibleTexts(a));
+			return b.toString();
+		});
+	}
+
+	/** Yüzen kabuk (sesli düğme, geri, park, kapsül) ekranda mı. */
+	private static boolean shellVisible(MainActivityDelegate a) {
+		View root = a.getAppActivity().findViewById(R.id.main_activity);
+		if (!(root instanceof ViewGroup g)) return false;
+		for (int i = 0; i < g.getChildCount(); i++) {
+			View v = g.getChildAt(i);
+			CharSequence d = v.getContentDescription();
+			if ((d != null) && "Sesli komut".contentEquals(d) && v.isShown()) return true;
+		}
+		View dock = a.getDeckBackButton();
+		return (dock != null) && (dock.getParent() == root) && dock.isShown();
+	}
+
+	/** Ana sayfada ekranda gerçekten görünen (görünür, saydam değil, ekranın içinde) yazı sayısı. */
+	private static int visibleTexts(MainActivityDelegate a) {
+		Fragment f = a.getActiveFragment();
+		View v = (f != null) ? f.getView() : null;
+		if (v == null) return 0;
+		List<TextView> out = new ArrayList<>();
+		collect(v, out);
+		int n = 0;
+		Rect r = new Rect();
+		for (TextView t : out) {
+			if (!t.isShown() || (t.getText().length() == 0) || (alpha(t) < 0.2f) || !t.getGlobalVisibleRect(r)) continue;
+			if ((r.width() < 4) || (r.height() < 4)) continue;
+			n++;
+		}
+		return n;
+	}
+
+	private static void collect(View v, List<TextView> out) {
+		if (v instanceof TextView t) out.add(t);
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), out);
+	}
+
+	/** Görünümün ekrandaki gerçek saydamlığı (üst görünümlerinkiyle çarpılmış). */
+	private static float alpha(View v) {
+		float a = 1f;
+		for (Object p = v; p instanceof View pv; p = pv.getParent()) a *= pv.getAlpha();
+		return a;
+	}
+
+	// ---- yardımcılar ----
+
+	private static void setCarView(String view) {
+		prefs().edit().putBoolean(YoldaDeckFragment.PREF_CAR_PANO, "pano".equals(view))
+				.putBoolean(YoldaDeckFragment.PREF_CAR_GRID, "grid".equals(view))
+				.putBoolean(YoldaDeckFragment.PREF_CAR_DASH, "dash".equals(view)).commit();
+	}
+
+	/** Yansıtma kipi doğrudan alana yazılır (setMirroringMode emülatörde olmayan Xposed hizmetine bağlanıyor). */
+	private static void setMirroring(int mode) throws Exception {
+		java.lang.reflect.Field fd = FermataApplication.class.getDeclaredField("mirroringMode");
+		fd.setAccessible(true);
+		fd.setInt(FermataApplication.get(), mode);
+	}
+
+	private static android.content.SharedPreferences prefs() {
+		return ctx().getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE);
+	}
+
+	private interface Fn<T> {
+		T apply(MainActivityDelegate a);
+	}
+
+	private <T> T onMain(Fn<T> fn) {
+		AtomicReference<T> ref = new AtomicReference<>();
+		AtomicReference<RuntimeException> fail = new AtomicReference<>();
+		scenario.onActivity(act -> {
+			try {
+				ref.set(fn.apply(MainActivityDelegate.get(act)));
+			} catch (RuntimeException ex) {
+				fail.set(ex);
+			}
+		});
+		if (fail.get() != null) throw fail.get();
+		return ref.get();
+	}
+
+	private static void shot(String name) {
+		shell("mkdir -p " + SHOT_DIR);
+		shell("screencap -p " + SHOT_DIR + "/" + name + ".png");
+	}
+
+	private static void shell(String cmd) {
+		try (ParcelFileDescriptor pfd = ui().executeShellCommand(cmd);
+				 FileInputStream in = new FileInputStream(pfd.getFileDescriptor())) {
+			byte[] buf = new byte[1024];
+			//noinspection StatementWithEmptyBody
+			while (in.read(buf) > 0) ;
+		} catch (Exception ex) {
+			Log.w(TAG, "Kabuk komutu: " + cmd, ex);
+		}
+	}
+
+	private static UiAutomation ui() {
+		return InstrumentationRegistry.getInstrumentation().getUiAutomation();
+	}
+
+	private static Context ctx() {
+		return InstrumentationRegistry.getInstrumentation().getTargetContext();
+	}
+
+	private static void waitIdle(long ms) {
+		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException ignore) {
+		}
+		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+	}
+}
