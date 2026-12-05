@@ -298,7 +298,11 @@ public class VlcEngine extends MediaEngineBase
 	 */
 	private void quickVoutCheck(MediaPlayer p, long delay) {
 		new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-			if ((player != p) || (vouts > 0) || (videoView == null) || !(source instanceof VideoSource)) return;
+			if ((player != p) || (vouts > 0) || (videoView == null) || !(source instanceof VideoSource)) {
+				me.aap.fermata.ui.fragment.YoldaLog.add("VLC hızlı denetim (" + delay + " ms): gerek yok · "
+						+ ((player != p) ? "oynatıcı değişti" : (vouts > 0) ? "çıkış var" : "yüzey/kaynak yok"));
+				return;
+			}
 			if (++quickRebinds > 2) return;
 			me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü çıkışı kurulmadı, yüzeye hemen yeniden bağlanıyor (VLC)");
 			setVideoView(videoView);
@@ -517,8 +521,10 @@ public class VlcEngine extends MediaEngineBase
 	public void onEvent(MediaPlayer.Event event) {
 		switch (event.type) {
 			case MediaPlayer.Event.Vout -> {
+				int was = vouts;
 				vouts = event.getVoutCount();
-				me.aap.fermata.ui.fragment.YoldaLog.add("VLC görüntü çıkışı: " + vouts);
+				if (vouts == was) break; // VLC aynı sayıyı saniyede onlarca kez bildiriyor: yalnız değişim
+				me.aap.fermata.ui.fragment.YoldaLog.add("VLC görüntü çıkışı: " + was + " → " + vouts);
 				// çıkış kapandı ama video sürüyor (yüzey eski oynatıcıdayken bağlanmış): hemen yeniden bağla
 				if ((vouts == 0) && (videoView != null) && (source instanceof VideoSource) && player.isPlaying())
 					quickVoutCheck(player, 300);
