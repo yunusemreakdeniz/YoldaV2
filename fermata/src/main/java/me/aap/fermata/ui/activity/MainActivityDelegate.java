@@ -2275,7 +2275,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (!yoldaShellOut.isEmpty() || !(findViewById(R.id.main_activity) instanceof ConstraintLayout host)) return;
 		shellPartial = micOnly;
 		java.util.List<View> all = new java.util.ArrayList<>();
-		for (View v : micOnly ? new View[]{voiceButton, orb} : new View[]{voiceButton, deckBack, deckPrev, deckPark, dock, orb, speedRail})
+		for (View v : micOnly ? new View[]{voiceButton, orb} : new View[]{voiceButton, deckBack, deckPrev, deckPark, dock, orb}) // hız / radar göstergesi kabuk değil: videoda gerekli
 			if ((v != null) && (v.getParent() == host)) all.add(v);
 		all.sort((x, y) -> Integer.compare(host.indexOfChild(x), host.indexOfChild(y)));
 		for (View v : all) yoldaShellOut.add(new Object[]{v, host.indexOfChild(v), v.getLayoutParams()});
@@ -3340,7 +3340,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			// Videoda da (tam ekran, YouTube): yalnız önemli anda, sol üstte (video düğmelerine binmesin)
 			if (speedRail.isVideo() != full) placeSpeedRail(full);
 			speedRail.setVideo(full);
-			speedRail.setAllowed((!np || full) && (!voiceOrbHidden || full)); // yatay Pano'da hız levhası üst satırda
+			// kabuk yok: gösterge yalnız tam ekran videonun üstünde (radar yakın, aşım); başka yerde hız sütunda / üst satırda
+			speedRail.setAllowed(full);
 			speedRail.setPinned(false); // Deste'de sabit hız üst satırda (kabukta kartın üstüne biniyordu)
 		}
 		updateOrb();
