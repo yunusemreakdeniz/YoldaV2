@@ -8053,6 +8053,20 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ScrollView sv = new ScrollView(ctx);
 		pickerRows = new LinearLayout(ctx);
 		pickerRows.setOrientation(LinearLayout.VERTICAL);
+		LinearLayout pr = pickerRows;
+		pr.setPadding(dp(14), dp(2), dp(14), dp(2));
+		pr.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() { // tek cam liste; boşken zeminsiz
+			@Override
+			public void onChildViewAdded(View parent, View child) {
+				pr.setBackground(YoldaStyle.glass(ctx, t, 20));
+			}
+
+			@Override
+			public void onChildViewRemoved(View parent, View child) {
+				if (pr.getChildCount() <= 1) pr.setBackground(null);
+			}
+		});
+		sv.setVerticalScrollBarEnabled(false);
 		sv.addView(pickerRows);
 		box.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 		for (Row r : rows) pickerRows.addView(row(ctx, r));
@@ -8078,22 +8092,26 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout v = new LinearLayout(ctx);
 		v.setOrientation(LinearLayout.HORIZONTAL);
 		v.setGravity(Gravity.CENTER_VERTICAL);
-		v.setPadding(dp(10), dp(8), dp(10), dp(8));
+		v.setPadding(0, dp(8), 0, dp(8));
 		v.setMinimumHeight(dp(64));
-		v.setBackground(YoldaStyle.glass(ctx, t, 16));
 		v.setClickable(true);
+		v.setFocusable(true);
+		v.setContentDescription(r.name() + (r.sub().isEmpty() ? "" : (", " + r.sub())));
 		v.setOnClickListener(x -> {
+			YoldaStyle.haptic(x);
 			closeOverlay();
 			r.action().run();
 		});
+		boolean pic = (r.logo() != null) || (r.item() != null);
+		int acc = t.accent | 0xFF000000;
 		FrameLayout plate = new FrameLayout(ctx);
 		GradientDrawable pb = new GradientDrawable();
 		pb.setCornerRadius(dp(12));
-		pb.setColor(((r.logo() != null) || (r.item() != null)) ? 0xF2FFFFFF : 0x33FFFFFF);
+		pb.setColor(pic ? 0xF2FFFFFF : ((acc & 0x00FFFFFF) | 0x2E000000));
 		plate.setBackground(pb);
 		ImageView ic = new ImageView(ctx);
 		ic.setImageResource(r.icon());
-		ic.setImageTintList(ColorStateList.valueOf(((r.logo() != null) || (r.item() != null)) ? 0x55000000 : 0xFFFFFFFF));
+		ic.setImageTintList(ColorStateList.valueOf(pic ? 0x55000000 : acc));
 		int ip = dp(9);
 		ic.setPadding(ip, ip, ip, ip);
 		plate.addView(ic, new FrameLayout.LayoutParams(-1, -1));
@@ -8113,13 +8131,24 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		tx.addView(n);
 		if (!r.sub().isEmpty()) {
 			TextView s = text(ctx, r.sub(), 13, false, t.muted);
-			s.setSingleLine(true);
+			s.setMaxLines(2);
 			s.setEllipsize(TextUtils.TruncateAt.END);
-			tx.addView(s);
+			LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+			sp.topMargin = dp(2);
+			tx.addView(s, sp);
 		}
 		v.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
+		ImageView chev = me.aap.fermata.ui.view.YoldaKit.chevron(ctx);
+		LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(22), dp(22));
+		cp.leftMargin = dp(8);
+		v.addView(chev, cp);
 		LinearLayout wrap = new LinearLayout(ctx);
-		wrap.setPadding(0, 0, 0, dp(8));
+		wrap.setOrientation(LinearLayout.VERTICAL);
+		if ((pickerRows != null) && (pickerRows.getChildCount() > 0)) { // satırlar arasında ince ayırıcı
+			View sep = new View(ctx);
+			sep.setBackgroundColor(0x14FFFFFF);
+			wrap.addView(sep, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
+		}
 		wrap.addView(v, new LinearLayout.LayoutParams(-1, -2));
 		return wrap;
 	}
@@ -8189,19 +8218,26 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ov.setOnClickListener(v -> closeOverlay());
 		ov.setElevation(dp(28));
 		FrameLayout panel = new FrameLayout(ctx);
-		panel.setBackground(YoldaStyle.menuPanel(ctx));
+		// tasarım: koyu degrade cam panel, ince açık kenar (bekleme saati paneliyle aynı dil)
+		GradientDrawable pbg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+				new int[]{androidx.core.graphics.ColorUtils.blendARGB(t.base | 0xFF000000, t.hero1 | 0xFF000000, 0.35f), t.base | 0xFF000000});
+		pbg.setCornerRadius(dp(28));
+		pbg.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
+		panel.setBackground(pbg);
 		panel.setClickable(true);
 		LinearLayout box = new LinearLayout(ctx);
 		box.setOrientation(LinearLayout.VERTICAL);
-		box.setPadding(dp(18), dp(14), dp(18), dp(14));
+		box.setPadding(dp(20), dp(16), dp(20), dp(16));
 		panel.addView(box, new FrameLayout.LayoutParams(-1, -1));
 		LinearLayout head = hrow(ctx);
 		head.setGravity(Gravity.CENTER_VERTICAL);
-		TextView tt = text(ctx, title, 20, true, t.ink);
+		TextView tt = me.aap.fermata.ui.view.YoldaKit.one(ctx, title, 22, true, t.ink);
 		head.addView(tt, new LinearLayout.LayoutParams(0, -2, 1f));
-		head.addView(roundButton(ctx, R.drawable.yi_close, "Kapat", v -> closeOverlay()),
-				new LinearLayout.LayoutParams(dp(48), dp(48)));
-		box.addView(head);
+		head.addView(me.aap.fermata.ui.view.YoldaKit.round(ctx, R.drawable.yi_close, "Kapat", me.aap.fermata.ui.view.YoldaKit.Kind.GHOST, 48,
+				v -> closeOverlay()), new LinearLayout.LayoutParams(dp(48), dp(48)));
+		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
+		hlp.bottomMargin = dp(8);
+		box.addView(head, hlp);
 		int w = Math.min(root.getWidth() - dp(32), dp(560));
 		int h = Math.round(root.getHeight() * 0.86f);
 		ov.addView(panel, new FrameLayout.LayoutParams((w > 0) ? w : -1, (h > 0) ? h : -1, Gravity.CENTER));
