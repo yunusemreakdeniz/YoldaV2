@@ -73,6 +73,8 @@ public class VlcEngine extends MediaEngineBase
 	 * Bekçi buna bakar (0 ise yüzeyi yeniden bağlar / kurar).
 	 */
 	private volatile int vouts;
+	/** Aynı oynatıcıda hızlı yeniden bağlama sayısı (sonsuz döngü olmasın; sonrası bekçinin işi). */
+	private int quickRebinds;
 	private boolean muted;
 	/**
 	 * Yolda: VLC'nin stop() ve setMedia() çağrıları önceki yayının okuma iş parçacığını bekler; ağda takılı bir
@@ -294,12 +296,13 @@ public class VlcEngine extends MediaEngineBase
 	 * (emülatörde her geçişte). Çalmaya başladıktan kısa süre sonra çıkış yoksa yüzeye hemen yeniden bağlanır;
 	 * bekçinin 3,5 sn beklemesine gerek kalmaz.
 	 */
-	private void quickVoutCheck(MediaPlayer p) {
+	private void quickVoutCheck(MediaPlayer p, long delay) {
 		new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
 			if ((player != p) || (vouts > 0) || (videoView == null) || !(source instanceof VideoSource)) return;
+			if (++quickRebinds > 2) return;
 			me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü çıkışı kurulmadı, yüzeye hemen yeniden bağlanıyor (VLC)");
 			setVideoView(videoView);
-		}, 700);
+		}, delay);
 	}
 
 	@Override
@@ -479,6 +482,7 @@ public class VlcEngine extends MediaEngineBase
 		}
 		MediaPlayer p = new MediaPlayer(vlc);
 		vouts = 0;
+		quickRebinds = 0;
 		p.setEventListener(this);
 		if (muted) p.setVolume(0);
 		player = p;
@@ -512,14 +516,23 @@ public class VlcEngine extends MediaEngineBase
 	@Override
 	public void onEvent(MediaPlayer.Event event) {
 		switch (event.type) {
-			case MediaPlayer.Event.Vout -> vouts = event.getVoutCount();
+			case MediaPlayer.Event.Vout -> {
+				vouts = event.getVoutCount();
+				me.aap.fermata.ui.fragment.YoldaLog.add("VLC görüntü çıkışı: " + vouts);
+				// çıkış kapandı ama video sürüyor (yüzey eski oynatıcıdayken bağlanmış): hemen yeniden bağla
+				if ((vouts == 0) && (videoView != null) && (source instanceof VideoSource) && player.isPlaying())
+					quickVoutCheck(player, 300);
+			}
 			case MediaPlayer.Event.Buffering -> {
 				float percent = event.getBuffering();
 				if (percent == 100F) listener.onEngineBufferingCompleted(this);
 				else listener.onEngineBuffering(this, (int) percent);
 			}
 			case MediaPlayer.Event.Playing -> {
-				if ((this.source instanceof VideoSource) && (videoView != null)) quickVoutCheck(player);
+				if ((this.source instanceof VideoSource) && (videoView != null)) {
+					quickVoutCheck(player, 700);
+					quickVoutCheck(player, 1600);
+				}
 				if (this.source instanceof VideoSource vs) {
 					PlayableItemPrefs prefs = vs.getItem().getPrefs();
 					MediaEngine.selectMediaStream(prefs::getAudioIdPref, prefs::getAudioLangPref,

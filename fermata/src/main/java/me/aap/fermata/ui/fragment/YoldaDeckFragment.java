@@ -2691,6 +2691,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		go.setSingleLine(true);
 		go.setEllipsize(TextUtils.TruncateAt.END);
 		go.setPadding(dp(16), 0, dp(16), 0);
+		go.setIncludeFontPadding(false);
+		// büyük yazıda (%130) alçak kartın başlık satırında düğme satırdan taşıyordu: büyüme %15'te tutulur
+		float fs = ctx.getResources().getConfiguration().fontScale;
+		if (fs > 1.15f) go.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, (lowFx ? 18 : 16) * 1.15f / fs);
 		GradientDrawable gg = new GradientDrawable();
 		gg.setCornerRadius(dp(999));
 		gg.setColor(0xFFF6F1F4);
