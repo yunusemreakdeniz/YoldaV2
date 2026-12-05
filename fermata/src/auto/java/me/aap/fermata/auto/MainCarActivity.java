@@ -172,7 +172,65 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 		ActivityDelegate.setContextToDelegate(ctx -> d);
 		delegate = completed(d);
 		d.onActivityCreate(state);
+		watchRealSize(d);
 		return d;
+	}
+
+	/**
+	 * Yolda: araç etkinliği yapılandırma değişikliklerini yok sayıyor; bildirilen ekran ölçüsü (screenWidthDp /
+	 * HeightDp, yön) gerçek araç ekranıyla uyuşmayabiliyor. Öyleyse düzen kararları (sol sütun, kabuk, kartlar) yanlış
+	 * ekrana göre veriliyordu: sol sütun hiç çıkmıyor, kabuk kalıyor, açılışta ana sayfa boş görünüyordu. Kök
+	 * görünüm ölçülünce gerçek dp boyutu yapılandırmaya yazılır, düzen ve ana sayfa yeniden kurulur; günlüğe yazılır.
+	 */
+	private void watchRealSize(MainActivityDelegate d) {
+		View root = findViewById(R.id.main_activity);
+		if (root == null) {
+			me.aap.fermata.ui.fragment.YoldaLog.add("Araç ekranı: kök görünüm yok, ölçü denetlenemedi");
+			return;
+		}
+		root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+			if (((r - l) == (or - ol)) && ((b - t) == (ob - ot))) return;
+			root.post(() -> fixConfig(d, r - l, b - t));
+		});
+		if (root.getWidth() > 0) root.post(() -> fixConfig(d, root.getWidth(), root.getHeight()));
+	}
+
+	@SuppressWarnings("deprecation")
+	private void fixConfig(MainActivityDelegate d, int wPx, int hPx) {
+		try {
+			if ((wPx <= 0) || (hPx <= 0) || (delegate.peek() != d)) return;
+			android.content.res.Resources res = getResources();
+			android.util.DisplayMetrics dm = res.getDisplayMetrics();
+			Configuration cfg = res.getConfiguration();
+			int w = Math.round(wPx / dm.density), h = Math.round(hPx / dm.density);
+			boolean land = w > h;
+			boolean same = (Math.abs(cfg.screenWidthDp - w) <= 8) && (Math.abs(cfg.screenHeightDp - h) <= 8)
+					&& ((cfg.orientation == Configuration.ORIENTATION_LANDSCAPE) == land);
+			String msg = "Araç ekranı: gerçek " + w + "x" + h + " dp, bildirilen " + cfg.screenWidthDp + "x"
+					+ cfg.screenHeightDp + " dp (" + ((cfg.orientation == Configuration.ORIENTATION_LANDSCAPE) ? "yatay" : "dikey")
+					+ "), " + dm.densityDpi + " dpi";
+			if (same) {
+				me.aap.fermata.ui.fragment.YoldaLog.add(msg + " · uyumlu");
+				return;
+			}
+			if (res == me.aap.fermata.FermataApplication.get().getResources()) {
+				// telefonla ortak kaynak: değiştirilirse telefon ekranı bozulur
+				me.aap.fermata.ui.fragment.YoldaLog.add(msg + " · uyumsuz ama kaynak ortak, düzeltilmedi");
+				return;
+			}
+			Configuration c = new Configuration(cfg);
+			c.screenWidthDp = w;
+			c.screenHeightDp = h;
+			c.smallestScreenWidthDp = Math.min(w, h);
+			c.orientation = land ? Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
+			res.updateConfiguration(c, dm);
+			me.aap.fermata.ui.fragment.YoldaLog.add(msg + " · düzeltildi, düzen yeniden kuruldu");
+			d.applyYoldaRail();
+			if (d.getActiveFragment() instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment deck) deck.forceRebuild();
+			d.yoldaGoHome();
+		} catch (Throwable ex) {
+			me.aap.fermata.ui.fragment.YoldaLog.add("Araç ekranı ölçüsü düzeltilemedi: " + ex);
+		}
 	}
 
 	@Override
