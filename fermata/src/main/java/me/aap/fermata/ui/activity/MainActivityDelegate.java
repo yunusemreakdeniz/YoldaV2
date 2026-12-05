@@ -2252,8 +2252,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			}
 		});
 		host.post(this::applyYoldaRail);
-		me.aap.fermata.ui.view.YoldaCallScreen.start(this); // telefon araması: çalışma alanında arama ekranı
-		me.aap.fermata.ui.view.YoldaIdleClock.install(this, host); // bekleme saati (ayardan açılır)
+		yoldaStep("arama ekranı", () -> me.aap.fermata.ui.view.YoldaCallScreen.start(this)); // çalışma alanında arama ekranı
+		yoldaStep("bekleme saati", () -> me.aap.fermata.ui.view.YoldaIdleClock.install(this, host)); // ayardan açılır
 	}
 
 	/** v5'te düzenden çıkarılan kabuk düğmeleri: yerine dönmeleri için sıra ve yerleşim. */
@@ -2307,8 +2307,39 @@ public class MainActivityDelegate extends ActivityDelegate
 	private static String yoldaCarSizeLogged;
 	private boolean yoldaCarGuardDone;
 
+	/** Kurulum adımı: hata verirse günlüğe (kaynağıyla) yazılır, kurulumun kalanı sürer. */
+	private void yoldaStep(String name, Runnable step) {
+		try {
+			step.run();
+		} catch (Throwable ex) {
+			me.aap.fermata.ui.fragment.YoldaLog.add("Kurulum hatası (" + name + (isCarActivity() ? ", araç" : "") + "): " + ex
+					+ yoldaWhere(ex));
+		}
+	}
+
+	/** Hatanın Yolda kodundaki ilk üç satırı (kısa iz). */
+	public static String yoldaWhere(Throwable ex) {
+		StringBuilder b = new StringBuilder();
+		int n = 0;
+		for (StackTraceElement e : ex.getStackTrace()) {
+			if (!e.getClassName().startsWith("me.aap.")) continue;
+			b.append(n == 0 ? " @ " : " ← ").append(e.getClassName().substring(e.getClassName().lastIndexOf('.') + 1))
+					.append('.').append(e.getMethodName()).append(':').append(e.getLineNumber());
+			if (++n == 3) break;
+		}
+		return b.toString();
+	}
+
 	/** Araç açılışından 3 sn sonra: düzenin durumu günlüğe; açılış düzeltmesi daha önce çalışmadıysa şimdi. */
 	private void yoldaCarDiag() {
+		// sol sütun kurulmamışsa (kurulum yarıda kaldı) şimdi kur: boş ekran + kabuk kalmasın
+		if ((yoldaRail == null) && me.aap.fermata.ui.view.YoldaStyle.glassActive
+				&& (findViewById(R.id.main_activity) instanceof ConstraintLayout host)) {
+			me.aap.fermata.ui.fragment.YoldaLog.add("Araç tanı: sol sütun kurulmamıştı, şimdi kuruluyor");
+			if (voiceButton == null) yoldaStep("sesli düğme (geç)", () -> addVoiceButton(host));
+			yoldaStep("sol sütun (geç)", () -> installYoldaRail(host));
+			yoldaStep("düzen (geç)", this::applyYoldaRail);
+		}
 		try {
 			Context ctx = getContext();
 			Configuration c = ctx.getResources().getConfiguration();
@@ -2741,10 +2772,10 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** Sol kenar: hız sınırı, hız ve öndeki radar (geri / ana sayfa düğmelerinin üstünde). */
 	private void addSpeedRail(ConstraintLayout host) {
 		Context ctx = host.getContext();
-		me.aap.fermata.ui.fragment.YoldaRadar.attach(ctx);
+		yoldaStep("radar", () -> me.aap.fermata.ui.fragment.YoldaRadar.attach(ctx));
 		radarAttached = true;
-		me.aap.fermata.ui.fragment.YoldaChannelAlt.warmUp(ctx); // TV yedek adres listesi (haftada bir yenilenir)
-		me.aap.fermata.ui.fragment.YoldaData.start(ctx); // mobil veri sayacı ve sınır uyarısı
+		yoldaStep("TV yedek liste", () -> me.aap.fermata.ui.fragment.YoldaChannelAlt.warmUp(ctx)); // haftada bir yenilenir
+		yoldaStep("veri sayacı", () -> me.aap.fermata.ui.fragment.YoldaData.start(ctx)); // mobil veri sayacı ve sınır uyarısı
 		// Yavaş kare ölçer: takılan / donan ekran tanı günlüğüne (gerçek telefonda akıcılık sorununu bulmak için)
 		// araç ekranı (CarActivity) android Activity değil: önceki dönüşüm burada ClassCastException atıp araç ekranının
 		// kurulumunu yarıda kesiyordu (sol sütun, kabuk gizleme, açılış bekçisi hiç çalışmıyordu)
@@ -2757,8 +2788,8 @@ public class MainActivityDelegate extends ActivityDelegate
 				return String.valueOf(id);
 			}
 		});
-		me.aap.fermata.ui.fragment.YoldaNotes.restoreReminders(ctx);
-		me.aap.fermata.ui.fragment.YoldaCarCare.remindIfDue(ctx); // muayene / sigorta / kasko 7 gün kala // kapanmadan önce kurulan hatırlatmalar
+		yoldaStep("not hatırlatmaları", () -> me.aap.fermata.ui.fragment.YoldaNotes.restoreReminders(ctx));
+		yoldaStep("bakım hatırlatması", () -> me.aap.fermata.ui.fragment.YoldaCarCare.remindIfDue(ctx)); // muayene / sigorta / kasko 7 gün kala // kapanmadan önce kurulan hatırlatmalar
 		// Uzun sesli okumada (haberler) ekranın altında "Okumayı durdur" düğmesi
 		me.aap.fermata.ui.fragment.YoldaSpeak.longListener = on -> showSpeakStop(host, on);
 		me.aap.fermata.ui.view.YoldaSpeedRail r = new me.aap.fermata.ui.view.YoldaSpeedRail(ctx);
@@ -3496,11 +3527,15 @@ public class MainActivityDelegate extends ActivityDelegate
 			}
 			// Menüler ve diyaloglar: koyu cam panel, 56dp satırlar, büyük düğmeler
 			me.aap.utils.ui.menu.OverlayMenuView.styler = me.aap.fermata.ui.view.YoldaStyle::styleMenu;
-			styleYoldaPlayer();
+			yoldaStep("oynatıcı biçimi", this::styleYoldaPlayer);
 			if (root instanceof ConstraintLayout cl) {
-				addVoiceButton(cl);
-				installYoldaRail(cl);
-				showYoldaSplash(cl);
+				// her adım ayrı korunur: biri patlarsa (araçta) kalanlar yine kurulsun; sol sütun, kabuk gizleme ve
+				// açılış bekçisi hiç çalışmıyordu (boş ekran + kabuk)
+				yoldaStep("sesli düğme", () -> addVoiceButton(cl));
+				yoldaStep("sol sütun", () -> installYoldaRail(cl));
+				yoldaStep("açılış ekranı", () -> showYoldaSplash(cl));
+			} else if (isCarActivity()) {
+				me.aap.fermata.ui.fragment.YoldaLog.add("Kurulum: kök düzen yok ya da beklenen türde değil (" + root + ")");
 			}
 		}
 
