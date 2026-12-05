@@ -1257,7 +1257,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	private void yoldaVideoCheck(MediaEngine eng, String id, long delay) {
 		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
 			if ((engine != eng) || (eng.getSource() == null) || !id.equals(eng.getSource().getId()) || !isPlaying()) return;
-			if (eng.getVideoWidth() > 0) {
+			if (eng.isVideoRendering()) { // boyut değil, çizilen kare: ExoPlayer boyutu görüntüsüz de bildirir
 				yoldaReattach = 0;
 				return;
 			}
@@ -1267,14 +1267,20 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü yüzeyi yok (" + i.getName() + "): ekran videoyu göstermiyor");
 				return;
 			}
-			if (yoldaReattach < 2) {
+			if (yoldaReattach == 0) {
 				yoldaReattach++;
 				me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü yok (" + i.getName() + "), video yüzeyi yeniden bağlanıyor · "
 						+ eng.getClass().getSimpleName());
 				eng.setVideoView(null);
 				eng.setVideoView(v);
 				eng.setVideoHidden(false);
-				yoldaVideoCheck(eng, id, 4000);
+				yoldaVideoCheck(eng, id, 3000);
+			} else if (yoldaReattach == 1) {
+				// aynı yüzeye yeniden bağlamak yetmedi: yüzeyi baştan kur (kapatıp açınca görüntü geliyordu)
+				yoldaReattach++;
+				me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü yok (" + i.getName() + "), video yüzeyi yeniden kuruluyor");
+				v.recreateVideoSurface();
+				yoldaVideoCheck(eng, id, 3000);
 			} else if (!yoldaRestarted && i.isStream()) {
 				// yüzey bağlı ama görüntü hâlâ yok (kod çözücü takıldı): yayını bir kez baştan aç
 				yoldaRestarted = true;

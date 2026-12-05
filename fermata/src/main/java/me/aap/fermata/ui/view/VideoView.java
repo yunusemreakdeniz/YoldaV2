@@ -241,6 +241,17 @@ public class VideoView extends FrameLayout
 		drawSubtitles();
 	}
 
+	/**
+	 * Yolda: video yüzeyini baştan kurar (gizle → göster). TV'yi kapatıp açmanın yaptığı şey: yüzey yok olup
+	 * yeniden oluşunca motor yeni yüzeye bağlanır (kanal geçişinde ses gelip görüntü gelmediğinde).
+	 */
+	public void recreateVideoSurface() {
+		SurfaceView sv = getVideoSurface();
+		if ((sv == null) || (sv.getVisibility() != VISIBLE) || !isAttachedToWindow()) return;
+		sv.setVisibility(INVISIBLE);
+		post(() -> sv.setVisibility(VISIBLE));
+	}
+
 	public void clearVideoSurface() {
 		createSurface.onSuccess(v -> {
 			SurfaceView sv = getVideoSurface();

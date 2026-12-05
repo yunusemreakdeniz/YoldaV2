@@ -240,6 +240,40 @@ public class YoldaPlaybackTest {
 		assertTrue("Çalarken de ad doğru kalmalı", barTitle().toString().contains("TRT Haber"));
 	}
 
+	/**
+	 * Kanallar arasında art arda geçince her kanalda görüntü de gelir (ses gelip görüntü gelmiyordu; TV'yi
+	 * kapatıp açınca geliyordu). Ölçüt boyut değil, yüzeye çizilen kare.
+	 */
+	@Test
+	public void kanalGecislerindeGoruntuGelir() {
+		MediaLib.PlayableItem a1 = channel("TRT 1");
+		MediaLib.PlayableItem a2 = channel("TRT Haber");
+		MediaLib.PlayableItem[] seq = {a1, a2, a1, a2};
+		for (int n = 0; n < seq.length; n++) {
+			MediaLib.PlayableItem ch = seq[n];
+			onMain(a -> {
+				a.getBody().playItem(ch);
+				return null;
+			});
+			boolean on = waitFor(25_000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying()
+					&& ch.getId().equals(a.getCurrentPlayable().getId())));
+			if (!on && (n == 0)) Assume.assumeFalse("TRT yayını bu ağdan açılmıyor (yurt dışı engeli)",
+					YoldaLog.read(ctx()).contains("Oynatma hatası: " + ch.getName()));
+			assertTrue(ch.getName() + " çalmalı (" + (n + 1) + ". geçiş)", on);
+			long t0 = SystemClock.elapsedRealtime();
+			boolean pic = waitFor(15_000, () -> onMain(a -> {
+				var e = a.getMediaSessionCallback().getEngine();
+				return (e != null) && e.isVideoRendering();
+			}));
+			Log.i(TAG, (n + 1) + ". geçiş " + ch.getName() + ": görüntü " + (pic ? "geldi" : "gelmedi") + " · "
+					+ (SystemClock.elapsedRealtime() - t0) + " ms · motor "
+					+ onMain(a -> String.valueOf(a.getMediaSessionCallback().getEngine())));
+			if (!pic) dumpDiag("Görüntü gelmedi: " + ch.getName());
+			assertTrue(ch.getName() + " görüntüsü gelmeli (" + (n + 1) + ". geçiş)", pic);
+			waitIdle(1500);
+		}
+	}
+
 	private CharSequence barTitle() {
 		return onMain(a -> {
 			var b = a.getControlPanel().getYoldaBar();
