@@ -982,7 +982,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		android.content.res.Configuration pcfg = getContext().getResources().getConfiguration();
 		me.aap.fermata.ui.view.YoldaStyle.pageBar = me.aap.fermata.ui.view.YoldaStyle.DECK
 				&& !me.aap.fermata.ui.view.YoldaStyle.v5Wanted(getContext())
-				&& ((id != R.id.home_fragment) || ((pcfg.screenWidthDp > pcfg.screenHeightDp) && (pcfg.screenWidthDp >= 560))); // dar yatay ana sayfada da sütun
+				&& ((id != R.id.home_fragment) || ((pcfg.screenWidthDp > pcfg.screenHeightDp) && ((pcfg.screenWidthDp >= 560) || isCarActivity()))); // araçta dar ekranda da // dar yatay ana sayfada da sütun
 		if (isCarActivity()) {
 			try {
 				me.aap.fermata.ui.fragment.YoldaLog.add("araç ekranı: " + getContext().getResources().getResourceEntryName(id));
@@ -2291,6 +2291,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (cp.getTranslationY() != ty) cp.setTranslationY(ty);
 	}
 
+	private static String yoldaCarSizeLogged;
+
 	/** v5 düzenini uygula: sütun, çalışma alanının çerçevesi ve tam ekran. Ekran ölçüsü / sayfa / video değişince. */
 	public void applyYoldaRail() {
 		me.aap.fermata.ui.view.YoldaRail r = yoldaRail;
@@ -2313,7 +2315,17 @@ public class MainActivityDelegate extends ActivityDelegate
 		boolean homeId = getActiveFragmentId() == R.id.home_fragment;
 		// dar yatay telefon ana sayfası da: solda sütun (hız göstergesi + mikrofon), yüzen kabuk yok
 		// araçta da (540 dp'den dar araç ekranı): kabuk yok; çok dar ekranda (<560 dp) sütun üst satırı taşırıyordu
-		boolean landHome = homeId && land && (cfg.screenWidthDp >= 560);
+		boolean car = isCarActivity();
+		// araçta (440 dp'den dar ekran) ana sayfada da ince sütun: sol kısım hiç yok kalmasın
+		boolean landHome = homeId && land && ((cfg.screenWidthDp >= 560) || car);
+		if (car) {
+			String key = cfg.screenWidthDp + "x" + cfg.screenHeightDp + "@" + cfg.densityDpi;
+			if (!key.equals(yoldaCarSizeLogged)) { // gerçek araç ekranı boyutu (düzen kararını görmek için)
+				yoldaCarSizeLogged = key;
+				me.aap.fermata.ui.fragment.YoldaLog.add("Araç ekranı: " + cfg.screenWidthDp + "x" + cfg.screenHeightDp
+						+ " dp, " + cfg.densityDpi + " dpi · " + (want ? "geniş sütun" : landHome ? "ince sütun" : "sütun yok"));
+			}
+		}
 		boolean pageBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode && (!homeId || landHome);
 		// dikey telefon ana sayfası: yüzen kabuk yerine altta geniş Hey Yolda (tasarımdaki telefon düzeni)
 		boolean homeBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode && !land && !isCarActivity()

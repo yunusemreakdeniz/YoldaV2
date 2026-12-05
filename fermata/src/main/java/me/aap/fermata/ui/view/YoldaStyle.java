@@ -630,7 +630,8 @@ public final class YoldaStyle {
 		if (c.screenWidthDp >= 720) return true;
 		// araç ekranı (Android Auto) çoğu zaman 720 dp'den dar: orada da sabit sütun (yüzen kabuk karta biniyordu)
 		try {
-			if (me.aap.fermata.ui.activity.MainActivityDelegate.get(ctx).isCarActivity()) return c.screenWidthDp >= 540;
+			// 540 dp sınırı bazı araç ekranlarında sütunu hiç göstermiyordu: 164 dp'lik sütunla içerik en az ~280 dp kalsın
+			if (me.aap.fermata.ui.activity.MainActivityDelegate.get(ctx).isCarActivity()) return c.screenWidthDp >= 440;
 		} catch (Throwable ignore) {
 		}
 		return false;
