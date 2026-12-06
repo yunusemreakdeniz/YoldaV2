@@ -91,6 +91,13 @@ public class StatusFragment extends MainActivityFragment {
 		}
 	}
 
+	/** Dar kutu için kısa ad: "Mobil veri" -> "Mobil", "Bağlantı yok" -> "Yok" (kutuda kesiliyordu). */
+	static String shortNet(String net) {
+		if ("Mobil veri".equals(net)) return "Mobil";
+		if ("Bağlantı yok".equals(net)) return "Yok";
+		return net;
+	}
+
 	/** "Wi-Fi", "Mobil veri", "Bağlantı yok". */
 	static String network(Context ctx) {
 		try {
@@ -141,7 +148,7 @@ public class StatusFragment extends MainActivityFragment {
 		// Üç kutu: pil, bağlantı, sinyal (dar alanda alt alta kayar)
 		java.util.List<View> boxes = new java.util.ArrayList<>();
 		boxes.add(YoldaKit.stat(ctx, 0, 0, "Pil", (b[0] >= 0) ? ("%" + b[0]) : "?", (b[1] == 1) ? "Şarj oluyor" : "Şarjda değil"));
-		boxes.add(YoldaKit.stat(ctx, 0, 0, "Bağlantı", net, YoldaData.onMobile(ctx) ? "Veri sayılıyor" : "Veri sayılmıyor"));
+		boxes.add(YoldaKit.stat(ctx, 0, 0, "Bağlantı", shortNet(net), YoldaData.onMobile(ctx) ? "Veri sayılıyor" : "Veri sayılmıyor"));
 		boxes.add(YoldaKit.stat(ctx, 0, 0, "Sinyal", (sg >= 0) ? (sg + "/4") : "?", "Mobil şebeke"));
 		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 84, 8, boxes), 16);
 
