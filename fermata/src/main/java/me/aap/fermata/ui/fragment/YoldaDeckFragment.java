@@ -7282,15 +7282,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Ortaya en yakın kart en son (en üstte) çizilir. */
 	private int drawingOrder(int count, int i) {
+		// kaydırma/silme animasyonunda sayılan çocuk o an listede olmayabilir (getChildAt null): çökme yerine sırasıyla
+		if ((list == null) || (count != list.getChildCount())) return i;
 		float center = list.getWidth() / 2f;
 		Integer[] idx = new Integer[count];
-		for (int k = 0; k < count; k++) idx[k] = k;
-		java.util.Arrays.sort(idx, (a, b) -> {
-			View va = list.getChildAt(a), vb = list.getChildAt(b);
-			float da = Math.abs((va.getLeft() + va.getRight()) / 2f - center);
-			float db = Math.abs((vb.getLeft() + vb.getRight()) / 2f - center);
-			return Float.compare(db, da);
-		});
+		float[] dist = new float[count];
+		for (int k = 0; k < count; k++) {
+			idx[k] = k;
+			View v = list.getChildAt(k);
+			dist[k] = (v != null) ? Math.abs((v.getLeft() + v.getRight()) / 2f - center) : Float.MAX_VALUE;
+		}
+		java.util.Arrays.sort(idx, (a, b) -> Float.compare(dist[b], dist[a]));
 		return idx[i];
 	}
 
