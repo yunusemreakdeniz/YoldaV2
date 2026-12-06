@@ -178,7 +178,8 @@ public class YoldaCarSimTest {
 		});
 		waitIdle(1200);
 		shot("arac_sesli_panel_sonuc");
-		assertEquals("TRT Haber açılıyor", String.valueOf(onMain(a -> g[0].resultText())));
+		Object rt = onMain(a -> g[0].resultText());
+		assertEquals("TRT Haber açılıyor", String.valueOf(rt));
 		onMain(a -> {
 			if (g[0].getParent() instanceof ViewGroup p) p.removeView(g[0]);
 			me.aap.fermata.ui.view.YoldaAiGlow.setListening(false);
