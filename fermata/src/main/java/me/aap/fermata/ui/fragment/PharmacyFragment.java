@@ -665,7 +665,7 @@ public class PharmacyFragment extends MainActivityFragment {
 		@Override
 		protected void onMeasure(int ws, int hs) {
 			int w = MeasureSpec.getSize(ws);
-			int m = (MeasureSpec.getMode(ws) == MeasureSpec.UNSPECIFIED) ? 2 : (w >= dp(620)) ? 0 : (w >= dp(400)) ? 1 : 2;
+			int m = (MeasureSpec.getMode(ws) == MeasureSpec.UNSPECIFIED) ? 2 : (w >= dp(560)) ? 0 : (w >= dp(400)) ? 1 : 2;
 			if (m != mode) {
 				mode = m;
 				build();
