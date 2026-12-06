@@ -140,8 +140,8 @@ public class ChannelsFragment extends MainActivityFragment {
 			s.setGravity(Gravity.CENTER);
 			s.setPadding(dp(14), dp(8), dp(14), dp(8)); // dar dikey ekranda + ve Düzenle aynı satıra sığsın
 			s.setMinHeight(dp(40));
-			// araçta "Radyo"nun sonu kesiliyordu: genişliği yazının gerçek ölçüsünden ayır (+ pay)
-			s.setMinWidth(Math.round(s.getPaint().measureText(isRadio ? "Radyo" : "TV")) + dp(28) + dp(8));
+			// araçta "Radyo"nun sonu kesiliyordu: genişliği yazının gerçek ölçüsünden ayır (+ pay); dar dikeyde gerek yok, orada düzenle düğmesi taşıyordu
+			if (carUi) s.setMinWidth(Math.round(s.getPaint().measureText(isRadio ? "Radyo" : "TV")) + dp(28) + dp(8));
 			if (on) s.setBackground(YoldaStyle.accentFill(ctx, 999));
 			s.setOnClickListener(v -> {
 				if (radio == isRadio) return;
