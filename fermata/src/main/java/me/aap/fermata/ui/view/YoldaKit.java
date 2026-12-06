@@ -536,7 +536,9 @@ public final class YoldaKit {
 		vp.topMargin = dp(c, 8);
 		b.addView(v, vp);
 		if ((sub != null) && !sub.isEmpty()) {
-			TextView s = one(c, sub, 13, false, theme(c).muted);
+			TextView s = text(c, sub, 13, false, theme(c).muted);
+			s.setMaxLines(2); // dar kutuda "Veri sayılmıyor" kesilmesin, alt satıra insin
+			s.setEllipsize(TextUtils.TruncateAt.END);
 			LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
 			sp.topMargin = dp(c, 4);
 			b.addView(s, sp);

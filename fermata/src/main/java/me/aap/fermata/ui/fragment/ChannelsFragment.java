@@ -188,21 +188,10 @@ public class ChannelsFragment extends MainActivityFragment {
 			a.showFragment(R.id.tv_fragment);
 		});
 		boolean car = a.isCarActivity();
-		if (car) {
-			TextView ara = text(ctx, "Kanal ara", 15, true, t.ink);
-			ara.setGravity(Gravity.CENTER);
-			ara.setPadding(dp(18), dp(12), dp(18), dp(12));
-			ara.setMinHeight(dp(48));
-			ara.setBackground(YoldaStyle.glass(ctx, t, 999));
+		if (car) { // araçta ara: kapsülde simge (yazılı düğme ikinci satırı taşırıyor, düzenle kırpılıyordu)
+			ImageView ara = capButton(ctx, R.drawable.yi_search, "Kanal ara");
 			ara.setOnClickListener(v -> toggleSearch());
-			LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, -2);
-			if (segRow != null) { // seçicinin yanında, ikinci satırda
-				alp.leftMargin = dp(10);
-				segRow.addView(ara, 1, alp);
-			} else {
-				alp.rightMargin = dp(10);
-				head.addView(ara, alp);
-			}
+			cap.addView(ara, 0, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		}
 		LinearLayout actions = (segRow != null) ? segRow : head;
 		cap.addView(adv, new LinearLayout.LayoutParams(dp(48), dp(48)));
