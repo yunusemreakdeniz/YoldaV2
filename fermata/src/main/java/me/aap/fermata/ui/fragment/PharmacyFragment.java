@@ -130,31 +130,9 @@ public class PharmacyFragment extends MainActivityFragment {
 
 		// Üst: başlık, yer (il · ilçe) ve gün tek satırda (dar dikeyde başlık üstte); eczaneler ilk bakışta görünsün
 		View place = placeButton(ctx, il, ilce);
-		View stepper = dayStepper(ctx, il, !wide);
-		TextView title = YoldaKit.one(ctx, "Nöbetçi eczane", wide ? 22 : YoldaStyle.titleSp(ctx), true, t.ink);
-		LinearLayout top = hrow(ctx);
-		top.setMinimumHeight(dp(48));
-		if (wide) {
-			LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
-			tlp.rightMargin = dp(10);
-			top.addView(title, tlp);
-		} else {
-			col.addView(title);
-		}
-		top.addView(place, new LinearLayout.LayoutParams(0, dp(48), 1f));
-		if (wide) { // genişte yer ve gün yan yana; dar dikeyde gün kendi satırında (yer adı kesilmesin)
-			LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(-2, dp(48));
-			stl.leftMargin = dp(8);
-			top.addView(stepper, stl);
-		}
-		LinearLayout.LayoutParams toplp = new LinearLayout.LayoutParams(-1, -2);
-		if (!wide) toplp.topMargin = dp(12);
-		col.addView(top, toplp);
-		if (!wide) {
-			LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(-1, dp(48));
-			stl.topMargin = dp(8);
-			col.addView(stepper, stl);
-		}
+		View stepper = dayStepper(ctx, il);
+		TextView title = YoldaKit.one(ctx, "Nöbetçi eczane", YoldaStyle.titleSp(ctx), true, t.ink);
+		col.addView(new TopBar(ctx, title, place, stepper));
 
 		// Yıldızlılar (tek dokunuşla seçilir) ve özet: genişte aynı satırda
 		status = text(ctx, "", 14, false, t.muted);
@@ -620,7 +598,10 @@ public class PharmacyFragment extends MainActivityFragment {
 	}
 
 	/** Gün: ‹ Bu gece / 6–7 Ara › tek hapta; ortaya dokununca bugüne döner. */
-	private View dayStepper(Context ctx, @Nullable Place il, boolean stretch) {
+	@Nullable
+	private View stepMid;
+
+	private View dayStepper(Context ctx, @Nullable Place il) {
 		boolean canPrev = (il != null) && (offset > YoldaPharmacy.minOffset(il));
 		boolean canNext = (il != null) && (offset < YoldaPharmacy.maxOffset(il));
 		LinearLayout b = hrow(ctx);
@@ -652,7 +633,8 @@ public class PharmacyFragment extends MainActivityFragment {
 		s.setSingleLine(true);
 		s.setGravity(Gravity.CENTER);
 		mid.addView(s);
-		b.addView(mid, stretch ? new LinearLayout.LayoutParams(0, -1, 1f) : new LinearLayout.LayoutParams(-2, -1));
+		stepMid = mid;
+		b.addView(mid, new LinearLayout.LayoutParams(-2, -1));
 		ImageView next = round(ctx, R.drawable.yi_right, "Sonraki gün", canNext, v -> {
 			offset++;
 			render();
@@ -660,6 +642,66 @@ public class PharmacyFragment extends MainActivityFragment {
 		next.setBackground(null);
 		b.addView(next, sq(44));
 		return b;
+	}
+
+	/**
+	 * Üst kısım, kullanılabilir genişliğe göre: geniş (araç) — başlık, yer ve gün tek satırda; orta — başlık üstte,
+	 * yer ve gün yan yana; dar — üçü alt alta (yer adı ve gün kesilmesin). Yön değil genişlik belirler: araçta sol
+	 * sütunun yanındaki alan dar kalabiliyor.
+	 */
+	private final class TopBar extends LinearLayout {
+		private final TextView title;
+		private final View place, stepper;
+		private int mode = -1;
+
+		TopBar(Context ctx, TextView title, View place, View stepper) {
+			super(ctx);
+			setOrientation(VERTICAL);
+			this.title = title;
+			this.place = place;
+			this.stepper = stepper;
+		}
+
+		@Override
+		protected void onMeasure(int ws, int hs) {
+			int w = MeasureSpec.getSize(ws);
+			int m = (MeasureSpec.getMode(ws) == MeasureSpec.UNSPECIFIED) ? 2 : (w >= dp(620)) ? 0 : (w >= dp(400)) ? 1 : 2;
+			if (m != mode) {
+				mode = m;
+				build();
+			}
+			super.onMeasure(ws, hs);
+		}
+
+		private void build() {
+			Context ctx = getContext();
+			removeAllViews();
+			for (View v : new View[]{title, place, stepper}) if (v.getParent() instanceof ViewGroup g) g.removeView(v);
+			title.setTextSize((mode == 0) ? 22 : YoldaStyle.titleSp(ctx));
+			if (stepMid != null) stepMid.setLayoutParams((mode == 2) ? new LinearLayout.LayoutParams(0, -1, 1f)
+					: new LinearLayout.LayoutParams(-2, -1));
+			LinearLayout row = hrow(ctx);
+			if (mode == 0) {
+				LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+				tlp.rightMargin = dp(10);
+				row.addView(title, tlp);
+			} else {
+				addView(title, new LinearLayout.LayoutParams(-1, -2));
+			}
+			row.addView(place, new LinearLayout.LayoutParams(0, dp(48), 1f));
+			LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+			if (mode != 0) rlp.topMargin = dp(12);
+			addView(row, rlp);
+			if (mode == 2) {
+				LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, dp(48));
+				slp.topMargin = dp(8);
+				addView(stepper, slp);
+			} else {
+				LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, dp(48));
+				slp.leftMargin = dp(8);
+				row.addView(stepper, slp);
+			}
+		}
 	}
 
 	/** İlçe listesinin başında: il değiştir. */

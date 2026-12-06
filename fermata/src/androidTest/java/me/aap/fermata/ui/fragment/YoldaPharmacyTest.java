@@ -199,7 +199,7 @@ public class YoldaPharmacyTest {
 		onMain(a -> a.showFragment(R.id.home_fragment));
 		waitIdle(800);
 		onMain(a -> a.showFragment(R.id.yolda_pharmacy_fragment));
-		assertTrue("Son seçim hatırlanmalı", waitFor(40_000, () -> onMain(a -> (findText(a, "Ankara") != null)
+		assertTrue("Son seçim hatırlanmalı", waitFor(40_000, () -> onMain(a -> (findText(a, "Ankara · tüm ilçeler") != null)
 				&& (fragment(a).shownCount() > 5))));
 	}
 
