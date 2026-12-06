@@ -120,7 +120,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		LinearLayout titleRow = new LinearLayout(ctx);
 		titleRow.setOrientation(LinearLayout.HORIZONTAL);
 		titleRow.setGravity(Gravity.CENTER_VERTICAL);
-		TextView big = text(ctx, "Canlı yayın", YoldaStyle.titleSp(ctx), true, t.ink);
+		TextView big = text(ctx, radio ? "Radyo" : "Canlı yayın", YoldaStyle.titleSp(ctx), true, t.ink);
 		big.setLetterSpacing(-0.025f);
 		big.setSingleLine(true);
 		me.aap.fermata.ui.view.YoldaKit.shrinkable(big);
@@ -128,47 +128,9 @@ public class ChannelsFragment extends MainActivityFragment {
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(big, 16,
 				Math.max(17, Math.round(YoldaStyle.titleSp(ctx))), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
 		titleRow.addView(big, new LinearLayout.LayoutParams(0, -2, 1f));
-		LinearLayout seg = new LinearLayout(ctx);
-		seg.setOrientation(LinearLayout.HORIZONTAL);
-		seg.setBackground(YoldaStyle.glass(ctx, t, 999));
-		seg.setPadding(dp(4), dp(4), dp(4), dp(4));
-		for (int i = 0; i < 2; i++) {
-			boolean isRadio = (i == 1);
-			boolean on = (radio == isRadio);
-			TextView s = text(ctx, isRadio ? "Radyo" : "TV", 15, true, on ? YoldaStyle.ON_ACCENT : t.ink);
-			s.setSingleLine(true);
-			s.setGravity(Gravity.CENTER);
-			s.setPadding(dp(14), dp(8), dp(14), dp(8)); // dar dikey ekranda + ve Düzenle aynı satıra sığsın
-			s.setMinHeight(dp(40));
-			// araçta "Radyo"nun sonu kesiliyordu: genişliği yazının gerçek ölçüsünden ayır (+ pay); dar dikeyde gerek yok, orada düzenle düğmesi taşıyordu
-			if (carUi) s.setMinWidth(Math.round(s.getPaint().measureText(isRadio ? "Radyo" : "TV")) + dp(28) + dp(8));
-			if (on) s.setBackground(YoldaStyle.accentFill(ctx, 999));
-			s.setOnClickListener(v -> {
-				if (radio == isRadio) return;
-				radio = isRadio;
-				group = ALL;
-				rebuildView();
-			});
-			seg.addView(s);
-		}
+		// TV ve Radyo ayrı kartlardan açılır: üstte TV | Radyo seçicisi yok (boşa yer kaplıyordu)
 		titles.addView(titleRow);
 		LinearLayout segRow = null;
-		if (YoldaStyle.v5 && !carUi) { // geniş yatay: seçici başlığın yanında, tek satır (üstte boş yer kalmasın)
-			LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-2, -2);
-			il.leftMargin = dp(16);
-			titleRow.addView(seg, il);
-		} else { // telefon ve araç: seçici başlığın altında (araçta ~420 dp'de yan yana sığmıyor, başlık ve "Radyo" kayboluyordu)
-			// seçici, + ve Düzenle aynı satırda; başlık tek başına üstte (dar ekranda sıkışmasın)
-			segRow = new LinearLayout(ctx);
-			segRow.setOrientation(LinearLayout.HORIZONTAL);
-			segRow.setGravity(Gravity.CENTER_VERTICAL);
-			segRow.addView(seg);
-			segRow.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
-			LinearLayout.LayoutParams sglp = new LinearLayout.LayoutParams(-1, -2);
-			sglp.topMargin = dp(8);
-			sglp.bottomMargin = dp(6);
-			titles.addView(segRow, sglp);
-		}
 		status = text(ctx, "Kanallar yükleniyor…", 14, false, t.muted);
 		status.setSingleLine(true);
 		status.setEllipsize(android.text.TextUtils.TruncateAt.END);
