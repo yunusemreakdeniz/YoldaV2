@@ -1204,7 +1204,7 @@ public class HomeFragment extends MainActivityFragment {
 	}
 
 	/** Eklenti ayrı modülde; loadUrl adıyla çağrılır (proguard-rules.pro'da korunuyor). */
-	private static void invokeLoadUrl(Object f, String url) {
+	static void invokeLoadUrl(Object f, String url) {
 		if (f == null) return;
 		try {
 			f.getClass().getMethod("loadUrl", String.class).invoke(f, url);

@@ -6690,7 +6690,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		p.addView(mic, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		p.setClickable(true);
 		p.setContentDescription("Tarayıcı: ara veya adres yaz");
-		p.setOnClickListener(v -> open(c));
+		p.setOnClickListener(v -> openWebSearch(a));
 		pressEffect(p);
 		col.addView(p, new LinearLayout.LayoutParams(-1, dp(52)));
 		int cellH = lowFx ? 50 : 46;
@@ -9230,6 +9230,55 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			case YoldaDeck.ADD -> showAddMenu();
 			default -> openFavorite(a, c);
 		}
+	}
+
+	/**
+	 * Tarayıcı kartının arama çubuğu: tarayıcıyı açar, adres kutusu hemen yazmaya hazır gelir (klavye açık,
+	 * eski adres seçili); yazılan adres ya da aranan söz Git / Ara ile açılır.
+	 */
+	static void openWebSearch(MainActivityDelegate a) {
+		YoldaStyle.webNoToolbar = false;
+		Object f = a.showFragment(R.id.web_browser_fragment);
+		a.postBroadcastEvent(me.aap.utils.ui.activity.ActivityListener.FRAGMENT_CHANGED);
+		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
+			try {
+				View tb = a.getToolBar();
+				android.widget.EditText e = (tb != null) ? findEdit(tb) : null;
+				if ((e == null) || !e.isShown()) {
+					YoldaLog.add("Tarayıcı: adres kutusu bulunamadı");
+					return;
+				}
+				e.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+				e.setOnEditorActionListener((v, id, ev) -> {
+					String q = v.getText().toString().trim();
+					if (q.isEmpty() || (f == null)) return true;
+					// "ornek.com" gibi adresler aranmasın, açılsın
+					if (!q.contains(" ") && q.contains(".") && !q.contains("://")) q = "https://" + q;
+					HomeFragment.invokeLoadUrl(f, q);
+					v.clearFocus();
+					android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+							v.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+					if (imm != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
+					return true;
+				});
+				me.aap.fermata.ui.view.YoldaSearchMic.activate(a, e);
+				e.selectAll();
+			} catch (Throwable ex) {
+				Log.e(ex, "Tarayıcı adres kutusu");
+			}
+		}, 350);
+	}
+
+	@androidx.annotation.Nullable
+	private static android.widget.EditText findEdit(View v) {
+		if (v instanceof android.widget.EditText e) return e;
+		if (v instanceof ViewGroup g) {
+			for (int i = 0; i < g.getChildCount(); i++) {
+				android.widget.EditText e = findEdit(g.getChildAt(i));
+				if (e != null) return e;
+			}
+		}
+		return null;
 	}
 
 	/** Favori / kanal kartını aç (Hey Yolda "favorilerimden … aç" da kullanır). @return açılabilen türdeyse true. */
