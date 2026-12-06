@@ -108,6 +108,7 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private void render() {
+		if (!isAdded() || (getContext() == null) || (root == null)) return; // döndürmede sonraya bırakılan çizim sayfa kapandıktan sonra gelebilir
 		Context ctx = requireContext();
 		t = YoldaStyle.current(ctx);
 		root.removeAllViews();

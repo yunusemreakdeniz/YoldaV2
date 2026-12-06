@@ -120,6 +120,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 	}
 
 	private void render() {
+		if (!isAdded() || (getContext() == null)) return; // geç gelen çizim: sayfa kapanmışsa çökmesin
 		Context ctx = requireContext();
 		t = YoldaStyle.current(ctx);
 		root.removeAllViews();

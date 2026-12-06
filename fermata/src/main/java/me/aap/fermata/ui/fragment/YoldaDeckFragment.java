@@ -5643,6 +5643,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private View kvRows(Context ctx, List<Kv> rows, int room) {
 		int rowH = lowFx ? 50 : 46;
+		if (rows.size() * (rowH + 8) > room + 8) rowH = Math.max(40, (room + 8) / rows.size() - 8); // hepsi sığsın
 		int max = Math.max(1, (room + 8) / (rowH + 8));
 		LinearLayout col = vbox(ctx);
 		for (Kv k : rows) {
@@ -5985,7 +5986,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private Spec specChannels(Context ctx, MainActivityDelegate a, boolean radio) {
 		List<MediaLib.PlayableItem> all = radio ? radioChannels : tvChannels;
 		Spec s = new Spec(all.isEmpty() ? (radio ? "RADYO" : "CANLI YAYIN")
-				: ("CANLI · " + all.size() + (radio ? " İSTASYON" : " KANAL")));
+				: (all.size() + (radio ? " İSTASYON" : " KANAL"))); // TV'de kırmızı nokta "canlı"yı söyler
 		withOrderButton(ctx, null, radio);
 		YoldaPlayHistory.Entry last = lastOf(ctx, radio ? "Radyo" : "TV");
 		if (last != null) s.act(last.name(), R.drawable.yi_play, true, (radio ? "Son dinlenen: " : "Son izlenen: ") + last.name(),
@@ -6007,8 +6008,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (names) {
 				TextView n = text(ctx, pi.getName(), lowFx ? 14 : 12, true, 0xD9FFFFFF);
 				n.setGravity(Gravity.CENTER);
-				YoldaKit.shrinkable(n);
-				cell.addView(n, topLp(-1, -2, dp(4)));
+				n.setMaxLines(1);
+				androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(n, 9, lowFx ? 14 : 12, 1,
+						android.util.TypedValue.COMPLEX_UNIT_SP); // "TRT Radyo 1" kesilmesin
+				cell.addView(n, topLp(-1, dp(18), dp(4)));
 			}
 			cell.setContentDescription((radio ? "Çal: " : "Aç: ") + pi.getName());
 			cells.add(cell);
@@ -6123,7 +6126,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private Spec specWeather(Context ctx, YoldaDeck.Card c) {
 		YoldaWeather.Now w = weather;
-		Spec s = new Spec((w == null) ? "HAVA DURUMU" : up((w.place().isEmpty() ? "" : (w.place() + " · ")) + shortCond(w.code())));
+		Spec s = new Spec((w == null) ? "HAVA DURUMU" : up(shortCond(w.code()) + (w.place().isEmpty() ? "" : (" · " + w.place()))) // uzun yer adı kesilirse durum görünsün);
 		s.act("Saatlik", R.drawable.yi_history, true, "Saatlik ve 7 günlük tahmin", v -> open(c));
 		if (w != null) s.act("Dinle", R.drawable.yi_volume, false, "Hava durumunu sesli söyle", v -> {
 			int[] hl = hiLo(w);
@@ -6260,8 +6263,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		List<YoldaInfo.Prayer> pl = YoldaInfo.prayers(ctx, false);
 		YoldaInfo.Prayer nx = YoldaInfo.next(pl, now);
 		boolean ok = (nx != null) && (nx.minute() >= 0);
-		Spec s = new Spec(ok ? ("SIRADAKİ · " + up(nx.name()) + " " + nx.time()) : "NAMAZ VAKİTLERİ");
-		s.act("Tüm vakitler", R.drawable.yi_list, true, "Bugünün bütün vakitleri", v -> open(c));
+		Spec s = new Spec(ok ? ("SIRADAKİ " + up(nx.name()) + " " + nx.time()) : "NAMAZ VAKİTLERİ");
+		s.act("Vakitler", R.drawable.yi_list, true, "Bugünün bütün vakitleri", v -> open(c));
 		boolean warn = prefs(ctx).getBoolean(PRAYER_WARN, false);
 		s.act(warn ? "Uyarı açık" : "10 dk kala", R.drawable.yi_volume, false,
 				warn ? "Vakit uyarısı açık, kapatmak için dokun" : "Vakte 10 dakika kala sesli söyle", v -> {
@@ -6314,7 +6317,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int lim = YoldaData.limitMb(ctx);
 		List<View> cells = new ArrayList<>();
 		View.OnClickListener go = v -> open(c);
-		cells.add(valueCell(ctx, "Pil", ((bt[0] >= 0) ? ("%" + bt[0]) : "?") + ((bt[1] == 1) ? " ⚡" : ""),
+		cells.add(valueCell(ctx, (bt[1] == 1) ? "Pil ⚡" : "Pil", (bt[0] >= 0) ? ("%" + bt[0]) : "?",
 				((bt[0] >= 0) && (bt[0] <= 15) && (bt[1] != 1)) ? 0xFFFCA5A5 : 0xFFFFFFFF, go));
 		cells.add(valueCell(ctx, "Veri", YoldaData.size(used) + ((lim > 0) ? (" · %" + YoldaData.percent(used, lim)) : ""), 0xFFFFFFFF, go));
 		cells.add(valueCell(ctx, "Bağlantı", StatusFragment.network(ctx), 0xFFFFFFFF, go));
@@ -6343,7 +6346,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private Spec specCharger(Context ctx, YoldaDeck.Card c) {
 		List<YoldaNearby.Spot> sl = NearbyFragment.lastChargers;
-		Spec s = new Spec(sl.isEmpty() ? "ŞARJ İSTASYONLARI" : "EN YAKIN ŞARJ");
+		Spec s = new Spec(sl.isEmpty() ? "YAKINDA" : "EN YAKIN ŞARJ");
 		if (sl.isEmpty()) {
 			s.act("Yakındaki istasyonlar", R.drawable.yi_ev, true, "Yakındaki şarj istasyonları", v -> open(c));
 			return s;
@@ -6382,7 +6385,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private Spec specQuickMsg(Context ctx) {
 		String who = YoldaQuickMsg.arrivalNotice(ctx);
-		Spec s = new Spec((who != null) ? ("VARINCA: " + up(who)) : "HAZIR CEVAPLAR");
+		Spec s = new Spec((who != null) ? ("VARINCA: " + up(who)) : (YoldaQuickMsg.presets(ctx).size() + " CEVAP"));
 		withActions(ctx, null, "Hazır cevap ekle", () -> askText("Hazır cevap ekle", "Ör. 5 dakikaya oradayım", t -> {
 			List<String> l = YoldaQuickMsg.presets(ctx);
 			l.add(t);
@@ -6504,27 +6507,22 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				}));
 		boolean played = !ms[0].isEmpty();
 		YoldaSports.Match m = played ? ms[0].get(0) : !ms[1].isEmpty() ? ms[1].get(0) : null;
-		Spec s = new Spec((m == null) ? "SPOR · SÜPER LİG" : played ? ("SON MAÇ · " + up(m.date())) : ("SIRADAKİ · " + up(m.date())));
+		Spec s = new Spec((m == null) ? "SPOR · SÜPER LİG" : played ? ("SON MAÇ · " + up(dayLabel(m.date()))) : ("SIRADAKİ · " + up(dayLabel(m.date()))));
 		s.act("Tüm maçlar", R.drawable.yi_list, true, "Sonuçlar ve fikstür", v -> open(c));
 		int room = room(s);
 		if (m == null) return s;
 		LinearLayout col = vbox(ctx);
 		LinearLayout sc = hrow(ctx);
 		sc.setGravity(Gravity.CENTER_VERTICAL);
-		TextView h = text(ctx, m.home(), lowFx ? 18 : 16, true, 0xFFFFFFFF);
-		h.setGravity(Gravity.END);
-		h.setMaxLines(2);
-		h.setEllipsize(TextUtils.TruncateAt.END);
-		sc.addView(h, new LinearLayout.LayoutParams(0, -2, 1f));
+		TextView h = teamText(ctx, m.home(), Gravity.END | Gravity.CENTER_VERTICAL);
+		sc.addView(h, new LinearLayout.LayoutParams(0, dp(44), 1f));
 		TextView mid = text(ctx, played ? (m.hs() + " – " + m.as()) : (m.time().isEmpty() ? "–" : m.time()),
-				(room >= 110) ? (lowFx ? 40 : 36) : 28, true, 0xFFFFFFFF);
-		mid.setPadding(dp(14), 0, dp(14), 0);
+				(room >= 110) ? (lowFx ? 34 : 32) : 26, true, 0xFFFFFFFF);
+		mid.setPadding(dp(10), 0, dp(10), 0);
 		mid.setIncludeFontPadding(false);
 		sc.addView(mid);
-		TextView aw = text(ctx, m.away(), lowFx ? 18 : 16, true, 0xFFFFFFFF);
-		aw.setMaxLines(2);
-		aw.setEllipsize(TextUtils.TruncateAt.END);
-		sc.addView(aw, new LinearLayout.LayoutParams(0, -2, 1f));
+		TextView aw = teamText(ctx, m.away(), Gravity.START | Gravity.CENTER_VERTICAL);
+		sc.addView(aw, new LinearLayout.LayoutParams(0, dp(44), 1f));
 		col.addView(sc);
 		YoldaSports.Match other = played ? ((ms[0].size() > 1) ? ms[0].get(1) : (!ms[1].isEmpty() ? ms[1].get(0) : null))
 				: ((ms[1].size() > 1) ? ms[1].get(1) : null);
@@ -6539,6 +6537,27 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		col.setOnClickListener(v -> YoldaSpeak.sayAlways(ctx, m.line()));
 		s.body = col;
 		return s;
+	}
+
+	/** Takım adı: iki satıra dek, sığmazsa küçülür (kelime ortasından bölünmesin). */
+	private TextView teamText(Context ctx, String name, int gravity) {
+		TextView t = text(ctx, name, lowFx ? 17 : 15, true, 0xFFFFFFFF);
+		t.setGravity(gravity);
+		t.setMaxLines(2);
+		t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(t, 10, lowFx ? 17 : 15, 1,
+				android.util.TypedValue.COMPLEX_UNIT_SP);
+		return t;
+	}
+
+	/** "2026-12-05" → "5 Ara"; başka biçimse olduğu gibi. */
+	private static String dayLabel(String d) {
+		try {
+			java.util.Date dt = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).parse(d);
+			return (dt == null) ? d : new java.text.SimpleDateFormat("d MMM", new java.util.Locale("tr")).format(dt);
+		} catch (Exception ex) {
+			return d;
+		}
 	}
 
 	private Spec specQuake(Context ctx) {
@@ -6565,9 +6584,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		withActions(ctx, null, "Uygulama ekle", this::pickPhoneApp, anyApp ? "Uygulamaları düzenle" : null,
 				anyApp ? this::editPhoneApps : null);
 		List<String> miss = YoldaPhonePerms.missing(ctx);
-		if (!miss.isEmpty()) s.act(miss.size() + " izin eksik · kurulum", R.drawable.yi_settings, false, "Eksik izinler: kurulum",
+		if (!miss.isEmpty()) s.act("Kurulum", R.drawable.yi_settings, false, miss.size() + " izin eksik: kurulum",
 				v -> a.showFragment(R.id.yolda_setup_fragment));
-		if (!anyApp) s.act("Uygulama ekle", R.drawable.yi_add, true, "Uygulama ekle", v -> pickPhoneApp());
+		if (!anyApp) s.act("Ekle", R.drawable.yi_add, true, "Uygulama ekle", v -> pickPhoneApp());
 		int room = room(s);
 		int at = Math.max(44, Math.min(lowFx ? 60 : 56, room - 24));
 		android.content.pm.PackageManager pm = ctx.getPackageManager();
@@ -6625,7 +6644,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	private Spec specMirror(Context ctx, MainActivityDelegate a, YoldaDeck.Card c) {
-		Spec s = new Spec(a.isCarActivity() ? "YALNIZ PARK HÂLİNDE" : "EKRAN YANSITMA");
+		Spec s = new Spec(a.isCarActivity() ? "PARKTA" : "EKRAN YANSITMA");
 		s.act("Başlat", R.drawable.yi_tv, true, "Ekran yansıtmayı başlat", v -> open(c));
 		List<String> miss = YoldaPhonePerms.missing(ctx);
 		if (!miss.isEmpty()) s.act("Kurulum", R.drawable.yi_settings, false, "Eksik izinler: kurulum",
@@ -6637,7 +6656,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	private Spec specWeb(Context ctx, MainActivityDelegate a, YoldaDeck.Card c) {
-		Spec s = new Spec(a.isCarActivity() ? "YALNIZ PARK HÂLİNDE" : "REKLAMSIZ");
+		Spec s = new Spec(a.isCarActivity() ? "PARKTA" : "REKLAMSIZ");
 		int room = room(s);
 		LinearLayout col = vbox(ctx);
 		LinearLayout p = hrow(ctx);
@@ -6691,7 +6710,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		Spec s = new Spec("ÖN AYAR: " + up(cur));
 		int room = room(s);
 		String[] names = me.aap.fermata.media.engine.YoldaEq.names();
-		int cols = (names.length > 6) ? 4 : (names.length > 4) ? 3 : 2;
+		int cols = (names.length <= 4) ? 2 : (names.length <= 9) ? 3 : 4; // "Konuşma" ikiye bölünmesin
 		List<View> cells = new ArrayList<>();
 		for (String n : names) cells.add(chipCell(ctx, n, n.equals(cur), v -> {
 			me.aap.fermata.media.engine.YoldaEq.setCurrent(ctx, n);
