@@ -741,7 +741,7 @@ public class MusicFragment extends MainActivityFragment {
 	public static String bigThumb(@Nullable String u) {
 		if (u == null) return null;
 		if (u.contains("googleusercontent.com") || u.contains("ggpht.com"))
-			return u.replaceAll("=w\d+-h\d+[^&]*$", "=w720-h720-l90-rj").replaceAll("=s\d+[^&]*$", "=s720");
+			return u.replaceAll("=w\\d+-h\\d+[^&]*$", "=w720-h720-l90-rj").replaceAll("=s\\d+[^&]*$", "=s720");
 		return u.replace("/default.jpg", "/hqdefault.jpg").replace("/mqdefault.jpg", "/hqdefault.jpg");
 	}
 
