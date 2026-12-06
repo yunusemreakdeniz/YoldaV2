@@ -54,6 +54,14 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 	private String chip = CATS[0][0];
 	private int seq;
 
+	/** Karttaki "Ara": sayfa açılınca arama kutusu hazır (klavye / araç klavyesi / sesle yazma). */
+	private static boolean pendingSearch;
+
+	public static void openSearch(MainActivityDelegate a) {
+		pendingSearch = true;
+		if (a.showFragment(R.id.yolda_youtube) instanceof YoutubeHomeFragment f && (f.grid != null)) f.consume();
+	}
+
 	/** Sesli komut: "<şey> youtube'da ara" gibi istekler. */
 	public static void searchFor(MainActivityDelegate a, String q) {
 		pendingQuery = q;
@@ -254,6 +262,14 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 	}
 
 	private void consume() {
+		if (pendingSearch && (search != null)) {
+			pendingSearch = false;
+			EditText s = search;
+			s.setVisibility(View.VISIBLE);
+			s.postDelayed(() -> {
+				if (isAdded() && (getActivityDelegate() != null)) me.aap.fermata.ui.view.YoldaSearchMic.activate(getActivityDelegate(), s);
+			}, 250);
+		}
 		String q = pendingQuery;
 		if ((q == null) || (grid == null)) return;
 		pendingQuery = null;

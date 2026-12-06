@@ -88,6 +88,21 @@ public final class YoldaSearchMic {
 		});
 	}
 
+	/**
+	 * Arama kutusunu hemen kullanıma aç (kartın "Ara" düğmesinden gelince): telefonda klavye; araçta dururken araç
+	 * klavyesi, sürüşte sesle yazma (dokunmayla aynı kural).
+	 */
+	public static void activate(MainActivityDelegate a, EditText e) {
+		e.requestFocus();
+		if (a.isCarActivity()) {
+			YoldaCarKeyboard.onTap(a, e);
+			return;
+		}
+		android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+				e.getContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+		if (imm != null) imm.showSoftInput(e, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+	}
+
 	enum Edit {TEXT, CLEAR, CANCEL, SUBMIT}
 
 	/** Sesle yazarken kısa düzenleme sözleri. */

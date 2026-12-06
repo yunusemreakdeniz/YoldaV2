@@ -5317,7 +5317,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			s.addView(mic, new LinearLayout.LayoutParams(dp(48), dp(48)));
 			s.setClickable(true);
 			s.setContentDescription("Hedef ara: nereye gidiyoruz?");
-			s.setOnClickListener(v -> a.showFragment(R.id.yolda_nav_fragment));
+			s.setOnClickListener(v -> NavFragment.openSearch(a));
 			pressEffect(s);
 			col.addView(s, topLp(-1, dp(50), dp(12)));
 		}
@@ -5858,7 +5858,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				anyYt ? "YouTube kanallarımı düzenle" : null, anyYt ? () -> showYtChannelsEditor(ctx) : null);
 		YoldaPlayHistory.Entry e = lastOf(ctx, "Video");
 		if (e != null) s.act("Devam et", R.drawable.yi_play, true, "Devam et: " + e.name(), v -> resumeEntry(a, e));
-		s.act("Ara", R.drawable.yi_search, e == null, "YouTube'da ara", v -> a.showFragment(R.id.yolda_youtube));
+		s.act("Ara", R.drawable.yi_search, e == null, "YouTube'da ara", v -> YoutubeHomeFragment.openSearch(a));
 		int room = room(s);
 		if (e != null) {
 			int pc = e.percent();
@@ -5996,8 +5996,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int room = room(s);
 		List<MediaLib.PlayableItem> picks = pickChannels(all);
 		if (picks.isEmpty()) return s;
-		boolean names = room >= 84;
-		int lh = Math.max(44, Math.min(lowFx ? 68 : 60, room - (names ? 24 : 0)));
+		boolean names = true; // ad hep görünür: logosu gelmeyen istasyon / kanal ancak adıyla tanınır
+		int lh = Math.max(32, Math.min(lowFx ? 68 : 60, room - 24));
 		List<View> cells = new ArrayList<>();
 		for (MediaLib.PlayableItem pi : picks) {
 			if (cells.size() >= 4) break;
@@ -6055,7 +6055,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private Spec specNav(Context ctx, MainActivityDelegate a) {
 		Spec s = new Spec("YOL TARİFİ");
 		withEditButton(ctx, null, "Navigasyon kısayollarını düzenle", () -> showNavEditor(ctx));
-		s.act("Hedef ara", R.drawable.yi_search, true, "Hedef ara: nereye gidiyoruz?", v -> a.showFragment(R.id.yolda_nav_fragment));
+		s.act("Hedef ara", R.drawable.yi_search, true, "Hedef ara: nereye gidiyoruz?", v -> NavFragment.openSearch(a));
 		s.act("Sesle", R.drawable.yi_mic, false, "Sesle hedef söyle", v -> a.startVoiceAssistant());
 		room(s);
 		s.body = navCardContent(ctx, a); // specFooter: arama satırı yok, altta düğme olarak

@@ -52,6 +52,23 @@ public class NavFragment extends MainActivityFragment {
 
 	private YoldaStyle.Theme t;
 	private FrameLayout root;
+	private EditText input;
+	/** Karttaki "Hedef ara": sayfa açılınca hedef kutusu hazır (klavye / araç klavyesi / sesle yazma). */
+	private static boolean pendingSearch;
+
+	public static void openSearch(MainActivityDelegate a) {
+		pendingSearch = true;
+		if ((a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) && (f.input != null)) f.focusSearch();
+	}
+
+	private void focusSearch() {
+		if (!pendingSearch || (input == null)) return;
+		pendingSearch = false;
+		EditText e = input;
+		e.postDelayed(() -> {
+			if (isAdded() && (getActivityDelegate() != null)) me.aap.fermata.ui.view.YoldaSearchMic.activate(getActivityDelegate(), e);
+		}, 250);
+	}
 
 	@Override
 	public int getFragmentId() {
@@ -144,6 +161,7 @@ public class NavFragment extends MainActivityFragment {
 		search.setBackground(YoldaStyle.searchField(ctx, t));
 		search.addView(icon(ctx, R.drawable.yi_search, 0xC7FFFFFF), sq(24));
 		EditText input = a.createEditText(ctx);
+		this.input = input;
 		input.setSingleLine();
 		input.setHint("Nereye gidelim?");
 		input.setTextSize(19);
@@ -159,6 +177,7 @@ public class NavFragment extends MainActivityFragment {
 			return go;
 		});
 		search.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
+		focusSearch(); // karttaki "Hedef ara"dan gelindiyse kutu hazır
 		TextView goBtn = text(ctx, "Yol tarifi", 16, true);
 		goBtn.setGravity(Gravity.CENTER);
 		goBtn.setPadding(dp(22), dp(14), dp(22), dp(14));
