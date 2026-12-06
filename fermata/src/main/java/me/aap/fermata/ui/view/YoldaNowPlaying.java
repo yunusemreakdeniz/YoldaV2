@@ -294,7 +294,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 				expect(tr.title(), tr.artist(), tr.thumb());
 				YtMusicItem.create(a.getLib(), m.getQueue(), m.getIndex()).main().onCompletion((item, err) -> {
 					if (item != null) a.getMediaServiceBinder().playItem(item);
-					else clearExpected();
+					else MusicFragment.playTracks(a, m.getQueue(), m.getIndex()); // olmazsa YouTube Music sitesinde
 				});
 			} else {
 				a.getMediaServiceBinder().playItem(pi);
@@ -1019,16 +1019,9 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 			card.setBackground(YoldaStyle.glass(ctx, t, 16));
 			card.setClickable(true);
 			card.setOnClickListener(v -> {
-				if (viaYoutube) { // YouTube yedeği: Müzik ekranı çalar (aynı yoldan)
-					MusicFragment.playTracks(a, q, idx);
-					return;
-				}
-				expect(tr.title(), tr.artist(), tr.thumb());
+				// Müzik denetleyicisi çalar: doğrudan olmazsa YouTube Music sitesine kendisi geçer
+				MusicFragment.playTracks(a, q, idx);
 				post(ticker);
-				YtMusicItem.create(a.getLib(), q, idx).main().onCompletion((item, err) -> {
-					if (item != null) a.getMediaServiceBinder().playItem(item);
-					else clearExpected();
-				});
 			});
 			ImageView th = new ImageView(ctx);
 			th.setScaleType(ImageView.ScaleType.CENTER_CROP);

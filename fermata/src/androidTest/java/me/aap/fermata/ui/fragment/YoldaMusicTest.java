@@ -125,8 +125,9 @@ public class YoldaMusicTest {
 			assertTrue("YouTube videosu sessiz olmamalı: " + js, !js.contains("sessiz"));
 		}
 		// Ses sürmeli: ekran YouTube'a geçmeden, arkadaki sayfa duraklatılmadan (önceden birkaç sn sonra kesiliyordu)
-		assertEquals("Ekran Müzik'te kalmalı (YouTube'a geçmemeli)", R.id.yolda_music,
-				onMain(MainActivityDelegate::getActiveFragmentId).intValue());
+		int active = onMain(MainActivityDelegate::getActiveFragmentId);
+		assertTrue("Ekran YouTube'a geçmemeli (çalma arkadaki sayfada)",
+				(active != R.id.youtube_fragment) && (active != R.id.yolda_youtube));
 		waitIdle(10_000);
 		String later = MusicFragment.playingViaYoutube() ? videoState() : "-";
 		Log.i(TAG, "Müzik 10 sn sonra: " + later + " ses=" + soundActive());

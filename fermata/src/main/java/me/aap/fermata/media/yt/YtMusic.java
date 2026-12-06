@@ -95,6 +95,8 @@ public final class YtMusic {
 	private static final long CACHE_MS = 2 * 60 * 60 * 1000L;
 	private static final java.util.Map<String, Stream> cache = new java.util.concurrent.ConcurrentHashMap<>();
 	private static final java.util.Map<String, Long> cacheTime = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final java.util.concurrent.ConcurrentMap<String, Promise<Stream>> inflight =
+			new java.util.concurrent.ConcurrentHashMap<>();
 
 	/** Şarkının akışını önceden bul (sıradaki şarkı için). */
 	public static void prefetch(Track t) {
@@ -118,11 +120,23 @@ public final class YtMusic {
 	public static FutureSupplier<Stream> resolve(Track t) {
 		Stream hit = cached(t);
 		if (hit != null) return me.aap.utils.async.Completed.completed(hit);
+		// Aynı şarkı için süren istek varsa ona katıl (önden alma + çalma aynı anda iki istek açmasın)
 		Promise<Stream> p = new Promise<>();
+		Promise<Stream> running = inflight.putIfAbsent(t.id(), p);
+		if (running != null) return running;
 		App.get().getExecutor().submit(() -> {
 			try {
 				init();
-				StreamInfo info = StreamInfo.getInfo(ServiceList.YouTube, t.url());
+				StreamInfo info;
+				try {
+					info = StreamInfo.getInfo(ServiceList.YouTube, t.url());
+				} catch (org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException noRetry) {
+					throw noRetry; // kaldırılmış / bot doğrulaması: yeniden denemek boşuna
+				} catch (Exception once) {
+					Log.w("Şarkı bilgisi alınamadı, bir kez daha deneniyor: ", once);
+					Thread.sleep(800);
+					info = StreamInfo.getInfo(ServiceList.YouTube, t.url());
+				}
 				AudioStream best = null;
 				for (AudioStream a : info.getAudioStreams()) {
 					if (a.getDeliveryMethod() != DeliveryMethod.PROGRESSIVE_HTTP || !a.isUrl()) continue;
@@ -134,9 +148,11 @@ public final class YtMusic {
 				Stream s = new Stream(url, userAgentFor(url), info.getDuration(), thumb);
 				cache.put(t.id(), s);
 				cacheTime.put(t.id(), System.currentTimeMillis());
+				inflight.remove(t.id(), p);
 				p.complete(s);
 			} catch (Throwable ex) {
 				Log.e(ex, "Şarkı açılamadı: ", t.url());
+				inflight.remove(t.id(), p);
 				p.completeExceptionally(ex);
 			}
 		});

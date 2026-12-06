@@ -72,14 +72,8 @@ public class MusicFragment extends MainActivityFragment {
 	private String listTitle;
 	private FrameLayout rootView;
 	// Şimdi çalan (YouTube oynatıcısına geçilse de kapak, ad ve sıra bizde)
-	private List<YtMusic.Track> nowQueue;
-	private int nowIndex = -1;
 	private View nowView;
 	private View miniBar;
-	private Runnable ticker;
-	private boolean advanced;
-	/** Şu anki şarkı en az bir kez çaldı mı (sonra durduysa ✕ ile kapatılmış demektir). */
-	private boolean everPlayed;
 	private static List<YtMusic.Track> pendingTracks;
 	private static int pendingIndex;
 
@@ -90,9 +84,8 @@ public class MusicFragment extends MainActivityFragment {
 
 	/** Ana sayfadaki "Kaldığın yerden devam et": Müzik ekranını açıp listedeki şarkıyı çal. */
 	public static void playTracks(MainActivityDelegate a, List<YtMusic.Track> list, int idx) {
-		pendingTracks = new ArrayList<>(list);
-		pendingIndex = idx;
-		if (a.showFragment(R.id.yolda_music) instanceof MusicFragment f && (f.getView() != null)) f.consumePending();
+		// Sayfa açılmadan doğrudan çalar (Şimdi çalıyor açılır); sıra sayfadan bağımsız sürer
+		YoldaMusicPlayer.play(a, list, idx);
 	}
 
 	@Override
@@ -256,6 +249,11 @@ public class MusicFragment extends MainActivityFragment {
 			lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
 			view.setLayoutParams(lp);
 		}
+		YoldaMusicPlayer.setListener((txt, refresh) -> {
+			if (!isAdded() || (status == null)) return;
+			if (txt != null) status.setText(txt);
+			if (refresh) refresh();
+		});
 		consumePending();
 	}
 
@@ -676,227 +674,33 @@ public class MusicFragment extends MainActivityFragment {
 
 	// ---- çalma ----
 
-	/** Doğrudan çalma bu oturumda bir kez başarısız olduysa her şarkıda beklemeden YouTube oynatıcısı. */
-	private static long directBrokenAt;
-	/** Şu an çalan / açılan şarkının kimliği ve yolu (testler ve tanı için). */
-	private static volatile String nowId;
-	private static volatile boolean nowYoutube;
-	private static volatile long musicStartAt;
-
-	/** Doğrudan çalma yakın zamanda (10 dk) başarısız olduysa: geçici ağ sorunu kalıcı yedeğe dönmesin. */
-	private static boolean directBroken() {
-		return (directBrokenAt != 0) && (android.os.SystemClock.elapsedRealtime() - directBrokenAt < 10 * 60_000L);
-	}
-
-	private static void markDirectBroken(String why) {
-		directBrokenAt = android.os.SystemClock.elapsedRealtime();
-		YoldaLog.add("Müzik: doğrudan çalınamadı (" + why + "), YouTube oynatıcısına geçildi");
-	}
-
+	/** Şu an çalan / açılan şarkının kimliği (testler ve tanı için). */
 	@Nullable
 	public static String nowPlayingId() {
-		return nowId;
+		return YoldaMusicPlayer.nowPlayingId();
 	}
 
 	public static boolean playingViaYoutube() {
-		return nowYoutube;
+		return YoldaMusicPlayer.playingViaYoutube();
 	}
 
-	/**
-	 * YouTube'da müzik dışı bir video açıldı (haber vb.): Yolda Müzik arkadaki sayfayı bırakır. Önceden şarkının
-	 * süresi dolunca "sıradaki şarkı" diyerek haberi kapatıp müzik açıyor, Şimdi çalıyor müzik gösteriyordu.
-	 */
+	/** YouTube'da müzik dışı bir video açıldı (haber vb.): Yolda Müzik arkadaki sayfayı bırakır. */
 	public static void releaseYoutube() {
-		releaseYoutube(true);
+		YoldaMusicPlayer.releaseYoutube(true);
 	}
 
 	/** @param force false ise şarkı yeni başlatıldıysa (8 sn) bırakılmaz: sayfa kurulurken eski adresini açıyor. */
 	public static void releaseYoutube(boolean force) {
-		if (!nowYoutube) return;
-		if (!force && (android.os.SystemClock.elapsedRealtime() - musicStartAt < 8000)) return;
-		nowYoutube = false;
-		nowId = null;
-		YoldaNowPlaying.setExternal(null);
-		me.aap.fermata.media.service.MediaSessionCallback.yoldaSkip = null;
-		YoldaLog.add("Müzik: YouTube'da başka bir video açıldı, müzik sayfayı bıraktı");
+		YoldaMusicPlayer.releaseYoutube(force);
 	}
 
+	/** Çalma sayfadan bağımsız denetleyicide: sayfa kapansa, ekran değişse de sıra sürer. */
 	private void play(List<YtMusic.Track> list, int idx) {
-		if ((idx < 0) || (idx >= list.size())) return;
-		MainActivityDelegate a = getActivityDelegate();
-		List<YtMusic.Track> queue = new ArrayList<>(list);
-		YtMusic.Track tr = queue.get(idx);
-		addRecent(requireContext(), tr);
-		nowQueue = queue;
-		nowIndex = idx;
-		advanced = false;
-		if (idx >= queue.size() - 2) { // liste bitmek üzere: benzer şarkılarla uzat ("Sonraki" hep çalışsın)
-			YtMusic.search(YtMusicItem.related(tr)).main().onSuccess(l -> {
-				if (nowQueue != queue) return;
-				List<YtMusic.Track> nq = YtMusicItem.extend(queue, l);
-				queue.addAll(nq.subList(queue.size(), nq.size()));
-			});
-		}
-		everPlayed = false;
-		// Varsayılan: YouTube Music sitesi (Google hesabınla, "bot" engeli yok). Doğrudan çalma yalnız ayarla.
-		boolean broken = !directPreferred(requireContext()) || directBroken();
-		nowViaYoutube = broken;
-		nowId = tr.id();
-		nowYoutube = broken;
-		if (!broken) YoldaNowPlaying.setExternal(null);
-		hookSkip();
-		stopTicker();
-		YoldaNowPlaying.expect(tr.title(), tr.artist(), tr.thumb()); // akış aranırken de şarkı görünsün
-		showNowPlaying();
-		if (broken) {
-			status.setText("Çalıyor: " + tr.title());
-			playInYoutube(a, tr);
-			return;
-		}
-		status.setText("Açılıyor…");
-		YtMusicItem.create(a.getLib(), queue, idx).onCompletion((item, err) -> {
-			if (!isAdded()) return;
-			if ((err != null) || (item == null)) {
-				YoldaNowPlaying.clearExpected();
-				// YouTube doğrudan ses akışı vermedi (ör. "bot değilim" doğrulaması): YouTube oynatıcısında çal
-				Log.e(err, "Doğrudan çalınamadı, YouTube oynatıcısına geçiliyor");
-				markDirectBroken(reason(err));
-				status.setText("YouTube oynatıcısında (" + reason(err) + ")");
-				playInYoutube(a, tr);
-				return;
-			}
-			a.getBody().playItem(item);
-			status.setText("Çalıyor: " + tr.title());
-			checkStarted(a, tr, 0);
-		});
-	}
-
-	/** Çalma başladı mı: 6 ve 12. saniyede bakılır; başlamadıysa durdurup YouTube oynatıcısına geçilir. */
-	private void checkStarted(MainActivityDelegate a, YtMusic.Track tr, int attempt) {
-		content.postDelayed(() -> {
-			if (!isAdded()) return;
-			MediaLib.PlayableItem cur = a.getCurrentPlayable();
-			boolean mine = (cur instanceof YtMusicItem m) && m.getTrack().id().equals(tr.id());
-			if (!mine) return; // bu arada başka bir şey seçildi
-			if (a.getMediaSessionCallback().isPlaying()) {
-				refresh();
-				return;
-			}
-			if (attempt == 0) {
-				status.setText("Bağlanıyor…");
-				checkStarted(a, tr, 1);
-				return;
-			}
-			markDirectBroken("12 sn içinde başlamadı");
-			try {
-				a.getMediaSessionCallback().onStop();
-			} catch (Throwable ignore) {
-			}
-			status.setText("YouTube oynatıcısında");
-			playInYoutube(a, tr);
-		}, 6000);
-	}
-
-	/** Yedek yol: şarkıyı YouTube sekmesinin oynatıcısında aç, sonra Müzik ekranına dön (ses sürer). */
-	private void playInYoutube(MainActivityDelegate a, YtMusic.Track tr) {
-		nowViaYoutube = true;
-		nowYoutube = true;
-		musicStartAt = android.os.SystemClock.elapsedRealtime();
-		forceSound(tr.id());
-		// çubuk ve Şimdi çalıyor bu şarkıyı göstersin (YouTube öğesi tüm şarkılarda aynı kalıyordu)
-		if (nowQueue != null) YoldaNowPlaying.setExternal(new YoldaNowPlaying.External(tr, nowQueue, nowIndex));
-		YoldaNowPlaying.clearExpected();
-		// YouTube oynatıcısı şarkı bitince kendi önerisine gitmesin: listede sıradakine geç
-		startTicker(() -> {
-			YtMusic.Track cur = nowTrack();
-			if (nowViaYoutube && nowYoutube && (cur != null)) autoAdvance(positionMs(a.getMediaSessionCallback()), durationMs(cur));
-		});
-		String url = "https://music.youtube.com/watch?v=" + tr.id();
-		YoldaLog.add("Müzik: YouTube Music'te çalınıyor (" + (signedIn() ? "hesapla" : "giriş yapılmamış") + ")");
-		Object existing = findFragment(R.id.youtube_fragment);
-		if (existing != null) { // sayfa hazır: ekran değiştirmeden şarkıyı yükle
-			android.webkit.WebView w = (existing instanceof androidx.fragment.app.Fragment fr) ? findWeb(fr.getView()) : null;
-			String cur = (w != null) ? w.getUrl() : null;
-			if ((w != null) && (cur != null) && cur.contains("music.youtube.com")) {
-				// YouTube Music'in kendi içinde geçiş: sayfa yeniden yüklenmez, şarkı ~anında değişir
-				w.evaluateJavascript("(function(){var a=document.createElement('a');a.href='/watch?v=" + tr.id()
-						+ "';document.body.appendChild(a);a.click();a.remove();})()", null);
-				Object ex = existing;
-				me.aap.utils.app.App.get().getHandler().postDelayed(() -> { // olmadıysa sayfayı yükle
-					String u = w.getUrl();
-					if (tr.id().equals(nowId) && ((u == null) || !u.contains(tr.id()))) loadInto(ex, url);
-				}, 2500);
-				return;
-			}
-			loadInto(existing, url);
-			return;
-		}
-		// Sayfa ekrana getirilmeden arkada kurulur: ekran YouTube'a geçmez
-		Object f = a.ensureFragment(R.id.youtube_fragment);
-		YoldaLog.add("Müzik: arkadaki sayfa " + ((f == null) ? "kurulamadı" : ("kuruldu, görünüm "
-				+ ((f instanceof androidx.fragment.app.Fragment fr) && (fr.getView() != null) ? "var, web "
-				+ (findWeb(fr.getView()) != null ? "var" : "yok") : "yok"))));
-		if (f == null) {
-			try { // YouTube sayfası yoksa (eklenti kurulamadıysa) uygulama düşmesin: bildir, dur
-				f = a.showFragment(R.id.youtube_fragment);
-			} catch (IllegalArgumentException ex) {
-				YoldaLog.add("Müzik: YouTube sayfası açılamadı (" + ex.getMessage() + ")");
-				YoldaStyle.toast(a.getContext(), "Müzik şu an çalınamıyor: YouTube sayfası açılamadı");
-				return;
-			}
-		}
-		if (f == null) return;
-		Object ff = f;
-		loadInto(f, url);
-		// Sekme ilk kez açılıyorsa kendi ana sayfasını yükleyip bizimkinin üstüne yazabilir: kısa süre sonra yeniden dene
-		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
-			try {
-				Object u = ff.getClass().getMethod("getUrl").invoke(ff);
-				if (!(u instanceof String s) || !s.contains(tr.id())) loadInto(ff, url);
-			} catch (Exception ignore) {
-				loadInto(ff, url);
-			}
-		}, 800);
-	}
-
-	/**
-	 * YouTube'un mobil sitesi sayfayı dokunmadan açınca videoyu çoğu zaman sessiz başlatır ("dokun, sesi aç"):
-	 * şarkı çalıyor görünür ama ses gelmez. Şarkı açıldıktan sonra birkaç kez sesi açıp oynatmayı sürdürür.
-	 */
-	private void forceSound(String id) {
-		String js = "(function(){var v=document.querySelector('video');var p=document.getElementById('movie_player');"
-				+ "try{if(p&&p.unMute)p.unMute();if(p&&p.setVolume)p.setVolume(100);}catch(e){}"
-				+ "var b=document.querySelector('.ytp-unmute,.ytmUnmuteButton,button.unmute-button,.ytm-unmute-button');"
-				+ "if(b)try{b.click();}catch(e){}"
-				+ "if(v){v.muted=false;if(v.volume<1)v.volume=1;if(v.paused&&!v.ended&&(v.currentTime<1))v.play();"
-				+ "return (v.muted?'sessiz':'sesli')+(v.paused?'-durgun':'-caliyor');}return 'video-yok';})()";
-		android.os.Handler h = me.aap.utils.app.App.get().getHandler();
-		boolean[] done = {false};
-		for (long d : new long[]{1500, 3000, 5000, 8000, 12000, 18000}) {
-			h.postDelayed(() -> {
-				if (done[0] || !id.equals(nowId) || !nowYoutube) return;
-				Object f = findFragment(R.id.youtube_fragment);
-				android.webkit.WebView w = (f instanceof androidx.fragment.app.Fragment fr) ? findWeb(fr.getView()) : null;
-				if (w == null) {
-					if (d == 3000) YoldaLog.add("Müzik: ses açılamadı, sayfa " + ((f == null) ? "yok" : "var ama web görünümü yok"));
-					return;
-				}
-				String u = w.getUrl();
-				if ((u == null) || !u.contains(id)) { // sayfa henüz bu şarkıda değil
-					if ((d == 3000) || (d == 12000)) YoldaLog.add("Müzik: sayfa adresi şarkı değil: " + u);
-					return;
-				}
-				w.evaluateJavascript(js, r -> {
-					if ((d == 3000) || (d == 12000)) YoldaLog.add("Müzik (YouTube oynatıcısı): " + r);
-					// sesli çalmaya başladıysa bir daha dokunma: kullanıcı duraklatınca şarkı yeniden başlamasın
-					if ((r != null) && r.contains("sesli-caliyor")) done[0] = true;
-				});
-			}, d);
-		}
+		YoldaMusicPlayer.play(getActivityDelegate(), list, idx);
 	}
 
 	@Nullable
-	private static android.webkit.WebView findWeb(@Nullable View v) {
+	static android.webkit.WebView findWeb(@Nullable View v) {
 		if (v instanceof android.webkit.WebView w) return w;
 		if (v instanceof ViewGroup g) {
 			for (int i = 0; i < g.getChildCount(); i++) {
@@ -925,23 +729,11 @@ public class MusicFragment extends MainActivityFragment {
 	static final String LOGIN_URL = "https://accounts.google.com/ServiceLogin?service=youtube&hl=tr"
 			+ "&continue=https%3A%2F%2Fmusic.youtube.com%2F";
 
-	@Nullable
-	private Object findFragment(int id) {
-		try {
-			for (androidx.fragment.app.Fragment fr : getParentFragmentManager().getFragments()) {
-				if ((fr instanceof me.aap.utils.ui.fragment.ActivityFragment af) && (af.getFragmentId() == id)
-						&& (fr.getView() != null)) return fr;
-			}
-		} catch (Exception ignore) {
-		}
-		return null;
-	}
-
-	// ---- şimdi çalıyor ekranı ----
+	// ---- şimdi çalıyor ----
 
 	@Nullable
 	private YtMusic.Track nowTrack() {
-		return ((nowQueue != null) && (nowIndex >= 0) && (nowIndex < nowQueue.size())) ? nowQueue.get(nowIndex) : null;
+		return YoldaMusicPlayer.current();
 	}
 
 	/** YouTube Music kapağını büyük boyutla iste (arama sonuçları küçük kapak verir). */
@@ -949,106 +741,17 @@ public class MusicFragment extends MainActivityFragment {
 	public static String bigThumb(@Nullable String u) {
 		if (u == null) return null;
 		if (u.contains("googleusercontent.com") || u.contains("ggpht.com"))
-			return u.replaceAll("=w\\d+-h\\d+[^&]*$", "=w720-h720-l90-rj").replaceAll("=s\\d+[^&]*$", "=s720");
+			return u.replaceAll("=w\d+-h\d+[^&]*$", "=w720-h720-l90-rj").replaceAll("=s\d+[^&]*$", "=s720");
 		return u.replace("/default.jpg", "/hqdefault.jpg").replace("/mqdefault.jpg", "/hqdefault.jpg");
-	}
-
-	/** Uygulamanın tek "Şimdi çalıyor" ekranı (müzik, radyo, TV aynı ekranı kullanır). */
-	private void showNowPlaying() {
-		YoldaNowPlaying.show(getActivityDelegate());
-	}
-
-	private static long durationMs(YtMusic.Track tr) {
-		return Math.max(0, tr.durationSec()) * 1000;
-	}
-
-	/** Oynatıcının bildirdiği konum; çalarken son güncellemeden bu yana geçen süre eklenir. */
-	private static long positionMs(me.aap.fermata.media.service.MediaSessionCallback cb) {
-		android.support.v4.media.session.PlaybackStateCompat st = cb.getPlaybackState();
-		if (st == null) return 0;
-		long p = st.getPosition();
-		if (st.getState() == android.support.v4.media.session.PlaybackStateCompat.STATE_PLAYING) {
-			long dt = android.os.SystemClock.elapsedRealtime() - st.getLastPositionUpdateTime();
-			if (dt > 0) p += (long) (dt * Math.max(0.1f, st.getPlaybackSpeed()));
-		}
-		return Math.max(0, p);
-	}
-
-	/** Şarkı bitince sıradakine geç (YouTube oynatıcısı kendi önerisine gitmesin). */
-	private void autoAdvance(long p, long d) {
-		if (advanced || (d <= 0) || (nowQueue == null)) return;
-		if ((p >= d - 1500) && (nowIndex + 1 < nowQueue.size())) {
-			advanced = true;
-			skip(1);
-		}
-	}
-
-	/** YouTube oynatıcısı üzerinden mi çalıyor (doğrudan akış alınamadıysa). */
-	private boolean nowViaYoutube;
-
-	/**
-	 * Direksiyon ‹ TRACK › ve araç ekranındaki önceki/sonraki: çalan Yolda Müzik şarkısıysa listede ilerle.
-	 * TV ya da başka bir şey çalıyorsa karışmaz (Fermata'nın kendi davranışı sürer).
-	 */
-	private void hookSkip() {
-		me.aap.fermata.media.service.MediaSessionCallback.yoldaSkip = dir -> {
-			if (!isAdded() || (nowQueue == null)) return false;
-			MediaLib.PlayableItem cur = getActivityDelegate().getCurrentPlayable();
-			// Doğrudan çalan şarkıda (YtMusicItem) önceki/sonraki oynatıcının kendisinde: liste öğenin içinde,
-			// her ekranda ve direksiyonda çalışır. Burası yalnız YouTube oynatıcısı yedeği için.
-			boolean ours = nowViaYoutube && nowYoutube && !(cur instanceof YtMusicItem);
-			if (!ours) return false;
-			int i = nowIndex + dir;
-			if ((i < 0) || (i >= nowQueue.size())) return false;
-			if (content != null) content.post(() -> play(nowQueue, i));
-			return true;
-		};
-	}
-
-	private void skip(int dir) {
-		if (nowQueue == null) return;
-		int i = nowIndex + dir;
-		if ((i < 0) || (i >= nowQueue.size())) return;
-		play(nowQueue, i);
-	}
-
-	private void startTicker(Runnable r) {
-		stopTicker();
-		Runnable tk = new Runnable() {
-			@Override
-			public void run() {
-				if (!isAdded() || (ticker != this) || (content == null)) return;
-				try {
-					r.run();
-				} catch (Exception ignore) {
-				}
-				content.postDelayed(this, 500);
-			}
-		};
-		ticker = tk;
-		if (content != null) content.post(tk);
-	}
-
-	private void stopTicker() {
-		if ((ticker != null) && (content != null)) content.removeCallbacks(ticker);
-		ticker = null;
 	}
 
 	@Override
 	public void onDestroyView() {
-		stopTicker();
+		YoldaMusicPlayer.setListener(null);
 		nowView = null;
 		miniBar = null;
 		rootView = null;
 		super.onDestroyView();
-	}
-
-	private static void loadInto(Object f, String url) {
-		try {
-			f.getClass().getMethod("loadUrl", String.class).invoke(f, url);
-		} catch (Exception ex) {
-			Log.e(ex, "YouTube oynatıcısı açılamadı");
-		}
 	}
 
 	private void refresh() {
@@ -1073,7 +776,7 @@ public class MusicFragment extends MainActivityFragment {
 		return (n != null) ? n.id() : null;
 	}
 
-	private static String reason(@Nullable Throwable err) {
+	static String reason(@Nullable Throwable err) {
 		if (err == null) return "bilinmeyen hata";
 		String n = err.getClass().getSimpleName();
 		if (n.contains("NotBot") || n.contains("SignIn")) return "YouTube doğrulama istedi";
@@ -1126,7 +829,7 @@ public class MusicFragment extends MainActivityFragment {
 		return l;
 	}
 
-	private static void addRecent(Context ctx, YtMusic.Track tr) {
+	static void addRecent(Context ctx, YtMusic.Track tr) {
 		List<YtMusic.Track> l = recent(ctx);
 		l.removeIf(x -> x.id().equals(tr.id()));
 		l.add(0, tr);

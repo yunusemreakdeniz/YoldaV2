@@ -111,11 +111,11 @@ public class YtMusicItem extends PlayableItemBase {
 	@NonNull
 	@Override
 	public FutureSupplier<PlayableItem> getNextPlayable() {
-		if (index + 1 < queue.size()) return create(getLib(), queue, index + 1);
+		if (index + 1 < queue.size()) return createSkipping(getLib(), queue, index + 1, 1);
 		// Liste bitti (ör. favoriden tek şarkı): YouTube Music'teki gibi aynı sanatçı / benzer şarkılarla sürer
 		return YtMusic.search(related(track)).main().<PlayableItem>then(l -> {
 			List<YtMusic.Track> nq = extend(queue, l);
-			return (nq.size() > index + 1) ? create(getLib(), nq, index + 1) : completedNull();
+			return (nq.size() > index + 1) ? createSkipping(getLib(), nq, index + 1, 1) : completedNull();
 		});
 	}
 
@@ -138,7 +138,33 @@ public class YtMusicItem extends PlayableItemBase {
 	@NonNull
 	@Override
 	public FutureSupplier<PlayableItem> getPrevPlayable() {
-		return create(getLib(), queue, index - 1);
+		return createSkipping(getLib(), queue, index - 1, -1);
+	}
+
+	/**
+	 * Şarkı açılamazsa (kaldırılmış, bölgede yok vb.) liste durmasın: aynı yönde en çok 3 şarkı denenir.
+	 */
+	public static FutureSupplier<PlayableItem> createSkipping(MediaLib lib, List<YtMusic.Track> queue, int index, int dir) {
+		me.aap.utils.async.Promise<PlayableItem> p = new me.aap.utils.async.Promise<>();
+		step(lib, queue, index, dir, 3, p);
+		return p;
+	}
+
+	private static void step(MediaLib lib, List<YtMusic.Track> q, int idx, int dir, int tries,
+													 me.aap.utils.async.Promise<PlayableItem> p) {
+		if ((idx < 0) || (idx >= q.size()) || (tries <= 0)) {
+			p.complete(null);
+			return;
+		}
+		create(lib, q, idx).onCompletion((it, err) -> {
+			if (it != null) {
+				p.complete(it);
+				return;
+			}
+			me.aap.fermata.ui.fragment.YoldaLog.add("Müzik: \"" + q.get(idx).title() + "\" açılamadı, "
+					+ ((tries > 1) ? "atlanıyor" : "vazgeçildi") + ((err != null) ? (" (" + err.getClass().getSimpleName() + ")") : ""));
+			step(lib, q, idx + dir, dir, tries - 1, p);
+		});
 	}
 
 	@Override

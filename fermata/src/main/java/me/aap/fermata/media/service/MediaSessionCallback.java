@@ -1408,6 +1408,20 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				return completedVoid();
 			}
 
+			if (i instanceof me.aap.fermata.media.yt.YtMusicItem m) {
+				// Yolda Müzik: sıradaki açılamadıysa müzik susmasın, YouTube Music sitesinde sürsün
+				java.util.List<me.aap.fermata.media.yt.YtMusic.Track> q = new java.util.ArrayList<>(m.getQueue());
+				int ni = m.getIndex() + 1;
+				return getNextPlayable(i).then(this::prepareItem).onCompletion((next, err) -> {
+					if (next != null) skipTo(true, next);
+					else if ((ni >= q.size()) || !me.aap.fermata.ui.fragment.YoldaMusicPlayer.directFailed(q, ni,
+							"sıradaki şarkı açılamadı")) {
+						onStop(false);
+						setLastPlayed(i, 0);
+					}
+				});
+			}
+
 			return getNextPlayable(i).then(this::prepareItem).then(next -> {
 				if (next != null) {
 					skipTo(true, next);
@@ -1433,6 +1447,36 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	@Override
 	public void onSubtitleStreamChanged(MediaEngine engine, @Nullable SubtitleStreamInfo info) {
 		fireBroadcastEvent(l -> l.onSubtitleStreamChanged(this, info));
+	}
+
+	private String ytRetryId;
+	private int ytRetries;
+
+	/**
+	 * Doğrudan çalan şarkı hata verdi: akış adresini unutup en çok 2 kez kaldığı yerden yeniden açar; yine olmazsa
+	 * şarkıyı YouTube Music sitesinde sürdürür. Önceden ilk hatada müzik tamamen duruyordu.
+	 */
+	private boolean yoldaMusicRetry(me.aap.fermata.media.yt.YtMusicItem m) {
+		me.aap.fermata.media.yt.YtMusic.Track t = m.getTrack();
+		if (!t.id().equals(ytRetryId)) {
+			ytRetryId = t.id();
+			ytRetries = 0;
+		}
+		me.aap.fermata.media.yt.YtMusic.forget(t);
+		PlaybackStateCompat st = getPlaybackState();
+		long pos = (st != null) ? Math.max(0, st.getPosition()) : 0;
+		java.util.List<me.aap.fermata.media.yt.YtMusic.Track> q = new java.util.ArrayList<>(m.getQueue());
+		if (ytRetries++ < 2) {
+			me.aap.fermata.ui.fragment.YoldaLog.add("Müzik: akış koptu, " + ytRetries + ". kez yeniden açılıyor ("
+					+ (pos / 1000) + ". sn)");
+			me.aap.fermata.media.yt.YtMusicItem.create(lib, q, m.getIndex()).main().onCompletion((n, err) -> {
+				if (n != null) playItem(n, pos);
+				else if (!me.aap.fermata.ui.fragment.YoldaMusicPlayer.directFailed(q, m.getIndex(), "yeniden açılamadı"))
+					onStop();
+			});
+			return true;
+		}
+		return me.aap.fermata.ui.fragment.YoldaMusicPlayer.directFailed(q, m.getIndex(), "akış 3 kez koptu");
 	}
 
 	@Override
@@ -1467,6 +1511,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 		// Yolda: TV kanalı açılmadıysa aynı kanalın yedek yayın adresini dene (iptv-org listesi, telefonda)
 		if ((i != null) && i.isStream() && i.isVideo() && yoldaTryAlt(i)) return;
+		// Yolda Müzik: akış koptu (adres süresi doldu, ağ değişti): aynı şarkıyı kaldığı yerden yeniden aç
+		if ((i instanceof me.aap.fermata.media.yt.YtMusicItem m) && yoldaMusicRetry(m)) return;
 
 		PlaybackStateCompat state = new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
 				.setState(STATE_ERROR, 0, 1.0f)
