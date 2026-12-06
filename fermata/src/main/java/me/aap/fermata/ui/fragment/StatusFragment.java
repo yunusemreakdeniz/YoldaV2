@@ -143,7 +143,7 @@ public class StatusFragment extends MainActivityFragment {
 		boxes.add(YoldaKit.stat(ctx, 0, 0, "Pil", (b[0] >= 0) ? ("%" + b[0]) : "?", (b[1] == 1) ? "Şarj oluyor" : "Şarjda değil"));
 		boxes.add(YoldaKit.stat(ctx, 0, 0, "Bağlantı", net, YoldaData.onMobile(ctx) ? "Veri sayılıyor" : "Veri sayılmıyor"));
 		boxes.add(YoldaKit.stat(ctx, 0, 0, "Sinyal", (sg >= 0) ? (sg + "/4") : "?", "Mobil şebeke"));
-		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 96, 8, boxes), 16);
+		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 84, 8, boxes), 16);
 
 		LinearLayout[] cs = YoldaKit.columns(col, 1, 1);
 		// Mobil veri

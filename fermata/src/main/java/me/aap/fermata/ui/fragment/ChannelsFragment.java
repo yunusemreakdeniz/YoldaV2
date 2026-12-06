@@ -151,11 +151,11 @@ public class ChannelsFragment extends MainActivityFragment {
 		}
 		titles.addView(titleRow);
 		LinearLayout segRow = null;
-		if (carUi || YoldaStyle.v5) { // araç / geniş yatay: seçici başlığın yanında, tek satır (üstte boş yer kalmasın)
+		if (YoldaStyle.v5 && !carUi) { // geniş yatay: seçici başlığın yanında, tek satır (üstte boş yer kalmasın)
 			LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-2, -2);
 			il.leftMargin = dp(16);
 			titleRow.addView(seg, il);
-		} else { // telefon: seçici başlığın altında (yan yanayken dar ekranda sıkışıp "Radyo" kayboluyordu)
+		} else { // telefon ve araç: seçici başlığın altında (araçta ~420 dp'de yan yana sığmıyor, başlık ve "Radyo" kayboluyordu)
 			// seçici, + ve Düzenle aynı satırda; başlık tek başına üstte (dar ekranda sıkışmasın)
 			segRow = new LinearLayout(ctx);
 			segRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -196,8 +196,13 @@ public class ChannelsFragment extends MainActivityFragment {
 			ara.setBackground(YoldaStyle.glass(ctx, t, 999));
 			ara.setOnClickListener(v -> toggleSearch());
 			LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, -2);
-			alp.rightMargin = dp(10);
-			head.addView(ara, alp);
+			if (segRow != null) { // seçicinin yanında, ikinci satırda
+				alp.leftMargin = dp(10);
+				segRow.addView(ara, 1, alp);
+			} else {
+				alp.rightMargin = dp(10);
+				head.addView(ara, alp);
+			}
 		}
 		LinearLayout actions = (segRow != null) ? segRow : head;
 		cap.addView(adv, new LinearLayout.LayoutParams(dp(48), dp(48)));
