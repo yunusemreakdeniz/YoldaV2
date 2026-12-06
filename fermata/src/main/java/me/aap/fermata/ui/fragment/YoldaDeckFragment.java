@@ -6004,7 +6004,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			LinearLayout cell = vbox(ctx);
 			cell.setGravity(Gravity.CENTER_HORIZONTAL);
 			View.OnClickListener play = v -> playChannel(a, pi);
-			cell.addView(channelLogo(ctx, pi, dp(lh), radio, play), new LinearLayout.LayoutParams(-1, dp(lh)));
+			// dokunma alanı logo + ad birlikte (büyük yazıda logo 32 dp'ye iniyor, tek başına küçük kalıyordu)
+			View logo = channelLogo(ctx, pi, dp(lh), radio, null);
+			logo.setClickable(false);
+			cell.addView(logo, new LinearLayout.LayoutParams(-1, dp(lh)));
 			if (names) {
 				TextView n = text(ctx, pi.getName(), lowFx ? 14 : 12, true, 0xD9FFFFFF);
 				n.setGravity(Gravity.CENTER);
@@ -6014,6 +6017,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				cell.addView(n, topLp(-1, dp(18), dp(4)));
 			}
 			cell.setContentDescription((radio ? "Çal: " : "Aç: ") + pi.getName());
+			cell.setClickable(true);
+			cell.setOnClickListener(play);
+			pressEffect(cell);
 			cells.add(cell);
 		}
 		s.body = grid(ctx, cells, 4, lh + (names ? 24 : 0), room);
@@ -6298,12 +6304,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (nl.isEmpty()) return s;
 		YoldaInfo.News n0 = nl.get(0);
 		View b = textBody(ctx, n0.title(), (nl.size() > 1) ? ((nl.size() - 1) + " haber daha") : null, 0xA6FFFFFF, room);
-		b.setClickable(true);
-		b.setContentDescription("Haber: " + n0.title() + ". Dinlemek için dokun");
-		b.setOnClickListener(v -> {
-			if (YoldaSpeak.isSpeaking()) YoldaSpeak.stop();
-			else YoldaSpeak.sayAlways(ctx, n0.title());
-		});
+		if (room >= 44) { // başlığa dokununca sesli oku: alan en az 44 dp (büyük yazıda tek satır 27 dp kalıyordu)
+			b.setMinimumHeight(dp(44));
+			b.setClickable(true);
+			b.setContentDescription("Haber: " + n0.title() + ". Dinlemek için dokun");
+			b.setOnClickListener(v -> {
+				if (YoldaSpeak.isSpeaking()) YoldaSpeak.stop();
+				else YoldaSpeak.sayAlways(ctx, n0.title());
+			});
+		}
 		s.body = b;
 		return s;
 	}
