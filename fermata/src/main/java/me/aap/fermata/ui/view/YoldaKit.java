@@ -175,6 +175,7 @@ public final class YoldaKit {
 		TextView tv = one(c, title, YoldaStyle.titleSp(c), true, theme(c).ink);
 		// dar dikey ekranda, yanında düğme varken başlık "…" ile kesilmesin: 18 sp'ye dek küçülür
 		int max = Math.round(YoldaStyle.type(YoldaStyle.titleSp(c)) * YoldaStyle.textScale(c));
+		shrinkable(tv);
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tv, Math.min(18, max), Math.max(18, max), 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		tl.addView(tv, new LinearLayout.LayoutParams(-1, -2));
@@ -320,10 +321,21 @@ public final class YoldaKit {
 	/** Eşit genişlikli hücredeki tek satırlık düğme yazısı sığmazsa küçülür ("Uyarıyı dene" "Uyarıy…" olmasın). */
 	private static void fitText(View v) {
 		if (!(v instanceof TextView tv) || (tv.getMaxLines() != 1)) return;
+		shrinkable(tv);
 		float sp = tv.getTextSize() / v.getResources().getDisplayMetrics().scaledDensity;
 		int max = Math.max(13, Math.round(sp));
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tv, Math.min(12, max), max, 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP);
+	}
+
+	/**
+	 * Tek satırlı yazıyı otomatik küçültmeye açar. setSingleLine yazıyı yatay kaydırılır yapar; Android o durumda
+	 * genişliği sonsuz sayıp hiç küçültmüyor (başlık "…" ile kesiliyordu). Tek satır maxLines ile korunur.
+	 */
+	public static void shrinkable(TextView tv) {
+		tv.setHorizontallyScrolling(false);
+		tv.setMaxLines(1);
+		tv.setEllipsize(TextUtils.TruncateAt.END);
 	}
 
 	// ---- düğmeler ----

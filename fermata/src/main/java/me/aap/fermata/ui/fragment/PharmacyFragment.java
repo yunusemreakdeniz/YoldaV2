@@ -599,6 +599,7 @@ public class PharmacyFragment extends MainActivityFragment {
 			txt.addView(v);
 		} else { // tek sözcük ("Kızılcahamam") ortadan bölünmesin: tek satır, sığmazsa küçülür
 			v.setSingleLine(true);
+			YoldaKit.shrinkable(v);
 			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(v, 11, 16, 1,
 					android.util.TypedValue.COMPLEX_UNIT_SP);
 			txt.addView(v, new LinearLayout.LayoutParams(-1, -2));

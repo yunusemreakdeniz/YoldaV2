@@ -123,6 +123,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		TextView big = text(ctx, "Canlı yayın", YoldaStyle.titleSp(ctx), true, t.ink);
 		big.setLetterSpacing(-0.025f);
 		big.setSingleLine(true);
+		me.aap.fermata.ui.view.YoldaKit.shrinkable(big);
 		// araçta yanındaki düğmelerle sıkışınca kesilmesin: 16 sp'ye dek küçülür
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(big, 16,
 				Math.max(17, Math.round(YoldaStyle.titleSp(ctx))), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
