@@ -6656,7 +6656,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	private Spec specWeb(Context ctx, MainActivityDelegate a, YoldaDeck.Card c) {
-		Spec s = new Spec(a.isCarActivity() ? "PARKTA" : "REKLAMSIZ");
+		Spec s = new Spec("REKLAMSIZ");
 		int room = room(s);
 		LinearLayout col = vbox(ctx);
 		LinearLayout p = hrow(ctx);
