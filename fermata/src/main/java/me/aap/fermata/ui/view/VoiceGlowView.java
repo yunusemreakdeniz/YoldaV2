@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.SweepGradient;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -17,28 +18,41 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Sesli asistan (pencere değil, uygulamanın üstünde): ekranın kenarlarında dönen renkli ışık (sese göre
- * kalınlaşır) ve altta cam panel: sese göre oynayan ses dalgası + durum, söylenen cümle (canlı), anlaşılan
- * komutun sonucu ("✓ TRT Haber açılıyor") ve bulunduğun ekrana göre dokunulabilir örnek komutlar.
+ * Sesli asistan (pencere değil, uygulamanın üstünde). Tasarım "Hey Yolda — sesli arama": sayfa hafifçe kararır
+ * (görünür kalır; araçta sol menü hiç kararmaz), ekranın kenarında temanın iki rengiyle ince bir ışık döner
+ * (sese göre parlar), altta tek cam panel: durum noktası + "DİNLİYORUM" + ses çubukları + kapat, söylenen cümle
+ * (canlı), bulunduğun ekrana göre örnek komutlar. Komut anlaşılınca kenar ışığı söner, panel ne yapıldığını
+ * tek satırda söyler ("✓ TRT Haber açılıyor").
  */
 public class VoiceGlowView extends FrameLayout {
 	private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+	private final Paint scrim = new Paint();
 	private final Matrix m = new Matrix();
 	private final RectF r = new RectF();
 	private final long start = SystemClock.uptimeMillis();
-	private final int[] colors;
+	private final int c1, c2;
+	private final float d;
 	private SweepGradient shader;
 	private float level, shown;
 	private boolean thinking;
+	/** Kenar ışığının görünürlüğü (sonuçta söner). */
+	private float edge = 1f;
+	private boolean done;
+	private int leftInset;
 	public final TextView status;
 	public final LinearLayout pill;
+	private final TextView transcript;
+	private final LinearLayout resultRow;
 	private final TextView result;
+	private final GradientDrawable resultDot;
+	private final ImageView resultIcon;
 	private final Wave wave;
 	private final HorizontalScrollView chipsScroll;
 	/** Örnek komuta dokununca (komut olarak çalıştırılır). */
@@ -56,46 +70,64 @@ public class VoiceGlowView extends FrameLayout {
 		super(ctx);
 		setWillNotDraw(false);
 		setClickable(true);
-		// Pastel: temanın renkleri beyaza doğru açılır (keskin beyaz şerit yok)
-		colors = new int[]{soft(t.blobs[0]), soft(t.blobs[1]), soft(t.blobs[2]), soft(t.blobs[1]), soft(t.blobs[0])};
+		this.transcript = transcript;
+		int[] gc = YoldaAiGlow.colors(t); // Hey Yolda düğmelerindeki ışıltıyla aynı iki renk
+		c1 = gc[0];
+		c2 = gc[1];
 		p.setStyle(Paint.Style.STROKE);
-		float d = getResources().getDisplayMetrics().density;
+		scrim.setColor(0x61080408); // sayfa hafifçe kararır, görünür kalır
+		d = getResources().getDisplayMetrics().density;
 
 		pill = new LinearLayout(ctx);
 		pill.setOrientation(LinearLayout.VERTICAL);
 		pill.setClickable(true); // panele dokunmak kapatmasın
-		pill.setPadding(Math.round(22 * d), Math.round(14 * d), Math.round(16 * d), Math.round(16 * d));
-		android.graphics.drawable.GradientDrawable dark = new android.graphics.drawable.GradientDrawable();
-		dark.setColor((t.base & 0x00FFFFFF) | 0xCC000000);
-		dark.setCornerRadius(30 * d);
-		pill.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
-				dark, YoldaStyle.glass(ctx, t, 30)}));
+		pill.setPadding(dp(16), dp(14), dp(14), dp(16));
+		GradientDrawable dark = new GradientDrawable();
+		dark.setColor((mix(t.base, 0xFF1E121A) & 0x00FFFFFF) | 0xE6000000);
+		dark.setCornerRadius(28 * d);
+		dark.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
+		pill.setBackground(dark);
 		pill.setElevation(8 * d);
 
-		// Üst satır: ses dalgası + durum + kapat
+		// Üst satır: durum noktası + DİNLİYORUM + ses çubukları + kapat
 		LinearLayout top = new LinearLayout(ctx);
 		top.setOrientation(LinearLayout.HORIZONTAL);
 		top.setGravity(Gravity.CENTER_VERTICAL);
-		wave = new Wave(ctx, t.accent);
-		top.addView(wave, new LinearLayout.LayoutParams(Math.round(56 * d), Math.round(26 * d)));
+		View statusDot = new View(ctx);
+		GradientDrawable sd = new GradientDrawable();
+		sd.setShape(GradientDrawable.OVAL);
+		sd.setColor(c1);
+		statusDot.setBackground(sd);
+		top.addView(statusDot, new LinearLayout.LayoutParams(dp(8), dp(8)));
 		status = new TextView(ctx);
 		status.setText("DİNLİYORUM");
-		status.setTextSize(12);
-		status.setLetterSpacing(0.16f);
-		status.setTextColor(0xD9FFFFFF);
+		status.setTextSize(13);
+		status.setLetterSpacing(0.08f);
+		status.setTextColor(0xBFFFFFFF);
 		status.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-		status.setPadding(Math.round(10 * d), 0, 0, 0);
+		status.setSingleLine(true);
+		status.setEllipsize(TextUtils.TruncateAt.END);
+		status.setPadding(dp(10), 0, dp(8), 0);
 		top.addView(status, new LinearLayout.LayoutParams(0, -2, 1f));
+		wave = new Wave(ctx);
+		top.addView(wave, new LinearLayout.LayoutParams(dp(36), dp(24)));
 		ImageView close = new ImageView(ctx);
 		close.setImageResource(me.aap.fermata.R.drawable.yi_close);
-		close.setImageTintList(android.content.res.ColorStateList.valueOf(0xCCFFFFFF));
-		int cp = Math.round(10 * d);
+		close.setImageTintList(android.content.res.ColorStateList.valueOf(0xFFFFFFFF));
+		int cp = dp(13);
 		close.setPadding(cp, cp, cp, cp);
+		GradientDrawable cb = new GradientDrawable();
+		cb.setShape(GradientDrawable.OVAL);
+		cb.setColor(0x0FFFFFFF);
+		cb.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
+		close.setBackground(cb);
 		close.setContentDescription("Sesli asistanı kapat");
 		close.setOnClickListener(v -> {
 			if (onCancel != null) onCancel.run();
 		});
-		top.addView(close, new LinearLayout.LayoutParams(Math.round(40 * d), Math.round(40 * d)));
+		LinearLayout.LayoutParams clp0 = new LinearLayout.LayoutParams(dp(44), dp(44));
+		clp0.leftMargin = dp(8);
+		top.addView(close, clp0);
 		pill.addView(top);
 
 		// Söylenen (canlı)
@@ -106,17 +138,35 @@ public class VoiceGlowView extends FrameLayout {
 		transcript.setMaxLines(3);
 		transcript.setEllipsize(TextUtils.TruncateAt.START);
 		transcript.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-		transcript.setPadding(Math.round(2 * d), Math.round(8 * d), Math.round(6 * d), 0);
+		transcript.setLineSpacing(0f, 1.1f);
+		transcript.setPadding(dp(2), dp(12), dp(6), 0);
 		pill.addView(transcript, new LinearLayout.LayoutParams(-1, -2));
 
-		// Sonuç
+		// Sonuç: renkli dairede ✓ (ya da ✕) + tek satır
+		resultRow = new LinearLayout(ctx);
+		resultRow.setOrientation(LinearLayout.HORIZONTAL);
+		resultRow.setGravity(Gravity.CENTER_VERTICAL);
+		resultRow.setVisibility(GONE);
+		FrameLayout rd = new FrameLayout(ctx);
+		resultDot = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2});
+		resultDot.setShape(GradientDrawable.OVAL);
+		rd.setBackground(resultDot);
+		resultIcon = new ImageView(ctx);
+		resultIcon.setImageResource(me.aap.fermata.R.drawable.yi_check);
+		resultIcon.setImageTintList(android.content.res.ColorStateList.valueOf(0xFFFFFFFF));
+		rd.addView(resultIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+		resultRow.addView(rd, new LinearLayout.LayoutParams(dp(40), dp(40)));
 		result = new TextView(ctx);
-		result.setTextColor(t.accent | 0xFF000000);
-		result.setTextSize(17);
+		result.setTextColor(0xFFFFFFFF);
+		result.setTextSize(20);
 		result.setTypeface(Typeface.DEFAULT_BOLD);
-		result.setPadding(Math.round(2 * d), Math.round(6 * d), 0, 0);
-		result.setVisibility(GONE);
-		pill.addView(result);
+		result.setMaxLines(2);
+		result.setEllipsize(TextUtils.TruncateAt.END);
+		result.setPadding(dp(12), 0, 0, 0);
+		resultRow.addView(result, new LinearLayout.LayoutParams(0, -2, 1f));
+		LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+		rlp.topMargin = dp(12);
+		pill.addView(resultRow, rlp);
 
 		// Örnek komutlar
 		LinearLayout chips = new LinearLayout(ctx);
@@ -125,22 +175,22 @@ public class VoiceGlowView extends FrameLayout {
 			for (String s : suggestions) {
 				TextView c = new TextView(ctx);
 				c.setText(s);
-				c.setTextColor(0xF2FFFFFF);
+				c.setTextColor(0xFFFFFFFF);
 				c.setTextSize(14);
 				c.setGravity(Gravity.CENTER);
 				c.setSingleLine(true);
-				c.setPadding(Math.round(14 * d), 0, Math.round(14 * d), 0);
-				android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+				c.setPadding(dp(14), 0, dp(14), 0);
+				GradientDrawable g = new GradientDrawable();
 				g.setCornerRadius(999 * d);
-				g.setColor(0x26FFFFFF);
-				g.setStroke(Math.max(1, Math.round(d)), 0x40FFFFFF);
+				g.setColor(0x0FFFFFFF);
+				g.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
 				c.setBackground(g);
 				c.setContentDescription("Söyle: " + s);
 				c.setOnClickListener(v -> {
 					if (onSuggestion != null) onSuggestion.accept(s);
 				});
-				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, Math.round(40 * d));
-				lp.rightMargin = Math.round(8 * d);
+				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(44));
+				lp.rightMargin = dp(8);
 				chips.addView(c, lp);
 			}
 		}
@@ -148,50 +198,87 @@ public class VoiceGlowView extends FrameLayout {
 		chipsScroll.setHorizontalScrollBarEnabled(false);
 		chipsScroll.addView(chips);
 		LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
-		clp.topMargin = Math.round(12 * d);
+		clp.topMargin = dp(14);
 		if (chips.getChildCount() > 0) pill.addView(chipsScroll, clp);
 
-		int maxW = Math.round(Math.min(640 * d, getResources().getDisplayMetrics().widthPixels - 32 * d));
-		LayoutParams lp = new LayoutParams(maxW, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-		lp.bottomMargin = Math.round(96 * d);
-		addView(pill, lp);
+		addView(pill, panelLp());
 		pill.setAlpha(0f);
 		pill.setTranslationY(24 * d);
-		pill.setScaleX(0.96f);
-		pill.setScaleY(0.96f);
-		pill.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(320)
+		pill.animate().alpha(1f).translationY(0f).setDuration(280)
 				.setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start();
 	}
 
-	/** Anlaşılan komutun sonucu: "✓ TRT Haber açılıyor" (örnek komutlar gizlenir). */
+	/**
+	 * Araçta sol menünün sağ kenarı (px): menü kararmaz, panel menünün sağında açılır. 0: menü yok (telefon).
+	 */
+	public void setLeftInset(int px) {
+		px = Math.max(0, px);
+		if (px == leftInset) return;
+		leftInset = px;
+		pill.setLayoutParams(panelLp());
+		invalidate();
+	}
+
+	private LayoutParams panelLp() {
+		int sw = getResources().getDisplayMetrics().widthPixels;
+		LayoutParams lp;
+		if (leftInset > 0) { // araç: sol menünün sağında, sayfanın altında
+			lp = new LayoutParams(-1, -2, Gravity.BOTTOM | Gravity.START);
+			lp.leftMargin = leftInset + dp(8);
+			lp.rightMargin = dp(20);
+			lp.bottomMargin = dp(16);
+		} else { // telefon: altta, kenarlardan 12 dp (geniş ekranda en çok 640 dp, ortada)
+			lp = new LayoutParams(Math.min(sw - dp(24), dp(640)), -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+			lp.bottomMargin = dp(12);
+		}
+		return lp;
+	}
+
+	/** Anlaşılan komutun sonucu: "✓ TRT Haber açılıyor" (örnek komutlar gizlenir, kenar ışığı söner). */
 	public void showResult(@Nullable String text) {
-		status.setText("ANLADIM");
+		done = true;
+		status.setText("TAMAM");
 		wave.setDone(true);
 		chipsScroll.setVisibility(GONE);
+		invalidate();
 		if ((text == null) || text.isEmpty()) return;
 		boolean bad = text.startsWith("Anlayamadım") || text.contains("anlaşılamadı");
-		result.setText((bad ? "✕  " : "✓  ") + text);
-		if (bad) result.setTextColor(0xFFFCA5A5);
-		result.setVisibility(VISIBLE);
-		result.setAlpha(0f);
-		result.animate().alpha(1f).setDuration(180).start();
+		// söylenen küçülür ve tırnak içinde soluk kalır; altında ne yapıldığı
+		CharSequence said = transcript.getText();
+		if ((said != null) && (said.length() > 0)) {
+			transcript.setText("“" + said + "”");
+			transcript.setTextSize(14);
+			transcript.setTypeface(Typeface.DEFAULT);
+			transcript.setTextColor(0x99FFFFFF);
+			transcript.setMaxLines(1);
+		}
+		if (bad) {
+			resultDot.setColors(new int[]{0xFFEF4444, 0xFFF87171});
+			resultIcon.setImageResource(me.aap.fermata.R.drawable.yi_close);
+		}
+		result.setText(text);
+		resultRow.setVisibility(VISIBLE);
+		resultRow.setAlpha(0f);
+		resultRow.animate().alpha(1f).setDuration(180).start();
 	}
 
 	/** Testler için: gösterilen sonuç. */
 	public CharSequence resultText() {
-		return (result.getVisibility() == VISIBLE) ? result.getText() : "";
+		return (resultRow.getVisibility() == VISIBLE) ? result.getText() : "";
 	}
 
-	private static int soft(int c) {
-		int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
-		r += (255 - r) * 35 / 100;
-		g += (255 - g) * 35 / 100;
-		b += (255 - b) * 35 / 100;
-		return 0xFF000000 | (r << 16) | (g << 8) | b;
+	private static int mix(int a, int b) {
+		int r = (((a >> 16) & 0xFF) + ((b >> 16) & 0xFF)) / 2;
+		int g = (((a >> 8) & 0xFF) + ((b >> 8) & 0xFF)) / 2;
+		int bl = ((a & 0xFF) + (b & 0xFF)) / 2;
+		return 0xFF000000 | (r << 16) | (g << 8) | bl;
+	}
+
+	private int dp(float v) {
+		return Math.round(v * d);
 	}
 
 	private static boolean motionOn() {
-		if (android.os.Build.VERSION.SDK_INT < 26) return true;
 		return android.animation.ValueAnimator.areAnimatorsEnabled();
 	}
 
@@ -212,46 +299,49 @@ public class VoiceGlowView extends FrameLayout {
 	@Override
 	protected void onSizeChanged(int w, int h, int ow, int oh) {
 		super.onSizeChanged(w, h, ow, oh);
-		shader = new SweepGradient(w / 2f, h / 2f, colors, null);
+		int t1 = c1 & 0x00FFFFFF, t2 = c2 & 0x00FFFFFF;
+		shader = new SweepGradient(w / 2f, h / 2f, new int[]{c1, t1, c2, t2, c1}, new float[]{0f, 0.3f, 0.5f, 0.7f, 1f});
 		p.setShader(shader);
 	}
 
 	@Override
-	protected void onDraw(Canvas c) {
+	protected void onDraw(@NonNull Canvas c) {
 		super.onDraw(c);
 		float w = getWidth(), h = getHeight();
-		if (shader == null || w <= 0) return;
-		float d = getResources().getDisplayMetrics().density;
+		if (w <= 0) return;
+		c.drawRect(Math.min(leftInset, w), 0, w, h, scrim);
+		if (shader == null) return;
+		if (done) edge = Math.max(0f, edge - 0.08f); // sonuç: kenar ışığı söner
+		if (edge <= 0f) return;
 		float t = (SystemClock.uptimeMillis() - start) / 1000f;
 		shown += (level - shown) * 0.12f; // sese yumuşak tepki
-		m.setRotate((t * (thinking ? 90 : 45)) % 360, w / 2f, h / 2f); // yavaş dönüş
+		m.setRotate((t * (thinking ? 200 : 120)) % 360, w / 2f, h / 2f); // 3 sn'de bir tur
 		shader.setLocalMatrix(m);
-		float rad = 28 * d;
-		float breath = 0.85f + 0.15f * (float) Math.sin(t * 2.2);
-		float base = (thinking ? 4 : 3) * d + shown * 7 * d;
-		int[] alphas = {16, 34, 64, 140};
-		float[] widths = {base * 6f, base * 3.4f, base * 1.8f, base * 0.6f};
-		for (int i = 0; i < 4; i++) {
-			p.setAlpha(Math.round(alphas[i] * breath));
+		float rad = 24 * d;
+		float glow = 0.4f + 0.35f * shown;
+		float[] widths = {16 * d, 7 * d, 2 * d};
+		float[] alphas = {0.22f * glow, 0.5f * glow, 1f};
+		for (int i = 0; i < 3; i++) {
+			p.setAlpha(Math.round(255 * Math.min(1f, alphas[i]) * edge));
 			p.setStrokeWidth(widths[i]);
 			float in = widths[i] / 2f;
 			r.set(in, in, w - in, h - in);
 			c.drawRoundRect(r, rad, rad, p);
 		}
-		if (motionOn()) postInvalidateOnAnimation();
+		if (motionOn() || done) postInvalidateOnAnimation();
 	}
 
-	/** Ses dalgası: 7 çubuk, sese göre yükselir; dinlenmiyorken hafif dalgalanır, bitince düz çizgi. */
+	/** Ses çubukları: 5 beyaz çubuk, sese göre yükselir; sessizken hafif dalgalanır, bitince düz. */
 	private static final class Wave extends View {
 		private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
-		private final float[] h = new float[7];
+		private final float[] h = new float[5];
 		private float level;
 		private boolean done;
 		private final long start = SystemClock.uptimeMillis();
 
-		Wave(Context ctx, int accent) {
+		Wave(Context ctx) {
 			super(ctx);
-			bar.setColor(accent | 0xFF000000);
+			bar.setColor(0xE6FFFFFF);
 			bar.setStrokeCap(Paint.Cap.ROUND);
 		}
 
@@ -265,20 +355,20 @@ public class VoiceGlowView extends FrameLayout {
 		}
 
 		@Override
-		protected void onDraw(Canvas c) {
+		protected void onDraw(@NonNull Canvas c) {
 			float w = getWidth(), hh = getHeight();
 			if (w <= 0) return;
 			float t = (SystemClock.uptimeMillis() - start) / 1000f;
 			float step = w / h.length;
-			bar.setStrokeWidth(step * 0.5f);
+			bar.setStrokeWidth(Math.min(step * 0.5f, 3.5f * getResources().getDisplayMetrics().density));
 			for (int i = 0; i < h.length; i++) {
-				float target = done ? 0.12f : (0.18f + 0.82f * level * (0.55f + 0.45f * (float) Math.abs(Math.sin(t * 7 + i * 1.3))));
-				if (!done && (level < 0.05f)) target = 0.16f + 0.1f * (float) Math.abs(Math.sin(t * 2.5 + i * 0.8));
+				float target = done ? 0.12f : (0.2f + 0.8f * level * (0.55f + 0.45f * (float) Math.abs(Math.sin(t * 7 + i * 1.3))));
+				if (!done && (level < 0.05f)) target = 0.2f + 0.14f * (float) Math.abs(Math.sin(t * 2.5 + i * 0.8));
 				h[i] += (target - h[i]) * 0.3f;
-				float x = step * (i + 0.5f), half = Math.max(step * 0.25f, hh * h[i] / 2f);
+				float x = step * (i + 0.5f), half = Math.max(step * 0.2f, hh * h[i] / 2f);
 				c.drawLine(x, hh / 2f - half, x, hh / 2f + half, bar);
 			}
-			if (!done) postInvalidateOnAnimation();
+			if (!done && motionOn()) postInvalidateOnAnimation();
 		}
 	}
 }

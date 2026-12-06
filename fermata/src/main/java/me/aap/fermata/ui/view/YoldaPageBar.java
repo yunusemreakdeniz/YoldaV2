@@ -61,6 +61,12 @@ public final class YoldaPageBar extends LinearLayout {
 		wideText = tx;
 		tx.setPadding(dp(12), 0, 0, 0);
 		wide.addView(tx, new LayoutParams(0, -2, 1f));
+		// dinlerken sağda küçük ses çubukları (tasarım: Hey Yolda ışıltısı)
+		bars = new YoldaAiGlow.Bars(ctx);
+		bars.setVisibility(GONE);
+		LayoutParams blp = new LayoutParams(dp(20), dp(18));
+		blp.rightMargin = dp(8);
+		wide.addView(bars, blp);
 		// hız / radar: kabuktaki sol kenar göstergesi yerine çubuğun sağında; uyarıda çubuğun kenarı uyarı renginde
 		speed = new YoldaSpeedRail(ctx);
 		speed.setHorizontal();
@@ -77,6 +83,33 @@ public final class YoldaPageBar extends LinearLayout {
 	private FrameLayout wideDot;
 	private ImageView wideIcon;
 	private android.widget.TextView wideText;
+	private View bars;
+	private YoldaAiGlow glow;
+	private GradientDrawable dotIdle;
+	/** Sesli asistan dinlemeye başlayınca / bitince (alan: zayıf tutulan dinleyici yaşasın). */
+	private final Runnable listenChanged = this::updateListening;
+
+	{
+		YoldaAiGlow.addListener(listenChanged);
+	}
+
+	/** Dinlerken: yazı "Dinliyorum…", mikrofon dairesi temanın renklerinde, sağda ses çubukları. */
+	private void updateListening() {
+		if (wideText == null) return;
+		boolean on = YoldaAiGlow.isListening();
+		wideText.setText(on ? "Dinliyorum…" : "Hey Yolda");
+		bars.setVisibility(on ? VISIBLE : GONE);
+		if (on) {
+			int[] gc = YoldaAiGlow.colors(YoldaStyle.current(getContext()));
+			GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, gc);
+			g.setShape(GradientDrawable.OVAL);
+			wideDot.setBackground(g);
+			wideIcon.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
+		} else if (dotIdle != null) {
+			wideDot.setBackground(dotIdle);
+			wideIcon.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(getContext())));
+		}
+	}
 
 	/** Tema değişti: düğmelerin camı yeni temayla. */
 	public void applyTheme() {
@@ -100,11 +133,14 @@ public final class YoldaPageBar extends LinearLayout {
 		dg.setColors(d);
 		dg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(s, 0.5f));
 		wideDot.setBackground(dg);
+		dotIdle = dg;
 		wideIcon.setImageTintList(ColorStateList.valueOf(s));
 		wideText.setTextColor(s);
 		wideBg2 = wb;
+		glow = YoldaAiGlow.attach(wide, 0); // kenarda temanın renkleriyle dönen ışıltı
 		edge = -1; // yeni zeminin kenarı da uyarı rengini alsın
 		speedChanged();
+		updateListening();
 	}
 
 	private GradientDrawable wideBg2;
@@ -113,6 +149,7 @@ public final class YoldaPageBar extends LinearLayout {
 		int c = speed.alertColor();
 		if (c == edge) return;
 		edge = c;
+		if (glow != null) glow.setAlert(c);
 		GradientDrawable g = wideBg2;
 		if (g == null) return;
 		g.setStroke(Math.max(1, dp((c != 0) ? 2.5f : 1.5f)), (c != 0) ? c : YoldaStyle.alpha(YoldaStyle.signal(getContext()), 0.75f));

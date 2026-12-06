@@ -262,6 +262,35 @@ public final class YoldaRail extends LinearLayout {
 	private ImageView micIcon;
 	private TextView micTitle;
 	private GradientDrawable miniBg;
+	private GradientDrawable micDotIdle;
+	/** Sesli asistan dinlemeye başlayınca / bitince (alan: zayıf tutulan dinleyici yaşasın). */
+	private final Runnable listenChanged = this::updateListening;
+
+	{
+		YoldaAiGlow.addListener(listenChanged);
+	}
+
+	/** Dinlerken: kapsül "Dinliyorum…" der, mikrofon dairesi temanın renklerini alır (tasarım: Hey Yolda ışıltısı). */
+	private void updateListening() {
+		if (micTitle == null) return;
+		boolean on = YoldaAiGlow.isListening();
+		micTitle.setText(on ? "Dinliyorum…" : "Hey Yolda");
+		boolean small = micSubHidden;
+		micSub.setVisibility((on || small) ? GONE : VISIBLE);
+		if (on) {
+			GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+					YoldaAiGlow.colors(YoldaStyle.current(getContext())));
+			g.setShape(GradientDrawable.OVAL);
+			micDot.setBackground(g);
+			micIcon.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
+		} else if (micDotIdle != null) {
+			micDot.setBackground(micDotIdle);
+			micIcon.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(getContext())));
+		}
+	}
+
+	/** Alçak ekranda alt yazı gizli (onSizeChanged). */
+	private boolean micSubHidden;
 
 	/** Tema değişti: Hey Yolda ve kısayollar temanın vurgu renginde (önceden sabit altın kalıyordu). */
 	public void applyTheme() {
@@ -282,10 +311,13 @@ public final class YoldaRail extends LinearLayout {
 		dg.setColors(YoldaStyle.signalDot(ctx));
 		dg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(s, 0.5f));
 		micDot.setBackground(dg);
+		micDotIdle = dg;
 		micIcon.setImageTintList(ColorStateList.valueOf(s));
 		micTitle.setTextColor(s);
 		micSub.setTextColor(YoldaStyle.alpha(s, 0.62f));
 		if (miniBg != null) miniBg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(s, 0.35f));
+		YoldaAiGlow.attach(mic, 0); // kenarda temanın renkleriyle dönen ışıltı
+		updateListening();
 	}
 
 	/** Sesli komut düğmesi (testler ve "dinliyor" göstergesi için). */
@@ -313,7 +345,8 @@ public final class YoldaRail extends LinearLayout {
 			dl.width = dl.height = dp(s ? 38 : 46);
 			micDot.setLayoutParams(dl);
 			mic.setPadding(dp(s ? 5 : 6), 0, dp(14), 0);
-			micSub.setVisibility(s ? GONE : VISIBLE);
+			micSubHidden = s;
+			micSub.setVisibility((s || YoldaAiGlow.isListening()) ? GONE : VISIBLE);
 			if (hr.getLayoutParams() instanceof LayoutParams hl) {
 				hl.topMargin = hl.bottomMargin = dp(s ? 8 : 12);
 				hr.setLayoutParams(hl);

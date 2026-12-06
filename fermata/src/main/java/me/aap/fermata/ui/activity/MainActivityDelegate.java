@@ -1952,6 +1952,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			b.setOutlineSpotShadowColor(t.blobs[0]);
 			b.setOutlineAmbientShadowColor(t.blobs[1]);
 		}
+		me.aap.fermata.ui.view.YoldaAiGlow.attach(b, 4); // dairenin kenarında temanın renkleriyle dönen ışıltı
 	}
 
 	private static int lighten(int c) {
@@ -4023,6 +4024,19 @@ public class MainActivityDelegate extends ActivityDelegate
 			lp.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
 			lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
 			glow.setElevation(toIntPx(ctx, 40));
+			// araç (sol menülü düzen): menü kararmaz, panel menünün sağında açılır
+			try {
+				me.aap.fermata.ui.view.YoldaRail rail = yoldaRail;
+				if ((rail != null) && rail.isShown() && (rail.getWidth() > 0)) {
+					int[] hl = new int[2], rl = new int[2];
+					cl.getLocationInWindow(hl);
+					rail.getLocationInWindow(rl);
+					int right = rl[0] - hl[0] + rail.getWidth();
+					if ((right > 0) && (right < cl.getWidth() / 2)) glow.setLeftInset(right);
+				}
+			} catch (Throwable ex) {
+				Log.e(ex, "Sesli asistan: sol menü ölçülemedi");
+			}
 			cl.addView(glow, lp);
 			return true;
 		}
@@ -4030,6 +4044,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		private void removeGlow() {
 			// asistan bitti: "Hey Yolda"yı yeniden dinle (yerine yeni dinleme açıldıysa değil)
 			if (!replaced) me.aap.fermata.ui.fragment.YoldaWake.resumeSoon();
+			if (!replaced) me.aap.fermata.ui.view.YoldaAiGlow.setListening(false); // düğmeler "Hey Yolda"ya döner
 			View v = glow;
 			glow = null;
 			if (v == null) return;
@@ -4040,6 +4055,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 		@Override
 		public void onReadyForSpeech(Bundle params) {
+			if (!textInput) me.aap.fermata.ui.view.YoldaAiGlow.setListening(true); // düğmeler: "Dinliyorum…", ışıltı hızlanır
 			if (!textInput && me.aap.fermata.ui.view.YoldaStyle.glassActive && showGlow()) return;
 			getContextMenu().show(b -> {
 				// Yolda: koyu kart, animasyonlu küre, "Dinliyorum…", canlı yazı ve örnek komutlar
