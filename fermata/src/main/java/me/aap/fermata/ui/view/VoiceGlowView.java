@@ -83,7 +83,7 @@ public class VoiceGlowView extends FrameLayout {
 		pill.setClickable(true); // panele dokunmak kapatmasın
 		pill.setPadding(dp(16), dp(14), dp(14), dp(16));
 		GradientDrawable dark = new GradientDrawable();
-		dark.setColor((mix(t.base, 0xFF1E121A) & 0x00FFFFFF) | 0xE6000000);
+		dark.setColor((mix(t.base, 0xFF1E121A) & 0x00FFFFFF) | 0xF7000000); // arkadaki düğme yazıları içinden görünmesin
 		dark.setCornerRadius(28 * d);
 		dark.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
 		pill.setBackground(dark);
