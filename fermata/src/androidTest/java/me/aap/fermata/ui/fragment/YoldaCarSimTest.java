@@ -188,6 +188,32 @@ public class YoldaCarSimTest {
 		assertTrue("Araç iç sayfaları: " + fails, fails.isEmpty());
 	}
 
+	/**
+	 * Araç destesinde her kart sırayla ortaya getirilir: ekran görüntüsü arac_kart_<sıra>_<tür>, kesik yazı ve taşma
+	 * günlüğe (tasarım karşılaştırması için). Kart boş olmamalı.
+	 */
+	@Test
+	public void aracDesteKartlari() {
+		setCarView("deck");
+		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		waitIdle(8000);
+		int n = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) ? d.getDeck().size() : 0);
+		assertTrue("araç destesinde kart yok", n > 0);
+		for (int i = 0; i < n; i++) {
+			int pos = i;
+			onMain(a -> {
+				if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.scrollToCard(pos);
+				return null;
+			});
+			waitIdle(1200);
+			String key = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) ? d.getDeck().get(pos).type() : "?");
+			shot("arac_kart_" + pos + "_" + key);
+			String notes = onMain(YoldaCarSimTest::layoutNotes);
+			Log.i(TAG, "Araç kartı " + pos + " " + key + (notes.isEmpty() ? ": TAMAM" : (": " + notes)));
+		}
+	}
+
 	/** Etkin sayfada kesik yazılar (… ile) ve ekranın sağına/altına taşan tıklanabilir öğeler. */
 	private static String layoutNotes(MainActivityDelegate a) {
 		Fragment f = a.getActiveFragment();
