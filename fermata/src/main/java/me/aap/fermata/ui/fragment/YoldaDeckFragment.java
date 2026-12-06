@@ -6599,7 +6599,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					resumeText());
 			case YoldaDeck.FAVS -> new Look(0xFFFACC15, 0xFFB45309, R.drawable.yi_star, true, "FAVORİLER",
 					favSubtitle());
-			case YoldaDeck.WEATHER -> new Look(0xFF38BDF8, 0xFF1E40AF, R.drawable.yi_globe, true, "HAVA DURUMU",
+			case YoldaDeck.WEATHER -> new Look(0xFF38BDF8, 0xFF1E40AF, R.drawable.yi_globe, true,
+					((weather != null) && !weather.place().isEmpty()) ? weather.place().toUpperCase(new java.util.Locale("tr")) : "HAVA DURUMU",
 					(weather == null) ? "Hava durumu alınıyor…"
 							: !YoldaWeather.driveAlert(weather).isEmpty() ? ("⚠ " + YoldaWeather.driveAlert(weather) + " · " + weather.place())
 							: weather.place() + " · " + YoldaWeather.text(weather.code()) + " · "
@@ -6993,7 +6994,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			bottom.addView(primary, new LinearLayout.LayoutParams(0, primaryH(ctx, fz), 1f));
 		} else if (content != null) bottom.addView(content, new LinearLayout.LayoutParams(0, -2, 1f));
 		else bottom.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
-		if ((primary != null) || (hero != null)) sub.setVisibility(View.GONE); // açıklama yerine canlı bilgi
+		if ((primary != null) || (hero != null) || (designed(c.type()) && (content != null)))
+			sub.setVisibility(View.GONE); // açıklama yerine canlı bilgi (tasarımı çizilen kartlarda içerik kendini anlatır)
 		// ＋ ekle ve ✎ düzenle: başlık satırının sağında simge (altta kalınca asıl içeriğin yerini alıyordu)
 		Runnable ad = cardAdd, ed = cardEdit;
 		String adDesc = cardAddDesc, edDesc = cardEditDesc;
@@ -7007,7 +7009,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				bottom.removeViewAt(i);
 				head.addView(ch);
 			}
-			head.addView(openButton(ctx, c, noble, accent, fz), openLp(fz));
+			// ＋ / ✎ varken › yok (tasarım): ad sığsın; kartın tamamı zaten açar
+			if ((ad == null) && (ed == null)) head.addView(openButton(ctx, c, noble, accent, fz), openLp(fz));
 			return f;
 		}
 		bottom.addView(openButton(ctx, c, noble, accent, fz), openLp(fz));
