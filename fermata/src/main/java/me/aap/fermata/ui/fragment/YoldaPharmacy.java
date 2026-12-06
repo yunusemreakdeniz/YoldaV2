@@ -484,8 +484,7 @@ public final class YoldaPharmacy {
 
 	/** Yıldızlı listenin yeni sırası (kaldırılanlar düşer). */
 	public static void setStars(Context ctx, String kind, List<String> l) {
-		prefs(ctx).edit().putString("ecz_star_" + kind, String.join("
-", l)).apply();
+		prefs(ctx).edit().putString("ecz_star_" + kind, String.join("\n", l)).apply();
 	}
 
 	public static boolean isStar(Context ctx, String kind, String key) {

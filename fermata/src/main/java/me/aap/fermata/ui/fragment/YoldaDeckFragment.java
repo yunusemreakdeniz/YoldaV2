@@ -5410,14 +5410,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Yıldızlı il ve ilçeler tek listede: sırala, kaldır. Her öğe "tür	anahtar|ad". */
 	private void editPharmacyStars(Context ctx) {
 		List<String> work = new ArrayList<>();
-		for (String k : new String[]{"ilce", "il"}) for (String x : YoldaPharmacy.stars(ctx, k)) work.add(k + "	" + x);
+		for (String k : new String[]{"ilce", "il"}) for (String x : YoldaPharmacy.stars(ctx, k)) work.add(k + "\t" + x);
 		orderEditor(ctx, "Yıldızlı eczane yerleri", "kart bu sırayla gösterir", work, it -> {
-			String e = it.substring(it.indexOf('	') + 1);
+			String e = it.substring(it.indexOf('\t') + 1);
 			int b = e.indexOf('|');
-			return ((b >= 0) ? e.substring(b + 1) : e) + (it.startsWith("il	") ? " (il)" : "");
+			return ((b >= 0) ? e.substring(b + 1) : e) + (it.startsWith("il\t") ? " (il)" : "");
 		}, l -> {
 			List<String> il = new ArrayList<>(), ilce = new ArrayList<>();
-			for (String it : l) (it.startsWith("il	") ? il : ilce).add(it.substring(it.indexOf('	') + 1));
+			for (String it : l) (it.startsWith("il\t") ? il : ilce).add(it.substring(it.indexOf('\t') + 1));
 			YoldaPharmacy.setStars(ctx, "il", il);
 			YoldaPharmacy.setStars(ctx, "ilce", ilce);
 			refreshCard(YoldaDeck.PHARMACY);
