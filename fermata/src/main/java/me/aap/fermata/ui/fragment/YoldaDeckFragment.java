@@ -6126,7 +6126,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private Spec specWeather(Context ctx, YoldaDeck.Card c) {
 		YoldaWeather.Now w = weather;
-		Spec s = new Spec((w == null) ? "HAVA DURUMU" : up(shortCond(w.code()) + (w.place().isEmpty() ? "" : (" · " + w.place()))) // uzun yer adı kesilirse durum görünsün);
+		Spec s = new Spec((w == null) ? "HAVA DURUMU" : up(shortCond(w.code()) + (w.place().isEmpty() ? "" : (" · " + w.place())))); // uzun yer adı kesilirse durum görünsün
 		s.act("Saatlik", R.drawable.yi_history, true, "Saatlik ve 7 günlük tahmin", v -> open(c));
 		if (w != null) s.act("Dinle", R.drawable.yi_volume, false, "Hava durumunu sesli söyle", v -> {
 			int[] hl = hiLo(w);
