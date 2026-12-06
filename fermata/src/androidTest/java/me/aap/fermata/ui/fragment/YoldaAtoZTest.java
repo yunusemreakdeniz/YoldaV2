@@ -511,6 +511,10 @@ public class YoldaAtoZTest {
 			return null;
 		});
 		waitIdle(1200);
+		// ＋ ve ✎ olağan kipte de başlık satırının sağında
+		assertNotNull("Favoriler başlığında Düzenle simgesi olmalı",
+				onMain(a -> byDesc(a.getActiveFragment().getView(), "Favorileri düzenle")));
+		assertNotNull("Favoriler başlığında Ekle simgesi olmalı", onMain(a -> byDesc(a.getActiveFragment().getView(), "Favori ekle")));
 		// ✎ düzenle: Düzenle kipinde (karta basılı tutunca) ✕'in altında
 		onMain(a -> {
 			((YoldaDeckFragment) a.getActiveFragment()).startEditing();

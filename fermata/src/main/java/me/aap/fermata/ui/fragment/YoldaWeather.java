@@ -383,6 +383,12 @@ public final class YoldaWeather {
 	private static Detail detailCached;
 	private static long detailAt;
 
+	/** Son alınan ayrıntılı tahmin (yoksa null); ağa gitmez. */
+	@Nullable
+	public static Detail detailNow() {
+		return detailCached;
+	}
+
 	/** Ayrıntılı tahmin (15 dk saklanır): anlık, 24 saat, 7 gün. */
 	public static FutureSupplier<Detail> detail(Context ctx, boolean force) {
 		Context app = ctx.getApplicationContext();

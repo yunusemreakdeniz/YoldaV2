@@ -91,6 +91,15 @@ public final class YoldaCalls {
 		return "Son arama: " + n + " · " + YoldaPlayHistory.ago(at, System.currentTimeMillis());
 	}
 
+	/** Yolda'dan en son aranan kişi kayıtlı kişilerdeyse o (yoksa null). */
+	@Nullable
+	public static Contact lastFavorite(Context ctx) {
+		String n = prefs(ctx).getString("last_name", null);
+		if (n == null) return null;
+		for (Contact c : favorites(ctx)) if (c.name().equals(n)) return c;
+		return null;
+	}
+
 	public static void addFavorite(Context ctx, Contact c) {
 		List<Contact> l = favorites(ctx);
 		l.removeIf(x -> norm(x.number()).equals(norm(c.number())));
