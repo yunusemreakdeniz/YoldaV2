@@ -146,6 +146,31 @@ public final class YoldaPharmacy {
 		return c;
 	}
 
+	private static final String[] MON3 = {"Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"};
+
+	/**
+	 * Gün seçicinin kısa iki satırı: {"Bu gece", "6–7 Ara · 08:30'a dek"}. Nöbet 08:30'dan ertesi gün 08:30'a
+	 * sürer; gece yarısından sonra "Bugün · 6 Aralık" kafa karıştırıyordu.
+	 */
+	public static String[] dayShort(int offset) {
+		Calendar a = day(offset), b = day(offset);
+		b.add(Calendar.DAY_OF_MONTH, 1);
+		String range = (a.get(Calendar.MONTH) == b.get(Calendar.MONTH))
+				? (a.get(Calendar.DAY_OF_MONTH) + "–" + b.get(Calendar.DAY_OF_MONTH) + " " + MON3[a.get(Calendar.MONTH)])
+				: (a.get(Calendar.DAY_OF_MONTH) + " " + MON3[a.get(Calendar.MONTH)] + "–" + b.get(Calendar.DAY_OF_MONTH) + " "
+				+ MON3[b.get(Calendar.MONTH)]);
+		Calendar now = Calendar.getInstance();
+		int m = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+		boolean night = (m < 8 * 60 + 30) || (m >= 18 * 60);
+		String main = switch (offset) {
+			case -1 -> "Dün";
+			case 0 -> night ? "Bu gece" : "Bugün";
+			case 1 -> "Yarın";
+			default -> new java.text.SimpleDateFormat("EEEE", new Locale("tr", "TR")).format(a.getTime());
+		};
+		return new String[]{main, (offset == 0) ? (range + " · 08:30'a dek") : range};
+	}
+
 	/** "Bugün · 13 Kasım Cuma". */
 	public static String dayLabel(int offset) {
 		Calendar c = day(offset);

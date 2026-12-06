@@ -126,57 +126,63 @@ public class PharmacyFragment extends MainActivityFragment {
 		if (il != null) offset = Math.max(YoldaPharmacy.minOffset(il), Math.min(YoldaPharmacy.maxOffset(il), offset));
 
 		LinearLayout col = YoldaKit.page(root, ctx);
-		validity = YoldaKit.one(ctx, "", 14, false, t.muted);
-		View head = YoldaKit.header(ctx, "Nöbetçi eczane", null);
-		((LinearLayout) ((LinearLayout) head).getChildAt(0)).addView(validity);
-		col.addView(head);
+		boolean wide = YoldaKit.wide(ctx);
 
-		// Gün (‹ GÜN ›) ve bölge (il, ilçe): büyük seçiciler, yazılar kesilmez
-		boolean canPrev = (il != null) && (offset > YoldaPharmacy.minOffset(il));
-		boolean canNext = (il != null) && (offset < YoldaPharmacy.maxOffset(il));
-		LinearLayout dateRow = hrow(ctx);
-		dateRow.addView(round(ctx, R.drawable.yi_left, "Önceki gün", canPrev, v -> {
-			offset--;
-			render();
-		}), sq(52));
-		View day = selector(ctx, "Gün", YoldaPharmacy.dayLabel(offset), v -> {
-			offset = 0;
-			render();
-		});
-		day.setContentDescription("Tarih: " + YoldaPharmacy.dayLabel(offset) + ". Bugüne dönmek için dokun");
-		LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(0, -2, 1f);
-		dlp.leftMargin = dlp.rightMargin = dp(8);
-		dateRow.addView(day, dlp);
-		dateRow.addView(round(ctx, R.drawable.yi_right, "Sonraki gün", canNext, v -> {
-			offset++;
-			render();
-		}), sq(52));
-		LinearLayout filters = YoldaKit.grid(ctx, 8,
-				selector(ctx, "İl", (il != null) ? il.name() : "Seç", v -> pickIl()),
-				selector(ctx, "İlçe", (ilce != null) ? ilce.name() : "Tüm ilçeler", v -> {
-					if (il != null) pickIlce(il);
-					else pickIl();
-				}));
-		LinearLayout[] sel = YoldaKit.columns(col, 1f, 1f);
-		sel[0].addView(dateRow);
-		sel[1].addView(filters);
-
-		// Yıldızlılar: tek dokunuşla seçilir
-		View stars = starChips(ctx, il, ilce);
-		if (stars != null) {
-			LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
-			slp.topMargin = dp(12);
-			col.addView(stars, slp);
+		// Üst: başlık, yer (il · ilçe) ve gün tek satırda (dar dikeyde başlık üstte); eczaneler ilk bakışta görünsün
+		View place = placeButton(ctx, il, ilce);
+		View stepper = dayStepper(ctx, il, !wide);
+		TextView title = YoldaKit.one(ctx, "Nöbetçi eczane", wide ? 22 : YoldaStyle.titleSp(ctx), true, t.ink);
+		LinearLayout top = hrow(ctx);
+		top.setMinimumHeight(dp(48));
+		if (wide) {
+			LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+			tlp.rightMargin = dp(10);
+			top.addView(title, tlp);
+		} else {
+			col.addView(title);
+		}
+		top.addView(place, new LinearLayout.LayoutParams(0, dp(48), 1f));
+		if (wide) { // genişte yer ve gün yan yana; dar dikeyde gün kendi satırında (yer adı kesilmesin)
+			LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(-2, dp(48));
+			stl.leftMargin = dp(8);
+			top.addView(stepper, stl);
+		}
+		LinearLayout.LayoutParams toplp = new LinearLayout.LayoutParams(-1, -2);
+		if (!wide) toplp.topMargin = dp(12);
+		col.addView(top, toplp);
+		if (!wide) {
+			LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(-1, dp(48));
+			stl.topMargin = dp(8);
+			col.addView(stepper, stl);
 		}
 
+		// Yıldızlılar (tek dokunuşla seçilir) ve özet: genişte aynı satırda
 		status = text(ctx, "", 14, false, t.muted);
-		status.setPadding(dp(4), dp(16), dp(4), dp(8));
 		status.setSingleLine(true);
 		status.setEllipsize(TextUtils.TruncateAt.END);
-		col.addView(status);
+		View stars = starChips(ctx, il, ilce);
+		LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+		rlp.topMargin = dp(10);
+		if (wide && (stars != null)) {
+			LinearLayout r = hrow(ctx);
+			r.addView(stars, new LinearLayout.LayoutParams(0, -2, 1f));
+			status.setPadding(dp(10), 0, dp(4), 0);
+			status.setMaxWidth(dp(320));
+			r.addView(status, new LinearLayout.LayoutParams(-2, -2));
+			col.addView(r, rlp);
+		} else {
+			if (stars != null) col.addView(stars, rlp);
+			status.setPadding(dp(4), dp(10), dp(4), 0);
+			col.addView(status);
+		}
 		listBox = new LinearLayout(ctx);
 		listBox.setOrientation(LinearLayout.VERTICAL);
-		col.addView(listBox, new LinearLayout.LayoutParams(-1, -2));
+		LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
+		llp.topMargin = dp(12);
+		col.addView(listBox, llp);
+		validity = text(ctx, "", 13, false, t.muted); // sitenin geçerlilik yazısı: listenin altında
+		validity.setPadding(dp(4), dp(10), dp(4), 0);
+		col.addView(validity);
 
 		if (il == null) {
 			status.setText("İl seç (konum izni varsa bulunduğun il kendiliğinden seçilir)");
@@ -301,7 +307,18 @@ public class PharmacyFragment extends MainActivityFragment {
 	private View card(Context ctx, Pharmacy p, boolean nearest) {
 		LinearLayout c = YoldaKit.tinted(ctx, 0xFFF87171, 16);
 		c.setContentDescription(p.name());
-		c.addView(YoldaKit.label(ctx, nearest ? "En yakın" : "Nöbetçi", 0xFFFCA5A5));
+		LinearLayout lab = hrow(ctx);
+		lab.addView(YoldaKit.label(ctx, nearest ? "En yakın" : "Nöbetçi", 0xFFFCA5A5), new LinearLayout.LayoutParams(0, -2, 1f));
+		if ((myLoc != null) && p.hasLocation()) {
+			TextView km = text(ctx, YoldaPharmacy.fmtKm(YoldaPharmacy.km(myLoc[0], myLoc[1], p.lat(), p.lon())), 15, true,
+					YoldaStyle.ON_ACCENT);
+			km.setSingleLine(true);
+			km.setGravity(Gravity.CENTER);
+			km.setPadding(dp(12), dp(3), dp(12), dp(3));
+			km.setBackground(YoldaStyle.accentFill(ctx, 999));
+			lab.addView(km);
+		}
+		c.addView(lab);
 
 		LinearLayout top = hrow(ctx);
 		ImageView ic = new ImageView(ctx);
@@ -311,12 +328,12 @@ public class PharmacyFragment extends MainActivityFragment {
 		GradientDrawable ib = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFEF4444, 0xFFB91C1C});
 		ib.setCornerRadius(dp(12));
 		ic.setBackground(ib);
-		top.addView(ic, sq(40));
+		top.addView(ic, sq(36));
 		LinearLayout names = new LinearLayout(ctx);
 		names.setOrientation(LinearLayout.VERTICAL);
 		names.setPadding(dp(12), 0, dp(8), 0);
-		TextView n = text(ctx, p.name(), 19, true, t.ink);
-		n.setMaxLines(2);
+		TextView n = text(ctx, p.name(), 20, true, t.ink);
+		n.setSingleLine(true);
 		n.setEllipsize(TextUtils.TruncateAt.END);
 		names.addView(n);
 		if (!p.district().isEmpty()) {
@@ -325,20 +342,13 @@ public class PharmacyFragment extends MainActivityFragment {
 			names.addView(d);
 		}
 		top.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
-		if ((myLoc != null) && p.hasLocation()) {
-			TextView km = text(ctx, YoldaPharmacy.fmtKm(YoldaPharmacy.km(myLoc[0], myLoc[1], p.lat(), p.lon())), 15, true,
-					YoldaStyle.ON_ACCENT);
-			km.setSingleLine(true);
-			km.setGravity(Gravity.CENTER);
-			km.setPadding(dp(12), dp(6), dp(12), dp(6));
-			km.setBackground(YoldaStyle.accentFill(ctx, 999));
-			top.addView(km);
-		}
-		c.addView(top);
+		LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+		tlp.topMargin = dp(6);
+		c.addView(top, tlp);
 
 		if (!p.address().isEmpty()) {
 			TextView a = text(ctx, p.address(), 15, false, t.ink);
-			a.setMaxLines(3);
+			a.setMaxLines(2);
 			a.setEllipsize(TextUtils.TruncateAt.END);
 			a.setPadding(0, dp(10), 0, 0);
 			c.addView(a);
@@ -469,6 +479,7 @@ public class PharmacyFragment extends MainActivityFragment {
 
 		List<Place> starred = new ArrayList<>();
 		for (Place p : items) if (YoldaPharmacy.isStar(ctx, kind, starKey(kind, il, p))) starred.add(p);
+		if (("ilce".equals(kind)) && (il != null)) lst.addView(changeIlRow(ctx, il));
 		if ("ilce".equals(kind)) lst.addView(pickRow(ctx, kind, il, new Place("", "Tüm ilçeler"), false, pick));
 		if (!starred.isEmpty()) {
 			lst.addView(section(ctx, "★ Yıldızlılar"));
@@ -579,38 +590,92 @@ public class PharmacyFragment extends MainActivityFragment {
 
 	// ---- yapı taşları ----
 
-	private View selector(Context ctx, String label, String value, View.OnClickListener click) {
+	/** Yer düğmesi: "Yenimahalle · Ankara ▾"; dokununca ilçe listesi (en üstte "İl değiştir"). */
+	private View placeButton(Context ctx, @Nullable Place il, @Nullable Place ilce) {
+		String v = (il == null) ? "İl seç" : ((ilce != null) ? (ilce.name() + " · " + il.name()) : (il.name() + " · tüm ilçeler"));
 		LinearLayout b = hrow(ctx);
-		b.setBackground(YoldaStyle.glass(ctx, t, 18));
-		b.setPadding(dp(14), dp(8), dp(10), dp(8));
-		b.setMinimumHeight(dp(58));
+		b.setBackground(YoldaStyle.glass(ctx, t, 999));
+		b.setPadding(dp(12), 0, dp(10), 0);
 		b.setClickable(true);
-		b.setOnClickListener(click);
-		b.setContentDescription(label + ": " + value);
-		LinearLayout txt = new LinearLayout(ctx);
-		txt.setOrientation(LinearLayout.VERTICAL);
-		TextView l = text(ctx, label.toUpperCase(new java.util.Locale("tr", "TR")), 11, true, t.muted);
-		l.setLetterSpacing(0.1f);
-		txt.addView(l);
-		TextView v = text(ctx, value, 16, true, t.ink);
-		if (value.trim().contains(" ")) {
-			v.setMaxLines(2); // "Bugün · 5 Aralık Cumartesi" kesilmesin
-			v.setEllipsize(TextUtils.TruncateAt.END);
-			txt.addView(v);
-		} else { // tek sözcük ("Kızılcahamam") ortadan bölünmesin: tek satır, sığmazsa küçülür
-			v.setSingleLine(true);
-			YoldaKit.shrinkable(v);
-			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(v, 11, 16, 1,
-					android.util.TypedValue.COMPLEX_UNIT_SP);
-			txt.addView(v, new LinearLayout.LayoutParams(-1, -2));
-		}
-		b.addView(txt, new LinearLayout.LayoutParams(0, -2, 1f));
+		b.setContentDescription("Yer: " + v + ". Değiştirmek için dokun");
+		b.setOnClickListener(x -> {
+			if (il != null) pickIlce(il);
+			else pickIl();
+		});
+		ImageView pin = new ImageView(ctx);
+		pin.setImageResource(R.drawable.yi_place);
+		pin.setImageTintList(ColorStateList.valueOf(t.ink));
+		b.addView(pin, sq(20));
+		TextView tv = text(ctx, v, 16, true, t.ink);
+		tv.setSingleLine(true);
+		tv.setEllipsize(TextUtils.TruncateAt.END);
+		tv.setPadding(dp(8), 0, dp(6), 0);
+		b.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
 		ImageView ch = new ImageView(ctx);
 		ch.setImageResource(R.drawable.yi_chevron);
 		ch.setImageTintList(ColorStateList.valueOf(t.muted));
 		ch.setRotation(90);
-		b.addView(ch, sq(22));
+		b.addView(ch, sq(20));
 		return b;
+	}
+
+	/** Gün: ‹ Bu gece / 6–7 Ara › tek hapta; ortaya dokununca bugüne döner. */
+	private View dayStepper(Context ctx, @Nullable Place il, boolean stretch) {
+		boolean canPrev = (il != null) && (offset > YoldaPharmacy.minOffset(il));
+		boolean canNext = (il != null) && (offset < YoldaPharmacy.maxOffset(il));
+		LinearLayout b = hrow(ctx);
+		b.setBackground(YoldaStyle.glass(ctx, t, 999));
+		b.setPadding(dp(2), 0, dp(2), 0);
+		ImageView prev = round(ctx, R.drawable.yi_left, "Önceki gün", canPrev, v -> {
+			offset--;
+			render();
+		});
+		prev.setBackground(null);
+		b.addView(prev, sq(44));
+		String[] d = YoldaPharmacy.dayShort(offset);
+		LinearLayout mid = new LinearLayout(ctx);
+		mid.setOrientation(LinearLayout.VERTICAL);
+		mid.setGravity(Gravity.CENTER);
+		mid.setMinimumHeight(dp(44));
+		mid.setPadding(dp(4), 0, dp(4), 0);
+		mid.setClickable(true);
+		mid.setOnClickListener(v -> {
+			offset = 0;
+			render();
+		});
+		mid.setContentDescription("Tarih: " + YoldaPharmacy.dayLabel(offset) + ". Bugüne dönmek için dokun");
+		TextView a = text(ctx, d[0], 15, true, t.ink);
+		a.setSingleLine(true);
+		a.setGravity(Gravity.CENTER);
+		mid.addView(a);
+		TextView s = text(ctx, d[1], 11, false, t.muted);
+		s.setSingleLine(true);
+		s.setGravity(Gravity.CENTER);
+		mid.addView(s);
+		b.addView(mid, stretch ? new LinearLayout.LayoutParams(0, -1, 1f) : new LinearLayout.LayoutParams(-2, -1));
+		ImageView next = round(ctx, R.drawable.yi_right, "Sonraki gün", canNext, v -> {
+			offset++;
+			render();
+		});
+		next.setBackground(null);
+		b.addView(next, sq(44));
+		return b;
+	}
+
+	/** İlçe listesinin başında: il değiştir. */
+	private View changeIlRow(Context ctx, Place il) {
+		TextView r = text(ctx, "İl değiştir · " + il.name() + "  ›", 17, true, YoldaKit.accent(ctx));
+		r.setSingleLine(true);
+		r.setEllipsize(TextUtils.TruncateAt.END);
+		r.setGravity(Gravity.CENTER_VERTICAL);
+		r.setMinHeight(dp(56));
+		r.setPadding(dp(8), 0, dp(8), 0);
+		r.setClickable(true);
+		r.setOnClickListener(v -> {
+			closeOverlay();
+			pickIl();
+		});
+		return r;
 	}
 
 	private TextView chip(Context ctx, String s, boolean on, View.OnClickListener click) {
