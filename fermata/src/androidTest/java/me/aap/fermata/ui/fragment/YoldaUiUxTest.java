@@ -98,6 +98,63 @@ public class YoldaUiUxTest {
 		writeReport();
 	}
 
+	/**
+	 * Tasarım "Hey Yolda — sesli arama": dinlerken Hey Yolda düğmesi ve sesli asistan paneli (dinliyor, sonuç).
+	 * Emülatörde mikrofon olmadığı için panel elle kurulur; panel ekrana sığmalı, sonuç satırı görünmeli.
+	 */
+	@Test
+	public void sesliAsistanTasarimi() {
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+		waitIdle(1500);
+		onMain(a -> {
+			a.showFragment(R.id.home_fragment);
+			return null;
+		});
+		waitIdle(1500);
+		onMain(a -> {
+			me.aap.fermata.ui.view.YoldaAiGlow.setListening(true);
+			return null;
+		});
+		waitIdle(1000);
+		screenshot("dikey_hey_yolda_dinliyor");
+		me.aap.fermata.ui.view.VoiceGlowView[] g = new me.aap.fermata.ui.view.VoiceGlowView[1];
+		onMain(a -> {
+			android.widget.TextView said = new android.widget.TextView(a.getContext());
+			said.setText("TRT Haber'i aç");
+			g[0] = new me.aap.fermata.ui.view.VoiceGlowView(a.getContext(), me.aap.fermata.ui.view.YoldaStyle.current(a.getContext()),
+					said, java.util.List.of("Kral FM'i aç", "Eve yol tarifi", "Sesi kıs", "Yakında eczane"));
+			a.addVoicePanel((androidx.constraintlayout.widget.ConstraintLayout) a.findViewById(R.id.main_activity), g[0]);
+			return null;
+		});
+		waitIdle(1200);
+		screenshot("dikey_sesli_panel_dinliyor");
+		int[] pr = onMain(a -> {
+			int[] p = new int[2];
+			g[0].pill.getLocationOnScreen(p);
+			android.util.DisplayMetrics dm = a.getContext().getResources().getDisplayMetrics();
+			return new int[]{p[0], p[1], p[0] + g[0].pill.getWidth(), p[1] + g[0].pill.getHeight(), dm.widthPixels, dm.heightPixels,
+					g[0].pill.isShown() ? 1 : 0};
+		});
+		Log.i(TAG, "Sesli panel: " + java.util.Arrays.toString(pr));
+		assertTrue("Sesli panel görünmeli", pr[6] == 1);
+		assertTrue("Sesli panel ekrana sığmalı: " + java.util.Arrays.toString(pr),
+				(pr[0] >= 0) && (pr[1] >= 0) && (pr[2] <= pr[4]) && (pr[3] <= pr[5]) && (pr[2] - pr[0] > 0));
+		onMain(a -> {
+			g[0].showResult("TRT Haber açılıyor");
+			return null;
+		});
+		waitIdle(1200);
+		screenshot("dikey_sesli_panel_sonuc");
+		assertEquals("TRT Haber açılıyor", String.valueOf(onMain(a -> g[0].resultText())));
+		onMain(a -> {
+			if (g[0].getParent() instanceof ViewGroup p) p.removeView(g[0]);
+			me.aap.fermata.ui.view.YoldaAiGlow.setListening(false);
+			return null;
+		});
+		waitIdle(500);
+		assertTrue("Dinleme bitince düğmeler eski hâline dönmeli", !onMain(a -> me.aap.fermata.ui.view.YoldaAiGlow.isListening()));
+	}
+
 	@Test
 	public void dikeyEkranlar() {
 		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));

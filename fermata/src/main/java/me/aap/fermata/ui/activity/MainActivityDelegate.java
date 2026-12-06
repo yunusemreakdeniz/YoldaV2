@@ -1916,6 +1916,33 @@ public class MainActivityDelegate extends ActivityDelegate
 	 * Sesli asistan düğmesi: temanın renkleriyle ışıklı "küre" — ortadan yayılan renk, üstte cam parıltısı,
 	 * ince parlak kenar ve dışta yumuşak hale; gölgesi de temanın renginde.
 	 */
+	/**
+	 * Sesli asistan panelini ekranın üstüne yerleştirir. Araçta (sol menülü düzen) menü kararmaz, panel menünün
+	 * sağında açılır. Testler de paneli bununla kurar (emülatörde mikrofon yok).
+	 */
+	public void addVoicePanel(ConstraintLayout cl, me.aap.fermata.ui.view.VoiceGlowView glow) {
+		Context ctx = cl.getContext();
+		ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, 0);
+		lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
+		lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
+		lp.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
+		lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+		glow.setElevation(toIntPx(ctx, 40));
+		try {
+			me.aap.fermata.ui.view.YoldaRail rail = yoldaRail;
+			if ((rail != null) && rail.isShown() && (rail.getWidth() > 0)) {
+				int[] hl = new int[2], rl = new int[2];
+				cl.getLocationInWindow(hl);
+				rail.getLocationInWindow(rl);
+				int right = rl[0] - hl[0] + rail.getWidth();
+				if ((right > 0) && (right < cl.getWidth() / 2)) glow.setLeftInset(right);
+			}
+		} catch (Throwable ex) {
+			Log.e(ex, "Sesli asistan: sol menü ölçülemedi");
+		}
+		cl.addView(glow, lp);
+	}
+
 	private void styleVoiceButton(android.widget.FrameLayout b) {
 		Context ctx = b.getContext();
 		me.aap.fermata.ui.view.YoldaStyle.Theme t = me.aap.fermata.ui.view.YoldaStyle.current(ctx);
@@ -4018,26 +4045,7 @@ public class MainActivityDelegate extends ActivityDelegate
 					me.aap.fermata.ui.fragment.YoldaVoice.notUnderstood(MainActivityDelegate.this, cmd);
 			};
 			glow.setOnClickListener(v -> destroy()); // dokununca vazgeç
-			ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, 0);
-			lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
-			lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
-			lp.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
-			lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
-			glow.setElevation(toIntPx(ctx, 40));
-			// araç (sol menülü düzen): menü kararmaz, panel menünün sağında açılır
-			try {
-				me.aap.fermata.ui.view.YoldaRail rail = yoldaRail;
-				if ((rail != null) && rail.isShown() && (rail.getWidth() > 0)) {
-					int[] hl = new int[2], rl = new int[2];
-					cl.getLocationInWindow(hl);
-					rail.getLocationInWindow(rl);
-					int right = rl[0] - hl[0] + rail.getWidth();
-					if ((right > 0) && (right < cl.getWidth() / 2)) glow.setLeftInset(right);
-				}
-			} catch (Throwable ex) {
-				Log.e(ex, "Sesli asistan: sol menü ölçülemedi");
-			}
-			cl.addView(glow, lp);
+			addVoicePanel(cl, glow);
 			return true;
 		}
 
