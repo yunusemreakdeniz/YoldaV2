@@ -8009,7 +8009,22 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	@SuppressLint("ClickableViewAccessibility")
+	/**
+	 * Kart yazılarının ek ölçeği: araçta kart üstündeki veriler sıkışıyordu (araç yazı ölçeği 1,1); kart kurulurken
+	 * yazılar biraz küçülür, sol sütun ve başlık aynı kalır.
+	 */
+	private static float cardTextScale = 1f;
+
 	private View card(Context ctx, YoldaDeck.Card c, int pos) {
+		cardTextScale = lowFx ? 0.88f : 1f;
+		try {
+			return buildCard(ctx, c, pos);
+		} finally {
+			cardTextScale = 1f;
+		}
+	}
+
+	private View buildCard(Context ctx, YoldaDeck.Card c, int pos) {
 		Look lk = look(c);
 		boolean noble = noble();
 		// Asil: kart koyu cam, renk yalnız vurguda (simge, ince çizgi, kenar, etiket, Aç düğmesi)
@@ -8172,7 +8187,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		title.setMaxLines(1);
 		title.setEllipsize(TextUtils.TruncateAt.END);
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title, narrowCard ? 14 : 16,
-				narrowCard ? Math.min(22, fz.title()) : fz.title(), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+				Math.max(narrowCard ? 14 : 16, Math.round((narrowCard ? Math.min(22, fz.title()) : fz.title()) * cardTextScale)), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
 		names.addView(title, new LinearLayout.LayoutParams(-1, -2));
 		head.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
 		fade.add(names);
@@ -8281,7 +8296,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			TextView hb = text(ctx, "", Math.round(fz.big() * 1.15f), true, 0xFFFFFFFF);
 			hb.setText(hero.big());
 			hb.setMaxLines(1);
-			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(hb, 24, Math.round(fz.big() * 1.15f), 2,
+			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(hb, 24, Math.max(24, Math.round(fz.big() * 1.15f * cardTextScale)), 2,
 					android.util.TypedValue.COMPLEX_UNIT_SP);
 			hv.addView(hb, new LinearLayout.LayoutParams(-1, dp(Math.round(fz.big() * 1.3f))));
 			String hl = hero.l1() + (hero.l2().isEmpty() ? "" : "  ·  ");
@@ -10725,7 +10740,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private static TextView text(Context ctx, String s, float size, boolean bold, int color) {
 		TextView v = new TextView(ctx);
 		v.setText(s);
-		v.setTextSize(YoldaStyle.type(size) * YoldaStyle.textScale(ctx));
+		v.setTextSize(YoldaStyle.type(size) * YoldaStyle.textScale(ctx) * cardTextScale);
 		v.setTextColor(color);
 		if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
 		return v;
