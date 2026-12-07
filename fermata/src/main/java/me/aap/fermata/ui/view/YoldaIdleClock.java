@@ -25,7 +25,6 @@ import java.util.Locale;
 import me.aap.fermata.R;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
-import me.aap.fermata.ui.fragment.YoldaRadar;
 import me.aap.fermata.ui.fragment.YoldaSpeak;
 import me.aap.fermata.ui.fragment.YoldaWake;
 import me.aap.fermata.ui.fragment.YoldaWeather;
@@ -33,7 +32,7 @@ import me.aap.fermata.ui.fragment.YoldaWeather;
 /**
  * Bekleme saati: ana ekranda bir süre (1 / 2 / 5 / 10 dk) dokunulmazsa çalışma alanında analog saat. Sol sütun
  * (v5) yerinde kalır. Yüzler: Klasik (rakamlı, saniye ibreli) ve Sade (rakamsız, çalan bilgisiyle); gece kısık
- * (hava kararınca loş). Dokununca, araç hareket edince, bir sayfa / video / sesli komut açılınca kapanır.
+ * (hava kararınca loş). Araç hareket ederken de açılır. Dokununca, bir sayfa / video / sesli komut açılınca kapanır.
  * Ayar: Menü → Bekleme saati (varsayılan kapalı).
  */
 @SuppressLint("ViewConstructor")
@@ -169,13 +168,8 @@ public final class YoldaIdleClock extends View {
 		Context ctx = getContext();
 		int min = minutes(ctx);
 		long now = SystemClock.elapsedRealtime();
-		// hareket: GPS hızı duran araçta da birkaç km/s oynar; saat yalnız birkaç saniye süren gerçek
-		// hareketle kapanır (önceden tek bir 5 km/s okuması saati kapatıyor, gelmesini de geciktiriyordu)
-		boolean fast = YoldaRadar.hasFix() && (YoldaRadar.speed >= MOVE_KMH);
-		if (!fast) movingSince = 0;
-		else if (movingSince == 0) movingSince = now;
-		boolean moving = fast && (now - movingSince >= MOVE_MS);
-		String why = (min <= 0) ? "kapalı" : moving ? ("hareket " + YoldaRadar.speed + " km/s") : blockReason();
+		// araç hareket ederken de açılır (kullanıcı isteği: sürüşte de saat; dokunarak uyandırır)
+		String why = (min <= 0) ? "kapalı" : blockReason();
 		if (getVisibility() == VISIBLE) {
 			if (why != null) {
 				me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati kapandı: " + why);
@@ -183,14 +177,9 @@ public final class YoldaIdleClock extends View {
 			} else invalidate();
 			return;
 		}
-		// açılırken: konuşma sürüyorsa ya da araç hızlıysa bekle (kapatmazlar; yalnız açılmayı erteler)
-		if ((why == null) && !fast && !YoldaSpeak.isSpeaking() && (now - lastTouch >= min * 60_000L)) show();
+		// açılırken: konuşma sürüyorsa bekle (kapatmaz; yalnız açılmayı erteler)
+		if ((why == null) && !YoldaSpeak.isSpeaking() && (now - lastTouch >= min * 60_000L)) show();
 	}
-
-	/** Araç hareket ediyor sayılır: bu hız ve üstü, en az bu kadar süre. */
-	private static final int MOVE_KMH = 10;
-	private static final long MOVE_MS = 3000;
-	private long movingSince;
 
 	/** Saati engelleyen ekran durumu (null: yok): ana ekran dışı, kart içi, video, sesli komut. */
 	@Nullable
