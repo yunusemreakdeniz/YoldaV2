@@ -166,6 +166,20 @@ public class YoldaLogicTest {
 	// ---- müzik: reklamın sonu şarkının sonu değil ----
 
 	@Test
+	public void geminiSesiParcalari() {
+		// ilk parça kısa (çabuk gelsin), sonrakiler birleşik; hiçbir söz kaybolmaz
+		String t = "Yarın İstanbul'da hava yağmurlu. Sıcaklık 9 derece olacak. Akşam saatlerinde rüzgar kuvvetleniyor, "
+				+ "dışarı çıkarken şemsiye almayı unutma! Hafta sonu ise güneşli ve ılık bir hava bekleniyor.";
+		java.util.List<String> p = YoldaGeminiVoice.chunks(t);
+		assertTrue("birden çok parça: " + p, p.size() >= 2);
+		assertTrue("ilk parça kısa: " + p.get(0), p.get(0).length() <= 90);
+		assertEquals("Yarın İstanbul'da hava yağmurlu. Sıcaklık 9 derece olacak.", p.get(0));
+		assertEquals(t.replaceAll("\\s+", " "), String.join(" ", p));
+		assertEquals(java.util.List.of("Tamam"), YoldaGeminiVoice.chunks("Tamam"));
+		for (String s : p) assertTrue(s.length() <= 220);
+	}
+
+	@Test
 	public void guncellemeShizukuKomutu() {
 		// Play Store kaynağıyla, dosya standart girişten: Android Auto Yolda'yı göstermeye devam eder
 		assertEquals("pm install -r -i com.android.vending -S 1234", YoldaInstaller.installCommand(1234));

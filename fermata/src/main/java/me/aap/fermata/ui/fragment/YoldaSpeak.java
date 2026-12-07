@@ -53,13 +53,14 @@ public final class YoldaSpeak {
 	public static void say(Context ctx, String text) {
 		if ((text == null) || text.isEmpty()) return;
 		lastSpoken = text;
+		sayAt = android.os.SystemClock.elapsedRealtime();
 		YoldaLog.add("Hey Yolda yanıtı: " + text);
 		if (!isEnabled(ctx)) return;
 		// Konuşma istendiği andan bitene dek "konuşuyor": Gemini sesi inerken / çalarken de (yoksa mikrofon
 		// 1,2 sn sonra açılıp Gemini'nin söylediklerini yazıyor, "Hey Yolda" da onun sesiyle uyanıyordu)
 		markBusy();
 		if (YoldaGeminiVoice.on(ctx)) { // isteğe bağlı Gemini doğal sesi; olmazsa telefonun sesi
-			YoldaGeminiVoice.speak(ctx, text, () -> speakNow(ctx, text));
+			YoldaGeminiVoice.speak(ctx, text, t -> speakNow(ctx, t));
 			return;
 		}
 		speakNow(ctx, text);
@@ -103,11 +104,15 @@ public final class YoldaSpeak {
 			if ((r == TextToSpeech.LANG_MISSING_DATA) || (r == TextToSpeech.LANG_NOT_SUPPORTED))
 				YoldaLog.add("Sesli yanıt: Türkçe ses paketi yok, varsayılan dil kullanılıyor");
 			tts.setSpeechRate(1.08f);
+			preferLocalVoice(tts);
 			tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
 					.setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
 			tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
 				@Override
 				public void onStart(String id) {
+					long at = sayAt;
+					sayAt = 0;
+					if (at > 0) YoldaLog.add("Sesli yanıt " + (android.os.SystemClock.elapsedRealtime() - at) + " ms'de başladı (telefonun sesi)");
 					markBusy();
 					notifyLong(longText);
 				}
@@ -135,6 +140,31 @@ public final class YoldaSpeak {
 			pending = null;
 			if (p != null) speak(app, p);
 		});
+	}
+
+	/** Yanıtın istendiği an (gecikmeyi günlüğe yazmak için), 0: yok. */
+	private static volatile long sayAt;
+
+	/**
+	 * Seçili Türkçe ses internet gerektiriyorsa (her cümle sunucudan gelir, okuma geç başlar) telefondaki en iyi
+	 * yüklü Türkçe sese geç.
+	 */
+	private static void preferLocalVoice(TextToSpeech t) {
+		try {
+			android.speech.tts.Voice cur = t.getVoice();
+			if ((cur == null) || !cur.isNetworkConnectionRequired()) return;
+			android.speech.tts.Voice best = null;
+			for (android.speech.tts.Voice v : t.getVoices()) {
+				if (!"tr".equals(v.getLocale().getLanguage()) || v.isNetworkConnectionRequired()) continue;
+				if ((v.getFeatures() != null) && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+				if ((best == null) || (v.getQuality() > best.getQuality())) best = v;
+			}
+			if (best != null) {
+				t.setVoice(best);
+				YoldaLog.add("Sesli yanıt: internetsiz Türkçe ses seçildi (" + best.getName() + ")");
+			}
+		} catch (Throwable ignore) {
+		}
 	}
 
 	/** Ekranda "Okumayı durdur" düğmesini gösterecek dinleyici (true: uzun okuma başladı, false: bitti / durdu). */
