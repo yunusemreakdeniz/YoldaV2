@@ -179,8 +179,9 @@ public class DefaultMediaLib extends BasicEventBroadcaster<PreferenceStore.Liste
 		} else {
 			getItem(parentMediaId).then(i -> {
 				if (i instanceof BrowsableItem) {
-					return ((BrowsableItem) i).getChildren().then(children -> {
-						if (children.isEmpty()) return completedEmptyList();
+					return ((BrowsableItem) i).<Item>getChildren().then(all -> {
+						if (all.isEmpty()) return completedEmptyList();
+						List<Item> children = yoldaChannelOrder(all);
 						List<MediaItem> items = new ArrayList<>(children.size());
 						return Async.forEach(c -> c.asMediaItem().map(items::add), children).map(r -> items);
 					});
@@ -189,6 +190,22 @@ public class DefaultMediaLib extends BasicEventBroadcaster<PreferenceStore.Liste
 				}
 			}).onFailure(this::log).onCompletion((r, f) -> result.sendResult(r, null));
 		}
+	}
+
+	/**
+	 * Yolda: araçtaki listede (Yolda Liste) TV / radyo kanalları kullanıcının sırasıyla, gizlenenler olmadan.
+	 * Yalnız tümü canlı yayın olan listelere uygulanır (klasörler, dosyalar, YouTube olduğu gibi kalır).
+	 */
+	private <I extends Item> List<I> yoldaChannelOrder(List<I> children) {
+		for (Item c : children) {
+			if (!(c instanceof PlayableItem) || !((PlayableItem) c).isStream()) return children;
+		}
+		Context ctx = getContext();
+		List<I> l = new ArrayList<>(children);
+		me.aap.fermata.ui.fragment.YoldaChannelOrder.sort(l,
+				me.aap.fermata.ui.fragment.YoldaChannelOrder.order(ctx), Item::getId);
+		l.removeIf(c -> me.aap.fermata.ui.fragment.YoldaChannelOrder.isHidden(ctx, c.getName()));
+		return l;
 	}
 
 	@Override

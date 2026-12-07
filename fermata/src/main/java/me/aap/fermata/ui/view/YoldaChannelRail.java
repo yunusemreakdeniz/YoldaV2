@@ -148,11 +148,25 @@ public final class YoldaChannelRail extends FrameLayout {
 		if (!(root instanceof MediaLib.BrowsableItem br)) {
 			return me.aap.utils.async.Completed.completed(new ArrayList<>());
 		}
+		Context ctx = a.getContext();
 		return br.getPlayableChildren(true).map(l -> {
 			List<MediaLib.PlayableItem> out = new ArrayList<>();
 			for (MediaLib.PlayableItem pi : l) if (pi.isVideo()) out.add(pi);
-			return out;
+			return userOrder(ctx, out, cur.getId());
 		});
+	}
+
+	/**
+	 * Kullanıcının TV kartında / Kanallar ekranında yaptığı sıra ve gizlediği kanallar (çalan kanal gizli olsa da
+	 * şeritte kalır, yeri bulunsun diye).
+	 */
+	static List<MediaLib.PlayableItem> userOrder(Context ctx, List<MediaLib.PlayableItem> l, String curId) {
+		List<MediaLib.PlayableItem> out = new ArrayList<>(l);
+		me.aap.fermata.ui.fragment.YoldaChannelOrder.sort(out,
+				me.aap.fermata.ui.fragment.YoldaChannelOrder.order(ctx), MediaLib.PlayableItem::getId);
+		out.removeIf(p -> !p.getId().equals(curId)
+				&& me.aap.fermata.ui.fragment.YoldaChannelOrder.isHidden(ctx, p.getName()));
+		return out;
 	}
 
 	private void fill(MainActivityDelegate a, List<MediaLib.PlayableItem> l, String curId) {
