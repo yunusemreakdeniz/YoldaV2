@@ -136,7 +136,7 @@ public class WeatherFragment extends MainActivityFragment {
 					+ YoldaRouteWeather.cond(st.code(), st.temp()));
 			YoldaKit.add(sec, r, (i == 0) ? 8 : 2);
 		}
-		YoldaKit.add(sec, YoldaKit.label(ctx, "Saatler yol süresinden tahmin; hava yarım saatte bir yenilenir"), 6);
+		YoldaKit.add(sec, YoldaKit.label(ctx, "Tahmini saat · yarım saatte bir yenilenir"), 6);
 		return sec;
 	}
 
