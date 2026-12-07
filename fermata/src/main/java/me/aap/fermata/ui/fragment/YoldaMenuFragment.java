@@ -383,7 +383,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		st.setPadding(dp(18), dp(16), dp(18), dp(16));
 		st.setBackground(YoldaStyle.glass(ctx, t, 22));
 		st.setClickable(true);
-		st.setOnClickListener(v -> a.showFragment(R.id.yolda_setup_fragment));
+		st.setOnClickListener(v -> YoldaSetupFragment.openWizard(a));
 		TextView stt = text(ctx, ok
 				? "Araç modu hazır ✓  Araçta Yolda kendi tasarımıyla açılır."
 				: (YoldaInstaller.isCarReady(ctx)

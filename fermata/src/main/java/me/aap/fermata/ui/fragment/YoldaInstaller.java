@@ -42,9 +42,14 @@ public final class YoldaInstaller {
 		prefs(ctx).edit().putBoolean(SEEN_KEY, true).apply();
 	}
 
-	private static android.content.SharedPreferences prefs(Context ctx) {
-		return ctx.getApplicationContext().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS,
-				Context.MODE_PRIVATE);
+	/**
+	 * Bu cihaza ait kurulum durumu. Yedeğe girmez (backup_descriptor, data_extraction_rules): silip yeniden
+	 * kurunca Android eski "araçta açıldı" bilgisini geri yükleyip sihirbazı atlatmasın.
+	 */
+	public static final String DEVICE_PREFS = "yolda_device";
+
+	static android.content.SharedPreferences prefs(Context ctx) {
+		return ctx.getApplicationContext().getSharedPreferences(DEVICE_PREFS, Context.MODE_PRIVATE);
 	}
 
 	/** Kurulumu yapan uygulamanın okunur adı (KingInstaller Play Store gibi görünür). */

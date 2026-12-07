@@ -82,7 +82,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 	@Override
 	public void onHiddenChanged(boolean hidden) {
 		super.onHiddenChanged(hidden);
-		if (hidden) permsRequested = false; // bir dahaki girişte yine sihirbaz
+		if (hidden) permsRequested = forceWizard = false; // bir dahaki girişte yine sihirbaz
 		if (!hidden && root != null) render();
 	}
 
@@ -90,6 +90,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 	public void onDestroyView() {
 		if (root != null) root.removeCallbacks(stepPoll);
 		removeShizukuListener();
+		permsRequested = forceWizard = false;
 		super.onDestroyView();
 	}
 
@@ -144,7 +145,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 
 		boolean ready = YoldaInstaller.isCarReady(ctx);
 		boolean seen = YoldaInstaller.seenInCar(ctx);
-		if (permsRequested || (ready && seen)) { // telefon izinleri (kartlardan gelindi) ya da her şey hazır
+		if (permsRequested || (ready && seen && !forceWizard)) { // telefon izinleri (kartlardan gelindi) ya da her şey hazır
 			col.addView(text(ctx, (ready && seen) ? "Araç modu hazır ✓" : "Telefon izinleri", 34, true));
 			TextView intro = text(ctx, (ready && seen)
 					? "Her şey tamam. Telefonu arabaya bağla; araç ekranında “Yolda”ya dokun, bu tasarım açılır."
@@ -191,6 +192,18 @@ public class YoldaSetupFragment extends MainActivityFragment {
 		a.showFragment(R.id.yolda_setup_fragment);
 	}
 
+	/** Araç kurulumunu (Ayarlar'dan) yeniden aç: hazır görünse de Android Auto adımları baştan gösterilir. */
+	public static void openWizard(MainActivityDelegate a) {
+		permsRequested = false;
+		forceWizard = true;
+		aaRefreshed = false;
+		prefs(a.getContext()).edit().remove(AA_DONE).apply();
+		a.showFragment(R.id.yolda_setup_fragment);
+	}
+
+	/** Ayarlar'dan açıldı: "hazır" özeti yerine sihirbaz. */
+	private static boolean forceWizard;
+
 	/** Sihirbazın şu anki adımı: 0 karşılama, 1 Shizuku'yu indir, 2 başlat, 3 hazırla, 4 Android Auto ayarı, 5 bağla. */
 	static int wizardStep(boolean ready, boolean started, boolean installed, boolean running, boolean aaDone) {
 		if (ready) return aaDone ? 5 : 4;
@@ -205,7 +218,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 	}
 
 	private static android.content.SharedPreferences prefs(Context ctx) {
-		return ctx.getApplicationContext().getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE);
+		return YoldaInstaller.prefs(ctx);
 	}
 
 	/** Shizuku kurulunca / çalışınca ekran kendiliğinden ilerlesin (izin penceresi onResume tetiklemeyebilir). */

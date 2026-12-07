@@ -175,6 +175,17 @@ public class YoldaLogicTest {
 		String bad = YoldaSetupFragment.carHelp("Paket yükleyici", "Shizuku izni yok");
 		assertTrue(bad.contains("✗ Kurulum kaynağı: Paket yükleyici"));
 		assertTrue(bad.contains("✗ Android Auto yenilenemedi (Shizuku izni yok)"));
+		// silip yeniden kurunca yedekten "araçta açıldı" geri gelip sihirbazı atlatmasın
+		assertEquals("yolda_device", YoldaInstaller.DEVICE_PREFS);
+		for (String f : new String[]{"src/main/res/xml/backup_descriptor.xml", "src/main/res/xml/data_extraction_rules.xml"}) {
+			try {
+				String x = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(f)), "UTF-8");
+				int n = x.split("yolda_device.xml", -1).length - 1;
+				assertEquals(f, f.contains("extraction") ? 2 : 1, n);
+			} catch (java.io.IOException ex) {
+				throw new AssertionError(ex);
+			}
+		}
 		assertEquals(6, bad.split("\n").length);
 	}
 

@@ -21,4 +21,7 @@
     <exclude
         domain="sharedpref"
         path="web.xml" />
+    <exclude
+        domain="sharedpref"
+        path="yolda_device.xml" />
 </full-backup-content>
