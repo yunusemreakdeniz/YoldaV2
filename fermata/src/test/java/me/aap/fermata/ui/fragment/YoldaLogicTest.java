@@ -166,6 +166,12 @@ public class YoldaLogicTest {
 	// ---- müzik: reklamın sonu şarkının sonu değil ----
 
 	@Test
+	public void guncellemeShizukuKomutu() {
+		// Play Store kaynağıyla, dosya standart girişten: Android Auto Yolda'yı göstermeye devam eder
+		assertEquals("pm install -r -i com.android.vending -S 1234", YoldaInstaller.installCommand(1234));
+	}
+
+	@Test
 	public void videoKalitesiSeviye() {
 		String[] lv = {"hd1080", "hd720", "large", "medium", "small", "tiny", "auto"};
 		assertEquals("hd720", me.aap.fermata.ui.view.YoldaStyle.expectedLevel(lv, "720"));

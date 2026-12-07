@@ -292,6 +292,26 @@ public class MainActivity extends SplitCompatActivityBase
 						FileProvider.getUriForFile(getApplicationContext(), getPackageName() + ".FileProvider",
 								f) : Uri.fromFile(f);
 
+				// Yolda: Shizuku açıksa Play Store kaynağıyla kur (Android Auto'da kalır, KingInstaller gerekmez);
+				// olmazsa normal kurulum (kaynak Yolda olur, Android Auto gizleyebilir: Kurulum'dan yeniden hazırlanır)
+				if (me.aap.fermata.ui.fragment.YoldaInstaller.shizukuGranted()) {
+					App.get().getExecutor().submit(() -> {
+						String err = me.aap.fermata.ui.fragment.YoldaInstaller.installUpdate(f);
+						if (err == null) {
+							me.aap.fermata.ui.fragment.YoldaLog.add("Güncelleme Shizuku ile Play Store kaynağıyla kuruldu");
+							return;
+						}
+						me.aap.fermata.ui.fragment.YoldaLog.add("Güncelleme Shizuku ile kurulamadı (" + err + "), normal kurulum açılıyor");
+						App.get().run(() -> {
+							me.aap.fermata.ui.view.YoldaStyle.toast(this, "Shizuku ile kurulamadı: normal kurulum. Sonra Kurulum'da araç modunu yeniden hazırla");
+							installApk(u, true);
+						});
+					});
+					return completedVoid();
+				}
+				if (me.aap.fermata.ui.fragment.YoldaInstaller.shizukuInstalled(this))
+					App.get().run(() -> me.aap.fermata.ui.view.YoldaStyle.toast(this,
+							"Shizuku çalışmıyor: normal kurulum. Android Auto'da görünmezse Kurulum'da araç modunu yeniden hazırla"));
 				try {
 					installApk(u, true);
 				} catch (Exception ex) {

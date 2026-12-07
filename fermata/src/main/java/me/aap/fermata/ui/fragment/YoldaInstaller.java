@@ -144,6 +144,46 @@ public final class YoldaInstaller {
 		return p;
 	}
 
+	/**
+	 * Uygulama içi güncelleme: indirilen APK'yı Shizuku kabuğunda Play Store kaynağıyla kurar
+	 * ({@code pm install -r -i com.android.vending -S <boyut>}, dosya standart girişten akar: kabuğun uygulamanın
+	 * klasörünü okuyabilmesi gerekmez). Normal kurulum kaynağı Yolda'ya çevirir ve Android Auto Yolda'yı gizler.
+	 * Arka iş parçacığında çağrılmalı. Başarılıysa null (sistem uygulamayı birazdan yeniden başlatır), değilse neden.
+	 */
+	@androidx.annotation.Nullable
+	public static String installUpdate(java.io.File apk) {
+		try {
+			if (!shizukuGranted()) return "Shizuku izni yok";
+			long size = apk.length();
+			if (size <= 0) return "APK boş";
+			Process proc = newProcess(new String[]{"sh", "-c", installCommand(size)});
+			if (proc == null) return "Shizuku kabuğu açılamadı";
+			try (java.io.InputStream in = new java.io.FileInputStream(apk);
+					 java.io.OutputStream out = proc.getOutputStream()) {
+				byte[] buf = new byte[64 * 1024];
+				int n;
+				while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+			}
+			StringBuilder res = new StringBuilder();
+			try (BufferedReader r = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
+				String line;
+				while ((line = r.readLine()) != null) res.append(line).append('\n');
+			}
+			int code = proc.waitFor();
+			String s = res.toString().trim();
+			if ((code == 0) || s.contains("Success")) return null;
+			return s.isEmpty() ? ("kod " + code) : s;
+		} catch (Throwable ex) {
+			Log.e(ex, "Shizuku ile güncelleme kurulamadı");
+			return ex.getClass().getSimpleName();
+		}
+	}
+
+	/** Standart girişten gelen APK'yı Play Store kaynağıyla kuran komut. */
+	static String installCommand(long size) {
+		return "pm install -r -i " + PLAY + " -S " + size;
+	}
+
 	/** Shizuku.newProcess gizli bir yöntem; yansıma ile çağrılır. */
 	private static Process newProcess(String[] cmd) throws Exception {
 		Method m = rikka.shizuku.Shizuku.class.getDeclaredMethod(
