@@ -331,6 +331,126 @@ public class YoldaCarSimTest {
 		}
 	}
 
+	/**
+	 * Araç performans ölçümü (düzeltmeleri ölçerek yapmak için): her görünümde boşta 15 sn ana iş parçacığının
+	 * meşgul süresi ve en çok zaman alan iletiler, süreç CPU'su (sesli uyanma kapalı / açık) ve deste kaydırılırken
+	 * takılan kareler. Sonuçlar "PERF" satırlarıyla günlüğe yazılır; boşta ana iş parçacığı %25'ten çok meşgulse düşer.
+	 */
+	@Test
+	public void aracPerformans() throws Exception {
+		List<String> fails = new ArrayList<>();
+		String pkg = ctx().getPackageName();
+		for (String view : CAR_VIEWS) {
+			setCarView(view);
+			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario.onActivity(x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			waitIdle(10_000); // açılış, ağ, ilk çizimler otursun
+			java.util.Map<String, long[]> by = new java.util.HashMap<>();
+			long[] tot = new long[2];
+			long[] st = new long[1];
+			String[] cur = new String[1];
+			android.util.Printer pr = s -> {
+				if (s.startsWith(">>>>> Dispatching")) {
+					st[0] = android.os.SystemClock.uptimeMillis();
+					cur[0] = s.replaceAll("@[0-9a-f]+", "").replaceAll("\\{[0-9a-f]+\\}", "").replaceFirst(">>>>> Dispatching to ", "");
+				} else if (s.startsWith("<<<<< Finished") && (cur[0] != null)) {
+					long d = android.os.SystemClock.uptimeMillis() - st[0];
+					tot[0] += d;
+					tot[1]++;
+					long[] e = by.computeIfAbsent(cur[0], k -> new long[2]);
+					e[0] += d;
+					e[1]++;
+					cur[0] = null;
+				}
+			};
+			long cpu0 = procCpuMs();
+			long t0 = android.os.SystemClock.uptimeMillis();
+			onMain(x -> {
+				android.os.Looper.getMainLooper().setMessageLogging(pr);
+				return null;
+			});
+			Thread.sleep(15_000);
+			onMain(x -> {
+				android.os.Looper.getMainLooper().setMessageLogging(null);
+				return null;
+			});
+			long wall = android.os.SystemClock.uptimeMillis() - t0;
+			long cpu = procCpuMs() - cpu0;
+			List<java.util.Map.Entry<String, long[]>> top = new ArrayList<>(by.entrySet());
+			top.sort((a, b) -> Long.compare(b.getValue()[0], a.getValue()[0]));
+			int busy = (int) (tot[0] * 100 / Math.max(1, wall));
+			Log.i(TAG, "PERF " + view + " boşta: ana iş parçacığı %" + busy + " (" + tot[0] + " ms / " + tot[1] + " ileti), süreç CPU %" + (cpu * 100 / Math.max(1, wall)));
+			for (int i = 0; i < Math.min(8, top.size()); i++)
+				Log.i(TAG, "PERF " + view + "   " + top.get(i).getValue()[0] + " ms · " + top.get(i).getValue()[1] + "× · " + top.get(i).getKey());
+			if (busy > 25) fails.add(view + " boşta ana iş parçacığı %" + busy);
+
+			// kaydırma: takılan kareler
+			shell("dumpsys gfxinfo " + pkg + " reset");
+			int n = onMain(x -> (x.getActiveFragment() instanceof YoldaDeckFragment d) ? d.getDeck().size() : 0);
+			for (int i = 0; i < Math.min(n, 12); i++) {
+				int k = i;
+				onMain(x -> {
+					if (x.getActiveFragment() instanceof YoldaDeckFragment d) d.scrollToCard(k);
+					return null;
+				});
+				Thread.sleep(450);
+			}
+			String gfx = shellOut("dumpsys gfxinfo " + pkg);
+			StringBuilder g = new StringBuilder();
+			for (String l : gfx.split("\n")) {
+				String s = l.trim();
+				if (s.startsWith("Total frames rendered") || s.startsWith("Janky frames") || s.startsWith("50th percentile")
+						|| s.startsWith("90th percentile") || s.startsWith("99th percentile") || s.startsWith("Number Slow UI thread")
+						|| s.startsWith("Number Slow bitmap uploads") || s.startsWith("Number Slow issue draw commands"))
+					if (g.indexOf(s) < 0) g.append(s).append(" | ");
+			}
+			Log.i(TAG, "PERF " + view + " kaydırma (" + Math.min(n, 12) + " kart): " + g);
+			scenario.close();
+			scenario = null;
+		}
+		// sesli uyanma açıkken süreç CPU'su (araçta hep açık)
+		prefs().edit().putBoolean("wake_enabled", true).commit();
+		setCarView("deck");
+		try {
+			scenario = ActivityScenario.launch(MainActivity.class);
+			waitIdle(12_000);
+			long c0 = procCpuMs();
+			long w0 = android.os.SystemClock.uptimeMillis();
+			Thread.sleep(15_000);
+			long c = procCpuMs() - c0;
+			long w = android.os.SystemClock.uptimeMillis() - w0;
+			Log.i(TAG, "PERF sesli uyanma açık, boşta süreç CPU %" + (c * 100 / Math.max(1, w)));
+		} finally {
+			prefs().edit().putBoolean("wake_enabled", false).commit();
+		}
+		assertTrue("Araçta boşta ana iş parçacığı fazla meşgul: " + fails, fails.isEmpty());
+	}
+
+	/** Bu sürecin toplam CPU süresi (kullanıcı + çekirdek), ms. */
+	private static long procCpuMs() {
+		try {
+			String s = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("/proc/self/stat")));
+			String[] f = s.substring(s.lastIndexOf(')') + 2).split(" ");
+			long ticks = Long.parseLong(f[11]) + Long.parseLong(f[12]); // utime, stime
+			return ticks * 1000 / android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK);
+		} catch (Exception ex) {
+			return 0;
+		}
+	}
+
+	private static String shellOut(String cmd) {
+		StringBuilder b = new StringBuilder();
+		try (ParcelFileDescriptor pfd = ui().executeShellCommand(cmd);
+				 FileInputStream in = new FileInputStream(pfd.getFileDescriptor())) {
+			byte[] buf = new byte[4096];
+			int n;
+			while ((n = in.read(buf)) > 0) b.append(new String(buf, 0, n));
+		} catch (Exception ex) {
+			Log.w(TAG, "shell: " + cmd, ex);
+		}
+		return b.toString();
+	}
+
 	/** Alçak araç ekranında (800×400) akaryakıt kartı: benzin, motorin ve LPG üçü de görünür. */
 	@Test
 	public void akaryakitAlcakEkran() {
