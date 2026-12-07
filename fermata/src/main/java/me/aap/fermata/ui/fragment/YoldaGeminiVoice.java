@@ -107,7 +107,7 @@ public final class YoldaGeminiVoice {
 		new Thread(() -> {
 			AudioManager am = app.getSystemService(AudioManager.class);
 			AudioFocusRequest focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-					.setAudioAttributes(ATTRS).build();
+					.setAudioAttributes(attrs()).build();
 			boolean focused = false;
 			try {
 				java.util.concurrent.Future<byte[]> next = ex.submit(() -> fetch(key, parts.get(0)));
@@ -219,14 +219,17 @@ public final class YoldaGeminiVoice {
 		}
 	}
 
-	private static final AudioAttributes ATTRS = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
-			.setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+	/** Ses özellikleri (ilk kullanımda: sınıf Android'siz birim testinde de yüklenebilsin). */
+	private static AudioAttributes attrs() {
+		return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
+				.setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+	}
 
 	/** Bir parçayı çal (ses odağı çağıranda); "dur" denince hemen biter. */
 	private static void play(byte[] pcm) {
 		AudioTrack t = null;
 		try {
-			t = new AudioTrack.Builder().setAudioAttributes(ATTRS)
+			t = new AudioTrack.Builder().setAudioAttributes(attrs())
 					.setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE)
 							.setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
 					.setBufferSizeInBytes(pcm.length).setTransferMode(AudioTrack.MODE_STATIC).build();
