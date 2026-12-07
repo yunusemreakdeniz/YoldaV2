@@ -405,6 +405,43 @@ public class YoldaCarSimTest {
 					if (g.indexOf(s) < 0) g.append(s).append(" | ");
 			}
 			Log.i(TAG, "PERF " + view + " kaydırma (" + Math.min(n, 12) + " kart): " + g);
+
+			// sayfa ↔ ana ekran geçişleri: her geçişin ilk kareye dek süresi ve en çok zaman alan iletiler
+			by.clear();
+			onMain(x -> {
+				android.os.Looper.getMainLooper().setMessageLogging(pr);
+				return null;
+			});
+			int[] pages = {R.id.yolda_weather_fragment, R.id.yolda_radar_fragment, R.id.yolda_channels_fragment};
+			StringBuilder tr = new StringBuilder();
+			for (int pg : pages) {
+				for (int target : new int[]{pg, R.id.home_fragment}) {
+					long[] done = new long[1];
+					long s0 = android.os.SystemClock.uptimeMillis();
+					onMain(x -> {
+						x.showFragment(target);
+						android.view.Choreographer.getInstance().postFrameCallback(ft -> done[0] = android.os.SystemClock.uptimeMillis());
+						return null;
+					});
+					long until = s0 + 5000;
+					while ((done[0] == 0) && (android.os.SystemClock.uptimeMillis() < until)) Thread.sleep(10);
+					tr.append(ctx().getResources().getResourceEntryName(target).replace("_fragment", "").replace("yolda_", ""))
+							.append(' ').append((done[0] > 0) ? (done[0] - s0) : -1).append(" ms · ");
+					Thread.sleep(1500);
+				}
+			}
+			onMain(x -> {
+				android.os.Looper.getMainLooper().setMessageLogging(null);
+				return null;
+			});
+			Log.i(TAG, "PERF " + view + " geçişler: " + tr);
+			List<java.util.Map.Entry<String, long[]>> tt = new ArrayList<>(by.entrySet());
+			tt.sort((a, b) -> Long.compare(b.getValue()[0], a.getValue()[0]));
+			for (int i = 0; i < Math.min(10, tt.size()); i++)
+				Log.i(TAG, "PERF " + view + " geçiş   " + tt.get(i).getValue()[0] + " ms · " + tt.get(i).getValue()[1] + "× · " + tt.get(i).getKey());
+			for (String l : YoldaLog.read(ctx()).split("\n"))
+				if (l.contains("Kurulum ·")) Log.i(TAG, "PERF " + view + " " + l);
+			YoldaLog.clear(ctx());
 			scenario.close();
 			scenario = null;
 		}

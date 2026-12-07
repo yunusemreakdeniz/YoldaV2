@@ -61,8 +61,10 @@ public class WebToolBarMediator implements ToolBarView.Mediator {
 	}
 
 	public void setButtonsVisibility(ToolBarView tb, boolean back, boolean forward) {
-		tb.findViewById(me.aap.utils.R.id.tool_bar_back_button).setVisibility(back ? VISIBLE : GONE);
-		tb.findViewById(R.id.browser_forward).setVisibility(forward ? VISIBLE : GONE);
+		android.view.View b = tb.findViewById(me.aap.utils.R.id.tool_bar_back_button);
+		if (b != null) b.setVisibility(back ? VISIBLE : GONE);
+		android.view.View f = tb.findViewById(R.id.browser_forward);
+		if (f != null) f.setVisibility(forward ? VISIBLE : GONE);
 	}
 
 	private EditText createAddress(ToolBarView tb, WebBrowserFragment f) {

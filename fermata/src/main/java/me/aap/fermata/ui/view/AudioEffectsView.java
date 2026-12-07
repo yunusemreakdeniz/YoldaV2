@@ -512,7 +512,7 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 		if ((direction == FOCUS_UP) && (focused != null) && (focused.getId() == R.id.equalizer_switch)) {
 			View v = MainActivityDelegate.get(getContext()).getToolBar()
 					.findViewById(me.aap.utils.R.id.tool_bar_back_button);
-			if (v.getVisibility() == VISIBLE) return v;
+			if ((v != null) && (v.getVisibility() == VISIBLE)) return v; // Yolda başlıklarında geri düğmesi yok
 		}
 
 		return super.focusSearch(focused, direction);
