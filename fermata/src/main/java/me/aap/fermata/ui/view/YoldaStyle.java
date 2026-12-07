@@ -327,6 +327,11 @@ public final class YoldaStyle {
 		}
 	}
 
+	/** Son ölçülen oynayan video kalitesi (YouTube sayfası yazar; günlük ve test için), ölçülmediyse 0. */
+	public static volatile int lastPlayingLines;
+	/** Son kalite ölçümünün günlük satırı. */
+	public static volatile String lastQualityNote = "";
+
 	/** YouTube kalite seviyesinin satır sayısı: hd720 → 720, large → 480, medium → 360 (bilinmiyorsa 0). */
 	public static int levelLines(String level) {
 		if (level == null) return 0;

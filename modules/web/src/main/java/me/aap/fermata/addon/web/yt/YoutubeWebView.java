@@ -522,10 +522,6 @@ public class YoutubeWebView extends FermataWebView {
 				"setVideoQuality(" + idx + ", 0, true);");
 	}
 
-	/** Son ölçülen oynayan kalite (test ve günlük için): "720" gibi satır sayısı; ölçülmediyse 0. */
-	public static volatile int lastPlayingLines;
-	/** Son ölçümün günlük satırı. */
-	public static volatile String lastQualityNote = "";
 	private int qualityCheckId;
 
 	/**
@@ -571,8 +567,8 @@ public class YoutubeWebView extends FermataWebView {
 					" · oynayan " + ((lines > 0) ? (lines + "p") : "?") + " (" + w + "×" + h + ")" +
 					((top > 0) ? (" · sunulan en yüksek " + top + "p") : " · seviye listesi yok") +
 					(low ? ((attempt < 20) ? " · uygulanmadı, yeniden istendi" : " · uygulanamadı") : "");
-			lastPlayingLines = lines;
-			lastQualityNote = note;
+			me.aap.fermata.ui.view.YoldaStyle.lastPlayingLines = lines;
+			me.aap.fermata.ui.view.YoldaStyle.lastQualityNote = note;
 			me.aap.fermata.ui.fragment.YoldaLog.add(note);
 			if (low && (attempt < 20)) {
 				setPreferredVideoQuality(want);

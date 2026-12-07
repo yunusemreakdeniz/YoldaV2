@@ -484,7 +484,7 @@ public class YoldaPlaybackTest {
 			List<YtMusic.Track> l = YtMusic.searchVideos("trt haber").get(null, 45, TimeUnit.SECONDS);
 			Assume.assumeTrue("Video araması sonuç vermedi", (l != null) && !l.isEmpty());
 			String url = "https://m.youtube.com/watch?v=" + l.get(0).id();
-			me.aap.fermata.addon.web.yt.YoutubeWebView.lastQualityNote = "";
+			me.aap.fermata.ui.view.YoldaStyle.lastQualityNote = "";
 			onMain(a -> {
 				Object f = a.showFragment(R.id.youtube_fragment);
 				try {
@@ -497,17 +497,17 @@ public class YoldaPlaybackTest {
 			boolean playing = waitFor(40_000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying()));
 			Assume.assumeTrue("YouTube videosu bu ağdan oynamadı", playing);
 			boolean measured = waitFor(90_000, () -> {
-				String n = me.aap.fermata.addon.web.yt.YoutubeWebView.lastQualityNote;
+				String n = me.aap.fermata.ui.view.YoldaStyle.lastQualityNote;
 				return n.contains("oynayan") && (n.contains("uygulanamadı") || !n.contains("yeniden istendi"));
 			});
-			String note = me.aap.fermata.addon.web.yt.YoutubeWebView.lastQualityNote;
+			String note = me.aap.fermata.ui.view.YoldaStyle.lastQualityNote;
 			Log.i(TAG, "Gerçek kalite: " + note + " · günlük: " + YoldaLog.read(c).contains("Video kalitesi: istenen"));
 			assertTrue("Oynayan kalite ölçülmeli: " + note, measured);
 			int top = 0;
 			java.util.regex.Matcher mt = java.util.regex.Pattern.compile("sunulan en yüksek (\\d+)p").matcher(note);
 			if (mt.find()) top = Integer.parseInt(mt.group(1));
 			if (top >= 720)
-				assertTrue("720p sunuluyor ama daha düşük oynuyor: " + note, me.aap.fermata.addon.web.yt.YoutubeWebView.lastPlayingLines >= 720);
+				assertTrue("720p sunuluyor ama daha düşük oynuyor: " + note, me.aap.fermata.ui.view.YoldaStyle.lastPlayingLines >= 720);
 			onMain(a -> {
 				a.onBackPressed();
 				return null;
