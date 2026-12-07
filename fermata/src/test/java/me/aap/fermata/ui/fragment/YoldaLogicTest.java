@@ -135,6 +135,9 @@ public class YoldaLogicTest {
 		org.junit.Assert.assertFalse(YoldaWake.isWake(real1.replace("\"end\" : 0.720000", "\"end\" : 2.300000")));
 		// tek "yola" artık uyandırmaz; "hey yola" yalnız normal kipte
 		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"yola\"}"));
+		// güven / süre bilgisi olmayan tek "yolda" sıkı kipte uyandırmaz (sohbette gereksiz açılma); normal kipte uyandırır
+		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"yolda\"}"));
+		assertTrue(YoldaWake.isWake("{\"text\" : \"yolda\"}", false, false));
 		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"hey yola\"}"));
 		assertTrue(YoldaWake.isWake("{\"text\" : \"hey yola\"}", false, false));
 		// devamı olan ya da uzun cümle içi uyandırmaz

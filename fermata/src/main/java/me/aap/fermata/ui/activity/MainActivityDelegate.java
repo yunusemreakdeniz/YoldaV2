@@ -1706,6 +1706,14 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	public void startVoiceAssistant() {
+		// tanı: asistanı ne açtı (Hey Yolda, düğme, direksiyon tuşu, yeniden dinleme) — gereksiz açılmanın nedeni
+		try {
+			StackTraceElement[] st = new Throwable().getStackTrace();
+			StackTraceElement c = (st.length > 1) ? st[1] : null;
+			me.aap.fermata.ui.fragment.YoldaLog.add("Sesli asistan açıldı: " + ((c == null) ? "?"
+					: (c.getClassName().replaceAll(".*\\.", "") + "." + c.getMethodName())));
+		} catch (Throwable ignore) {
+		}
 		me.aap.fermata.ui.fragment.YoldaSpeak.stop(); // okuma sürüyorsa kes: kullanıcı konuşmak istiyor
 		ActivityFragment f = getActiveFragment();
 		if (!(f instanceof MainActivityFragment) || !((MainActivityFragment) f).startVoiceAssistant())
@@ -4076,8 +4084,12 @@ public class MainActivityDelegate extends ActivityDelegate
 			}).start();
 		}
 
+		/** Bu dinlemede konuşma başladı mı (yalnız konuşulduysa "tekrar söyler misin" diye yeniden dinlenir). */
+		private boolean heardSpeech;
+
 		@Override
 		public void onReadyForSpeech(Bundle params) {
+			heardSpeech = false;
 			if (!textInput) me.aap.fermata.ui.view.YoldaAiGlow.setListening(true); // düğmeler: "Dinliyorum…", ışıltı hızlanır
 			if (!textInput && me.aap.fermata.ui.view.YoldaStyle.glassActive && showGlow()) return;
 			getContextMenu().show(b -> {
@@ -4214,14 +4226,18 @@ public class MainActivityDelegate extends ActivityDelegate
 
 			if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
 				showAlert(getContext(), R.string.err_no_audio_record_perm);
-			} else if (!textInput && (error == SpeechRecognizer.ERROR_NO_MATCH)) {
-				// konuşuldu ama sözcük çıkarılamadı: yeniden "Hey Yolda" demeden tekrar dinle
+			} else if (!textInput && (error == SpeechRecognizer.ERROR_NO_MATCH) && heardSpeech) {
+				// konuşuldu ama sözcük çıkarılamadı: yeniden "Hey Yolda" demeden tekrar dinle. Hiç konuşulmadıysa
+				// (yanlış uyanma, sessizlik) yeniden açılmaz: önceden boşuna iki kez daha açılıyordu
 				me.aap.fermata.ui.fragment.YoldaVoice.listenAgain(MainActivityDelegate.this);
+			} else if (!textInput && (error == SpeechRecognizer.ERROR_NO_MATCH)) {
+				me.aap.fermata.ui.fragment.YoldaLog.add("Sesli asistan: konuşma duyulmadı, kapandı (yeniden dinlenmedi)");
 			}
 		}
 
 		@Override
 		public void onBeginningOfSpeech() {
+			heardSpeech = true;
 			if (statusText != null) statusText.setText("Seni duyuyorum…");
 		}
 

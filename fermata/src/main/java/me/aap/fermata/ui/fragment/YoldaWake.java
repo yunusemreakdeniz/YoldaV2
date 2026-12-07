@@ -393,7 +393,9 @@ public final class YoldaWake {
 		if (strict && (dur >= 0) && ((dur < 0.25) || (dur > 1.2))) return false;
 		if (STRONG.contains(r)) return (lead == 0) || !playing;
 		if (!strict && (r.equals("hey yola") || r.equals("ey yola"))) return lead == 0;
-		if (r.equals("yolda")) return !partial && !playing && (!strict || !conf.isEmpty() || (lead == 0));
+		// tek "yolda" (sohbette "yoldayım", "yolda kaldık" da böyle çıkar): sıkı kipte sözcük güveni ve süresi
+		// bilinmeli (önceden güven bilgisi yokken de uyanıyordu: gereksiz açılma)
+		if (r.equals("yolda")) return !partial && !playing && (!strict || (!conf.isEmpty() && (dur >= 0)));
 		if (r.equals("yola")) return !strict && !partial && !playing;
 		return false;
 	}
@@ -432,6 +434,14 @@ public final class YoldaWake {
 		try {
 			MainActivityDelegate o = (carOwner != null) ? carOwner : owner;
 			playing = (o != null) && o.getMediaSessionCallback().isPlaying();
+			android.media.AudioManager am = App.get().getSystemService(android.media.AudioManager.class);
+			if (am != null) {
+				int mode = am.getMode();
+				// telefon görüşmesi: karşı tarafın "yoldayım"ı asistanı açmasın
+				if ((mode == android.media.AudioManager.MODE_IN_CALL) || (mode == android.media.AudioManager.MODE_IN_COMMUNICATION)) return;
+				// başka uygulama da ses çalıyor (radyo, navigasyon sesi, Spotify): sıkı eşik, yalnız açık "hey yolda"
+				if (am.isMusicActive()) playing = true;
+			}
 		} catch (Throwable ignore) {
 		}
 		MainActivityDelegate oo = (carOwner != null) ? carOwner : owner;
