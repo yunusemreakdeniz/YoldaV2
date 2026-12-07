@@ -106,7 +106,11 @@ public class YoldaCarSimTest {
 				boolean shellHidden = !shellVisible(a);
 				boolean home = a.getActiveFragmentId() == R.id.home_fragment;
 				int texts = visibleTexts(a);
-				String why = (car ? "" : "araç değil; ") + (railOn ? "" : "sol sütun yok; ") + (shellHidden ? "" : "kabuk görünür; ")
+				// cam temada sağ alanın (gövde ve sayfa kapsayıcısı) zemini saydam: gerçek araçta simsiyah görünüyordu
+				View bodyV = a.getBody();
+				View frameV = (bodyV != null) ? bodyV.findViewById(R.id.frame_layout) : null;
+				String opaque = (opaqueBg(bodyV) ? "gövde zemini opak; " : "") + (opaqueBg(frameV) ? "sayfa kapsayıcısı zemini opak; " : "");
+				String why = opaque + (car ? "" : "araç değil; ") + (railOn ? "" : "sol sütun yok; ") + (shellHidden ? "" : "kabuk görünür; ")
 						+ (home ? "" : "ana sayfa değil; ") + ((texts >= 3) ? "" : ("ana sayfa boş (" + texts + " yazı); "));
 				if (!why.isEmpty()) fails.add(view + ": " + why);
 				return why.isEmpty();
@@ -117,6 +121,11 @@ public class YoldaCarSimTest {
 			waitIdle(1500);
 		}
 		assertTrue("Araç açılışı: " + fails, fails.isEmpty());
+	}
+
+	/** Görünümün zemini temadan gelen opak düz renk mi. */
+	private static boolean opaqueBg(@androidx.annotation.Nullable View v) {
+		return (v != null) && (v.getBackground() instanceof android.graphics.drawable.ColorDrawable cd) && ((cd.getColor() >>> 24) != 0);
 	}
 
 	/** Araçta ana sayfadan iç sayfaya gidip ⌂ ile dönünce de dolu ve kabuksuz. */

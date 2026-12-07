@@ -3440,6 +3440,16 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 	}
 
+	/** Temadan gelen düz renk zemini kaldırır (cam temada arkadaki ışıklı zemin görünsün). */
+	private static void clearThemeBg(@Nullable View v) {
+		if ((v != null) && (v.getBackground() instanceof android.graphics.drawable.ColorDrawable cd)) {
+			int c = cd.getColor();
+			if ((c >>> 24) != 0) me.aap.fermata.ui.fragment.YoldaLog.add(String.format(java.util.Locale.ROOT,
+					"Zemin: %s temadan opak renk #%08X geliyordu, saydam yapıldı", v.getClass().getSimpleName(), c));
+			v.setBackground(null);
+		}
+	}
+
 	private static boolean yoldaSplashShown;
 
 	/** Yolda açılışı (telefonda ve araçta): logo büyüyerek gelir, "Yolda" yazısı, sonra yumuşak geçiş. */
@@ -3539,6 +3549,11 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (me.aap.fermata.ui.view.YoldaStyle.glassActive) {
 			View root = a.findViewById(R.id.main_activity);
 			if (root != null) me.aap.fermata.ui.view.YoldaStyle.applyBackdrop(root);
+			// Gövde ve sayfa kapsayıcısı temanın colorBackground'unu alır; cam temada saydam olmalı. Gerçek araçta tema
+			// araç bağlamına kurulur ve bu renk koyu çözülebiliyor: sağ alan (Deste / Pano) simsiyah görünüyordu
+			// (bekleme saati gövdeyi gizleyince zemin görünüyordu). Kodda açıkça saydam.
+			clearThemeBg(body);
+			if (body != null) clearThemeBg(body.findViewById(R.id.frame_layout));
 			// Ekranlar arasında yumuşak geçiş
 			me.aap.utils.ui.activity.ActivityDelegate.fragmentEnterAnim = R.anim.yolda_enter;
 			me.aap.utils.ui.activity.ActivityDelegate.fragmentExitAnim = R.anim.yolda_exit;
