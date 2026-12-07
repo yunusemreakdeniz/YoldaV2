@@ -2,6 +2,7 @@ package me.aap.fermata.ui.fragment;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
 
 import android.app.UiAutomation;
 import android.content.Context;
@@ -359,6 +360,22 @@ public class YoldaCarSimTest {
 		Log.i(TAG, "Alçak ekranda akaryakıt: " + g + " | " + m + " | " + l);
 		if ((g != null) || (m != null) || (l != null)) // fiyatlar geldiyse üçü birden görünmeli
 			assertTrue("Alçak ekranda üç yakıt da görünmeli: " + g + " | " + m + " | " + l, (g != null) && (m != null) && (l != null));
+		String cut = onMain(x -> cutPrice(x.findViewById(R.id.main_activity)));
+		assertNull("Alçak ekranda fiyat kesik görünüyor: " + cut, cut);
+	}
+
+	/** "₺" içeren ve sonu … ile kesilmiş görünür yazı (yoksa null). */
+	private static String cutPrice(View v) {
+		if ((v == null) || !v.isShown()) return null;
+		if (v instanceof android.widget.TextView tv && tv.getText().toString().contains("₺")) {
+			android.text.Layout lay = tv.getLayout();
+			if ((lay != null) && (lay.getLineCount() > 0) && (lay.getEllipsisCount(lay.getLineCount() - 1) > 0)) return tv.getText().toString();
+		}
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			String r = cutPrice(g.getChildAt(i));
+			if (r != null) return r;
+		}
+		return null;
 	}
 
 	/** Hava kartında rota boyunca hava: tehlikeli durak kutuda; Rota havası düğmesi sayfada rota bölümünü açar. */

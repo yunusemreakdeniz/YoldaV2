@@ -6420,13 +6420,19 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			String ch = YoldaFuel.change(d);
 			CharSequence val = withTail(YoldaFuel.money(pr), ch.isEmpty() ? "—" : ch,
 					ch.isEmpty() ? 0x80FFFFFF : ((d > 0) ? 0xFFFCA5A5 : 0xFF86EFAC));
+			// yan yana kutuda değişim oku sığmıyor, fiyat "72,62 ₺…" diye kesiliyordu: kutuda yalnız fiyat
+			CharSequence cellVal = YoldaFuel.money(pr);
 			String lb = (ty.equals(sel) ? "● " : "") + YoldaFuel.label(ty);
 			View.OnClickListener pick = v -> {
 				YoldaFuel.setType(ctx, ty);
 				refreshCard(YoldaDeck.FUEL);
 			};
 			rows.add(new Kv(lb, val, 0xFFFFFFFF, pick));
-			cells.add(valueCell(ctx, lb, val, 0xFFFFFFFF, pick));
+			View cell = valueCell(ctx, lb, cellVal, 0xFFFFFFFF, pick);
+			if (cell instanceof ViewGroup cg && (cg.getChildAt(1) instanceof TextView pv))
+				androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(pv, 12, lowFx ? 20 : 18, 1,
+						android.util.TypedValue.COMPLEX_UNIT_SP);
+			cells.add(cell);
 		}
 		s.body = side ? grid(ctx, cells, 3, Math.max(52, Math.min(lowFx ? 72 : 66, room)), room) : kvRows(ctx, rows, room);
 		return s;
