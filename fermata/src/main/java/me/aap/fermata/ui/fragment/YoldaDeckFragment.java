@@ -4112,6 +4112,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		loadExtras(car);
 		YoldaVoice.preload(getActivityDelegate()); // sesli komutta kanal adları hazır olsun ("TRT Haber aç")
 		YoldaRadar.addListener(radarListener);
+		YoldaRouteWeather.addListener(routeWeatherListener);
 		return root;
 	}
 
@@ -4687,6 +4688,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private String lastRadarSub;
 	private long lastRadarRefresh;
 	/** Radar durumu değişince kart yazısı (en çok 3 sn'de bir; yazı aynıysa hiç) yenilenir. */
+	/** Rota havası geldi / değişti: hava kartı yeniden kurulur. */
+	private final Runnable routeWeatherListener = () -> {
+		if (isAdded()) refreshCard(YoldaDeck.WEATHER);
+	};
+
 	private final Runnable radarListener = () -> {
 		if (!isAdded() || isHidden()) return;
 		String s = radarSubtitle();
@@ -6241,12 +6247,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private Spec specWeather(Context ctx, YoldaDeck.Card c) {
 		YoldaWeather.Now w = weather;
 		Spec s = new Spec((w == null) ? "HAVA DURUMU" : up(shortCond(w.code()) + (w.place().isEmpty() ? "" : (" · " + w.place())))); // uzun yer adı kesilirse durum görünsün
-		s.act("Saatlik", R.drawable.yi_history, true, "Saatlik ve 7 günlük tahmin", v -> open(c));
+		YoldaRouteWeather.Route rw = YoldaRouteWeather.current();
+		if (rw != null) s.act("Rota havası", R.drawable.yi_nav, true, "Rota boyunca hava: " + rw.to(), v -> {
+			WeatherFragment.showRoute = true;
+			open(c);
+		});
+		else s.act("Saatlik", R.drawable.yi_history, true, "Saatlik ve 7 günlük tahmin", v -> open(c));
 		if (w != null) s.act("Dinle", R.drawable.yi_volume, false, "Hava durumunu sesli söyle", v -> {
 			int[] hl = hiLo(w);
 			String al = YoldaWeather.driveAlert(w);
 			YoldaSpeak.sayAlways(ctx, w.place() + ", " + w.temp() + " derece, " + YoldaWeather.text(w.code()) + ". En yüksek "
-					+ hl[0] + ", en düşük " + hl[1] + " derece." + (al.isEmpty() ? "" : (" Dikkat: " + al)));
+					+ hl[0] + ", en düşük " + hl[1] + " derece." + (al.isEmpty() ? "" : (" Dikkat: " + al)) + routeSpoken(rw));
 		});
 		int room = room(s);
 		if (w == null) return s;
@@ -6264,9 +6275,73 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			l2 = "Rüzgâr " + w.wind() + " km/s";
 			l2c = 0xA6FFFFFF;
 		}
-		s.body = bigBody(ctx, emojiBox(ctx, YoldaWeather.emoji(w.code())), w.temp() + "°", 0xFFFFFFFF,
-				YoldaWeather.text(w.code()) + " · En yüksek " + hl[0] + "° · En düşük " + hl[1] + "°", l2, l2c, room);
+		// rota boyunca hava: yer varsa gövdenin altında kutu; yoksa ikinci satırda en önemli durak
+		boolean box = (rw != null) && (room >= 190);
+		if ((rw != null) && !box) {
+			YoldaRouteWeather.Stop ws = YoldaRouteWeather.worst(rw.stops());
+			YoldaRouteWeather.Stop show = (ws != null) ? ws : rw.stops().get(rw.stops().size() - 1);
+			l2 = "Rotada " + show.place() + " " + YoldaRouteWeather.hhmm(show.etaMs()) + " · " + YoldaRouteWeather.cond(show.code(), show.temp());
+			l2c = (ws != null) ? 0xFFFDBA74 : 0xFF7DD3FC;
+		}
+		View main = bigBody(ctx, emojiBox(ctx, YoldaWeather.emoji(w.code())), w.temp() + "°", 0xFFFFFFFF,
+				YoldaWeather.text(w.code()) + " · En yüksek " + hl[0] + "° · En düşük " + hl[1] + "°", l2, l2c,
+				box ? (room - 100) : room);
+		if (!box) {
+			s.body = main;
+			return s;
+		}
+		LinearLayout col = vbox(ctx);
+		col.addView(main);
+		col.addView(routeBox(ctx, rw), topLp(-1, -2, dp(10)));
+		s.body = col;
 		return s;
+	}
+
+	/** Sesli hava durumuna rota: en önemli durak ve varış. */
+	private static String routeSpoken(@Nullable YoldaRouteWeather.Route rw) {
+		if (rw == null) return "";
+		YoldaRouteWeather.Stop ws = YoldaRouteWeather.worst(rw.stops());
+		YoldaRouteWeather.Stop end = rw.stops().get(rw.stops().size() - 1);
+		String s = "";
+		if (ws != null) s += " Rotada dikkat: " + ws.place() + ", saat " + YoldaRouteWeather.hhmm(ws.etaMs()) + " civarı "
+				+ YoldaWeather.text(ws.code()) + ", " + ws.temp() + " derece.";
+		return s + " Varışta " + end.place() + " " + YoldaWeather.text(end.code()) + ", " + end.temp() + " derece.";
+	}
+
+	/** Hava kartında rota kutusu: "ROTADA · ANKARA'YA 4 SA 40 DK", en önemli durak, varış. */
+	private View routeBox(Context ctx, YoldaRouteWeather.Route rw) {
+		YoldaRouteWeather.Stop ws = YoldaRouteWeather.worst(rw.stops());
+		YoldaRouteWeather.Stop end = rw.stops().get(rw.stops().size() - 1);
+		boolean warn = (ws != null) && (YoldaRouteWeather.hazard(ws.code(), ws.temp()) >= 2);
+		int ac = warn ? 0xFFFDBA74 : 0xFF7DD3FC;
+		LinearLayout b = vbox(ctx);
+		GradientDrawable g = new GradientDrawable();
+		g.setCornerRadius(dp(18));
+		g.setColor((ac & 0x00FFFFFF) | 0x1F000000);
+		g.setStroke(Math.max(1, dp(1)), (ac & 0x00FFFFFF) | 0x59000000);
+		b.setBackground(g);
+		b.setPadding(dp(14), dp(10), dp(14), dp(10));
+		TextView l = text(ctx, up("Rotada · " + rw.to() + " · " + YoldaDriveCore.duration(rw.durationMs())), lowFx ? 13 : 12, true, ac);
+		l.setLetterSpacing(0.08f);
+		l.setSingleLine(true);
+		l.setEllipsize(TextUtils.TruncateAt.END);
+		b.addView(l);
+		YoldaRouteWeather.Stop key = (ws != null) ? ws : end;
+		TextView m = text(ctx, key.place() + " · " + YoldaRouteWeather.hhmm(key.etaMs()) + "  " + YoldaRouteWeather.cond(key.code(), key.temp()),
+				lowFx ? 17 : 16, true, (ws != null) ? ac : 0xFFFFFFFF);
+		m.setSingleLine(true);
+		m.setEllipsize(TextUtils.TruncateAt.END);
+		b.addView(m, topLp(-1, -2, dp(4)));
+		if (key != end) {
+			TextView e = text(ctx, "Varış " + end.place() + " " + YoldaRouteWeather.hhmm(end.etaMs()) + " · "
+					+ YoldaRouteWeather.cond(end.code(), end.temp()), lowFx ? 14 : 13, false, 0xCCFFFFFF);
+			e.setSingleLine(true);
+			e.setEllipsize(TextUtils.TruncateAt.END);
+			b.addView(e, topLp(-1, -2, dp(2)));
+		}
+		b.setContentDescription("Rota boyunca hava. " + key.place() + " saat " + YoldaRouteWeather.hhmm(key.etaMs()) + " "
+				+ YoldaRouteWeather.cond(key.code(), key.temp()) + ". Varış " + end.place() + " " + YoldaRouteWeather.cond(end.code(), end.temp()));
+		return b;
 	}
 
 	private Spec specPharmacy(Context ctx, YoldaDeck.Card c) {
@@ -7609,6 +7684,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		me.aap.fermata.ui.view.BodyLayout.yoldaInline = false;
 		if (root != null) root.removeCallbacks(hideJump); // sayfa kapanırken bekleyen şerit kapatma çalışmasın
 		YoldaRadar.removeListener(radarListener);
+		YoldaRouteWeather.removeListener(routeWeatherListener);
 		jumpStrip = null;
 		nowPill = null;
 		super.onDestroyView();

@@ -163,6 +163,46 @@ public class YoldaLogicTest {
 		assertEquals(-1, YoldaDriveCore.weekScore(new int[]{-1}, new int[]{1000}));
 	}
 
+	// ---- rota boyunca hava ----
+
+	@Test
+	public void rotaHavasi() throws Exception {
+		// düz bir yol: 0,0'dan doğuya 0.01 derece arayla 300 nokta (~333 km), 4 saat
+		double[][] pts = new double[300][];
+		for (int i = 0; i < pts.length; i++) pts[i] = new double[]{0, i * 0.01};
+		long now = 1_000_000L;
+		java.util.List<double[]> sm = YoldaRouteWeather.sample(pts, 4 * 3600, now, 70_000, 8);
+		// başlangıç + 4 ara durak (70, 140, 210, 280 km) + hedef = 6
+		assertEquals(6, sm.size());
+		assertEquals(now, (long) sm.get(0)[2]);
+		assertEquals(now + 4 * 3_600_000L, (long) sm.get(sm.size() - 1)[2]);
+		for (int i = 1; i < sm.size(); i++) assertTrue("varış saatleri artmalı", sm.get(i)[2] > sm.get(i - 1)[2]);
+		double km1 = sm.get(1)[3] / 1000;
+		assertTrue("ilk ara durak ~70 km: " + km1, (km1 >= 69) && (km1 <= 72));
+		// çok uzun yol: en çok 8 durak
+		double[][] lng = new double[2000][];
+		for (int i = 0; i < lng.length; i++) lng[i] = new double[]{0, i * 0.01};
+		assertEquals(8, YoldaRouteWeather.sample(lng, 20 * 3600, now, 70_000, 8).size());
+		// tehlike: kar / donan yağış 3, sis 2, hafif yağmur 1, açık 0; sıfırın altında yağmur buzlanma (3)
+		assertEquals(3, YoldaRouteWeather.hazard(73, -1));
+		assertEquals(3, YoldaRouteWeather.hazard(61, -1));
+		assertEquals(2, YoldaRouteWeather.hazard(45, 5));
+		assertEquals(1, YoldaRouteWeather.hazard(61, 8));
+		assertEquals(0, YoldaRouteWeather.hazard(1, 8));
+		java.util.List<YoldaRouteWeather.Stop> st = java.util.Arrays.asList(
+				new YoldaRouteWeather.Stop("Ankara", 0, 0, 0, 7), new YoldaRouteWeather.Stop("Gerede", 1, 140, 61, 6),
+				new YoldaRouteWeather.Stop("Bolu", 2, 185, 73, -1), new YoldaRouteWeather.Stop("İstanbul", 3, 450, 61, 9));
+		assertEquals("Bolu", YoldaRouteWeather.worst(st).place());
+		assertNull(YoldaRouteWeather.worst(java.util.Collections.singletonList(new YoldaRouteWeather.Stop("A", 0, 0, 0, 7))));
+		assertEquals("Gerede", YoldaRouteWeather.shortName("Gerede, Bolu"));
+		// saatlik tahminden varışa en yakın saat; 2 saatten uzaksa yok
+		org.json.JSONObject h = new org.json.JSONObject("{\"time\":[3600,7200,10800],\"temperature_2m\":[1.4,-0.6,3],\"weather_code\":[3,71,61]}");
+		int[] r = YoldaRouteWeather.at(h, 7_500_000L);
+		assertEquals(71, r[0]);
+		assertEquals(-1, r[1]);
+		assertNull(YoldaRouteWeather.at(h, 30_000_000L));
+	}
+
 	// ---- "Hey Yolda" uyandırma ----
 
 	@Test

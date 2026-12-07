@@ -351,7 +351,7 @@ public final class YoldaRouteRadars {
 
 	@Nullable
 	@SuppressWarnings("deprecation")
-	private static double[] geocode(Context app, String q) {
+	static double[] geocode(Context app, String q) {
 		try {
 			List<Address> l = new Geocoder(app, new Locale("tr", "TR")).getFromLocationName(q + ", Türkiye", 1);
 			if ((l != null) && !l.isEmpty()) return new double[]{l.get(0).getLatitude(), l.get(0).getLongitude()};

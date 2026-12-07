@@ -441,6 +441,7 @@ public final class YoldaRadar {
 		if (stage > 0) alert(ctx, YoldaRadarCore.alertText(a, stage, limit), stage <= 150, 'r');
 		helpers(ctx, la, lo, speedKmh, hd);
 		YoldaRouteRadars.onLocation(ctx, la, lo);
+		YoldaRouteWeather.onLocation(ctx, la, lo); // rota boyunca hava: 30 dk'da bir yenile
 		YoldaWeatherWatch.onLocation(ctx, la, lo); // araçta hava takibi
 		if (speedKmh >= 10) lastMoveAt = SystemClock.elapsedRealtime();
 		if (feature(ctx, "trips")) {

@@ -31,6 +31,11 @@ import me.aap.fermata.ui.view.YoldaStyle;
 public class WeatherFragment extends MainActivityFragment {
 	private FrameLayout root;
 	private YoldaStyle.Theme t;
+	/** Hava kartının "Rota havası" düğmesiyle açıldı: rota bölümü sayfanın en üstünde. */
+	public static boolean showRoute;
+	private final Runnable routeListener = () -> {
+		if (isAdded() && !isHidden()) render();
+	};
 	@Nullable
 	private YoldaWeather.Detail data;
 	private boolean loading;
@@ -61,8 +66,16 @@ public class WeatherFragment extends MainActivityFragment {
 	public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
 													 @Nullable Bundle savedInstanceState) {
 		root = new FrameLayout(requireContext());
+		YoldaRouteWeather.addListener(routeListener);
 		load(false);
 		return root;
+	}
+
+	@Override
+	public void onDestroyView() {
+		YoldaRouteWeather.removeListener(routeListener);
+		showRoute = false;
+		super.onDestroyView();
 	}
 
 	@Override
@@ -79,6 +92,7 @@ public class WeatherFragment extends MainActivityFragment {
 	public void onHiddenChanged(boolean hidden) {
 		super.onHiddenChanged(hidden);
 		if (!hidden) load(false);
+		else showRoute = false; // sonraki açılışta rota en üstte kalmasın (yalnız kartın Rota havası düğmesiyle)
 	}
 
 	private void load(boolean force) {
@@ -97,6 +111,33 @@ public class WeatherFragment extends MainActivityFragment {
 	@Nullable
 	public YoldaWeather.Detail getData() {
 		return data;
+	}
+
+	/** Rota boyunca hava: her durak (varış saati, yer, km, durum); dikkat gereken duraklar turuncu. */
+	private View routeSection(Context ctx, YoldaRouteWeather.Route rw) {
+		LinearLayout sec = YoldaKit.section(ctx, "Rota boyunca · " + rw.to() + " · " + YoldaDriveCore.duration(rw.durationMs()));
+		for (int i = 0; i < rw.stops().size(); i++) {
+			YoldaRouteWeather.Stop st = rw.stops().get(i);
+			int hz = YoldaRouteWeather.hazard(st.code(), st.temp());
+			int col = (hz >= 2) ? YoldaKit.WARN : (hz == 1) ? 0xFF7DD3FC : t.ink;
+			LinearLayout r = YoldaKit.hbox(ctx);
+			r.setMinimumHeight(dp(48));
+			r.setGravity(Gravity.CENTER_VERTICAL);
+			r.addView(YoldaKit.one(ctx, YoldaRouteWeather.hhmm(st.etaMs()), 15, true, t.ink), new LinearLayout.LayoutParams(dp(56), -2));
+			String km = (i == 0) ? "çıkış" : (i == rw.stops().size() - 1) ? "varış" : (st.km() + " km");
+			TextView pl = YoldaKit.one(ctx, st.place() + " · " + km, 15, true, t.ink);
+			r.addView(pl, new LinearLayout.LayoutParams(0, -2, 1f));
+			TextView cd = YoldaKit.one(ctx, YoldaWeather.emoji(st.code()) + " " + YoldaRouteWeather.cond(st.code(), st.temp()), 15, true, col);
+			cd.setGravity(Gravity.END);
+			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
+			cl.leftMargin = dp(8);
+			r.addView(cd, cl);
+			r.setContentDescription("Saat " + YoldaRouteWeather.hhmm(st.etaMs()) + ", " + st.place() + ", " + km + ", "
+					+ YoldaRouteWeather.cond(st.code(), st.temp()));
+			YoldaKit.add(sec, r, (i == 0) ? 8 : 2);
+		}
+		YoldaKit.add(sec, YoldaKit.label(ctx, "Saatler yol süresinden tahmin; hava yarım saatte bir yenilenir"), 6);
+		return sec;
 	}
 
 	private void render() {
@@ -118,8 +159,12 @@ public class WeatherFragment extends MainActivityFragment {
 					(error != null) ? YoldaKit.pill(ctx, "Yeniden dene", YoldaKit.Kind.PRIMARY, R.drawable.yi_refresh, v -> load(true)) : null));
 			return;
 		}
+		YoldaRouteWeather.Route rw = YoldaRouteWeather.current();
+		boolean routeTop = showRoute && (rw != null);
+		if (routeTop) YoldaKit.add(col, routeSection(ctx, rw), 4);
 		LinearLayout[] cs = YoldaKit.columns(col, 1.1f, 1f);
 		LinearLayout left = cs[0], right = cs[1];
+		if ((rw != null) && !routeTop) YoldaKit.add(right, routeSection(ctx, rw), 0);
 
 		// Şimdi: büyük sıcaklık, durum, en yüksek / en düşük; altında üç değer kutusu ve UV / hava kalitesi rozetleri
 		LinearLayout now = YoldaKit.card(ctx, 18, 24);

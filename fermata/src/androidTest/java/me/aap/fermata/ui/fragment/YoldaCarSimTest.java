@@ -330,6 +330,50 @@ public class YoldaCarSimTest {
 		}
 	}
 
+	/** Hava kartında rota boyunca hava: tehlikeli durak kutuda; Rota havası düğmesi sayfada rota bölümünü açar. */
+	@Test
+	public void rotaHavasiKarti() {
+		long now = System.currentTimeMillis();
+		java.util.List<YoldaRouteWeather.Stop> st = java.util.Arrays.asList(
+				new YoldaRouteWeather.Stop("Çankaya", now, 0, 1, 7), new YoldaRouteWeather.Stop("Kızılcahamam", now + 3_300_000L, 80, 3, 4),
+				new YoldaRouteWeather.Stop("Bolu", now + 7_800_000L, 185, 73, -1), new YoldaRouteWeather.Stop("Sakarya", now + 12_000_000L, 300, 61, 8),
+				new YoldaRouteWeather.Stop("İstanbul", now + 16_800_000L, 453, 61, 9));
+		YoldaRouteWeather.setForTest(new YoldaRouteWeather.Route("İstanbul", 16_800_000L, 453_000, st, now));
+		try {
+			setCarView("deck");
+			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario.onActivity(x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			waitIdle(8000);
+			int pos = onMain(x -> {
+				if (!(x.getActiveFragment() instanceof YoldaDeckFragment d)) return -1;
+				for (int i = 0; i < d.getDeck().size(); i++) if (YoldaDeck.WEATHER.equals(d.getDeck().get(i).type())) return i;
+				return -1;
+			});
+			assertTrue("destede hava kartı yok", pos >= 0);
+			onMain(x -> {
+				if (x.getActiveFragment() instanceof YoldaDeckFragment d) d.scrollToCard(pos);
+				return null;
+			});
+			waitIdle(1500);
+			shot("arac_kart_rota_havasi");
+			String box = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "Rota boyunca hava"));
+			String btn = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "Rota boyunca hava: İstanbul"));
+			Log.i(TAG, "Rota havası kartı: kutu " + box + " · düğme " + btn);
+			assertTrue("Hava kartında Rota havası düğmesi olmalı", btn != null);
+			onMain(x -> {
+				WeatherFragment.showRoute = true;
+				x.showFragment(R.id.yolda_weather_fragment);
+				return null;
+			});
+			waitIdle(3000);
+			shot("arac_rota_havasi_sayfa");
+			String row = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "Saat "));
+			Log.i(TAG, "Rota havası sayfası: " + row);
+		} finally {
+			YoldaRouteWeather.setForTest(null);
+		}
+	}
+
 	private static org.json.JSONObject trip(long start, int meters, int score, int brakes, int accels, long overMs) throws Exception {
 		return new org.json.JSONObject().put("s", start).put("e", start + 1_800_000L).put("m", meters).put("mv", 1_600_000L)
 				.put("mx", 95).put("r", 0).put("sc", score).put("hb", brakes).put("ha", accels).put("om", overMs).put("ox", 12);
