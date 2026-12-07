@@ -25,6 +25,7 @@ import androidx.annotation.Nullable;
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.YoldaStyle;
+import me.aap.utils.app.App;
 import me.aap.utils.log.Log;
 import me.aap.utils.ui.UiUtils;
 
@@ -291,6 +292,10 @@ public class YoldaSetupFragment extends MainActivityFragment {
 				}));
 			}
 			default -> {
+				if (!aaRefreshed) { // yeni kurulumdan sonra Android Auto eski listeyi tutmasın
+					aaRefreshed = true;
+					refreshAa(ctx, false);
+				}
 				header(ctx, col, "Arabaya bağla", "Telefonu arabaya tak (takılıysa çıkarıp yeniden tak). Araç ekranında “Yolda” simgesine dokun.");
 				col.addView(muted(ctx, "“Yolda Liste” değil, “Yolda”. Simge yoksa: Android Auto ayarları → Başlatıcıyı özelleştir → "
 						+ "Yolda'yı işaretle."), topMargin(dp(18)));
@@ -299,6 +304,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 					MainActivityDelegate.skipSetupThisRun = true;
 					a.showFragment(R.id.home_fragment);
 				}), fullWidth(0));
+				foot.addView(link(ctx, "Araçta Yolda yok mu?", v -> refreshAa(ctx, true)));
 			}
 		}
 	}
@@ -527,6 +533,29 @@ public class YoldaSetupFragment extends MainActivityFragment {
 	public void onResume() {
 		super.onResume();
 		if ((root != null) && isAdded()) render(); // ayarlardan dönünce ✓ durumları yenilensin
+	}
+
+	/** Bu çalışmada Android Auto bir kez yenilendi mi (son adım). */
+	private static boolean aaRefreshed;
+
+	/** Android Auto'yu Shizuku ile yeniden başlatır; yardım istendiyse kontrol listesini gösterir. */
+	private void refreshAa(Context ctx, boolean help) {
+		String src = YoldaInstaller.installerLabel(ctx);
+		App.get().getExecutor().submit(() -> {
+			String err = YoldaInstaller.refreshAndroidAuto();
+			YoldaLog.add("Android Auto yenilendi: " + ((err == null) ? "tamam" : err) + " · kurulum kaynağı " + src);
+			if (help) App.get().getHandler().post(() -> UiUtils.showInfo(ctx, carHelp(src, err)));
+		});
+	}
+
+	static String carHelp(String src, @Nullable String err) {
+		boolean play = "Play Store".equals(src);
+		return (play ? "✓ Kurulum kaynağı: Play Store\n" : "✗ Kurulum kaynağı: " + src +  (Play Store olmalı). Yolda'yı kapatıp aç; kurulum “Arabaya hazırla” adımına döner.\n")
+				+ ((err == null) ? "✓ Android Auto yenilendi\n" : "✗ Android Auto yenilenemedi (" + err + ")\n")
+				+ "1) Telefonu arabadan çıkar, 5 saniye bekle, yeniden tak.\n"
+				+ "2) Android Auto ayarları → Geliştirici ayarları → “Bilinmeyen kaynaklar” açık mı?\n"
+				+ "3) Android Auto ayarları → Başlatıcıyı özelleştir → listede “Yolda”yı işaretle.\n"
+				+ "4) Hâlâ yoksa: Ayarlar → Uygulamalar → Android Auto → Depolama → Önbelleği temizle, sonra yeniden tak.";
 	}
 
 	private void prepare(Context ctx, MainActivityDelegate a) {

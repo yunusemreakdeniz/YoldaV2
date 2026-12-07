@@ -166,6 +166,19 @@ public class YoldaLogicTest {
 	// ---- müzik: reklamın sonu şarkının sonu değil ----
 
 	@Test
+	public void aractaYoldaYokYardimi() {
+		assertEquals("am force-stop com.google.android.projection.gearhead", YoldaInstaller.AA_REFRESH);
+		String ok = YoldaSetupFragment.carHelp("Play Store", null);
+		assertTrue(ok.startsWith("✓ Kurulum kaynağı: Play Store"));
+		assertTrue(ok.contains("✓ Android Auto yenilendi"));
+		assertTrue(ok.contains("Başlatıcıyı özelleştir"));
+		String bad = YoldaSetupFragment.carHelp("Paket yükleyici", "Shizuku izni yok");
+		assertTrue(bad.contains("✗ Kurulum kaynağı: Paket yükleyici"));
+		assertTrue(bad.contains("✗ Android Auto yenilenemedi (Shizuku izni yok)"));
+		assertEquals(6, bad.split("\n").length);
+	}
+
+	@Test
 	public void kurulumSihirbaziAdimi() {
 		// wizardStep(ready, started, shizukuKurulu, shizukuCalisiyor, aaAyariYapildi)
 		assertEquals(0, YoldaSetupFragment.wizardStep(false, false, false, false, false)); // karşılama

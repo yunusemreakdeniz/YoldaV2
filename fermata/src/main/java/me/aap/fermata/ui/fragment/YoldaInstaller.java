@@ -184,6 +184,25 @@ public final class YoldaInstaller {
 		return "pm install -r -i " + PLAY + " -S " + size;
 	}
 
+	/**
+	 * Android Auto'yu durdurur: uygulama listesini bir sonraki bağlantıda yeniden okur (yeni kurulan / kaynağı
+	 * değişen Yolda görünsün). Bağlı değilken zararsızdır. Hata metni ya da null döner.
+	 */
+	public static String refreshAndroidAuto() {
+		try {
+			if (!shizukuGranted()) return "Shizuku izni yok";
+			Process proc = newProcess(new String[]{"sh", "-c", AA_REFRESH});
+			if (proc == null) return "Shizuku kabuğu açılamadı";
+			int code = proc.waitFor();
+			return (code == 0) ? null : ("kod " + code);
+		} catch (Throwable ex) {
+			Log.e(ex, "Android Auto yenilenemedi");
+			return ex.getClass().getSimpleName();
+		}
+	}
+
+	static final String AA_REFRESH = "am force-stop com.google.android.projection.gearhead";
+
 	/** Shizuku.newProcess gizli bir yöntem; yansıma ile çağrılır. */
 	private static Process newProcess(String[] cmd) throws Exception {
 		Method m = rikka.shizuku.Shizuku.class.getDeclaredMethod(
