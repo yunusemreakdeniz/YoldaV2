@@ -303,7 +303,20 @@ public class ChannelsFragment extends MainActivityFragment {
 	@Override
 	public void onHiddenChanged(boolean hidden) {
 		super.onHiddenChanged(hidden);
-		if (!hidden) showGrid();
+		if (grid == null) return;
+		if (gridRest != null) grid.removeCallbacks(gridRest); // yarım kalan kurulum gizliyken durur
+		if (hidden) return;
+		// Her dönüşte 95 kanalı yeniden kurmak yerine: yalnız çalan ya da sıra değiştiyse yeniden kur
+		if ((grid.getChildCount() == 0) || !gridSig(requireContext()).equals(builtSig)) showGrid();
+		else if (gridRest != null) grid.postDelayed(gridRest, 300);
+	}
+
+	/** Izgarayı etkileyen durum: çalan kanal ve kullanıcının sırası. */
+	private String builtSig = "";
+
+	private String gridSig(Context ctx) {
+		MediaLib.PlayableItem cur = getActivityDelegate().getCurrentPlayable();
+		return ((cur != null) ? cur.getId() : "") + "|" + YoldaChannelOrder.order(ctx);
 	}
 
 	/** "Kanal ara": arama satırını aç/kapat; kapanınca filtre temizlenir. */
@@ -529,6 +542,7 @@ public class ChannelsFragment extends MainActivityFragment {
 				? "Düzenleme: ★ favori yap · ✕ gizle · + geri getir"
 				: (shown.size() + " yayın · hepsi resmi yayın adresleri"));
 		grid.removeAllViews();
+		builtSig = gridSig(ctx);
 		fillRecent(ctx, a);
 
 		boolean car = a.isCarActivity();
@@ -536,25 +550,39 @@ public class ChannelsFragment extends MainActivityFragment {
 				: Math.max(2, Math.min(6, ctx.getResources().getConfiguration().screenWidthDp / 170));
 		MediaLib.PlayableItem cur = a.getCurrentPlayable();
 		playingId = (cur != null) ? cur.getId() : null;
-		// Kademeli kurulum: ekranı dolduran ilk satırlar hemen, kalanı her karede birkaç satır (95 kanalı tek
+		// Kademeli kurulum: ekranı dolduran ilk satırlar hemen, kalanı aralıklarla birer satır (95 kanalı tek
 		// seferde kurmak açılışta ve aramada donmaya yol açıyordu). Yeni arama gelirse eski kurulum durur.
+		// Araç ölçümü: her karede üç satır kurmak sayfayı ve geri dönülen ana ekranı donduruyordu (kanallar → ana
+		// ekran 797 ms); artık satır arası nefes payı var ve sayfa gizliyken kurulum bekler.
 		int gen = ++gridGen;
-		int first = Math.min(shown.size(), cols * 5);
+		int first = Math.min(shown.size(), cols * (car ? 3 : 5));
 		addCards(ctx, a, shown, cols, car, 0, first);
 		YoldaJank.took("Kanallar ızgarası (ilk " + first + ")", t0, shown.size());
-		if (first < shown.size()) grid.postOnAnimation(new Runnable() {
-			int at = first;
+		gridRest = null;
+		if (first < shown.size()) {
+			gridRest = new Runnable() {
+				int at = first;
 
-			@Override
-			public void run() {
-				if ((gen != gridGen) || (grid == null) || !isAdded()) return;
-				int end = Math.min(shown.size(), at + cols * 3);
-				addCards(ctx, a, shown, cols, car, at, end);
-				at = end;
-				if (at < shown.size()) grid.postOnAnimation(this);
-			}
-		});
+				@Override
+				public void run() {
+					if ((gen != gridGen) || (grid == null) || !isAdded()) return;
+					if (isHidden()) return; // gizliyken bekle: görününce onHiddenChanged sürdürür
+					int end = Math.min(shown.size(), at + cols);
+					addCards(ctx, a, shown, cols, car, at, end);
+					at = end;
+					if (at < shown.size()) grid.postDelayed(this, GRID_STEP_MS);
+					else gridRest = null;
+				}
+			};
+			grid.postDelayed(gridRest, GRID_STEP_MS);
+		}
 	}
+
+	/** Kademeli kurulumun sıradaki adımı (bitti ya da yoksa null). */
+	@Nullable
+	private Runnable gridRest;
+	/** Kanal satırları arasındaki bekleme: kareler kurulumla dolmasın, dokunuş ve kaydırma akıcı kalsın. */
+	private static final long GRID_STEP_MS = 48;
 
 	/** [from, to) arasındaki kanal kartlarını satırlara ekler (from, cols'un katı); sonda son satırı doldurur. */
 	private void addCards(Context ctx, MainActivityDelegate a, List<MediaLib.PlayableItem> shown, int cols, boolean car, int from, int to) {
