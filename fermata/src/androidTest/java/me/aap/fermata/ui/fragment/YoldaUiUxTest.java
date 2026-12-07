@@ -644,6 +644,50 @@ public class YoldaUiUxTest {
 		return null;
 	}
 
+	/**
+	 * İlk kurulum sihirbazı: karşılama → Başla → "Adım 1 / 5" (emülatörde Shizuku yok); telefon kartlarından
+	 * gelince sihirbaz değil izin listesi. Ekran görüntüleri tasarımla karşılaştırmak için.
+	 */
+	@Test
+	public void kurulumSihirbazi() {
+		org.junit.Assume.assumeFalse("Araç modu zaten hazır", YoldaInstaller.isCarReady(ctx()) && YoldaInstaller.seenInCar(ctx()));
+		onMain(a -> {
+			a.showFragment(R.id.yolda_setup_fragment);
+			return null;
+		});
+		waitIdle(2000);
+		screenshot("kurulum_0_karsilama");
+		assertTrue("Karşılama görünmeli", onMain(a -> textContaining(a.findViewById(R.id.main_activity), "arabana çıkaralım") != null));
+		boolean clicked = onMain(a -> {
+			View b = textContaining(a.findViewById(R.id.main_activity), "Başla");
+			if (b == null) return false;
+			b.performClick();
+			return true;
+		});
+		assertTrue("Başla düğmesi olmalı", clicked);
+		waitIdle(1500);
+		screenshot("kurulum_1_shizuku_indir");
+		assertTrue("Adım 1 / 5 görünmeli", onMain(a -> textContaining(a.findViewById(R.id.main_activity), "Adım 1 / 5") != null));
+		assertTrue("Shizuku'yu indir düğmesi", onMain(a -> textContaining(a.findViewById(R.id.main_activity), "Doğrudan indir") != null));
+		onMain(a -> {
+			a.showFragment(R.id.home_fragment);
+			return null;
+		});
+		waitIdle(1000);
+		onMain(a -> {
+			YoldaSetupFragment.openPerms(a);
+			return null;
+		});
+		waitIdle(1500);
+		screenshot("kurulum_telefon_izinleri");
+		assertTrue("Kartlardan gelince izin listesi", onMain(a -> textContaining(a.findViewById(R.id.main_activity), "Telefon ekranı için izinler") != null));
+		onMain(a -> {
+			a.showFragment(R.id.home_fragment);
+			return null;
+		});
+		waitIdle(800);
+	}
+
 	/** Büyük yazı (Erişilebilirlik → yazı boyutu %130): yatayda kartlar ve ekranlar taşmamalı. */
 	@Test
 	public void buyukYazi() {

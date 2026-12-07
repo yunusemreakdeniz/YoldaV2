@@ -81,11 +81,13 @@ public class YoldaSetupFragment extends MainActivityFragment {
 	@Override
 	public void onHiddenChanged(boolean hidden) {
 		super.onHiddenChanged(hidden);
+		if (hidden) permsRequested = false; // bir dahaki girişte yine sihirbaz
 		if (!hidden && root != null) render();
 	}
 
 	@Override
 	public void onDestroyView() {
+		if (root != null) root.removeCallbacks(stepPoll);
 		removeShizukuListener();
 		super.onDestroyView();
 	}
@@ -94,7 +96,11 @@ public class YoldaSetupFragment extends MainActivityFragment {
 	private void addShizukuListener() {
 		try {
 			rikka.shizuku.Shizuku.OnRequestPermissionResultListener l = (code, result) -> {
-				if (isAdded()) render();
+				if (!isAdded()) return;
+				if (prepareAfterGrant && (result == android.content.pm.PackageManager.PERMISSION_GRANTED)) {
+					prepareAfterGrant = false;
+					prepare(requireContext(), getActivityDelegate()); // "Arabaya hazırla" tek dokunuşta sürsün
+				} else render();
 			};
 			rikka.shizuku.Shizuku.addRequestPermissionResultListener(l);
 			shizukuListener = l;
@@ -137,88 +143,305 @@ public class YoldaSetupFragment extends MainActivityFragment {
 
 		boolean ready = YoldaInstaller.isCarReady(ctx);
 		boolean seen = YoldaInstaller.seenInCar(ctx);
-		col.addView(text(ctx, (ready && seen) ? "Araç modu hazır ✓" : "Android Auto kurulumu", 34, true));
-		TextView intro = text(ctx, (ready && seen)
-				? "Her şey tamam. Telefonu arabaya bağla; araç ekranında “Yolda”ya dokun, bu tasarım açılır."
-				: "Araç ekranında Yolda'nın bu tasarımının açılması için aşağıdaki adımlar bir kez gerekiyor. "
-				+ "Yolda araçta ilk açıldığında bu liste kendiliğinden kapanır.", 15, false);
-		intro.setTextColor(0xD9FFFFFF);
-		intro.setPadding(0, dp(8), 0, dp(20));
-		col.addView(intro);
-
-		if (ready && seen) {
+		if (permsRequested || (ready && seen)) { // telefon izinleri (kartlardan gelindi) ya da her şey hazır
+			col.addView(text(ctx, (ready && seen) ? "Araç modu hazır ✓" : "Telefon izinleri", 34, true));
+			TextView intro = text(ctx, (ready && seen)
+					? "Her şey tamam. Telefonu arabaya bağla; araç ekranında “Yolda”ya dokun, bu tasarım açılır."
+					: "Araçta telefon ekranı ve kişiler için telefonda bir kez verilecek izinler.", 15, false);
+			intro.setTextColor(0xD9FFFFFF);
+			intro.setPadding(0, dp(8), 0, dp(20));
+			col.addView(intro);
 			phoneSteps(ctx, col);
-			col.addView(bigButton(ctx, "Ana ekrana geç", true, v -> a.showFragment(R.id.home_fragment)));
+			col.addView(bigButton(ctx, "Ana ekrana geç", true, v -> {
+				MainActivityDelegate.skipSetupThisRun = true;
+				a.showFragment(R.id.home_fragment);
+			}));
 			return;
 		}
+		scroll.setFillViewport(true);
+		wizard(ctx, a, col, ready);
+	}
 
-		// 1) Kurulum kaynağı: KingInstaller / Play Store olarak görünmeli
-		if (ready) {
-			col.addView(step(ctx, "✓", "Kurulum tamam",
-					"Yolda “" + YoldaInstaller.installerLabel(ctx) + "” kaynağından kurulmuş görünüyor "
-							+ "(KingInstaller böyle kurar). Android Auto bunu kabul eder.", null, null, true));
-		} else {
-			boolean installed = YoldaInstaller.shizukuInstalled(ctx);
-			boolean running = YoldaInstaller.shizukuRunning();
-			boolean granted = YoldaInstaller.shizukuGranted();
-			String desc = "Şu an “" + YoldaInstaller.installerLabel(ctx) + "” ile kurulu; Android Auto bunu gizler. "
-					+ "En kolayı: APK'yı KingInstaller ile yeniden kur. KingInstaller yoksa Shizuku ile Yolda kendini hazırlar:\n";
-			String btn;
-			View.OnClickListener act;
-			if (!installed) {
-				desc += "Önce Shizuku'yu kur.";
-				btn = "Shizuku'yu indir";
-				act = v -> openUrl(ctx, "https://shizuku.rikka.app/download/");
-			} else if (!running) {
-				desc += "Shizuku'yu aç ve “kablosuz hata ayıklama” ile başlat, sonra buraya dön.";
-				btn = "Shizuku'yu aç";
-				act = v -> openApp(ctx, "moe.shizuku.privileged.api");
-			} else if (!granted) {
-				desc += "Shizuku çalışıyor; Yolda'ya izin ver.";
-				btn = "Shizuku iznini ver";
-				act = v -> YoldaInstaller.requestShizuku();
-			} else {
-				desc += "Shizuku hazır. Yolda kendini yeniden kurup yeniden başlar.";
-				btn = "Aracı hazırla";
-				act = v -> prepare(ctx, a);
-			}
-			col.addView(step(ctx, "1", "Kurulum kaynağı", desc, btn, act, false));
+	// ---- ilk kurulum sihirbazı: her ekranda tek iş, tek düğme; biten adım kendiliğinden geçilir ----
+
+	/** Telefon kartlarından gelindi: sihirbaz yerine telefon izinleri listesi (sayfa gizlenene dek). */
+	private static boolean permsRequested;
+	/** Bu çalışmada "Başla"ya basıldı (karşılama bir kez). */
+	private static boolean started;
+	/** "Arabaya hazırla"ya basıldı: Shizuku izni gelince kurulum kendiliğinden başlasın. */
+	private boolean prepareAfterGrant;
+	private int shownStep = -1;
+	private static final String AA_DONE = "setup_aa_unknown_done";
+
+	/** Telefon izinleri için kurulum ekranını aç (telefon / yansıtma kartları, Ayarlar). */
+	public static void openPerms(MainActivityDelegate a) {
+		permsRequested = true;
+		a.showFragment(R.id.yolda_setup_fragment);
+	}
+
+	/** Sihirbazın şu anki adımı: 0 karşılama, 1 Shizuku'yu indir, 2 başlat, 3 hazırla, 4 Android Auto ayarı, 5 bağla. */
+	static int wizardStep(boolean ready, boolean started, boolean installed, boolean running, boolean aaDone) {
+		if (ready) return aaDone ? 5 : 4;
+		if (!started) return 0;
+		if (!installed) return 1;
+		return running ? 3 : 2;
+	}
+
+	private int currentStep(Context ctx, boolean ready) {
+		return wizardStep(ready, started, YoldaInstaller.shizukuInstalled(ctx), YoldaInstaller.shizukuRunning(),
+				prefs(ctx).getBoolean(AA_DONE, false));
+	}
+
+	private static android.content.SharedPreferences prefs(Context ctx) {
+		return ctx.getApplicationContext().getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE);
+	}
+
+	/** Shizuku kurulunca / çalışınca ekran kendiliğinden ilerlesin (izin penceresi onResume tetiklemeyebilir). */
+	private final Runnable stepPoll = new Runnable() {
+		@Override
+		public void run() {
+			if ((root == null) || !isAdded() || isHidden() || permsRequested) return;
+			Context ctx = requireContext();
+			if (currentStep(ctx, YoldaInstaller.isCarReady(ctx)) != shownStep) render();
+			else root.postDelayed(this, 1500);
 		}
+	};
 
-		// 2) Android Auto: bilinmeyen kaynaklar
-		col.addView(step(ctx, "2", "Bilinmeyen kaynakları aç",
-				"Android Auto ayarları → en alttaki “Sürüm” satırına 10 kez dokun → sağ üst ⋮ → "
-						+ "Geliştirici ayarları → “Bilinmeyen kaynaklar”ı aç.",
-				"Android Auto ayarlarını aç", v -> openAndroidAuto(ctx), false));
-
-		// 3) Başlatıcı
-		col.addView(step(ctx, "3", "Başlatıcıda Yolda açık olsun",
-				"Android Auto ayarları → “Başlatıcıyı özelleştir” → “Yolda” işaretli olsun. "
-						+ "Yeni kurulan uygulamalar bazen kapalı gelir.",
-				"Android Auto ayarlarını aç", v -> openAndroidAuto(ctx), false));
-
-		// 4) Araçta aç
-		col.addView(step(ctx, "4", "Araçta “Yolda”ya dokun",
-				"Telefonu arabaya bağla (bağlıysa çıkarıp yeniden tak). Araç ekranında “Yolda” simgesine dokun; "
-						+ "“Yolda Liste” Android Auto'nun düz listesidir, o değil. Yolda açılınca bu liste kendiliğinden kapanır.",
-				"Araçta gördüm ✓", v -> {
-					YoldaInstaller.markSeenInCar(ctx);
+	private void wizard(Context ctx, MainActivityDelegate a, LinearLayout col, boolean ready) {
+		int step = currentStep(ctx, ready);
+		if (step != shownStep) YoldaLog.add("Kurulum sihirbazı: adım " + step);
+		shownStep = step;
+		root.removeCallbacks(stepPoll);
+		if ((step >= 1) && (step <= 3)) root.postDelayed(stepPoll, 1500);
+		if (step == 0) {
+			col.addView(text(ctx, "Yolda'yı arabana çıkaralım", 32, true));
+			col.addView(muted(ctx, "Bir kez yapılır, yaklaşık 5 dakika sürer. Her ekranda tek bir düğmeye basman yeterli."), topMargin(dp(12)));
+			String[] names = {"Shizuku'yu indir", "Shizuku'yu başlat", "Yolda'yı arabaya hazırla", "Android Auto'da bir ayar", "Arabaya bağla"};
+			LinearLayout list = vbox(ctx, 10);
+			for (int i = 0; i < names.length; i++) list.addView(row(ctx, String.valueOf(i + 1), names[i], null, 0));
+			col.addView(list, wideTop(dp(28)));
+			spacer(ctx, col);
+			col.addView(bigButton(ctx, "Başla", true, v -> {
+				started = true;
+				render();
+			}), fullWidth(dp(24)));
+			col.addView(link(ctx, "Şimdi değil, telefonda kullan", v -> {
+				MainActivityDelegate.skipSetupThisRun = true;
+				a.showFragment(R.id.home_fragment);
+			}));
+			return;
+		}
+		col.addView(progress(ctx, step));
+		switch (step) {
+			case 1 -> {
+				header(ctx, col, "Shizuku'yu indir", "Yolda'nın kendini arabaya hazırlaması için gereken küçük, ücretsiz bir yardımcı. "
+						+ "Play Store'da “Yükle”ye bas, sonra buraya dön.");
+				spacer(ctx, col);
+				status(ctx, col, "Kurulunca Yolda kendiliğinden devam eder");
+				col.addView(bigButton(ctx, "Shizuku'yu indir", true, v -> openShizukuStore(ctx)), fullWidth(0));
+				col.addView(link(ctx, "Play Store yok mu? Doğrudan indir", v -> openUrl(ctx, "https://shizuku.rikka.app/download/")));
+			}
+			case 2 -> {
+				boolean dev = devOptionsOn(ctx);
+				header(ctx, col, "Shizuku'yu başlat", "Üç kısa iş. Biten satır kendiliğinden ✓ olur.");
+				LinearLayout l = vbox(ctx, 10);
+				l.addView(row(ctx, dev ? "✓" : "a", "Geliştirici seçeneklerini aç",
+						"Ayarlar → Telefon hakkında → “Yapı numarası”na 7 kez dokun.", dev ? 2 : 1));
+				l.addView(row(ctx, "b", "Shizuku'yu eşleştir",
+						"Shizuku'da “Kablosuz hata ayıklama” → “Eşleştir”. Bildirimden gelen 6 haneli kodu yaz.", dev ? 1 : 0));
+				l.addView(row(ctx, "c", "“Başlat”a bas", "Shizuku “çalışıyor” yazınca buraya dön.", 0));
+				col.addView(l, wideTop(dp(24)));
+				spacer(ctx, col);
+				status(ctx, col, "Shizuku çalışınca Yolda kendiliğinden devam eder");
+				col.addView(dev ? bigButton(ctx, "Shizuku'yu aç", true, v -> openApp(ctx, "moe.shizuku.privileged.api"))
+						: bigButton(ctx, "Telefon hakkını aç", true, v -> start(ctx, new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))), fullWidth(0));
+				col.addView(link(ctx, "Takıldım: adım adım anlat", v -> UiUtils.showInfo(ctx, SHIZUKU_HELP)));
+			}
+			case 3 -> {
+				header(ctx, col, "Yolda'yı arabaya hazırla", "Düğmeye bas. Shizuku izin soracak: “Her zaman izin ver”i seç. "
+						+ "Yolda kendini yeniden kurar, birkaç saniye kapanıp açılır.");
+				spacer(ctx, col);
+				status(ctx, col, "Yolda yeniden açılınca kendiliğinden devam eder");
+				col.addView(bigButton(ctx, "Arabaya hazırla", true, v -> {
+					if (YoldaInstaller.shizukuGranted()) prepare(ctx, a);
+					else {
+						prepareAfterGrant = true;
+						YoldaInstaller.requestShizuku();
+					}
+				}), fullWidth(0));
+			}
+			case 4 -> {
+				header(ctx, col, "Android Auto'da bir ayar", "Android Auto, Play Store dışından gelen uygulamaları bu ayar açılmadan göstermez.");
+				LinearLayout l = vbox(ctx, 10);
+				l.addView(row(ctx, "1", "En alttaki “Sürüm” satırına 10 kez dokun", null, 0));
+				l.addView(row(ctx, "2", "Sağ üstte ⋮ → Geliştirici ayarları", null, 0));
+				l.addView(row(ctx, "3", "“Bilinmeyen kaynaklar”ı aç", null, 0));
+				col.addView(l, wideTop(dp(24)));
+				spacer(ctx, col);
+				col.addView(bigButton(ctx, "Android Auto ayarlarını aç", true, v -> openAndroidAuto(ctx)), fullWidth(0));
+				col.addView(link(ctx, "Yaptım, devam et", v -> {
+					prefs(ctx).edit().putBoolean(AA_DONE, true).apply();
+					render();
+				}));
+			}
+			default -> {
+				header(ctx, col, "Arabaya bağla", "Telefonu arabaya tak (takılıysa çıkarıp yeniden tak). Araç ekranında “Yolda” simgesine dokun.");
+				col.addView(muted(ctx, "“Yolda Liste” değil, “Yolda”. Simge yoksa: Android Auto ayarları → Başlatıcıyı özelleştir → "
+						+ "Yolda'yı işaretle."), topMargin(dp(18)));
+				spacer(ctx, col);
+				status(ctx, col, "Yolda araçta açılınca bu kurulum kendiliğinden kapanır");
+				col.addView(bigButton(ctx, "Telefonda Yolda'ya geç", true, v -> {
+					MainActivityDelegate.skipSetupThisRun = true;
 					a.showFragment(R.id.home_fragment);
-				}, false));
+				}), fullWidth(0));
+			}
+		}
+	}
 
-		phoneSteps(ctx, col);
+	static final String SHIZUKU_HELP = "1) Ayarlar → Telefon hakkında → “Yapı numarası”na 7 kez dokun (Geliştirici seçenekleri açılır).\n"
+			+ "2) Telefon Wi-Fi'ye bağlı olsun (internet gerekmez, herhangi bir ağ).\n"
+			+ "3) Shizuku'yu aç → “Kablosuz hata ayıklama ile başlat” → “Eşleştirme”.\n"
+			+ "4) Ayarlar → Geliştirici seçenekleri → Kablosuz hata ayıklama → aç → “Eşleştirme kodu ile cihaz eşleştir”.\n"
+			+ "5) Çıkan 6 haneli kodu Shizuku'nun bildirimine yaz.\n"
+			+ "6) Shizuku'ya dön → “Başlat”. “Shizuku çalışıyor” yazınca Yolda'ya dön.\n\n"
+			+ "Telefon yeniden başlayınca Shizuku kapanır; yalnız 6. adımı yinelemen yeter.";
 
-		TextView skip = text(ctx, "Şimdi değil — telefonda kullan", 15, true);
-		skip.setGravity(Gravity.CENTER);
-		skip.setPadding(dp(16), dp(16), dp(16), dp(16));
-		skip.setClickable(true);
-		skip.setOnClickListener(v -> {
-			MainActivityDelegate.skipSetupThisRun = true;
-			a.showFragment(R.id.home_fragment);
-		});
-		LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
-		slp.topMargin = dp(10);
-		col.addView(skip, slp);
+	private boolean devOptionsOn(Context ctx) {
+		try {
+			return Settings.Global.getInt(ctx.getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1;
+		} catch (Throwable ex) {
+			return false;
+		}
+	}
+
+	private void openShizukuStore(Context ctx) {
+		Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=moe.shizuku.privileged.api"));
+		if (ctx.getPackageManager().resolveActivity(i, 0) != null) start(ctx, i);
+		else openUrl(ctx, "https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api");
+	}
+
+	/** Üstte "Adım N / 5" ve beş parçalı ilerleme çubuğu (biten yeşil, şimdiki beyaz). */
+	private View progress(Context ctx, int step) {
+		LinearLayout r = new LinearLayout(ctx);
+		r.setOrientation(LinearLayout.HORIZONTAL);
+		r.setGravity(Gravity.CENTER_VERTICAL);
+		TextView n = text(ctx, "Adım " + step + " / 5", 14, true);
+		n.setTextColor(0xFFC9C2D1);
+		r.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
+		for (int i = 1; i <= 5; i++) {
+			View seg = new View(ctx);
+			android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+			g.setCornerRadius(dp(3));
+			g.setColor((i < step) ? 0xFF6EE7B7 : (i == step) ? 0xFFF6F1F4 : 0x29FFFFFF);
+			seg.setBackground(g);
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(28), dp(6));
+			lp.leftMargin = dp(6);
+			r.addView(seg, lp);
+		}
+		r.setContentDescription("Adım " + step + " / 5");
+		return r;
+	}
+
+	private void header(Context ctx, LinearLayout col, String title, String desc) {
+		col.addView(text(ctx, title, 30, true), topMargin(dp(32)));
+		col.addView(muted(ctx, desc), topMargin(dp(12)));
+	}
+
+	private TextView muted(Context ctx, String s) {
+		TextView tv = text(ctx, s, 16, false);
+		tv.setTextColor(0xFFC9C2D1);
+		tv.setLineSpacing(0, 1.2f);
+		return tv;
+	}
+
+	/** Liste satırı: rozet, başlık, isteğe bağlı açıklama; state 0 bekliyor, 1 şimdiki (çerçeveli), 2 bitti (yeşil). */
+	private View row(Context ctx, String badge, String title, @Nullable String desc, int state) {
+		LinearLayout r = new LinearLayout(ctx);
+		r.setOrientation(LinearLayout.HORIZONTAL);
+		r.setPadding(dp(16), dp(14), dp(16), dp(14));
+		android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+		g.setCornerRadius(dp(18));
+		g.setColor((state == 2) ? 0x1A6EE7B7 : (state == 1) ? 0x14FFFFFF : 0x0FFFFFFF);
+		if (state == 1) g.setStroke(dp(2) * 3 / 4, 0x8CF6F1F4);
+		r.setBackground(g);
+		TextView b = text(ctx, badge, 14, true);
+		b.setGravity(Gravity.CENTER);
+		android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+		bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+		bg.setColor((state == 2) ? 0xFF6EE7B7 : (state == 1) ? 0xFFF6F1F4 : 0x1FFFFFFF);
+		b.setBackground(bg);
+		b.setShadowLayer(0, 0, 0, 0);
+		if (state >= 1) b.setTextColor((state == 2) ? 0xFF0F2E22 : 0xFF3A1A2C);
+		r.addView(b, new LinearLayout.LayoutParams(dp(30), dp(30)));
+		LinearLayout tx = new LinearLayout(ctx);
+		tx.setOrientation(LinearLayout.VERTICAL);
+		tx.addView(text(ctx, title, 16, true));
+		if (desc != null) {
+			TextView d = text(ctx, desc, 14, false);
+			d.setTextColor(0xFFC9C2D1);
+			tx.addView(d, topMargin(dp(4)));
+		}
+		LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
+		tlp.leftMargin = dp(14);
+		r.addView(tx, tlp);
+		r.setContentDescription(title + ((state == 2) ? ", tamam" : ""));
+		return r;
+	}
+
+	private LinearLayout vbox(Context ctx, int gapDp) {
+		LinearLayout l = new LinearLayout(ctx);
+		l.setOrientation(LinearLayout.VERTICAL);
+		l.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+		android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+		d.setSize(1, dp(gapDp));
+		l.setDividerDrawable(d);
+		return l;
+	}
+
+	/** Düğmeleri alta iten esnek boşluk (kısa ekranda kaydırılır). */
+	private void spacer(Context ctx, LinearLayout col) {
+		View v = new View(ctx);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(24), 1f);
+		col.addView(v, lp);
+	}
+
+	private void status(Context ctx, LinearLayout col, String s) {
+		TextView tv = text(ctx, "●  " + s, 14, false);
+		tv.setTextColor(0xFFC9C2D1);
+		tv.setGravity(Gravity.CENTER);
+		android.text.SpannableString sp = new android.text.SpannableString(tv.getText());
+		sp.setSpan(new android.text.style.ForegroundColorSpan(0xFFFDE68A), 0, 1, 0);
+		tv.setText(sp);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+		lp.bottomMargin = dp(16);
+		col.addView(tv, lp);
+	}
+
+	private View link(Context ctx, String s, View.OnClickListener click) {
+		TextView tv = text(ctx, s, 15, true);
+		tv.setTextColor(0xFFC9C2D1);
+		tv.setGravity(Gravity.CENTER);
+		tv.setMinHeight(dp(48));
+		tv.setPadding(dp(12), dp(12), dp(12), dp(12));
+		tv.setClickable(true);
+		tv.setFocusable(true);
+		tv.setOnClickListener(click);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+		lp.topMargin = dp(6);
+		tv.setLayoutParams(lp);
+		return tv;
+	}
+
+	private LinearLayout.LayoutParams wideTop(int top) {
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+		lp.topMargin = top;
+		return lp;
+	}
+
+	private LinearLayout.LayoutParams fullWidth(int top) {
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(60));
+		lp.topMargin = top;
+		return lp;
 	}
 
 	/** Telefon ekranı (Yolda Telefon / Ekran yansıtma) için telefonda bir kez verilecek izinler. */

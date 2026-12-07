@@ -6790,7 +6790,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				anyApp ? this::editPhoneApps : null);
 		List<String> miss = YoldaPhonePerms.missing(ctx);
 		if (!miss.isEmpty()) s.act("Kurulum", R.drawable.yi_settings, false, miss.size() + " izin eksik: kurulum",
-				v -> a.showFragment(R.id.yolda_setup_fragment));
+				v -> YoldaSetupFragment.openPerms(a));
 		if (!anyApp) s.act("Ekle", R.drawable.yi_add, true, "Uygulama ekle", v -> pickPhoneApp());
 		int room = room(s);
 		int at = Math.max(44, Math.min(lowFx ? 60 : 56, room - 24));
@@ -6853,7 +6853,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		s.act("Başlat", R.drawable.yi_tv, true, "Ekran yansıtmayı başlat", v -> open(c));
 		List<String> miss = YoldaPhonePerms.missing(ctx);
 		if (!miss.isEmpty()) s.act("Kurulum", R.drawable.yi_settings, false, "Eksik izinler: kurulum",
-				v -> a.showFragment(R.id.yolda_setup_fragment));
+				v -> YoldaSetupFragment.openPerms(a));
 		int room = room(s);
 		s.body = textBody(ctx, "Telefon ekranını araç ekranında kullan", miss.isEmpty() ? "Ses de aktarılır"
 				: ("⚠ " + miss.size() + " izin eksik"), miss.isEmpty() ? 0xA6FFFFFF : 0xFFFDBA74, room);
@@ -9212,7 +9212,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				java.util.List<String> miss = YoldaPhonePerms.missing(ctx);
 				if (!miss.isEmpty()) {
 					row.addView(chipBtn(ctx, "⚠ " + miss.size() + " izin eksik — kurulum", v ->
-							a.showFragment(R.id.yolda_setup_fragment)), chipLp());
+							YoldaSetupFragment.openPerms(a)), chipLp());
 				}
 				if (YoldaDeck.PHONE.equals(c.type())) { // telefondaki uygulamalar: ekle, düzenle, aç
 					int at = labeledTile(tile);
@@ -9268,7 +9268,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					YoldaWake.setEnabled(a, !wake);
 					adapter.notifyDataSetChanged();
 				}), chipLp());
-				row.addView(chipBtn(ctx, "Telefon izinleri", v -> a.showFragment(R.id.yolda_setup_fragment)), chipLp());
+				row.addView(chipBtn(ctx, "Telefon izinleri", v -> YoldaSetupFragment.openPerms(a)), chipLp());
 				row.addView(chipBtn(ctx, "Video kalitesi: " + YoldaStyle.videoQualityLabel(YoldaStyle.videoQuality(ctx)), v -> {
 					String q = YoldaStyle.nextVideoQuality(ctx);
 					YoldaStyle.toast(ctx, "Video kalitesi: " + YoldaStyle.videoQualityLabel(q)
@@ -9703,7 +9703,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				UiUtils.showAlert(ctx, "Telefon ekranı için telefonda şu izinler gerekiyor:\n• " + String.join("\n• ", miss)
 						+ "\n\nTelefonda Yolda V2'yi aç → Ayarlar kartı → Telefon izinleri. Araç bağlıyken bu pencereler açılamıyor.");
 			} else {
-				a.showFragment(R.id.yolda_setup_fragment);
+				YoldaSetupFragment.openPerms(a);
 			}
 			return;
 		}

@@ -166,6 +166,17 @@ public class YoldaLogicTest {
 	// ---- müzik: reklamın sonu şarkının sonu değil ----
 
 	@Test
+	public void kurulumSihirbaziAdimi() {
+		// wizardStep(ready, started, shizukuKurulu, shizukuCalisiyor, aaAyariYapildi)
+		assertEquals(0, YoldaSetupFragment.wizardStep(false, false, false, false, false)); // karşılama
+		assertEquals(1, YoldaSetupFragment.wizardStep(false, true, false, false, false));
+		assertEquals(2, YoldaSetupFragment.wizardStep(false, true, true, false, false));
+		assertEquals(3, YoldaSetupFragment.wizardStep(false, true, true, true, false));
+		assertEquals(4, YoldaSetupFragment.wizardStep(true, false, false, false, false)); // yeniden kurulumdan sonra
+		assertEquals(5, YoldaSetupFragment.wizardStep(true, false, false, false, true));
+	}
+
+	@Test
 	public void geminiSesiParcalari() {
 		// ilk parça kısa (çabuk gelsin), sonrakiler birleşik; hiçbir söz kaybolmaz
 		String t = "Yarın İstanbul'da hava yağmurlu. Sıcaklık 9 derece olacak. Akşam saatlerinde rüzgar kuvvetleniyor, "
