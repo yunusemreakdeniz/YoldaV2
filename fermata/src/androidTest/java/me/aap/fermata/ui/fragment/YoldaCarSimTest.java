@@ -330,6 +330,37 @@ public class YoldaCarSimTest {
 		}
 	}
 
+	/** Alçak araç ekranında (800×400) akaryakıt kartı: benzin, motorin ve LPG üçü de görünür. */
+	@Test
+	public void akaryakitAlcakEkran() {
+		shell("wm size 800x400");
+		setCarView("deck");
+		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario.onActivity(x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		waitIdle(8000);
+		int pos = onMain(x -> {
+			if (!(x.getActiveFragment() instanceof YoldaDeckFragment d)) return -1;
+			for (int i = 0; i < d.getDeck().size(); i++) if (YoldaDeck.FUEL.equals(d.getDeck().get(i).type())) return i;
+			return -1;
+		});
+		assertTrue("destede akaryakıt kartı yok", pos >= 0);
+		onMain(x -> {
+			if (x.getActiveFragment() instanceof YoldaDeckFragment d) d.scrollToCard(pos);
+			return null;
+		});
+		waitIdle(4000); // fiyatlar ağdan gelir
+		shot("arac_kart_akaryakit_alcak");
+		String g = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "● Benzin"));
+		if (g == null) g = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "Benzin"));
+		String m = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "Motorin"));
+		if (m == null) m = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "● Motorin"));
+		String l = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "LPG"));
+		if (l == null) l = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "● LPG"));
+		Log.i(TAG, "Alçak ekranda akaryakıt: " + g + " | " + m + " | " + l);
+		if ((g != null) || (m != null) || (l != null)) // fiyatlar geldiyse üçü birden görünmeli
+			assertTrue("Alçak ekranda üç yakıt da görünmeli: " + g + " | " + m + " | " + l, (g != null) && (m != null) && (l != null));
+	}
+
 	/** Hava kartında rota boyunca hava: tehlikeli durak kutuda; Rota havası düğmesi sayfada rota bölümünü açar. */
 	@Test
 	public void rotaHavasiKarti() {

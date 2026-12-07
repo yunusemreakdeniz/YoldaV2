@@ -6409,19 +6409,26 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int room = room(s);
 		if (fp == null) return s;
 		String sel = YoldaFuel.type(ctx);
+		// üç satır sığmıyorsa (alçak araç ekranı) üç yakıt yan yana kutularda: önceden yalnız ilk satır (benzin)
+		// görünüyor, motorin / LPG kullanan fiyatını göremiyordu
+		boolean side = room < 3 * ((lowFx ? 44 : 40) + 8) - 8;
 		List<Kv> rows = new ArrayList<>();
+		List<View> cells = new ArrayList<>();
 		for (String ty : new String[]{"gasoline", "diesel", "lpg"}) {
 			double pr = (double) YoldaFuelLocal.price(ctx, ty, fp)[0];
 			double d = fp.changeOf(ty);
 			String ch = YoldaFuel.change(d);
 			CharSequence val = withTail(YoldaFuel.money(pr), ch.isEmpty() ? "—" : ch,
 					ch.isEmpty() ? 0x80FFFFFF : ((d > 0) ? 0xFFFCA5A5 : 0xFF86EFAC));
-			rows.add(new Kv((ty.equals(sel) ? "● " : "") + YoldaFuel.label(ty), val, 0xFFFFFFFF, v -> {
+			String lb = (ty.equals(sel) ? "● " : "") + YoldaFuel.label(ty);
+			View.OnClickListener pick = v -> {
 				YoldaFuel.setType(ctx, ty);
 				refreshCard(YoldaDeck.FUEL);
-			}));
+			};
+			rows.add(new Kv(lb, val, 0xFFFFFFFF, pick));
+			cells.add(valueCell(ctx, lb, val, 0xFFFFFFFF, pick));
 		}
-		s.body = kvRows(ctx, rows, room);
+		s.body = side ? grid(ctx, cells, 3, Math.max(52, Math.min(lowFx ? 72 : 66, room)), room) : kvRows(ctx, rows, room);
 		return s;
 	}
 
