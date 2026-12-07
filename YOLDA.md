@@ -14,10 +14,10 @@ Fermata'dan farkları:
 ## Kurulum
 
 1. Releases'tan `Yolda-N.apk` indirin.
-2. İlk kurulum: KingInstaller ile (Shizuku seçeneği açık) kurun; normal kurulumda Android Auto göstermez.
-   Sonraki güncellemeler: Shizuku çalışıyorsa Yolda'nın kendi "Güncelle" düğmesi APK'yı Shizuku ile Play Store
-   kaynağıyla kurar (KingInstaller gerekmez). Shizuku kapalıysa normal kurulum yapılır; Android Auto'da kaybolursa
-   Yolda → Kurulum → araç modunu hazırla.
+2. Kurulum: APK'yı normal kurun, Yolda açılınca kurulum sihirbazı Shizuku'yu kurdurup başlattırır ve "Arabaya
+   hazırla" ile telefonun paket yükleyicisini Shizuku kabuğu adına, Play Store kaynağıyla açar (KingInstaller yöntemi).
+   Android Auto yalnız "kuran" Play Store ve "başlatan" paket yükleyici ise gösterir; `pm install -i` başlatanı kabuk
+   yaptığı için yetmez. Güncellemeler de Shizuku çalışıyorsa aynı yolla kurulur.
 3. Android Auto → Sürüm'e 10 kez dokun → ⋮ → Geliştirici ayarları → Bilinmeyen kaynaklar.
 4. Yolda → Ayarlar → Eklentiler → TV'yi açın; TV → + → `kanallar/yolda.m3u` dosyasını ekleyin.
 

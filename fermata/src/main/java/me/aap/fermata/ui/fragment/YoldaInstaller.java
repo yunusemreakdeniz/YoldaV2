@@ -16,7 +16,7 @@ import me.aap.utils.log.Log;
 /**
  * Yolda gömülü kurulum: araç ekranında Yolda'nın kendi tasarımının açılması için uygulamanın
  * "Play Store'dan kurulmuş" sayılması gerekir. Shizuku'nun kabuk (shell) yetkisiyle kendimizi
- * {@code pm install -i com.android.vending} ile yeniden kurar. KingInstaller gerekmez.
+ * telefonun paket yükleyicisini Play Store kaynağıyla açarak yeniden kurar (KingInstaller yöntemi).
  * Shizuku sınıfları yoksa ya da erişilemezse her şey sessizce kapanır (uygulama normal çalışır).
  */
 public final class YoldaInstaller {
@@ -28,7 +28,33 @@ public final class YoldaInstaller {
 
 	/** Araç modu hazır mı: kurulum kaynağı Play Store (ya da benzeri) görünüyor mu. */
 	public static boolean isCarReady(Context ctx) {
-		return PLAY.equals(installer(ctx));
+		return carReady(installer(ctx), initiator(ctx), Build.VERSION.SDK_INT);
+	}
+
+	/**
+	 * Android Auto, kurulumu yapan Play Store olsa bile kurulumu başlatan kabuksa (pm install) uygulamayı
+	 * gizler. Başlatan, telefonun paket yükleyicisi (ya da Play Store) olmalı. KingInstaller da buna bakar.
+	 */
+	static boolean carReady(String installing, String initiating, int sdk) {
+		if (!PLAY.equals(installing)) return false;
+		if (sdk < 30) return true;
+		if (initiating == null) return false;
+		return PLAY.equals(initiating) || initiating.contains("packageinstaller");
+	}
+
+	/** Kurulumu başlatan paket (Android 11+), yoksa null. */
+	public static String initiator(Context ctx) {
+		try {
+			if (Build.VERSION.SDK_INT >= 30)
+				return ctx.getPackageManager().getInstallSourceInfo(ctx.getPackageName()).getInitiatingPackageName();
+		} catch (Throwable ignore) {
+		}
+		return null;
+	}
+
+	/** Tanı için: "kuran X · başlatan Y". */
+	public static String sourceSummary(Context ctx) {
+		return "kuran " + installerLabel(ctx) + " · başlatan " + initiator(ctx);
 	}
 
 	private static final String SEEN_KEY = "aa_seen_in_car";
@@ -114,8 +140,8 @@ public final class YoldaInstaller {
 	}
 
 	/**
-	 * Kendini Play Store kaynağıyla yeniden kurar (Shizuku kabuğunda {@code pm install -i ...}).
-	 * Başarılıysa sistem uygulamayı kısa süre sonra yeniden başlatır.
+	 * Kendini Play Store kaynağıyla yeniden kurar: kendi APK'sını önbelleğe kopyalayıp telefonun yükleyicisini
+	 * Shizuku kabuğu adına açar (bkz. {@link #installViaSystem}). Kullanıcı yükleyicide "Güncelle"ye basar.
 	 */
 	public static FutureSupplier<String> makeCarReady(Context ctx) {
 		Promise<String> p = new Promise<>();
@@ -125,22 +151,17 @@ public final class YoldaInstaller {
 					p.complete("Önce Shizuku izni gerekli.");
 					return;
 				}
-				String apk = ctx.getApplicationInfo().sourceDir;
-				String cmd = "pm install -r -i " + PLAY + " \"" + apk + "\"";
-				Process proc = newProcess(new String[]{"sh", "-c", cmd});
-				if (proc == null) {
-					p.complete("Shizuku kabuğu açılamadı.");
-					return;
+				java.io.File dir = new java.io.File(ctx.getCacheDir(), "updates");
+				//noinspection ResultOfMethodCallIgnored
+				dir.mkdirs();
+				java.io.File apk = new java.io.File(dir, "yolda-arac.apk");
+				try (java.io.InputStream in = new java.io.FileInputStream(ctx.getApplicationInfo().sourceDir);
+						 java.io.OutputStream out = new java.io.FileOutputStream(apk)) {
+					byte[] buf = new byte[64 * 1024];
+					int n;
+					while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
 				}
-				StringBuilder out = new StringBuilder();
-				try (BufferedReader r = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
-					String line;
-					while ((line = r.readLine()) != null) out.append(line).append('\n');
-				}
-				int code = proc.waitFor();
-				String res = out.toString().trim();
-				if ((code == 0) || res.contains("Success")) p.complete(null); // uygulama birazdan yeniden başlar
-				else p.complete("Kurulum tamamlanamadı: " + (res.isEmpty() ? ("kod " + code) : res));
+				p.complete(installViaSystem(ctx, apk));
 			} catch (Throwable ex) {
 				Log.e(ex, "Araç modu hazırlanamadı");
 				p.complete("Hata: " + ex.getClass().getSimpleName());
@@ -150,43 +171,72 @@ public final class YoldaInstaller {
 	}
 
 	/**
-	 * Uygulama içi güncelleme: indirilen APK'yı Shizuku kabuğunda Play Store kaynağıyla kurar
-	 * ({@code pm install -r -i com.android.vending -S <boyut>}, dosya standart girişten akar: kabuğun uygulamanın
-	 * klasörünü okuyabilmesi gerekmez). Normal kurulum kaynağı Yolda'ya çevirir ve Android Auto Yolda'yı gizler.
-	 * Arka iş parçacığında çağrılmalı. Başarılıysa null (sistem uygulamayı birazdan yeniden başlatır), değilse neden.
+	 * APK'yı telefonun paket yükleyicisiyle kurar; yükleyici Shizuku kabuğu adına açıldığı için "kuran" Play
+	 * Store, "başlatan" paket yükleyici olur ve Android Auto Yolda'yı gösterir. ({@code pm install -i} ile
+	 * başlatan kabuk olur, Android Auto gizler.) Kullanıcı yükleyicide onaylar. Arka iş parçacığında çağrılmalı;
+	 * yükleyici açıldıysa null, değilse neden.
 	 */
 	@androidx.annotation.Nullable
-	public static String installUpdate(java.io.File apk) {
+	public static String installViaSystem(Context ctx, java.io.File apk) {
 		try {
 			if (!shizukuGranted()) return "Shizuku izni yok";
-			long size = apk.length();
-			if (size <= 0) return "APK boş";
-			Process proc = newProcess(new String[]{"sh", "-c", installCommand(size)});
+			if (apk.length() <= 0) return "APK boş";
+			android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(ctx,
+					ctx.getPackageName() + ".FileProvider", apk);
+			grantToInstallers(ctx, uri);
+			Process proc = newProcess(new String[]{"sh", "-c", systemInstallCommand(uri.toString())});
 			if (proc == null) return "Shizuku kabuğu açılamadı";
-			try (java.io.InputStream in = new java.io.FileInputStream(apk);
-					 java.io.OutputStream out = proc.getOutputStream()) {
-				byte[] buf = new byte[64 * 1024];
-				int n;
-				while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-			}
 			StringBuilder res = new StringBuilder();
 			try (BufferedReader r = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
 				String line;
 				while ((line = r.readLine()) != null) res.append(line).append('\n');
 			}
+			try (BufferedReader r = new BufferedReader(new InputStreamReader(proc.getErrorStream()))) {
+				String line;
+				while ((line = r.readLine()) != null) res.append(line).append('\n');
+			}
 			int code = proc.waitFor();
 			String s = res.toString().trim();
-			if ((code == 0) || s.contains("Success")) return null;
+			if ((code == 0) && !s.contains("Error")) return null;
 			return s.isEmpty() ? ("kod " + code) : s;
 		} catch (Throwable ex) {
-			Log.e(ex, "Shizuku ile güncelleme kurulamadı");
-			return ex.getClass().getSimpleName();
+			Log.e(ex, "Yükleyici açılamadı");
+			return "Hata: " + ex.getClass().getSimpleName();
 		}
 	}
 
-	/** Standart girişten gelen APK'yı Play Store kaynağıyla kuran komut. */
-	static String installCommand(long size) {
-		return "pm install -r -i " + PLAY + " -S " + size;
+	private static final String[] INSTALLERS = {"com.android.shell", "com.google.android.packageinstaller",
+			"com.android.packageinstaller", "com.samsung.android.packageinstaller", "com.miui.packageinstaller",
+			"com.coloros.packageinstaller", "com.oplus.packageinstaller", "com.huawei.appmarket"};
+
+	/** APK'nın okunabilmesi için kabuğa ve telefondaki paket yükleyicilere okuma izni. */
+	private static void grantToInstallers(Context ctx, android.net.Uri uri) {
+		java.util.Set<String> pkgs = new java.util.LinkedHashSet<>(java.util.Arrays.asList(INSTALLERS));
+		try {
+			android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_INSTALL_PACKAGE);
+			i.setDataAndType(uri, APK_MIME);
+			for (android.content.pm.ResolveInfo ri : ctx.getPackageManager().queryIntentActivities(i, 0))
+				pkgs.add(ri.activityInfo.packageName);
+		} catch (Throwable ignore) {
+		}
+		for (String p : pkgs) {
+			try {
+				ctx.grantUriPermission(p, uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+			} catch (Throwable ignore) {
+			}
+		}
+	}
+
+	static final String APK_MIME = "application/vnd.android.package-archive";
+
+	/** Paket yükleyiciyi kabuk adına, Play Store kaynağıyla açan komut. */
+	static String systemInstallCommand(String uri) {
+		return "am start --user 0 -a android.intent.action.INSTALL_PACKAGE -d '" + uri.replace("'", "") + "' -t " + APK_MIME
+				+ " -f 0x10000001"
+				+ " --es android.intent.extra.INSTALLER_PACKAGE_NAME " + PLAY
+				+ " --ez android.intent.extra.NOT_UNKNOWN_SOURCE true"
+				+ " --es android.intent.extra.REFERRER_NAME android-app://" + PLAY
+				+ " --ei android.content.pm.extra.INSTALL_REASON 1";
 	}
 
 	/**

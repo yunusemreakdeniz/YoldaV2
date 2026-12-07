@@ -296,9 +296,9 @@ public class MainActivity extends SplitCompatActivityBase
 				// olmazsa normal kurulum (kaynak Yolda olur, Android Auto gizleyebilir: Kurulum'dan yeniden hazırlanır)
 				if (me.aap.fermata.ui.fragment.YoldaInstaller.shizukuGranted()) {
 					App.get().getExecutor().submit(() -> {
-						String err = me.aap.fermata.ui.fragment.YoldaInstaller.installUpdate(f);
+						String err = me.aap.fermata.ui.fragment.YoldaInstaller.installViaSystem(this, f);
 						if (err == null) {
-							me.aap.fermata.ui.fragment.YoldaLog.add("Güncelleme Shizuku ile Play Store kaynağıyla kuruldu");
+							me.aap.fermata.ui.fragment.YoldaLog.add("Güncelleme: yükleyici Shizuku ile Play Store kaynağıyla açıldı");
 							return;
 						}
 						me.aap.fermata.ui.fragment.YoldaLog.add("Güncelleme Shizuku ile kurulamadı (" + err + "), normal kurulum açılıyor");

@@ -168,12 +168,12 @@ public class YoldaLogicTest {
 	@Test
 	public void aractaYoldaYokYardimi() {
 		assertEquals("am force-stop com.google.android.projection.gearhead", YoldaInstaller.AA_REFRESH);
-		String ok = YoldaSetupFragment.carHelp("Play Store", null);
-		assertTrue(ok.startsWith("✓ Kurulum kaynağı: Play Store"));
+		String ok = YoldaSetupFragment.carHelp(true, "kuran Play Store · başlatan com.google.android.packageinstaller", null);
+		assertTrue(ok.startsWith("✓ Kurulum kaynağı uygun"));
 		assertTrue(ok.contains("✓ Android Auto yenilendi"));
 		assertTrue(ok.contains("Başlatıcıyı özelleştir"));
-		String bad = YoldaSetupFragment.carHelp("Paket yükleyici", "Shizuku izni yok");
-		assertTrue(bad.contains("✗ Kurulum kaynağı: Paket yükleyici"));
+		String bad = YoldaSetupFragment.carHelp(false, "kuran Play Store · başlatan com.android.shell", "Shizuku izni yok");
+		assertTrue(bad.contains("✗ Kurulum kaynağı uygun değil (kuran Play Store · başlatan com.android.shell)"));
 		assertTrue(bad.contains("✗ Android Auto yenilenemedi (Shizuku izni yok)"));
 		// silip yeniden kurunca yedekten "araçta açıldı" geri gelip sihirbazı atlatmasın
 		assertEquals("yolda_device", YoldaInstaller.DEVICE_PREFS);
@@ -216,8 +216,20 @@ public class YoldaLogicTest {
 
 	@Test
 	public void guncellemeShizukuKomutu() {
-		// Play Store kaynağıyla, dosya standart girişten: Android Auto Yolda'yı göstermeye devam eder
-		assertEquals("pm install -r -i com.android.vending -S 1234", YoldaInstaller.installCommand(1234));
+		// yükleyici kabuk adına açılır: kuran Play Store, başlatan paket yükleyici (pm install başlatanı kabuk yapar)
+		String c = YoldaInstaller.systemInstallCommand("content://x.FileProvider/updates/a.apk");
+		assertTrue(c.startsWith("am start --user 0 -a android.intent.action.INSTALL_PACKAGE -d 'content://x.FileProvider/updates/a.apk'"));
+		assertTrue(c.contains("--es android.intent.extra.INSTALLER_PACKAGE_NAME com.android.vending"));
+		assertTrue(c.contains("--ez android.intent.extra.NOT_UNKNOWN_SOURCE true"));
+		assertTrue(c.contains("-f 0x10000001"));
+		// Android Auto'nun baktığı kaynak
+		assertTrue(YoldaInstaller.carReady("com.android.vending", "com.google.android.packageinstaller", 34));
+		assertTrue(YoldaInstaller.carReady("com.android.vending", "com.samsung.android.packageinstaller", 34));
+		assertTrue(YoldaInstaller.carReady("com.android.vending", "com.android.vending", 34));
+		assertTrue(!YoldaInstaller.carReady("com.android.vending", "com.android.shell", 34));
+		assertTrue(!YoldaInstaller.carReady("com.android.vending", null, 34));
+		assertTrue(!YoldaInstaller.carReady("com.google.android.packageinstaller", "com.google.android.packageinstaller", 34));
+		assertTrue(YoldaInstaller.carReady("com.android.vending", null, 29));
 	}
 
 	@Test

@@ -281,7 +281,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 			}
 			case 3 -> {
 				header(ctx, col, "Yolda'yı arabaya hazırla", "Düğmeye bas. Shizuku izin soracak: “Her zaman izin ver”i seç. "
-						+ "Yolda kendini yeniden kurar, birkaç saniye kapanıp açılır.");
+						+ "Sonra telefonun yükleyicisi açılır: “Güncelle”ye bas. Yolda kapanır; yeniden aç, kurulum devam eder.");
 				status(ctx, foot, "Yolda yeniden açılınca kendiliğinden devam eder");
 				foot.addView(primary(ctx, "Arabaya hazırla", true, v -> {
 					if (YoldaInstaller.shizukuGranted()) prepare(ctx, a);
@@ -553,17 +553,18 @@ public class YoldaSetupFragment extends MainActivityFragment {
 
 	/** Android Auto'yu Shizuku ile yeniden başlatır; yardım istendiyse kontrol listesini gösterir. */
 	private void refreshAa(Context ctx, boolean help) {
-		String src = YoldaInstaller.installerLabel(ctx);
+		String src = YoldaInstaller.sourceSummary(ctx);
+		boolean ok = YoldaInstaller.isCarReady(ctx);
 		App.get().getExecutor().submit(() -> {
 			String err = YoldaInstaller.refreshAndroidAuto();
 			YoldaLog.add("Android Auto yenilendi: " + ((err == null) ? "tamam" : err) + " · kurulum kaynağı " + src);
-			if (help) App.get().getHandler().post(() -> UiUtils.showInfo(ctx, carHelp(src, err)));
+			if (help) App.get().getHandler().post(() -> UiUtils.showInfo(ctx, carHelp(ok, src, err)));
 		});
 	}
 
-	static String carHelp(String src, @Nullable String err) {
-		boolean play = "Play Store".equals(src);
-		return (play ? "✓ Kurulum kaynağı: Play Store\n" : "✗ Kurulum kaynağı: " + src + " (Play Store olmalı). Yolda'yı kapatıp aç; kurulum “Arabaya hazırla” adımına döner.\n")
+	static String carHelp(boolean ready, String src, @Nullable String err) {
+		return (ready ? "✓ Kurulum kaynağı uygun (" + src + ")\n"
+				: "✗ Kurulum kaynağı uygun değil (" + src + "). Bu sayfada “Arabaya hazırla”ya bas.\n")
 				+ ((err == null) ? "✓ Android Auto yenilendi\n" : "✗ Android Auto yenilenemedi (" + err + ")\n")
 				+ "1) Telefonu arabadan çıkar, 5 saniye bekle, yeniden tak.\n"
 				+ "2) Android Auto ayarları → Geliştirici ayarları → “Bilinmeyen kaynaklar” açık mı?\n"
@@ -572,10 +573,13 @@ public class YoldaSetupFragment extends MainActivityFragment {
 	}
 
 	private void prepare(Context ctx, MainActivityDelegate a) {
-		UiUtils.showInfo(ctx, "Araç modu hazırlanıyor… Uygulama birazdan yeniden başlayabilir.");
+		UiUtils.showInfo(ctx, "Yükleyici açılıyor… “Güncelle”ye bas.");
 		YoldaInstaller.makeCarReady(ctx).main().onSuccess(err -> {
-			if (err == null) UiUtils.showInfo(ctx, "Tamam! Yolda yeniden başlıyor.");
-			else UiUtils.showAlert(ctx, err);
+			if (err == null) YoldaLog.add("Araç modu: yükleyici Play Store kaynağıyla açıldı");
+			else {
+				YoldaLog.add("Araç modu hazırlanamadı: " + err);
+				UiUtils.showAlert(ctx, err);
+			}
 			if (isAdded()) render();
 		});
 	}
