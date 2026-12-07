@@ -550,7 +550,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 
 	static String carHelp(String src, @Nullable String err) {
 		boolean play = "Play Store".equals(src);
-		return (play ? "✓ Kurulum kaynağı: Play Store\n" : "✗ Kurulum kaynağı: " + src +  (Play Store olmalı). Yolda'yı kapatıp aç; kurulum “Arabaya hazırla” adımına döner.\n")
+		return (play ? "✓ Kurulum kaynağı: Play Store\n" : "✗ Kurulum kaynağı: " + src + " (Play Store olmalı). Yolda'yı kapatıp aç; kurulum “Arabaya hazırla” adımına döner.\n")
 				+ ((err == null) ? "✓ Android Auto yenilendi\n" : "✗ Android Auto yenilenemedi (" + err + ")\n")
 				+ "1) Telefonu arabadan çıkar, 5 saniye bekle, yeniden tak.\n"
 				+ "2) Android Auto ayarları → Geliştirici ayarları → “Bilinmeyen kaynaklar” açık mı?\n"
