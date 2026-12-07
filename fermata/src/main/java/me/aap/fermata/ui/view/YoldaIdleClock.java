@@ -168,26 +168,42 @@ public final class YoldaIdleClock extends View {
 	private void check() {
 		Context ctx = getContext();
 		int min = minutes(ctx);
-		boolean can = (min > 0) && homeIdleScreen();
+		long now = SystemClock.elapsedRealtime();
+		// hareket: GPS hızı duran araçta da birkaç km/s oynar; saat yalnız birkaç saniye süren gerçek
+		// hareketle kapanır (önceden tek bir 5 km/s okuması saati kapatıyor, gelmesini de geciktiriyordu)
+		boolean fast = YoldaRadar.hasFix() && (YoldaRadar.speed >= MOVE_KMH);
+		if (!fast) movingSince = 0;
+		else if (movingSince == 0) movingSince = now;
+		boolean moving = fast && (now - movingSince >= MOVE_MS);
+		String why = (min <= 0) ? "kapalı" : moving ? ("hareket " + YoldaRadar.speed + " km/s") : blockReason();
 		if (getVisibility() == VISIBLE) {
-			if (!can) hide();
-			else invalidate();
+			if (why != null) {
+				me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati kapandı: " + why);
+				hide();
+			} else invalidate();
 			return;
 		}
-		if (can && (SystemClock.elapsedRealtime() - lastTouch >= min * 60_000L)) show();
+		// açılırken: konuşma sürüyorsa ya da araç hızlıysa bekle (kapatmazlar; yalnız açılmayı erteler)
+		if ((why == null) && !fast && !YoldaSpeak.isSpeaking() && (now - lastTouch >= min * 60_000L)) show();
 	}
 
-	/** Ana ekran, kart içi / düzenleme / video / sesli komut / konuşma yok, araç duruyor. */
-	private boolean homeIdleScreen() {
+	/** Araç hareket ediyor sayılır: bu hız ve üstü, en az bu kadar süre. */
+	private static final int MOVE_KMH = 10;
+	private static final long MOVE_MS = 3000;
+	private long movingSince;
+
+	/** Saati engelleyen ekran durumu (null: yok): ana ekran dışı, kart içi, video, sesli komut. */
+	@Nullable
+	private String blockReason() {
 		try {
-			if (a.getActiveFragmentId() != R.id.home_fragment) return false;
-			if (a.yoldaHomeInner() || YoldaWake.assistantBusy || YoldaSpeak.isSpeaking()) return false;
+			if (a.getActiveFragmentId() != R.id.home_fragment) return "başka sayfa";
+			if (a.yoldaHomeInner()) return "kart içi";
+			if (YoldaWake.assistantBusy) return "sesli komut";
 			BodyLayout b = a.getBody();
-			if ((b == null) || !b.isFrameMode()) return false;
-			if (YoldaRadar.hasFix() && (YoldaRadar.speed >= 5)) return false; // hareket ederken yok
-			return true;
+			if ((b == null) || !b.isFrameMode()) return "video / tam ekran";
+			return null;
 		} catch (Throwable ex) {
-			return false;
+			return "hata " + ex.getClass().getSimpleName();
 		}
 	}
 
@@ -243,13 +259,13 @@ public final class YoldaIdleClock extends View {
 		int ink = night ? 0xFFB8A9A0 : 0xFFF5F2F6;
 		int accent = night ? 0xFFC0463F : YoldaStyle.signal(ctx); // temanın vurgusu (önceden sabit altın / mavi)
 
-		// zemin: koyu kutu yok (yalnız saatin arkası kararıyordu); arkadaki kartlar gizlenir, temanın zemini görünür.
-		// v5'te çalışma alanının ince cam çerçevesi; gece hafif karartma
+		// zemin: koyu kutu yok; arkadaki kartlar gizlenir, temanın zemini görünür. v5'te çalışma alanının ince cam
+		// çerçevesi. Gece de karartma yok (araçta sağ alan simsiyah görünüyordu); loşluğu yalnız saatin kendisi verir
 		p.setShader(null);
 		p.setStyle(Paint.Style.FILL);
 		float rad = YoldaStyle.v5 ? dp(24) : 0;
 		r.set(0, 0, w, h);
-		p.setColor(night ? 0x8C000000 : 0x0CFFFFFF);
+		p.setColor(night ? 0x08FFFFFF : 0x0CFFFFFF);
 		cv.drawRoundRect(r, rad, rad, p);
 		if (YoldaStyle.v5) {
 			p.setStyle(Paint.Style.STROKE);
