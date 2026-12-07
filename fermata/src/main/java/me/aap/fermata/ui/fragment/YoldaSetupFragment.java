@@ -158,8 +158,19 @@ public class YoldaSetupFragment extends MainActivityFragment {
 			}));
 			return;
 		}
-		scroll.setFillViewport(true);
-		wizard(ctx, a, col, ready);
+		// sihirbaz: düğmeler altta sabit (küçük ekranda içerik kayar, düğme hep görünür)
+		root.removeView(scroll);
+		LinearLayout page = new LinearLayout(ctx);
+		page.setOrientation(LinearLayout.VERTICAL);
+		page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+		LinearLayout foot = new LinearLayout(ctx);
+		foot.setOrientation(LinearLayout.VERTICAL);
+		int side = dp(YoldaStyle.side(ctx));
+		foot.setPadding(side, dp(8), side, dp(Math.max(16, YoldaStyle.bottom(ctx))));
+		page.addView(foot, new LinearLayout.LayoutParams(-1, -2));
+		root.addView(page, new FrameLayout.LayoutParams(-1, -1));
+		col.setPadding(col.getPaddingLeft(), col.getPaddingTop(), col.getPaddingRight(), dp(8));
+		wizard(ctx, a, col, foot, ready);
 	}
 
 	// ---- ilk kurulum sihirbazı: her ekranda tek iş, tek düğme; biten adım kendiliğinden geçilir ----
@@ -207,7 +218,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 		}
 	};
 
-	private void wizard(Context ctx, MainActivityDelegate a, LinearLayout col, boolean ready) {
+	private void wizard(Context ctx, MainActivityDelegate a, LinearLayout col, LinearLayout foot, boolean ready) {
 		int step = currentStep(ctx, ready);
 		if (step != shownStep) YoldaLog.add("Kurulum sihirbazı: adım " + step);
 		shownStep = step;
@@ -220,12 +231,11 @@ public class YoldaSetupFragment extends MainActivityFragment {
 			LinearLayout list = vbox(ctx, 10);
 			for (int i = 0; i < names.length; i++) list.addView(row(ctx, String.valueOf(i + 1), names[i], null, 0));
 			col.addView(list, wideTop(dp(28)));
-			spacer(ctx, col);
-			col.addView(bigButton(ctx, "Başla", true, v -> {
+			foot.addView(primary(ctx, "Başla", true, v -> {
 				started = true;
 				render();
-			}), fullWidth(dp(24)));
-			col.addView(link(ctx, "Şimdi değil, telefonda kullan", v -> {
+			}), fullWidth(0));
+			foot.addView(link(ctx, "Şimdi değil, telefonda kullan", v -> {
 				MainActivityDelegate.skipSetupThisRun = true;
 				a.showFragment(R.id.home_fragment);
 			}));
@@ -236,10 +246,9 @@ public class YoldaSetupFragment extends MainActivityFragment {
 			case 1 -> {
 				header(ctx, col, "Shizuku'yu indir", "Yolda'nın kendini arabaya hazırlaması için gereken küçük, ücretsiz bir yardımcı. "
 						+ "Play Store'da “Yükle”ye bas, sonra buraya dön.");
-				spacer(ctx, col);
-				status(ctx, col, "Kurulunca Yolda kendiliğinden devam eder");
-				col.addView(bigButton(ctx, "Shizuku'yu indir", true, v -> openShizukuStore(ctx)), fullWidth(0));
-				col.addView(link(ctx, "Play Store yok mu? Doğrudan indir", v -> openUrl(ctx, "https://shizuku.rikka.app/download/")));
+				status(ctx, foot, "Kurulunca Yolda kendiliğinden devam eder");
+				foot.addView(primary(ctx, "Shizuku'yu indir", true, v -> openShizukuStore(ctx)), fullWidth(0));
+				foot.addView(link(ctx, "Play Store yok mu? Doğrudan indir", v -> openUrl(ctx, "https://shizuku.rikka.app/download/")));
 			}
 			case 2 -> {
 				boolean dev = devOptionsOn(ctx);
@@ -251,18 +260,16 @@ public class YoldaSetupFragment extends MainActivityFragment {
 						"Shizuku'da “Kablosuz hata ayıklama” → “Eşleştir”. Bildirimden gelen 6 haneli kodu yaz.", dev ? 1 : 0));
 				l.addView(row(ctx, "c", "“Başlat”a bas", "Shizuku “çalışıyor” yazınca buraya dön.", 0));
 				col.addView(l, wideTop(dp(24)));
-				spacer(ctx, col);
-				status(ctx, col, "Shizuku çalışınca Yolda kendiliğinden devam eder");
-				col.addView(dev ? bigButton(ctx, "Shizuku'yu aç", true, v -> openApp(ctx, "moe.shizuku.privileged.api"))
-						: bigButton(ctx, "Telefon hakkını aç", true, v -> start(ctx, new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))), fullWidth(0));
-				col.addView(link(ctx, "Takıldım: adım adım anlat", v -> UiUtils.showInfo(ctx, SHIZUKU_HELP)));
+				status(ctx, foot, "Shizuku çalışınca Yolda kendiliğinden devam eder");
+				foot.addView(dev ? primary(ctx, "Shizuku'yu aç", true, v -> openApp(ctx, "moe.shizuku.privileged.api"))
+						: primary(ctx, "Telefon hakkını aç", true, v -> start(ctx, new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))), fullWidth(0));
+				foot.addView(link(ctx, "Takıldım: adım adım anlat", v -> UiUtils.showInfo(ctx, SHIZUKU_HELP)));
 			}
 			case 3 -> {
 				header(ctx, col, "Yolda'yı arabaya hazırla", "Düğmeye bas. Shizuku izin soracak: “Her zaman izin ver”i seç. "
 						+ "Yolda kendini yeniden kurar, birkaç saniye kapanıp açılır.");
-				spacer(ctx, col);
-				status(ctx, col, "Yolda yeniden açılınca kendiliğinden devam eder");
-				col.addView(bigButton(ctx, "Arabaya hazırla", true, v -> {
+				status(ctx, foot, "Yolda yeniden açılınca kendiliğinden devam eder");
+				foot.addView(primary(ctx, "Arabaya hazırla", true, v -> {
 					if (YoldaInstaller.shizukuGranted()) prepare(ctx, a);
 					else {
 						prepareAfterGrant = true;
@@ -277,9 +284,8 @@ public class YoldaSetupFragment extends MainActivityFragment {
 				l.addView(row(ctx, "2", "Sağ üstte ⋮ → Geliştirici ayarları", null, 0));
 				l.addView(row(ctx, "3", "“Bilinmeyen kaynaklar”ı aç", null, 0));
 				col.addView(l, wideTop(dp(24)));
-				spacer(ctx, col);
-				col.addView(bigButton(ctx, "Android Auto ayarlarını aç", true, v -> openAndroidAuto(ctx)), fullWidth(0));
-				col.addView(link(ctx, "Yaptım, devam et", v -> {
+				foot.addView(primary(ctx, "Android Auto ayarlarını aç", true, v -> openAndroidAuto(ctx)), fullWidth(0));
+				foot.addView(link(ctx, "Yaptım, devam et", v -> {
 					prefs(ctx).edit().putBoolean(AA_DONE, true).apply();
 					render();
 				}));
@@ -288,9 +294,8 @@ public class YoldaSetupFragment extends MainActivityFragment {
 				header(ctx, col, "Arabaya bağla", "Telefonu arabaya tak (takılıysa çıkarıp yeniden tak). Araç ekranında “Yolda” simgesine dokun.");
 				col.addView(muted(ctx, "“Yolda Liste” değil, “Yolda”. Simge yoksa: Android Auto ayarları → Başlatıcıyı özelleştir → "
 						+ "Yolda'yı işaretle."), topMargin(dp(18)));
-				spacer(ctx, col);
-				status(ctx, col, "Yolda araçta açılınca bu kurulum kendiliğinden kapanır");
-				col.addView(bigButton(ctx, "Telefonda Yolda'ya geç", true, v -> {
+				status(ctx, foot, "Yolda araçta açılınca bu kurulum kendiliğinden kapanır");
+				foot.addView(primary(ctx, "Telefonda Yolda'ya geç", true, v -> {
 					MainActivityDelegate.skipSetupThisRun = true;
 					a.showFragment(R.id.home_fragment);
 				}), fullWidth(0));
@@ -398,13 +403,6 @@ public class YoldaSetupFragment extends MainActivityFragment {
 		return l;
 	}
 
-	/** Düğmeleri alta iten esnek boşluk (kısa ekranda kaydırılır). */
-	private void spacer(Context ctx, LinearLayout col) {
-		View v = new View(ctx);
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(24), 1f);
-		col.addView(v, lp);
-	}
-
 	private void status(Context ctx, LinearLayout col, String s) {
 		TextView tv = text(ctx, "●  " + s, 14, false);
 		tv.setTextColor(0xFFC9C2D1);
@@ -430,6 +428,21 @@ public class YoldaSetupFragment extends MainActivityFragment {
 		lp.topMargin = dp(6);
 		tv.setLayoutParams(lp);
 		return tv;
+	}
+
+	/** Sihirbazın ana düğmesi: dolu açık renk, koyu yazı (tasarımdaki gibi), 60 dp. */
+	private View primary(Context ctx, String label, boolean enabled, View.OnClickListener click) {
+		View b = bigButton(ctx, label, enabled, click);
+		if (b instanceof TextView tv) {
+			android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+			g.setCornerRadius(dp(999));
+			g.setColor(0xFFF6F1F4);
+			tv.setBackground(g);
+			tv.setTextColor(0xFF3A1A2C);
+			tv.setShadowLayer(0, 0, 0, 0);
+			tv.setTextSize(me.aap.fermata.ui.view.YoldaStyle.type(18) * me.aap.fermata.ui.view.YoldaStyle.textScale(ctx));
+		}
+		return b;
 	}
 
 	private LinearLayout.LayoutParams wideTop(int top) {
