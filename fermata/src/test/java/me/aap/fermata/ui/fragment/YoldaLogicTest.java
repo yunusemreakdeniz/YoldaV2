@@ -163,6 +163,18 @@ public class YoldaLogicTest {
 		assertEquals(-1, YoldaDriveCore.weekScore(new int[]{-1}, new int[]{1000}));
 	}
 
+	// ---- müzik: reklamın sonu şarkının sonu değil ----
+
+	@Test
+	public void muzikReklam() {
+		org.junit.Assert.assertFalse(YoldaMusicPlayer.songEnded(true, false, 14.5, 15)); // reklam bitiyor
+		org.junit.Assert.assertFalse(YoldaMusicPlayer.songEnded(true, true, 15, 15));
+		assertTrue(YoldaMusicPlayer.songEnded(false, false, 199.2, 200)); // şarkı bitiyor
+		assertTrue(YoldaMusicPlayer.songEnded(false, true, 10, 200));
+		org.junit.Assert.assertFalse(YoldaMusicPlayer.songEnded(false, false, 100, 200));
+		org.junit.Assert.assertFalse(YoldaMusicPlayer.songEnded(false, false, 5, 0)); // süre bilinmiyor
+	}
+
 	// ---- rota boyunca hava ----
 
 	@Test

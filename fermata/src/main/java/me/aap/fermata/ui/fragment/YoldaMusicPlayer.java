@@ -171,6 +171,7 @@ public final class YoldaMusicPlayer {
 		lastMoveAt = SystemClock.elapsedRealtime();
 		noWebTicks = 0;
 		reloads = 0;
+		adShown = false;
 		try {
 			MusicFragment.addRecent(a.getContext(), tr);
 		} catch (Throwable ignore) {
@@ -398,7 +399,11 @@ public final class YoldaMusicPlayer {
 				w.evaluateJavascript(js, r -> {
 					if ((d == 3000) || (d == 12000)) YoldaLog.add("Müzik (YouTube Music): " + r);
 					// sesli çalmaya başladıysa bir daha dokunma: kullanıcı duraklatınca şarkı yeniden başlamasın
-					if ((r != null) && r.contains("sesli-caliyor")) done[0] = true;
+					if ((r != null) && r.contains("sesli-caliyor") && !done[0]) {
+						done[0] = true;
+						YoldaLog.add("Müzik: ses " + ((SystemClock.elapsedRealtime() - startAt) / 100 / 10f) + " sn'de geldi"
+								+ (adShown ? " (reklam)" : ""));
+					}
 				});
 			}, d);
 		}
@@ -416,9 +421,14 @@ public final class YoldaMusicPlayer {
 			+ "if(y&&(y.offsetParent!==null)){var b=y.querySelector('button,tp-yt-paper-button,yt-button-renderer');"
 			+ "if(b){try{b.click();}catch(e){}asked=true;}}"
 			+ "if(asked&&v&&v.paused)try{v.play();}catch(e){}"
+			// reklam: oynatıcı 'ad-showing' sınıfını alır; "Reklamı atla" düğmesi görününce kullanıcının yerine basılır
+			+ "var mp=document.getElementById('movie_player');"
+			+ "var ad=!!(mp&&(mp.classList.contains('ad-showing')||mp.classList.contains('ad-interrupting')));"
+			+ "var sk=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button');"
+			+ "var skipped=false;if(ad&&sk&&(sk.offsetParent!==null)){try{sk.click();skipped=true;}catch(e){}}"
 			+ "return {id:m?m[1]:'',music:location.host.indexOf('music.youtube.com')>=0,"
 			+ "t:v?v.currentTime:-1,d:(v&&isFinite(v.duration))?v.duration:0,e:v?v.ended:false,"
-			+ "p:v?v.paused:true,asked:asked};})()";
+			+ "p:v?v.paused:true,asked:asked,ad:ad,skipped:skipped};})()";
 
 	private static void startTicker() {
 		stopTicker();
@@ -478,6 +488,28 @@ public final class YoldaMusicPlayer {
 		boolean paused = o.optBoolean("p", true);
 		if (o.optBoolean("asked", false)) YoldaLog.add("Müzik: \"Hâlâ dinliyor musun?\" onaylandı, çalma sürüyor");
 		long now = SystemClock.elapsedRealtime();
+		boolean ad = o.optBoolean("ad", false);
+		if (o.optBoolean("skipped", false)) YoldaLog.add("Müzik: reklam atlandı");
+		if (ad) {
+			// reklam çalarken şarkı bitti sanılmaz (önceden reklamın sonu sıradakine geçiriyordu: yeni şarkıda yine
+			// reklam, şarkı geç başlıyor / atlanıyordu) ve takıldı sanılıp sayfa yeniden yüklenmez
+			if (!adShown) {
+				adShown = true;
+				adAt = now;
+				YoldaLog.add("Müzik: reklam çalıyor (" + Math.round(d) + " sn), bitince şarkı başlayacak");
+				status("Reklam · bitince şarkı başlayacak", false);
+			}
+			lastMoveAt = now;
+			return;
+		}
+		if (adShown) {
+			adShown = false;
+			YoldaLog.add("Müzik: reklam bitti (" + ((now - adAt) / 1000) + " sn)");
+			status(null, true);
+			lastT = -1;
+			lastMoveAt = now;
+			return; // bu turdaki süre / konum reklamınki olabilir: bir sonraki turda şarkıya bakılır
+		}
 		boolean settled = now - startAt > 8000;
 		YtMusic.Track cur = current();
 		if (d <= 0 && (cur != null) && (cur.durationSec() > 0)) d = cur.durationSec();
@@ -497,12 +529,22 @@ public final class YoldaMusicPlayer {
 			lastT = t;
 			lastMoveAt = now;
 		}
-		if (ended || ((d > 0) && (t >= d - 1.2))) {
+		if (songEnded(false, ended, t, d)) {
 			advance();
 			return;
 		}
 		// Çalması gerekirken 25 sn ilerlemiyor (ağ koptu, sayfa takıldı): kaldığı yerden yeniden yükle
 		if (!paused && settled && (now - lastMoveAt > 25_000)) recover("25 sn ilerlemedi");
+	}
+
+	/** Reklam çalıyor (bu şarkıda) ve başladığı an. */
+	private static boolean adShown;
+	private static long adAt;
+
+	/** Şarkı bitti mi (reklamın sonu şarkının sonu sayılmaz). */
+	static boolean songEnded(boolean ad, boolean ended, double t, double d) {
+		if (ad) return false;
+		return ended || ((d > 0) && (t >= d - 1.2));
 	}
 
 	private static void advance() {
