@@ -108,6 +108,61 @@ public class YoldaLogicTest {
 		assertTrue(MusicFragment.subtitle(new YtMusic.Track("u", "t", "", null, 30)).endsWith("0:30"));
 	}
 
+	// ---- sürüş puanı ----
+
+	@Test
+	public void surusPuani() {
+		YoldaDriveCore.Scorer sc = new YoldaDriveCore.Scorer();
+		long t = 0;
+		// sakin hızlanma (saniyede 5 km/s) ve sakin yavaşlama: olay yok
+		for (int v = 0; v <= 60; v += 5) sc.feed(t += 1000, v, 0, false);
+		for (int v = 60; v >= 0; v -= 6) sc.feed(t += 1000, v, 0, false);
+		YoldaDriveCore.DriveScore r = sc.result(10_000);
+		assertEquals(0, r.brakes());
+		assertEquals(0, r.accels());
+		assertEquals(100, r.score());
+		// ani fren: 60'tan 45'e 1 sn'de (15 km/s/s), hemen ardından ikinci düşüş 5 sn içinde: tek sayılır
+		sc.reset();
+		t = 0;
+		sc.feed(t += 1000, 60, 0, false);
+		sc.feed(t += 1000, 45, 0, false);
+		sc.feed(t += 1000, 30, 0, false);
+		assertEquals(1, sc.result(10_000).brakes());
+		// 20 km/s altından fren sayılmaz; GPS boşluğu (5 sn) olay sayılmaz
+		sc.reset();
+		t = 0;
+		sc.feed(t += 1000, 18, 0, false);
+		sc.feed(t += 1000, 2, 0, false);
+		sc.feed(t += 5000, 80, 0, false);
+		r = sc.result(10_000);
+		assertEquals(0, r.brakes());
+		assertEquals(0, r.accels());
+		// sert kalkış: 20'den 32'ye 1 sn'de
+		sc.reset();
+		t = 0;
+		sc.feed(t += 1000, 20, 0, false);
+		sc.feed(t += 1000, 32, 0, false);
+		assertEquals(1, sc.result(10_000).accels());
+		// sınır üstü: 50 sınırda 70 ile 60 sn (tahmini sınır sayılmaz)
+		sc.reset();
+		t = 0;
+		for (int i = 0; i <= 60; i++) sc.feed(t += 1000, 70, 50, true);
+		r = sc.result(10_000);
+		assertEquals(60_000, r.overMs());
+		assertEquals(20, r.overMax());
+		sc.reset();
+		t = 0;
+		for (int i = 0; i <= 60; i++) sc.feed(t += 1000, 70, 50, false);
+		assertEquals(0, sc.result(10_000).overMs());
+		// puan: uzun yolda tek fren az düşürür
+		assertEquals(92, YoldaDriveCore.score(5_000, 1, 0, 0));
+		assertEquals(98, YoldaDriveCore.score(40_000, 1, 0, 0));
+		assertEquals(0, YoldaDriveCore.score(1_000, 20, 0, 0));
+		// haftalık: mesafe ağırlıklı, puansız (-1) sayılmaz
+		assertEquals(90, YoldaDriveCore.weekScore(new int[]{100, 80, -1}, new int[]{10_000, 10_000, 50_000}));
+		assertEquals(-1, YoldaDriveCore.weekScore(new int[]{-1}, new int[]{1000}));
+	}
+
 	// ---- "Hey Yolda" uyandırma ----
 
 	@Test

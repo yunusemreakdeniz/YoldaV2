@@ -292,6 +292,62 @@ public class YoldaCarSimTest {
 		}
 	}
 
+	/** Yolculuklar kartı sürüş puanıyla: bu haftanın puanlı yolculukları varken halka ve olay hapları görünür. */
+	@Test
+	public void yolculukKartiPuan() throws Exception {
+		android.content.SharedPreferences rp = ctx().getSharedPreferences(YoldaRadar.PREFS, Context.MODE_PRIVATE);
+		String old = rp.getString("trips", null);
+		long now = System.currentTimeMillis();
+		org.json.JSONArray a = new org.json.JSONArray();
+		a.put(trip(now - 60_000L, 28_000, 91, 1, 0, 40_000));
+		a.put(trip(now - 120_000L, 14_000, 78, 1, 1, 120_000));
+		a.put(trip(now - 7L * 24 * 3_600_000L, 30_000, 80, 2, 0, 0)); // geçen hafta
+		rp.edit().putString("trips", a.toString()).commit();
+		try {
+			setCarView("deck");
+			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario.onActivity(x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			waitIdle(8000);
+			int pos = onMain(x -> {
+				if (!(x.getActiveFragment() instanceof YoldaDeckFragment d)) return -1;
+				for (int i = 0; i < d.getDeck().size(); i++) if (YoldaDeck.TRIPS.equals(d.getDeck().get(i).type())) return i;
+				return -1;
+			});
+			assertTrue("destede Yolculuklar kartı yok", pos >= 0);
+			onMain(x -> {
+				if (x.getActiveFragment() instanceof YoldaDeckFragment d) d.scrollToCard(pos);
+				return null;
+			});
+			waitIdle(1500);
+			shot("arac_kart_yolculuk_puan");
+			String found = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "Sürüş puanı"));
+			Log.i(TAG, "Yolculuk kartı puan: " + found);
+			assertTrue("Yolculuklar kartında sürüş puanı görünmeli", found != null);
+			assertTrue("Haftalık puan mesafe ağırlıklı olmalı (87): " + found, found.startsWith("Sürüş puanı 87 / 100"));
+		} finally {
+			if (old == null) rp.edit().remove("trips").commit();
+			else rp.edit().putString("trips", old).commit();
+		}
+	}
+
+	private static org.json.JSONObject trip(long start, int meters, int score, int brakes, int accels, long overMs) throws Exception {
+		return new org.json.JSONObject().put("s", start).put("e", start + 1_800_000L).put("m", meters).put("mv", 1_600_000L)
+				.put("mx", 95).put("r", 0).put("sc", score).put("hb", brakes).put("ha", accels).put("om", overMs).put("ox", 12);
+	}
+
+	/** Görünür ve açıklaması prefix ile başlayan ilk görünümün açıklaması (yoksa null). */
+	@androidx.annotation.Nullable
+	private static String findDesc(View v, String prefix) {
+		if ((v == null) || !v.isShown()) return null;
+		CharSequence d = v.getContentDescription();
+		if ((d != null) && d.toString().startsWith(prefix)) return d.toString();
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			String r = findDesc(g.getChildAt(i), prefix);
+			if (r != null) return r;
+		}
+		return null;
+	}
+
 	/** Etkin sayfada kesik yazılar (… ile) ve ekranın sağına/altına taşan tıklanabilir öğeler. */
 	private static String layoutNotes(MainActivityDelegate a) {
 		Fragment f = a.getActiveFragment();

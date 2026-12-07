@@ -175,6 +175,22 @@ public class TripFragment extends MainActivityFragment {
 		st.add((r.radars() > 0) ? YoldaKit.stat(ctx, R.drawable.yi_radar, YoldaKit.BAD, "Radar", r.radars() + " geçildi", null)
 				: YoldaKit.stat(ctx, R.drawable.yi_pause, YoldaKit.GOOD, "Bekleme", (wait >= 60_000) ? YoldaDriveCore.duration(wait) : "Yok", null));
 		YoldaKit.add(cs[0], YoldaKit.gridN(ctx, 2, 8, st), 6);
+		// Sürüş puanı (puan eklenmeden önceki yolculuklarda yok)
+		YoldaDriveCore.DriveScore ds = it.score();
+		if (ds != null) {
+			long om = ds.overMs();
+			String ov = (om <= 0) ? "Yok" : (om < 60_000) ? ((om / 1000) + " sn") : YoldaDriveCore.duration(om);
+			java.util.List<View> sc = new java.util.ArrayList<>();
+			sc.add(YoldaKit.stat(ctx, R.drawable.yi_star, (ds.score() >= 85) ? YoldaKit.GOOD : (ds.score() >= 70) ? 0xFFFDE68A : YoldaKit.WARN,
+					"Sürüş puanı", ds.score() + " / 100", null));
+			sc.add(YoldaKit.stat(ctx, R.drawable.yi_check, (ds.brakes() > 0) ? YoldaKit.WARN : YoldaKit.GOOD, "Ani fren",
+					(ds.brakes() > 0) ? (ds.brakes() + " kez") : "Yok", null));
+			sc.add(YoldaKit.stat(ctx, R.drawable.yi_up, (ds.accels() > 0) ? YoldaKit.WARN : YoldaKit.GOOD, "Sert kalkış",
+					(ds.accels() > 0) ? (ds.accels() + " kez") : "Yok", null));
+			sc.add(YoldaKit.stat(ctx, R.drawable.yi_radar, (om > 0) ? YoldaKit.BAD : YoldaKit.GOOD, "Sınır üstü",
+					ov + ((ds.overMax() > 0) ? (" · en çok +" + ds.overMax()) : ""), null));
+			YoldaKit.add(cs[0], YoldaKit.gridN(ctx, 2, 8, sc), 8);
+		}
 
 		// Bu yolculukta verilen uyarılar
 		List<YoldaAlertLog.Entry> al = YoldaAlertLog.between(ctx, r.startWall(), r.endWall() + 60_000);

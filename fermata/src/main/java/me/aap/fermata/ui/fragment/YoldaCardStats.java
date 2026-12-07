@@ -71,6 +71,57 @@ public final class YoldaCardStats {
 		return new Week(d, meters, n, ms, today);
 	}
 
+	/**
+	 * Haftanın sürüş özeti: puan (mesafe ağırlıklı, puanlı yolculuk yoksa -1), olay sayıları ve geçen haftanın
+	 * puanı (yoksa -1). scores[i] l[i]'nin puanı (puansız eski yolculukta null).
+	 */
+	public record DriveWeek(int score, int brakes, int accels, long overMs, int prevScore) {
+	}
+
+	public static DriveWeek driveWeek(List<YoldaDriveCore.TripRec> l, List<YoldaDriveCore.DriveScore> scores, long nowMs) {
+		long start = weekStart(nowMs), prev = start - 7L * 24 * 3_600_000L;
+		List<Integer> sc = new java.util.ArrayList<>(), m = new java.util.ArrayList<>(), psc = new java.util.ArrayList<>(),
+				pm = new java.util.ArrayList<>();
+		int b = 0, ac = 0;
+		long om = 0;
+		for (int i = 0; i < l.size(); i++) {
+			YoldaDriveCore.DriveScore s = (i < scores.size()) ? scores.get(i) : null;
+			if (s == null) continue;
+			long t = l.get(i).startWall();
+			if ((t >= start) && (t <= nowMs)) {
+				sc.add(s.score());
+				m.add(l.get(i).meters());
+				b += s.brakes();
+				ac += s.accels();
+				om += s.overMs();
+			} else if ((t >= prev) && (t < start)) {
+				psc.add(s.score());
+				pm.add(l.get(i).meters());
+			}
+		}
+		return new DriveWeek(YoldaDriveCore.weekScore(ints(sc), ints(m)), b, ac, om, YoldaDriveCore.weekScore(ints(psc), ints(pm)));
+	}
+
+	private static int[] ints(List<Integer> l) {
+		int[] a = new int[l.size()];
+		for (int i = 0; i < a.length; i++) a[i] = l.get(i);
+		return a;
+	}
+
+	/** Bu haftanın pazartesi 00:00'ı. */
+	static long weekStart(long nowMs) {
+		Calendar c = Calendar.getInstance();
+		c.setFirstDayOfWeek(Calendar.MONDAY);
+		c.setTimeInMillis(nowMs);
+		int today = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7;
+		c.set(Calendar.HOUR_OF_DAY, 0);
+		c.set(Calendar.MINUTE, 0);
+		c.set(Calendar.SECOND, 0);
+		c.set(Calendar.MILLISECOND, 0);
+		c.add(Calendar.DAY_OF_MONTH, -today);
+		return c.getTimeInMillis();
+	}
+
 	/** Ortalama hız (km/s), süre yoksa 0. */
 	public static int avgKmh(Week w) {
 		return (w.ms() <= 0) ? 0 : (int) Math.round(w.meters() / 1000.0 / (w.ms() / 3_600_000.0));

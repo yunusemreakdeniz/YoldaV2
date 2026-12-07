@@ -177,6 +177,8 @@ public final class YoldaDriveCore {
 		private double meters, lastLat = Double.NaN, lastLon, sLat, sLon, eLat, eLon;
 		private int max;
 		private final java.util.Set<Long> radars = new java.util.HashSet<>();
+		/** Sürüş puanı (yolculuk başlayınca sıfırlanır; bitince son yolculuğun puanı okunur). */
+		public final Scorer scorer = new Scorer();
 
 		/**
 		 * @param passedCam bu konumda 40 m içinden geçilen radar (yoksa null)
@@ -254,6 +256,7 @@ public final class YoldaDriveCore {
 			max = speedKmh;
 			stopSince = -1;
 			radars.clear();
+			scorer.reset();
 			sLat = eLat = lat;
 			sLon = eLon = lon;
 			lastLat = lat; // başlamadan önceki (eski) konumdan mesafe sayılmasın
@@ -278,6 +281,85 @@ public final class YoldaDriveCore {
 
 		public int meters() {
 			return (int) Math.round(meters);
+		}
+	}
+
+	// ---- sürüş puanı ----
+
+	/** Yolculuğun sürüş puanı (0-100) ve nedenleri: ani fren, sert kalkış, hız sınırı üstünde geçen süre. */
+	public record DriveScore(int score, int brakes, int accels, long overMs, int overMax) {
+	}
+
+	/** Ani fren eşiği: saniyede 11 km/s ve üstü yavaşlama (≈0,3 g), 20 km/s üstünden. */
+	public static final float BRAKE_KMH_S = 11f;
+	/** Sert kalkış eşiği: saniyede 10 km/s ve üstü hızlanma. */
+	public static final float ACCEL_KMH_S = 10f;
+
+	/**
+	 * Puan: 100'den ceza düşülür; ceza 10 km başına ölçülür (uzun yolda tek fren puanı çökertmesin).
+	 * Ani fren 8, sert kalkış 5, sınır üstünde her dakika 3 puan.
+	 */
+	public static int score(int meters, int brakes, int accels, long overMs) {
+		double per = Math.max(1, meters / 10_000d);
+		double pen = brakes * 8 + accels * 5 + (overMs / 60_000d) * 3;
+		return (int) Math.max(0, Math.min(100, Math.round(100 - pen / per)));
+	}
+
+	/** Haftalık puan: yolculuk puanlarının mesafeyle ağırlıklı ortalaması (puansız yolculuk yoksa -1). */
+	public static int weekScore(int[] scores, int[] meters) {
+		double sum = 0, w = 0;
+		for (int i = 0; i < scores.length; i++) {
+			if (scores[i] < 0) continue;
+			double m = Math.max(1, meters[i]);
+			sum += scores[i] * m;
+			w += m;
+		}
+		return (w > 0) ? (int) Math.round(sum / w) : -1;
+	}
+
+	/**
+	 * Yolculuk boyunca GPS hızından olayları sayar (saniyede bir hız). Aynı olay 5 sn içinde iki kez sayılmaz;
+	 * 3 sn'den uzun konum boşluğunda hız farkı olay sayılmaz (tünel, GPS kopması).
+	 */
+	public static final class Scorer {
+		static final long GAP = 5000, MAX_DT = 3000;
+		private long lastMs = -1, lastBrake = Long.MIN_VALUE / 2, lastAccel = Long.MIN_VALUE / 2, overMs;
+		private int lastKmh = -1, brakes, accels, overMax;
+
+		public void reset() {
+			lastMs = -1;
+			lastKmh = -1;
+			lastBrake = lastAccel = Long.MIN_VALUE / 2;
+			brakes = accels = overMax = 0;
+			overMs = 0;
+		}
+
+		/** @param limitKnown sınır yol etiketinden / radardan biliniyor (tahmin değil) */
+		public void feed(long nowMs, int kmh, int limit, boolean limitKnown) {
+			if (lastMs >= 0) {
+				long dt = nowMs - lastMs;
+				if ((dt >= 500) && (dt <= MAX_DT) && (lastKmh >= 0)) {
+					float rate = (kmh - lastKmh) * 1000f / dt;
+					if ((rate <= -BRAKE_KMH_S) && (lastKmh >= 20) && (nowMs - lastBrake >= GAP)) {
+						brakes++;
+						lastBrake = nowMs;
+					}
+					if ((rate >= ACCEL_KMH_S) && (kmh >= 20) && (nowMs - lastAccel >= GAP)) {
+						accels++;
+						lastAccel = nowMs;
+					}
+				}
+				if (limitKnown && (dt > 0) && (dt <= MAX_DT) && YoldaRadarCore.overSpeed(kmh, limit)) {
+					overMs += dt;
+					overMax = Math.max(overMax, kmh - limit);
+				}
+			}
+			lastMs = nowMs;
+			lastKmh = kmh;
+		}
+
+		public DriveScore result(int meters) {
+			return new DriveScore(score(meters, brakes, accels, overMs), brakes, accels, overMs, overMax);
 		}
 	}
 

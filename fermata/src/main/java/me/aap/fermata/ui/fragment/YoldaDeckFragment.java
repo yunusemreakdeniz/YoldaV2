@@ -6123,11 +6123,119 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (wk.count() == 0) return s;
 		java.util.Locale tr = new java.util.Locale("tr");
 		int todayM = ((wk.today() >= 0) && (wk.today() < wk.dayMeters().length)) ? wk.dayMeters()[wk.today()] : 0;
-		s.body = bigBody(ctx, null, spanUnits(String.format(tr, "%.0f km", wk.meters() / 1000f)), 0xFFFFFFFF,
+		// sürüş puanı (Yolculuklar kartıyla birleşik): sağda puan halkası, yer varsa altta olay hapları
+		List<YoldaDriveCore.DriveScore> scs = new ArrayList<>();
+		for (YoldaRadar.TripItem ti : tl) scs.add(ti.score());
+		YoldaCardStats.DriveWeek dw = YoldaCardStats.driveWeek(recs, scs, System.currentTimeMillis());
+		boolean ring = (dw.score() >= 0) && (room >= 96);
+		boolean pills = ring && (room >= 170);
+		View km = bigBody(ctx, null, spanUnits(String.format(tr, "%.0f km", wk.meters() / 1000f)), 0xFFFFFFFF,
 				YoldaCardStats.elapsed(wk.ms()) + " · " + wk.count() + " yolculuk",
 				(todayM > 0) ? String.format(tr, "Bugün %.0f km", todayM / 1000f) : ("ort. " + YoldaCardStats.avgKmh(wk) + " km/s"),
-				0xFFA5B4FC, room);
+				0xFFA5B4FC, pills ? (room - 56) : room);
+		if (!ring) {
+			s.body = km;
+			return s;
+		}
+		LinearLayout col = vbox(ctx);
+		LinearLayout row = hrow(ctx);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		row.addView(km, new LinearLayout.LayoutParams(0, -2, 1f));
+		row.addView(scoreBox(ctx, dw), new LinearLayout.LayoutParams(-2, -2));
+		col.addView(row, new LinearLayout.LayoutParams(-1, -2));
+		if (pills) {
+			LinearLayout pr = hrow(ctx);
+			pr.addView(eventPill(ctx, "Ani fren", String.valueOf(dw.brakes()), 0xFFFFFFFF), weightLp(0));
+			pr.addView(eventPill(ctx, "Sert kalkış", String.valueOf(dw.accels()), 0xFFFFFFFF), weightLp(8));
+			long om = dw.overMs();
+			String ov = (om < 60_000) ? ((om / 1000) + " sn") : ((om / 60_000) + " dk");
+			pr.addView(eventPill(ctx, "Hız aşımı", ov, (om > 0) ? 0xFFFDBA74 : 0xFFFFFFFF), weightLp(8));
+			col.addView(pr, topLp(-1, dp(44), dp(12)));
+		}
+		s.body = col;
 		return s;
+	}
+
+	private LinearLayout.LayoutParams weightLp(int leftDp) {
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+		lp.leftMargin = dp(leftDp);
+		return lp;
+	}
+
+	/** Sürüş puanı kutusu: halka (puan ortada) ve geçen haftayla fark. */
+	private View scoreBox(Context ctx, YoldaCardStats.DriveWeek dw) {
+		LinearLayout b = hrow(ctx);
+		b.setGravity(Gravity.CENTER_VERTICAL);
+		b.setBackground(softBg(22));
+		b.setPadding(dp(10), dp(10), dp(14), dp(10));
+		int sz = lowFx ? 80 : 72;
+		b.addView(new ScoreRing(ctx, dw.score(), lowFx ? 26 : 24), new LinearLayout.LayoutParams(dp(sz), dp(sz)));
+		LinearLayout t = vbox(ctx);
+		t.addView(text(ctx, "Sürüş puanı", lowFx ? 13 : 12, false, 0xBFFFFFFF));
+		int diff = (dw.prevScore() >= 0) ? (dw.score() - dw.prevScore()) : 0;
+		String d = (dw.prevScore() < 0) ? "bu hafta" : (diff > 0) ? ("▲ " + diff + " puan iyi") : (diff < 0) ? ("▼ " + (-diff) + " puan düşük") : "geçen haftayla aynı";
+		t.addView(text(ctx, d, lowFx ? 15 : 14, true, (diff < 0) ? 0xFFFDBA74 : 0xFF6EE7B7));
+		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+		tl.leftMargin = dp(12);
+		b.addView(t, tl);
+		b.setContentDescription("Sürüş puanı " + dw.score() + " / 100, " + d);
+		return b;
+	}
+
+	/** Olay hapı: soluk ad, kalın değer ("Ani fren 2"). */
+	private View eventPill(Context ctx, String label, String value, int valueColor) {
+		TextView t = text(ctx, "", lowFx ? 15 : 14, false, 0xBFFFFFFF);
+		android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(label + "  ");
+		int st = sb.length();
+		sb.append(value);
+		sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), st, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		sb.setSpan(new android.text.style.ForegroundColorSpan(valueColor), st, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		t.setText(sb);
+		t.setGravity(Gravity.CENTER);
+		t.setSingleLine(true);
+		YoldaKit.shrinkable(t);
+		t.setBackground(softBg(999));
+		return t;
+	}
+
+	/** Puan halkası: iz, puan kadar yay (85+ yeşil, 70+ sarı, altı turuncu), ortada sayı. */
+	private static final class ScoreRing extends View {
+		private final int score;
+		private final float textSp;
+		private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		private final android.graphics.RectF r = new android.graphics.RectF();
+
+		ScoreRing(Context ctx, int score, float textSp) {
+			super(ctx);
+			this.score = Math.max(0, Math.min(100, score));
+			this.textSp = textSp;
+			setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+		}
+
+		static int color(int score) {
+			return (score >= 85) ? 0xFF6EE7B7 : (score >= 70) ? 0xFFFDE68A : 0xFFFDBA74;
+		}
+
+		@Override
+		protected void onDraw(@NonNull android.graphics.Canvas c) {
+			float w = getWidth(), h = getHeight(), d = getResources().getDisplayMetrics().density;
+			float sw = Math.max(4 * d, Math.min(w, h) * 0.11f);
+			r.set(sw / 2, sw / 2, w - sw / 2, h - sw / 2);
+			p.setStyle(android.graphics.Paint.Style.STROKE);
+			p.setStrokeWidth(sw);
+			p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+			p.setColor(0x1FFFFFFF);
+			c.drawOval(r, p);
+			p.setColor(color(score));
+			c.drawArc(r, -90, 360f * score / 100f, false, p);
+			p.setStyle(android.graphics.Paint.Style.FILL);
+			p.setColor(0xFFFFFFFF);
+			p.setTypeface(Typeface.DEFAULT_BOLD);
+			p.setTextAlign(android.graphics.Paint.Align.CENTER);
+			p.setTextSize(textSp * getResources().getDisplayMetrics().scaledDensity);
+			android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+			c.drawText(String.valueOf(score), w / 2, h / 2 - (fm.ascent + fm.descent) / 2, p);
+		}
 	}
 
 	private Spec specWeather(Context ctx, YoldaDeck.Card c) {

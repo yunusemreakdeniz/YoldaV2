@@ -447,8 +447,11 @@ public final class YoldaRadar {
 			Long passed = null;
 			for (Ahead n : YoldaRadarCore.nearby(la, lo, effectiveCams(), 40, 1)) passed = n.cam().id();
 			// hızla kendiliğinden başlama yalnız Android Auto bağlıyken; telefonda düğmeyle (Yolculuğu başlat)
+			boolean wasActive = trip.isActive();
 			YoldaDriveCore.TripRec rec = trip.update(SystemClock.elapsedRealtime(), System.currentTimeMillis(), la, lo, speedKmh, passed,
 					YoldaCar.isConnected());
+			if (trip.isActive() || wasActive) // sürüş puanı: ani fren, sert kalkış, sınır üstü
+				trip.scorer.feed(SystemClock.elapsedRealtime(), speedKmh, limit, (limit > 0) && !limitEstimated);
 			if (rec != null) saveTrip(ctx, rec);
 		}
 
@@ -1251,9 +1254,12 @@ public final class YoldaRadar {
 			YoldaQuickMsg.onTripEnded(ctx); // "varınca haber ver" istendiyse hatırlat
 			JSONArray old = new JSONArray(prefs(ctx).getString("trips", "[]"));
 			JSONArray all = new JSONArray();
+			YoldaDriveCore.DriveScore ds = trip.scorer.result(t.meters());
+			lastScore = ds;
 			all.put(new JSONObject().put("s", t.startWall()).put("e", t.endWall()).put("m", t.meters()).put("mv", t.movingMs())
 					.put("mx", t.maxKmh()).put("r", t.radars()).put("sla", t.startLat()).put("slo", t.startLon())
-					.put("ela", t.endLat()).put("elo", t.endLon()));
+					.put("ela", t.endLat()).put("elo", t.endLon())
+					.put("sc", ds.score()).put("hb", ds.brakes()).put("ha", ds.accels()).put("om", ds.overMs()).put("ox", ds.overMax()));
 			for (int i = 0; i < old.length(); i++) all.put(old.get(i));
 			int[] m = new int[all.length()];
 			for (int i = 0; i < m.length; i++) m[i] = all.getJSONObject(i).optInt("m");
@@ -1263,8 +1269,13 @@ public final class YoldaRadar {
 			prefs(ctx).edit().putString("trips", a.toString()).apply();
 			nameTrip(ctx, t);
 			lastTrip = t;
-			YoldaLog.add("Yolculuk bitti: " + t.summary());
-			YoldaStyleToast.show(ctx, "Yolculuk bitti: " + t.summary());
+			YoldaLog.add("Yolculuk bitti: " + t.summary() + " · puan " + ds.score() + " (fren " + ds.brakes() + ", kalkış "
+					+ ds.accels() + ", sınır üstü " + (ds.overMs() / 1000) + " sn)");
+			YoldaStyleToast.show(ctx, "Yolculuk bitti: " + t.summary() + " · sürüş puanı " + ds.score());
+			// sesle de söyler: puan ve en önemli neden (kullanıcı ekrana bakmadan öğrensin)
+			String why = (ds.brakes() > 0) ? (ds.brakes() + " kez ani fren yaptın.")
+					: (ds.overMs() >= 30_000) ? "Bir süre hız sınırının üstündeydin." : (ds.accels() > 0) ? (ds.accels() + " kez sert kalktın.") : "Çok sakin sürdün.";
+			if (YoldaCar.isConnected()) YoldaSpeak.say(ctx, "Yolculuk bitti, sürüş puanın " + ds.score() + ". " + why); // araçtan inince telefondan konuşmasın
 			notifyTrip(ctx, t);
 			changed();
 		} catch (Throwable ex) {
@@ -1298,9 +1309,18 @@ public final class YoldaRadar {
 
 	/** Testler için: son kaydedilen yolculuk. */
 	public static volatile YoldaDriveCore.TripRec lastTrip;
+	/** Son kaydedilen yolculuğun sürüş puanı. */
+	@androidx.annotation.Nullable
+	public static volatile YoldaDriveCore.DriveScore lastScore;
 
-	/** Yolculuk ve nereden nereye ("Kadıköy → Ankara"; adı henüz bulunmadıysa ""). */
-	public record TripItem(YoldaDriveCore.TripRec rec, String route) {
+	/**
+	 * Yolculuk ve nereden nereye ("Kadıköy → Ankara"; adı henüz bulunmadıysa ""); score: sürüş puanı (puan
+	 * eklenmeden önce kaydedilen yolculuklarda null).
+	 */
+	public record TripItem(YoldaDriveCore.TripRec rec, String route, @androidx.annotation.Nullable YoldaDriveCore.DriveScore score) {
+		public TripItem(YoldaDriveCore.TripRec rec, String route) {
+			this(rec, route, null);
+		}
 	}
 
 	/** Yolculuklar (en yeni önce): 20 km ve üstü olanların hepsi, kısalardan son 30. */
@@ -1319,7 +1339,9 @@ public final class YoldaRadar {
 				YoldaDriveCore.TripRec r = new YoldaDriveCore.TripRec(o.getLong("s"), o.getLong("e"), o.getInt("m"), o.getLong("mv"),
 						o.getInt("mx"), o.optInt("r"), o.optDouble("sla", Double.NaN), o.optDouble("slo", Double.NaN),
 						o.optDouble("ela", Double.NaN), o.optDouble("elo", Double.NaN));
-				l.add(new TripItem(r, YoldaDriveCore.route(o.optString("fi"), o.optString("fl"), o.optString("ti"), o.optString("tl"))));
+				YoldaDriveCore.DriveScore ds = o.has("sc") ? new YoldaDriveCore.DriveScore(o.optInt("sc"), o.optInt("hb"), o.optInt("ha"),
+						o.optLong("om"), o.optInt("ox")) : null;
+				l.add(new TripItem(r, YoldaDriveCore.route(o.optString("fi"), o.optString("fl"), o.optString("ti"), o.optString("tl")), ds));
 			}
 		} catch (Throwable ignore) {
 		}
