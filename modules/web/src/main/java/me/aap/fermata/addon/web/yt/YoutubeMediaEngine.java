@@ -56,6 +56,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	private final YoutubeItem end;
 	private YoutubeItem current;
 	private String qualityUrl;
+	private String checkedUrl;
 	private boolean ignorePause;
 
 	@Override
@@ -63,6 +64,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		String vq = me.aap.fermata.ui.view.YoldaStyle.videoQuality(web.getContext());
 		qualityUrl = null;
 		if (!"auto".equals(vq)) web.setPreferredVideoQuality(vq); // çalan videoda hemen
+		web.checkVideoQuality(vq, 0);
 	}
 
 	public YoutubeMediaEngine(YoutubeWebView web, MainActivityDelegate a) {
@@ -96,6 +98,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 			if (!url.isEmpty() && !url.equals(qualityUrl)) {
 				qualityUrl = url;
 				web.setPreferredVideoQuality(vq);
+				web.checkVideoQuality(vq, 0);
 			}
 		} else if (!web.getAddon().autoHighestQuality()) {
 			qualityUrl = null;
@@ -103,6 +106,8 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 			qualityUrl = url;
 			web.setHighestVideoQuality();
 		}
+		if ("auto".equals(vq) && !url.isEmpty() && !url.equals(checkedUrl)) web.checkVideoQuality(vq, 0);
+		checkedUrl = url;
 		cb.setEngine(this);
 		cb.onEngineStarted(this);
 		web.videoPlaying();

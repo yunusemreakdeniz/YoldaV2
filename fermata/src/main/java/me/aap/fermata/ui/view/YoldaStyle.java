@@ -296,12 +296,73 @@ public final class YoldaStyle {
 	/** Seçenekler: auto, 360, 480, 720, 1080. Varsayılan 480 (mobil veri dostu). */
 	public static final String[] VIDEO_QUALITIES = {"360", "480", "720", "1080", "auto"};
 
+	/** Uygulanan kalite: kullanıcının seçimi; mobil veri sınırı aşıkken (yalnız mobilde) 360p. */
 	public static String videoQuality(Context ctx) {
+		String q = chosenVideoQuality(ctx);
+		try {
+			if (me.aap.fermata.ui.fragment.YoldaData.lowered(ctx)) return "360";
+		} catch (Throwable ignore) {
+		}
+		return q;
+	}
+
+	/** Kullanıcının seçtiği kalite (veri sınırı bunu değiştirmez). */
+	public static String chosenVideoQuality(Context ctx) {
 		return prefs(ctx).getString("video_quality", "480");
 	}
 
-	public static void setVideoQuality(Context ctx, String q) {
+	public static void putChosenVideoQuality(Context ctx, String q) {
 		prefs(ctx).edit().putString("video_quality", q).apply();
+	}
+
+	/** Kullanıcı kaliteyi seçti: veri sınırı aşıksa ve 360p'den yükseğini seçtiyse bu ay kısıtı kaldırır. */
+	public static void setVideoQuality(Context ctx, String q) {
+		putChosenVideoQuality(ctx, q);
+		try {
+			if (!"360".equals(q) && me.aap.fermata.ui.fragment.YoldaData.limitReached(ctx)) {
+				me.aap.fermata.ui.fragment.YoldaData.continueAnyway(ctx);
+				me.aap.fermata.ui.fragment.YoldaLog.add("Veri: kalite elle " + videoQualityLabel(q) + " seçildi, sınırın 360p kısıtı bu ay kalktı");
+			}
+		} catch (Throwable ignore) {
+		}
+	}
+
+	/** YouTube kalite seviyesinin satır sayısı: hd720 → 720, large → 480, medium → 360 (bilinmiyorsa 0). */
+	public static int levelLines(String level) {
+		if (level == null) return 0;
+		return switch (level) {
+			case "tiny" -> 144;
+			case "small" -> 240;
+			case "medium" -> 360;
+			case "large" -> 480;
+			case "hd720" -> 720;
+			case "hd1080" -> 1080;
+			case "hd1440" -> 1440;
+			case "hd2160" -> 2160;
+			case "highres" -> 4320;
+			default -> 0;
+		};
+	}
+
+	/**
+	 * Sunulan seviyelerden istenene göre oynaması gereken: istenen ("720") ve altındaki en yükseği; "auto" ya da
+	 * hiçbiri uymuyorsa null.
+	 */
+	@androidx.annotation.Nullable
+	public static String expectedLevel(String[] levels, String want) {
+		if ((levels == null) || "auto".equals(want)) return null;
+		int max;
+		try {
+			max = Integer.parseInt(want);
+		} catch (NumberFormatException ex) {
+			return null;
+		}
+		String best = null;
+		for (String l : levels) {
+			int n = levelLines(l);
+			if ((n > 0) && (n <= max) && ((best == null) || (n > levelLines(best)))) best = l;
+		}
+		return best;
 	}
 
 	/** Sıradaki kalite (çipe dokununca). */

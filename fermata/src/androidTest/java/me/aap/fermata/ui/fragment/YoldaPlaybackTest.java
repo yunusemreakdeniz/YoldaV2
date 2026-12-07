@@ -459,6 +459,66 @@ public class YoldaPlaybackTest {
 		waitIdle(1500);
 	}
 
+	/**
+	 * Gerçek kalite: 720p seçiliyken YouTube'un oynattığı çözünürlük ölçülür ve günlüğe yazılır; 720p sunulduğu
+	 * hâlde daha düşük oynuyorsa test düşer. Veri sınırı seçili kaliteyi silmez, "devam et" / elle seçim kısıtı kaldırır.
+	 */
+	@Test
+	public void youtubeGercekKalite() throws Exception {
+		android.content.Context c = ctx();
+		String before = me.aap.fermata.ui.view.YoldaStyle.chosenVideoQuality(c);
+		android.content.SharedPreferences dp = c.getSharedPreferences("yolda_data", android.content.Context.MODE_PRIVATE);
+		String m = new java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.ROOT).format(new java.util.Date());
+		try {
+			// veri sınırı aşıldı: tercih 720 kalmalı (eskiden kalıcı 360'a yazılıyordu)
+			me.aap.fermata.ui.view.YoldaStyle.putChosenVideoQuality(c, "720");
+			dp.edit().putInt("limit_mb", 1024).putString("month", m).putInt("warned", 2).putBoolean("cont", false).commit();
+			assertTrue("sınır aşık görünmeli", YoldaData.limitReached(c));
+			assertEquals("720", me.aap.fermata.ui.view.YoldaStyle.chosenVideoQuality(c));
+			assertEquals(YoldaData.onMobile(c) ? "360" : "720", me.aap.fermata.ui.view.YoldaStyle.videoQuality(c));
+			me.aap.fermata.ui.view.YoldaStyle.setVideoQuality(c, "720"); // elle seçim kısıtı kaldırır
+			assertTrue("elle seçim sınır kısıtını kaldırmalı", !YoldaData.limitReached(c) && YoldaData.continued(c));
+			assertEquals("720", me.aap.fermata.ui.view.YoldaStyle.videoQuality(c));
+			dp.edit().putInt("limit_mb", 0).putInt("warned", 0).putBoolean("cont", false).commit();
+
+			List<YtMusic.Track> l = YtMusic.searchVideos("trt haber").get(null, 45, TimeUnit.SECONDS);
+			Assume.assumeTrue("Video araması sonuç vermedi", (l != null) && !l.isEmpty());
+			String url = "https://m.youtube.com/watch?v=" + l.get(0).id();
+			me.aap.fermata.addon.web.yt.YoutubeWebView.lastQualityNote = "";
+			onMain(a -> {
+				Object f = a.showFragment(R.id.youtube_fragment);
+				try {
+					f.getClass().getMethod("loadVideo", String.class).invoke(f, url);
+				} catch (Exception ex) {
+					throw new RuntimeException(ex);
+				}
+				return null;
+			});
+			boolean playing = waitFor(40_000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying()));
+			Assume.assumeTrue("YouTube videosu bu ağdan oynamadı", playing);
+			boolean measured = waitFor(90_000, () -> {
+				String n = me.aap.fermata.addon.web.yt.YoutubeWebView.lastQualityNote;
+				return n.contains("oynayan") && (n.contains("uygulanamadı") || !n.contains("yeniden istendi"));
+			});
+			String note = me.aap.fermata.addon.web.yt.YoutubeWebView.lastQualityNote;
+			Log.i(TAG, "Gerçek kalite: " + note + " · günlük: " + YoldaLog.read(c).contains("Video kalitesi: istenen"));
+			assertTrue("Oynayan kalite ölçülmeli: " + note, measured);
+			int top = 0;
+			java.util.regex.Matcher mt = java.util.regex.Pattern.compile("sunulan en yüksek (\\d+)p").matcher(note);
+			if (mt.find()) top = Integer.parseInt(mt.group(1));
+			if (top >= 720)
+				assertTrue("720p sunuluyor ama daha düşük oynuyor: " + note, me.aap.fermata.addon.web.yt.YoutubeWebView.lastPlayingLines >= 720);
+			onMain(a -> {
+				a.onBackPressed();
+				return null;
+			});
+			waitIdle(1500);
+		} finally {
+			me.aap.fermata.ui.view.YoldaStyle.putChosenVideoQuality(c, before);
+			dp.edit().putInt("limit_mb", 0).putInt("warned", 0).putBoolean("cont", false).commit();
+		}
+	}
+
 	/** Web sayfası işlemi çökünce uygulama kapanmaz, YouTube sayfası yeniden kurulur. */
 	@Test
 	public void webSayfasiCokunceKurtarilir() {

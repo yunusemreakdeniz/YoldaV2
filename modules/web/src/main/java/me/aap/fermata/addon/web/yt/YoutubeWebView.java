@@ -522,6 +522,67 @@ public class YoutubeWebView extends FermataWebView {
 				"setVideoQuality(" + idx + ", 0, true);");
 	}
 
+	/** Son ölçülen oynayan kalite (test ve günlük için): "720" gibi satır sayısı; ölçülmediyse 0. */
+	public static volatile int lastPlayingLines;
+	/** Son ölçümün günlük satırı. */
+	public static volatile String lastQualityNote = "";
+	private int qualityCheckId;
+
+	/**
+	 * Yolda: kalite düğmesi yalnız tercihi gösterir; YouTube onu uygulamayabilir. Video başladıktan sonra oynayan
+	 * gerçek çözünürlüğü ölç, günlüğe yaz ("Video kalitesi: istenen 720p · oynayan 360p …"); istenen seviye
+	 * sunulduğu hâlde oynamıyorsa bir kez yeniden iste ve yeniden ölç. Reklam sırasında ölçmez, bekler.
+	 */
+	void checkVideoQuality(String want, int attempt) {
+		int id = (attempt == 0) ? ++qualityCheckId : qualityCheckId;
+		postDelayed(() -> {
+			if (id != qualityCheckId) return; // yeni video / yeni seçim
+			evaluateJavascript("(function(){var v=document.querySelector('video');" +
+					"var p=document.querySelector('#movie_player')||document.querySelector('.html5-video-player');" +
+					"var l=(p&&p.getAvailableQualityLevels)?p.getAvailableQualityLevels():[];" +
+					"return JSON.stringify({w:v?v.videoWidth:0,h:v?v.videoHeight:0," +
+					"q:(p&&p.getPlaybackQuality)?p.getPlaybackQuality():'',l:l||[]," +
+					"ad:!!(p&&p.classList&&(p.classList.contains('ad-showing')||p.classList.contains('ad-interrupting')))});})()",
+					res -> qualityMeasured(id, want, attempt, res));
+		}, (attempt == 0) ? 6000 : 5000);
+	}
+
+	private void qualityMeasured(int id, String want, int attempt, String res) {
+		if (id != qualityCheckId) return;
+		try {
+			Object o = new JSONTokener(res).nextValue();
+			org.json.JSONObject j = new org.json.JSONObject((o instanceof String) ? (String) o : String.valueOf(o));
+			int w = j.optInt("w"), h = j.optInt("h");
+			String q = j.optString("q");
+			org.json.JSONArray la = j.optJSONArray("l");
+			String[] levels = new String[(la != null) ? la.length() : 0];
+			for (int i = 0; i < levels.length; i++) levels[i] = la.optString(i);
+			if ((j.optBoolean("ad") || (h == 0)) && (attempt < 12)) { // reklam ya da görüntü henüz yok
+				checkVideoQuality(want, attempt + 1);
+				return;
+			}
+			int lines = me.aap.fermata.ui.view.YoldaStyle.levelLines(q);
+			if (lines == 0) lines = Math.min(w, h);
+			String exp = me.aap.fermata.ui.view.YoldaStyle.expectedLevel(levels, want);
+			int top = 0;
+			for (String l : levels) top = Math.max(top, me.aap.fermata.ui.view.YoldaStyle.levelLines(l));
+			boolean low = (exp != null) && (me.aap.fermata.ui.view.YoldaStyle.levelLines(exp) > lines);
+			String note = "Video kalitesi: istenen " + me.aap.fermata.ui.view.YoldaStyle.videoQualityLabel(want) +
+					" · oynayan " + ((lines > 0) ? (lines + "p") : "?") + " (" + w + "×" + h + ")" +
+					((top > 0) ? (" · sunulan en yüksek " + top + "p") : " · seviye listesi yok") +
+					(low ? ((attempt < 20) ? " · uygulanmadı, yeniden istendi" : " · uygulanamadı") : "");
+			lastPlayingLines = lines;
+			lastQualityNote = note;
+			me.aap.fermata.ui.fragment.YoldaLog.add(note);
+			if (low && (attempt < 20)) {
+				setPreferredVideoQuality(want);
+				checkVideoQuality(want, 20); // son bir ölçüm
+			}
+		} catch (Throwable ex) {
+			Log.d(ex, "Video quality check failed: ", res);
+		}
+	}
+
 	/**
 	 * Yolda: seçili kaliteyi (360 / 480 / 720 / 1080) ya da altındaki en yüksek seviyeyi seç (veri tasarrufu).
 	 * YouTube seviye adları: hd1080, hd720, large (480), medium (360), small, tiny.

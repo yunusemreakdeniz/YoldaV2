@@ -16,8 +16,9 @@ import me.aap.utils.app.App;
 /**
  * Mobil veri sayacı ve sınırı: Yolda'nın kendi kullandığı bayt (TrafficStats, uygulama kimliği) 30 saniyede bir
  * okunur; o anda bağlantı mobilse aradaki fark bu ayın mobil toplamına eklenir (ek izin gerekmez). Sınır açıksa
- * %80'de ve sınırda bir kez sesli ve yazılı uyarır; sınırda video kalitesi 360p'ye iner. Kullanıcı "devam et"
- * derse ay sonuna kadar yeniden uyarmaz ve kaliteye dokunmaz. Ay başında sayaç sıfırlanır.
+ * %80'de ve sınırda bir kez sesli ve yazılı uyarır; sınır aşıkken mobil veride video 360p oynar ({@link #lowered}).
+ * Kullanıcının seçtiği kalite silinmez: Wi-Fi'de, "devam et"ten sonra, yeni ayda ya da kalite elle seçilince kendi
+ * seçimi geçerlidir (önceden tercih kalıcı olarak 360p'ye yazılıyor, hiç geri dönmüyordu). Ay başında sayaç sıfırlanır.
  */
 public final class YoldaData {
 	private static final String PREFS = "yolda_data";
@@ -61,6 +62,33 @@ public final class YoldaData {
 		return prefs(ctx).getBoolean("cont", false);
 	}
 
+	/** Bu ay sınır aşıldı ve "devam et" denmedi. */
+	public static boolean limitReached(Context ctx) {
+		SharedPreferences p = prefs(ctx);
+		return (limitMb(ctx) > 0) && month(Calendar.getInstance()).equals(p.getString("month", ""))
+				&& (p.getInt("warned", 0) >= 2) && !p.getBoolean("cont", false);
+	}
+
+	/** Veri sınırı yüzünden şu an video en çok 360p: sınır aşık ve bağlantı mobil (Wi-Fi'de kısıt yok). */
+	public static boolean lowered(Context ctx) {
+		return limitReached(ctx) && onMobile(ctx);
+	}
+
+	/**
+	 * Eski sürüm sınırda tercihi kalıcı olarak "360" yazıyordu ve hiç geri almıyordu. Bir kez: tercih 360p ise ve
+	 * sınır daha önce aşılmışsa (o yazmış demektir) varsayılan 480p'ye döndür.
+	 */
+	static void migrateQuality(Context ctx) {
+		SharedPreferences p = prefs(ctx);
+		if (p.getBoolean("vq_mig", false)) return;
+		boolean forced = (p.getInt("warned", 0) >= 2) || p.getBoolean("cont", false);
+		p.edit().putBoolean("vq_mig", true).apply();
+		if (forced && "360".equals(me.aap.fermata.ui.view.YoldaStyle.chosenVideoQuality(ctx))) {
+			me.aap.fermata.ui.view.YoldaStyle.putChosenVideoQuality(ctx, "480");
+			YoldaLog.add("Veri: sınırın kalıcı yazdığı 360p kaldırıldı, video kalitesi yeniden 480p");
+		}
+	}
+
 	/** "1,4 GB" / "350 MB". */
 	public static String size(long bytes) {
 		double mb = bytes / (1024.0 * 1024.0);
@@ -97,6 +125,10 @@ public final class YoldaData {
 		if (started) return;
 		started = true;
 		Context app = ctx.getApplicationContext();
+		try {
+			migrateQuality(app);
+		} catch (Throwable ignore) {
+		}
 		App.get().getHandler().post(new Runnable() {
 			@Override
 			public void run() {
@@ -129,8 +161,7 @@ public final class YoldaData {
 		if ((st == 0) || continued(app)) return;
 		p.edit().putInt("warned", st).apply();
 		String msg = (st == 1) ? ("Mobil verinin yüzde sekseni kullanıldı: " + size(used))
-				: ("Mobil veri sınırına ulaşıldı: " + size(used) + ". Video kalitesi 360p'ye indi. Sürdürmek için Telefon durumu kartında Devam et");
-		if (st == 2) me.aap.fermata.ui.view.YoldaStyle.setVideoQuality(app, "360");
+				: ("Mobil veri sınırına ulaşıldı: " + size(used) + ". Mobil veride video 360p oynayacak. Sürdürmek için Telefon durumu kartında Devam et");
 		YoldaLog.add("Veri: " + msg);
 		YoldaAlertLog.add(app, 'd', msg, YoldaRadar.lat, YoldaRadar.lon);
 		me.aap.fermata.ui.view.YoldaStyle.toast(app, "📶 " + msg);

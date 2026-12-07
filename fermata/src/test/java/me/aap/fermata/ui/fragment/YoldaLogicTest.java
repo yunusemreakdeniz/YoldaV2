@@ -166,6 +166,19 @@ public class YoldaLogicTest {
 	// ---- müzik: reklamın sonu şarkının sonu değil ----
 
 	@Test
+	public void videoKalitesiSeviye() {
+		String[] lv = {"hd1080", "hd720", "large", "medium", "small", "tiny", "auto"};
+		assertEquals("hd720", me.aap.fermata.ui.view.YoldaStyle.expectedLevel(lv, "720"));
+		assertEquals("large", me.aap.fermata.ui.view.YoldaStyle.expectedLevel(lv, "480"));
+		assertEquals("medium", me.aap.fermata.ui.view.YoldaStyle.expectedLevel(lv, "360"));
+		assertEquals("medium", me.aap.fermata.ui.view.YoldaStyle.expectedLevel(new String[]{"medium", "small"}, "1080"));
+		assertNull(me.aap.fermata.ui.view.YoldaStyle.expectedLevel(lv, "auto"));
+		assertNull(me.aap.fermata.ui.view.YoldaStyle.expectedLevel(new String[0], "720"));
+		assertEquals(720, me.aap.fermata.ui.view.YoldaStyle.levelLines("hd720"));
+		assertEquals(0, me.aap.fermata.ui.view.YoldaStyle.levelLines("auto"));
+	}
+
+	@Test
 	public void muzikReklam() {
 		org.junit.Assert.assertFalse(YoldaMusicPlayer.songEnded(true, false, 14.5, 15)); // reklam bitiyor
 		org.junit.Assert.assertFalse(YoldaMusicPlayer.songEnded(true, true, 15, 15));
