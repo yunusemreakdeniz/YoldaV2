@@ -217,7 +217,14 @@ public class YoldaLogicTest {
 	@Test
 	public void guncellemeShizukuKomutu() {
 		// yükleyici kabuk adına açılır: kuran Play Store, başlatan paket yükleyici (pm install başlatanı kabuk yapar)
-		String c = YoldaInstaller.systemInstallCommand("content://x.FileProvider/updates/a.apk");
+		String c = YoldaInstaller.systemInstallCommand("content://x.FileProvider/updates/a.apk", "com.google.android.packageinstaller");
+		assertTrue(c.contains(" -p com.google.android.packageinstaller "));
+		assertTrue(!YoldaInstaller.systemInstallCommand("content://a", null).contains(" -p "));
+		// KingInstaller gibi uygulamalar değil, sistemin yükleyicisi
+		assertEquals("com.samsung.android.packageinstaller", YoldaInstaller.pickInstaller(
+				java.util.List.of("com.android.settings", "com.samsung.android.packageinstaller")));
+		assertEquals("com.android.settings", YoldaInstaller.pickInstaller(java.util.List.of("com.android.settings")));
+		assertNull(YoldaInstaller.pickInstaller(java.util.List.of()));
 		assertTrue(c.startsWith("am start --user 0 -a android.intent.action.INSTALL_PACKAGE -d 'content://x.FileProvider/updates/a.apk'"));
 		assertTrue(c.contains("--es android.intent.extra.INSTALLER_PACKAGE_NAME com.android.vending"));
 		assertTrue(c.contains("--ez android.intent.extra.NOT_UNKNOWN_SOURCE true"));

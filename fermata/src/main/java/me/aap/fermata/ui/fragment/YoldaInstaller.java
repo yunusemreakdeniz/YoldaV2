@@ -184,7 +184,9 @@ public final class YoldaInstaller {
 			android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(ctx,
 					ctx.getPackageName() + ".FileProvider", apk);
 			grantToInstallers(ctx, uri);
-			Process proc = newProcess(new String[]{"sh", "-c", systemInstallCommand(uri.toString())});
+			String target = systemInstaller(ctx, uri);
+			YoldaLog.add("Paket yükleyici: " + target);
+			Process proc = newProcess(new String[]{"sh", "-c", systemInstallCommand(uri.toString(), target)});
 			if (proc == null) return "Shizuku kabuğu açılamadı";
 			StringBuilder res = new StringBuilder();
 			try (BufferedReader r = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
@@ -229,9 +231,47 @@ public final class YoldaInstaller {
 
 	static final String APK_MIME = "application/vnd.android.package-archive";
 
-	/** Paket yükleyiciyi kabuk adına, Play Store kaynağıyla açan komut. */
-	static String systemInstallCommand(String uri) {
+	/**
+	 * Telefonun kendi (sistem) paket yükleyicisi. Belirtilmezse APK kurabilen başka bir uygulama (ör. KingInstaller)
+	 * açılabiliyor; o zaman "başlatan" o uygulama olur. Bulunamazsa null (seçimi sistem yapar).
+	 */
+	@androidx.annotation.Nullable
+	static String systemInstaller(Context ctx, android.net.Uri uri) {
+		PackageManager pm = ctx.getPackageManager();
+		java.util.List<String> sys = new java.util.ArrayList<>();
+		try {
+			android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_INSTALL_PACKAGE);
+			i.setDataAndType(uri, APK_MIME);
+			for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(i, PackageManager.MATCH_SYSTEM_ONLY)) {
+				android.content.pm.ApplicationInfo ai = ri.activityInfo.applicationInfo;
+				if ((ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) sys.add(ri.activityInfo.packageName);
+			}
+		} catch (Throwable ignore) {
+		}
+		String pick = pickInstaller(sys);
+		if (pick != null) return pick;
+		for (String p : INSTALLERS) {
+			if (!p.contains("packageinstaller")) continue;
+			try {
+				android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(p, 0);
+				if ((ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) return p;
+			} catch (Throwable ignore) {
+			}
+		}
+		return null;
+	}
+
+	/** Sistem uygulamaları arasından paket yükleyiciyi seçer ("packageinstaller" adlısı önce). */
+	@androidx.annotation.Nullable
+	static String pickInstaller(java.util.List<String> systemPkgs) {
+		for (String p : systemPkgs) if (p.contains("packageinstaller")) return p;
+		return systemPkgs.isEmpty() ? null : systemPkgs.get(0);
+	}
+
+	/** Paket yükleyiciyi kabuk adına, Play Store kaynağıyla açan komut; pkg verilirse yalnız o uygulama açılır. */
+	static String systemInstallCommand(String uri, @androidx.annotation.Nullable String pkg) {
 		return "am start --user 0 -a android.intent.action.INSTALL_PACKAGE -d '" + uri.replace("'", "") + "' -t " + APK_MIME
+				+ ((pkg != null) ? " -p " + pkg.replaceAll("[^A-Za-z0-9._]", "") : "")
 				+ " -f 0x10000001"
 				+ " --es android.intent.extra.INSTALLER_PACKAGE_NAME " + PLAY
 				+ " --ez android.intent.extra.NOT_UNKNOWN_SOURCE true"

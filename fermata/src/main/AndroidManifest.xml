@@ -49,6 +49,17 @@
         android:required="false" />
 
     <queries>
+        <!-- Yolda: araç kurulumu telefonun kendi paket yükleyicisini açar (KingInstaller gibi diğerleri değil) -->
+        <intent>
+            <action android:name="android.intent.action.INSTALL_PACKAGE" />
+            <data android:mimeType="application/vnd.android.package-archive" />
+        </intent>
+        <package android:name="com.google.android.packageinstaller" />
+        <package android:name="com.android.packageinstaller" />
+        <package android:name="com.samsung.android.packageinstaller" />
+        <package android:name="com.miui.packageinstaller" />
+        <package android:name="com.coloros.packageinstaller" />
+        <package android:name="com.oplus.packageinstaller" />
         <!-- Yolda: ana ekrana telefondaki uygulamaları eklemek için başlatıcı listesi -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
