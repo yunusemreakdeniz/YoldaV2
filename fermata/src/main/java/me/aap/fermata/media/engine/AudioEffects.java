@@ -22,21 +22,39 @@ public class AudioEffects {
 	private static final byte VIRTUALIZER = 2;
 	private static final byte BASS_BOOST = 4;
 	private static final byte LOUDNESS_ENHANCER = 8;
-	private static final byte supported;
+	private static volatile int supported = -1;
 	private final Equalizer equalizer;
 	private final Virtualizer virtualizer;
 	private final BassBoost bassBoost;
 	private final LoudnessEnhancer loudnessEnhancer;
 
-	static {
-		byte s = 0;
-		for (AudioEffect.Descriptor d : AudioEffect.queryEffects()) {
+	/**
+	 * Desteklenen efektler. Ses sunucusu o an çökmüş / yeniden başlıyorsa queryEffects() null döner: eskiden sınıf
+	 * yüklenirken çöküyordu (kanal açılınca uygulama kapanıyordu). Şimdi o seferlik efektsiz, sonra yeniden sorulur.
+	 */
+	private static int supported() {
+		int v = supported;
+		if (v >= 0) return v;
+		AudioEffect.Descriptor[] all;
+		try {
+			all = AudioEffect.queryEffects();
+		} catch (Throwable ex) {
+			all = null;
+		}
+		if (all == null) {
+			me.aap.fermata.ui.fragment.YoldaLog.add("Ses efektleri sorulamadı (ses sunucusu hazır değil): bu çalışta efektsiz");
+			return 0;
+		}
+		int s = 0;
+		for (AudioEffect.Descriptor d : all) {
+			if (d == null) continue;
 			if (AudioEffect.EFFECT_TYPE_EQUALIZER.equals(d.type)) s |= EQUALIZER;
 			else if (AudioEffect.EFFECT_TYPE_VIRTUALIZER.equals(d.type)) s |= VIRTUALIZER;
 			else if (AudioEffect.EFFECT_TYPE_BASS_BOOST.equals(d.type)) s |= BASS_BOOST;
 			else if (AudioEffect.EFFECT_TYPE_LOUDNESS_ENHANCER.equals(d.type)) s |= LOUDNESS_ENHANCER;
 		}
 		supported = s;
+		return s;
 	}
 
 	private AudioEffects(int priority, int audioSessionId) {
@@ -48,12 +66,12 @@ public class AudioEffects {
 	}
 
 	private static boolean supported(byte type) {
-		return (supported & type) != 0;
+		return (supported() & type) != 0;
 	}
 
 	@Nullable
 	public static AudioEffects create(int priority, int audioSessionId) {
-		if (supported == 0) return null;
+		if (supported() == 0) return null;
 
 		try {
 			return new AudioEffects(priority, audioSessionId);
