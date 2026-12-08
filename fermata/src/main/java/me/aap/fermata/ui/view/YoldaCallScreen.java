@@ -87,10 +87,13 @@ public final class YoldaCallScreen extends FrameLayout {
 			postDelayed(this, 1000);
 		}
 	};
-	private final Runnable autoClose = () -> {
-		if (state == TelephonyManager.CALL_STATE_IDLE) {
-			endedAt = 0;
-			hide(this.a);
+	private final Runnable autoClose = new Runnable() {
+		@Override
+		public void run() {
+			if (state == TelephonyManager.CALL_STATE_IDLE) {
+				endedAt = 0;
+				hide(a);
+			}
 		}
 	};
 
