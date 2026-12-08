@@ -258,7 +258,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 						names[i] = (opts[i] == 0) ? "Kapalı" : (opts[i] + " dakika");
 						if ((leftMin > 0) && (opts[i] >= leftMin) && (sel == 0)) sel = i;
 					}
-					new android.app.AlertDialog.Builder(ctx).setTitle("Uyku zamanlayıcısı")
+					getActivityDelegate().createDialogBuilder(ctx).setTitle("Uyku zamanlayıcısı")
 							.setSingleChoiceItems(names, sel, (d, w) -> {
 								d.dismiss();
 								if (opts[w] == 0) {
@@ -295,7 +295,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				0xFFFBCFE8, 0xFFDB2777, v -> { // tek seferde seç; isim de aynı pencereden
 					String[] names = {"Kapalı", "Günde bir kez", "Her bağlanışta"};
 					int sel = !wOn ? 0 : YoldaWelcome.once(ctx) ? 1 : 2;
-					new android.app.AlertDialog.Builder(ctx).setTitle("Sesli karşılama")
+					getActivityDelegate().createDialogBuilder(ctx).setTitle("Sesli karşılama")
 							.setSingleChoiceItems(names, sel, (d, w) -> {
 								d.dismiss();
 								YoldaWelcome.set(ctx, w != 0, null, w != 2);
@@ -466,14 +466,16 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				refs.add(new Object[]{k, i});
 			}
 		}
-		new android.app.AlertDialog.Builder(ctx).setTitle("Direksiyon tuşları (TV'de kanal, radyoda istasyon)")
-				.setItems(rows.toArray(new String[0]), (d, w) -> {
+		getActivityDelegate().createDialogBuilder(ctx).setTitle("Direksiyon tuşları (TV'de kanal, radyoda istasyon)")
+				.setSingleChoiceItems(rows.toArray(new String[0]), -1, (d, w) -> {
+					d.dismiss();
 					me.aap.fermata.action.Key k = (me.aap.fermata.action.Key) refs.get(w)[0];
 					int kind = (int) refs.get(w)[1];
 					String[] names = new String[WHEEL_ACTIONS.length];
 					for (int i = 0; i < names.length; i++) names[i] = ctx.getString(WHEEL_ACTIONS[i].getName());
-					new android.app.AlertDialog.Builder(ctx).setTitle(rows.get(w).substring(0, rows.get(w).indexOf(':')))
-							.setItems(names, (d2, w2) -> {
+					getActivityDelegate().createDialogBuilder(ctx).setTitle(rows.get(w).substring(0, rows.get(w).indexOf(':')))
+							.setSingleChoiceItems(names, -1, (d2, w2) -> {
+								d2.dismiss();
 								var pref = (kind == 0) ? k.getActionPref() : (kind == 1) ? k.getDblActionPref() : k.getLongActionPref();
 								prefs.applyIntPref(pref, WHEEL_ACTIONS[w2].ordinal());
 								YoldaStyle.toast(ctx, keyName(k) + " · " + kinds[kind] + ": " + names[w2]);
@@ -487,6 +489,23 @@ public class YoldaMenuFragment extends MainActivityFragment {
 	 * saat yüzü kartı, gece kısık anahtarı; altta "Şimdi göster" ve "Tamam". Her seçim hemen kaydedilir.
 	 */
 	private void showClockDialog(Context ctx) {
+		MainActivityDelegate ad = getActivityDelegate();
+		if ((ad != null) && ad.isCarActivity()) { // araçta sistem penceresi (Dialog) araç oturumunu yıkıp Yolda'yı yeniden başlatıyordu
+			me.aap.utils.ui.menu.OverlayMenu m = ad.getContextMenu();
+			FrameLayout host = new FrameLayout(ctx);
+			Runnable close = () -> {
+				m.hide();
+				if (isAdded()) render();
+			};
+			Runnable[] draw = new Runnable[1];
+			draw[0] = () -> {
+				host.removeAllViews();
+				host.addView(clockSheet(ctx, close, draw[0]), new FrameLayout.LayoutParams(-1, -2));
+			};
+			draw[0].run();
+			m.show(b -> b.setView(host));
+			return;
+		}
 		android.app.Dialog d = new android.app.Dialog(ctx);
 		d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
 		FrameLayout host = new FrameLayout(ctx);
@@ -494,7 +513,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		Runnable[] draw = new Runnable[1];
 		draw[0] = () -> {
 			host.removeAllViews();
-			host.addView(clockSheet(ctx, d, draw[0]), new FrameLayout.LayoutParams(-1, -2));
+			host.addView(clockSheet(ctx, d::dismiss, draw[0]), new FrameLayout.LayoutParams(-1, -2));
 		};
 		draw[0].run();
 		android.view.Window w = d.getWindow();
@@ -511,7 +530,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		d.show();
 	}
 
-	private View clockSheet(Context c, android.app.Dialog d, Runnable redraw) {
+	private View clockSheet(Context c, Runnable dismiss, Runnable redraw) {
 		YoldaStyle.Theme th = YoldaStyle.current(c);
 		LinearLayout box = YoldaKit.vbox(c);
 		android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
@@ -572,11 +591,11 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		View show = YoldaKit.pill(c, "Şimdi göster", YoldaKit.Kind.GHOST, 0, v -> {
 			if (YoldaIdleClock.minutes(c) == 0) YoldaIdleClock.setMinutes(c, 5);
 			YoldaIdleClock.showSoon();
-			d.dismiss();
+			dismiss.run();
 			MainActivityDelegate a = getActivityDelegate();
 			if (a != null) a.yoldaGoHome();
 		});
-		View ok = YoldaKit.pill(c, "Tamam", YoldaKit.Kind.PRIMARY, 0, v -> d.dismiss());
+		View ok = YoldaKit.pill(c, "Tamam", YoldaKit.Kind.PRIMARY, 0, v -> dismiss.run());
 		YoldaKit.add(box, YoldaKit.grid(c, 10, show, ok), 18);
 		return sv;
 	}

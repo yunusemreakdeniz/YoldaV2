@@ -221,8 +221,9 @@ public class ParkFragment extends MainActivityFragment {
 	private void askTimer(Context ctx) {
 		String[] names = {"30 dakika", "1 saat", "1,5 saat", "2 saat", "3 saat"};
 		int[] mins = {30, 60, 90, 120, 180};
-		new android.app.AlertDialog.Builder(ctx).setTitle("Park süresi ne zaman doluyor?")
-				.setItems(names, (d, i) -> {
+		getActivityDelegate().createDialogBuilder(ctx).setTitle("Park süresi ne zaman doluyor?")
+				.setSingleChoiceItems(names, -1, (d, i) -> {
+					d.dismiss();
 					YoldaAnswers.cancelReminder(ctx, YoldaAnswers.PARK_MSG);
 					YoldaAnswers.remind(ctx, mins[i], "Park süren doluyor");
 					YoldaStyle.toast(ctx, names[i] + " sonra hatırlatılacak");
