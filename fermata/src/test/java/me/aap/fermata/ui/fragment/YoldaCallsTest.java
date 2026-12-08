@@ -100,4 +100,25 @@ public class YoldaCallsTest {
 		assertEquals(Kind.CHANNEL, YoldaIntents.parse(parts[1]).kind());
 		assertNull(YoldaIntents.parse(""));
 	}
+
+	/** "0532 123 45 67'yi ara": numara rehbere bakılmadan aranır; adlar numara sayılmaz. */
+	@Test
+	public void numaraylaArama() {
+		Intent i = YoldaIntents.parse("Hey Yolda 0532 123 45 67'yi ara");
+		assertTrue(String.valueOf(i), (i != null) && (i.kind() == Kind.CALL));
+		assertEquals("05321234567", YoldaCalls.spokenNumber(i.arg()));
+		assertEquals("112", YoldaCalls.spokenNumber(YoldaIntents.parse("112'yi ara").arg()));
+		assertEquals("05321234567", YoldaCalls.spokenNumber("0532 123 45 67 numarasını"));
+		assertEquals("+905321234567", YoldaCalls.spokenNumber("+90 532 123 45 67"));
+		assertEquals("0532", YoldaCalls.spokenNumber("sıfır beş üç iki"));
+		assertEquals("05321234567", YoldaCalls.spokenNumber("0532-123-45-67"));
+		assertNull(YoldaCalls.spokenNumber("annemi"));
+		assertNull(YoldaCalls.spokenNumber("ahmet'i"));
+		assertNull(YoldaCalls.spokenNumber("bir arkadaşımı"));
+		assertNull(YoldaCalls.spokenNumber("12")); // çok kısa
+		assertNull(YoldaCalls.spokenNumber("1234567890123456")); // çok uzun
+		assertTrue(YoldaCalls.sameNumber("+90 532 123 45 67", "05321234567"));
+		assertTrue(!YoldaCalls.sameNumber("05321234567", "05321234568"));
+		assertEquals("0532 123 45 67", me.aap.fermata.ui.view.YoldaCallScreen.prettyNumber("05321234567"));
+	}
 }

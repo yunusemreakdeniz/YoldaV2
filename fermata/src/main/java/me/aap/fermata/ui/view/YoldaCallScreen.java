@@ -663,7 +663,7 @@ public final class YoldaCallScreen extends FrameLayout {
 	}
 
 	/** Numara okunaklı: "0532 123 45 67"; çözülemezse olduğu gibi. */
-	static String prettyNumber(String n) {
+	public static String prettyNumber(String n) {
 		String d = n.replaceAll("[^0-9+]", "");
 		if (d.matches("0\\d{10}")) return d.substring(0, 4) + " " + d.substring(4, 7) + " " + d.substring(7, 9) + " " + d.substring(9);
 		if (d.matches("\\+90\\d{10}")) return "+90 " + d.substring(3, 6) + " " + d.substring(6, 9) + " " + d.substring(9, 11) + " " + d.substring(11);

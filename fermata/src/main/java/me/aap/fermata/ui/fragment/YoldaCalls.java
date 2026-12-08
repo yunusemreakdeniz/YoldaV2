@@ -226,8 +226,70 @@ public final class YoldaCalls {
 	static volatile List<Contact> pending;
 
 	/** Sesle arama: eşleşen kişi(ler)i bul, tek ise ara, birkaç ise sor. */
+	private static final String[] DIGIT_WORDS = {"sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"};
+
+	/**
+	 * Söylenen numara: "0532 123 45 67'yi", "112'yi", "sıfır beş üç iki …" → yalnız rakamlar (başta + olabilir).
+	 * Ad içeren ya da 3'ten az / 15'ten çok rakamlı söz numara sayılmaz (null): "Ahmet'i" kişi aramasına gider.
+	 */
+	@Nullable
+	public static String spokenNumber(@Nullable String who) {
+		if (who == null) return null;
+		String s = who.toLowerCase(YoldaIntents.TR).replace('’', '\'')
+				.replaceAll("(?<=[0-9])'?(yi|yı|yu|yü|i|ı|u|ü|e|a|ye|ya)$", "").replaceAll("'[a-zçğıöşü]+$", "")
+				.replaceAll("(numarasını|numarayı|numarasına|numaralı telefonu|numaralı|numara|telefonu)", " ").trim();
+		if (s.isEmpty()) return null;
+		StringBuilder d = new StringBuilder();
+		for (String tok : s.split("[\\s\\-()/.]+")) {
+			if (tok.isEmpty()) continue;
+			if (tok.matches("\\+?[0-9]+")) {
+				if (tok.startsWith("+") && (d.length() > 0)) return null;
+				d.append(tok);
+				continue;
+			}
+			int w = java.util.Arrays.asList(DIGIT_WORDS).indexOf(tok);
+			if (w < 0) return null; // rakam olmayan bir söz: bu bir ad
+			d.append(w);
+		}
+		int n = d.toString().replace("+", "").length();
+		return ((n >= 3) && (n <= 15)) ? d.toString() : null;
+	}
+
+	/** Numaranın rehberdeki / kişilerdeki adı (yoksa null). */
+	@Nullable
+	public static String nameFor(Context ctx, String number) {
+		for (Contact c : favorites(ctx)) if (sameNumber(c.number(), number)) return c.name();
+		if (ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null;
+		Uri u = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number));
+		try (Cursor c = ctx.getContentResolver().query(u, new String[]{ContactsContract.PhoneLookup.DISPLAY_NAME}, null, null, null)) {
+			if ((c != null) && c.moveToFirst()) return c.getString(0);
+		} catch (Throwable ignore) {
+		}
+		return null;
+	}
+
+	static boolean sameNumber(String a, String b) {
+		String x = a.replaceAll("[^0-9]", ""), y = b.replaceAll("[^0-9]", "");
+		if ((x.length() < 3) || (y.length() < 3)) return false;
+		int n = Math.min(10, Math.min(x.length(), y.length()));
+		return x.substring(x.length() - n).equals(y.substring(y.length() - n));
+	}
+
+	/** Numarayı ara (tuş takımı / sesle): rehberde varsa adıyla. */
+	public static void dial(MainActivityDelegate a, String digits) {
+		String name = nameFor(a.getContext(), digits);
+		call(a, new Contact((name != null) ? name : me.aap.fermata.ui.view.YoldaCallScreen.prettyNumber(digits), digits, null));
+	}
+
 	static void voiceCall(MainActivityDelegate a, String who) {
 		Context ctx = a.getContext();
+		String num = spokenNumber(who);
+		if (num != null) { // "0532 123 45 67'yi ara": rehbere bakmadan numarayı ara
+			String name = nameFor(ctx, num);
+			YoldaVoice.reply(a, ((name != null) ? name : me.aap.fermata.ui.view.YoldaCallScreen.prettyNumber(num)) + " aranıyor");
+			App.get().getHandler().postDelayed(() -> dial(a, num), 1400); // söylenen bitsin, sonra ara
+			return;
+		}
 		List<Contact> found = match(favorites(ctx), who);
 		if (found.isEmpty()) {
 			if (ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {

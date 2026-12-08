@@ -98,11 +98,16 @@ public class ContactsFragment extends MainActivityFragment {
 					render();
 				});
 		View addB = YoldaKit.round(ctx, R.drawable.yi_add, "Kişi ekle", YoldaKit.Kind.ACCENT, 52, v -> pick.run());
+		// numara tuşla (tasarım 8): kişilerde olmayan numarayı ara
+		View dialB = editing ? null : YoldaKit.round(ctx, R.drawable.yi_dialpad, "Tuş takımı", YoldaKit.Kind.GHOST, 52,
+				v -> me.aap.fermata.ui.view.YoldaDialPad.open(a));
 		col.addView(YoldaKit.header(ctx, "Kişiler", editing ? "Sırala ya da kaldır" : "Dokun → ara · sesle: “Hey Yolda, annemi ara”",
-				edit, addB));
+				dialB, edit, addB));
 		if (l.isEmpty()) {
 			YoldaKit.add(col, YoldaKit.empty(ctx, "Henüz kişi yok. Eklediğin kişiler burada ve Kişiler kartında görünür; tek dokunuşla aranır.",
 					YoldaKit.pill(ctx, "Kişi ekle", YoldaKit.Kind.PRIMARY, R.drawable.yi_add, v -> pick.run())), 16);
+			YoldaKit.add(col, YoldaKit.pill(ctx, "Numara tuşla", YoldaKit.Kind.GHOST, R.drawable.yi_dialpad,
+					v -> me.aap.fermata.ui.view.YoldaDialPad.open(a)), 10);
 			return;
 		}
 		if (editing) {

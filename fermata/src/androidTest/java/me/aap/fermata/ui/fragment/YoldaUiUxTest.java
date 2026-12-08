@@ -852,6 +852,47 @@ public class YoldaUiUxTest {
 		assertTrue(fmt(issues), issues.isEmpty());
 	}
 
+	/** Tasarım 8 "Numara tuşla": Kişiler'den açılır; dikey ve araç boyutunda sığmalı, numara gruplu görünmeli. */
+	@Test
+	public void tusTakimi() {
+		List<String> issues = new ArrayList<>();
+		for (String mode : new String[]{"dikey", "arac"}) {
+			if (mode.equals("arac")) {
+				shell("wm size 1600x800");
+				shell("wm density 320");
+				waitIdle(3000);
+			}
+			onMain(a -> {
+				a.showFragment(R.id.yolda_contacts_fragment);
+				return null;
+			});
+			waitIdle(1500);
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaDialPad.open(a);
+				me.aap.fermata.ui.view.YoldaDialPad.typeForTest(a, "05321234567");
+				return null;
+			});
+			waitIdle(1000);
+			assertTrue("Tuş takımı açılmalı", onMain(me.aap.fermata.ui.view.YoldaDialPad::isShown));
+			assertTrue("Numara gruplu görünmeli", findText("0532 123 45 67"));
+			issues.addAll(audit("tus_takimi_" + mode));
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaDialPad.close(a);
+				return null;
+			});
+			waitIdle(500);
+			assertTrue("Kapat ile kapanmalı", !onMain(me.aap.fermata.ui.view.YoldaDialPad::isShown));
+		}
+		assertTrue(fmt(issues), issues.isEmpty());
+	}
+
+	private boolean findText(String s) {
+		return onMain(a -> {
+			View root = ((Activity) a.getContext()).getWindow().getDecorView();
+			return textContaining(root, s) != null;
+		});
+	}
+
 	// ---- denetim ----
 
 	private void auditAll(String mode) {
@@ -1064,8 +1105,10 @@ public class YoldaUiUxTest {
 	}
 
 	private static boolean inCallOverlay(View v) {
-		for (View p = v; p != null; p = (p.getParent() instanceof View pv) ? pv : null)
-			if (p.getClass().getName().startsWith("me.aap.fermata.ui.view.YoldaCallScreen")) return true;
+		for (View p = v; p != null; p = (p.getParent() instanceof View pv) ? pv : null) {
+			String n = p.getClass().getName();
+			if (n.startsWith("me.aap.fermata.ui.view.YoldaCallScreen") || n.startsWith("me.aap.fermata.ui.view.YoldaDialPad")) return true;
+		}
 		return false;
 	}
 
