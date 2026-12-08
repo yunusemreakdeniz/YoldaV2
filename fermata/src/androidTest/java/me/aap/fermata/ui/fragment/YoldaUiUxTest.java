@@ -796,6 +796,62 @@ public class YoldaUiUxTest {
 		assertTrue(fmt(issues), issues.isEmpty());
 	}
 
+	/**
+	 * Tasarım "Yolda · araçta arama ekranları": gelen arama, görüşmede, sessizde, küçültülmüş şerit, bitti.
+	 * Emülatörde gerçek arama yok: telefon durumu elle verilir. Dikey ve araç boyutunda; ekrana sığmalı.
+	 */
+	@Test
+	public void aramaEkranlari() {
+		List<String> issues = new ArrayList<>();
+		for (String mode : new String[]{"dikey", "arac"}) {
+			if (mode.equals("arac")) {
+				shell("wm size 1600x800");
+				shell("wm density 320");
+				waitIdle(3000);
+			}
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_RINGING, "05321234567");
+				return null;
+			});
+			waitIdle(1200);
+			assertTrue("Gelen arama ekranı açılmalı", onMain(me.aap.fermata.ui.view.YoldaCallScreen::isShown));
+			issues.addAll(audit("arama_" + mode + "_1_gelen"));
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_OFFHOOK, null);
+				return null;
+			});
+			waitIdle(1200);
+			issues.addAll(audit("arama_" + mode + "_2_gorusme"));
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaCallScreen.setMutedForTest(a, true);
+				return null;
+			});
+			waitIdle(800);
+			issues.addAll(audit("arama_" + mode + "_3_sessiz"));
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaCallScreen.minimizeForTest(a);
+				return null;
+			});
+			waitIdle(1000);
+			assertTrue("Küçültünce şerit kalmalı", onMain(me.aap.fermata.ui.view.YoldaCallScreen::isStripShown));
+			assertTrue("Küçültünce tam ekran kapanmalı", !onMain(me.aap.fermata.ui.view.YoldaCallScreen::isShown));
+			issues.addAll(audit("arama_" + mode + "_4_serit"));
+			onMain(a -> { // şeritten yeniden aç, sonra arama bitsin: bitti ekranı
+				me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_RINGING, "05321234567");
+				me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_OFFHOOK, null);
+				me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_IDLE, null);
+				return null;
+			});
+			waitIdle(1000);
+			assertTrue("Arama bitince bitti ekranı görünmeli", onMain(me.aap.fermata.ui.view.YoldaCallScreen::isShown));
+			assertTrue("Arama bitince şerit kalmamalı", !onMain(me.aap.fermata.ui.view.YoldaCallScreen::isStripShown));
+			issues.addAll(audit("arama_" + mode + "_5_bitti"));
+			waitIdle(6000);
+			assertTrue("Bitti ekranı kendiliğinden kapanmalı", !onMain(me.aap.fermata.ui.view.YoldaCallScreen::isShown));
+		}
+		assertTrue(fmt(issues), issues.isEmpty());
+	}
+
 	// ---- denetim ----
 
 	private void auditAll(String mode) {
