@@ -910,6 +910,8 @@ public class YoldaUiUxTest {
 					// Kaydırılabilir içeriğin üstünde yüzen düğme (sesli asistan) sorun değil: içerik kaydırılınca
 					// altındaki öğe açığa çıkar ve sayfalar altta bunun için boşluk bırakır
 					if (inScrollable(v1) != inScrollable(v2)) continue;
+					// arama ekranı / şeridi bilerek alttakilerin üstünü örter: yalnız kendi içindeki çakışmalar sayılır
+					if (inCallOverlay(v1) != inCallOverlay(v2)) continue;
 					Rect r1 = rect(v1), r2 = rect(v2);
 					Rect in = new Rect();
 					if (!in.setIntersect(r1, r2)) continue;
@@ -1059,6 +1061,12 @@ public class YoldaUiUxTest {
 		CharSequence cd = v.getContentDescription();
 		String text = (v instanceof android.widget.TextView tv) ? ("\"" + tv.getText() + "\"") : "";
 		return v.getClass().getSimpleName() + id + " " + text + ((cd != null) ? (" (" + cd + ")") : "");
+	}
+
+	private static boolean inCallOverlay(View v) {
+		for (View p = v; p != null; p = (p.getParent() instanceof View pv) ? pv : null)
+			if (p.getClass().getName().startsWith("me.aap.fermata.ui.view.YoldaCallScreen")) return true;
+		return false;
 	}
 
 	private static String fmt(List<String> issues) {

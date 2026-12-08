@@ -294,7 +294,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		this.a = a;
 		Context ctx = getContext();
 		setClickable(true); // alttaki sayfaya dokunulmasın
-		GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xF21A1320, 0xF2120D17});
+		GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF1A1320, 0xFF120D17});
 		bg.setCornerRadius(YoldaStyle.v5 ? dp(24) : 0);
 		setBackground(bg);
 		Configuration cfg = getResources().getConfiguration();
@@ -399,12 +399,14 @@ public final class YoldaCallScreen extends FrameLayout {
 		Context ctx = getContext();
 		String num = ended ? ((endedNumber != null) ? endedNumber : "") : ((number != null) ? number : "");
 		String nm = ended ? endedName : displayName(ctx, num, ringing);
-		name.setText((nm != null) ? nm : (!num.isEmpty() ? num : (ringing ? "Gelen arama" : ended ? "Arama" : "Görüşme")));
+		name.setText((nm != null) ? nm : (!num.isEmpty() ? prettyNumber(num) : (ringing ? "Gelen arama" : ended ? "Arama" : "Görüşme")));
+		// numara addan uzun: küçük yazılır ki kesilmesin
+		name.setTextSize(((nm == null) && !num.isEmpty()) ? (wide ? 28 : 22) : (wide ? 36 : 28));
 		String s = (nm != null) ? nm.trim() : "";
 		boolean letter = !s.isEmpty() && Character.isLetter(s.charAt(0));
 		avatar.setText(letter ? s.substring(0, 1).toUpperCase(new java.util.Locale("tr")) : "");
 		avatarIcon.setVisibility(letter ? GONE : VISIBLE);
-		String numLine = ((nm != null) && !num.isEmpty()) ? num : "";
+		String numLine = ((nm != null) && !num.isEmpty()) ? prettyNumber(num) : "";
 		removeCallbacks(autoClose);
 		actions.removeAllViews();
 		int big = dp(wide ? 96 : 76), mid = dp(wide ? 80 : 68);
@@ -538,7 +540,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			setBackground(g);
 			LinearLayout info = new LinearLayout(ctx);
 			info.setOrientation(VERTICAL);
-			name = label(ctx, 18, true, INK);
+			name = label(ctx, 16, true, INK);
 			time = label(ctx, 14, true, GREEN);
 			time.setFontFeatureSettings("tnum");
 			info.addView(name);
@@ -564,7 +566,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			boolean ringing = state == TelephonyManager.CALL_STATE_RINGING;
 			String num = (number != null) ? number : "";
 			String nm = displayName(getContext(), num, ringing);
-			name.setText((nm != null) ? nm : (!num.isEmpty() ? num : (ringing ? "Gelen arama" : "Görüşme")));
+			name.setText((nm != null) ? nm : (!num.isEmpty() ? prettyNumber(num) : (ringing ? "Gelen arama" : "Görüşme")));
 			btns.removeAllViews();
 			if (ringing) {
 				btns.addView(round(R.drawable.yi_call, RED, 0xFFFFFFFF, true, "Reddet", v -> endCall(a)));
@@ -586,7 +588,7 @@ public final class YoldaCallScreen extends FrameLayout {
 				time.setText("Arıyor…");
 				time.setTextColor(GREEN);
 			} else if ((state == TelephonyManager.CALL_STATE_OFFHOOK) && (since > 0)) {
-				time.setText("● " + clock((SystemClock.elapsedRealtime() - since) / 1000) + (muted ? " · sessizde" : " · görüşmede"));
+				time.setText("● " + clock((SystemClock.elapsedRealtime() - since) / 1000) + (muted ? " · sessiz" : ""));
 				time.setTextColor(muted ? 0xFFFDBA74 : GREEN);
 			} else {
 				time.setText("");
@@ -595,10 +597,9 @@ public final class YoldaCallScreen extends FrameLayout {
 
 		private View round(int icon, int bg, int fg, boolean hang, String label, OnClickListener click) {
 			ImageView b = new ImageView(getContext());
-			b.setImageResource(icon);
+			b.setImageDrawable(YoldaCallScreen.icon(getContext(), icon, hang));
 			b.setImageTintList(ColorStateList.valueOf(fg));
-			if (hang) b.setRotation(135);
-			int p = dp(13);
+			int p = dp(12);
 			b.setPadding(p, p, p, p);
 			GradientDrawable g = new GradientDrawable();
 			g.setShape(GradientDrawable.OVAL);
@@ -611,8 +612,8 @@ public final class YoldaCallScreen extends FrameLayout {
 				YoldaStyle.haptic(v);
 				click.onClick(v);
 			});
-			LayoutParams l = new LayoutParams(dp(52), dp(52));
-			l.leftMargin = dp(8);
+			LayoutParams l = new LayoutParams(dp(48), dp(48));
+			l.leftMargin = dp(6);
 			b.setLayoutParams(l);
 			return b;
 		}
@@ -621,7 +622,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			TextView t = label(getContext(), 16, true, INK);
 			t.setText(label);
 			t.setGravity(Gravity.CENTER);
-			t.setPadding(dp(18), 0, dp(18), 0);
+			t.setPadding(dp(14), 0, dp(14), 0);
 			GradientDrawable g = new GradientDrawable();
 			g.setCornerRadius(dp(999));
 			g.setColor(GHOST);
@@ -633,8 +634,8 @@ public final class YoldaCallScreen extends FrameLayout {
 				YoldaStyle.haptic(v);
 				click.onClick(v);
 			});
-			LayoutParams l = new LayoutParams(-2, dp(52));
-			l.leftMargin = dp(8);
+			LayoutParams l = new LayoutParams(-2, dp(48));
+			l.leftMargin = dp(6);
 			t.setLayoutParams(l);
 			return t;
 		}
@@ -645,6 +646,29 @@ public final class YoldaCallScreen extends FrameLayout {
 	}
 
 	// ---- düğmeler ----
+
+	/**
+	 * Simge; "kapat / reddet" için ahize aşağı (135°). Görünüm değil çizim döndürülür: döndürülmüş görünümün
+	 * sınırları ekrandan taşmış gibi ölçülüyordu.
+	 */
+	static android.graphics.drawable.Drawable icon(Context ctx, int res, boolean hang) {
+		android.graphics.drawable.Drawable d = androidx.core.content.ContextCompat.getDrawable(ctx, res);
+		if (!hang || (d == null)) return d;
+		android.graphics.drawable.RotateDrawable r = new android.graphics.drawable.RotateDrawable();
+		r.setDrawable(d.mutate());
+		r.setFromDegrees(135);
+		r.setToDegrees(135);
+		r.setLevel(10000);
+		return r;
+	}
+
+	/** Numara okunaklı: "0532 123 45 67"; çözülemezse olduğu gibi. */
+	static String prettyNumber(String n) {
+		String d = n.replaceAll("[^0-9+]", "");
+		if (d.matches("0\\d{10}")) return d.substring(0, 4) + " " + d.substring(4, 7) + " " + d.substring(7, 9) + " " + d.substring(9);
+		if (d.matches("\\+90\\d{10}")) return "+90 " + d.substring(3, 6) + " " + d.substring(6, 9) + " " + d.substring(9, 11) + " " + d.substring(11);
+		return n;
+	}
 
 	private View pill(Context ctx, int icon, String label, OnClickListener click) {
 		TextView t = text(ctx, label, 15, true, INK);
@@ -684,9 +708,8 @@ public final class YoldaCallScreen extends FrameLayout {
 			click.onClick(v);
 		});
 		ImageView c = new ImageView(ctx);
-		c.setImageResource(icon);
+		c.setImageDrawable(icon(ctx, icon, hang));
 		c.setImageTintList(ColorStateList.valueOf(fg));
-		if (hang) c.setRotation(135); // ahize aşağı: kapat / reddet
 		int p = Math.round(size * 0.3f);
 		c.setPadding(p, p, p, p);
 		GradientDrawable g = new GradientDrawable();

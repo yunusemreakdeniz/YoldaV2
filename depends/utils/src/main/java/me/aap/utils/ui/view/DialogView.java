@@ -242,13 +242,15 @@ public class DialogView extends FrameLayout implements DialogInterface {
 		}
 
 		public DialogView build(Runnable dismiss) {
-			if (dialog.findViewById(R.id.contentPanel).getVisibility() == VISIBLE) {
-				if (dialog.findViewById(R.id.topPanel).getVisibility() != VISIBLE) {
-					dialog.findViewById(R.id.textSpacerNoTitle).setVisibility(VISIBLE);
-				}
-				if (dialog.findViewById(R.id.buttonPanel).getVisibility() != VISIBLE) {
-					dialog.findViewById(R.id.textSpacerNoButtons).setVisibility(VISIBLE);
-				}
+			// Düğmesiz / başlıksız pencerede ara boşluklar bu düzende olmayabilir (null): çökme yerine atla
+			View content = dialog.findViewById(R.id.contentPanel);
+			if ((content != null) && (content.getVisibility() == VISIBLE)) {
+				View top = dialog.findViewById(R.id.topPanel);
+				View noTitle = dialog.findViewById(R.id.textSpacerNoTitle);
+				if ((noTitle != null) && ((top == null) || (top.getVisibility() != VISIBLE))) noTitle.setVisibility(VISIBLE);
+				View buttons = dialog.findViewById(R.id.buttonPanel);
+				View noButtons = dialog.findViewById(R.id.textSpacerNoButtons);
+				if ((noButtons != null) && ((buttons == null) || (buttons.getVisibility() != VISIBLE))) noButtons.setVisibility(VISIBLE);
 			}
 
 			dialog.dismiss = dismiss;
