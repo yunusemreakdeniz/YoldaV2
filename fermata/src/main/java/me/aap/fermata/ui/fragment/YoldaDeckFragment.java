@@ -3246,6 +3246,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void syncV5(Context ctx) {
 		if (YoldaStyle.glassActive) YoldaStyle.v5 = YoldaStyle.v5Wanted(ctx);
 		builtV5 = YoldaStyle.v5;
+		builtRail = YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible();
 	}
 
 	/** Etkinlik v5 düzenini açtı / kapattı: görünüm uymuyorsa yeniden kur. */
@@ -3274,10 +3275,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Kurulduğunda v5 düzeni açık mıydı (açılıp kapanınca yeniden kurulur). */
 	private boolean builtV5;
+	/** Kurulduğunda v5 sol sütun görünür müydü (saat, hız ve kısayollar orada: üstte ikinci kopyası olmasın). */
+	private boolean builtRail;
 
 	boolean viewStale() {
 		if ((getContext() == null) || (root == null)) return false;
 		if (builtV5 != YoldaStyle.v5) return true;
+		// sütun sonradan göründü / kalktı (araç ekranı açılırken sayfa sütundan önce kuruluyordu: Pano'da ikinci
+		// saat ve hız, Izgara'da kesik kısayollar kalıyordu)
+		if (builtRail != (YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible())) return true;
 		if (phoneMode() != phoneBuilt) return true;
 		if (!phoneBuilt) { // Deste: yön değişince sol sütun / üst satır düzeni
 			Context c = getContext();
