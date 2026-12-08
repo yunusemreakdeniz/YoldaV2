@@ -530,7 +530,7 @@ public final class YoldaRail extends LinearLayout {
 		YoldaRadarCore.Ahead ah = YoldaRadar.ahead;
 		speedSub.setTextColor((ah != null) ? 0xFFFDBA74 : YoldaStyle.current(ctx).muted);
 		speedSub.setText(!YoldaRadar.isEnabled(ctx) ? "Radar kapalı" : (ah != null) ? ("Radar " + RadarFragment.meters(ah.meters()))
-				: (lim > 0) ? ("km/s · Sınır " + lim + (YoldaRadar.limitEstimated ? " ~" : "")) : "km/s · Sınır bilinmiyor");
+				: (lim > 0) ? ("km/s · Sınır " + lim + (YoldaRadar.limitEstimated ? " ~" : "")) : "km/s"); // sınır yoksa levha "–" gösteriyor; uzun yazı dar sütunda kesiliyordu
 	}
 
 	/** Mini oynatıcı: çalan bir şey var ve görüntü alanda değil (yalnız ses / müzik / radyo). */

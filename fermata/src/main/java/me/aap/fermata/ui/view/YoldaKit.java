@@ -532,7 +532,11 @@ public final class YoldaKit {
 		top.addView(one(c, title, 14, true, theme(c).muted), new LinearLayout.LayoutParams(0, -2, 1f));
 		b.addView(top);
 		TextView v = one(c, value, 24, true, theme(c).ink);
-		LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-2, -2);
+		// dar kutuda (araçta üç sütun) "%100" "%1…" olarak kesiliyordu: sığmazsa küçülür
+		shrinkable(v);
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(v, 14, 24, 1,
+				android.util.TypedValue.COMPLEX_UNIT_SP);
+		LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, dp(c, 32));
 		vp.topMargin = dp(c, 8);
 		b.addView(v, vp);
 		if ((sub != null) && !sub.isEmpty()) {

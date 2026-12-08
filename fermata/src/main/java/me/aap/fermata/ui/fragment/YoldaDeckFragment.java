@@ -1615,6 +1615,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			updatePhoneLive();
 			return w;
 		}
+		if (YoldaStyle.v5 && a.isYoldaRailVisible()) { // v5 sol sütunda Ev / İş / Benzinlik / Otopark zaten var:
+			// şeritte tekrarı altı düğmeyi sıkıştırıp adları "S…", "B…" diye kesiyordu
+			List<String> inRail = java.util.Arrays.asList("Ev", "İş", "Benzinlik", "Otopark");
+			for (int i = bar.getChildCount() - 1; i >= 0; i--) {
+				CharSequence d = bar.getChildAt(i).getContentDescription();
+				if ((d != null) && inRail.contains(d.toString())) bar.removeViewAt(i);
+			}
+			if (bar.getChildCount() > 0) {
+				ViewGroup.LayoutParams l0 = bar.getChildAt(0).getLayoutParams();
+				if (l0 instanceof LinearLayout.LayoutParams ll) ll.leftMargin = 0;
+			}
+		}
 		outer.addView(bar, ql);
 		updatePhoneLive();
 		return outer;
@@ -1772,6 +1784,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		// dikeyde küçük kare: yanında üç düğme (48 + 56 + 48) kesilmeden sığsın
 		int effW = railWanted(ctx) ? (wdp - 230) : wdp; // sol sütun varsa içerik alanı daha dar
+		// v5 sabit sol sütun (araç): içerik alanı sütun kadar dar; yoksa "Son açılanlar" sığmayıp harf harf kırılıyordu
+		if (!railWanted(ctx) && YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible()) effW = wdp - 210;
 		// sol sütunda TV önizlemesi küçük kalıyordu (içerik alanının dörtte biri): %40'a, en çok 380 dp'ye büyür
 		int artWdp = wide ? Math.min(railWanted(ctx) ? 380 : 300, Math.round(effW * (railWanted(ctx) ? 0.40f : 0.30f))) : 56;
 		int artW = dp(artWdp);
@@ -4000,6 +4014,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		top.addView(editBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		groupHeaderButtons(ctx, top); // Görünüm · Tema · Ayarlar · Düzenle tek kapsülde
 		deckSpeedDropped = false;
+		// v5 sol sütun görünürken (araçta Pano / Izgara) saat, tarih, hava ve hız zaten sütunda: üst satırda
+		// ikinci kopyası yer kaplayıp kartları (Kaynak kutusu) eziyordu
+		if ((deckSide == null) && !narrowHeader && YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible()) {
+			clock.setVisibility(View.GONE);
+			date.setVisibility(View.GONE);
+			wxHidden = true;
+			if (wxChip != null) wxChip.setVisibility(View.GONE);
+			deckSpeedDropped = true;
+			sp.setVisibility(View.GONE);
+		}
 		// tek satırlık üst kısım sığmazsa (yatayda solda sayfa çubuğu, dar araç ekranı) önce hava, sonra hız gizlenir:
 		// düğme kapsülü ekranın sağından taşıyordu
 		if ((deckSide == null) && !narrowHeader)
@@ -6768,7 +6792,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private Spec specQuake(Context ctx) {
 		List<YoldaQuake.Quake> qs = YoldaQuake.cached();
 		Spec s = new Spec(qs.isEmpty() ? "SON DEPREMLER" : "SON DEPREM · 300 KM");
-		s.act("Son depremler", R.drawable.yi_list, true, "Son depremlerin listesi", v -> showQuakes(ctx));
+		s.act("Liste", R.drawable.yi_list, true, "Son depremlerin listesi", v -> showQuakes(ctx));
 		if (qs.isEmpty()) return s;
 		YoldaQuake.Quake q = qs.get(0);
 		long now = System.currentTimeMillis();
