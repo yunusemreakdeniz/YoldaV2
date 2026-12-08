@@ -263,16 +263,18 @@ public final class YoldaDialPad extends FrameLayout {
 		if (wide || (MeasureSpec.getMode(hs) == MeasureSpec.UNSPECIFIED)) return;
 		int h = MeasureSpec.getSize(hs);
 		LinearLayout.LayoutParams clp = (LinearLayout.LayoutParams) call.getLayoutParams();
-		int fixed = dp(16 + 20) + left.getMeasuredHeight() + clp.topMargin;
-		int callH = dp(64), gap = dp(5);
-		int kh = (h - fixed - callH - 8 * gap) / 4;
-		if (kh < dp(56)) { // sıkışık: Ara da küçülsün
+		int fixed = dp(16 + 20) + left.getMeasuredHeight(), gap = dp(5);
+		int callH = dp(64), top = dp(14);
+		int kh = (h - fixed - top - callH - 8 * gap) / 4;
+		if (kh < dp(56)) { // sıkışık: Ara ve aralık da küçülsün
 			callH = dp(52);
-			kh = (h - fixed - callH - 8 * gap) / 4;
+			top = dp(8);
+			kh = (h - fixed - top - callH - 8 * gap) / 4;
 		}
 		kh = Math.max(dp(36), Math.min(dp(64), kh));
-		boolean changed = clp.height != callH;
+		boolean changed = (clp.height != callH) || (clp.topMargin != top);
 		clp.height = callH;
+		clp.topMargin = top;
 		for (int i = 0; i < keys.getChildCount(); i++) {
 			ViewGroup.LayoutParams lp = keys.getChildAt(i).getLayoutParams();
 			if (lp.height != kh) {
@@ -302,7 +304,7 @@ public final class YoldaDialPad extends FrameLayout {
 			}
 		}
 		who.setText((name != null) ? name : "");
-		who.setVisibility((name != null) ? VISIBLE : INVISIBLE);
+		who.setVisibility((name != null) ? VISIBLE : GONE); // boşken yer kaplamasın (kısa araç ekranı)
 		call.setAlpha(plain.length() >= 3 ? 1f : 0.45f);
 	}
 
