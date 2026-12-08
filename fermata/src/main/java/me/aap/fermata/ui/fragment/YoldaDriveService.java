@@ -32,6 +32,18 @@ public class YoldaDriveService extends Service {
 	private final Runnable tick = this::tick;
 	private long notifiedAt;
 	private String lastText;
+	private static int retries;
+
+	/** Android ön plana almayı reddettiyse (araç ekranı açılırken uygun durum değil) bir süre sonra yeniden dene. */
+	private static void scheduleRetry() {
+		if (retries >= 6) return;
+		retries++;
+		App.get().getHandler().postDelayed(() -> {
+			Context c = App.get();
+			if (!running && YoldaRadar.isEnabled(c) && YoldaRadar.feature(c, "bg")
+					&& (YoldaRadar.hasUi() || YoldaCar.isConnected())) start(c);
+		}, 30_000L * retries);
+	}
 
 	public static void start(Context ctx) {
 		try {
@@ -72,14 +84,16 @@ public class YoldaDriveService extends Service {
 			else startForeground(ID, n);
 			if (!running) {
 				running = true;
+				retries = 0;
 				YoldaRadar.attachService(this);
 				YoldaRadar.addListener(listener);
 				App.get().getHandler().postDelayed(tick, 60_000);
 				YoldaLog.add("Sürüş hizmeti çalışıyor (harita açıkken de uyarır)");
 			}
 		} catch (Throwable ex) {
-			YoldaLog.add("Sürüş hizmeti ön plana alınamadı: " + ex);
+			if (retries == 0) YoldaLog.add("Sürüş hizmeti ön plana alınamadı, yeniden denenecek: " + ex);
 			stopSelf();
+			scheduleRetry();
 		}
 		return START_NOT_STICKY;
 	}

@@ -266,6 +266,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				protected void onQueryComplete(int token, Object cookie, Cursor c) {
 					boolean connected = isCarConnected(c);
 					if (carConnected && !connected) onPause();
+					if (!carConnected && connected) yoldaCarAt = android.os.SystemClock.elapsedRealtime();
 					// Yolda: araç bağlanınca son dinleneni çal (Ayarlar kartından kapatılabilir)
 					if (!carConnected && connected && !isPlaying() && ctx.getSharedPreferences(
 							me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).getBoolean("car_autoplay", true)) {
@@ -548,7 +549,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	 * (kullanıcı isteği). Uygulamanın kendi düğmeleri her zaman oynatır.
 	 */
 	private boolean yoldaBlockStartTv() {
-		if (android.os.SystemClock.elapsedRealtime() - yoldaCreated > 120_000) return false;
+		long now = android.os.SystemClock.elapsedRealtime();
+		if ((now - yoldaCreated > 120_000) && !yoldaJustConnected()) return false;
 		try {
 			var ci = session.getCurrentControllerInfo();
 			if ((ci == null) || lib.getContext().getPackageName().equals(ci.getPackageName())) return false;
@@ -558,9 +560,21 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		return true;
 	}
 
+	/** Araç bağlantısının kurulduğu an (0: hiç). */
+	private static volatile long yoldaCarAt;
+
+	/** Araç 20 sn içinde bağlandı mı (Android Auto bağlanınca son çalanı kendiliğinden sürdürmek ister). */
+	private static boolean yoldaJustConnected() {
+		long at = yoldaCarAt;
+		return (at != 0) && (android.os.SystemClock.elapsedRealtime() - at < 20_000);
+	}
+
 	@Override
 	public void onPlay() {
-		if ((getPlaybackState().getState() != PlaybackStateCompat.STATE_PAUSED) && yoldaBlockStartTv()) {
+		// araç yeniden bağlanınca Android Auto duraklatılmış TV'yi "oynat" ile sürdürüyordu: görüntüsüz video çözülürken
+		// bağlantı 15-30 sn'de bir kopuyordu (araç günlüğü). Bağlantıdan hemen sonra dışarıdan gelen oynat TV'yi açmaz.
+		if (((getPlaybackState().getState() != PlaybackStateCompat.STATE_PAUSED) || yoldaJustConnected())
+				&& yoldaBlockStartTv()) {
 			lib.getLastPlayedItem().main().onSuccess(last -> {
 				if (yoldaIsTv(last)) {
 					me.aap.fermata.ui.fragment.YoldaLog.add("Açılışta dışarıdan oynat isteği: son çalan TV, kendiliğinden açılmadı");
