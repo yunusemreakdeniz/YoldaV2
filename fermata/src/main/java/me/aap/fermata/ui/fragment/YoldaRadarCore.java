@@ -375,24 +375,90 @@ public final class YoldaRadarCore {
 		Road best = null;
 		double bestScore = Double.MAX_VALUE;
 		for (Road r : roads) {
-			double[] p = r.pts();
-			for (int i = 0; i + 3 < p.length; i += 2) {
-				double d = distToSeg(lat, lon, p[i], p[i + 1], p[i + 2], p[i + 3]);
-				if (d > 25) continue;
-				double score = d;
-				if (heading >= 0) {
-					double b = bearing(p[i], p[i + 1], p[i + 2], p[i + 3]);
-					double ad = r.oneway() ? angleDiff(heading, b) : Math.min(angleDiff(heading, b), angleDiff(heading, b + 180));
-					if (ad > 60) score += 30; // doğrultu uymuyor: kesişen ya da yan yol
-					else score += ad / 6;
-				}
-				if (score < bestScore) {
-					bestScore = score;
-					best = r;
-				}
+			double score = roadScore(r, lat, lon, heading);
+			if (score < bestScore) {
+				bestScore = score;
+				best = r;
 			}
 		}
 		return best;
+	}
+
+	/** Yolun konuma uyumu (küçük iyi): uzaklık + doğrultu farkı; 25 m'den uzaksa MAX_VALUE. */
+	public static double roadScore(Road r, double lat, double lon, double heading) {
+		double best = Double.MAX_VALUE;
+		double[] p = r.pts();
+		for (int i = 0; i + 3 < p.length; i += 2) {
+			double d = distToSeg(lat, lon, p[i], p[i + 1], p[i + 2], p[i + 3]);
+			if (d > 25) continue;
+			double score = d;
+			if (heading >= 0) {
+				double b = bearing(p[i], p[i + 1], p[i + 2], p[i + 3]);
+				double ad = r.oneway() ? angleDiff(heading, b) : Math.min(angleDiff(heading, b), angleDiff(heading, b + 180));
+				if (ad > 60) score += 30; // doğrultu uymuyor: kesişen ya da yan yol
+				else score += ad / 6;
+			}
+			best = Math.min(best, score);
+		}
+		return best;
+	}
+
+	/**
+	 * Bulunulan yolu kararlı tutar: GPS sapması kavşakta / paralel yolda (yan yol, bağlantı yolu) her konumda
+	 * başka yolu seçtirip hız sınırını oynatıyordu. Mevcut yol hâlâ uyuyorsa ve yeni aday belirgin iyi değilse
+	 * kalınır; aday iki konum üst üste öndeyse geçilir; mevcut yol artık uymuyorsa hemen geçilir. Hiç yol
+	 * bulunamazsa son yol {@link #HOLD_MS} boyunca tutulur (levha bir anlığına kaybolmasın).
+	 */
+	public static final class RoadLock {
+		static final double MARGIN = 8;
+		public static final long HOLD_MS = 8000;
+		private Road cur, pending;
+		private int hits;
+		private long lostAt;
+
+		public Road update(long now, double lat, double lon, double heading, List<Road> roads) {
+			Road best = matchRoad(lat, lon, heading, roads);
+			double curScore = (cur == null) ? Double.MAX_VALUE : roadScore(cur, lat, lon, heading);
+			if (best == null) {
+				pending = null;
+				if (cur == null) return null;
+				if (lostAt == 0) lostAt = now;
+				if (now - lostAt <= HOLD_MS) return cur;
+				cur = null;
+				return null;
+			}
+			lostAt = 0;
+			if ((cur != null) && (best.id() == cur.id())) {
+				pending = null;
+				return cur;
+			}
+			boolean curFits = curScore < Double.MAX_VALUE;
+			if ((cur == null) || !curFits) { // ilk yol ya da yoldan çıkıldı (dönüş): hemen geç
+				cur = best;
+				pending = null;
+				return cur;
+			}
+			if (curScore <= roadScore(best, lat, lon, heading) + MARGIN) { // fark küçük: sapma, kal
+				pending = null;
+				return cur;
+			}
+			if ((pending != null) && (pending.id() == best.id())) hits++;
+			else {
+				pending = best;
+				hits = 1;
+			}
+			if (hits >= 2) {
+				cur = best;
+				pending = null;
+			}
+			return cur;
+		}
+
+		public void reset() {
+			cur = pending = null;
+			hits = 0;
+			lostAt = 0;
+		}
 	}
 
 	/** Türkiye'de %10 hoşgörü: sınırın %10'undan (en az 5 km/s) fazlası aşım sayılır. */

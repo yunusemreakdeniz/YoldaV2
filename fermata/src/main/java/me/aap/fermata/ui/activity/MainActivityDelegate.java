@@ -3377,7 +3377,10 @@ public class MainActivityDelegate extends ActivityDelegate
 			if (speedRail.isVideo() != full) placeSpeedRail(full);
 			speedRail.setVideo(full);
 			// kabuk yok: gösterge yalnız tam ekran videonun üstünde (radar yakın, aşım); başka yerde hız sütunda / üst satırda
-			speedRail.setAllowed(full);
+			// sol sütun görünürken (araçta video çalışma alanında) hız ve radar zaten sütunda: üstte ikinci
+			// gösterge saate ve havaya biniyordu
+			boolean railShows = (yoldaRail != null) && yoldaRail.isShown();
+			speedRail.setAllowed(full && !railShows);
 			speedRail.setPinned(false); // Deste'de sabit hız üst satırda (kabukta kartın üstüne biniyordu)
 		}
 		updateOrb();
@@ -3743,8 +3746,9 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Override
 	public boolean onKeyDown(int code, KeyEvent event, IntObjectFunction<KeyEvent, Boolean> next) {
 		// Araç: döner düğme / yön tuşları kart destesinde (sol / sağ geçer, orta açar)
+		// Şimdi çalıyor ya da video açıkken kartlar arkada kayıp kafa karıştırıyordu: tuşlar o ekranın düğmelerinde gezer
 		if (isCarActivity() && (getActiveFragment() instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d)
-				&& !d.isEditing()) {
+				&& !d.isEditing() && !me.aap.fermata.ui.view.YoldaNowPlaying.isShown(this) && !isVideoMode()) {
 			if ((code == KeyEvent.KEYCODE_DPAD_LEFT) || (code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
 				int dir = (code == KeyEvent.KEYCODE_DPAD_RIGHT) ? 1 : -1;
 				d.stepCard((event.getRepeatCount() > 0) ? 2 * dir : dir); // basılı tutunca hızlı

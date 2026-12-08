@@ -393,6 +393,8 @@ public final class YoldaRadar {
 		feed(l.getLatitude(), l.getLongitude(), sp, hd);
 	}
 
+	private static final YoldaRadarCore.RoadLock roadLock = new YoldaRadarCore.RoadLock();
+
 	/** Yeni konum (testler doğrudan verir). speedKmh &lt; 0: bilinmiyor; heading &lt; 0: yön yok (duruyor). */
 	public static void feed(double la, double lo, int speedKmh, double hd) {
 		lat = la;
@@ -410,7 +412,9 @@ public final class YoldaRadar {
 		// hız sınırı: bulunduğun yol
 		Road r;
 		synchronized (roads) {
-			r = YoldaRadarCore.matchRoad(la, lo, hd, new ArrayList<>(roads.values()));
+			// yavaşken (park, trafik) yön güvenilmez: yalnız uzaklıkla eşleşir
+			double h = ((speedKmh >= 0) && (speedKmh < 8)) ? -1 : hd;
+			r = roadLock.update(SystemClock.elapsedRealtime(), la, lo, h, new ArrayList<>(roads.values()));
 		}
 		if ((r != null) && ((road == null) || (road.id() != r.id()))) // yol değişti: sınırın dayanağı tanı günlüğüne
 			YoldaLog.add(YoldaRadarCore.limitLog(r.highway(), r.limit(), r.estimated(), inSettlement));

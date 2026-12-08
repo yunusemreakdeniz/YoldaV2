@@ -649,7 +649,11 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		info.addView(ops, new LinearLayout.LayoutParams(-1, -2));
 		// alçak ekranda (araç, küçük yatay) sığmıyor, alttan taşıyordu: orada satır yok (uyku menüde de var)
 		android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-		if ((dm.heightPixels / dm.density) < 480) ops.setVisibility(GONE);
+		if ((dm.heightPixels / dm.density) < 480) {
+			ops.setVisibility(GONE);
+			// uzun şarkı adı iki satıra inince "Sıradaki" öneriler alttan taşıp görünmüyordu
+			title.setMaxLines(1);
+		}
 
 		// Sıradakiler (Yolda Müzik listesi)
 		queueBox = new LinearLayout(ctx);

@@ -164,6 +164,35 @@ public class YoldaRadarTest {
 	}
 
 	@Test
+	public void yolKilidiSinirOynamaz() {
+		// Ana yol (82) ve 12 m yanında paralel yan yol (50): GPS sapması her konumda yol değiştirmesin
+		double dLon12 = 12 / (Math.cos(Math.toRadians(LAT0)) * 111_195d);
+		Road main = new Road(1, "trunk", 82, false, false, new double[]{latAt(-500), LON0, latAt(500), LON0});
+		Road side = new Road(2, "service", 50, true, false, new double[]{latAt(-500), LON0 + dLon12, latAt(500), LON0 + dLon12});
+		List<Road> roads = List.of(main, side);
+		YoldaRadarCore.RoadLock lock = new YoldaRadarCore.RoadLock();
+		assertEquals(1, lock.update(0, latAt(0), LON0, 0, roads).id());
+		// tek konum yan yola daha yakın (8 m sapma): ana yolda kalır
+		assertEquals(1, lock.update(1000, latAt(20), LON0 + 8 / (Math.cos(Math.toRadians(LAT0)) * 111_195d), 0, roads).id());
+		assertEquals(1, lock.update(2000, latAt(40), LON0, 0, roads).id());
+		// gerçekten yan yola geçildi: iki konum üst üste belirgin yakın → geçer
+		assertEquals(1, lock.update(3000, latAt(60), LON0 + dLon12, 0, roads).id());
+		assertEquals(2, lock.update(4000, latAt(80), LON0 + dLon12, 0, roads).id());
+		// yol bir anlığına bulunamadı (40 m sapma): son yol tutulur, uzun sürerse bırakılır
+		double far = LON0 + 60 / (Math.cos(Math.toRadians(LAT0)) * 111_195d);
+		assertEquals(2, lock.update(5000, latAt(100), far, 0, roads).id());
+		assertEquals(2, lock.update(5000 + YoldaRadarCore.RoadLock.HOLD_MS, latAt(100), far, 0, roads).id());
+		assertNull(lock.update(6000 + YoldaRadarCore.RoadLock.HOLD_MS, latAt(100), far, 0, roads));
+		// dönüş: eski yol artık uymuyor → yeni yola hemen geçer
+		double dLon = 300 / (Math.cos(Math.toRadians(LAT0)) * 111_195d);
+		Road street = new Road(3, "residential", 50, true, false, new double[]{latAt(300), LON0 - dLon, latAt(300), LON0 + dLon});
+		YoldaRadarCore.RoadLock l2 = new YoldaRadarCore.RoadLock();
+		assertEquals(1, l2.update(0, latAt(280), LON0, 0, List.of(main, street)).id());
+		assertEquals(3, l2.update(1000, latAt(300), LON0 + 100 / (Math.cos(Math.toRadians(LAT0)) * 111_195d), 90,
+				List.of(main, street)).id());
+	}
+
+	@Test
 	public void bulundugumYol() {
 		// Kuzey-güney ana yol (sınır 82) ve onu kesen doğu-batı sokak (50)
 		Road main = new Road(1, "trunk", 82, false, true, new double[]{latAt(-500), LON0, latAt(500), LON0});
