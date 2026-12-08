@@ -538,6 +538,9 @@ public class VlcEngine extends MediaEngineBase
 				// çıkış kapandı ama video sürüyor (yüzey eski oynatıcıdayken bağlanmış): hemen yeniden bağla
 				if ((vouts == 0) && (videoView != null) && (source instanceof VideoSource) && player.isPlaying())
 					quickVoutCheck(player, 300);
+				else if (vouts == 0) // neden yeniden bağlanmadı: yüzey yok / video değil / duraklatıldı
+					me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü çıkışı kapandı: " + ((videoView == null) ? "yüzey yok" : "yüzey var")
+							+ ((source instanceof VideoSource) ? "" : ", kaynak video değil") + (player.isPlaying() ? "" : ", oynatma durmuş"));
 			}
 			case MediaPlayer.Event.Buffering -> {
 				float percent = event.getBuffering();

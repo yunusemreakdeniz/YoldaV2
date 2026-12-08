@@ -94,6 +94,7 @@ public final class YoldaRadar {
 	public static volatile long fixAt;
 	public static volatile Road road;
 	public static volatile int limit;
+	private static int ttLogged;
 	public static volatile boolean limitEstimated;
 	public static volatile Ahead ahead;
 	/** Testler için: son verilen uyarı cümlesi. */
@@ -428,10 +429,12 @@ public final class YoldaRadar {
 		// OSM'de sınır yazılı değilse (yok ya da tahmin): kullanıcının TomTom anahtarı varsa TomTom'un sınırı
 		int tt = YoldaTomTom.onPosition(ctx, la, lo, hd, (r == null) || r.estimated() || (r.limit() == 0));
 		if ((tt > 0) && ((r == null) || r.estimated() || (r.limit() == 0))) {
-			if ((limit != tt) || limitEstimated) YoldaLog.add("Hız sınırı " + tt + " · TomTom");
+			if (tt != ttLogged) YoldaLog.add("Hız sınırı " + tt + " · TomTom"); // yalnız değişince (her konumda yazıyordu)
+			ttLogged = tt;
 			limit = tt;
 			limitEstimated = false;
 		}
+		if (tt <= 0) ttLogged = 0;
 		if ((r == null) || needFetch(la, lo)) fetchRoads(la, lo);
 
 		// radar

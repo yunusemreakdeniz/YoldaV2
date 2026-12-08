@@ -612,6 +612,8 @@ public class MainActivityDelegate extends ActivityDelegate
 	public void onActivityResume() {
 		super.onActivityResume();
 		checkMirroringMode(true);
+		if (isCarActivity() && (carPausedAt > 0))
+			me.aap.fermata.ui.fragment.YoldaLog.add("Araç ekranı öne geldi (" + ((android.os.SystemClock.elapsedRealtime() - carPausedAt) / 1000) + " sn sonra)");
 		if (isCarActivity() && (carPausedAt > 0)
 				&& (android.os.SystemClock.elapsedRealtime() - carPausedAt > 15_000)) {
 			// araçtan inip yeniden bağlanınca son sayfa (YouTube, tarayıcı) değil ana ekran: o sayfa araçta boş kalıyordu;
@@ -630,7 +632,10 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Override
 	protected void onActivityPause() {
 		super.onActivityPause();
-		if (isCarActivity()) carPausedAt = android.os.SystemClock.elapsedRealtime();
+		if (isCarActivity()) {
+			carPausedAt = android.os.SystemClock.elapsedRealtime();
+			me.aap.fermata.ui.fragment.YoldaLog.add("Araç ekranı arka planda (harita / başka uygulama)" + (isVideoMode() ? " · video açıktı" : ""));
+		}
 		me.aap.fermata.ui.fragment.YoldaWake.pause(this); // yalnız bu ekran dinliyorsa durur
 		if (!isCarActivity() && (speechListener != null)) { // telefonda uygulamadan çıkıldı: sesli asistan da mikrofonu bıraksın
 			SpeechListener sl = speechListener;
@@ -1306,6 +1311,13 @@ public class MainActivityDelegate extends ActivityDelegate
 			View tb = findViewById(R.id.tool_bar);
 			ControlPanelView cp = getControlPanel();
 			int bodyGap = (main.getHeight() - main.getPaddingBottom()) - body.getBottom();
+			// dikeyde alttaki sayfa çubuğu (gezinme) gerçek bir öğe: boşluk sayılmaz (her açılışta yanlış uyarı veriyordu)
+			View nb = findViewById(R.id.nav_bar);
+			if ((nb != null) && (nb.getVisibility() == VISIBLE) && (nb.getHeight() > 0) && (nb.getTop() >= body.getBottom() - slack)
+					&& (Math.abs(gap - nb.getHeight()) <= slack)) {
+				homeGapSeen = gap;
+				return false;
+			}
 			float dn = getContext().getResources().getDisplayMetrics().density;
 			String why = "kök alt pay " + Math.round(main.getPaddingBottom() / dn) + " dp, gövde boşluğu "
 					+ Math.round(bodyGap / dn) + " dp, gövde alt pay " + Math.round(body.getPaddingBottom() / dn)
@@ -3529,7 +3541,11 @@ public class MainActivityDelegate extends ActivityDelegate
 		getContext().registerComponentCallbacks(memCallbacks = new android.content.ComponentCallbacks2() {
 			@Override
 			public void onTrimMemory(int level) {
-				if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) trimHiddenWebPages(level);
+				if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+					me.aap.fermata.ui.fragment.YoldaLog.add("Bellek azaldı (düzey " + level + ", kullanılan "
+							+ ((Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) >> 20) + " MB): gizli sayfalar boşaltılıyor");
+					trimHiddenWebPages(level);
+				}
 			}
 
 			@Override
@@ -3538,6 +3554,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 			@Override
 			public void onLowMemory() {
+				me.aap.fermata.ui.fragment.YoldaLog.add("Bellek çok azaldı (sistem uyarısı)");
 				trimHiddenWebPages(80);
 			}
 		});
@@ -3745,6 +3762,13 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	@Override
 	public boolean onKeyDown(int code, KeyEvent event, IntObjectFunction<KeyEvent, Boolean> next) {
+		if (isCarActivity() && (event.getRepeatCount() == 0)) { // araç tuşları: hangi ekranda ne oldu (yön tuşu karışıklığı)
+			ActivityFragment af = getActiveFragment();
+			me.aap.fermata.ui.fragment.YoldaLog.add("Araç tuşu " + KeyEvent.keyCodeToString(code).replace("KEYCODE_", "")
+					+ " · " + ((af != null) ? af.getClass().getSimpleName() : "-")
+					+ (me.aap.fermata.ui.view.YoldaNowPlaying.isShown(this) ? " · şimdi çalıyor" : "")
+					+ (isVideoMode() ? " · video" : ""));
+		}
 		// Araç: döner düğme / yön tuşları kart destesinde (sol / sağ geçer, orta açar)
 		// Şimdi çalıyor ya da video açıkken kartlar arkada kayıp kafa karıştırıyordu: tuşlar o ekranın düğmelerinde gezer
 		if (isCarActivity() && (getActiveFragment() instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d)

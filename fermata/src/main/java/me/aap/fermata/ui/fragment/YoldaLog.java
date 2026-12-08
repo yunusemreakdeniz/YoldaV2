@@ -112,15 +112,30 @@ public final class YoldaLog {
 		}
 	}
 
+	private static String lastLine;
+	private static int repeats;
+	private static long repeatFrom;
+
 	public static synchronized void add(String line) {
 		android.util.Log.i("Yolda", line); // test ve hata ayıklama kayıtlarında da görünsün
 		Context c = app;
 		if (c == null) return;
+		// aynı satır art arda gelirse (saniyede bir aynı bilgi) günlüğü doldurmasın: bir kez yazılır, sonra özet
+		if (line.equals(lastLine)) {
+			if (repeats++ == 0) repeatFrom = System.currentTimeMillis();
+			return;
+		}
+		String summary = null;
+		if (repeats > 0) summary = "  ↑ aynı satır " + repeats + " kez daha ("
+				+ Math.max(1, (System.currentTimeMillis() - repeatFrom) / 1000) + " sn boyunca)";
+		lastLine = line;
+		repeats = 0;
 		try {
 			File f = new File(c.getFilesDir(), FILE);
 			if (f.length() > MAX) trim(f);
 			String ts = new SimpleDateFormat("dd.MM HH:mm:ss", Locale.ROOT).format(new Date());
 			try (FileOutputStream out = new FileOutputStream(f, true)) {
+				if (summary != null) out.write((ts + summary + "\n").getBytes(StandardCharsets.UTF_8));
 				out.write((ts + "  " + line + "\n").getBytes(StandardCharsets.UTF_8));
 			}
 		} catch (Throwable ignore) {

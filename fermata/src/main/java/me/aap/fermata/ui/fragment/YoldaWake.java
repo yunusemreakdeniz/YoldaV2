@@ -91,11 +91,12 @@ public final class YoldaWake {
 
 	private static void releaseIfHidden(Context ctx) {
 		if (allowed()) return;
+		boolean was = !paused;
 		paused = true;
 		assistantBusy = false;
 		stopService();
 		YoldaWakeService.stop(ctx);
-		YoldaLog.add("Hey Yolda: uygulama ekranda değil, mikrofon kapatıldı");
+		if (was) YoldaLog.add("Hey Yolda: uygulama ekranda değil, mikrofon kapatıldı"); // zaten kapalıysa yazma
 	}
 	private static boolean paused;
 	private static boolean downloading;

@@ -387,6 +387,7 @@ public class VideoView extends FrameLayout
 		if (!getVideoSurface().getHolder().getSurface().isValid()) return;
 		SurfaceView s = getSubtitleSurface();
 		if ((s != null) && !s.getHolder().getSurface().isValid()) return;
+		me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü yüzeyi hazır " + getWidth() + "×" + getHeight());
 		getActivity().onSuccess(
 				a -> a.getMediaSessionCallback().addVideoView(this, a.isCarActivityNotMirror() ? 0 : 1));
 		if (createSurface instanceof Promise<?> p) {
@@ -397,6 +398,8 @@ public class VideoView extends FrameLayout
 
 	@Override
 	public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
+		me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü yüzeyi kalktı" + (isShown() ? "" : " (görünmüyor)")
+				);
 		createSurface = new Promise<>();
 		getActivity().onSuccess(a -> a.getMediaSessionCallback().removeVideoView(this));
 	}
