@@ -321,7 +321,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		head.addView(minBtn, hl);
 		col.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
-		banner = text(ctx, "Mikrofon kapalı · karşı taraf seni duymuyor", 16, true, 0xFF431407);
+		banner = text(ctx, "Mikrofon kapalı · seni duymuyor", 16, true, 0xFF431407);
 		banner.setGravity(Gravity.CENTER_VERTICAL);
 		banner.setPadding(dp(16), 0, dp(16), 0);
 		banner.setSingleLine(true);
