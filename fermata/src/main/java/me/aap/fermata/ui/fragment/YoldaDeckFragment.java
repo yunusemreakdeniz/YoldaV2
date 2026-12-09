@@ -6309,11 +6309,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		s.act("Kapat", R.drawable.yi_close, false, "Varış kartını kapat", v -> YoldaMapsNav.dismissArrival());
 		int room = room(s);
 		int accent = YoldaStyle.current(ctx).accent | 0xFF000000;
-		// büyük yazı kısa ("Vardınız"), hedefin adı altında iki satıra dek: dar kartta da kesilmez
+		// etiket "VARDINIZ"; gövdede hedefin adı (yer kadar satır, kesilmez), altında süre
 		String where = (ar.where() != null) ? ar.where() : "Hedefe ulaştınız";
 		String took = (ar.tookMs() >= 60_000) ? (YoldaCardStats.elapsed(ar.tookMs()) + " sürdü") : null;
-		s.body = bigBody(ctx, iconBox(ctx, R.drawable.yi_check, accent), "Vardınız", 0xFFFFFFFF, where, took,
-				0xCCFFFFFF, room);
+		s.body = textBody(ctx, where, took, YoldaKokpitPalette.blend(accent, 0xFFFFFFFF, 0.3f), room);
 		return s;
 	}
 
