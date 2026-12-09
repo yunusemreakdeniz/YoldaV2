@@ -1009,11 +1009,12 @@ public class YoldaUiUxTest {
 	public void tusTakimi() {
 		List<String> issues = new ArrayList<>();
 		for (String mode : new String[]{"dikey", "arac"}) {
-			if (mode.equals("arac")) {
+			if (mode.equals("arac")) { // araç ekranı yatay
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				shell("wm size 1600x800");
 				shell("wm density 320");
 				waitIdle(3000);
-			}
+			} else scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			onMain(a -> {
 				a.showFragment(R.id.yolda_contacts_fragment);
 				return null;

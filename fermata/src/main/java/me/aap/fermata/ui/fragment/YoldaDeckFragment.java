@@ -6177,8 +6177,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		boolean showEta = (g.eta() != null) && (inner >= 120);
 		boolean showBar = near && (inner >= 110);
 		int under = (showEta ? 30 : 0) + (showBar ? 20 : 0);
-		int box = Math.max(52, Math.min(lowFx ? 128 : 120, inner - under));
-		int bs = (box >= 110) ? (lowFx ? 64 : 60) : (box >= 80) ? (lowFx ? 52 : 48) : 36;
+		// kartın eni: dar kartta (dikey telefon) ok ve mesafe bir satırda, sokak altında tam enle (yazı bölünmesin)
+		float dn = getResources().getDisplayMetrics().density;
+		int widthDp = Math.round(cardW / dn) - 40 - 2 * pad;
+		boolean stacked = (widthDp > 0) && (widthDp < 340);
+		int box = stacked ? Math.max(52, Math.min(76, Math.round(widthDp * 0.3f)))
+				: Math.max(52, Math.min(lowFx ? 128 : 120, inner - under));
+		int bs = (box >= 110) ? (lowFx ? 64 : 60) : (box >= 80) ? (lowFx ? 52 : 48) : (stacked ? 44 : 36);
+		if (stacked) { // sayı satıra sığsın ("1,4 km", "300 m")
+			int textW = widthDp - box - 14;
+			int chars = Math.max(1, YoldaMapsNav.distParts(g.dist())[0].length() + 2);
+			bs = Math.max(26, Math.min(bs, Math.round(textW / (chars * 0.62f))));
+		}
 		LinearLayout row = hrow(ctx);
 		row.setGravity(Gravity.CENTER_VERTICAL);
 		ImageView arrow = new ImageView(ctx);
@@ -6206,13 +6216,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		dr.addView(unit);
 		info.addView(dr);
 		TextView street = text(ctx, "", lowFx ? 22 : 20, true, 0xFFFFFFFF);
-		street.setMaxLines((box >= 90) ? 2 : 1);
+		street.setMaxLines((stacked || (box >= 90)) ? 2 : 1);
 		street.setEllipsize(TextUtils.TruncateAt.END);
-		info.addView(street, topLp(-1, -2, dp(6)));
+		street.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+		street.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE); // sözcük ortadan bölünmesin
+		if (!stacked) info.addView(street, topLp(-1, -2, dp(6)));
 		LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(0, -2, 1f);
-		il.leftMargin = dp(16);
+		il.leftMargin = dp(stacked ? 14 : 16);
 		row.addView(info, il);
 		col.addView(row, new LinearLayout.LayoutParams(-1, -2));
+		if (stacked) col.addView(street, topLp(-1, -2, dp(10)));
 		View fill = null, rest = null;
 		if (showBar) {
 			LinearLayout bar = hrow(ctx);
@@ -6289,16 +6302,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private Spec specArrival(Context ctx, YoldaMapsNav.Arrival ar) {
 		guideViews = null;
 		Spec s = new Spec("VARDINIZ");
-		s.act("Park yeri kaydet", R.drawable.yi_parking, true, "Park yerini kaydet", v -> {
+		s.act("Park yeri", R.drawable.yi_parking, true, "Park yerini kaydet", v -> {
 			YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx, false) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
 			YoldaMapsNav.dismissArrival();
 		});
 		s.act("Kapat", R.drawable.yi_close, false, "Varış kartını kapat", v -> YoldaMapsNav.dismissArrival());
 		int room = room(s);
 		int accent = YoldaStyle.current(ctx).accent | 0xFF000000;
-		String where = (ar.where() != null) ? ar.where() : "Hedefe vardınız";
+		// büyük yazı kısa ("Vardınız"), hedefin adı altında iki satıra dek: dar kartta da kesilmez
+		String where = (ar.where() != null) ? ar.where() : "Hedefe ulaştınız";
 		String took = (ar.tookMs() >= 60_000) ? (YoldaCardStats.elapsed(ar.tookMs()) + " sürdü") : null;
-		s.body = bigBody(ctx, iconBox(ctx, R.drawable.yi_check, accent), where, 0xFFFFFFFF, took, null, 0, room);
+		s.body = bigBody(ctx, iconBox(ctx, R.drawable.yi_check, accent), "Vardınız", 0xFFFFFFFF, where, took,
+				0xCCFFFFFF, room);
 		return s;
 	}
 
