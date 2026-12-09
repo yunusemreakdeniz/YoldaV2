@@ -354,6 +354,22 @@ public class YoldaLogicTest {
 	public void heyYoldaTekBasina() {
 		// sohbetin ortasında: önceki konuşmadan 2 sn geçmeden "yolda" uyandırmaz (sıkı kip)
 		org.junit.Assert.assertFalse(YoldaWake.isolated(10_000, 9_000, true));
+		// araç günlüğü (9 Ara): kısa söylenen gerçek "hey yolda" (0.18 sn, 0.92) uyandırmalı
+		assertTrue(YoldaWake.isWake("{\"result\" : [{\"conf\" : 0.922792, \"end\" : 2733.349951, \"start\" : 2733.169951, "
+				+ "\"word\" : \"yolda\"}], \"text\" : \"yolda\"}"));
+		// güveni düşük tek "yolda": hemen değil, yinelenirse
+		String low = "{\"result\" : [{\"conf\" : 0.686870, \"end\" : 2628.749687, \"start\" : 2628.420273, "
+				+ "\"word\" : \"yolda\"}], \"text\" : \"yolda\"}";
+		org.junit.Assert.assertFalse(YoldaWake.isWake(low));
+		assertTrue(YoldaWake.nearWake(low, false));
+		org.junit.Assert.assertFalse(YoldaWake.nearWake(low, true)); // bir şey çalarken yok
+		org.junit.Assert.assertFalse(YoldaWake.nearWake("{\"text\" : \"yolda\"}", false)); // güven/süre bilinmiyor
+		org.junit.Assert.assertFalse(YoldaWake.nearWake(low.replace("0.686870", "0.45"), false));
+		org.junit.Assert.assertFalse(YoldaWake.nearWake("{\"text\" : \"yolda [unk]\"}", false));
+		assertTrue(YoldaWake.repeatWake(100_000, 60_000, 10_000)); // 40 sn sonra yeniden, arada konuşma yok
+		org.junit.Assert.assertFalse(YoldaWake.repeatWake(100_000, 60_000, 70_000)); // arada konuşma var
+		org.junit.Assert.assertFalse(YoldaWake.repeatWake(200_000, 60_000, 10_000)); // çok önceydi
+		org.junit.Assert.assertFalse(YoldaWake.repeatWake(100_000, 0, 0)); // önceki yok
 		assertTrue(YoldaWake.isolated(10_000, 7_500, true));
 		assertTrue(YoldaWake.isolated(10_000, 9_900, false));
 		assertTrue(YoldaWake.hasSpeech("{\"text\" : \"[unk] [unk]\"}"));

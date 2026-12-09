@@ -346,7 +346,8 @@ public final class YoldaWake {
 	 * <li>yalnız kesin sonuç (ara sonuçlar gürültülü, sayılmaz),</li>
 	 * <li>sonuç yalnız uyandırma sözcüğü: önünde en çok bir bilinmeyen ("hey"), ardında hiçbir şey,</li>
 	 * <li>sözcük güveni sıkı kipte en az 0.88 (gerçek "hey yolda" kayıtlarında 0.94-0.99),</li>
-	 * <li>"yolda" 0.25-1.2 sn sürmeli (çok kısa gürültü, uzatılmış sözcük değil),</li>
+	 * <li>"yolda" 0.15-1.2 sn sürmeli (çok kısa gürültü, uzatılmış sözcük değil; araçta kısa söylenen
+	 * gerçek "hey yolda" 0.18 sn, güven 0.92 geldi),</li>
 	 * <li>tek "yola" uyandırmaz (gündelik sözcük); bir şey çalarken yalnız açıkça "hey yolda".</li>
 	 * </ul>
 	 *
@@ -391,7 +392,7 @@ public final class YoldaWake {
 			Double c = conf.get(w);
 			if ((c != null) && (c < min)) return false;
 		}
-		if (strict && (dur >= 0) && ((dur < 0.25) || (dur > 1.2))) return false;
+		if (strict && (dur >= 0) && ((dur < MIN_DUR) || (dur > 1.2))) return false;
 		if (STRONG.contains(r)) return (lead == 0) || !playing;
 		if (!strict && (r.equals("hey yola") || r.equals("ey yola"))) return lead == 0;
 		// tek "yolda" (sohbette "yoldayım", "yolda kaldık" da böyle çıkar): sıkı kipte sözcük güveni ve süresi
@@ -403,6 +404,44 @@ public final class YoldaWake {
 
 	/** Son duyulan (uyandırma olmayan) konuşma: sohbetin ortasındaki "yolda" uyandırmasın. */
 	private static long lastSpeechAt;
+	/** Son "neredeyse uyandırma" (tek başına "yolda", güven eşiğin altında). */
+	private static long lastNearAt;
+
+	static final double MIN_DUR = 0.15;
+	/** İkinci deneme bu süre içinde gelirse sayılır (kullanıcı duyulmadığını görüp yineliyor). */
+	static final long REPEAT_MS = 60_000;
+
+	/**
+	 * Tek başına söylenmiş ama sıkı eşiğe takılmış "yolda" (araç gürültüsünde güven 0.6-0.7 geliyor): kesin sonuç,
+	 * yalnız uyandırma sözcüğü, güven en az 0.6, süre doğal, bir şey çalmıyor.
+	 */
+	static boolean nearWake(String json, boolean playing) {
+		return !playing && (json != null) && !json.contains("\"partial\"") && isWake(json, false, false)
+				&& wakeDurOk(json);
+	}
+
+	private static boolean wakeDurOk(String json) {
+		try {
+			org.json.JSONArray r = new org.json.JSONObject(json).optJSONArray("result");
+			if (r == null) return false; // güven/süre bilinmiyor: yinelemeyle uyandırma yok
+			for (int i = 0; i < r.length(); i++) {
+				org.json.JSONObject w = r.getJSONObject(i);
+				if (!w.optString("word").equals("yolda")) continue;
+				double d = w.optDouble("end", -1) - w.optDouble("start", 0);
+				return (d >= MIN_DUR) && (d <= 1.2);
+			}
+		} catch (Throwable ignore) {
+		}
+		return false;
+	}
+
+	/**
+	 * İkinci "neredeyse" deneme: öncekinden sonra 60 sn içinde ve arada başka konuşma yok. Sohbette "yolda" tek
+	 * başına iki kez, arada hiç konuşma olmadan pek çıkmaz; kullanıcı duyulmayınca yineler.
+	 */
+	static boolean repeatWake(long now, long lastNear, long lastSpeech) {
+		return (lastNear > 0) && (now - lastNear <= REPEAT_MS) && (now - lastNear >= 1500) && (lastSpeech < lastNear);
+	}
 
 	/** Uyandırma sözcüğü tek başına mı söylendi: önceki konuşmadan en az 2 sn sonra (sıkı kipte). */
 	static boolean isolated(long now, long lastSpeech, boolean strict) {
@@ -449,8 +488,19 @@ public final class YoldaWake {
 		boolean strict = (oo == null) || isStrict(oo.getContext());
 		long t0 = System.currentTimeMillis();
 		if (!isWake(json, playing, strict)) {
-			if (hasSpeech(json)) lastSpeechAt = t0; // sohbet sürüyor
-			return;
+			if (strict && nearWake(json, playing)) {
+				if (repeatWake(t0, lastNearAt, lastSpeechAt)) {
+					YoldaLog.add("Hey Yolda: ikinci denemede kabul edildi (güven düşüktü)");
+					lastNearAt = 0;
+				} else {
+					lastNearAt = t0;
+					YoldaLog.add("Hey Yolda: güven düşük, bir kez daha söylenirse açılır");
+					return;
+				}
+			} else {
+				if (hasSpeech(json)) lastSpeechAt = t0; // sohbet sürüyor
+				return;
+			}
 		}
 		if (!isolated(t0, lastSpeechAt, strict)) {
 			YoldaLog.add("Hey Yolda: konuşmanın ortasında, sayılmadı");
