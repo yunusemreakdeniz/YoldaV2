@@ -720,8 +720,13 @@ public final class YoldaCallScreen extends FrameLayout {
 		b.addView(c, new LinearLayout.LayoutParams(size, size));
 		TextView t = text(ctx, label, 14, true, MUTED);
 		t.setPadding(0, dp(8), 0, 0);
+		t.setGravity(Gravity.CENTER_HORIZONTAL);
+		t.setSingleLine(true);
 		t.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-		b.addView(t);
+		// yazı dairenin tam altında ortalı (dikey LinearLayout varsayılanı tam genişlik + sola hizalıydı)
+		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+		tl.gravity = Gravity.CENTER_HORIZONTAL;
+		b.addView(t, tl);
 		LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
 		l.leftMargin = l.rightMargin = dp(wide ? 10 : 8);
 		b.setLayoutParams(l);

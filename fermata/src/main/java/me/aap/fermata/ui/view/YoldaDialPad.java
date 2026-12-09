@@ -180,16 +180,19 @@ public final class YoldaDialPad extends FrameLayout {
 		wl.topMargin = dp(6);
 		left.addView(who, wl);
 
-		TextView callB = text(ctx, "Ara", 22, true, GREEN_INK);
+		// ikon + yazı birlikte ortada (ikon kenara yapışmasın)
+		LinearLayout callB = new LinearLayout(ctx);
 		callB.setGravity(Gravity.CENTER);
-		android.graphics.drawable.Drawable ci = androidx.core.content.ContextCompat.getDrawable(ctx, R.drawable.yi_call);
-		if (ci != null) {
-			ci = ci.mutate();
-			ci.setTint(GREEN_INK);
-			ci.setBounds(0, 0, dp(26), dp(26));
-			callB.setCompoundDrawables(ci, null, null, null);
-			callB.setCompoundDrawablePadding(dp(10));
-		}
+		ImageView ci = new ImageView(ctx);
+		ci.setImageResource(R.drawable.yi_call);
+		ci.setImageTintList(ColorStateList.valueOf(GREEN_INK));
+		ci.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+		callB.addView(ci, new LinearLayout.LayoutParams(dp(26), dp(26)));
+		TextView ct = text(ctx, "Ara", 22, true, GREEN_INK);
+		ct.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+		LinearLayout.LayoutParams ctl = new LinearLayout.LayoutParams(-2, -2);
+		ctl.leftMargin = dp(10);
+		callB.addView(ct, ctl);
 		callB.setBackground(pillBg(GREEN));
 		callB.setContentDescription("Numarayı ara");
 		callB.setClickable(true);
