@@ -288,7 +288,7 @@ public final class YoldaMusicPlayer {
 		String url = watchUrl(tr.id(), 0);
 		YoldaLog.add("Müzik: YouTube Music'te çalınıyor (" + (MusicFragment.signedIn() ? "hesapla" : "giriş yapılmamış") + ")");
 		Fragment existing = ytFragment(a);
-		WebView w = (existing != null) ? MusicFragment.findWeb(existing.getView()) : null;
+		WebView w = (existing != null) ? webOf(existing) : null;
 		if (w != null) {
 			String cur = w.getUrl();
 			if ((cur != null) && cur.contains("music.youtube.com")) {
@@ -368,7 +368,14 @@ public final class YoldaMusicPlayer {
 	@Nullable
 	private static WebView web() {
 		Fragment f = ytFragment(act());
-		return (f != null) ? MusicFragment.findWeb(f.getView()) : null;
+		return (f != null) ? webOf(f) : null;
+	}
+
+	/** Sayfanın web görünümü; Pano'daki küçük ekrana taşındıysa oradaki (sayfa kapanmış sanılmasın). */
+	@Nullable
+	static WebView webOf(Fragment f) {
+		WebView w = MusicFragment.findWeb(f.getView());
+		return (w != null) ? w : me.aap.fermata.ui.view.YoldaTubeInline.page();
 	}
 
 	/**

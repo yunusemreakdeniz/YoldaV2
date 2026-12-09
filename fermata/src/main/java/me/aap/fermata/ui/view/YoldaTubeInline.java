@@ -16,6 +16,12 @@ public final class YoldaTubeInline {
 
 		/** Taşınan görünümü kendi yerine geri koy (taşınmamışsa bir şey yapma). */
 		void restore();
+
+		/** YouTube sayfasının web görünümü (Pano'ya taşınmış olsa da). */
+		@Nullable
+		default android.view.View page() {
+			return null;
+		}
 	}
 
 	@Nullable
@@ -31,6 +37,20 @@ public final class YoldaTubeInline {
 		} catch (Throwable ex) {
 			me.aap.utils.log.Log.e(ex, "YouTube görüntüsü Pano'ya taşınamadı");
 			return false;
+		}
+	}
+
+	/**
+	 * YouTube'un web görünümü, Pano'daki küçük ekrana taşınmış olsa da. Taşınınca sayfanın kendi görünüm
+	 * ağacında bulunmuyor: Yolda Müzik onu "sayfa kapanmış" sanıp şarkıyı durmadan yeniden açıyordu.
+	 */
+	@Nullable
+	public static android.webkit.WebView page() {
+		Host h = host;
+		try {
+			return ((h != null) && (h.page() instanceof android.webkit.WebView w)) ? w : null;
+		} catch (Throwable ex) {
+			return null;
 		}
 	}
 

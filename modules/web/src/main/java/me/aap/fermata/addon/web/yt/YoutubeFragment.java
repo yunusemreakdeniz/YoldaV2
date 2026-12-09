@@ -75,7 +75,8 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			YoutubeWebClient webClient = new YoutubeWebClient();
 			YoutubeChromeClient chromeClient = new YoutubeChromeClient(webView, videoView);
 			webView.init(addon, webClient, chromeClient);
-			me.aap.fermata.ui.view.YoldaTubeInline.host = new TubeHost(webView, videoView, chromeClient);
+			tubeHost = new TubeHost(webView, videoView, chromeClient);
+			me.aap.fermata.ui.view.YoldaTubeInline.host = tubeHost;
 			registerListeners(a);
 			PreferenceStore ps = addon.getPreferenceStore();
 			long pos = ps.getLongPref(RESUME_POS);
@@ -193,6 +194,12 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			return true;
 		}
 
+		@Nullable
+		@Override
+		public View page() {
+			return web;
+		}
+
 		@Override
 		public void restore() {
 			View v = moved;
@@ -296,10 +303,17 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		return AddonManager.get().getAddon(YoutubeAddon.class);
 	}
 
+	/** Pano'ya taşınabilen görüntünün sahibi (bu sayfanın web görünümünü tutar). */
+	@Nullable
+	private TubeHost tubeHost;
+
 	@Nullable
 	protected YoutubeWebView getWebView() {
 		View v = getView();
-		return (v != null) ? v.findViewById(R.id.ytWebView) : null;
+		YoutubeWebView w = (v != null) ? v.findViewById(R.id.ytWebView) : null;
+		// görüntü Pano'daki küçük ekrana taşındıysa sayfanın görünüm ağacında değil: yine de aynı web görünümü
+		if ((w == null) && (v != null) && (tubeHost != null) && (tubeHost.web instanceof YoutubeWebView yw)) return yw;
+		return w;
 	}
 
 	protected boolean isDesktopVersionSupported() {
