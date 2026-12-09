@@ -197,6 +197,9 @@ public class YoldaDriveTest {
 		assertEquals(34, longs);
 		assertEquals(30, shorts);
 		assertTrue("en yeni kısalar kalmalı", lastShort < 50);
+		// GPS sıçraması: 3 km, 20 sn hareket → 540 km/s çıkıyordu; ortalama en yüksek hızı aşmaz
+		assertEquals(80, new YoldaDriveCore.TripRec(0, 0, 3_000, 20_000, 80, 0, 0, 0, 0, 0).avgKmh());
+		assertEquals(60, new YoldaDriveCore.TripRec(0, 0, 60_000, 3_600_000, 110, 0, 0, 0, 0, 0).avgKmh());
 		assertTrue(new YoldaDriveCore.TripRec(0, 0, 20_000, 0, 0, 0, 0, 0, 0, 0).isLong());
 		assertFalse(new YoldaDriveCore.TripRec(0, 0, 19_999, 0, 0, 0, 0, 0, 0, 0).isLong());
 	}

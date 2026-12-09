@@ -620,9 +620,24 @@ public final class YoldaStyle {
 		me.aap.utils.app.App.get().getHandler().postDelayed(() -> toastNow(ctx, text), 120);
 	}
 
-	private static void toastNow(Context ctx, String text) {
+	/** Son bilgi yazısını gösteren ekran: arka plandan (hava uyarısı, servis) gelen yazı da ona düşer. */
+	private static java.lang.ref.WeakReference<me.aap.fermata.ui.activity.MainActivityDelegate> lastHost =
+			new java.lang.ref.WeakReference<>(null);
+
+	private static void toastNow(Context ctx0, String text) {
 		try {
-			me.aap.fermata.ui.activity.MainActivityDelegate a = me.aap.fermata.ui.activity.MainActivityDelegate.get(ctx);
+			me.aap.fermata.ui.activity.MainActivityDelegate a;
+			var df = (ctx0.getApplicationContext() == ctx0) ? null // uygulama bağlamında arama yapma (hata günlüğü basıyor)
+					: me.aap.fermata.ui.activity.MainActivityDelegate.getActivityDelegate(ctx0);
+			if ((df != null) && df.isDone() && !df.isFailed()) {
+				a = df.peek();
+				lastHost = new java.lang.ref.WeakReference<>(a);
+			} else {
+				a = lastHost.get(); // uygulama bağlamı (servis): açık ekran varsa ona
+				if (a == null) return;
+			}
+			if (a == null) return;
+			Context ctx = a.getContext();
 			View host = a.findViewById(me.aap.fermata.R.id.main_activity);
 			if (!(host instanceof androidx.constraintlayout.widget.ConstraintLayout cl)) return;
 			android.widget.TextView t = new android.widget.TextView(ctx);

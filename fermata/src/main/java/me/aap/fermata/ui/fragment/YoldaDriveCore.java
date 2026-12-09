@@ -150,7 +150,10 @@ public final class YoldaDriveCore {
 		}
 
 		public int avgKmh() {
-			return (movingMs > 0) ? (int) Math.round(meters / (movingMs / 1000d) * 3.6) : 0;
+			if (movingMs <= 0) return 0;
+			int v = (int) Math.round(meters / (movingMs / 1000d) * 3.6);
+			// GPS sıçraması / çok kısa hareket süresi: ortalama en yüksek hızı aşamaz ("ortalama 502" diyordu)
+			return (maxKmh > 0) ? Math.min(v, maxKmh) : v;
 		}
 
 		public long durationMs() {
