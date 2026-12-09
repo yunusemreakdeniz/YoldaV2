@@ -1038,9 +1038,10 @@ public class YoldaUiUxTest {
 			}));
 			if (mode.equals("dikey")) assertTrue("Tuşlarda harfler görünmeli", findText("ABC"));
 			int[] ks = onMain(me.aap.fermata.ui.view.YoldaDialPad::keySizeDpForTest);
-			Log.i(TAG, "Tuş boyu (" + mode + "): " + ks[0] + "x" + ks[1] + " dp");
-			assertTrue("Tuşlar büyük olmalı (en az 56 dp boy, 80 dp en): " + ks[0] + "x" + ks[1] + " dp", (ks[0] >= 56) && (ks[1] >= 80));
-			issues.addAll(audit("tus_takimi_" + mode));
+			String size = ks[0] + "x" + ks[1] + " dp (alan " + ks[2] + "x" + ks[3] + " dp, " + ((ks[4] == 1) ? "geniş" : "dar") + ")";
+			Log.i(TAG, "Tuş boyu (" + mode + "): " + size);
+			issues.addAll(audit("tus_takimi_" + mode)); // ekran görüntüsü önce: tuş küçükse neden görülsün
+			assertTrue("Tuşlar büyük olmalı (en az 56 dp boy, 80 dp en): " + size, (ks[0] >= 56) && (ks[1] >= 80));
 			onMain(a -> {
 				me.aap.fermata.ui.view.YoldaDialPad.close(a);
 				return null;

@@ -89,10 +89,11 @@ public final class YoldaDialPad extends FrameLayout {
 	@VisibleForTesting
 	public static int[] keySizeDpForTest(MainActivityDelegate a) {
 		YoldaDialPad v = find(a);
-		if ((v == null) || (v.keys.getChildCount() == 0)) return new int[]{0, 0};
+		if ((v == null) || (v.keys.getChildCount() == 0)) return new int[]{0, 0, 0, 0, 0};
 		View k = v.keys.getChildAt(4);
 		float dn = v.getResources().getDisplayMetrics().density;
-		return new int[]{Math.round(k.getHeight() / dn), Math.round(k.getWidth() / dn)};
+		return new int[]{Math.round(k.getHeight() / dn), Math.round(k.getWidth() / dn), Math.round(v.getWidth() / dn),
+				Math.round(v.getHeight() / dn), v.wide ? 1 : 0};
 	}
 
 	@Nullable
