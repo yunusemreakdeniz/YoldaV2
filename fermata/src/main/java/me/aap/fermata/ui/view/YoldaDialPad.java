@@ -40,6 +40,9 @@ public final class YoldaDialPad extends FrameLayout {
 	private final TextView number, who, initial;
 	private final LinearLayout whoRow;
 	private final View call;
+	private ImageView del;
+	/** Sol panel dar (kısa küçük yatay alan): sıkı dolgu, küçük sil, numaranın sonu görünür. */
+	private boolean tight;
 	private final LinearLayout left;
 	private final LinearLayout outer;
 	private final GridLayout keys;
@@ -93,7 +96,35 @@ public final class YoldaDialPad extends FrameLayout {
 		View k = v.keys.getChildAt(4);
 		float dn = v.getResources().getDisplayMetrics().density;
 		return new int[]{Math.round(k.getHeight() / dn), Math.round(k.getWidth() / dn), Math.round(v.getWidth() / dn),
-				Math.round(v.getHeight() / dn), v.wide ? 1 : 0};
+				Math.round(v.getHeight() / dn), v.wide ? 1 : 0,
+				(inside(v, v.keys.getChildAt(10)) && inside(v, v.call)) ? 1 : 0};
+	}
+
+	/** Dar sol panel kipi; değiştiyse true. */
+	private boolean setTight(boolean t) {
+		if (t == tight) return false;
+		tight = t;
+		int pad = dp(t ? 14 : (wide ? 28 : 18));
+		left.setPadding(pad, dp(t ? 12 : (wide ? 24 : 12)), pad, dp(t ? 12 : (wide ? 24 : 12)));
+		LinearLayout.LayoutParams dl = (LinearLayout.LayoutParams) del.getLayoutParams();
+		dl.width = dl.height = dp(t ? 44 : 56);
+		dl.leftMargin = dp(t ? 6 : 12);
+		del.setPadding(dp(t ? 10 : 14), dp(t ? 10 : 14), dp(t ? 10 : 14), dp(t ? 10 : 14));
+		// sığmazsa baş kısmı kısalır: son rakamlar (en son basılan) hep görünür
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(number, t ? 14 : 18,
+				t ? 30 : (wide ? 42 : 34), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+		number.setEllipsize(t ? TextUtils.TruncateAt.START : null);
+		return true;
+	}
+
+	/** Görünüm tuş takımının içinde mi (taşıp kesilmemiş). */
+	private static boolean inside(View pad, View c) {
+		if ((c == null) || !c.isShown() || (c.getWidth() == 0)) return false;
+		int[] p = new int[2], q = new int[2];
+		pad.getLocationInWindow(p);
+		c.getLocationInWindow(q);
+		return (q[0] >= p[0]) && (q[1] >= p[1]) && (q[0] + c.getWidth() <= p[0] + pad.getWidth())
+				&& (q[1] + c.getHeight() <= p[1] + pad.getHeight());
 	}
 
 	@Nullable
@@ -198,6 +229,7 @@ public final class YoldaDialPad extends FrameLayout {
 		number.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
 		numRow.addView(number, new LinearLayout.LayoutParams(0, dp(48), 1f));
 		ImageView del = new ImageView(ctx);
+		this.del = del;
 		del.setImageResource(R.drawable.yi_backspace);
 		del.setImageTintList(ColorStateList.valueOf(INK));
 		del.setPadding(dp(14), dp(14), dp(14), dp(14));
@@ -319,8 +351,28 @@ public final class YoldaDialPad extends FrameLayout {
 		update();
 	}
 
+	/**
+	 * Yan yana yerleşim: geniş yatay alan ya da kısa yatay alan (araç ekranı; alt alta dizilince 0 ve Ara
+	 * ekranın altında kalıyordu).
+	 */
 	static boolean isWide(float wDp, float hDp) {
-		return (wDp > hDp * 1.15f) && (wDp >= 520);
+		return (wDp > hDp * 1.15f) && ((wDp >= 520) || (hDp < 440));
+	}
+
+	/**
+	 * Yan yana yerleşimde tuş boyu ve tuş sütununun eni (dp): tuşlar yüksekliği doldurur, sütun sol panele en az
+	 * %40 (ve 160 dp) bırakır; dar kalırsa sol panel sıkı kipe geçer.
+	 *
+	 * @return {tuş boyu, sütun eni}
+	 */
+	static int[] wideSizes(float wDp, float hDp) {
+		float gap = 5;
+		float kh = (hDp - 36 - 8 * gap) / 4; // başlık sol sütunda: tuşlar bütün yüksekliği alır
+		kh = Math.max(40, Math.min(112, kh));
+		float inner = wDp - 48;
+		float cap = Math.min(inner * 0.55f, inner - 24 - Math.max(160, inner * 0.4f));
+		float colW = Math.min(3 * kh * 1.3f + 6 * gap, Math.max(120, cap));
+		return new int[]{Math.round(kh), Math.round(colW)};
 	}
 
 	/** Parçaları seçilen yerleşime göre diz (kurulurken ve ölçü yerleşimi değiştirince). */
@@ -341,6 +393,14 @@ public final class YoldaDialPad extends FrameLayout {
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		whoRow.setGravity(Gravity.CENTER_VERTICAL | (w ? Gravity.START : Gravity.CENTER_HORIZONTAL));
 		root.setOrientation(w ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+		if (tight) { // yerleşim değişti: dar kip ölçüde yeniden seçilir
+			tight = false;
+			LinearLayout.LayoutParams dl = (LinearLayout.LayoutParams) del.getLayoutParams();
+			dl.width = dl.height = dp(56);
+			dl.leftMargin = dp(12);
+			del.setPadding(dp(14), dp(14), dp(14), dp(14));
+			number.setEllipsize(null);
+		}
 		if (w) { // başlık sol sütunda: tuş sütunu bütün yüksekliği kullanır (araç ekranı kısa)
 			left.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
 			left.addView(call, new LinearLayout.LayoutParams(-1, dp(68)));
@@ -415,11 +475,12 @@ public final class YoldaDialPad extends FrameLayout {
 		}
 		boolean changed = false;
 		int kh;
+		if (!wide) changed = setTight(false);
 		if (wide) {
-			kh = (h - dp(16 + 20) - 8 * gap) / 4; // başlık sol sütunda: tuşlar bütün yüksekliği alır
-			kh = Math.max(dp(52), Math.min(dp(112), kh));
-			int colW = 3 * Math.round(kh * 1.3f) + 6 * gap; // tuş biraz yatay
-			colW = Math.max(dp(300), Math.min(Math.round((w - dp(48)) * 0.55f), colW));
+			int[] ws = wideSizes(w / dn0, h / dn0);
+			kh = dp(ws[0]);
+			int colW = dp(ws[1]);
+			changed |= setTight((w / dn0) - 48 - 24 - ws[1] < 240);
 			LinearLayout.LayoutParams kl = (LinearLayout.LayoutParams) keys.getLayoutParams();
 			if (kl.width != colW) {
 				kl.width = colW;

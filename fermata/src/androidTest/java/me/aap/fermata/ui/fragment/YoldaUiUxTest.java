@@ -1041,7 +1041,11 @@ public class YoldaUiUxTest {
 			String size = ks[0] + "x" + ks[1] + " dp (alan " + ks[2] + "x" + ks[3] + " dp, " + ((ks[4] == 1) ? "geniş" : "dar") + ")";
 			Log.i(TAG, "Tuş boyu (" + mode + "): " + size);
 			issues.addAll(audit("tus_takimi_" + mode)); // ekran görüntüsü önce: tuş küçükse neden görülsün
-			assertTrue("Tuşlar büyük olmalı (en az 56 dp boy, 80 dp en): " + size, (ks[0] >= 56) && (ks[1] >= 80));
+			assertTrue("0 tuşu ve Ara ekranın içinde olmalı (taşmamalı): " + size, ks[5] == 1);
+			if (ks[3] >= 340) // gerçek araç ekranı ve telefon: büyük tuş
+				assertTrue("Tuşlar büyük olmalı (en az 56 dp boy, 80 dp en): " + size, (ks[0] >= 56) && (ks[1] >= 80));
+			else // çok kısa alan (test emülatörünün 400x320 dp "araç"ı): yine de parmakla basılır
+				assertTrue("Tuşlar parmakla basılacak boyda olmalı (en az 56 dp boy, 44 dp en): " + size, (ks[0] >= 56) && (ks[1] >= 44));
 			onMain(a -> {
 				me.aap.fermata.ui.view.YoldaDialPad.close(a);
 				return null;
