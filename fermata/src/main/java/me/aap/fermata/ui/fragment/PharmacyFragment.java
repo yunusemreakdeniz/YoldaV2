@@ -311,7 +311,7 @@ public class PharmacyFragment extends MainActivityFragment {
 		names.setOrientation(LinearLayout.VERTICAL);
 		names.setPadding(dp(12), 0, dp(8), 0);
 		TextView n = text(ctx, p.name(), 20, true, t.ink);
-		n.setSingleLine(true);
+		n.setMaxLines(2); // uzun eczane adı ("Tayfun Taner Eczanesi") kesilmesin: iki satıra iner
 		n.setEllipsize(TextUtils.TruncateAt.END);
 		names.addView(n);
 		if (!p.district().isEmpty()) {
