@@ -477,10 +477,10 @@ public final class YoldaDialPad extends FrameLayout {
 		int kh;
 		if (!wide) changed = setTight(false);
 		if (wide) {
-			int[] ws = wideSizes(w / dn0, h / dn0);
-			kh = dp(ws[0]);
-			int colW = dp(ws[1]);
-			changed |= setTight((w / dn0) - 48 - 24 - ws[1] < 240);
+			int[] sz = wideSizes(w / dn0, h / dn0);
+			kh = dp(sz[0]);
+			int colW = dp(sz[1]);
+			changed |= setTight((w / dn0) - 48 - 24 - sz[1] < 240);
 			LinearLayout.LayoutParams kl = (LinearLayout.LayoutParams) keys.getLayoutParams();
 			if (kl.width != colW) {
 				kl.width = colW;
