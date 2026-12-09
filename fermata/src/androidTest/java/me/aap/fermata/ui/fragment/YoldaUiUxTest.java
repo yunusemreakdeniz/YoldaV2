@@ -962,11 +962,15 @@ public class YoldaUiUxTest {
 				});
 				waitIdle(2000);
 				if (card) {
+					onMain(a -> {
+						YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
+						d.scrollToCard(d.getDeck().indexOf(YoldaDeck.NAV));
+						return null;
+					});
+					waitIdle(1200); // kart kaydırılıp çizilsin
 					String t = onMain(a -> {
 						YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
-						int i = d.getDeck().indexOf(YoldaDeck.NAV);
-						d.scrollToCard(i);
-						return allText(d.cardView(i));
+						return allText(d.cardView(d.getDeck().indexOf(YoldaDeck.NAV)));
 					});
 					assertTrue("Varışta kart \"Vardınız\" göstermeli: " + t, t.contains("VARDINIZ") && t.contains("Kadıköy Rıhtım"));
 				}
@@ -1023,6 +1027,15 @@ public class YoldaUiUxTest {
 			waitIdle(1000);
 			assertTrue("Tuş takımı açılmalı", onMain(me.aap.fermata.ui.view.YoldaDialPad::isShown));
 			assertTrue("Numara gruplu görünmeli", findText("0532 123 45 67"));
+			// tasarım 15-17: zemin seçili temanın ışıkları (siyah düz zemin değil); tuşların altında harfler
+			assertTrue("Tuş takımının zemini tema olmalı", onMain(a -> {
+				ViewGroup host = a.findViewById(R.id.main_activity);
+				for (int i = 0; i < host.getChildCount(); i++)
+					if ((host.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaDialPad dp) && (dp.getChildCount() > 0))
+						return dp.getChildAt(0) instanceof me.aap.fermata.ui.view.YoldaStyle.Backdrop;
+				return false;
+			}));
+			if (mode.equals("dikey")) assertTrue("Tuşlarda harfler görünmeli", findText("ABC"));
 			issues.addAll(audit("tus_takimi_" + mode));
 			onMain(a -> {
 				me.aap.fermata.ui.view.YoldaDialPad.close(a);

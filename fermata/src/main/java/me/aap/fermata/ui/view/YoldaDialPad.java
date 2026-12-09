@@ -29,15 +29,16 @@ import me.aap.fermata.ui.fragment.YoldaLog;
  * Numara tuşla (tasarım "Yolda · araçta arama ekranları" 8): yazılan numara büyük, rehberde varsa kişinin adı,
  * büyük rakam tuşları, silme (basılı tut: hepsini sil), "0" basılı tut: "+", yeşil Ara. Kişiler sayfasından açılır.
  * Geniş yatayda (araç) solda numara ve Ara, sağda tuşlar; dar / dikeyde numara üstte, tuşlar altında.
+ * Tasarım 15-17: zemin seçili temanın ışıkları, numara buzlu cam panelde, tuşlar cam ve altında harfler.
  */
 public final class YoldaDialPad extends FrameLayout {
 	private static final int TAG_KEY = 0x7f0b5e43;
-	private static final int INK = 0xFFF4F1F6, MUTED = 0xFFC9C2D1, DIM = 0xFFA99FB4, GREEN = 0xFF4ADE80,
-			GREEN_INK = 0xFF052E16, KEY = 0x1AFFFFFF, GHOST = 0x1FFFFFFF;
+	private static final int INK = 0xFFF4F1F6, GREEN = 0xFF4ADE80, GREEN_INK = 0xFF052E16, KEY = 0x1AFFFFFF;
 	private static final int MAX = 16;
 	private final MainActivityDelegate a;
 	private final StringBuilder digits = new StringBuilder();
-	private final TextView number, who;
+	private final TextView number, who, initial;
+	private final LinearLayout whoRow;
 	private final View call;
 	private final View left;
 	private final GridLayout keys;
@@ -97,60 +98,106 @@ public final class YoldaDialPad extends FrameLayout {
 		setClickable(true);
 		setFocusable(true);
 		setFocusableInTouchMode(true);
-		GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF1A1320, 0xFF120D17});
-		bg.setCornerRadius(YoldaStyle.v5 ? dp(24) : 0);
-		setBackground(bg);
+		// Tasarım 15-17: zemin seçili temanın ışıkları (arama ekranıyla aynı), vurgu temanın rengi; siyah düz zemin yok
+		YoldaStyle.Theme th = YoldaStyle.current(ctx);
+		int accent = th.accent | 0xFF000000;
+		addView(new YoldaStyle.Backdrop(ctx, th), new LayoutParams(-1, -1));
+		View shade = new View(ctx); // yazılar her temada okunaklı kalsın
+		shade.setBackgroundColor(0x2E000000);
+		addView(shade, new LayoutParams(-1, -1));
+		if (YoldaStyle.v5) {
+			setOutlineProvider(new android.view.ViewOutlineProvider() {
+				@Override
+				public void getOutline(View v, android.graphics.Outline o) {
+					o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(24));
+				}
+			});
+			setClipToOutline(true);
+		}
+		// geniş yatay (araç): solda numara paneli, sağda tuşlar; karar tuş takımının gerçekten kaplayacağı alana göre
 		Configuration cfg = getResources().getConfiguration();
-		int effW = cfg.screenWidthDp - (YoldaStyle.v5 ? 200 : 0);
-		wide = (cfg.screenWidthDp > cfg.screenHeightDp) && (effW >= 560);
+		View area = a.findViewById(YoldaStyle.v5 ? R.id.body_layout : R.id.main_activity);
+		float dn = getResources().getDisplayMetrics().density;
+		float aw = ((area != null) && (area.getWidth() > 0)) ? area.getWidth() / dn : cfg.screenWidthDp - (YoldaStyle.v5 ? 200 : 0);
+		float ah = ((area != null) && (area.getHeight() > 0)) ? area.getHeight() / dn : cfg.screenHeightDp;
+		wide = (aw > ah * 1.15f) && (aw >= 560);
 
-		LinearLayout root = new LinearLayout(ctx);
-		root.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-		root.setPadding(dp(24), dp(16), dp(24), dp(20));
-		addView(root, new LayoutParams(-1, -1));
+		LinearLayout outer = new LinearLayout(ctx);
+		outer.setOrientation(LinearLayout.VERTICAL);
+		outer.setPadding(dp(24), dp(16), dp(24), dp(20));
+		addView(outer, new LayoutParams(-1, -1));
 
-		// sol / üst: başlık, numara + sil, kişi, Ara
-		LinearLayout left = new LinearLayout(ctx);
-		this.left = left;
-		left.setOrientation(LinearLayout.VERTICAL);
+		// başlık: vurgu noktası, "NUMARA TUŞLA" temanın renginde, sağda cam Kapat
 		LinearLayout head = new LinearLayout(ctx);
 		head.setGravity(Gravity.CENTER_VERTICAL);
-		TextView cap = text(ctx, "NUMARA TUŞLA", 13, true, DIM);
-		cap.setLetterSpacing(0.12f);
+		View dot = new View(ctx);
+		GradientDrawable dotg = new GradientDrawable();
+		dotg.setShape(GradientDrawable.OVAL);
+		dotg.setColor(accent);
+		dot.setBackground(dotg);
+		LinearLayout.LayoutParams dotl = new LinearLayout.LayoutParams(dp(8), dp(8));
+		dotl.rightMargin = dp(10);
+		head.addView(dot, dotl);
+		TextView cap = text(ctx, "NUMARA TUŞLA", 14, true, accent);
+		cap.setLetterSpacing(0.14f);
+		cap.setSingleLine(true);
+		cap.setEllipsize(TextUtils.TruncateAt.END);
 		head.addView(cap, new LinearLayout.LayoutParams(0, -2, 1f));
-		TextView closeB = text(ctx, "Kapat", 15, true, INK);
+		LinearLayout closeB = new LinearLayout(ctx);
 		closeB.setGravity(Gravity.CENTER);
-		closeB.setPadding(dp(18), 0, dp(18), 0);
-		closeB.setBackground(pillBg(GHOST));
+		closeB.setPadding(dp(16), 0, dp(18), 0);
+		ImageView xi = new ImageView(ctx);
+		xi.setImageResource(R.drawable.yi_close);
+		xi.setImageTintList(ColorStateList.valueOf(INK));
+		xi.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+		closeB.addView(xi, new LinearLayout.LayoutParams(dp(18), dp(18)));
+		TextView xt = text(ctx, "Kapat", 15, true, INK);
+		xt.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+		LinearLayout.LayoutParams xtl = new LinearLayout.LayoutParams(-2, -2);
+		xtl.leftMargin = dp(6);
+		closeB.addView(xt, xtl);
+		closeB.setBackground(glass(999));
 		closeB.setContentDescription("Tuş takımını kapat");
+		closeB.setClickable(true);
+		closeB.setFocusable(true);
 		closeB.setOnClickListener(v -> {
 			YoldaStyle.haptic(v);
 			close(a);
 		});
 		head.addView(closeB, new LinearLayout.LayoutParams(-2, dp(44)));
-		left.addView(head, new LinearLayout.LayoutParams(-1, -2));
+		outer.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+		LinearLayout root = new LinearLayout(ctx);
+		root.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+		LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, 0, 1f);
+		rl.topMargin = dp(wide ? 16 : 12);
+		outer.addView(root, rl);
+
+		// numara paneli (buzlu cam): numara + sil, rehberdeki kişi; genişte altta Ara
+		LinearLayout left = new LinearLayout(ctx);
+		this.left = left;
+		left.setOrientation(LinearLayout.VERTICAL);
+		left.setBackground(glass(wide ? 32 : 24));
+		left.setPadding(dp(wide ? 28 : 18), dp(wide ? 24 : 12), dp(wide ? 28 : 14), dp(wide ? 24 : 12));
 
 		LinearLayout numRow = new LinearLayout(ctx);
 		numRow.setGravity(Gravity.CENTER_VERTICAL);
-		number = text(ctx, "", wide ? 38 : 34, true, INK);
+		number = text(ctx, "", wide ? 42 : 34, true, INK);
 		number.setMaxLines(1);
 		// uzun numara kesilmesin: yazı sığana dek küçülür
-		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(number, 18, wide ? 38 : 34, 1,
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(number, 18, wide ? 42 : 34, 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		number.setFontFeatureSettings("tnum");
 		number.setHint("Numara");
-		number.setHintTextColor(0x66F4F1F6);
+		number.setHintTextColor(0x80F4F1F6);
 		number.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
-		if (!wide) number.setGravity(Gravity.CENTER_HORIZONTAL);
-		numRow.addView(number, new LinearLayout.LayoutParams(0, dp(wide ? 54 : 48), 1f));
+		number.setGravity(Gravity.CENTER_VERTICAL | (wide ? Gravity.START : Gravity.CENTER_HORIZONTAL));
+		numRow.addView(number, new LinearLayout.LayoutParams(0, dp(wide ? 56 : 48), 1f));
 		ImageView del = new ImageView(ctx);
 		del.setImageResource(R.drawable.yi_backspace);
 		del.setImageTintList(ColorStateList.valueOf(INK));
 		del.setPadding(dp(14), dp(14), dp(14), dp(14));
-		GradientDrawable dg = new GradientDrawable();
-		dg.setShape(GradientDrawable.OVAL);
-		dg.setColor(GHOST);
-		del.setBackground(dg);
+		del.setBackground(glass(999));
 		del.setContentDescription("Sil (basılı tut: hepsini sil)");
 		del.setClickable(true);
 		del.setFocusable(true);
@@ -168,17 +215,28 @@ public final class YoldaDialPad extends FrameLayout {
 		LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(56), dp(56));
 		dl.leftMargin = dp(12);
 		numRow.addView(del, dl);
-		LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
-		nl.topMargin = dp(wide ? 18 : 12);
-		left.addView(numRow, nl);
+		left.addView(numRow, new LinearLayout.LayoutParams(-1, -2));
 
-		who = text(ctx, "", 17, true, MUTED);
+		// rehberdeki kişi: temanın renginde baş harf, "Ad · rehberde"
+		whoRow = new LinearLayout(ctx);
+		whoRow.setGravity(Gravity.CENTER_VERTICAL | (wide ? Gravity.START : Gravity.CENTER_HORIZONTAL));
+		initial = text(ctx, "", 15, true, INK);
+		initial.setGravity(Gravity.CENTER);
+		GradientDrawable ig = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+				new int[]{YoldaStyle.alpha(accent, 0.55f), YoldaStyle.alpha(accent, 0.15f)});
+		ig.setShape(GradientDrawable.OVAL);
+		initial.setBackground(ig);
+		initial.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+		whoRow.addView(initial, new LinearLayout.LayoutParams(dp(34), dp(34)));
+		who = text(ctx, "", 17, true, 0xD9FFFFFF);
 		who.setSingleLine(true);
 		who.setEllipsize(TextUtils.TruncateAt.END);
-		if (!wide) who.setGravity(Gravity.CENTER_HORIZONTAL);
+		LinearLayout.LayoutParams wtl = new LinearLayout.LayoutParams(wide ? 0 : -2, -2, wide ? 1f : 0f);
+		wtl.leftMargin = dp(10);
+		whoRow.addView(who, wtl);
 		LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
-		wl.topMargin = dp(6);
-		left.addView(who, wl);
+		wl.topMargin = dp(10);
+		left.addView(whoRow, wl);
 
 		// ikon + yazı birlikte ortada (ikon kenara yapışmasın)
 		LinearLayout callB = new LinearLayout(ctx);
@@ -194,6 +252,7 @@ public final class YoldaDialPad extends FrameLayout {
 		ctl.leftMargin = dp(10);
 		callB.addView(ct, ctl);
 		callB.setBackground(pillBg(GREEN));
+		callB.setElevation(dp(6));
 		callB.setContentDescription("Numarayı ara");
 		callB.setClickable(true);
 		callB.setFocusable(true);
@@ -203,19 +262,34 @@ public final class YoldaDialPad extends FrameLayout {
 		});
 		call = callB;
 
-		// tuşlar
+		// tuşlar: cam, ince kenar; rakamın altında harfler (2 ABC…), 0 altında +
 		GridLayout keys = new GridLayout(ctx);
 		this.keys = keys;
 		keys.setColumnCount(3);
+		keys.setClipChildren(false);
+		keys.setClipToPadding(false);
 		String[] labels = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"};
-		int kh = dp(wide ? 60 : 64), gap = dp(5);
+		int kh = dp(wide ? 64 : 64), gap = dp(5);
 		for (String k : labels) {
-			TextView b = text(ctx, k, 28, true, INK);
+			LinearLayout b = new LinearLayout(ctx);
+			b.setOrientation(LinearLayout.VERTICAL);
 			b.setGravity(Gravity.CENTER);
-			GradientDrawable kg = new GradientDrawable();
-			kg.setCornerRadius(dp(18));
-			kg.setColor(KEY);
-			b.setBackground(kg);
+			TextView dt = text(ctx, k, 28, true, INK);
+			dt.setIncludeFontPadding(false);
+			dt.setGravity(Gravity.CENTER);
+			b.addView(dt, new LinearLayout.LayoutParams(-2, -2));
+			String lt = letters(k.charAt(0));
+			if (!lt.isEmpty()) {
+				TextView ltv = text(ctx, lt, 11, true, 0x99FFFFFF);
+				ltv.setLetterSpacing(0.16f);
+				ltv.setIncludeFontPadding(false);
+				ltv.setTag("letters");
+				LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
+				ll.topMargin = dp(3);
+				b.addView(ltv, ll);
+			}
+			b.setBackground(glass(20));
+			b.setElevation(dp(2));
 			b.setContentDescription(k.equals("0") ? "0 (basılı tut: +)" : k);
 			b.setClickable(true);
 			b.setFocusable(true);
@@ -242,8 +316,8 @@ public final class YoldaDialPad extends FrameLayout {
 			left.addView(spacer, new LinearLayout.LayoutParams(-1, 0, 1f));
 			left.addView(callB, new LinearLayout.LayoutParams(-1, dp(68)));
 			root.addView(left, new LinearLayout.LayoutParams(0, -1, 1f));
-			LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(dp(320), -2);
-			kl.leftMargin = dp(28);
+			LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(dp(330), -2);
+			kl.leftMargin = dp(24);
 			kl.gravity = Gravity.CENTER_VERTICAL;
 			root.addView(keys, kl);
 		} else {
@@ -251,12 +325,38 @@ public final class YoldaDialPad extends FrameLayout {
 			View spacer = new View(ctx);
 			root.addView(spacer, new LinearLayout.LayoutParams(-1, 0, 1f));
 			LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2);
+			kl.topMargin = dp(8);
 			root.addView(keys, kl);
 			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, dp(64));
 			cl.topMargin = dp(14);
 			root.addView(callB, cl);
 		}
 		update();
+	}
+
+	/** Tuşun altındaki harfler (2 ABC … 9 WXYZ, 0 +). */
+	static String letters(char k) {
+		return switch (k) {
+			case '2' -> "ABC";
+			case '3' -> "DEF";
+			case '4' -> "GHI";
+			case '5' -> "JKL";
+			case '6' -> "MNO";
+			case '7' -> "PQRS";
+			case '8' -> "TUV";
+			case '9' -> "WXYZ";
+			case '0' -> "+";
+			default -> "";
+		};
+	}
+
+	/** Buzlu cam zemin: hafif dolgu, ince açık kenar. */
+	private GradientDrawable glass(int radiusDp) {
+		GradientDrawable g = new GradientDrawable();
+		g.setCornerRadius(dp(radiusDp));
+		g.setColor(KEY);
+		g.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
+		return g;
 	}
 
 	/** Dikeyde tuş yüksekliği kalan alana göre: kısa ekranda (araç) 0 ve Ara dışarıda kalmasın. */
@@ -266,7 +366,7 @@ public final class YoldaDialPad extends FrameLayout {
 		if (wide || (MeasureSpec.getMode(hs) == MeasureSpec.UNSPECIFIED)) return;
 		int h = MeasureSpec.getSize(hs);
 		LinearLayout.LayoutParams clp = (LinearLayout.LayoutParams) call.getLayoutParams();
-		int fixed = dp(16 + 20) + left.getMeasuredHeight(), gap = dp(5);
+		int fixed = dp(16 + 20 + 44 + 12 + 8) + left.getMeasuredHeight(), gap = dp(5);
 		int callH = dp(64), top = dp(14);
 		int kh = (h - fixed - top - callH - 8 * gap) / 4;
 		if (kh < dp(56)) { // sıkışık: Ara ve aralık da küçülsün
@@ -278,10 +378,17 @@ public final class YoldaDialPad extends FrameLayout {
 		boolean changed = (clp.height != callH) || (clp.topMargin != top);
 		clp.height = callH;
 		clp.topMargin = top;
+		int letters = (kh >= dp(52)) ? VISIBLE : GONE; // kısa tuşta yalnız rakam
 		for (int i = 0; i < keys.getChildCount(); i++) {
-			ViewGroup.LayoutParams lp = keys.getChildAt(i).getLayoutParams();
+			View k = keys.getChildAt(i);
+			ViewGroup.LayoutParams lp = k.getLayoutParams();
 			if (lp.height != kh) {
 				lp.height = kh;
+				changed = true;
+			}
+			View lt = k.findViewWithTag("letters");
+			if ((lt != null) && (lt.getVisibility() != letters)) {
+				lt.setVisibility(letters);
 				changed = true;
 			}
 		}
@@ -306,8 +413,9 @@ public final class YoldaDialPad extends FrameLayout {
 			} catch (Throwable ignore) {
 			}
 		}
-		who.setText((name != null) ? name : "");
-		who.setVisibility((name != null) ? VISIBLE : GONE); // boşken yer kaplamasın (kısa araç ekranı)
+		who.setText((name != null) ? (name + " · rehberde") : "");
+		initial.setText(((name != null) && !name.isEmpty()) ? name.substring(0, 1).toUpperCase(new java.util.Locale("tr")) : "");
+		whoRow.setVisibility((name != null) ? VISIBLE : GONE); // boşken yer kaplamasın (kısa araç ekranı)
 		call.setAlpha(plain.length() >= 3 ? 1f : 0.45f);
 	}
 

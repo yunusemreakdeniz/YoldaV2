@@ -33,7 +33,7 @@ import me.aap.fermata.ui.fragment.YoldaRadarCore;
  * Solda dönüş oku, mesafe, ne yapılacağı ve varış; radar yakınsa turuncu hap. Dokununca Maps açılır.
  */
 public final class YoldaNavStrip extends LinearLayout {
-	private static final int TAG = 0x7f0b5e43; // arama ekranının etiketleri 5e41, 5e42
+	private static final int TAG = 0x7f0b5e44; // arama ekranı 5e41, 5e42; tuş takımı 5e43
 	/** Şerit yüksekliği ve çevresindeki pay (dp). */
 	public static final int H_DP = 64, GAP_DP = 8;
 	private static final List<WeakReference<MainActivityDelegate>> acts = new ArrayList<>();
