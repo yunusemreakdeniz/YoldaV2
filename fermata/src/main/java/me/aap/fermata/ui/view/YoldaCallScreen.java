@@ -83,6 +83,7 @@ public final class YoldaCallScreen extends FrameLayout {
 	/** Temanın vurgusu ve tabanı (açık düğme dolgusu, halka, çubuk). */
 	private final int accent, base;
 	private final View dot, bar;
+	private final FrameLayout avFrame;
 	private final View[] rings = new View[2];
 	private final android.animation.Animator[] pulses = new android.animation.Animator[2];
 	private final Runnable tick = new Runnable() {
@@ -325,8 +326,12 @@ public final class YoldaCallScreen extends FrameLayout {
 		}
 		Configuration cfg = getResources().getConfiguration();
 		// geniş yatay (araç): avatar solda büyük, sağda ad ve altında düğmeler; dar / dikey: hepsi ortada alt alta
-		int effW = cfg.screenWidthDp - (YoldaStyle.v5 ? 200 : 0);
-		wide = (cfg.screenWidthDp > cfg.screenHeightDp) && (effW >= 600);
+		// karar, arama ekranının gerçekten kaplayacağı alana göre (araçta v5 çalışma alanı dikeye yakın olabiliyor)
+		View area = a.findViewById(YoldaStyle.v5 ? R.id.body_layout : R.id.main_activity);
+		float dn = getResources().getDisplayMetrics().density;
+		float aw = ((area != null) && (area.getWidth() > 0)) ? area.getWidth() / dn : cfg.screenWidthDp - (YoldaStyle.v5 ? 200 : 0);
+		float ah = ((area != null) && (area.getHeight() > 0)) ? area.getHeight() / dn : cfg.screenHeightDp;
+		wide = (aw > ah * 1.15f) && (aw >= 520);
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
 		col.setPadding(dp(24), dp(16), dp(24), dp(14));
@@ -346,6 +351,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		cap = text(ctx, "", 13, true, accent);
 		cap.setLetterSpacing(0.14f);
 		cap.setSingleLine(true);
+		cap.setEllipsize(TextUtils.TruncateAt.END);
 		head.addView(cap, new LinearLayout.LayoutParams(0, -2, 1f));
 		timer = text(ctx, "", 16, true, INK);
 		timer.setFontFeatureSettings("tnum");
@@ -381,6 +387,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		panel.setClipChildren(false);
 		int as = wide ? dp(Math.max(96, Math.min(168, (cfg.screenHeightDp - 190) * 0.75f))) : dp(116);
 		FrameLayout av = new FrameLayout(ctx);
+		avFrame = av;
 		av.setClipChildren(false);
 		for (int i = 0; i < 2; i++) { // gelen aramada avatarın çevresinden yayılan halka
 			View r = new View(ctx);
@@ -511,7 +518,9 @@ public final class YoldaCallScreen extends FrameLayout {
 		String numLine = ((nm != null) && !num.isEmpty()) ? prettyNumber(num) : "";
 		removeCallbacks(autoClose);
 		actions.removeAllViews();
-		int big = dp(wide ? 88 : 76), mid = dp(wide ? 72 : 68);
+		int n = ended ? (((endedNumber != null) && !endedNumber.isEmpty()) ? 2 : 1) : (ringing ? 2 : 3);
+		int[] fit = fit(n, ringing, muted && !ended && !ringing, ended);
+		int big = fit[0], mid = fit[0];
 		pulse(ringing);
 		bar.animate().cancel();
 		bar.setVisibility(ended ? VISIBLE : GONE);
@@ -551,12 +560,70 @@ public final class YoldaCallScreen extends FrameLayout {
 			minBtn.setVisibility(VISIBLE);
 			actions.addView(button(muted ? "Sesi aç" : "Sessiz", R.drawable.yi_mic, muted ? accent : GHOST, muted ? base : INK,
 					false, mid, v -> toggleMute(a)));
-			actions.addView(button(car ? (speaker ? "Araca al" : "Telefon") : (speaker ? "Hoparlör açık" : "Hoparlör"),
+			actions.addView(button(car ? (speaker ? "Araca al" : "Telefon") : "Hoparlör",
 					R.drawable.yi_volume, speaker ? accent : GHOST, speaker ? base : INK, false, mid, v -> toggleSpeaker(a)));
 			actions.addView(button("Kapat", R.drawable.yi_call, RED, 0xFFFFFFFF, true, mid, v -> end()));
 		}
 		banner.setVisibility((muted && !ended && !ringing) ? VISIBLE : GONE);
 		updateTimer();
+	}
+
+	/**
+	 * Düğme ve avatar boyutu kalan alana göre (px): {düğme, avatar; avatar 0 ise gizli}. Araçta kısa / dar çalışma
+	 * alanında da düğmeler panelden taşmasın.
+	 */
+	private int[] fit(int n, boolean big, boolean banner, boolean ended) {
+		float d = getResources().getDisplayMetrics().density;
+		int w = getWidth(), h = getHeight();
+		if ((w <= 0) || (h <= 0)) {
+			View area = a.findViewById(YoldaStyle.v5 ? R.id.body_layout : R.id.main_activity);
+			if (area != null) {
+				w = area.getWidth();
+				h = area.getHeight();
+			}
+		}
+		if ((w <= 0) || (h <= 0)) return new int[]{dp(big ? 76 : 68), dp(wide ? 140 : 104)};
+		float W = w / d - 48 - (wide ? 56 : 40); // panelin iç genişliği
+		float H = h / d - 30 - 44 - 12 - 36 - 28 - (banner ? 56 : 0) - (ended ? 15 : 0); // panelin iç yüksekliği
+		float base = wide ? (big ? 88 : 72) : (big ? 76 : 68);
+		float b, av;
+		if (wide) {
+			av = Math.max(72, Math.min(168, H));
+			b = Math.min(base, (W - av - 32) / n - 22);
+			b = Math.min(b, H - 72 - 16 - 30); // ad + alt yazı, aralık, düğme yazısı
+		} else {
+			b = Math.min(base, W / n - 20);
+			b = Math.min(b, Math.max(48, H - 72 - 22 - 30 - 18 - 56));
+			av = Math.min(116, H - 72 - 22 - (b + 30) - 18);
+			if (av < 56) av = 0; // yer yok: avatar gizlenir, ad ve düğmeler kalır
+		}
+		b = Math.max(44, b);
+		int avPx = Math.round(av * d);
+		avFrame.setVisibility((avPx > 0) ? VISIBLE : GONE);
+		if (avPx > 0) {
+			ViewGroup.LayoutParams lp = avFrame.getLayoutParams();
+			if ((lp != null) && (lp.width != avPx)) {
+				lp.width = lp.height = avPx;
+				avFrame.setLayoutParams(lp);
+				avatar.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, avPx * 0.4f);
+				int ip = Math.round(avPx * 0.3f);
+				avatarIcon.setPadding(ip, ip, ip, ip);
+			}
+		}
+		// dar başlıkta "Küçült" yalnız simge: etiket ve süre sığsın
+		if (minBtn instanceof TextView mt) {
+			boolean narrow = w / d < 420;
+			mt.setText(narrow ? "" : "Küçült");
+			mt.setPadding(dp(narrow ? 13 : 14), 0, dp(narrow ? 13 : 18), 0);
+			mt.setCompoundDrawablePadding(narrow ? 0 : dp(6));
+		}
+		return new int[]{Math.round(b * d), avPx};
+	}
+
+	@Override
+	protected void onSizeChanged(int w, int h, int ow, int oh) {
+		super.onSizeChanged(w, h, ow, oh);
+		if ((w != ow) || (h != oh)) post(this::render); // ilk yerleşimde gerçek boyutla yeniden ölç
 	}
 
 	private void updateTimer() {
@@ -873,7 +940,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		b.addView(t, tl);
 		LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
 		if (wide) l.rightMargin = dp(22); // sola hizalı sıra: ilk düğme adla aynı hizada
-		else l.leftMargin = l.rightMargin = dp(10);
+		else l.leftMargin = l.rightMargin = dp(8);
 		b.setMinimumWidth(size);
 		b.setLayoutParams(l);
 		return b;
