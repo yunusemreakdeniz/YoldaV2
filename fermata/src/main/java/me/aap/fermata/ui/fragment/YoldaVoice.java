@@ -98,6 +98,18 @@ public final class YoldaVoice {
 			return true;
 		}
 
+		// Sohbet sürerken (yanıttan sonra mikrofon kendiliğinden açıldı) "teşekkürler", "tamam", "bu kadar": kibarca kapan
+		boolean wasFollowUp = followUp && (android.os.SystemClock.elapsedRealtime() - followUpAt < 20_000);
+		followUp = false;
+		if (wasFollowUp && isConversationEnd(YoldaIntents.clean(raws.get(0)))) {
+			followUps = 0;
+			YoldaLog.add("Sohbet bitti: “" + raws.get(0) + "”");
+			me.aap.fermata.ui.view.YoldaAnswerCard.hide(a);
+			YoldaSpeak.say(a.getContext(), "Rica ederim.");
+			return true;
+		}
+		if (!wasFollowUp) followUps = 0;
+
 		// "Hangisi?" sorusunun cevabı ("birinci", "Ahmet Yılmaz")
 		if (YoldaCalls.pending != null) {
 			for (String r : raws) if (YoldaCalls.answer(a, r)) return true;
@@ -190,7 +202,10 @@ public final class YoldaVoice {
 				YoldaChat.Reply cr = YoldaChat.answer(it.arg(), 12, null);
 				// iş yapan sohbet ("acıktım" → restoranlar) yerelde; düz sohbet Gemini bağlıysa onunla
 				if (YoldaGemini.isEnabled(ctx) && ((cr == null) || (cr.then() == null))) askGemini(a, raw);
-				else reply(a, YoldaAnswers.chat(a, it.arg(), next -> run(a, next, raw)));
+				else {
+					reply(a, YoldaAnswers.chat(a, it.arg(), next -> run(a, next, raw)));
+					if ((cr == null) || (cr.then() == null)) continueConversation(a, voiceSeq, null);
+				}
 			}
 			case TRIP -> reply(a, "start".equals(it.arg()) ? YoldaRadar.startTripByHand(ctx) : YoldaRadar.stopTripByHand(ctx));
 			case TRAFFIC -> {
@@ -988,10 +1003,9 @@ public final class YoldaVoice {
 				me.aap.fermata.ui.view.YoldaAnswerCard.show(a, null, ans);
 				lastFeedback = ans;
 				YoldaSpeak.say(a.getContext(), ans);
-				// Gemini soru sorduysa ("Hangi şehir?") konuşma bitince mikrofonu bir kez aç: yeniden "Hey Yolda" deme
-				if (ans.trim().endsWith("?")) YoldaSpeak.afterSpeech(() -> {
-					if (seq == voiceSeq) a.startVoiceAssistant();
-				});
+				// Sohbet akıcı: yanıt bitince mikrofon kendiliğinden açılır, "Hey Yolda" demeden devam edilir.
+				// Sessiz kalınırsa ya da "teşekkürler" denirse kapanır.
+				continueConversation(a, seq, ans);
 				return;
 			}
 			// Gemini isteği katalogdaki komutlara çevirdi: yerel çözücü yürütür (geri Gemini'ye dönmez)
@@ -1028,6 +1042,51 @@ public final class YoldaVoice {
 			me.aap.fermata.ui.view.YoldaAnswerCard.show(a, null, err);
 			lastFeedback = err;
 			YoldaSpeak.say(a.getContext(), err);
+		});
+	}
+
+	/** Sohbetteki ardışık devam dinlemesi sınırı (sessiz kalınca zaten kapanır; bu güvenlik sınırı). */
+	static final int MAX_FOLLOW_UPS = 8;
+	/** Şu anki dinleme, yanıttan sonra kendiliğinden açılan devam dinlemesi mi. */
+	public static volatile boolean followUp;
+	private static volatile long followUpAt;
+	private static int followUps;
+
+	/** Sohbeti bitiren sözler (yalnız devam dinlemesinde). */
+	static boolean isConversationEnd(String c) {
+		return c.matches("(teşekkür(ler| ederim)?( yolda)?|sağ ?ol(un)?( yolda)?|eyvallah|tamam( teşekkürler| sağ ?ol)?|"
+				+ "yok( teşekkürler)?|hayır( teşekkürler)?|bu kadar|o kadar|yeter( bu kadar)?|görüşürüz|kapat|sohbeti (kapat|bitir)|"
+				+ "bir şey yok|başka bir şey yok|gerek yok|anladım|peki|tamamdır)");
+	}
+
+	/**
+	 * Yanıt söylenince mikrofonu yeniden aç (kısa bip ile): sohbet "Hey Yolda" demeden sürer. Sessizlikte
+	 * tanıyıcı kendiliğinden kapanır ("konuşma duyulmadı"), "teşekkürler" denince "Rica ederim" der.
+	 */
+	static void continueConversation(MainActivityDelegate a, int seq, String ans) {
+		if (!YoldaSpeak.isEnabled(a.getContext())) return; // sesli yanıt kapalıysa yazılı yanıt okunur, mikrofon açılmaz
+		if (followUps >= MAX_FOLLOW_UPS) {
+			followUps = 0;
+			return;
+		}
+		YoldaWake.assistantBusy = true; // bekleme arasında "Hey Yolda" mikrofonu almasın
+		YoldaSpeak.afterSpeech(() -> {
+			if (seq != voiceSeq) {
+				YoldaWake.assistantBusy = false;
+				return;
+			}
+			followUps++;
+			followUp = true;
+			followUpAt = android.os.SystemClock.elapsedRealtime();
+			YoldaLog.add("Sohbet: yanıt bitti, dinleniyor (" + followUps + ")");
+			YoldaSpeak.wakeBeep();
+			try {
+				a.startVoiceAssistant();
+			} catch (Throwable ex) {
+				followUp = false;
+				YoldaWake.assistantBusy = false;
+				YoldaLog.add("Sohbet dinlemesi açılamadı: " + ex);
+			}
 		});
 	}
 

@@ -58,6 +58,19 @@ public class YoldaActionsTest {
 	}
 
 	@Test
+	public void sohbetiBitirenSozler() {
+		assertTrue(YoldaVoice.isConversationEnd("teşekkürler"));
+		assertTrue(YoldaVoice.isConversationEnd("teşekkür ederim"));
+		assertTrue(YoldaVoice.isConversationEnd("sağol"));
+		assertTrue(YoldaVoice.isConversationEnd("tamam sağ ol"));
+		assertTrue(YoldaVoice.isConversationEnd("yok teşekkürler"));
+		assertTrue(YoldaVoice.isConversationEnd("bu kadar"));
+		assertFalse(YoldaVoice.isConversationEnd("peki yarın hava nasıl"));
+		assertFalse(YoldaVoice.isConversationEnd("tamam kral fm aç"));
+		assertFalse(YoldaVoice.isConversationEnd("teşekkürler şimdi eve git"));
+	}
+
+	@Test
 	public void geminiYanitiSeslendirilir() {
 		assertEquals("Merhaba", YoldaGemini.spoken("**Merhaba** 😊"));
 		assertEquals("bir iki", YoldaGemini.spoken("- bir\n- iki"));

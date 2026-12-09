@@ -4249,6 +4249,10 @@ public class MainActivityDelegate extends ActivityDelegate
 			String msg = "Speech recognition failed with error code " + error;
 			Log.e(msg);
 			me.aap.fermata.ui.fragment.YoldaWake.assistantBusy = false;
+			boolean convo = me.aap.fermata.ui.fragment.YoldaVoice.followUp;
+			me.aap.fermata.ui.fragment.YoldaVoice.followUp = false; // sohbet dinlemesi sessizlikle bitti
+			if (convo && (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) && !heardSpeech)
+				me.aap.fermata.ui.fragment.YoldaLog.add("Sohbet: sessiz kalındı, kapandı");
 			promise.completeExceptionally(new IOException(msg));
 			hideActiveMenu();
 

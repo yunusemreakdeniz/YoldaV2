@@ -185,6 +185,7 @@ public final class YoldaSpeak {
 
 	/** Konuşmayı hemen kes (haber okuma, uzun yanıt): ekrandaki düğme, duraklat tuşu, "dur / sus", mikrofon. */
 	public static void stop() {
+		if (after != null) me.aap.fermata.ui.fragment.YoldaWake.assistantBusy = false; // bekleyen dinleme iptal: "Hey Yolda" takılı kalmasın
 		after = null;
 		pending = null;
 		boolean was = speaking;
@@ -236,9 +237,9 @@ public final class YoldaSpeak {
 				if (after != r) return;
 				// konuşma bitti (ya da hiç başlamadı: ses kapalı); takılı kalan durum 60 sn sonra yok sayılır
 				if (!isSpeaking() || (android.os.SystemClock.elapsedRealtime() - t0 > 60_000)) runAfter();
-				else App.get().getHandler().postDelayed(this, 300);
+				else App.get().getHandler().postDelayed(this, 200);
 			}
-		}, 600);
+		}, 300); // önceden 600: konuşma bitince mikrofon daha çabuk açılsın
 	}
 
 	/** Konuşma istendi (henüz başlamamış olabilir: Gemini sesi iniyor, motor hazırlanıyor). */
