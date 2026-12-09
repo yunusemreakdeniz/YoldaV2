@@ -157,8 +157,16 @@ public final class YoldaMusicPlayer {
 
 	// ---- çalma ----
 
-	/** Listedeki şarkıyı çalar; Müzik sayfası açık olmak zorunda değil. */
+	/** Listedeki şarkıyı çalar (kullanıcı seçti: "Şimdi çalıyor" açılır); Müzik sayfası açık olmak zorunda değil. */
 	public static void play(MainActivityDelegate a, List<YtMusic.Track> list, int idx) {
+		play(a, list, idx, true);
+	}
+
+	/**
+	 * @param showPlayer false ise büyük oynatıcı açılmaz: direksiyon/araç önceki-sonraki, şarkı bitince geçiş ve
+	 *                   kurtarma şarkıyı arkada değiştirir, ekran olduğu gibi kalır.
+	 */
+	static void play(MainActivityDelegate a, List<YtMusic.Track> list, int idx, boolean showPlayer) {
 		if ((a == null) || (list == null) || (idx < 0) || (idx >= list.size())) return;
 		actRef = new WeakReference<>(a);
 		List<YtMusic.Track> q = new ArrayList<>(list);
@@ -185,10 +193,12 @@ public final class YoldaMusicPlayer {
 		stopTicker();
 		if (!web) YoldaNowPlaying.setExternal(null);
 		YoldaNowPlaying.expect(tr.title(), tr.artist(), tr.thumb()); // akış aranırken de şarkı görünsün
-		try {
-			YoldaNowPlaying.show(a);
-		} catch (Throwable ex) {
-			Log.e(ex, "Şimdi çalıyor açılamadı");
+		if (showPlayer) {
+			try {
+				YoldaNowPlaying.show(a);
+			} catch (Throwable ex) {
+				Log.e(ex, "Şimdi çalıyor açılamadı");
+			}
 		}
 		if (web) {
 			status("Çalıyor: " + tr.title(), true);
@@ -271,7 +281,7 @@ public final class YoldaMusicPlayer {
 		MainActivityDelegate a = act();
 		if ((a == null) || (q == null) || (idx < 0) || (idx >= q.size())) return false;
 		markDirectBroken(why);
-		handler().post(() -> play(a, q, idx));
+		handler().post(() -> play(a, q, idx, false));
 		return true;
 	}
 
@@ -564,7 +574,7 @@ public final class YoldaMusicPlayer {
 		}
 		advanced = true;
 		MainActivityDelegate a = act();
-		if (a != null) play(a, q, index + 1);
+		if (a != null) play(a, q, index + 1, false);
 	}
 
 	private static void recover(String why) {
@@ -611,7 +621,7 @@ public final class YoldaMusicPlayer {
 				return true;
 			}
 			int to = i;
-			handler().post(() -> play(a, q, to));
+			handler().post(() -> play(a, q, to, false));
 			return true;
 		};
 	}
