@@ -82,6 +82,16 @@ public final class YoldaDialPad extends FrameLayout {
 		for (char c : s.toCharArray()) v.press(c);
 	}
 
+	/** Test: bir rakam tuşunun boyu ve eni (dp). */
+	@VisibleForTesting
+	public static int[] keySizeDpForTest(MainActivityDelegate a) {
+		YoldaDialPad v = find(a);
+		if ((v == null) || (v.keys.getChildCount() == 0)) return new int[]{0, 0};
+		View k = v.keys.getChildAt(4);
+		float dn = v.getResources().getDisplayMetrics().density;
+		return new int[]{Math.round(k.getHeight() / dn), Math.round(k.getWidth() / dn)};
+	}
+
 	@Nullable
 	private static YoldaDialPad find(MainActivityDelegate a) {
 		View host = a.findViewById(R.id.main_activity);
@@ -165,12 +175,13 @@ public final class YoldaDialPad extends FrameLayout {
 			close(a);
 		});
 		head.addView(closeB, new LinearLayout.LayoutParams(-2, dp(44)));
-		outer.addView(head, new LinearLayout.LayoutParams(-1, -2));
+		// genişte başlık sol sütunda: tuş sütunu bütün yüksekliği kullanır (araç ekranı kısa)
+		if (!wide) outer.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
 		LinearLayout root = new LinearLayout(ctx);
 		root.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
 		LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, 0, 1f);
-		rl.topMargin = dp(wide ? 16 : 12);
+		rl.topMargin = dp(wide ? 0 : 12);
 		outer.addView(root, rl);
 
 		// numara paneli (buzlu cam): numara + sil, rehberdeki kişi; genişte altta Ara
@@ -315,7 +326,13 @@ public final class YoldaDialPad extends FrameLayout {
 			View spacer = new View(ctx);
 			left.addView(spacer, new LinearLayout.LayoutParams(-1, 0, 1f));
 			left.addView(callB, new LinearLayout.LayoutParams(-1, dp(68)));
-			root.addView(left, new LinearLayout.LayoutParams(0, -1, 1f));
+			LinearLayout leftCol = new LinearLayout(ctx);
+			leftCol.setOrientation(LinearLayout.VERTICAL);
+			leftCol.addView(head, new LinearLayout.LayoutParams(-1, -2));
+			LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, 0, 1f);
+			pl.topMargin = dp(14);
+			leftCol.addView(left, pl);
+			root.addView(leftCol, new LinearLayout.LayoutParams(0, -1, 1f));
 			LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(dp(330), -2);
 			kl.leftMargin = dp(24);
 			kl.gravity = Gravity.CENTER_VERTICAL;
@@ -359,31 +376,57 @@ public final class YoldaDialPad extends FrameLayout {
 		return g;
 	}
 
-	/** Dikeyde tuş yüksekliği kalan alana göre: kısa ekranda (araç) 0 ve Ara dışarıda kalmasın. */
+	/**
+	 * Tuşlar kalan alanı doldurur (sabit küçük tuş yok): genişte tuş sütunu yüksekliği doldurur, en çok alanın
+	 * yarısı kadar genişler; dikeyde numara ve Ara dışında kalan yer dört sıraya bölünür. Kısa ekranda (araç)
+	 * 0 ve Ara dışarıda kalmaz. Rakam tuşla birlikte büyür.
+	 */
 	@Override
 	protected void onMeasure(int ws, int hs) {
 		super.onMeasure(ws, hs);
-		if (wide || (MeasureSpec.getMode(hs) == MeasureSpec.UNSPECIFIED)) return;
-		int h = MeasureSpec.getSize(hs);
-		LinearLayout.LayoutParams clp = (LinearLayout.LayoutParams) call.getLayoutParams();
-		int fixed = dp(16 + 20 + 44 + 12 + 8) + left.getMeasuredHeight(), gap = dp(5);
-		int callH = dp(64), top = dp(14);
-		int kh = (h - fixed - top - callH - 8 * gap) / 4;
-		if (kh < dp(56)) { // sıkışık: Ara ve aralık da küçülsün
-			callH = dp(52);
-			top = dp(8);
+		if ((MeasureSpec.getMode(hs) == MeasureSpec.UNSPECIFIED) || (MeasureSpec.getMode(ws) == MeasureSpec.UNSPECIFIED)) return;
+		int h = MeasureSpec.getSize(hs), w = MeasureSpec.getSize(ws), gap = dp(5);
+		boolean changed = false;
+		int kh;
+		if (wide) {
+			kh = (h - dp(16 + 20) - 8 * gap) / 4; // başlık sol sütunda: tuşlar bütün yüksekliği alır
+			kh = Math.max(dp(52), Math.min(dp(112), kh));
+			int colW = 3 * Math.round(kh * 1.3f) + 6 * gap; // tuş biraz yatay
+			colW = Math.max(dp(300), Math.min(Math.round((w - dp(48)) * 0.55f), colW));
+			LinearLayout.LayoutParams kl = (LinearLayout.LayoutParams) keys.getLayoutParams();
+			if (kl.width != colW) {
+				kl.width = colW;
+				changed = true;
+			}
+		} else {
+			LinearLayout.LayoutParams clp = (LinearLayout.LayoutParams) call.getLayoutParams();
+			int fixed = dp(16 + 20 + 44 + 12 + 8) + left.getMeasuredHeight();
+			int callH = dp(64), top = dp(14);
 			kh = (h - fixed - top - callH - 8 * gap) / 4;
+			if (kh < dp(56)) { // sıkışık: Ara ve aralık da küçülsün
+				callH = dp(52);
+				top = dp(8);
+				kh = (h - fixed - top - callH - 8 * gap) / 4;
+			}
+			int byWidth = Math.round(((w - dp(48)) / 3f - 2 * gap) * 0.9f); // dar telefonda kare gibi
+			kh = Math.max(dp(36), Math.min(Math.min(dp(96), byWidth), kh));
+			changed = (clp.height != callH) || (clp.topMargin != top);
+			clp.height = callH;
+			clp.topMargin = top;
 		}
-		kh = Math.max(dp(36), Math.min(dp(64), kh));
-		boolean changed = (clp.height != callH) || (clp.topMargin != top);
-		clp.height = callH;
-		clp.topMargin = top;
+		float dn = getResources().getDisplayMetrics().density;
+		float digitSp = Math.max(24f, Math.min(42f, kh / dn * 0.42f));
 		int letters = (kh >= dp(52)) ? VISIBLE : GONE; // kısa tuşta yalnız rakam
 		for (int i = 0; i < keys.getChildCount(); i++) {
 			View k = keys.getChildAt(i);
 			ViewGroup.LayoutParams lp = k.getLayoutParams();
 			if (lp.height != kh) {
 				lp.height = kh;
+				changed = true;
+			}
+			if ((k instanceof ViewGroup kg) && (kg.getChildAt(0) instanceof TextView dt)
+					&& (Math.abs(dt.getTextSize() / dn - digitSp) > 0.5f)) {
+				dt.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, digitSp); // tuşa göre: büyük yazı ayarında taşmasın
 				changed = true;
 			}
 			View lt = k.findViewWithTag("letters");

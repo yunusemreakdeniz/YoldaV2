@@ -1036,6 +1036,9 @@ public class YoldaUiUxTest {
 				return false;
 			}));
 			if (mode.equals("dikey")) assertTrue("Tuşlarda harfler görünmeli", findText("ABC"));
+			int[] ks = onMain(me.aap.fermata.ui.view.YoldaDialPad::keySizeDpForTest);
+			Log.i(TAG, "Tuş boyu (" + mode + "): " + ks[0] + "x" + ks[1] + " dp");
+			assertTrue("Tuşlar büyük olmalı (en az 56 dp boy, 80 dp en): " + ks[0] + "x" + ks[1] + " dp", (ks[0] >= 56) && (ks[1] >= 80));
 			issues.addAll(audit("tus_takimi_" + mode));
 			onMain(a -> {
 				me.aap.fermata.ui.view.YoldaDialPad.close(a);
