@@ -43,7 +43,7 @@ import me.aap.fermata.ui.fragment.YoldaLog;
  * <ul>
  * <li>Gelen arama: büyük ad, Reddet · Cevapla.</li>
  * <li>Görüşmede: süre, Sessiz · Hoparlör (araçta "Telefon") · Kapat. Sessizdeyken üstte turuncu şerit.</li>
- * <li>Küçült: ekran kapanır, kartların üstünde ince şerit kalır (sessiz / aç / kapat).</li>
+ * <li>Küçült: ekran kapanır, kartların üstünde ince şerit kalır (sessiz / kapat); şeride dokununca yeniden açılır.</li>
  * <li>Bitince: kısa "Görüşme bitti" / "Cevapsız arama" ekranı (Geri ara), 5 sn sonra kendiliğinden kapanır.</li>
  * </ul>
  * Kapat / Cevapla Android'in arama hizmetiyle (ANSWER_PHONE_CALLS izni) yapılır. Arama bitince mikrofon ve hoparlör
@@ -80,6 +80,11 @@ public final class YoldaCallScreen extends FrameLayout {
 	private final TextView avatar;
 	private final LinearLayout actions;
 	private final boolean wide;
+	/** Temanın vurgusu ve tabanı (açık düğme dolgusu, halka, çubuk). */
+	private final int accent, base;
+	private final View dot, bar;
+	private final View[] rings = new View[2];
+	private final android.animation.Animator[] pulses = new android.animation.Animator[2];
 	private final Runnable tick = new Runnable() {
 		@Override
 		public void run() {
@@ -144,6 +149,13 @@ public final class YoldaCallScreen extends FrameLayout {
 	@VisibleForTesting
 	public static void minimizeForTest(MainActivityDelegate a) {
 		minimize(a);
+	}
+
+	/** Test: şeride dokun (tamamı dokunulabilir, "Aç" düğmesi yok). */
+	@VisibleForTesting
+	public static void tapStripForTest(MainActivityDelegate a) {
+		Strip s = findStrip(a);
+		if (s != null) s.performClick();
 	}
 
 	@VisibleForTesting
@@ -294,26 +306,53 @@ public final class YoldaCallScreen extends FrameLayout {
 		this.a = a;
 		Context ctx = getContext();
 		setClickable(true); // alttaki sayfaya dokunulmasın
-		GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF1A1320, 0xFF120D17});
-		bg.setCornerRadius(YoldaStyle.v5 ? dp(24) : 0);
-		setBackground(bg);
+		// Tasarım 9-14: zemin seçili temanın ışıkları (ana ekranla aynı, opak), vurgu temanın rengi
+		YoldaStyle.Theme th = YoldaStyle.current(ctx);
+		accent = th.accent | 0xFF000000;
+		base = th.base | 0xFF000000;
+		addView(new YoldaStyle.Backdrop(ctx, th), new LayoutParams(-1, -1));
+		View shade = new View(ctx); // yazılar her temada okunaklı kalsın
+		shade.setBackgroundColor(0x2E000000);
+		addView(shade, new LayoutParams(-1, -1));
+		if (YoldaStyle.v5) {
+			setOutlineProvider(new android.view.ViewOutlineProvider() {
+				@Override
+				public void getOutline(View v, android.graphics.Outline o) {
+					o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(24));
+				}
+			});
+			setClipToOutline(true);
+		}
 		Configuration cfg = getResources().getConfiguration();
-		// geniş yatay (araç): solda kim, sağda düğmeler; dar / dikey: düğmeler adın altında
+		// geniş yatay (araç): avatar solda büyük, sağda ad ve altında düğmeler; dar / dikey: hepsi ortada alt alta
 		int effW = cfg.screenWidthDp - (YoldaStyle.v5 ? 200 : 0);
 		wide = (cfg.screenWidthDp > cfg.screenHeightDp) && (effW >= 600);
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(24), dp(16), dp(24), dp(16));
+		col.setPadding(dp(24), dp(16), dp(24), dp(14));
+		col.setClipChildren(false);
 		addView(col, new LayoutParams(-1, -1));
 
 		LinearLayout head = new LinearLayout(ctx);
 		head.setGravity(Gravity.CENTER_VERTICAL);
-		cap = text(ctx, "", 13, true, DIM);
-		cap.setLetterSpacing(0.12f);
+		dot = new View(ctx);
+		GradientDrawable dg = new GradientDrawable();
+		dg.setShape(GradientDrawable.OVAL);
+		dg.setColor(accent);
+		dot.setBackground(dg);
+		LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(8), dp(8));
+		dl.rightMargin = dp(10);
+		head.addView(dot, dl);
+		cap = text(ctx, "", 13, true, accent);
+		cap.setLetterSpacing(0.14f);
+		cap.setSingleLine(true);
 		head.addView(cap, new LinearLayout.LayoutParams(0, -2, 1f));
-		timer = text(ctx, "", 16, true, GREEN);
+		timer = text(ctx, "", 16, true, INK);
 		timer.setFontFeatureSettings("tnum");
-		head.addView(timer);
+		timer.setGravity(Gravity.CENTER);
+		timer.setPadding(dp(12), 0, dp(12), 0);
+		timer.setBackground(fill(0x1FFFFFFF, 0, 999));
+		head.addView(timer, new LinearLayout.LayoutParams(-2, dp(34)));
 		minBtn = pill(ctx, R.drawable.yi_down, "Küçült", v -> minimize(a));
 		minBtn.setContentDescription("Arama ekranını küçült");
 		LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, dp(44));
@@ -326,71 +365,134 @@ public final class YoldaCallScreen extends FrameLayout {
 		banner.setPadding(dp(16), 0, dp(16), 0);
 		banner.setSingleLine(true);
 		banner.setEllipsize(TextUtils.TruncateAt.END);
-		GradientDrawable bb = new GradientDrawable();
-		bb.setCornerRadius(dp(14));
-		bb.setColor(0xFFFDBA74);
-		banner.setBackground(bb);
+		banner.setBackground(fill(0xFFFDBA74, 0, 14));
 		banner.setVisibility(GONE);
 		banner.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
-		LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(48));
+		LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(46));
 		bl.topMargin = dp(10);
 		col.addView(banner, bl);
 
-		LinearLayout mid = new LinearLayout(ctx);
-		mid.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-		mid.setGravity(Gravity.CENTER);
-		LinearLayout who = new LinearLayout(ctx);
-		who.setGravity(Gravity.CENTER_VERTICAL);
+		// buzlu cam panel: kişi ve düğmeler
+		LinearLayout panel = new LinearLayout(ctx);
+		panel.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+		panel.setGravity(wide ? Gravity.CENTER_VERTICAL : Gravity.CENTER);
+		panel.setPadding(dp(wide ? 28 : 20), dp(18), dp(wide ? 28 : 20), dp(18));
+		panel.setBackground(fill(0x17FFFFFF, 0x26FFFFFF, 28));
+		panel.setClipChildren(false);
+		int as = wide ? dp(Math.max(96, Math.min(168, (cfg.screenHeightDp - 190) * 0.75f))) : dp(116);
 		FrameLayout av = new FrameLayout(ctx);
-		GradientDrawable ag = new GradientDrawable();
+		av.setClipChildren(false);
+		for (int i = 0; i < 2; i++) { // gelen aramada avatarın çevresinden yayılan halka
+			View r = new View(ctx);
+			r.setBackground(fill(0, (accent & 0x00FFFFFF) | 0x99000000, 999, 2));
+			r.setVisibility(INVISIBLE);
+			r.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+			av.addView(r, new LayoutParams(-1, -1));
+			rings[i] = r;
+		}
+		GradientDrawable ag = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+				new int[]{(accent & 0x00FFFFFF) | 0x8C000000, (accent & 0x00FFFFFF) | 0x26000000});
 		ag.setShape(GradientDrawable.OVAL);
-		ag.setColor(0xFF4B3B63);
-		av.setBackground(ag);
-		avatar = text(ctx, "", wide ? 40 : 32, true, INK);
+		ag.setStroke(dp(3), (accent & 0x00FFFFFF) | 0x59000000);
+		FrameLayout circle = new FrameLayout(ctx);
+		circle.setBackground(ag);
+		avatar = text(ctx, "", wide ? 48 : 40, true, INK);
 		avatar.setGravity(Gravity.CENTER);
-		av.addView(avatar, new LayoutParams(-1, -1));
+		circle.addView(avatar, new LayoutParams(-1, -1));
 		avatarIcon = new ImageView(ctx);
 		avatarIcon.setImageResource(R.drawable.yi_call);
 		avatarIcon.setImageTintList(ColorStateList.valueOf(INK));
-		avatarIcon.setPadding(dp(26), dp(26), dp(26), dp(26));
-		av.addView(avatarIcon, new LayoutParams(-1, -1));
+		int ip = Math.round(as * 0.3f);
+		avatarIcon.setPadding(ip, ip, ip, ip);
+		circle.addView(avatarIcon, new LayoutParams(-1, -1));
+		av.addView(circle, new LayoutParams(-1, -1));
 		av.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-		int as = dp(wide ? 112 : 88);
-		who.addView(av, new LinearLayout.LayoutParams(as, as));
+		panel.addView(av, new LinearLayout.LayoutParams(as, as));
+
 		LinearLayout info = new LinearLayout(ctx);
 		info.setOrientation(LinearLayout.VERTICAL);
-		LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(0, -2, 1f);
-		il.leftMargin = dp(wide ? 24 : 18);
-		name = text(ctx, "", wide ? 36 : 28, true, INK);
+		info.setGravity(wide ? Gravity.START : Gravity.CENTER_HORIZONTAL);
+		name = text(ctx, "", wide ? 36 : 30, true, INK);
 		name.setSingleLine(true);
 		name.setEllipsize(TextUtils.TruncateAt.END);
-		info.addView(name);
-		sub = text(ctx, "", wide ? 18 : 16, false, MUTED);
+		if (!wide) name.setGravity(Gravity.CENTER_HORIZONTAL);
+		info.addView(name, new LinearLayout.LayoutParams(-1, -2));
+		sub = text(ctx, "", wide ? 18 : 16, false, 0xC7FFFFFF);
 		sub.setSingleLine(true);
 		sub.setEllipsize(TextUtils.TruncateAt.END);
 		sub.setPadding(0, dp(4), 0, 0);
-		info.addView(sub);
-		who.addView(info, il);
+		if (!wide) sub.setGravity(Gravity.CENTER_HORIZONTAL);
+		info.addView(sub, new LinearLayout.LayoutParams(-1, -2));
 		actions = new LinearLayout(ctx);
-		actions.setGravity(Gravity.CENTER);
-		if (wide) {
-			mid.addView(who, new LinearLayout.LayoutParams(0, -2, 1f));
-			LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-2, -2);
-			al.leftMargin = dp(24);
-			mid.addView(actions, al);
-		} else {
-			mid.addView(who, new LinearLayout.LayoutParams(-1, -2));
-			LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2);
-			al.topMargin = dp(28);
-			mid.addView(actions, al);
-		}
-		col.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1f));
+		actions.setGravity(wide ? Gravity.START : Gravity.CENTER_HORIZONTAL);
+		LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2);
+		al.topMargin = dp(wide ? 16 : 22);
+		info.addView(actions, al);
+		LinearLayout.LayoutParams il = wide ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2);
+		if (wide) il.leftMargin = dp(32);
+		else il.topMargin = dp(18);
+		panel.addView(info, il);
+		LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, 0, 1f);
+		pl.topMargin = dp(12);
+		col.addView(panel, pl);
 
-		hint = text(ctx, "", 14, false, DIM);
+		// bitti ekranında kalan süre çubuğu (temanın renginde)
+		bar = new View(ctx);
+		bar.setBackground(fill(accent, 0, 3));
+		bar.setPivotX(0);
+		bar.setVisibility(GONE);
+		LinearLayout.LayoutParams brl = new LinearLayout.LayoutParams(-1, dp(5));
+		brl.topMargin = dp(10);
+		col.addView(bar, brl);
+
+		hint = text(ctx, "", 14, false, 0xB3FFFFFF);
 		hint.setSingleLine(true);
 		hint.setEllipsize(TextUtils.TruncateAt.END);
+		hint.setPadding(0, dp(6), 0, 0);
 		col.addView(hint, new LinearLayout.LayoutParams(-1, -2));
 		post(tick);
+	}
+
+	/** Dolgu / çerçeve: köşe yarıçapı dp (999: hap / daire). */
+	private GradientDrawable fill(int color, int stroke, int radiusDp) {
+		return fill(color, stroke, radiusDp, 1);
+	}
+
+	private GradientDrawable fill(int color, int stroke, int radiusDp, int strokeDp) {
+		GradientDrawable g = new GradientDrawable();
+		if (radiusDp >= 999) g.setShape(GradientDrawable.OVAL);
+		else g.setCornerRadius(dp(radiusDp));
+		g.setColor(color);
+		if (stroke != 0) g.setStroke(Math.max(1, dp(strokeDp)), stroke);
+		return g;
+	}
+
+	/** Gelen aramada halka dalgası; başka durumda durur. */
+	private void pulse(boolean on) {
+		for (int i = 0; i < rings.length; i++) {
+			View r = rings[i];
+			if (pulses[i] != null) {
+				pulses[i].cancel();
+				pulses[i] = null;
+			}
+			r.setVisibility(on ? VISIBLE : INVISIBLE);
+			if (!on) continue;
+			android.animation.ObjectAnimator an = android.animation.ObjectAnimator.ofPropertyValuesHolder(r,
+					android.animation.PropertyValuesHolder.ofFloat(SCALE_X, 1f, 1.45f),
+					android.animation.PropertyValuesHolder.ofFloat(SCALE_Y, 1f, 1.45f),
+					android.animation.PropertyValuesHolder.ofFloat(ALPHA, 0.7f, 0f));
+			an.setDuration(2400);
+			an.setStartDelay(i * 1200L);
+			an.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+			an.start();
+			pulses[i] = an;
+		}
+	}
+
+	@Override
+	protected void onDetachedFromWindow() {
+		super.onDetachedFromWindow();
+		pulse(false);
 	}
 
 	private void render() {
@@ -409,12 +511,19 @@ public final class YoldaCallScreen extends FrameLayout {
 		String numLine = ((nm != null) && !num.isEmpty()) ? prettyNumber(num) : "";
 		removeCallbacks(autoClose);
 		actions.removeAllViews();
-		int big = dp(wide ? 96 : 76), mid = dp(wide ? 80 : 68);
+		int big = dp(wide ? 88 : 76), mid = dp(wide ? 72 : 68);
+		pulse(ringing);
+		bar.animate().cancel();
+		bar.setVisibility(ended ? VISIBLE : GONE);
 		if (ended) {
 			cap.setText(endedMissed ? "CEVAPSIZ ARAMA" : "GÖRÜŞME BİTTİ");
-			cap.setTextColor(endedMissed ? 0xFFFDBA74 : DIM);
+			cap.setTextColor(endedMissed ? 0xFFFDBA74 : accent);
+			long left = Math.max(500, ENDED_MS - (SystemClock.elapsedRealtime() - endedAt));
+			bar.setScaleX(left / (float) ENDED_MS);
+			bar.animate().scaleX(0f).setDuration(left).setInterpolator(new android.view.animation.LinearInterpolator()).start();
 			sub.setText(endedMissed ? (numLine.isEmpty() ? "Cevapsız" : numLine) : duration(endedSecs) + " konuşuldu");
 			hint.setText("Birazdan kendiliğinden kapanır");
+			dot.setVisibility(GONE);
 			minBtn.setVisibility(GONE);
 			if ((endedNumber != null) && !endedNumber.isEmpty())
 				actions.addView(button("Geri ara", R.drawable.yi_call, GREEN, GREEN_INK, false, mid, v -> callBack()));
@@ -425,23 +534,25 @@ public final class YoldaCallScreen extends FrameLayout {
 			postDelayed(autoClose, Math.max(500, ENDED_MS - (SystemClock.elapsedRealtime() - endedAt)));
 		} else if (ringing) {
 			cap.setText("GELEN ARAMA");
-			cap.setTextColor(GREEN);
+			cap.setTextColor(accent);
+			dot.setVisibility(VISIBLE);
 			sub.setText(numLine.isEmpty() ? "Arıyor…" : numLine);
 			hint.setText("");
 			minBtn.setVisibility(VISIBLE);
 			actions.addView(button("Reddet", R.drawable.yi_call, RED, 0xFFFFFFFF, true, big, v -> end()));
 			actions.addView(button("Cevapla", R.drawable.yi_call, GREEN, GREEN_INK, false, big, v -> answer()));
 		} else {
-			cap.setText("ARAMA");
-			cap.setTextColor(DIM);
+			cap.setText("GÖRÜŞMEDE");
+			cap.setTextColor(accent);
+			dot.setVisibility(VISIBLE);
 			boolean car = a.isCarActivity();
 			sub.setText(!numLine.isEmpty() ? numLine : (speaker ? "Telefon hoparlöründen" : (car ? "Araç hoparlöründen" : "Görüşmede")));
 			hint.setText("");
 			minBtn.setVisibility(VISIBLE);
-			actions.addView(button(muted ? "Sesi aç" : "Sessiz", R.drawable.yi_mic, muted ? LIGHT : GHOST, muted ? PLUM : INK,
+			actions.addView(button(muted ? "Sesi aç" : "Sessiz", R.drawable.yi_mic, muted ? accent : GHOST, muted ? base : INK,
 					false, mid, v -> toggleMute(a)));
 			actions.addView(button(car ? (speaker ? "Araca al" : "Telefon") : (speaker ? "Hoparlör açık" : "Hoparlör"),
-					R.drawable.yi_volume, speaker ? LIGHT : GHOST, speaker ? PLUM : INK, false, mid, v -> toggleSpeaker(a)));
+					R.drawable.yi_volume, speaker ? accent : GHOST, speaker ? base : INK, false, mid, v -> toggleSpeaker(a)));
 			actions.addView(button("Kapat", R.drawable.yi_call, RED, 0xFFFFFFFF, true, mid, v -> end()));
 		}
 		banner.setVisibility((muted && !ended && !ringing) ? VISIBLE : GONE);
@@ -450,10 +561,11 @@ public final class YoldaCallScreen extends FrameLayout {
 
 	private void updateTimer() {
 		if ((state == TelephonyManager.CALL_STATE_OFFHOOK) && (since > 0)) {
-			timer.setText("● " + clock((SystemClock.elapsedRealtime() - since) / 1000));
-			timer.setTextColor(GREEN);
+			timer.setText(clock((SystemClock.elapsedRealtime() - since) / 1000));
+			timer.setVisibility(VISIBLE);
 		} else {
 			timer.setText("");
+			timer.setVisibility(GONE);
 		}
 	}
 
@@ -513,11 +625,14 @@ public final class YoldaCallScreen extends FrameLayout {
 		if (s.getParent() instanceof ViewGroup g) g.removeView(s);
 	}
 
-	/** Küçültülmüş arama: kartların üstünde tek satır (kim, süre, sessiz, aç, kapat / reddet, cevapla). */
+	/** Küçültülmüş arama: kartların üstünde tek satır (kim, süre, sessiz, kapat / reddet, cevapla); dokununca açılır. */
 	private static final class Strip extends LinearLayout {
 		private final MainActivityDelegate a;
 		private final TextView name, time;
 		private final LinearLayout btns;
+		private final View ring;
+		@Nullable
+		private android.animation.Animator beat;
 		private final Runnable tick = new Runnable() {
 			@Override
 			public void run() {
@@ -531,17 +646,49 @@ public final class YoldaCallScreen extends FrameLayout {
 			this.a = a;
 			Context ctx = getContext();
 			setGravity(Gravity.CENTER_VERTICAL);
-			setPadding(dp(16), dp(8), dp(8), dp(8));
+			setPadding(dp(8), dp(8), dp(8), dp(8));
+			// Tasarım 12: şeridin tamamı dokunulabilir → arama ekranı ("Aç" düğmesi yok)
 			setClickable(true);
-			GradientDrawable g = new GradientDrawable();
+			setFocusable(true);
+			setOnClickListener(v -> {
+				YoldaStyle.haptic(v);
+				minimized = false;
+				show(a);
+			});
+			int base = YoldaStyle.current(ctx).base | 0xFF000000;
+			GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{
+					androidx.core.graphics.ColorUtils.blendARGB(base, GREEN, 0.22f) & 0xF2FFFFFF,
+					androidx.core.graphics.ColorUtils.blendARGB(base, 0xFFFFFFFF, 0.06f) & 0xF2FFFFFF});
 			g.setCornerRadius(dp(999));
-			g.setColor(0xF2202B1F);
-			g.setStroke(Math.max(1, dp(1)), 0x734ADE80);
+			g.setStroke(Math.max(1, dp(1)), 0x804ADE80);
 			setBackground(g);
+			setClipChildren(false);
+			// solda atan yeşil telefon: arama sürüyor
+			FrameLayout ph = new FrameLayout(ctx);
+			ph.setClipChildren(false);
+			ring = new View(ctx);
+			GradientDrawable rg = new GradientDrawable();
+			rg.setShape(GradientDrawable.OVAL);
+			rg.setStroke(dp(2), 0x994ADE80);
+			ring.setBackground(rg);
+			ph.addView(ring, new FrameLayout.LayoutParams(-1, -1));
+			ImageView pi = new ImageView(ctx);
+			pi.setImageResource(R.drawable.yi_call);
+			pi.setImageTintList(ColorStateList.valueOf(GREEN_INK));
+			int pp = dp(12);
+			pi.setPadding(pp, pp, pp, pp);
+			GradientDrawable pg = new GradientDrawable();
+			pg.setShape(GradientDrawable.OVAL);
+			pg.setColor(GREEN);
+			pi.setBackground(pg);
+			ph.addView(pi, new FrameLayout.LayoutParams(-1, -1));
+			ph.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+			addView(ph, new LayoutParams(dp(48), dp(48)));
 			LinearLayout info = new LinearLayout(ctx);
 			info.setOrientation(VERTICAL);
-			name = label(ctx, 16, true, INK);
-			time = label(ctx, 14, true, GREEN);
+			info.setPadding(dp(12), 0, dp(6), 0);
+			name = label(ctx, 17, true, INK);
+			time = label(ctx, 14, true, 0xCCFFFFFF);
 			time.setFontFeatureSettings("tnum");
 			info.addView(name);
 			info.addView(time);
@@ -550,6 +697,26 @@ public final class YoldaCallScreen extends FrameLayout {
 			btns.setGravity(Gravity.CENTER_VERTICAL);
 			addView(btns, new LayoutParams(-2, -2));
 			post(tick);
+		}
+
+		@Override
+		protected void onAttachedToWindow() {
+			super.onAttachedToWindow();
+			android.animation.ObjectAnimator an = android.animation.ObjectAnimator.ofPropertyValuesHolder(ring,
+					android.animation.PropertyValuesHolder.ofFloat(SCALE_X, 1f, 1.5f),
+					android.animation.PropertyValuesHolder.ofFloat(SCALE_Y, 1f, 1.5f),
+					android.animation.PropertyValuesHolder.ofFloat(ALPHA, 0.8f, 0f));
+			an.setDuration(2000);
+			an.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+			an.start();
+			beat = an;
+		}
+
+		@Override
+		protected void onDetachedFromWindow() {
+			super.onDetachedFromWindow();
+			if (beat != null) beat.cancel();
+			beat = null;
 		}
 
 		private TextView label(Context ctx, float size, boolean bold, int color) {
@@ -566,18 +733,16 @@ public final class YoldaCallScreen extends FrameLayout {
 			boolean ringing = state == TelephonyManager.CALL_STATE_RINGING;
 			String num = (number != null) ? number : "";
 			String nm = displayName(getContext(), num, ringing);
-			name.setText((nm != null) ? nm : (!num.isEmpty() ? prettyNumber(num) : (ringing ? "Gelen arama" : "Görüşme")));
+			String shown = (nm != null) ? nm : (!num.isEmpty() ? prettyNumber(num) : (ringing ? "Gelen arama" : "Görüşme"));
+			name.setText(shown);
+			setContentDescription("Arama ekranını aç: " + shown);
 			btns.removeAllViews();
 			if (ringing) {
 				btns.addView(round(R.drawable.yi_call, RED, 0xFFFFFFFF, true, "Reddet", v -> endCall(a)));
 				btns.addView(round(R.drawable.yi_call, GREEN, GREEN_INK, false, "Cevapla", v -> answerCall(a)));
 			} else {
-				btns.addView(round(R.drawable.yi_mic, muted ? LIGHT : GHOST, muted ? PLUM : INK, false,
+				btns.addView(round(R.drawable.yi_mic, muted ? LIGHT : 0x24FFFFFF, muted ? PLUM : INK, false,
 						muted ? "Sesi aç" : "Sessiz", v -> toggleMute(a)));
-				btns.addView(textBtn("Aç", v -> {
-					minimized = false;
-					show(a);
-				}));
 				btns.addView(round(R.drawable.yi_call, RED, 0xFFFFFFFF, true, "Kapat", v -> endCall(a)));
 			}
 			updateTime();
@@ -585,13 +750,13 @@ public final class YoldaCallScreen extends FrameLayout {
 
 		private void updateTime() {
 			if (state == TelephonyManager.CALL_STATE_RINGING) {
-				time.setText("Arıyor…");
-				time.setTextColor(GREEN);
+				time.setText("Arıyor… · dokun, aç");
+				time.setTextColor(0xCCFFFFFF);
 			} else if ((state == TelephonyManager.CALL_STATE_OFFHOOK) && (since > 0)) {
-				time.setText("● " + clock((SystemClock.elapsedRealtime() - since) / 1000) + (muted ? " · sessiz" : ""));
-				time.setTextColor(muted ? 0xFFFDBA74 : GREEN);
+				time.setText(clock((SystemClock.elapsedRealtime() - since) / 1000) + (muted ? " · sessiz" : " · dokun, aç"));
+				time.setTextColor(muted ? 0xFFFDBA74 : 0xCCFFFFFF);
 			} else {
-				time.setText("");
+				time.setText("dokun, aç");
 			}
 		}
 
@@ -616,28 +781,6 @@ public final class YoldaCallScreen extends FrameLayout {
 			l.leftMargin = dp(6);
 			b.setLayoutParams(l);
 			return b;
-		}
-
-		private View textBtn(String label, OnClickListener click) {
-			TextView t = label(getContext(), 16, true, INK);
-			t.setText(label);
-			t.setGravity(Gravity.CENTER);
-			t.setPadding(dp(14), 0, dp(14), 0);
-			GradientDrawable g = new GradientDrawable();
-			g.setCornerRadius(dp(999));
-			g.setColor(GHOST);
-			t.setBackground(g);
-			t.setContentDescription("Arama ekranını aç");
-			t.setClickable(true);
-			t.setFocusable(true);
-			t.setOnClickListener(v -> {
-				YoldaStyle.haptic(v);
-				click.onClick(v);
-			});
-			LayoutParams l = new LayoutParams(-2, dp(48));
-			l.leftMargin = dp(6);
-			t.setLayoutParams(l);
-			return t;
 		}
 
 		int dp(float v) {
@@ -712,13 +855,14 @@ public final class YoldaCallScreen extends FrameLayout {
 		c.setImageTintList(ColorStateList.valueOf(fg));
 		int p = Math.round(size * 0.3f);
 		c.setPadding(p, p, p, p);
-		GradientDrawable g = new GradientDrawable();
-		g.setShape(GradientDrawable.OVAL);
-		g.setColor(color);
-		c.setBackground(g);
+		c.setBackground(fill(color, (color == GHOST) ? 0x29FFFFFF : 0, 999)); // boş düğme buzlu cam, çerçeveli
+		c.setElevation((color == GHOST) ? 0 : dp(6));
+		c.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
 		c.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-		b.addView(c, new LinearLayout.LayoutParams(size, size));
-		TextView t = text(ctx, label, 14, true, MUTED);
+		LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(size, size);
+		cl.gravity = Gravity.CENTER_HORIZONTAL;
+		b.addView(c, cl);
+		TextView t = text(ctx, label, 14, true, 0xD9FFFFFF);
 		t.setPadding(0, dp(8), 0, 0);
 		t.setGravity(Gravity.CENTER_HORIZONTAL);
 		t.setSingleLine(true);
@@ -728,7 +872,9 @@ public final class YoldaCallScreen extends FrameLayout {
 		tl.gravity = Gravity.CENTER_HORIZONTAL;
 		b.addView(t, tl);
 		LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
-		l.leftMargin = l.rightMargin = dp(wide ? 10 : 8);
+		if (wide) l.rightMargin = dp(22); // sola hizalı sıra: ilk düğme adla aynı hizada
+		else l.leftMargin = l.rightMargin = dp(10);
+		b.setMinimumWidth(size);
 		b.setLayoutParams(l);
 		return b;
 	}

@@ -836,6 +836,13 @@ public class YoldaUiUxTest {
 			assertTrue("Küçültünce şerit kalmalı", onMain(me.aap.fermata.ui.view.YoldaCallScreen::isStripShown));
 			assertTrue("Küçültünce tam ekran kapanmalı", !onMain(me.aap.fermata.ui.view.YoldaCallScreen::isShown));
 			issues.addAll(audit("arama_" + mode + "_4_serit"));
+			onMain(a -> { // tasarım 12: şeridin tamamı dokunulabilir, "Aç" düğmesi yok
+				me.aap.fermata.ui.view.YoldaCallScreen.tapStripForTest(a);
+				return null;
+			});
+			waitIdle(1000);
+			assertTrue("Şeride dokununca arama ekranı açılmalı", onMain(me.aap.fermata.ui.view.YoldaCallScreen::isShown));
+			assertTrue("Açılınca şerit kalkmalı", !onMain(me.aap.fermata.ui.view.YoldaCallScreen::isStripShown));
 			onMain(a -> { // şeritten yeniden aç, sonra arama bitsin: bitti ekranı
 				me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_RINGING, "05321234567");
 				me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_OFFHOOK, null);
