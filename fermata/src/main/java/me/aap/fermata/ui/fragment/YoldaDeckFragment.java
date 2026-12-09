@@ -4143,6 +4143,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaVoice.preload(getActivityDelegate()); // sesli komutta kanal adları hazır olsun ("TRT Haber aç")
 		YoldaRadar.addListener(radarListener);
 		YoldaRouteWeather.addListener(routeWeatherListener);
+		YoldaMapsNav.addListener(mapsListener);
+		guideSeen = (YoldaMapsNav.guide() != null);
 		return root;
 	}
 
@@ -6095,6 +6097,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	private Spec specNav(Context ctx, MainActivityDelegate a) {
+		YoldaMapsNav.Guide gd = YoldaMapsNav.guide();
+		if (gd != null) return specGuide(ctx, gd);
+		YoldaMapsNav.Arrival ar = YoldaMapsNav.arrival();
+		if (ar != null) return specArrival(ctx, ar);
+		guideViews = null;
 		Spec s = new Spec("YOL TARİFİ");
 		withEditButton(ctx, null, "Navigasyon kısayollarını düzenle", () -> showNavEditor(ctx));
 		s.act("Hedef ara", R.drawable.yi_search, true, "Hedef ara: nereye gidiyoruz?", v -> NavFragment.openSearch(a));
@@ -6103,6 +6110,224 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		s.body = navCardContent(ctx, a); // specFooter: arama satırı yok, altta düğme olarak
 		return s;
 	}
+
+	// ---- Maps yol tarifi (tasarım: "Yolda · araçta Maps dönüş kartı") ----
+
+	/** Yönlendirme kartının değişen yazıları: Maps her bildirimde kartı yeniden kurmadan yerinde günceller. */
+	private static final class GuideViews {
+		final String key;
+		final ImageView arrow;
+		final TextView num, unit, street;
+		@Nullable
+		final TextView eta, radar;
+		@Nullable
+		final View fill, rest;
+
+		GuideViews(String key, ImageView arrow, TextView num, TextView unit, TextView street, @Nullable TextView eta,
+							 @Nullable TextView radar, @Nullable View fill, @Nullable View rest) {
+			this.key = key;
+			this.arrow = arrow;
+			this.num = num;
+			this.unit = unit;
+			this.street = street;
+			this.eta = eta;
+			this.radar = radar;
+			this.fill = fill;
+			this.rest = rest;
+		}
+	}
+
+	@Nullable
+	private GuideViews guideViews;
+	/** Bu sayfada yönlendirme görüldü mü (başlayınca deste bir kez Navigasyon kartına kayar). */
+	private boolean guideSeen;
+
+	/** Yer ve duruma göre kartın düzeni: değişmedikçe yazılar yerinde güncellenir. */
+	private static String guideKey(YoldaMapsNav.Guide g, int room) {
+		return room + "|" + g.near() + "|" + (g.eta() != null) + "|" + (g.arrow() != null) + "|" + (radarAheadText() != null);
+	}
+
+	@Nullable
+	private static String radarAheadText() {
+		YoldaRadarCore.Ahead ah = YoldaRadar.ahead;
+		return ((ah != null) && (ah.meters() <= 1500)) ? ("Radar " + YoldaDriveCore.distText(ah.meters())) : null;
+	}
+
+	private Spec specGuide(Context ctx, YoldaMapsNav.Guide g) {
+		Spec s = new Spec("YOL TARİFİ · GOOGLE MAPS");
+		int room = room(s); // alt düğme yok: kartın tamamı Maps'i açar
+		s.body = guideBody(ctx, g, room);
+		return s;
+	}
+
+	private View guideBody(Context ctx, YoldaMapsNav.Guide g, int room) {
+		int accent = YoldaStyle.current(ctx).accent | 0xFF000000;
+		boolean near = g.near();
+		LinearLayout col = vbox(ctx);
+		int pad = near ? 12 : 0;
+		int inner = room - 2 * pad;
+		if (near) { // son 100 m: temanın vurgusuyla dolar
+			col.setPadding(dp(pad), dp(pad), dp(pad), dp(pad));
+			GradientDrawable bg = new GradientDrawable();
+			bg.setCornerRadius(dp(20));
+			bg.setColor(YoldaStyle.alpha(accent, 0.18f));
+			bg.setStroke(dp(2), accent);
+			col.setBackground(bg);
+		}
+		boolean showEta = (g.eta() != null) && (inner >= 120);
+		boolean showBar = near && (inner >= 110);
+		int under = (showEta ? 30 : 0) + (showBar ? 20 : 0);
+		int box = Math.max(52, Math.min(lowFx ? 128 : 120, inner - under));
+		int bs = (box >= 110) ? (lowFx ? 64 : 60) : (box >= 80) ? (lowFx ? 52 : 48) : 36;
+		LinearLayout row = hrow(ctx);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		ImageView arrow = new ImageView(ctx);
+		arrow.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		int ap = Math.round(box * 0.16f);
+		arrow.setPadding(dp(ap), dp(ap), dp(ap), dp(ap));
+		GradientDrawable ab = new GradientDrawable();
+		ab.setCornerRadius(dp(Math.max(14, box / 5)));
+		ab.setColor(near ? accent : YoldaStyle.alpha(accent, 0.24f));
+		arrow.setBackground(ab);
+		arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+		row.addView(arrow, new LinearLayout.LayoutParams(dp(box), dp(box)));
+		LinearLayout info = vbox(ctx);
+		LinearLayout dr = hrow(ctx);
+		dr.setGravity(Gravity.BOTTOM);
+		TextView num = text(ctx, "", bs, true, 0xFFFFFFFF);
+		num.setIncludeFontPadding(false);
+		num.setLetterSpacing(-0.03f);
+		num.setFontFeatureSettings("tnum");
+		num.setSingleLine(true);
+		dr.addView(num);
+		TextView unit = text(ctx, "", Math.round(bs * 0.42f), true, 0xCCFFFFFF);
+		unit.setIncludeFontPadding(false);
+		unit.setPadding(dp(6), 0, 0, dp(Math.round(bs * 0.08f)));
+		dr.addView(unit);
+		info.addView(dr);
+		TextView street = text(ctx, "", lowFx ? 22 : 20, true, 0xFFFFFFFF);
+		street.setMaxLines((box >= 90) ? 2 : 1);
+		street.setEllipsize(TextUtils.TruncateAt.END);
+		info.addView(street, topLp(-1, -2, dp(6)));
+		LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(0, -2, 1f);
+		il.leftMargin = dp(16);
+		row.addView(info, il);
+		col.addView(row, new LinearLayout.LayoutParams(-1, -2));
+		View fill = null, rest = null;
+		if (showBar) {
+			LinearLayout bar = hrow(ctx);
+			GradientDrawable tb = new GradientDrawable();
+			tb.setCornerRadius(dp(4));
+			tb.setColor(0x24FFFFFF);
+			bar.setBackground(tb);
+			fill = new View(ctx);
+			GradientDrawable fb = new GradientDrawable();
+			fb.setCornerRadius(dp(4));
+			fb.setColor(accent);
+			fill.setBackground(fb);
+			bar.addView(fill, new LinearLayout.LayoutParams(0, -1, 0f));
+			rest = new View(ctx);
+			bar.addView(rest, new LinearLayout.LayoutParams(0, -1, 1f));
+			col.addView(bar, topLp(-1, dp(8), dp(12)));
+		}
+		TextView eta = null, radar = null;
+		String rt = radarAheadText();
+		if (showEta || (rt != null)) {
+			LinearLayout er = hrow(ctx);
+			er.setGravity(Gravity.CENTER_VERTICAL);
+			eta = text(ctx, "", lowFx ? 18 : 16, true, 0xD9FFFFFF);
+			eta.setFontFeatureSettings("tnum");
+			YoldaKit.shrinkable(eta);
+			er.addView(eta, new LinearLayout.LayoutParams(0, -2, 1f));
+			if (rt != null) {
+				radar = text(ctx, "", lowFx ? 15 : 14, true, 0xFF431407);
+				radar.setSingleLine(true);
+				radar.setGravity(Gravity.CENTER);
+				radar.setPadding(dp(12), 0, dp(12), 0);
+				GradientDrawable rb = new GradientDrawable();
+				rb.setCornerRadius(dp(999));
+				rb.setColor(0xFFFDBA74);
+				radar.setBackground(rb);
+				LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, dp(34));
+				rl.leftMargin = dp(8);
+				er.addView(radar, rl);
+			}
+			col.addView(er, topLp(-1, -2, dp(10)));
+		}
+		guideViews = new GuideViews(guideKey(g, room), arrow, num, unit, street, eta, radar, fill, rest);
+		fillGuide(g, guideViews);
+		return col;
+	}
+
+	/** Değişen yazıları yerleştir (kart kurulurken ve her Maps güncellemesinde). */
+	private void fillGuide(YoldaMapsNav.Guide g, GuideViews v) {
+		if (g.arrow() != null) {
+			v.arrow.setImageBitmap(g.arrow());
+			v.arrow.setImageTintList(null);
+		} else {
+			int t = YoldaMapsNav.turnOf(g.street());
+			v.arrow.setImageResource((t > 0) ? R.drawable.yi_right : (t < 0) ? R.drawable.yi_left : R.drawable.yi_up);
+			v.arrow.setImageTintList(ColorStateList.valueOf(g.near() ? (YoldaStyle.current(v.arrow.getContext()).base | 0xFF000000)
+					: 0xFFFFFFFF));
+		}
+		String[] dp = YoldaMapsNav.distParts(g.dist());
+		v.num.setText(dp[0]);
+		v.unit.setText(dp[1]);
+		v.street.setText(g.street().isEmpty() ? "Yol tarifi sürüyor" : g.street());
+		if (v.eta != null) v.eta.setText((g.eta() != null) ? g.eta() : "");
+		String rt = radarAheadText();
+		if ((v.radar != null) && (rt != null)) v.radar.setText(rt);
+		if ((v.fill != null) && (v.rest != null)) {
+			float p = g.progress();
+			((LinearLayout.LayoutParams) v.fill.getLayoutParams()).weight = p;
+			((LinearLayout.LayoutParams) v.rest.getLayoutParams()).weight = 1f - p;
+			v.fill.requestLayout();
+		}
+		v.num.setContentDescription(g.dist() + " sonra"); // ekran okuyucu: "300 m sonra", ardından sokak
+	}
+
+	private Spec specArrival(Context ctx, YoldaMapsNav.Arrival ar) {
+		guideViews = null;
+		Spec s = new Spec("VARDINIZ");
+		s.act("Park yeri kaydet", R.drawable.yi_parking, true, "Park yerini kaydet", v -> {
+			YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx, false) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
+			YoldaMapsNav.dismissArrival();
+		});
+		s.act("Kapat", R.drawable.yi_close, false, "Varış kartını kapat", v -> YoldaMapsNav.dismissArrival());
+		int room = room(s);
+		int accent = YoldaStyle.current(ctx).accent | 0xFF000000;
+		String where = (ar.where() != null) ? ar.where() : "Hedefe vardınız";
+		String took = (ar.tookMs() >= 60_000) ? (YoldaCardStats.elapsed(ar.tookMs()) + " sürdü") : null;
+		s.body = bigBody(ctx, iconBox(ctx, R.drawable.yi_check, accent), where, 0xFFFFFFFF, took, null, 0, room);
+		return s;
+	}
+
+	/** Navigasyon kartı destede görünüyor mu (görünmüyorsa başka sayfalardaki gibi yol şeridi çıkar). */
+	public boolean showsNavCard() {
+		return !phoneBuilt && (deck != null) && (deck.indexOf(YoldaDeck.NAV) >= 0) && isAdded() && !isHidden();
+	}
+
+	/** Maps yönlendirmesi değişti: düzen aynıysa yazılar yerinde, değilse kart yeniden kurulur. */
+	private final Runnable mapsListener = () -> {
+		if (!isAdded()) return;
+		YoldaMapsNav.Guide g = YoldaMapsNav.guide();
+		boolean started = (g != null) && !guideSeen;
+		guideSeen = (g != null);
+		if (phoneBuilt || (deck == null)) return;
+		int i = deck.indexOf(YoldaDeck.NAV);
+		if (i < 0) return;
+		GuideViews v = guideViews;
+		if ((g != null) && (v != null) && v.num.isAttachedToWindow()) {
+			String key = guideKey(g, Integer.parseInt(v.key.substring(0, v.key.indexOf('|'))));
+			if (key.equals(v.key)) {
+				fillGuide(g, v);
+				if (started && !isHidden()) scrollToCard(i);
+				return;
+			}
+		}
+		refreshCard(YoldaDeck.NAV);
+		if (started && !isHidden()) scrollToCard(i); // yol tarifi başladı: kart öne
+	};
 
 	private Spec specPark(Context ctx, YoldaDeck.Card c) {
 		double[] pk = YoldaRadar.park(ctx);
@@ -7728,6 +7953,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (root != null) root.removeCallbacks(hideJump); // sayfa kapanırken bekleyen şerit kapatma çalışmasın
 		YoldaRadar.removeListener(radarListener);
 		YoldaRouteWeather.removeListener(routeWeatherListener);
+		YoldaMapsNav.removeListener(mapsListener);
+		guideViews = null;
 		jumpStrip = null;
 		nowPill = null;
 		super.onDestroyView();
@@ -9413,6 +9640,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			case YoldaDeck.TV -> ChannelsFragment.openSegment(a, false);
 			case YoldaDeck.RADIO -> ChannelsFragment.openSegment(a, true);
 			case YoldaDeck.NAV -> {
+				if (YoldaMapsNav.guide() != null) { // yol tarifi sürüyor: kart Maps'in kısayolu
+					YoldaMapsNav.openMaps(a);
+					return;
+				}
 				// Araçta: doğrudan Android Auto'nun haritası (Yolda içinde seçildiyse ya da açılamazsa navigasyon ekranı)
 				// Her zaman önce Yolda'nın navigasyon ekranı: araç başka uygulamaya geçişi sessizce yok sayabiliyor
 				// (önceden "açıldı" sanılıp hiçbir şey görünmüyordu). Rota oradan telefondaki haritada başlar.

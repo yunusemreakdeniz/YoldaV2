@@ -765,6 +765,7 @@ public class NavFragment extends MainActivityFragment {
 				.getBoolean("nav_waze", false);
 		String pkg = waze ? WAZE : MAPS;
 		boolean has = (dest != null) && !dest.trim().isEmpty();
+		if (has) YoldaMapsNav.onDestination(dest.trim()); // varış kartında hedefin adı
 		if (has) YoldaRouteRadars.onDestination(ctx, dest.trim()); // rotanın resmi radarları (İçişleri Bakanlığı)
 		if (has) YoldaRouteWeather.onDestination(ctx, dest.trim()); // rota boyunca hava
 		Uri geo = Uri.parse(has ? ("geo:0,0?q=" + Uri.encode(dest.trim())) : "geo:0,0");
@@ -827,6 +828,7 @@ public class NavFragment extends MainActivityFragment {
 	public static void navigateTo(Context ctx, String dest, boolean remember) {
 		SharedPreferences p = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 		String d = dest.trim();
+		YoldaMapsNav.onDestination(d); // varış kartında hedefin adı
 		YoldaRouteRadars.onDestination(ctx, d); // rotanın resmi radarları (İçişleri Bakanlığı)
 		YoldaRouteWeather.onDestination(ctx, d); // rota boyunca hava
 		if (remember) {

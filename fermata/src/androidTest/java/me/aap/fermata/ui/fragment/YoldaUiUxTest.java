@@ -859,6 +859,147 @@ public class YoldaUiUxTest {
 		assertTrue(fmt(issues), issues.isEmpty());
 	}
 
+	/**
+	 * Tasarım "Yolda · araçta Maps dönüş kartı": Maps arka planda yol tarif ederken Navigasyon kartı dönüşü gösterir
+	 * (deste öne kayar), son 100 m'de vurgulanır; başka sayfada üstte yol şeridi sayfayı aşağı iter; dokununca
+	 * Maps açılır; yol tarifi bitince şerit kalkar; varışta "Vardınız". Dikey ve araç boyutunda.
+	 */
+	@Test
+	public void yolTarifiKarti() {
+		List<String> issues = new ArrayList<>();
+		try {
+			for (String mode : new String[]{"arac", "dikey"}) {
+				if (mode.equals("arac")) {
+					scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+					shell("wm size 1600x800");
+					shell("wm density 320");
+				} else {
+					shell("wm size reset");
+					shell("wm density reset");
+					scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+				}
+				waitIdle(3000);
+				onMain(a -> {
+					YoldaMapsNav.reset();
+					a.showFragment(R.id.home_fragment);
+					return null;
+				});
+				waitIdle(2000);
+				onMain(a -> {
+					YoldaMapsNav.simulate("300 m", "Atatürk Caddesi'ne sağa dönün", "18 dk · 12 km · Varış 14:32");
+					return null;
+				});
+				waitIdle(1500);
+				boolean card = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) && d.showsNavCard());
+				if (card) {
+					int[] cur = onMain(a -> {
+						YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
+						return new int[]{d.currentCard(), d.getDeck().indexOf(YoldaDeck.NAV)};
+					});
+					assertEquals("Yol tarifi başlayınca deste Navigasyon kartına kaymalı", cur[1], cur[0]);
+					String t = onMain(a -> allText(((YoldaDeckFragment) a.getActiveFragment()).cardView(cur[1])));
+					assertTrue("Kartta mesafe ve sokak görünmeli: " + t, t.contains("300") && t.contains("Atatürk Caddesi"));
+					assertTrue("Kartta Maps etiketi görünmeli: " + t, t.contains("GOOGLE MAPS"));
+					assertTrue("Ana ekranda kart varken şerit olmamalı", !onMain(me.aap.fermata.ui.view.YoldaNavStrip::isShown));
+				} else {
+					assertTrue("Kart görünmüyorsa ana ekranda yol şeridi olmalı", onMain(me.aap.fermata.ui.view.YoldaNavStrip::isShown));
+				}
+				issues.addAll(audit("yol_" + mode + "_1_kart"));
+				onMain(a -> { // aynı adım, son 100 m: kart vurgulanır, yazılar yerinde güncellenir
+					YoldaMapsNav.simulate("80 m", "Atatürk Caddesi'ne sağa dönün", "Varış 14:32");
+					return null;
+				});
+				waitIdle(1200);
+				if (card) {
+					String t = onMain(a -> {
+						YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
+						return allText(d.cardView(d.getDeck().indexOf(YoldaDeck.NAV)));
+					});
+					assertTrue("Yaklaşınca mesafe güncellenmeli: " + t, t.contains("80") && !t.contains("300"));
+				}
+				issues.addAll(audit("yol_" + mode + "_2_yaklasma"));
+				onMain(a -> {
+					a.showFragment(R.id.yolda_music);
+					return null;
+				});
+				waitIdle(2000);
+				assertTrue("Başka sayfada yol şeridi görünmeli", onMain(me.aap.fermata.ui.view.YoldaNavStrip::isShown));
+				String st = onMain(me.aap.fermata.ui.view.YoldaNavStrip::textForTest);
+				assertTrue("Şeritte mesafe ve sokak olmalı: " + st, (st != null) && st.contains("80") && st.contains("Atatürk"));
+				int[] pad = onMain(a -> new int[]{a.getBody().getPaddingTop(),
+						Math.round(me.aap.fermata.ui.view.YoldaNavStrip.H_DP * a.getContext().getResources().getDisplayMetrics().density)});
+				assertTrue("Şerit sayfayı örtmemeli, aşağı itmeli: üst pay " + pad[0] + " < " + pad[1], pad[0] >= pad[1]);
+				issues.addAll(audit("yol_" + mode + "_3_serit"));
+				onMain(a -> { // yeni adım, sonra yol tarifi bırakıldı: şerit kalkar, pay geri gelir
+					YoldaMapsNav.simulate("Kennedy Caddesi'ne sola dönün", "1,4 km", "9 dk · varış 14:32");
+					return null;
+				});
+				waitIdle(800);
+				st = onMain(me.aap.fermata.ui.view.YoldaNavStrip::textForTest);
+				assertTrue("Şerit yeni adıma geçmeli: " + st, (st != null) && st.contains("1,4") && st.contains("Kennedy"));
+				issues.addAll(audit("yol_" + mode + "_4_serit_sol"));
+				onMain(a -> {
+					YoldaMapsNav.simulateRemoved();
+					return null;
+				});
+				waitIdle(1000);
+				assertTrue("Yol tarifi bitince şerit kalkmalı", !onMain(me.aap.fermata.ui.view.YoldaNavStrip::isShown));
+				int[] pad2 = onMain(a -> new int[]{a.getBody().getPaddingTop(),
+						Math.round(me.aap.fermata.ui.view.YoldaNavStrip.H_DP * a.getContext().getResources().getDisplayMetrics().density)});
+				assertTrue("Şerit kalkınca üst pay geri gelmeli: " + pad2[0], pad2[0] < pad2[1]);
+				onMain(a -> { // hedefe yakınken bildirim kalkar: varış
+					YoldaMapsNav.onDestination("Kadıköy Rıhtım");
+					YoldaMapsNav.simulate("40 m", "Hedef sağda", null);
+					YoldaMapsNav.simulateRemoved();
+					return null;
+				});
+				waitIdle(1000);
+				st = onMain(me.aap.fermata.ui.view.YoldaNavStrip::textForTest);
+				assertTrue("Varışta şerit hedefi yazmalı: " + st, (st != null) && st.contains("Kadıköy Rıhtım"));
+				onMain(a -> {
+					a.showFragment(R.id.home_fragment);
+					return null;
+				});
+				waitIdle(2000);
+				if (card) {
+					String t = onMain(a -> {
+						YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
+						int i = d.getDeck().indexOf(YoldaDeck.NAV);
+						d.scrollToCard(i);
+						return allText(d.cardView(i));
+					});
+					assertTrue("Varışta kart \"Vardınız\" göstermeli: " + t, t.contains("VARDINIZ") && t.contains("Kadıköy Rıhtım"));
+				}
+				issues.addAll(audit("yol_" + mode + "_5_varis"));
+				onMain(a -> {
+					YoldaMapsNav.dismissArrival();
+					return null;
+				});
+				waitIdle(800);
+				assertTrue("Varış kapanınca şerit kalmamalı", !onMain(me.aap.fermata.ui.view.YoldaNavStrip::isShown));
+			}
+		} finally {
+			onMain(a -> {
+				YoldaMapsNav.reset();
+				return null;
+			});
+		}
+		assertTrue(fmt(issues), issues.isEmpty());
+	}
+
+	/** Görünümdeki bütün yazılar (iç içe). */
+	private static String allText(@androidx.annotation.Nullable View v) {
+		StringBuilder sb = new StringBuilder();
+		collectText(v, sb);
+		return sb.toString();
+	}
+
+	private static void collectText(@androidx.annotation.Nullable View v, StringBuilder sb) {
+		if (v == null) return;
+		if ((v instanceof android.widget.TextView t) && (t.getVisibility() == View.VISIBLE)) sb.append(t.getText()).append(" | ");
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collectText(g.getChildAt(i), sb);
+	}
+
 	/** Tasarım 8 "Numara tuşla": Kişiler'den açılır; dikey ve araç boyutunda sığmalı, numara gruplu görünmeli. */
 	@Test
 	public void tusTakimi() {

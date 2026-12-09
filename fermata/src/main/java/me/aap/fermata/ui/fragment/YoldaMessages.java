@@ -73,6 +73,14 @@ public class YoldaMessages extends NotificationListenerService {
 
 	@Override
 	public void onNotificationPosted(StatusBarNotification sbn) {
+		if (YoldaMapsNav.MAPS.equals(sbn.getPackageName())) { // Maps yol tarifi: Navigasyon kartı ve yol şeridi
+			try {
+				YoldaMapsNav.onPosted(getApplicationContext(), sbn);
+			} catch (Throwable ex) {
+				YoldaLog.add("Yol tarifi okunamadı: " + ex.getClass().getSimpleName());
+			}
+			return;
+		}
 		try {
 			Context ctx = getApplicationContext();
 			String app = appName(ctx, sbn.getPackageName());
@@ -139,8 +147,23 @@ public class YoldaMessages extends NotificationListenerService {
 	}
 
 	@Override
+	public void onNotificationRemoved(StatusBarNotification sbn) {
+		try {
+			if (YoldaMapsNav.MAPS.equals(sbn.getPackageName())) YoldaMapsNav.onRemoved(sbn);
+		} catch (Throwable ex) {
+			YoldaLog.add("Yol tarifi okunamadı: " + ex.getClass().getSimpleName());
+		}
+	}
+
+	@Override
 	public void onListenerConnected() {
 		YoldaLog.add("Mesaj okuma: bildirim erişimi açık");
+		try { // Yolda açılmadan başlamış Maps yol tarifi de görünsün
+			StatusBarNotification[] l = getActiveNotifications();
+			if (l != null) for (StatusBarNotification sbn : l)
+				if (YoldaMapsNav.MAPS.equals(sbn.getPackageName())) YoldaMapsNav.onPosted(getApplicationContext(), sbn);
+		} catch (Throwable ignore) {
+		}
 	}
 
 	/** Testler / ayarlar için bileşen adı. */

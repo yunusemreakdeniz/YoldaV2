@@ -652,6 +652,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	public void onActivityDestroy() {
 		super.onActivityDestroy();
 		me.aap.fermata.ui.fragment.YoldaWake.forget(this);
+		me.aap.fermata.ui.view.YoldaNavStrip.uninstall(this);
 		me.aap.fermata.ui.fragment.YoldaRadar.removeListener(parkListener);
 		if (MediaSessionCallback.yoldaIdleNav == idleNavFn) MediaSessionCallback.yoldaIdleNav = null;
 		if (radarAttached) {
@@ -898,6 +899,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		showYoldaBack(videoMode && !inline);
 		me.aap.fermata.ui.view.YoldaQualityPill.update(this); // video izlerken sağ üstte kalite düğmesi
 		updateBodyTopPadding(); // tam ekran videoda soldaki pay kalkar
+		me.aap.fermata.ui.view.YoldaNavStrip.sync(this); // tam ekran videoda yol şeridi yok
 		if (!videoMode) yoldaV5Full = false;
 		applyYoldaRail();
 		if (cp != null) cp.yoldaRefreshVisibility();
@@ -1561,12 +1563,35 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	private int yoldaTopTop;
+	/** Maps yol şeridinin kapladığı üst pay (px; şerit yokken 0): sayfa şeridin altından başlar. */
+	private int yoldaNavStripPad;
+
+	public void setYoldaNavStrip(int px) {
+		if (yoldaNavStripPad == px) return;
+		yoldaNavStripPad = px;
+		updateBodyTopPadding();
+	}
+
+	/** Gövdenin şerit dışındaki üst payı (Yolda dışı sayfada çentik kadar). */
+	public int yoldaBodyBaseTop() {
+		return yoldaPage(getActiveFragmentId()) ? 0 : yoldaTopTop;
+	}
 
 	/** Kendi üst boşluğunu bırakmayan sayfalar (tarayıcı, YouTube sitesi, klasörler) çentiğin altında kalmasın. */
 	private void updateBodyTopPadding() {
 		if (!me.aap.fermata.ui.view.YoldaStyle.DECK || (body == null)) return;
 		int id = getActiveFragmentId();
-		boolean yolda = (id == R.id.home_fragment) || (id == R.id.yolda_channels_fragment) || (id == R.id.yolda_music)
+		boolean yolda = yoldaPage(id);
+		int top = (yolda ? 0 : yoldaTopTop) + yoldaNavStripPad;
+		int left = (me.aap.fermata.ui.view.YoldaStyle.sideRail(getContext()) && yolda && (id != R.id.home_fragment)
+				&& !videoMode && !yoldaPageBarOn) // sayfa çubuğu varken kabuk payı yok (içerik çubuğun yanında)
+				? toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp() - 8) : 0;
+		if ((body.getPaddingTop() != top) || (body.getPaddingLeft() != left))
+			body.setPadding(left, top, body.getPaddingRight(), body.getPaddingBottom());
+	}
+
+	private static boolean yoldaPage(int id) {
+		return (id == R.id.home_fragment) || (id == R.id.yolda_channels_fragment) || (id == R.id.yolda_music)
 				|| (id == R.id.yolda_youtube) || (id == R.id.yolda_nav_fragment) || (id == R.id.yolda_menu_fragment)
 				|| (id == R.id.yolda_setup_fragment) || (id == R.id.yolda_pharmacy_fragment) || (id == R.id.yolda_radar_fragment)
 				|| (id == R.id.yolda_weather_fragment) || (id == R.id.yolda_trip_fragment) || (id == R.id.yolda_contacts_fragment)
@@ -1574,12 +1599,6 @@ public class MainActivityDelegate extends ActivityDelegate
 				|| (id == R.id.yolda_history_fragment) || (id == R.id.yolda_eq_fragment)
 				|| (id == R.id.yolda_info_fragment) || (id == R.id.yolda_status_fragment)
 				|| (id == R.id.yolda_nearby_fragment) || (id == R.id.yolda_notes_fragment);
-		int top = yolda ? 0 : yoldaTopTop;
-		int left = (me.aap.fermata.ui.view.YoldaStyle.sideRail(getContext()) && yolda && (id != R.id.home_fragment)
-				&& !videoMode && !yoldaPageBarOn) // sayfa çubuğu varken kabuk payı yok (içerik çubuğun yanında)
-				? toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp() - 8) : 0;
-		if ((body.getPaddingTop() != top) || (body.getPaddingLeft() != left))
-			body.setPadding(left, top, body.getPaddingRight(), body.getPaddingBottom());
 	}
 
 	/** Yolda: işlemi kapanan web sayfasını at, sahibi olan ekranı yeniden kur (uygulama kapanmaz). */
@@ -2296,11 +2315,13 @@ public class MainActivityDelegate extends ActivityDelegate
 		addBroadcastListener((me.aap.utils.ui.activity.ActivityListener) (a, e) -> {
 			if (e == me.aap.utils.ui.activity.ActivityListener.FRAGMENT_CHANGED) {
 				applyYoldaRail();
+				me.aap.fermata.ui.view.YoldaNavStrip.sync(this); // ana ekranda Navigasyon kartı, başka sayfada yol şeridi
 				if (yoldaRail != null) yoldaRail.refresh();
 			}
 		});
 		host.post(this::applyYoldaRail);
 		yoldaStep("arama ekranı", () -> me.aap.fermata.ui.view.YoldaCallScreen.start(this)); // çalışma alanında arama ekranı
+		yoldaStep("yol şeridi", () -> me.aap.fermata.ui.view.YoldaNavStrip.install(this)); // Maps yol tarifi
 		yoldaStep("bekleme saati", () -> me.aap.fermata.ui.view.YoldaIdleClock.install(this, host)); // ayardan açılır
 	}
 
