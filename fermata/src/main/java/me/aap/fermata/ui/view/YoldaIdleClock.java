@@ -203,13 +203,41 @@ public final class YoldaIdleClock extends View {
 		setVisibility(VISIBLE);
 		animate().alpha(1f).setDuration(600).start();
 		BodyLayout b = a.getBody();
-		if (b != null) b.animate().alpha(0f).setDuration(600).start(); // kartlar saatin arkasında görünmesin
+		// kartlar saatin arkasında görünmesin; solunca gizle: video yüzeyi (duraklatılmış TV) saydamlıktan
+		// etkilenmiyor, saatin altında siyah şerit kalıyordu (araç fotoğrafı, 10 Ara)
+		if (b != null) b.animate().alpha(0f).setDuration(600).withEndAction(() -> {
+			if (getVisibility() == VISIBLE) b.setVisibility(INVISIBLE);
+		}).start();
+		post(this::logCovering);
+	}
+
+	/** Tanı: saatin üstünde kalan görünümler (saatle aynı alanda, ondan yüksekte). */
+	private void logCovering() {
+		try {
+			if (!(getParent() instanceof android.view.ViewGroup g)) return;
+			android.graphics.Rect mine = new android.graphics.Rect(), o = new android.graphics.Rect();
+			getGlobalVisibleRect(mine);
+			StringBuilder sb = new StringBuilder();
+			for (int i = 0; i < g.getChildCount(); i++) {
+				View c = g.getChildAt(i);
+				if ((c == this) || !c.isShown() || (c.getAlpha() < 0.05f) || (c.getWidth() == 0)) continue;
+				if ((c.getZ() < getZ()) && (g.indexOfChild(c) < g.indexOfChild(this))) continue;
+				if (!c.getGlobalVisibleRect(o) || !android.graphics.Rect.intersects(mine, o)) continue;
+				if (c.getWidth() >= g.getWidth()) continue; // dokunuş gözcüsü gibi tam ekran saydam katmanlar
+				CharSequence cd = c.getContentDescription();
+				sb.append(sb.length() > 0 ? ", " : "").append(c.getClass().getSimpleName())
+						.append((cd != null) ? (" \"" + cd + "\"") : "").append(' ').append(o.toShortString());
+			}
+			if (sb.length() > 0) me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati üstünde: " + sb);
+		} catch (Throwable ignore) {
+		}
 	}
 
 	private void restoreBody() {
 		BodyLayout b = a.getBody();
 		if (b != null) {
 			b.animate().cancel();
+			b.setVisibility(VISIBLE);
 			b.animate().alpha(1f).setDuration(200).start();
 		}
 	}
@@ -217,7 +245,10 @@ public final class YoldaIdleClock extends View {
 	@Override
 	protected void onDetachedFromWindow() {
 		BodyLayout b = a.getBody();
-		if (b != null) b.setAlpha(1f);
+		if (b != null) {
+			b.setAlpha(1f);
+			b.setVisibility(VISIBLE);
+		}
 		super.onDetachedFromWindow();
 	}
 
