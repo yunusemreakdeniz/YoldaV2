@@ -113,6 +113,9 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 
 	@Override
 	public void onDestroyView() {
+		// bu sayfanın görüntü köprüsü artık geçersiz: eski (ölü) web görünümü kullanılmasın
+		if (me.aap.fermata.ui.view.YoldaTubeInline.host == tubeHost) me.aap.fermata.ui.view.YoldaTubeInline.host = null;
+		tubeHost = null;
 		unregisterListeners(MainActivityDelegate.get(requireContext()));
 		super.onDestroyView();
 	}
@@ -312,7 +315,8 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		View v = getView();
 		YoutubeWebView w = (v != null) ? v.findViewById(R.id.ytWebView) : null;
 		// görüntü Pano'daki küçük ekrana taşındıysa sayfanın görünüm ağacında değil: yine de aynı web görünümü
-		if ((w == null) && (v != null) && (tubeHost != null) && (tubeHost.web instanceof YoutubeWebView yw)) return yw;
+		if ((w == null) && (v != null) && (tubeHost != null) && (tubeHost.web instanceof YoutubeWebView yw)
+				&& yw.isAttachedToWindow()) return yw;
 		return w;
 	}
 

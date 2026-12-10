@@ -388,6 +388,20 @@ public final class YoldaWake {
 		}
 		String r = b.toString();
 		double min = strict ? (playing ? 0.93 : CONF_STRICT) : CONF_NORMAL;
+		// "hey" ile "yolda" ikisi de ayrı ayrı duyuldu: kazara olması çok zor, araç gürültüsünde güven 0.6'ya
+		// düşüyor (araç günlüğü 10 Ara: müzik çalarken "hey 0.62 yolda 0.63" açmadı)
+		boolean explicit = (lead == 0) && (r.equals("hey yolda") || r.equals("ey yolda"));
+		if (explicit) min = Math.min(min, CONF_NORMAL);
+		// "yola yolda" / "hey yola yolda": "hey" "yola" diye duyulmuş, son sözcük kesin "yolda" (0.95)
+		String[] rw = r.split(" ");
+		if (!partial && (lead == 0) && (rw.length >= 2) && (rw.length <= 3) && rw[rw.length - 1].equals("yolda")) {
+			boolean lead2 = true;
+			for (int i = 0; i < rw.length - 1; i++)
+				if (!java.util.Arrays.asList("hey", "ey", "yola").contains(rw[i])) lead2 = false;
+			Double cy = conf.get("yolda");
+			if (lead2 && rw[rw.length - 2].equals("yola") && (cy != null) && (cy >= min)
+					&& (!strict || ((dur >= MIN_DUR) && (dur <= 1.2)))) return true;
+		}
 		for (String w : new String[]{"hey", "ey", "yolda", "yola", "yol", "da"}) {
 			Double c = conf.get(w);
 			if ((c != null) && (c < min)) return false;

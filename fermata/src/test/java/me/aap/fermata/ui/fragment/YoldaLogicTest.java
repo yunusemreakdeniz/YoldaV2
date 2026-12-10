@@ -357,6 +357,20 @@ public class YoldaLogicTest {
 		// araç günlüğü (9 Ara): kısa söylenen gerçek "hey yolda" (0.18 sn, 0.92) uyandırmalı
 		assertTrue(YoldaWake.isWake("{\"result\" : [{\"conf\" : 0.922792, \"end\" : 2733.349951, \"start\" : 2733.169951, "
 				+ "\"word\" : \"yolda\"}], \"text\" : \"yolda\"}"));
+		// araç günlüğü (10 Ara, müzik çalarken): "hey" ve "yolda" ayrı ayrı duyuldu, güven 0.62
+		String hey = "{\"result\" : [{\"conf\" : 0.622609, \"end\" : 1536.614673, \"start\" : 1536.222827, \"word\" : \"hey\"}, "
+				+ "{\"conf\" : 0.627517, \"end\" : 1536.949976, \"start\" : 1536.639985, \"word\" : \"yolda\"}], \"text\" : \"hey yolda\"}";
+		assertTrue(YoldaWake.isWake(hey, true, true));
+		org.junit.Assert.assertFalse(YoldaWake.isWake(hey.replace("0.622609", "0.40"), true, true));
+		// "yola yolda": "hey" "yola" duyulmuş, "yolda" kesin
+		String yy = "{\"result\" : [{\"conf\" : 0.453084, \"end\" : 1658.913101, \"start\" : 1658.673101, \"word\" : \"yola\"}, "
+				+ "{\"conf\" : 0.954901, \"end\" : 1659.199976, \"start\" : 1658.929214, \"word\" : \"yolda\"}], \"text\" : \"yola yolda\"}";
+		assertTrue(YoldaWake.isWake(yy, true, true));
+		org.junit.Assert.assertFalse(YoldaWake.isWake(yy.replace("0.954901", "0.80"), true, true));
+		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"yola yolda [unk]\"}"));
+		// tek "yola" yine uyandırmaz (gündelik sözcük)
+		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"result\" : [{\"conf\" : 0.968743, \"end\" : 1527.589976, "
+				+ "\"start\" : 1527.169976, \"word\" : \"yola\"}], \"text\" : \"yola\"}"));
 		// güveni düşük tek "yolda": hemen değil, yinelenirse
 		String low = "{\"result\" : [{\"conf\" : 0.686870, \"end\" : 2628.749687, \"start\" : 2628.420273, "
 				+ "\"word\" : \"yolda\"}], \"text\" : \"yolda\"}";

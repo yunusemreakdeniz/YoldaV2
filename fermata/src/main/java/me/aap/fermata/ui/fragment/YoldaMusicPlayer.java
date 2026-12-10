@@ -99,6 +99,27 @@ public final class YoldaMusicPlayer {
 		return viaWeb && (nowId != null);
 	}
 
+	/**
+	 * YouTube Music sitesinde çalan şarkıyı oynat / duraklat (▶, direksiyon, Android Auto). Önceden ▶ uygulamanın
+	 * kendi oynatıcısına gidiyor, ✕ ile kapatılan son yayını (TRT 1) açıyordu.
+	 *
+	 * @param playOnly true ise yalnız oynat (duraklatmaz)
+	 */
+	public static void toggleWeb(boolean playOnly) {
+		if (!playingViaYoutube()) return;
+		WebView w = web();
+		if (w == null) {
+			recover("oynat isteği, sayfa yok");
+			return;
+		}
+		String js = "(function(){var v=document.querySelector('video');if(!v)return 'video-yok';"
+				+ "if(v.paused||" + playOnly + "){v.muted=false;v.play();return 'oynat';}v.pause();return 'duraklat';})()";
+		w.evaluateJavascript(js, r -> {
+			YoldaLog.add("Müzik (YouTube Music): " + r + " düğmesi");
+			if ((r == null) || r.equals("null")) recover("sayfa yanıt vermiyor");
+		});
+	}
+
 	/** Çalan (ya da açılan) şarkı; doğrudan çalarken oynatıcıdaki öğeden okunur (kendi kendine ilerler). */
 	@Nullable
 	public static YtMusic.Track current() {

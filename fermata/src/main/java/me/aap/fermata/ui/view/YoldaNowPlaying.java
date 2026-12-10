@@ -282,6 +282,10 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 			cb.onPause();
 			return;
 		}
+		if (me.aap.fermata.ui.fragment.YoldaMusicPlayer.playingViaYoutube()) { // şarkı YouTube Music sitesinde
+			me.aap.fermata.ui.fragment.YoldaMusicPlayer.toggleWeb(false);
+			return;
+		}
 		MediaLib.PlayableItem pi = a.getCurrentPlayable();
 		if ((pi == null) && isStopped(cb) && (closedItem != null) && (SystemClock.elapsedRealtime() - closedAt < 30 * 60_000L)) {
 			pi = closedItem;

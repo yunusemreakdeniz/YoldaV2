@@ -571,6 +571,12 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	@Override
 	public void onPlay() {
+		// müzik YouTube Music sitesinde çalıyor: "oynat" onu sürdürür, son yayını (TRT 1) açmaz
+		if (!isPlaying() && me.aap.fermata.ui.fragment.YoldaMusicPlayer.playingViaYoutube()) {
+			me.aap.fermata.ui.fragment.YoldaLog.add("Oynat isteği: müzik YouTube Music'te, son yayın açılmadı");
+			me.aap.fermata.ui.fragment.YoldaMusicPlayer.toggleWeb(true);
+			return;
+		}
 		// araç yeniden bağlanınca Android Auto duraklatılmış TV'yi "oynat" ile sürdürüyordu: görüntüsüz video çözülürken
 		// bağlantı 15-30 sn'de bir kopuyordu (araç günlüğü). Bağlantıdan hemen sonra dışarıdan gelen oynat TV'yi açmaz.
 		if (((getPlaybackState().getState() != PlaybackStateCompat.STATE_PAUSED) || yoldaJustConnected())

@@ -48,7 +48,9 @@ public final class YoldaTubeInline {
 	public static android.webkit.WebView page() {
 		Host h = host;
 		try {
-			return ((h != null) && (h.page() instanceof android.webkit.WebView w)) ? w : null;
+			// yalnız ekrana bağlı görünüm: ekran yeniden kurulunca (tema, dönme) eski sayfa ölü kalıyor, ona yazılan
+			// komutlar boşa gidip müzik "null" dönüyordu
+			return ((h != null) && (h.page() instanceof android.webkit.WebView w) && w.isAttachedToWindow()) ? w : null;
 		} catch (Throwable ex) {
 			return null;
 		}
