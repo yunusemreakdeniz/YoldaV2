@@ -548,16 +548,28 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	 * Açılışta dışarıdan (Android Auto, kulaklık, araç) gelen "oynat": son çalan TV ise kendiliğinden açılmaz
 	 * (kullanıcı isteği). Uygulamanın kendi düğmeleri her zaman oynatır.
 	 */
-	private boolean yoldaBlockStartTv() {
+	private boolean yoldaBlockStartTv(boolean stopped) {
 		long now = android.os.SystemClock.elapsedRealtime();
-		if ((now - yoldaCreated > 120_000) && !yoldaJustConnected()) return false;
+		// oynatıcı kapalıyken (✕) dışarıdan gelen oynat her zaman engellenir: araç günlüğü 10 Ara, Android Auto'nun
+		// oynat isteği bağlantı yayınından önce geldi, servis de 2 dakikadan eski olduğu için TRT Haber açıldı
+		if (!stopped && (now - yoldaCreated > 120_000) && !yoldaJustConnected()) return false;
+		return yoldaExternal();
+	}
+
+	/** İstek uygulamanın kendisinden değil (Android Auto, kulaklık, araç düğmesi). */
+	private boolean yoldaExternal() {
 		try {
 			var ci = session.getCurrentControllerInfo();
-			if ((ci == null) || lib.getContext().getPackageName().equals(ci.getPackageName())) return false;
+			return (ci != null) && !lib.getContext().getPackageName().equals(ci.getPackageName());
 		} catch (Throwable ex) {
 			return false;
 		}
-		return true;
+	}
+
+	/** Oynatıcı kapalı ya da hiç açılmamış (duraklatılmış değil). */
+	static boolean yoldaStoppedState(int st) {
+		return (st == PlaybackStateCompat.STATE_NONE) || (st == PlaybackStateCompat.STATE_STOPPED)
+				|| (st == PlaybackStateCompat.STATE_ERROR);
 	}
 
 	/** Araç bağlantısının kurulduğu an (0: hiç). */
@@ -579,8 +591,16 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		}
 		// araç yeniden bağlanınca Android Auto duraklatılmış TV'yi "oynat" ile sürdürüyordu: görüntüsüz video çözülürken
 		// bağlantı 15-30 sn'de bir kopuyordu (araç günlüğü). Bağlantıdan hemen sonra dışarıdan gelen oynat TV'yi açmaz.
-		if (((getPlaybackState().getState() != PlaybackStateCompat.STATE_PAUSED) || yoldaJustConnected())
-				&& yoldaBlockStartTv()) {
+		int st = getPlaybackState().getState();
+		if (yoldaExternal()) {
+			try {
+				me.aap.fermata.ui.fragment.YoldaLog.add("Dışarıdan oynat isteği: "
+						+ session.getCurrentControllerInfo().getPackageName() + " · durum " + st);
+			} catch (Throwable ignore) {
+			}
+		}
+		if (((st != PlaybackStateCompat.STATE_PAUSED) || yoldaJustConnected())
+				&& yoldaBlockStartTv(yoldaStoppedState(st))) {
 			lib.getLastPlayedItem().main().onSuccess(last -> {
 				if (yoldaIsTv(last)) {
 					me.aap.fermata.ui.fragment.YoldaLog.add("Açılışta dışarıdan oynat isteği: son çalan TV, kendiliğinden açılmadı");

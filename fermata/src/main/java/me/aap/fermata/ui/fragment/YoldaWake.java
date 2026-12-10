@@ -454,7 +454,37 @@ public final class YoldaWake {
 	 * başına iki kez, arada hiç konuşma olmadan pek çıkmaz; kullanıcı duyulmayınca yineler.
 	 */
 	static boolean repeatWake(long now, long lastNear, long lastSpeech) {
-		return (lastNear > 0) && (now - lastNear <= REPEAT_MS) && (now - lastNear >= 1500) && (lastSpeech < lastNear);
+		// iki ayrı kesin sonuç: araçta peş peşe söylenen iki deneme 1,2 sn arayla geldi (araç günlüğü 10 Ara)
+		return (lastNear > 0) && (now - lastNear <= REPEAT_MS) && (now - lastNear >= 800) && (lastSpeech < lastNear);
+	}
+
+	/** Son ara sonuçta "yolda" duyulduğu an (kesin sonuç sonra "yola" diye gelebiliyor). */
+	private static long lastPartialYoldaAt;
+
+	/**
+	 * Tek başına "yola": araçta "hey yolda" çoğu kez yalnız "yola" diye geliyor (araç günlüğü 10 Ara: 0.97, 0.78,
+	 * 0.59, 0.35; ara sonuç "yolda"). Tek başına uyandırmaz (gündelik sözcük), yalnız "neredeyse" sayılır: ikinci kez
+	 * söylenirse açılır. Güven en az 0.5 (bir şey çalarken 0.75); ara sonuç az önce "yolda" dediyse güvene bakılmaz.
+	 */
+	static boolean loneYola(String json, boolean playing, boolean partialYolda) {
+		if ((json == null) || json.contains("\"partial\"")) return false;
+		try {
+			org.json.JSONObject o = new org.json.JSONObject(json);
+			String[] w = o.optString("text", "").trim().split("\\s+");
+			int lead = (w.length == 2 && w[0].equals("[unk]")) ? 1 : 0;
+			if ((w.length - lead != 1) || !w[lead].equals("yola")) return false;
+			org.json.JSONArray r = o.optJSONArray("result");
+			if (r == null) return false;
+			for (int i = 0; i < r.length(); i++) {
+				org.json.JSONObject x = r.getJSONObject(i);
+				if (!x.optString("word").equals("yola")) continue;
+				double d = x.optDouble("end", -1) - x.optDouble("start", 0);
+				if ((d < MIN_DUR) || (d > 1.2)) return false;
+				return partialYolda || (x.optDouble("conf", 0) >= (playing ? 0.75 : 0.5));
+			}
+		} catch (Throwable ignore) {
+		}
+		return false;
 	}
 
 	/** Uyandırma sözcüğü tek başına mı söylendi: önceki konuşmadan en az 2 sn sonra (sıkı kipte). */
@@ -501,8 +531,9 @@ public final class YoldaWake {
 		MainActivityDelegate oo = (carOwner != null) ? carOwner : owner;
 		boolean strict = (oo == null) || isStrict(oo.getContext());
 		long t0 = System.currentTimeMillis();
+		if ((json != null) && json.contains("\"partial\"") && json.contains("yolda")) lastPartialYoldaAt = t0;
 		if (!isWake(json, playing, strict)) {
-			if (strict && nearWake(json, playing)) {
+			if ((strict && nearWake(json, playing)) || loneYola(json, playing, t0 - lastPartialYoldaAt < 3000)) {
 				if (repeatWake(t0, lastNearAt, lastSpeechAt)) {
 					YoldaLog.add("Hey Yolda: ikinci denemede kabul edildi (güven düşüktü)");
 					lastNearAt = 0;

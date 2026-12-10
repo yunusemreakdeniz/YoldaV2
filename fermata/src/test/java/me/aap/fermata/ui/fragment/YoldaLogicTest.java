@@ -384,6 +384,22 @@ public class YoldaLogicTest {
 		org.junit.Assert.assertFalse(YoldaWake.repeatWake(100_000, 60_000, 70_000)); // arada konuşma var
 		org.junit.Assert.assertFalse(YoldaWake.repeatWake(200_000, 60_000, 10_000)); // çok önceydi
 		org.junit.Assert.assertFalse(YoldaWake.repeatWake(100_000, 0, 0)); // önceki yok
+		assertTrue(YoldaWake.repeatWake(61_200, 60_000, 10_000)); // araçta peş peşe iki deneme, 1,2 sn arayla
+		org.junit.Assert.assertFalse(YoldaWake.repeatWake(60_300, 60_000, 10_000)); // aynı anda iki sonuç
+		// araç günlüğü 10 Ara: "hey yolda" yalnız "yola" diye geldi; tek başına uyandırmaz, "neredeyse" sayılır
+		String yola = "{ \"result\" : [{ \"conf\" : 0.776618, \"end\" : 222.660175, \"start\" : 222.480006, \"word\" : \"yola\" }], \"text\" : \"yola\" }";
+		org.junit.Assert.assertFalse(YoldaWake.isWake(yola, false, true));
+		org.junit.Assert.assertFalse(YoldaWake.isWake(yola, true, true));
+		assertTrue(YoldaWake.loneYola(yola, false, false));
+		assertTrue(YoldaWake.loneYola(yola, true, false)); // TV açıkken 0.78
+		String weak = yola.replace("0.776618", "0.351741");
+		org.junit.Assert.assertFalse(YoldaWake.loneYola(weak, false, false));
+		assertTrue(YoldaWake.loneYola(weak, false, true)); // ara sonuç az önce "yolda" dedi
+		org.junit.Assert.assertFalse(YoldaWake.loneYola(yola.replace("0.776618", "0.6"), true, false)); // çalarken eşik 0.75
+		org.junit.Assert.assertFalse(YoldaWake.loneYola("{\"partial\" : \"yola\"}", false, true));
+		org.junit.Assert.assertFalse(YoldaWake.loneYola("{\"text\" : \"yola\"}", false, true)); // süre bilinmiyor
+		org.junit.Assert.assertFalse(YoldaWake.loneYola(yola.replace("\"text\" : \"yola\"", "\"text\" : \"yola [unk]\""), false, true));
+		org.junit.Assert.assertFalse(YoldaWake.loneYola(yola.replace("222.660175", "224.0"), false, true)); // uzatılmış
 		assertTrue(YoldaWake.isolated(10_000, 7_500, true));
 		assertTrue(YoldaWake.isolated(10_000, 9_900, false));
 		assertTrue(YoldaWake.hasSpeech("{\"text\" : \"[unk] [unk]\"}"));
