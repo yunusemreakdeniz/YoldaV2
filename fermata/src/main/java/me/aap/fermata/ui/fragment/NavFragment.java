@@ -515,6 +515,34 @@ public class NavFragment extends MainActivityFragment {
 		}
 	}
 
+	/**
+	 * Yol tarifini başka bir ekrandan başlat (telefon kumandası): {@code ctx} araç etkinliğininse araçtaki
+	 * haritada açılır. Son gidilenlere de yazılır. @return açılabildiyse true.
+	 */
+	static boolean navigateFrom(Context ctx, String dest) {
+		String d = (dest == null) ? "" : dest.trim();
+		if (d.isEmpty()) return false;
+		android.content.SharedPreferences p = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+		List<String> l = recent(ctx);
+		l.remove(d);
+		l.add(0, d);
+		JSONArray a = new JSONArray();
+		for (int i = 0; i < l.size() && i < 6; i++) a.put(l.get(i));
+		p.edit().putString("nav_recent", a.toString()).apply();
+		Intent i = p.getBoolean("nav_waze", false)
+				? new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?q=" + Uri.encode(d) + "&navigate=yes")).setPackage(WAZE)
+				: new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(d))).setPackage(MAPS);
+		if (launch(ctx, i)) return true;
+		return launch(ctx, new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(d))));
+	}
+
+	/** Kayıtlı Ev / İş adresi ("nav_home" / "nav_work"); yoksa null. */
+	@Nullable
+	static String savedPlace(Context ctx, String key) {
+		String v = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null);
+		return ((v == null) || v.trim().isEmpty()) ? null : v;
+	}
+
 	/** Yakındakileri haritada göster (en yakını seçmek kullanıcıda). */
 	private void showNearby(Context ctx, String query) {
 		Intent i = waze()

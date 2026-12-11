@@ -245,6 +245,156 @@ public class YoldaRemoteTest {
 		shot("kumanda_yeniden");
 	}
 
+	/** Çalan kartı: kanal açılınca favoriye eklenir, Favoriler sekmesinde görünür; ses düğmeleri çalışır. */
+	@Test
+	public void favoriVeSes() {
+		open();
+		onMain(a -> {
+			YoldaRemote.find(a).searchForTest(YoldaRemote.TAB_TV, "trt");
+			return null;
+		});
+		boolean listed = waitFor(20_000, () -> onMain(a -> YoldaRemote.find(a).rowsForTest() > 0));
+		Assume.assumeTrue("Kanal listesi yok (TV eklentisi kapalı)", listed);
+		assertTrue(onMain(a -> YoldaRemote.find(a).clickFirstForTest()));
+		assertTrue("Favori düğmesi görünmeli", waitFor(10_000, () -> onMain(a -> {
+			YoldaRemote r = YoldaRemote.find(a);
+			r.refreshNow();
+			return r.favShownForTest();
+		})));
+		String vol = onMain(a -> YoldaRemote.find(a).volumeForTest().toString());
+		assertTrue("Ses düzeyi yazmalı: " + vol, vol.startsWith("Ses %"));
+		onMain(a -> {
+			YoldaRemote r = YoldaRemote.find(a);
+			r.volumeStepForTest(1);
+			r.volumeStepForTest(-1);
+			return null;
+		});
+		Context ctx = ctx();
+		int before = YoldaFavs.load(ctx).size();
+		boolean wasFav = onMain(a -> {
+			String[] e = YoldaFavs.entryOf(curOrOpening(a));
+			return (e != null) && YoldaFavs.contains(ctx, e[0], e[2]);
+		});
+		onMain(a -> {
+			YoldaRemote.find(a).toggleFavForTest();
+			return null;
+		});
+		waitIdle(400);
+		YoldaDeck.Card added = null;
+		for (YoldaDeck.Card c : YoldaFavs.load(ctx)) {
+			if (c.title().toLowerCase(java.util.Locale.ROOT).contains("trt")) added = c;
+		}
+		try {
+			if (!wasFav) assertEquals("Favori eklenmeli", before + 1, YoldaFavs.load(ctx).size());
+			assertNotNull("TRT favorilerde olmalı", added);
+			shot("kumanda_calan");
+			String name = added.title();
+			onMain(a -> {
+				YoldaRemote.find(a).tabForTest(YoldaRemote.TAB_FAVS);
+				return null;
+			});
+			waitIdle(500);
+			assertTrue("Favoriler sekmesinde görünmeli", onMain(a -> YoldaRemote.find(a).resultsHaveTextForTest(name)));
+			shot("kumanda_favoriler");
+		} finally {
+			if (!wasFav && (added != null)) YoldaFavs.remove(ctx, added.type(), added.data());
+		}
+	}
+
+	/** Yol sekmesi: boşken yerler ya da yönerge; yazınca yazının kendisi ilk satırda (ağsız), öneriler sonra. */
+	@Test
+	public void yolSekmesi() {
+		open();
+		onMain(a -> {
+			YoldaRemote.find(a).tabForTest(YoldaRemote.TAB_NAV);
+			return null;
+		});
+		waitIdle(500);
+		assertTrue("Yol sekmesi boş olmamalı", onMain(a -> {
+			YoldaRemote r = YoldaRemote.find(a);
+			return r.resultsHaveTextForTest("yol tarifi") || r.resultsHaveTextForTest("Yerler");
+		}));
+		onMain(a -> {
+			YoldaRemote.find(a).searchForTest(YoldaRemote.TAB_NAV, "Kadıköy");
+			return null;
+		});
+		assertTrue("Yazılan yer ilk satırda", waitFor(3000, () -> onMain(a -> YoldaRemote.find(a).resultsHaveTextForTest("“Kadıköy”"))));
+		assertTrue("Satır dokunulabilir", onMain(a -> YoldaRemote.find(a).rowsForTest() >= 1));
+		shot("kumanda_yol");
+		boolean more = waitFor(15_000, () -> onMain(a -> YoldaRemote.find(a).rowsForTest() > 1));
+		Log.i(TAG, "Kumanda yol önerileri: " + (more ? "geldi" : "gelmedi (ağ?)"));
+		if (more) shot("kumanda_yol_oneriler");
+	}
+
+	/** Sıra: çalan şarkı yokken bilgi yazısı; sekmeye dokununca sıradan çıkılır. */
+	@Test
+	public void siraBosken() {
+		open();
+		onMain(a -> {
+			YoldaRemote r = YoldaRemote.find(a);
+			r.showQueueForTest();
+			assertTrue(r.queueShownForTest());
+			assertTrue("Sıra yok yazısı", r.resultsHaveTextForTest("Sıra yok"));
+			r.tabForTest(YoldaRemote.TAB_MUSIC);
+			assertFalse("Sekme seçilince sıradan çıkılmalı", r.queueShownForTest());
+			return null;
+		});
+	}
+
+	/** Sesle arama: duyulan yazı kutuya girer ve aranır (emülatörde mikrofon yok: sonuç doğrudan verilir). */
+	@Test
+	public void sesleAramaSonucuArar() {
+		open();
+		onMain(a -> {
+			YoldaRemote.find(a).tabForTest(YoldaRemote.TAB_TV);
+			return null;
+		});
+		boolean listed = waitFor(20_000, () -> onMain(a -> YoldaRemote.find(a).rowsForTest() > 0));
+		Assume.assumeTrue("Kanal listesi yok (TV eklentisi kapalı)", listed);
+		int all = onMain(a -> YoldaRemote.find(a).rowsForTest());
+		onMain(a -> {
+			YoldaRemote.find(a).voiceResult("trt");
+			return null;
+		});
+		waitIdle(500);
+		int trt = onMain(a -> YoldaRemote.find(a).rowsForTest());
+		assertTrue("Sesle arama süzmeli (" + trt + " / " + all + ")", (trt > 0) && (trt <= all));
+	}
+
+	/** Şarkı listesi araçta çalınca sıra görünür, ilerleme çubuğu gelir. Ağ yoksa atlanır. */
+	@Test
+	public void siraVeIlerleme() {
+		open();
+		onMain(a -> {
+			YoldaRemote.find(a).searchForTest(YoldaRemote.TAB_MUSIC, "Tarkan");
+			return null;
+		});
+		boolean found = waitFor(45_000, () -> onMain(a -> YoldaRemote.find(a).rowsForTest() > 1));
+		Assume.assumeTrue("Şarkı araması sonuç vermedi (ağ)", found);
+		assertTrue(onMain(a -> YoldaRemote.find(a).clickFirstForTest()));
+		Assume.assumeTrue("Şarkı başlamadı (ağ)", waitFor(15_000, () -> YoldaMusicPlayer.nowPlayingId() != null));
+		onMain(a -> {
+			YoldaRemote.find(a).showQueueForTest();
+			return null;
+		});
+		waitIdle(500);
+		assertTrue("Sırada çalan işaretli", onMain(a -> YoldaRemote.find(a).resultsHaveTextForTest("Çalıyor")));
+		assertTrue("Sıradaki şarkılar listelenmeli", onMain(a -> YoldaRemote.find(a).rowsForTest() > 0));
+		shot("kumanda_sira");
+		boolean prog = waitFor(30_000, () -> onMain(a -> {
+			YoldaRemote r = YoldaRemote.find(a);
+			r.refreshNow();
+			return r.progressShownForTest();
+		}));
+		Log.i(TAG, "Kumanda ilerleme çubuğu: " + (prog ? "göründü" : "görünmedi (şarkı çalmadı?)"));
+		if (prog) shot("kumanda_ilerleme");
+	}
+
+	private static me.aap.fermata.media.lib.MediaLib.PlayableItem curOrOpening(MainActivityDelegate a) {
+		me.aap.fermata.media.lib.MediaLib.PlayableItem op = me.aap.fermata.media.service.MediaSessionCallback.yoldaOpeningItem();
+		return (op != null) ? op : a.getCurrentPlayable();
+	}
+
 	// ---- yardımcılar ----
 
 	private static int Color_alpha(int c) {

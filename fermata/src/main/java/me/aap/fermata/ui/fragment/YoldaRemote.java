@@ -1,7 +1,15 @@
 package me.aap.fermata.ui.fragment;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.media.AudioManager;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -20,6 +28,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.core.content.ContextCompat;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -34,6 +43,8 @@ import me.aap.fermata.media.yt.YtMusic;
 import me.aap.fermata.media.yt.YtMusicItem;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.YoldaKit;
+import me.aap.fermata.ui.view.YoldaNowPlaying;
+import me.aap.fermata.ui.view.YoldaSeekLine;
 import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.utils.app.App;
 import me.aap.utils.log.Log;
@@ -56,17 +67,46 @@ public final class YoldaRemote extends FrameLayout {
 	@VisibleForTesting
 	static volatile MainActivityDelegate testCar;
 
-	private static final int TAB_MUSIC = 0, TAB_VIDEO = 1, TAB_TV = 2;
-	private static final String[] TABS = {"Müzik", "Video", "TV · Radyo"};
+	static final int TAB_MUSIC = 0, TAB_VIDEO = 1, TAB_TV = 2, TAB_NAV = 3, TAB_FAVS = 4;
+	private static final String[] TABS = {"Müzik", "Video", "TV · Radyo", "Yol", "Favoriler"};
 
 	private final MainActivityDelegate phone;
 	private final LinearLayout col, results;
 	private final FrameLayout tabsBox;
 	private final EditText input;
 	private final TextView nowTitle, nowSub, sentNote;
-	private final ImageView playBtn;
+	private final ImageView playBtn, favBtn, cover, micBtn;
+	private final LinearLayout times;
+	private final YoldaSeekLine seek;
+	private final TextView posTxt, durTxt, volTxt, queueRow;
 	private int tab = TAB_MUSIC;
 	private int seq;
+	/** Sonuç alanında sıra gösteriliyor (sekmeden bağımsız). */
+	private boolean queueMode;
+	/** İlerleme çubuğu: süre (ms) ve sitede mi çalıyor. */
+	private long progDur;
+	private boolean progWeb;
+	@Nullable
+	private String coverKey, guideKey;
+	@Nullable
+	private SpeechRecognizer rec;
+	private final Runnable tick = new Runnable() {
+		@Override
+		public void run() {
+			if (!isAttachedToWindow()) return;
+			try {
+				MainActivityDelegate c = car();
+				if (c != null) updateProgress(c);
+				if ((tab == TAB_NAV) && !queueMode && (rec == null) && input.getText().toString().trim().isEmpty()) {
+					String k = guideKey(YoldaMapsNav.guide());
+					if (!k.equals(guideKey)) showDefault();
+				}
+			} catch (Throwable ex) {
+				Log.w("Kumanda: ilerleme: ", ex);
+			}
+			postDelayed(this, 1000);
+		}
+	};
 	@Nullable
 	private List<MediaLib.PlayableItem> channels;
 	private final Runnable debounce = () -> search(false);
@@ -217,15 +257,58 @@ public final class YoldaRemote extends FrameLayout {
 		});
 		col.addView(YoldaKit.header(c, "Araç kumandası", "Araç ekranına bağlı", phoneView));
 
-		// araçta çalan
+		// araçta çalan: kapak, ad, favori; ilerleme; düğmeler; ses; sıra
 		LinearLayout now = YoldaKit.card(c, 14, 20);
 		now.addView(YoldaKit.label(c, "Araçta çalıyor"));
+		LinearLayout info = YoldaKit.hbox(c);
+		info.setGravity(Gravity.CENTER_VERTICAL);
+		cover = new ImageView(c);
+		cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		cover.setBackground(YoldaKit.fill(c, 0x33FFFFFF, 14));
+		cover.setClipToOutline(true);
+		cover.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+		info.addView(cover, new LinearLayout.LayoutParams(YoldaKit.dp(c, 56), YoldaKit.dp(c, 56)));
+		LinearLayout names = YoldaKit.vbox(c);
 		nowTitle = YoldaKit.one(c, "", 18, true, t.ink);
-		LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
-		tp.topMargin = YoldaKit.dp(c, 8);
-		now.addView(nowTitle, tp);
+		names.addView(nowTitle, new LinearLayout.LayoutParams(-1, -2));
 		nowSub = YoldaKit.one(c, "", 13, false, t.muted);
-		now.addView(nowSub, new LinearLayout.LayoutParams(-1, -2));
+		names.addView(nowSub, new LinearLayout.LayoutParams(-1, -2));
+		LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, -2, 1f);
+		np.leftMargin = np.rightMargin = YoldaKit.dp(c, 12);
+		info.addView(names, np);
+		favBtn = YoldaKit.round(c, R.drawable.yi_star_border, "Favorilere ekle", YoldaKit.Kind.GHOST, 44, v -> toggleFav());
+		info.addView(favBtn, new LinearLayout.LayoutParams(YoldaKit.dp(c, 44), YoldaKit.dp(c, 44)));
+		LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
+		ilp.topMargin = YoldaKit.dp(c, 10);
+		now.addView(info, ilp);
+
+		times = YoldaKit.hbox(c);
+		times.setGravity(Gravity.CENTER_VERTICAL);
+		posTxt = YoldaKit.one(c, "0:00", 12, false, t.muted);
+		durTxt = YoldaKit.one(c, "0:00", 12, false, t.muted);
+		seek = new YoldaSeekLine(c);
+		seek.setContentDescription("İlerleme: sürükleyerek araçta sar");
+		seek.setListener(new YoldaSeekLine.Listener() {
+			@Override
+			public void onDrag(float f) {
+				if (progDur > 0) posTxt.setText(MusicFragment.fmt((long) (progDur * f) / 1000));
+			}
+
+			@Override
+			public void onSeek(float f) {
+				seekTo(f);
+			}
+		});
+		times.addView(posTxt);
+		LinearLayout.LayoutParams sk = new LinearLayout.LayoutParams(0, YoldaKit.dp(c, 40), 1f);
+		sk.leftMargin = sk.rightMargin = YoldaKit.dp(c, 6);
+		times.addView(seek, sk);
+		times.addView(durTxt);
+		times.setVisibility(GONE);
+		LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+		tlp.topMargin = YoldaKit.dp(c, 6);
+		now.addView(times, tlp);
+
 		LinearLayout ctl = YoldaKit.hbox(c);
 		ctl.setGravity(Gravity.CENTER);
 		ImageView prev = YoldaKit.round(c, R.drawable.yi_prev, "Önceki", YoldaKit.Kind.GHOST, 52, v -> control(-1));
@@ -237,8 +320,35 @@ public final class YoldaRemote extends FrameLayout {
 		ctl.addView(playBtn, mp);
 		ctl.addView(next);
 		LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
-		cp.topMargin = YoldaKit.dp(c, 12);
+		cp.topMargin = YoldaKit.dp(c, 8);
 		now.addView(ctl, cp);
+
+		// araç sesi
+		LinearLayout vol = YoldaKit.hbox(c);
+		vol.setGravity(Gravity.CENTER_VERTICAL);
+		vol.addView(YoldaKit.pill(c, "Ses −", YoldaKit.Kind.GHOST, R.drawable.yi_volume, v -> volume(-1)),
+				new LinearLayout.LayoutParams(-2, YoldaKit.dp(c, 44)));
+		volTxt = YoldaKit.one(c, "", 13, true, t.muted);
+		volTxt.setGravity(Gravity.CENTER);
+		vol.addView(volTxt, new LinearLayout.LayoutParams(0, -2, 1f));
+		vol.addView(YoldaKit.pill(c, "Ses +", YoldaKit.Kind.GHOST, R.drawable.yi_volume, v -> volume(1)),
+				new LinearLayout.LayoutParams(-2, YoldaKit.dp(c, 44)));
+		LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
+		vp.topMargin = YoldaKit.dp(c, 12);
+		now.addView(vol, vp);
+
+		// sıradakiler
+		queueRow = YoldaKit.one(c, "", 14, true, t.ink);
+		queueRow.setBackground(YoldaKit.fill(c, 0x1FFFFFFF, 14));
+		queueRow.setPadding(YoldaKit.dp(c, 14), 0, YoldaKit.dp(c, 14), 0);
+		queueRow.setGravity(Gravity.CENTER_VERTICAL);
+		queueRow.setClickable(true);
+		queueRow.setFocusable(true);
+		queueRow.setOnClickListener(v -> showQueue());
+		queueRow.setVisibility(GONE);
+		LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(-1, YoldaKit.dp(c, 44));
+		qp.topMargin = YoldaKit.dp(c, 10);
+		now.addView(queueRow, qp);
 		add(now, 16);
 
 		tabsBox = new FrameLayout(c);
@@ -280,12 +390,17 @@ public final class YoldaRemote extends FrameLayout {
 			@Override
 			public void afterTextChanged(Editable s) {
 				removeCallbacks(debounce);
-				postDelayed(debounce, (tab == TAB_TV) ? 150 : 900);
+				if (rec != null) return; // sesle aramada kutu boşaltılırken aranmasın
+				postDelayed(debounce, ((tab == TAB_TV) || (tab == TAB_FAVS)) ? 150 : (tab == TAB_NAV) ? 450 : 900);
 			}
 		});
 		LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(0, YoldaKit.dp(c, 52), 1f);
 		ip.leftMargin = YoldaKit.dp(c, 8);
 		box.addView(input, ip);
+		micBtn = YoldaKit.round(c, R.drawable.yi_mic, "Sesle ara", YoldaKit.Kind.GHOST, 40, v -> toggleVoice());
+		LinearLayout.LayoutParams mcp = new LinearLayout.LayoutParams(YoldaKit.dp(c, 40), YoldaKit.dp(c, 40));
+		mcp.rightMargin = YoldaKit.dp(c, 6);
+		box.addView(micBtn, mcp);
 		box.addView(YoldaKit.pill(c, "Ara", YoldaKit.Kind.PRIMARY, 0, v -> search(true)),
 				new LinearLayout.LayoutParams(-2, YoldaKit.dp(c, 44)));
 		add(box, 12);
@@ -310,13 +425,42 @@ public final class YoldaRemote extends FrameLayout {
 
 	private void showTabs() {
 		tabsBox.removeAllViews();
-		tabsBox.addView(YoldaKit.segmented(getContext(), TABS, tab, k -> {
-			if (k == tab) return;
+		java.util.function.IntConsumer pick = k -> {
+			if ((k == tab) && !queueMode) return;
 			tab = k;
+			queueMode = false;
 			showTabs();
 			search(false);
-		}), new LayoutParams(-1, -2));
-		input.setHint((tab == TAB_MUSIC) ? "Şarkı, sanatçı ara" : (tab == TAB_VIDEO) ? "YouTube'da video ara" : "Kanal ya da radyo ara");
+		};
+		// beş sekme dar telefona sığmaz: orada yatay kayan çipler
+		boolean narrow = getResources().getConfiguration().screenWidthDp < 520;
+		tabsBox.addView(narrow ? YoldaKit.chips(getContext(), TABS, queueMode ? -1 : tab, pick)
+				: YoldaKit.segmented(getContext(), TABS, queueMode ? -1 : tab, pick), new LayoutParams(-1, -2));
+		if (rec == null) input.setHint(hint());
+	}
+
+	private String hint() {
+		return switch (tab) {
+			case TAB_VIDEO -> "YouTube'da video ara";
+			case TAB_TV -> "Kanal ya da radyo ara";
+			case TAB_NAV -> "Nereye gidelim?";
+			case TAB_FAVS -> "Favorilerde ara";
+			default -> "Şarkı, sanatçı ara";
+		};
+	}
+
+	@Override
+	protected void onAttachedToWindow() {
+		super.onAttachedToWindow();
+		removeCallbacks(tick);
+		postDelayed(tick, 1000);
+	}
+
+	@Override
+	protected void onDetachedFromWindow() {
+		removeCallbacks(tick);
+		stopVoice();
+		super.onDetachedFromWindow();
 	}
 
 	/** Araçta çalanı ve oynat / duraklat simgesini güncelle. */
@@ -325,6 +469,8 @@ public final class YoldaRemote extends FrameLayout {
 		if (c == null) return;
 		String title = null, sub = null;
 		boolean playing = false;
+		String img = null;
+		int icon = R.drawable.yi_music;
 		try {
 			MediaSessionCallback cb = c.getMediaSessionCallback();
 			playing = cb.isPlaying();
@@ -333,7 +479,9 @@ public final class YoldaRemote extends FrameLayout {
 			if (tr != null) {
 				title = tr.title();
 				sub = (tr.artist() != null) ? tr.artist() : "Müzik";
+				img = tr.thumb();
 			} else if (pi != null) {
+				icon = pi.isVideo() ? R.drawable.yi_tv : pi.isStream() ? R.drawable.yi_live : R.drawable.yi_music;
 				title = pi.getName();
 				if ((title == null) || title.startsWith("http")) title = "YouTube";
 				sub = pi.isVideo() ? (pi.isStream() ? "Canlı yayın" : "Video") : (pi.isStream() ? "Radyo" : "Ses");
@@ -349,6 +497,278 @@ public final class YoldaRemote extends FrameLayout {
 		if (!sub.contentEquals(nowSub.getText())) nowSub.setText(sub);
 		playBtn.setImageResource(playing ? R.drawable.yi_pause : R.drawable.yi_play);
 		playBtn.setContentDescription(playing ? "Duraklat" : "Oynat");
+		showCover(c, img, icon, title);
+		String[] fe = favEntry(c);
+		boolean fav = (fe != null) && YoldaFavs.contains(getContext(), fe[0], fe[2]);
+		favBtn.setVisibility((fe != null) ? VISIBLE : INVISIBLE);
+		favBtn.setImageResource(fav ? R.drawable.yi_star : R.drawable.yi_star_border);
+		favBtn.setContentDescription(fav ? "Favorilerden çıkar" : "Favorilere ekle");
+		updateVolume();
+		updateQueueRow(c);
+		updateProgress(c);
+	}
+
+	/** Kapak (şarkıda) ya da tür simgesi (kanal, radyo, boşta). */
+	private void showCover(MainActivityDelegate c, @Nullable String img, int icon, String title) {
+		String key = (img != null) ? img : ("i" + icon + title);
+		if (key.equals(coverKey)) return;
+		coverKey = key;
+		int pad = YoldaKit.dp(getContext(), 14);
+		cover.setPadding(pad, pad, pad, pad);
+		cover.setImageResource(icon);
+		cover.setImageTintList(android.content.res.ColorStateList.valueOf(YoldaKit.accent(getContext())));
+		if (img == null) return;
+		c.getLib().getBitmap(img, true, true).main().onCompletion((bmp, err) -> {
+			if ((bmp == null) || !key.equals(coverKey)) return;
+			cover.setPadding(0, 0, 0, 0);
+			cover.setImageTintList(null);
+			cover.setImageBitmap(bmp);
+		});
+	}
+
+	/** İlerleme: sitede çalan şarkıda sayfadan, oynatıcıda motordan; canlı yayında gizli. */
+	private void updateProgress(MainActivityDelegate c) {
+		long p = 0, d = 0;
+		boolean web = false;
+		try {
+			double[] wp = YoldaMusicPlayer.webProgress();
+			if (wp != null) {
+				web = true;
+				p = (long) (wp[0] * 1000);
+				d = (long) (wp[1] * 1000);
+			} else if (!YoldaMusicPlayer.playingViaYoutube()) {
+				MediaSessionCallback cb = c.getMediaSessionCallback();
+				MediaLib.PlayableItem pi = c.getCurrentPlayable();
+				var eng = cb.getEngine();
+				if ((pi != null) && (eng != null) && eng.canSeek()) {
+					d = YoldaNowPlaying.durationOf(pi);
+					p = YoldaNowPlaying.positionOf(cb);
+				}
+			}
+		} catch (Throwable ex) {
+			d = 0;
+		}
+		progDur = d;
+		progWeb = web;
+		int vis = (d > 0) ? VISIBLE : GONE;
+		if (times.getVisibility() != vis) times.setVisibility(vis);
+		if ((d <= 0) || seek.isDragging()) return;
+		seek.setProgress(Math.min(1f, p / (float) d));
+		posTxt.setText(MusicFragment.fmt(p / 1000));
+		durTxt.setText(MusicFragment.fmt(d / 1000));
+	}
+
+	private void seekTo(float f) {
+		MainActivityDelegate c = car();
+		long d = progDur;
+		if ((c == null) || (d <= 0)) return;
+		long to = (long) (d * Math.max(0f, Math.min(1f, f)));
+		try {
+			if (progWeb) YoldaMusicPlayer.seekWeb(to / 1000.0);
+			else c.getMediaSessionCallback().onSeekTo(to);
+			YoldaLog.add("Kumanda: " + MusicFragment.fmt(to / 1000) + " konumuna sarıldı");
+		} catch (Throwable ex) {
+			YoldaLog.add("Kumanda: sarılamadı: " + ex);
+		}
+		postDelayed(() -> {
+			MainActivityDelegate cc = car();
+			if (cc != null) updateProgress(cc);
+		}, 600);
+	}
+
+	// ---- ses ----
+
+	@Nullable
+	private AudioManager audio() {
+		return (AudioManager) getContext().getApplicationContext().getSystemService(Context.AUDIO_SERVICE);
+	}
+
+	/** Araçta çalan ses (aynı telefon, aynı müzik akışı): -1 kıs, 1 aç. */
+	private void volume(int dir) {
+		AudioManager am = audio();
+		if (am == null) return;
+		try {
+			am.adjustStreamVolume(AudioManager.STREAM_MUSIC, (dir > 0) ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
+			YoldaLog.add("Kumanda: ses " + ((dir > 0) ? "açıldı" : "kısıldı") + " (%" + volumePct(am) + ")");
+		} catch (Throwable ex) { // "Rahatsız etme" açıkken sesi değiştirmek yasak olabilir
+			YoldaLog.add("Kumanda: ses değiştirilemedi: " + ex);
+		}
+		updateVolume();
+	}
+
+	private static int volumePct(AudioManager am) {
+		int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+		return (max <= 0) ? 0 : Math.round(100f * am.getStreamVolume(AudioManager.STREAM_MUSIC) / max);
+	}
+
+	private void updateVolume() {
+		AudioManager am = audio();
+		String s = (am == null) ? "" : ("Ses %" + volumePct(am));
+		if (!s.contentEquals(volTxt.getText())) volTxt.setText(s);
+	}
+
+	// ---- favori ----
+
+	/** Çalanın favori karşılığı (tür, ad, veri, logo); eklenemeyen içerikte null. */
+	@Nullable
+	private static String[] favEntry(MainActivityDelegate c) {
+		try {
+			YtMusic.Track tr = YoldaMusicPlayer.playingViaYoutube() ? YoldaMusicPlayer.current() : null;
+			if (tr != null) {
+				return new String[]{YoldaFavs.SONG, tr.title() + ((tr.artist() != null) ? " · " + tr.artist() : ""),
+						YoldaFavs.songData(tr), tr.thumb()};
+			}
+			MediaLib.PlayableItem op = MediaSessionCallback.yoldaOpeningItem();
+			return YoldaFavs.entryOf((op != null) ? op : c.getCurrentPlayable());
+		} catch (Throwable ex) {
+			return null;
+		}
+	}
+
+	private void toggleFav() {
+		MainActivityDelegate c = car();
+		if (c == null) {
+			gone();
+			return;
+		}
+		String[] e = favEntry(c);
+		if (e == null) return;
+		Context ctx = getContext();
+		if (YoldaFavs.contains(ctx, e[0], e[2])) {
+			YoldaFavs.remove(ctx, e[0], e[2]);
+			note("“" + e[1] + "” favorilerden çıkarıldı");
+		} else {
+			YoldaFavs.add(ctx, e[0], e[1], e[2], e[3]);
+			note("★ “" + e[1] + "” favorilere eklendi");
+		}
+		YoldaLog.add("Kumanda: favori değişti: " + e[1]);
+		refreshNow();
+		if ((tab == TAB_FAVS) && !queueMode) search(false);
+	}
+
+	// ---- sıra ----
+
+	private void updateQueueRow(MainActivityDelegate c) {
+		YoldaMusicPlayer.Queue q = YoldaMusicPlayer.queueOf(c);
+		int n = (q == null) ? 0 : (q.list().size() - q.index() - 1);
+		if ((n <= 0) || (q.index() < 0)) {
+			if (queueRow.getVisibility() != GONE) queueRow.setVisibility(GONE);
+			return;
+		}
+		StringBuilder sb = new StringBuilder("Sırada ").append(n).append(" şarkı · ");
+		for (int i = q.index() + 1; (i < q.list().size()) && (i <= q.index() + 2); i++) {
+			if (i > q.index() + 1) sb.append(", ");
+			sb.append(q.list().get(i).title());
+		}
+		String s = sb.append("  ›").toString();
+		if (!s.contentEquals(queueRow.getText())) queueRow.setText(s);
+		if (queueRow.getVisibility() != VISIBLE) queueRow.setVisibility(VISIBLE);
+	}
+
+	/** Sonuç alanında sıra: dokun çal, ↑ ↓ ile yer değiştir, ✕ ile çıkar. */
+	private void showQueue() {
+		MainActivityDelegate c = car();
+		if (c == null) {
+			gone();
+			return;
+		}
+		seq++;
+		queueMode = true;
+		showTabs();
+		hideKeyboard();
+		YoldaMusicPlayer.Queue q = YoldaMusicPlayer.queueOf(c);
+		if ((q == null) || (q.index() < 0) || (q.index() >= q.list().size())) {
+			message("Sıra yok: araçta şarkı çalınca burada görünür");
+			return;
+		}
+		Context ctx = getContext();
+		List<YtMusic.Track> l = q.list();
+		results.removeAllViews();
+		section("Sıra");
+		List<View> rows = new ArrayList<>();
+		int end = Math.min(l.size(), q.index() + 31);
+		for (int i = q.index(); i < end; i++) {
+			int k = i;
+			YtMusic.Track tr = l.get(i);
+			View right;
+			View.OnClickListener click = null;
+			if (i == q.index()) {
+				right = YoldaKit.one(ctx, "Çalıyor", 13, true, YoldaKit.accent(ctx));
+			} else {
+				LinearLayout r = YoldaKit.hbox(ctx);
+				if (i > q.index() + 1) r.addView(qBtn(ctx, R.drawable.yi_up, "Yukarı al: " + tr.title(), v -> moveQueued(tr, k, -1)), qlp(ctx, false));
+				if (i < l.size() - 1) r.addView(qBtn(ctx, R.drawable.yi_down, "Aşağı al: " + tr.title(), v -> moveQueued(tr, k, 1)), qlp(ctx, r.getChildCount() > 0));
+				r.addView(qBtn(ctx, R.drawable.yi_close, "Sıradan çıkar: " + tr.title(), v -> removeQueued(tr, k)), qlp(ctx, r.getChildCount() > 0));
+				right = r;
+				click = v -> playFromQueue(tr, k);
+			}
+			rows.add(YoldaKit.row(ctx, R.drawable.yi_music, YoldaKit.accent(ctx), tr.title(), songSub(tr), right, click));
+		}
+		results.addView(YoldaKit.list(ctx, rows), new LinearLayout.LayoutParams(-1, -2));
+	}
+
+	private static ImageView qBtn(Context c, int icon, String desc, View.OnClickListener click) {
+		return YoldaKit.round(c, icon, desc, YoldaKit.Kind.GHOST, 38, click);
+	}
+
+	private static LinearLayout.LayoutParams qlp(Context c, boolean gap) {
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(YoldaKit.dp(c, 38), YoldaKit.dp(c, 38));
+		if (gap) lp.leftMargin = YoldaKit.dp(c, 6);
+		return lp;
+	}
+
+	/** Sıra bu arada ilerlediyse (şarkı bitti) dokunulan satır başka şarkıya denk gelebilir: kimliğiyle doğrulanır. */
+	@Nullable
+	private YoldaMusicPlayer.Queue checkedQueue(YtMusic.Track tr, int k) {
+		MainActivityDelegate c = car();
+		if (c == null) {
+			gone();
+			return null;
+		}
+		YoldaMusicPlayer.Queue q = YoldaMusicPlayer.queueOf(c);
+		if ((q == null) || (k <= q.index()) || (k >= q.list().size()) || !q.list().get(k).id().equals(tr.id())) {
+			showQueue(); // sıra değişmiş: güncelini göster
+			return null;
+		}
+		return q;
+	}
+
+	private void moveQueued(YtMusic.Track tr, int k, int dir) {
+		YoldaMusicPlayer.Queue q = checkedQueue(tr, k);
+		if (q == null) return;
+		int to = k + dir;
+		if ((to <= q.index()) || (to >= q.list().size())) return;
+		try {
+			Collections.swap(q.list(), k, to);
+			YoldaLog.add("Kumanda: sırada yer değişti: " + tr.title());
+		} catch (Throwable ex) {
+			note("Sıra değiştirilemedi");
+		}
+		showQueue();
+		refreshNow();
+	}
+
+	private void removeQueued(YtMusic.Track tr, int k) {
+		YoldaMusicPlayer.Queue q = checkedQueue(tr, k);
+		if (q == null) return;
+		try {
+			q.list().remove(k);
+			YoldaLog.add("Kumanda: sıradan çıkarıldı: " + tr.title());
+			note("“" + tr.title() + "” sıradan çıkarıldı");
+		} catch (Throwable ex) {
+			note("Sıra değiştirilemedi");
+		}
+		showQueue();
+		refreshNow();
+	}
+
+	private void playFromQueue(YtMusic.Track tr, int k) {
+		YoldaMusicPlayer.Queue q = checkedQueue(tr, k);
+		if (q == null) return;
+		playSong(new ArrayList<>(q.list()), k);
+		postDelayed(() -> {
+			if (queueMode && isAttachedToWindow()) showQueue();
+		}, 1500);
 	}
 
 	/** -1 önceki, 0 oynat / duraklat, 1 sonraki: araçtaki oynatıcıda. */
@@ -379,8 +799,18 @@ public final class YoldaRemote extends FrameLayout {
 		removeCallbacks(debounce);
 		String q = input.getText().toString().trim();
 		int my = ++seq;
+		queueMode = false;
 		if (tab == TAB_TV) {
 			showChannels(q, my);
+			return;
+		}
+		if (tab == TAB_FAVS) {
+			showFavs(q);
+			return;
+		}
+		if (tab == TAB_NAV) {
+			if (q.length() < 2) showDefault();
+			else showPlaces(q, my, explicit);
 			return;
 		}
 		if (q.length() < 2) {
@@ -414,9 +844,334 @@ public final class YoldaRemote extends FrameLayout {
 			else showSongs(rec.subList(0, Math.min(rec.size(), 12)), "Son dinlenenler");
 		} else if (tab == TAB_VIDEO) {
 			message("YouTube'da aramak istediğin videoyu yaz; seçtiğin video araç ekranında açılır");
+		} else if (tab == TAB_NAV) {
+			showNavHome();
+		} else if (tab == TAB_FAVS) {
+			showFavs("");
 		} else {
 			showChannels("", seq);
 		}
+	}
+
+	// ---- yol ----
+
+	private static String guideKey(@Nullable YoldaMapsNav.Guide g) {
+		return (g == null) ? "" : (g.dist() + "|" + g.street() + "|" + g.eta());
+	}
+
+	/** Yol sekmesi boşken: araçtaki rota (varsa), Ev / İş ve son gidilenler. */
+	private void showNavHome() {
+		Context c = getContext();
+		results.removeAllViews();
+		YoldaMapsNav.Guide g = YoldaMapsNav.guide();
+		guideKey = guideKey(g);
+		if (g != null) {
+			LinearLayout card = YoldaKit.card(c, 14, 20);
+			card.addView(YoldaKit.label(c, "Araçta rota"));
+			LinearLayout r = YoldaKit.hbox(c);
+			r.setGravity(Gravity.CENTER_VERTICAL);
+			if (g.arrow() != null) {
+				ImageView a = new ImageView(c);
+				a.setImageBitmap(g.arrow());
+				a.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+				LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(YoldaKit.dp(c, 48), YoldaKit.dp(c, 48));
+				ap.rightMargin = YoldaKit.dp(c, 12);
+				r.addView(a, ap);
+			}
+			LinearLayout tx = YoldaKit.vbox(c);
+			tx.addView(YoldaKit.one(c, g.dist(), 22, true, YoldaKit.theme(c).ink));
+			if ((g.street() != null) && !g.street().isEmpty())
+				tx.addView(YoldaKit.text(c, g.street(), 14, false, YoldaKit.theme(c).muted));
+			r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
+			LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+			rp.topMargin = YoldaKit.dp(c, 8);
+			card.addView(r, rp);
+			if (g.eta() != null) {
+				LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, -2);
+				ep.topMargin = YoldaKit.dp(c, 8);
+				card.addView(YoldaKit.text(c, g.eta(), 14, true, YoldaKit.theme(c).ink), ep);
+			}
+			results.addView(card, new LinearLayout.LayoutParams(-1, -2));
+		}
+		List<View> rows = new ArrayList<>();
+		String home = NavFragment.savedPlace(c, "nav_home"), work = NavFragment.savedPlace(c, "nav_work");
+		if (home != null) rows.add(placeRow(c, R.drawable.yi_home_fill, "Ev", home, home));
+		if (work != null) rows.add(placeRow(c, R.drawable.yi_work, "İş", work, work));
+		for (String r : NavFragment.recent(c)) {
+			if (r.equals(home) || r.equals(work)) continue;
+			rows.add(placeRow(c, R.drawable.yi_history, r, "Son gidilen", r));
+		}
+		if (rows.isEmpty()) {
+			if (g == null) message("Gidilecek yeri yaz ya da söyle; yol tarifi araç ekranında açılır");
+			return;
+		}
+		section("Yerler");
+		results.addView(YoldaKit.list(c, rows), new LinearLayout.LayoutParams(-1, -2));
+	}
+
+	private View placeRow(Context c, int icon, String title, @Nullable String sub, String dest) {
+		LinearLayout box = YoldaKit.hbox(c); // satır sağ öğeyi wrap_content ekler: yuvarlak düğme kutuda sabit ölçüde
+		box.addView(YoldaKit.round(c, R.drawable.yi_nav, "Araçta yol tarifi: " + title, YoldaKit.Kind.ACCENT, 44,
+				v -> navigate(dest, title)), new LinearLayout.LayoutParams(YoldaKit.dp(c, 44), YoldaKit.dp(c, 44)));
+		return YoldaKit.row(c, icon, YoldaKit.accent(c), title, sub, box, v -> navigate(dest, title));
+	}
+
+	/** Yazılan yer: önce yazının kendisi ve eşleşen kayıtlı yerler (ağsız), sonra internetten öneriler. */
+	private void showPlaces(String q, int my, boolean explicit) {
+		Context c = getContext();
+		if (explicit) hideKeyboard();
+		List<YoldaPlaceSuggest.Suggestion> loc = YoldaPlaceSuggest.local(q, NavFragment.recent(c),
+				NavFragment.savedPlace(c, "nav_home"), NavFragment.savedPlace(c, "nav_work"));
+		renderPlaces(q, loc, null, q.length() >= 3);
+		if (q.length() < 3) return;
+		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
+		me.aap.utils.function.CheckedSupplier<List<YoldaPlaceSuggest.Suggestion>, Throwable> job = () -> YoldaPlaceSuggest.fetch(q, la, lo);
+		App.get().execute(job).main().onCompletion((l, err) -> {
+			if ((my != seq) || !isAttachedToWindow()) return;
+			if (err != null) Log.d(err, "Kumanda: yer önerileri alınamadı");
+			renderPlaces(q, loc, (l != null) ? l : Collections.emptyList(), false);
+		});
+	}
+
+	private void renderPlaces(String q, List<YoldaPlaceSuggest.Suggestion> loc,
+														@Nullable List<YoldaPlaceSuggest.Suggestion> net, boolean loading) {
+		Context c = getContext();
+		results.removeAllViews();
+		List<View> rows = new ArrayList<>();
+		rows.add(placeRow(c, R.drawable.yi_search, "“" + q + "”", "Yazdığına yol tarifi", q));
+		for (YoldaPlaceSuggest.Suggestion s : loc) {
+			int icon = "Ev".equals(s.title()) ? R.drawable.yi_home_fill : "İş".equals(s.title()) ? R.drawable.yi_work : R.drawable.yi_history;
+			rows.add(placeRow(c, icon, s.title(), s.sub(), s.dest()));
+		}
+		if (net != null) {
+			for (YoldaPlaceSuggest.Suggestion s : net) {
+				if (rows.size() >= 12) break;
+				String d = YoldaPlaceSuggest.distance(s.meters());
+				String sub = (s.sub() == null) ? "" : s.sub();
+				sub = d.isEmpty() ? sub : (sub.isEmpty() ? d : (d + " · " + sub));
+				rows.add(placeRow(c, R.drawable.yi_place, s.title(), sub, s.dest()));
+			}
+		}
+		section("Yerler");
+		results.addView(YoldaKit.list(c, rows), new LinearLayout.LayoutParams(-1, -2));
+		if (loading) {
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+			lp.topMargin = YoldaKit.dp(c, 8);
+			results.addView(YoldaKit.text(c, "Yakındaki yerler aranıyor…", 13, false, YoldaKit.theme(c).muted), lp);
+		}
+	}
+
+	private void navigate(String dest, String title) {
+		MainActivityDelegate c = car();
+		if (c == null) {
+			gone();
+			return;
+		}
+		hideKeyboard();
+		YoldaLog.add("Kumanda: yol tarifi araçta açılıyor: " + dest);
+		boolean ok;
+		try {
+			ok = NavFragment.navigateFrom(c.getContext(), dest);
+		} catch (Throwable ex) {
+			YoldaLog.add("Kumanda: yol tarifi açılamadı: " + ex);
+			ok = false;
+		}
+		if (ok) sent("“" + title + "” için yol tarifi araçta açıldı", c, "Yol tarifi: " + title);
+		else note("Yol tarifi araçta açılamadı");
+	}
+
+	// ---- favoriler ----
+
+	private void showFavs(String q) {
+		Context c = getContext();
+		String nq = norm(q);
+		List<View> rows = new ArrayList<>();
+		for (YoldaDeck.Card f : YoldaFavs.load(c)) {
+			if (!nq.isEmpty() && !norm(f.title()).contains(nq)) continue;
+			rows.add(YoldaKit.row(c, favIcon(f.type()), YoldaKit.accent(c), f.title(), favKind(f.type()), YoldaKit.chevron(c),
+					v -> openFav(f)));
+		}
+		results.removeAllViews();
+		if (rows.isEmpty()) {
+			message(nq.isEmpty() ? "Henüz favori yok. Araçta çalarken yukarıdaki ☆ ile ekleyebilirsin" : "Bu adla favori yok");
+			return;
+		}
+		section("Favoriler");
+		results.addView(YoldaKit.list(c, rows), new LinearLayout.LayoutParams(-1, -2));
+	}
+
+	private static int favIcon(String type) {
+		return switch (type) {
+			case YoldaDeck.TV_CHANNEL -> R.drawable.yi_tv;
+			case YoldaDeck.RADIO_CHANNEL, YoldaDeck.RADIO_STREAM -> R.drawable.yi_live;
+			case YoldaDeck.YT_CHANNEL -> R.drawable.yi_youtube;
+			case YoldaFavs.SONG, YoldaFavs.MUSIC_QUERY -> R.drawable.yi_music;
+			default -> R.drawable.yi_globe;
+		};
+	}
+
+	private static String favKind(String type) {
+		return switch (type) {
+			case YoldaDeck.TV_CHANNEL -> "TV kanalı";
+			case YoldaDeck.RADIO_CHANNEL, YoldaDeck.RADIO_STREAM -> "Radyo";
+			case YoldaDeck.YT_CHANNEL -> "YouTube kanalı";
+			case YoldaFavs.SONG -> "Şarkı";
+			case YoldaFavs.MUSIC_QUERY -> "Müzik";
+			default -> "Web sayfası";
+		};
+	}
+
+	private void openFav(YoldaDeck.Card f) {
+		MainActivityDelegate c = car();
+		if (c == null) {
+			gone();
+			return;
+		}
+		YoldaLog.add("Kumanda: favori araçta açılıyor: " + f.title());
+		boolean ok;
+		try {
+			ok = YoldaDeckFragment.openFavorite(c, f);
+		} catch (Throwable ex) {
+			YoldaLog.add("Kumanda: favori açılamadı: " + ex);
+			ok = false;
+		}
+		if (ok) sent("“" + f.title() + "” araçta açılıyor", c, f.title());
+		else note("Bu favori araçta açılamıyor");
+	}
+
+	// ---- sesle arama ----
+
+	/** Telefonun mikrofonuyla dinler; susunca yazıyı arama kutusuna koyup arar. Hey Yolda bu sırada susar. */
+	private void toggleVoice() {
+		if (rec != null) {
+			stopVoice();
+			note("Dinleme durduruldu");
+			return;
+		}
+		Context ctx = getContext();
+		if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+			note("Mikrofon izni yok: Ayarlar → Uygulamalar → Yolda → İzinler → Mikrofon");
+			return;
+		}
+		if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
+			note("Bu telefonda ses tanıma yok");
+			return;
+		}
+		hideKeyboard();
+		SpeechRecognizer r;
+		try {
+			r = SpeechRecognizer.createSpeechRecognizer(ctx);
+		} catch (Throwable ex) {
+			YoldaLog.add("Kumanda: ses tanıma açılamadı: " + ex);
+			note("Ses tanıma açılamadı");
+			return;
+		}
+		rec = r;
+		YoldaWake.assistantBusy = true; // "Hey Yolda" mikrofonu almasın
+		YoldaWake.pause();
+		r.setRecognitionListener(new RecognitionListener() {
+			@Override
+			public void onReadyForSpeech(Bundle b) {
+			}
+
+			@Override
+			public void onBeginningOfSpeech() {
+			}
+
+			@Override
+			public void onRmsChanged(float v) {
+			}
+
+			@Override
+			public void onBufferReceived(byte[] b) {
+			}
+
+			@Override
+			public void onEndOfSpeech() {
+			}
+
+			@Override
+			public void onError(int e) {
+				if (rec != r) return;
+				stopVoice();
+				YoldaLog.add("Kumanda: sesle arama anlaşılamadı (" + e + ")");
+				note((e == SpeechRecognizer.ERROR_NO_MATCH) || (e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+						? "Anlaşılamadı, yeniden dene" : "Ses tanıma çalışmadı (" + e + ")");
+			}
+
+			@Override
+			public void onResults(Bundle b) {
+				if (rec != r) return;
+				ArrayList<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+				String s = ((l != null) && !l.isEmpty()) ? l.get(0) : null;
+				stopVoice();
+				if ((s == null) || s.trim().isEmpty()) {
+					note("Anlaşılamadı, yeniden dene");
+					return;
+				}
+				YoldaLog.add("Kumanda: sesle arama: " + s);
+				voiceResult(s.trim());
+			}
+
+			@Override
+			public void onPartialResults(Bundle b) {
+				if (rec != r) return;
+				ArrayList<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+				if ((l != null) && !l.isEmpty() && !l.get(0).isEmpty()) input.setHint(l.get(0) + "…");
+			}
+
+			@Override
+			public void onEvent(int t, Bundle b) {
+			}
+		});
+		Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+		i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+		i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR");
+		i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+		i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+		input.setText("");
+		input.setHint("Dinliyorum… konuş");
+		micBtn.setImageResource(R.drawable.yi_close);
+		micBtn.setContentDescription("Dinlemeyi durdur");
+		message("Dinliyorum… Söylediğin " + ((tab == TAB_NAV) ? "yer" : "şey") + " aranacak");
+		try {
+			r.startListening(i);
+			YoldaLog.add("Kumanda: sesle arama dinliyor");
+		} catch (Throwable ex) {
+			stopVoice();
+			note("Ses tanıma başlamadı");
+		}
+	}
+
+	/** Duyulan: arama kutusuna yazılır ve aranır. */
+	@VisibleForTesting
+	void voiceResult(String s) {
+		input.setText(s);
+		input.setSelection(s.length());
+		search(true);
+	}
+
+	private void stopVoice() {
+		SpeechRecognizer r = rec;
+		if (r == null) return;
+		rec = null;
+		try {
+			r.cancel();
+			r.destroy();
+		} catch (Throwable ignore) {
+		}
+		YoldaWake.assistantBusy = false;
+		YoldaWake.resumeSoon();
+		input.setHint(hint());
+		micBtn.setImageResource(R.drawable.yi_mic);
+		micBtn.setContentDescription("Sesle ara");
+		if (isAttachedToWindow() && input.getText().toString().trim().isEmpty() && !queueMode) showDefault();
+	}
+
+	/** Kısa bilgi satırı (gönderildi / hata). */
+	private void note(String s) {
+		sentNote.setText(s);
+		sentNote.setVisibility(VISIBLE);
 	}
 
 	private void message(String text) {
@@ -689,6 +1444,62 @@ public final class YoldaRemote extends FrameLayout {
 	@VisibleForTesting
 	CharSequence sentForTest() {
 		return (sentNote.getVisibility() == VISIBLE) ? sentNote.getText() : "";
+	}
+
+	@VisibleForTesting
+	void tabForTest(int t) {
+		tab = t;
+		queueMode = false;
+		showTabs();
+		input.setText("");
+		search(false);
+	}
+
+	@VisibleForTesting
+	void showQueueForTest() {
+		showQueue();
+	}
+
+	@VisibleForTesting
+	boolean queueShownForTest() {
+		return queueMode;
+	}
+
+	@VisibleForTesting
+	boolean progressShownForTest() {
+		return times.getVisibility() == VISIBLE;
+	}
+
+	@VisibleForTesting
+	boolean favShownForTest() {
+		return favBtn.getVisibility() == VISIBLE;
+	}
+
+	@VisibleForTesting
+	void toggleFavForTest() {
+		toggleFav();
+	}
+
+	@VisibleForTesting
+	CharSequence volumeForTest() {
+		return volTxt.getText();
+	}
+
+	@VisibleForTesting
+	void volumeStepForTest(int dir) {
+		volume(dir);
+	}
+
+	@VisibleForTesting
+	boolean resultsHaveTextForTest(String s) {
+		return hasText(results, s);
+	}
+
+	private static boolean hasText(View v, String s) {
+		if ((v instanceof TextView t) && t.getText().toString().contains(s)) return true;
+		if (!(v instanceof ViewGroup g)) return false;
+		for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i), s)) return true;
+		return false;
 	}
 
 	@VisibleForTesting

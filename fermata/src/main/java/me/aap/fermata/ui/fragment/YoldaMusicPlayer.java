@@ -57,6 +57,11 @@ public final class YoldaMusicPlayer {
 	private static int noWebTicks;
 	private static int reloads;
 	private static String lastLoggedOther;
+	// sitede çalanın son okunan konumu (telefon kumandasındaki ilerleme çubuğu için)
+	private static volatile double webT = -1, webD;
+	private static volatile boolean webPaused = true;
+	private static volatile long webAt;
+	private static volatile String webId;
 
 	private YoldaMusicPlayer() {
 	}
@@ -97,6 +102,46 @@ public final class YoldaMusicPlayer {
 
 	public static boolean playingViaYoutube() {
 		return viaWeb && (nowId != null);
+	}
+
+	/** Sitede çalan şarkının konumu ve süresi (sn); site yolunda değilse ya da henüz okunmadıysa null. */
+	@Nullable
+	public static double[] webProgress() {
+		String id = nowId;
+		double t = webT, d = webD;
+		if (!playingViaYoutube() || (t < 0) || (d <= 0) || (id == null) || !id.equals(webId)) return null;
+		if (!webPaused) t += Math.min(3000, SystemClock.elapsedRealtime() - webAt) / 1000.0;
+		return new double[]{Math.min(t, d), d};
+	}
+
+	/** Sitede çalan şarkıyı verilen saniyeye sar (telefon kumandası). */
+	public static void seekWeb(double sec) {
+		if (!playingViaYoutube()) return;
+		WebView w = web();
+		if (w == null) return;
+		double s = Math.max(0, sec);
+		w.evaluateJavascript("(function(){var v=document.querySelector('video');if(!v)return 'yok';v.currentTime="
+				+ String.format(java.util.Locale.ROOT, "%.1f", s) + ";return 'ok';})()",
+				r -> YoldaLog.add("Müzik (YouTube Music): " + Math.round(s) + ". saniyeye sarıldı (" + r + ")"));
+		webT = s;
+		webAt = SystemClock.elapsedRealtime();
+	}
+
+	/** Çalan sıra: liste ve çalanın yeri (telefon kumandası "Sıra"). Liste canlıdır: değişiklik sırayı değiştirir. */
+	public record Queue(List<YtMusic.Track> list, int index) {
+	}
+
+	@Nullable
+	public static Queue queueOf(MainActivityDelegate a) {
+		try {
+			MediaLib.PlayableItem cur = a.getCurrentPlayable();
+			if ((cur instanceof YtMusicItem m) && !viaWeb) return new Queue(m.getQueue(), m.getIndex());
+		} catch (Throwable ex) {
+			Log.w("Sıra okunamadı: ", ex);
+		}
+		List<YtMusic.Track> q = queue;
+		if (viaWeb && (nowId != null) && (q != null)) return new Queue(q, index);
+		return null;
 	}
 
 	/**
@@ -595,6 +640,11 @@ public final class YoldaMusicPlayer {
 		boolean settled = now - startAt > 8000;
 		YtMusic.Track cur = current();
 		if (d <= 0 && (cur != null) && (cur.durationSec() > 0)) d = cur.durationSec();
+		webT = t;
+		webD = d;
+		webPaused = paused;
+		webAt = now;
+		webId = id;
 
 		// sayfa şarkıda değil, YouTube Music ana sayfasında (ya da başka bir sayfasında): önceden bu fark edilmiyor,
 		// müzik sessizce bitiyordu (araç günlüğü 11 Ara: "sayfa adresi şarkı değil: https://music.youtube.com/")
