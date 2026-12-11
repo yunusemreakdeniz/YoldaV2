@@ -328,7 +328,8 @@ public final class YoldaMusicPlayer {
 			// Şarkı adresi her zaman doğrudan yüklenir. Önceden sayfa içi bağlantıya tıklatılıyordu (daha hızlı), ama
 			// araçta (giriş yapılmamış) iki kez de sayfa ana sayfaya düştü, müzik sustu; doğrudan yükleme 1,5 sn'de
 			// çaldı (araç günlüğü 11 Ara).
-			loadInto(existing, url);
+			if (homeSuspect()) freshPage(a, url);
+			else loadInto(existing, url);
 			return;
 		}
 		Object f = existing;
@@ -615,6 +616,36 @@ public final class YoldaMusicPlayer {
 		status("", true);
 	}
 
+	/** Sayfanın şarkıdan ana sayfaya döndüğü son an (0: hiç). */
+	private static long homeFailAt;
+
+	static boolean homeSuspect() {
+		return (homeFailAt != 0) && (SystemClock.elapsedRealtime() - homeFailAt < 10 * 60_000L);
+	}
+
+	/**
+	 * YouTube sayfasını sıfırdan kurup şarkıyı orada açar. Araç günlüğü 11 Ara (v2-318): yeni kurulan sayfada
+	 * ilk şarkı sorunsuz çaldı; aynı sayfaya sonradan yüklenen şarkılar çalmaya başlayıp birkaç saniye içinde
+	 * ana sayfaya döndü, aynı sayfaya yeniden yüklemek de düzeltmedi.
+	 */
+	private static void freshPage(MainActivityDelegate a, String url) {
+		Fragment old = ytFragment(a);
+		if (old != null) {
+			YoldaLog.add("Müzik: YouTube sayfası sıfırdan kuruluyor");
+			me.aap.fermata.ui.view.YoldaTubeInline.restore(); // Pano'daki küçük ekrandaki görüntü sayfasına dönsün
+			try {
+				a.recreateFragment(old);
+			} catch (Throwable ex) {
+				Log.e(ex, "YouTube sayfası yeniden kurulamadı");
+			}
+		}
+		handler().postDelayed(() -> {
+			Object f = ytFragment(a);
+			if (f == null) f = a.ensureFragment(R.id.youtube_fragment);
+			if (f != null) loadInto(f, url);
+		}, (old != null) ? 700 : 0);
+	}
+
 	/** Site yolunun şarkıyı açamadığı an (0: hiç). */
 	private static long webBrokenAt;
 
@@ -686,9 +717,14 @@ public final class YoldaMusicPlayer {
 		lastMoveAt = SystemClock.elapsedRealtime();
 		int sec = (int) Math.max(0, lastT);
 		YoldaLog.add("Müzik: " + why + ", şarkı " + sec + ". saniyeden yeniden açılıyor");
-		Object f = ytFragment(a);
-		if (f == null) f = a.ensureFragment(R.id.youtube_fragment);
-		if (f != null) loadInto(f, watchUrl(tr.id(), sec));
+		if (why.contains("ana sayfa")) {
+			homeFailAt = SystemClock.elapsedRealtime();
+			freshPage(a, watchUrl(tr.id(), sec));
+		} else {
+			Object f = ytFragment(a);
+			if (f == null) f = a.ensureFragment(R.id.youtube_fragment);
+			if (f != null) loadInto(f, watchUrl(tr.id(), sec));
+		}
 		forceSound(tr.id());
 	}
 

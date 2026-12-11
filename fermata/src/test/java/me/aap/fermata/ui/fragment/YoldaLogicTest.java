@@ -68,6 +68,9 @@ public class YoldaLogicTest {
 	public void trackId() {
 		assertEquals("JJPlzNajdUs", track("https://music.youtube.com/watch?v=JJPlzNajdUs").id());
 		assertEquals("abc", track("https://music.youtube.com/watch?v=abc&list=RD").id());
+		// çözücü music.youtube.com adresini kabul etmiyor (araç günlüğü 11 Ara)
+		assertEquals("https://www.youtube.com/watch?v=3Y9kGFSWG_w", me.aap.fermata.media.yt.YtMusic.streamUrl(new me.aap.fermata.media.yt.YtMusic.Track("https://music.youtube.com/watch?v=3Y9kGFSWG_w", "a", "b", null, 0)));
+		assertEquals("https://www.youtube.com/watch?v=x1", me.aap.fermata.media.yt.YtMusic.streamUrl(new me.aap.fermata.media.yt.YtMusic.Track("https://www.youtube.com/watch?v=x1", "a", "b", null, 0)));
 		assertEquals("https://x/y", track("https://x/y").id());
 	}
 

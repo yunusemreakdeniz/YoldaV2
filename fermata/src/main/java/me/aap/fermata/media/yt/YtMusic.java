@@ -117,6 +117,16 @@ public final class YtMusic {
 	}
 
 	/** Şarkının en iyi ses akışı (önce m4a, sonra en yüksek bit hızı; yalnız doğrudan HTTP). */
+	/**
+	 * Çözücüye verilecek adres: music.youtube.com adresini kabul etmiyor ("URL not accepted", araç günlüğü 11 Ara),
+	 * aynı şarkının www.youtube.com adresi kullanılır.
+	 */
+	public static String streamUrl(Track t) {
+		String u = t.url();
+		if ((u != null) && u.contains("music.youtube.com")) return "https://www.youtube.com/watch?v=" + t.id();
+		return u;
+	}
+
 	public static FutureSupplier<Stream> resolve(Track t) {
 		Stream hit = cached(t);
 		if (hit != null) return me.aap.utils.async.Completed.completed(hit);
@@ -129,13 +139,13 @@ public final class YtMusic {
 				init();
 				StreamInfo info;
 				try {
-					info = StreamInfo.getInfo(ServiceList.YouTube, t.url());
+					info = StreamInfo.getInfo(ServiceList.YouTube, streamUrl(t));
 				} catch (org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException noRetry) {
 					throw noRetry; // kaldırılmış / bot doğrulaması: yeniden denemek boşuna
 				} catch (Exception once) {
 					Log.w("Şarkı bilgisi alınamadı, bir kez daha deneniyor: ", once);
 					Thread.sleep(800);
-					info = StreamInfo.getInfo(ServiceList.YouTube, t.url());
+					info = StreamInfo.getInfo(ServiceList.YouTube, streamUrl(t));
 				}
 				AudioStream best = null;
 				for (AudioStream a : info.getAudioStreams()) {
