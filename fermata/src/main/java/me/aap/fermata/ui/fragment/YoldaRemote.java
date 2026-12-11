@@ -208,7 +208,9 @@ public final class YoldaRemote extends FrameLayout {
 		sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 		addView(sv, new LayoutParams(-1, -1));
 
-		View phoneView = YoldaKit.pill(c, "Telefon görünümü", YoldaKit.Kind.GHOST, R.drawable.yi_phone, v -> {
+		// dar telefonda uzun etiket başlığı "Araç k…" diye kesiyordu: orada kısa etiket
+		boolean narrow = c.getResources().getConfiguration().screenWidthDp < 420;
+		View phoneView = YoldaKit.pill(c, narrow ? "Telefon" : "Telefon görünümü", YoldaKit.Kind.GHOST, R.drawable.yi_phone, v -> {
 			dismissed = true;
 			YoldaLog.add("Kumanda: telefon görünümüne geçildi");
 			sync(phone);

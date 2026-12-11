@@ -52,7 +52,9 @@ public class YoldaRemoteTest {
 	public void start() {
 		MainActivityDelegate.skipSetupThisRun = true;
 		String pkg = ctx().getPackageName();
-		for (String p : new String[]{"android.permission.RECORD_AUDIO", "android.permission.POST_NOTIFICATIONS",
+		// medya izni verilmezse izin penceresi etkinliği PAUSED bırakır (yeniden kurma testi düşüyordu)
+		for (String p : new String[]{"android.permission.READ_EXTERNAL_STORAGE", "android.permission.READ_MEDIA_AUDIO",
+				"android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_IMAGES", "android.permission.RECORD_AUDIO", "android.permission.POST_NOTIFICATIONS",
 				"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"}) {
 			try {
 				InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(pkg, p);
@@ -106,7 +108,7 @@ public class YoldaRemoteTest {
 			Drawable bg = r.getBackground();
 			assertTrue("Zemin opak olmalı", (bg instanceof ColorDrawable cd) && (Color_alpha(cd.getColor()) == 255));
 			assertTrue("Başlık görünmeli", hasText(r, "Araç kumandası"));
-			assertTrue("Telefon görünümü düğmesi", hasText(r, "Telefon görünümü"));
+			assertTrue("Telefon görünümü düğmesi", hasText(r, "Telefon"));
 			assertTrue("Çalan satırı dolu", r.nowTitleForTest().length() > 0);
 			return null;
 		});
