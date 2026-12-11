@@ -1215,10 +1215,10 @@ public class YoldaAtoZTest {
 				});
 				waitIdle(2000);
 				scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
-				assertTrue(view + ": yataya dönünce görünüm ekrana uymalı",
-						waitFor(6000, () -> onMain(a -> !(Boolean) call(deck(a), "viewStale"))));
-				boolean wideBuilt = onMain(a -> (Boolean) field(deck(a), "dash".equals(view) ? "dashInline" : "panoWideBuilt"));
-				assertTrue(view + ": yatay düzen kurulmalı", wideBuilt);
+				// dönüş gelmeden viewStale zaten false: yalnız onu beklemek yarışa açıktı, yatay düzenin kurulması beklenir
+				String wideField = "dash".equals(view) ? "dashInline" : "panoWideBuilt";
+				assertTrue(view + ": yatay düzen kurulmalı", waitFor(8000, () -> onMain(a ->
+						(Boolean) field(deck(a), wideField) && !(Boolean) call(deck(a), "viewStale"))));
 				shot("gorunum_yatay_" + view);
 			}
 		} finally {
