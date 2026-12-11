@@ -209,6 +209,50 @@ public final class YoldaIdleClock extends View {
 			if (getVisibility() == VISIBLE) b.setVisibility(INVISIBLE);
 		}).start();
 		post(this::logCovering);
+		post(this::hideUnder);
+	}
+
+	/** Saat açılırken gizlenen, saatin altında kalan görünümler (kapanınca geri açılır). */
+	private final java.util.List<View> hiddenUnder = new java.util.ArrayList<>();
+
+	/**
+	 * Saatin altında kalan, gövde dışındaki görünümleri gizler: saat yarı saydam, müzikten ana sayfaya geçince
+	 * altından siyah bir şerit ve yuvarlak "←" düğmesi görünüyordu (araç fotoğrafı, 11 Ara). Gizlenenler adlarıyla
+	 * günlüğe yazılır.
+	 */
+	private void hideUnder() {
+		try {
+			if ((getVisibility() != VISIBLE) || !(getParent() instanceof android.view.ViewGroup g)) return;
+			android.graphics.Rect mine = new android.graphics.Rect(), o = new android.graphics.Rect();
+			if (!getGlobalVisibleRect(mine)) return;
+			BodyLayout b = a.getBody();
+			int myIdx = g.indexOfChild(this);
+			StringBuilder sb = new StringBuilder();
+			for (int i = 0; i < myIdx; i++) {
+				View c = g.getChildAt(i);
+				if ((c == b) || (c.getVisibility() != VISIBLE) || (c.getZ() > getZ()) || (c.getWidth() == 0)) continue;
+				if (c.getWidth() >= g.getWidth()) continue; // tam ekran katmanlar (dokunuş gözcüsü vb.)
+				if (!c.getGlobalVisibleRect(o) || !android.graphics.Rect.intersects(mine, o)) continue;
+				c.setVisibility(INVISIBLE);
+				hiddenUnder.add(c);
+				String n = c.getClass().getSimpleName();
+				try {
+					if (c.getId() != NO_ID) n += " " + getResources().getResourceEntryName(c.getId());
+				} catch (Throwable ignore) {
+				}
+				sb.append(sb.length() > 0 ? ", " : "").append(n).append(' ').append(o.toShortString());
+			}
+			if (sb.length() > 0) me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati altında gizlendi: " + sb);
+		} catch (Throwable ignore) {
+		}
+	}
+
+	private void showUnder() {
+		for (View c : hiddenUnder) {
+			// başkası bu arada kapattıysa (GONE) dokunma
+			if (c.getVisibility() == INVISIBLE) c.setVisibility(VISIBLE);
+		}
+		hiddenUnder.clear();
 	}
 
 	/** Tanı: saatin üstünde kalan görünümler (saatle aynı alanda, ondan yüksekte). */
@@ -234,6 +278,7 @@ public final class YoldaIdleClock extends View {
 	}
 
 	private void restoreBody() {
+		showUnder();
 		BodyLayout b = a.getBody();
 		if (b != null) {
 			b.animate().cancel();
@@ -244,6 +289,7 @@ public final class YoldaIdleClock extends View {
 
 	@Override
 	protected void onDetachedFromWindow() {
+		showUnder();
 		BodyLayout b = a.getBody();
 		if (b != null) {
 			b.setAlpha(1f);

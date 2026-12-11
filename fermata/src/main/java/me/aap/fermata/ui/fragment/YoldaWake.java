@@ -423,7 +423,7 @@ public final class YoldaWake {
 
 	static final double MIN_DUR = 0.15;
 	/** İkinci deneme bu süre içinde gelirse sayılır (kullanıcı duyulmadığını görüp yineliyor). */
-	static final long REPEAT_MS = 60_000;
+	static final long REPEAT_MS = 120_000; // araçta denemeler 80-100 sn arayla geldi (11 Ara)
 
 	/**
 	 * Tek başına söylenmiş ama sıkı eşiğe takılmış "yolda" (araç gürültüsünde güven 0.6-0.7 geliyor): kesin sonuç,
@@ -464,7 +464,8 @@ public final class YoldaWake {
 	/**
 	 * Tek başına "yola": araçta "hey yolda" çoğu kez yalnız "yola" diye geliyor (araç günlüğü 10 Ara: 0.97, 0.78,
 	 * 0.59, 0.35; ara sonuç "yolda"). Tek başına uyandırmaz (gündelik sözcük), yalnız "neredeyse" sayılır: ikinci kez
-	 * söylenirse açılır. Güven en az 0.5 (bir şey çalarken 0.75); ara sonuç az önce "yolda" dediyse güvene bakılmaz.
+	 * söylenirse açılır. Tek başına düşük güvenli "yolda" da böyle. Güven en az 0.4 (bir şey çalarken 0.55); ara sonuç
+	 * az önce "yolda" dediyse güvene bakılmaz.
 	 */
 	static boolean loneYola(String json, boolean playing, boolean partialYolda) {
 		if ((json == null) || json.contains("\"partial\"")) return false;
@@ -472,15 +473,17 @@ public final class YoldaWake {
 			org.json.JSONObject o = new org.json.JSONObject(json);
 			String[] w = o.optString("text", "").trim().split("\\s+");
 			int lead = (w.length == 2 && w[0].equals("[unk]")) ? 1 : 0;
-			if ((w.length - lead != 1) || !w[lead].equals("yola")) return false;
+			if ((w.length - lead != 1) || !(w[lead].equals("yola") || w[lead].equals("yolda"))) return false;
+			String word = w[lead];
 			org.json.JSONArray r = o.optJSONArray("result");
 			if (r == null) return false;
 			for (int i = 0; i < r.length(); i++) {
 				org.json.JSONObject x = r.getJSONObject(i);
-				if (!x.optString("word").equals("yola")) continue;
+				if (!x.optString("word").equals(word)) continue;
 				double d = x.optDouble("end", -1) - x.optDouble("start", 0);
 				if ((d < MIN_DUR) || (d > 1.2)) return false;
-				return partialYolda || (x.optDouble("conf", 0) >= (playing ? 0.75 : 0.5));
+				// araç günlüğü 11 Ara: TV çalarken "yola" 0.585, tek "yolda" 0.41 geldi
+				return partialYolda || (x.optDouble("conf", 0) >= (playing ? 0.55 : 0.4));
 			}
 		} catch (Throwable ignore) {
 		}

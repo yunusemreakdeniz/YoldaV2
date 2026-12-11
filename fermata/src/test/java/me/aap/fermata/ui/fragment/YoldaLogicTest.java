@@ -395,7 +395,10 @@ public class YoldaLogicTest {
 		String weak = yola.replace("0.776618", "0.351741");
 		org.junit.Assert.assertFalse(YoldaWake.loneYola(weak, false, false));
 		assertTrue(YoldaWake.loneYola(weak, false, true)); // ara sonuç az önce "yolda" dedi
-		org.junit.Assert.assertFalse(YoldaWake.loneYola(yola.replace("0.776618", "0.6"), true, false)); // çalarken eşik 0.75
+		org.junit.Assert.assertFalse(YoldaWake.loneYola(yola.replace("0.776618", "0.5"), true, false)); // çalarken eşik 0.55
+		assertTrue(YoldaWake.loneYola(yola.replace("0.776618", "0.585142"), true, false)); // 11 Ara, TV açıkken
+		assertTrue(YoldaWake.loneYola(yola.replace("0.776618", "0.409192").replace("\"yola\"", "\"yolda\""), false, false)); // tek "yolda" 0.41
+		assertTrue(YoldaWake.repeatWake(180_000, 80_000, 10_000)); // 100 sn sonra ikinci deneme
 		org.junit.Assert.assertFalse(YoldaWake.loneYola("{\"partial\" : \"yola\"}", false, true));
 		org.junit.Assert.assertFalse(YoldaWake.loneYola("{\"text\" : \"yola\"}", false, true)); // süre bilinmiyor
 		org.junit.Assert.assertFalse(YoldaWake.loneYola(yola.replace("\"text\" : \"yola\"", "\"text\" : \"yola [unk]\""), false, true));

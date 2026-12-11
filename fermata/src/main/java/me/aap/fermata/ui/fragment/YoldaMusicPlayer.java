@@ -200,6 +200,7 @@ public final class YoldaMusicPlayer {
 		lastMoveAt = SystemClock.elapsedRealtime();
 		noWebTicks = 0;
 		reloads = 0;
+		homeTicks = 0;
 		adShown = false;
 		try {
 			MusicFragment.addRecent(a.getContext(), tr);
@@ -321,17 +322,9 @@ public final class YoldaMusicPlayer {
 		Fragment existing = ytFragment(a);
 		WebView w = (existing != null) ? webOf(existing) : null;
 		if (w != null) {
-			String cur = w.getUrl();
-			if ((cur != null) && cur.contains("music.youtube.com")) {
-				// YouTube Music'in kendi içinde geçiş: sayfa yeniden yüklenmez, şarkı ~anında değişir
-				w.evaluateJavascript("(function(){var a=document.createElement('a');a.href='/watch?v=" + tr.id()
-						+ "';document.body.appendChild(a);a.click();a.remove();})()", null);
-				handler().postDelayed(() -> { // olmadıysa sayfayı yükle
-					String u = w.getUrl();
-					if (tr.id().equals(nowId) && viaWeb && ((u == null) || !u.contains(tr.id()))) loadInto(existing, url);
-				}, 2500);
-				return;
-			}
+			// Şarkı adresi her zaman doğrudan yüklenir. Önceden sayfa içi bağlantıya tıklatılıyordu (daha hızlı), ama
+			// araçta (giriş yapılmamış) iki kez de sayfa ana sayfaya düştü, müzik sustu; doğrudan yükleme 1,5 sn'de
+			// çaldı (araç günlüğü 11 Ara).
 			loadInto(existing, url);
 			return;
 		}
@@ -552,6 +545,19 @@ public final class YoldaMusicPlayer {
 		YtMusic.Track cur = current();
 		if (d <= 0 && (cur != null) && (cur.durationSec() > 0)) d = cur.durationSec();
 
+		// sayfa şarkıda değil, YouTube Music ana sayfasında (ya da başka bir sayfasında): önceden bu fark edilmiyor,
+		// müzik sessizce bitiyordu (araç günlüğü 11 Ara: "sayfa adresi şarkı değil: https://music.youtube.com/")
+		if (pageId.isEmpty() && settled && o.optBoolean("music", false)) {
+			if (++homeTicks < 6) return;
+			homeTicks = 0;
+			if (reloads >= 3) {
+				giveUp("YouTube Music şarkıyı açmadı, sayfa hep ana sayfaya dönüyor");
+				return;
+			}
+			recover("sayfa şarkıda değil, ana sayfada");
+			return;
+		}
+		homeTicks = 0;
 		if (!pageId.isEmpty() && !pageId.equals(id)) {
 			if (!settled) return; // sayfa kurulurken eski adres
 			if (!o.optBoolean("music", false)) return; // YouTube'da başka bir şey: releaseYoutube karar verir
@@ -573,6 +579,23 @@ public final class YoldaMusicPlayer {
 		}
 		// Çalması gerekirken 25 sn ilerlemiyor (ağ koptu, sayfa takıldı): kaldığı yerden yeniden yükle
 		if (!paused && settled && (now - lastMoveAt > 25_000)) recover("25 sn ilerlemedi");
+	}
+
+	/** Sayfa kaç turdur şarkıda değil (ana sayfada). */
+	private static int homeTicks;
+
+	/** Şarkı birkaç denemede açılamadı: sonsuz yeniden yükleme / şarkı atlama yerine durur ve bildirir. */
+	private static void giveUp(String why) {
+		YoldaLog.add("Müzik: " + why + ", çalma durduruldu");
+		viaWeb = false;
+		nowId = null;
+		seq++;
+		stopTicker();
+		YoldaNowPlaying.setExternal(null);
+		MediaSessionCallback.yoldaSkip = null;
+		status("YouTube Music şarkıyı açmadı. Müzik sayfasından yeniden dene.", false);
+		MainActivityDelegate a = act();
+		if (a != null) YoldaStyle.toast(a.getContext(), "YouTube Music şarkıyı açmadı");
 	}
 
 	/** Reklam çalıyor (bu şarkıda) ve başladığı an. */
