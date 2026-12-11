@@ -1615,6 +1615,22 @@ public class MainActivityDelegate extends ActivityDelegate
 			}
 			if (owner != null) break;
 		}
+		// Pano'daki küçük ekrana taşınmış YouTube sayfası: sahibi ana sayfa değil YouTube sayfası. Önceden ana sayfa
+		// yeniden kuruluyor, YouTube sayfası ölü kalıyor, müzik bir daha çalmıyordu (araç günlüğü 11 Ara).
+		try {
+			var h = me.aap.fermata.ui.view.YoldaTubeInline.host;
+			if ((h != null) && (h.page() == dead)) {
+				for (Fragment f : getSupportFragmentManager().getFragments()) {
+					if ((f instanceof me.aap.utils.ui.fragment.ActivityFragment af)
+							&& (af.getFragmentId() == R.id.youtube_fragment)) {
+						owner = f;
+						break;
+					}
+				}
+				me.aap.fermata.ui.fragment.YoldaLog.add("Ölen sayfa Pano'daki YouTube görüntüsüydü, YouTube sayfası yeniden kuruluyor");
+			}
+		} catch (Throwable ignore) {
+		}
 		try { // bu sayfa üzerinden çalan YouTube varsa durdur
 			var eng = getMediaSessionCallback().getEngine();
 			if ((eng != null) && eng.getClass().getName().contains("Youtube")) getMediaSessionCallback().onStop();

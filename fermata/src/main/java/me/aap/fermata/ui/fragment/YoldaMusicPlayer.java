@@ -201,6 +201,7 @@ public final class YoldaMusicPlayer {
 		noWebTicks = 0;
 		reloads = 0;
 		homeTicks = 0;
+		nullTicks = 0;
 		adShown = false;
 		try {
 			MusicFragment.addRecent(a.getContext(), tr);
@@ -507,7 +508,17 @@ public final class YoldaMusicPlayer {
 	}
 
 	private static void onState(@Nullable String r, String id) {
-		if ((r == null) || r.equals("null")) return;
+		if ((r == null) || r.equals("null")) {
+			// sayfa yanıt vermiyor (bellek için kapatılıp yeniden kurulurken boş kaldı): önceden fark edilmiyordu,
+			// "sayfa adresi şarkı değil: null" diye müzik bir daha çalmıyordu (araç günlüğü 11 Ara)
+			if ((++nullTicks >= 8) && (SystemClock.elapsedRealtime() - startAt > 8000)) {
+				nullTicks = 0;
+				if (reloads >= 3) giveUp("sayfa yanıt vermiyor");
+				else recover("sayfa yanıt vermiyor");
+			}
+			return;
+		}
+		nullTicks = 0;
 		JSONObject o;
 		try {
 			o = new JSONObject(r);
@@ -583,8 +594,26 @@ public final class YoldaMusicPlayer {
 		if (!paused && settled && (now - lastMoveAt > 25_000)) recover("25 sn ilerlemedi");
 	}
 
-	/** Sayfa kaç turdur şarkıda değil (ana sayfada). */
-	private static int homeTicks;
+	/** Sayfa kaç turdur şarkıda değil (ana sayfada) / hiç yanıt vermiyor. */
+	private static int homeTicks, nullTicks;
+
+	/**
+	 * Uygulamanın oynatıcısında başka bir yayın (TV, radyo) açıldı: sitedeki şarkı durdurulur, denetleyici bırakır.
+	 * Önceden müzik hâlâ çalıyor sanılıyordu: ▶ TV yerine sayfadaki şarkıya gidiyordu (araç günlüğü 11 Ara).
+	 */
+	public static void stopForOther(String what) {
+		if (!viaWeb || (nowId == null)) return;
+		WebView w = web();
+		if (w != null) w.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.pause();})()", null);
+		viaWeb = false;
+		nowId = null;
+		seq++;
+		stopTicker();
+		YoldaNowPlaying.setExternal(null);
+		MediaSessionCallback.yoldaSkip = null;
+		YoldaLog.add("Müzik: uygulamada " + what + " açıldı, YouTube Music durduruldu");
+		status("", true);
+	}
 
 	/** Site yolunun şarkıyı açamadığı an (0: hiç). */
 	private static long webBrokenAt;

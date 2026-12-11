@@ -1670,6 +1670,12 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		if (!(i instanceof me.aap.fermata.media.radio.YoldaStreamItem) || (yoldaAltUrl == null)
 				|| !yoldaAltUrl.equals(((me.aap.fermata.media.radio.YoldaStreamItem) i).getStreamUrl()))
 			yoldaAltName = yoldaAltUrl = null; // başka bir şey açıldı: yedek deneme zinciri biter
+		if (i instanceof me.aap.fermata.media.radio.YoldaStreamItem) { // TV / radyo: sitedeki şarkı dursun
+			try {
+				me.aap.fermata.ui.fragment.YoldaMusicPlayer.stopForOther("yayın");
+			} catch (Throwable ignore) {
+			}
+		}
 		yoldaOpenItem = i; // oynatıcı çubuğu yeni kanalın adını hemen göstersin (çalmaya başlamayı beklemeden)
 		me.aap.fermata.ui.view.YoldaNowPlaying.clearExpected(); // başka bir şeye dokunulduysa eski bekleyen ad gitsin
 		yoldaOpenStart = android.os.SystemClock.elapsedRealtime();
