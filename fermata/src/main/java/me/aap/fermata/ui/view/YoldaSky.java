@@ -730,20 +730,21 @@ public final class YoldaSky {
 				skyGradient(c, p, bd, 0xFFCFDDF2, 0x3C, 0.75f);
 				glowOval(c, p, bd.left, bd.top, w * 0.42f, h * 0.24f, 0xFFFFFFFF, 0x30);
 				glowOval(c, p, bd.right, bd.top, w * 0.42f, h * 0.24f, 0xFFFFFFFF, 0x30);
-				float gust = 0.5f + 0.5f * (float) Math.sin(s * 0.21f); // ara ara rüzgâr
+				// hızlar yavaş: araçta "kar efekti çok hızlı" (11 Ara); önceki düşüş 0.07, kayma 0.018, dönüş 0.4-1.4
+				float gust = 0.5f + 0.5f * (float) Math.sin(s * 0.12f); // ara ara rüzgâr
 				int n = particles(scene, w, h);
 				for (int i = 0; i < n; i++) {
 					float depth = rnd(i, 25); // 0 uzak, 1 yakın
 					float sp = 0.35f + 0.85f * depth;
-					float y = ((rnd(i, 21) + s * 0.07f * sp) % 1.1f) - 0.05f;
-					float sway = 0.025f * (0.4f + depth) * (float) Math.sin(s * (0.4f + 0.6f * rnd(i, 26)) + i * 2.3f);
-					float x = (rnd(i, 23) + sway + s * 0.018f * sp * gust + 2f) % 1f;
+					float y = ((rnd(i, 21) + s * 0.032f * sp) % 1.1f) - 0.05f;
+					float sway = 0.025f * (0.4f + depth) * (float) Math.sin(s * (0.25f + 0.35f * rnd(i, 26)) + i * 2.3f);
+					float x = (rnd(i, 23) + sway + s * 0.008f * sp * gust + 2f) % 1f;
 					float px = bd.left + x * w, py = bd.top + y * h;
 					float rr = u * (0.8f + 3.6f * depth * depth);
 					if (depth > 0.9f) { // çok yakın: odak dışı, büyük ve flu
 						glow(c, p, px, py, rr * 2.8f, 0xFFFFFFFF, qa(80 + 60 * depth));
 					} else if (depth > 0.72f) { // yakın: dönen kar kristali
-						crystal(c, p, px, py, rr * 2.2f, s * (0.4f + rnd(i, 27)) + i, (int) (150 + 90 * depth));
+						crystal(c, p, px, py, rr * 2.2f, s * (0.15f + 0.35f * rnd(i, 27)) + i, (int) (150 + 90 * depth));
 					} else { // yumuşak tane: flu hale ve parlak çekirdek
 						glow(c, p, px, py, rr * 2.4f, 0xFFF2F6FF, qa(60 + 90 * depth));
 						p.setShader(null);
