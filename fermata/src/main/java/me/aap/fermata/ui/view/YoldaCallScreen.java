@@ -107,6 +107,7 @@ public final class YoldaCallScreen extends FrameLayout {
 	@SuppressLint("MissingPermission")
 	public static void start(MainActivityDelegate a) {
 		cur = new java.lang.ref.WeakReference<>(a); // etkinlik yeniden kurulunca en yenisi
+		if (a.isCarActivity()) car = new java.lang.ref.WeakReference<>(a);
 		Context ctx = a.getContext().getApplicationContext();
 		if (listener != null) return;
 		if (ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return;
@@ -139,11 +140,29 @@ public final class YoldaCallScreen extends FrameLayout {
 	}
 
 	private static java.lang.ref.WeakReference<MainActivityDelegate> cur = new java.lang.ref.WeakReference<>(null);
+	/** Araç ekranı: bağlıyken arama ekranı orada açılır. */
+	private static java.lang.ref.WeakReference<MainActivityDelegate> car = new java.lang.ref.WeakReference<>(null);
+
+	/**
+	 * Arama ekranının açılacağı etkinlik: araç ekranı bağlıysa o, değilse en son açılan. Önceden hep en son açılan
+	 * kullanılıyordu: araçtayken telefonda uygulama açılınca arama ekranı araçta çıkmadı (araç günlüğü 11 Ara).
+	 */
+	@Nullable
+	private static MainActivityDelegate target() {
+		MainActivityDelegate c = car.get();
+		try {
+			View host = (c != null) ? c.findViewById(R.id.main_activity) : null;
+			if ((host != null) && host.isAttachedToWindow()) return c;
+		} catch (Throwable ignore) {
+		}
+		return cur.get();
+	}
 
 	/** Test: telefon durumu değişmiş gibi (emülatörde gerçek arama yok). */
 	@VisibleForTesting
 	public static void simulate(MainActivityDelegate a, int st, @Nullable String phone) {
 		cur = new java.lang.ref.WeakReference<>(a);
+		car = new java.lang.ref.WeakReference<>(a.isCarActivity() ? a : null); // test hangi ekrandaysa orada
 		changed(st, phone);
 	}
 
@@ -174,7 +193,7 @@ public final class YoldaCallScreen extends FrameLayout {
 	}
 
 	private static void changedSafe(int st, @Nullable String phone) {
-		MainActivityDelegate a = cur.get();
+		MainActivityDelegate a = target();
 		int prev = state;
 		state = st;
 		if ((phone != null) && !phone.isEmpty()) number = phone;

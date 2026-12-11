@@ -427,20 +427,30 @@ public final class YoldaMusicPlayer {
 					return;
 				}
 				String u = w.getUrl();
-				if ((u == null) || !u.contains(id)) { // sayfa henüz bu şarkıda değil
-					if ((d == 3000) || (d == 12000)) YoldaLog.add("Müzik: sayfa adresi şarkı değil: " + u);
+				if ((u == null) || !u.contains(id)) {
+					// adres şarkı değil: küçük oynatıcıda (adres ana sayfa) bu şarkı çalıyor olabilir, oynatıcıya sorulur
+					w.evaluateJavascript(PLAYER_ID_JS, pid -> {
+						if ((pid != null) && pid.contains(id)) w.evaluateJavascript(js, r -> soundResult(r, d, done));
+						else if ((d == 3000) || (d == 12000)) YoldaLog.add("Müzik: sayfa adresi şarkı değil: " + u);
+					});
 					return;
 				}
-				w.evaluateJavascript(js, r -> {
-					if ((d == 3000) || (d == 12000)) YoldaLog.add("Müzik (YouTube Music): " + r);
-					// sesli çalmaya başladıysa bir daha dokunma: kullanıcı duraklatınca şarkı yeniden başlamasın
-					if ((r != null) && r.contains("sesli-caliyor") && !done[0]) {
-						done[0] = true;
-						YoldaLog.add("Müzik: ses " + ((SystemClock.elapsedRealtime() - startAt) / 100 / 10f) + " sn'de geldi"
-								+ (adShown ? " (reklam)" : ""));
-					}
-				});
+				w.evaluateJavascript(js, r -> soundResult(r, d, done));
 			}, d);
+		}
+	}
+
+	/** Oynatıcıda yüklü şarkının kimliği (adres ana sayfa olsa da). */
+	private static final String PLAYER_ID_JS = "(function(){var mp=document.getElementById('movie_player');"
+			+ "try{return (mp&&mp.getVideoData)?(mp.getVideoData().video_id||''):'';}catch(e){return '';}})()";
+
+	private static void soundResult(@Nullable String r, long d, boolean[] done) {
+		if ((d == 3000) || (d == 12000)) YoldaLog.add("Müzik (YouTube Music): " + r);
+		// sesli çalmaya başladıysa bir daha dokunma: kullanıcı duraklatınca şarkı yeniden başlamasın
+		if ((r != null) && r.contains("sesli-caliyor") && !done[0]) {
+			done[0] = true;
+			YoldaLog.add("Müzik: ses " + ((SystemClock.elapsedRealtime() - startAt) / 100 / 10f) + " sn'de geldi"
+					+ (adShown ? " (reklam)" : ""));
 		}
 	}
 
@@ -461,7 +471,9 @@ public final class YoldaMusicPlayer {
 			+ "var ad=!!(mp&&(mp.classList.contains('ad-showing')||mp.classList.contains('ad-interrupting')));"
 			+ "var sk=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button');"
 			+ "var skipped=false;if(ad&&sk&&(sk.offsetParent!==null)){try{sk.click();skipped=true;}catch(e){}}"
-			+ "return {id:m?m[1]:'',music:location.host.indexOf('music.youtube.com')>=0,"
+			// küçük oynatıcıda (adres ana sayfa) çalan şarkının kimliği oynatıcıdan okunur
+			+ "var vid='';try{if(mp&&mp.getVideoData){vid=mp.getVideoData().video_id||'';}}catch(e){}"
+			+ "return {id:m?m[1]:vid,music:location.host.indexOf('music.youtube.com')>=0,"
 			+ "t:v?v.currentTime:-1,d:(v&&isFinite(v.duration))?v.duration:0,e:v?v.ended:false,"
 			+ "p:v?v.paused:true,asked:asked,ad:ad,skipped:skipped};})()";
 
@@ -561,7 +573,11 @@ public final class YoldaMusicPlayer {
 
 		// sayfa şarkıda değil, YouTube Music ana sayfasında (ya da başka bir sayfasında): önceden bu fark edilmiyor,
 		// müzik sessizce bitiyordu (araç günlüğü 11 Ara: "sayfa adresi şarkı değil: https://music.youtube.com/")
-		if (pageId.isEmpty() && settled && o.optBoolean("music", false)) {
+		// Şarkı çalıyorsa ana sayfa adresi sorun değil: sayfa küçük ekrana taşınınca YouTube Music oynatıcıyı alttaki
+		// küçük çubuğa indiriyor, adres ana sayfaya dönüyor ama şarkı sürüyor. Önceden bu hata sanılıp çalan şarkı
+		// yeniden yükleniyordu (araç günlüğü 11 Ara: denetleyici bırakınca sayfa 8 dk sorunsuz çaldı).
+		boolean playingHere = !paused && (t > 0);
+		if (pageId.isEmpty() && settled && o.optBoolean("music", false) && !playingHere) {
 			if (++homeTicks < 6) return;
 			homeTicks = 0;
 			if (reloads >= 3) {
