@@ -207,7 +207,9 @@ public final class YoldaMusicPlayer {
 		} catch (Throwable ignore) {
 		}
 		extendIfNeeded(q, idx);
-		boolean web = !MusicFragment.directPreferred(a.getContext()) || directBroken();
+		// site yolu az önce şarkıyı açamadıysa (ana sayfaya düştü) doğrudan akış denenir; o da bozuksa yine site
+		boolean web = (!MusicFragment.directPreferred(a.getContext()) || directBroken())
+				&& !(webBroken() && !directBroken());
 		viaWeb = web;
 		nowId = tr.id();
 		startAt = SystemClock.elapsedRealtime();
@@ -584,8 +586,28 @@ public final class YoldaMusicPlayer {
 	/** Sayfa kaç turdur şarkıda değil (ana sayfada). */
 	private static int homeTicks;
 
-	/** Şarkı birkaç denemede açılamadı: sonsuz yeniden yükleme / şarkı atlama yerine durur ve bildirir. */
+	/** Site yolunun şarkıyı açamadığı an (0: hiç). */
+	private static long webBrokenAt;
+
+	static boolean webBroken() {
+		return (webBrokenAt != 0) && (SystemClock.elapsedRealtime() - webBrokenAt < 10 * 60_000L);
+	}
+
+	/**
+	 * Şarkı birkaç denemede açılamadı. Doğrudan akış bozuk değilse aynı şarkı onunla denenir; o da bozuksa sonsuz
+	 * yeniden yükleme / şarkı atlama yerine durur ve bildirir.
+	 */
 	private static void giveUp(String why) {
+		MainActivityDelegate a0 = act();
+		List<YtMusic.Track> q0 = queue;
+		int i0 = index;
+		if (!directBroken() && (a0 != null) && (q0 != null) && (i0 >= 0) && (i0 < q0.size())) {
+			webBrokenAt = SystemClock.elapsedRealtime();
+			YoldaLog.add("Müzik: " + why + ", şarkı doğrudan akışla deneniyor");
+			stopTicker();
+			handler().post(() -> play(a0, q0, i0, false));
+			return;
+		}
 		YoldaLog.add("Müzik: " + why + ", çalma durduruldu");
 		viaWeb = false;
 		nowId = null;
