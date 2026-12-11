@@ -441,7 +441,7 @@ public final class YoldaRemote extends FrameLayout {
 		LinearLayout seg = YoldaKit.segmented(getContext(), narrow ? TABS_SHORT : TABS, queueMode ? -1 : tab, pick);
 		for (int i = 0; i < seg.getChildCount(); i++) {
 			if (!(seg.getChildAt(i) instanceof TextView tv)) continue;
-			tv.setMaxLines(1);
+			YoldaKit.shrinkable(tv); // tek satır ama yatay kaymaz: otomatik küçülme çalışsın
 			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tv, 11, 15, 1,
 					android.util.TypedValue.COMPLEX_UNIT_SP);
 		}
