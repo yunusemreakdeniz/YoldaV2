@@ -599,13 +599,14 @@ public final class YoldaSky {
 			case CLOUDS -> {
 				boolean night = nightCached();
 				// gök: gündüz üstten aşağı açılan mavi, gece koyu lacivert; gece bulut ardında ay ışığı
-				skyGradient(c, p, bd, night ? 0xFF0B1426 : 0xFF6E9BD1, night ? 0x60 : 0x50, 0.7f);
-				if (night) glow(c, p, bd.left + w * 0.22f, bd.top + h * 0.12f, Math.min(w, h) * 0.5f, 0xFFDDE6FF, 0x30);
-				else glow(c, p, bd.left + w * 0.85f, bd.top + h * 0.02f, Math.max(w, h) * 0.45f, 0xFFFFF2D6, 0x2A); // bulut ardında güneş
+				skyGradient(c, p, bd, night ? 0xFF0B1426 : 0xFF6E9BD1, night ? 0x38 : 0x2C, 0.55f);
+				if (night) glow(c, p, bd.left + w * 0.22f, bd.top + h * 0.12f, Math.min(w, h) * 0.45f, 0xFFDDE6FF, 0x1C);
+				else glow(c, p, bd.left + w * 0.85f, bd.top + h * 0.02f, Math.max(w, h) * 0.4f, 0xFFFFF2D6, 0x18); // bulut ardında güneş
 				int body = night ? 0xFF7D8AA6 : 0xFFF4F7FC, shade = night ? 0xFF2A3348 : 0xFF9AA8BF;
 				// üç katman: uzak (küçük, soluk, yavaş), orta, yakın (büyük, belirgin, hızlı); gündüz üstü ışıklı
-				float[][] L = {{0.0025f, 0.13f, 0.06f, 0.10f}, {0.0045f, 0.2f, 0.16f, 0.14f}, {0.0075f, 0.3f, 0.26f, 0.16f}};
-				int[] cnt = {5, 4, 3}, al = night ? new int[]{0x34, 0x44, 0x58} : new int[]{0x4C, 0x64, 0x84};
+				// tasarımın önüne geçmesin: az sayıda, saydam, üst bantta kalan bulutlar
+				float[][] L = {{0.0025f, 0.11f, 0.04f, 0.08f}, {0.0045f, 0.16f, 0.10f, 0.10f}, {0.0075f, 0.22f, 0.16f, 0.12f}};
+				int[] cnt = {3, 2, 2}, al = night ? new int[]{0x16, 0x1E, 0x26} : new int[]{0x20, 0x2A, 0x36};
 				for (int l = 0; l < 3; l++) {
 					for (int i = 0; i < cnt[l]; i++) {
 						int seed = l * 10 + i;
