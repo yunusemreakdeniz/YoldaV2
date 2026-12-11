@@ -69,6 +69,8 @@ public final class YoldaRemote extends FrameLayout {
 
 	static final int TAB_MUSIC = 0, TAB_VIDEO = 1, TAB_TV = 2, TAB_NAV = 3, TAB_FAVS = 4;
 	private static final String[] TABS = {"Müzik", "Video", "TV · Radyo", "Yol", "Favoriler"};
+	/** Dar telefonda beş sekme tek satıra sığsın diye kısa adlar (kayan çiplerde Yol / Favoriler görünmüyordu). */
+	private static final String[] TABS_SHORT = {"Müzik", "Video", "TV", "Yol", "Favori"};
 
 	private final MainActivityDelegate phone;
 	private final LinearLayout col, results;
@@ -326,13 +328,15 @@ public final class YoldaRemote extends FrameLayout {
 		// araç sesi
 		LinearLayout vol = YoldaKit.hbox(c);
 		vol.setGravity(Gravity.CENTER_VERTICAL);
-		vol.addView(YoldaKit.pill(c, "Ses −", YoldaKit.Kind.GHOST, R.drawable.yi_volume, v -> volume(-1)),
-				new LinearLayout.LayoutParams(-2, YoldaKit.dp(c, 44)));
+		View down = YoldaKit.pill(c, "−", YoldaKit.Kind.GHOST, R.drawable.yi_volume, v -> volume(-1));
+		down.setContentDescription("Sesi kıs");
+		vol.addView(down, new LinearLayout.LayoutParams(-2, YoldaKit.dp(c, 44)));
 		volTxt = YoldaKit.one(c, "", 13, true, t.muted);
 		volTxt.setGravity(Gravity.CENTER);
 		vol.addView(volTxt, new LinearLayout.LayoutParams(0, -2, 1f));
-		vol.addView(YoldaKit.pill(c, "Ses +", YoldaKit.Kind.GHOST, R.drawable.yi_volume, v -> volume(1)),
-				new LinearLayout.LayoutParams(-2, YoldaKit.dp(c, 44)));
+		View up = YoldaKit.pill(c, "+", YoldaKit.Kind.GHOST, R.drawable.yi_volume, v -> volume(1));
+		up.setContentDescription("Sesi aç");
+		vol.addView(up, new LinearLayout.LayoutParams(-2, YoldaKit.dp(c, 44)));
 		LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
 		vp.topMargin = YoldaKit.dp(c, 12);
 		now.addView(vol, vp);
@@ -432,10 +436,16 @@ public final class YoldaRemote extends FrameLayout {
 			showTabs();
 			search(false);
 		};
-		// beş sekme dar telefona sığmaz: orada yatay kayan çipler
+		// beş sekme hep görünür: dar telefonda kısa adlar ve sığmazsa küçülen yazı
 		boolean narrow = getResources().getConfiguration().screenWidthDp < 520;
-		tabsBox.addView(narrow ? YoldaKit.chips(getContext(), TABS, queueMode ? -1 : tab, pick)
-				: YoldaKit.segmented(getContext(), TABS, queueMode ? -1 : tab, pick), new LayoutParams(-1, -2));
+		LinearLayout seg = YoldaKit.segmented(getContext(), narrow ? TABS_SHORT : TABS, queueMode ? -1 : tab, pick);
+		for (int i = 0; i < seg.getChildCount(); i++) {
+			if (!(seg.getChildAt(i) instanceof TextView tv)) continue;
+			tv.setMaxLines(1);
+			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tv, 11, 15, 1,
+					android.util.TypedValue.COMPLEX_UNIT_SP);
+		}
+		tabsBox.addView(seg, new LayoutParams(-1, -2));
 		if (rec == null) input.setHint(hint());
 	}
 
