@@ -259,6 +259,31 @@ public final class YoldaMusicPlayer {
 		a.getMediaSessionCallback().playItem(item, 0);
 	}
 
+	/**
+	 * Şarkıyı çalanın hemen arkasına ekler (telefondan kumanda: "Sıraya ekle"). Doğrudan çalarken sıra oynatıcıdaki
+	 * öğenin içinde, sitede çalarken denetleyicide.
+	 *
+	 * @return false ise çalan müzik yok (çağıran şarkıyı doğrudan çalar)
+	 */
+	public static boolean enqueue(MainActivityDelegate a, YtMusic.Track tr) {
+		try {
+			MediaLib.PlayableItem cur = a.getCurrentPlayable();
+			if ((cur instanceof YtMusicItem m) && !viaWeb) {
+				List<YtMusic.Track> q = m.getQueue();
+				q.add(Math.min(m.getIndex() + 1, q.size()), tr);
+				return true;
+			}
+		} catch (Throwable ex) { // değiştirilemeyen liste: site yoluna bakılır
+			Log.w("Sıraya eklenemedi (doğrudan): ", ex);
+		}
+		List<YtMusic.Track> q = queue;
+		if (viaWeb && (nowId != null) && (q != null)) {
+			q.add(Math.min(index + 1, q.size()), tr);
+			return true;
+		}
+		return false;
+	}
+
 	/** Liste bitmek üzere: benzer şarkılarla uzat ("Sonraki" hep çalışsın). */
 	private static void extendIfNeeded(List<YtMusic.Track> q, int idx) {
 		if (idx < q.size() - 2) return;

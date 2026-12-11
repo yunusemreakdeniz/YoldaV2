@@ -68,6 +68,12 @@ public class YoldaLogicTest {
 	public void trackId() {
 		assertEquals("JJPlzNajdUs", track("https://music.youtube.com/watch?v=JJPlzNajdUs").id());
 		assertEquals("abc", track("https://music.youtube.com/watch?v=abc&list=RD").id());
+		// telefondan kumanda: kanal araması Türkçe harflere duyarsız, şarkı alt satırı sanatçı · süre
+		assertEquals("trt cocuk", YoldaRemote.norm("TRT Çocuk"));
+		assertEquals("istanbul fm", YoldaRemote.norm("İSTANBUL FM").replace("i̇", "i"));
+		assertEquals("Acem Kızı · 3:42", YoldaRemote.songSub(new me.aap.fermata.media.yt.YtMusic.Track("u", "Gel Artık", "Acem Kızı", null, 222)));
+		assertEquals("3:05", YoldaRemote.songSub(new me.aap.fermata.media.yt.YtMusic.Track("u", "t", null, null, 185)));
+		assertEquals("Tarkan", YoldaRemote.songSub(new me.aap.fermata.media.yt.YtMusic.Track("u", "t", "Tarkan", null, 0)));
 		// çözücü music.youtube.com adresini kabul etmiyor (araç günlüğü 11 Ara)
 		assertEquals("https://www.youtube.com/watch?v=3Y9kGFSWG_w", me.aap.fermata.media.yt.YtMusic.streamUrl(new me.aap.fermata.media.yt.YtMusic.Track("https://music.youtube.com/watch?v=3Y9kGFSWG_w", "a", "b", null, 0)));
 		assertEquals("https://www.youtube.com/watch?v=x1", me.aap.fermata.media.yt.YtMusic.streamUrl(new me.aap.fermata.media.yt.YtMusic.Track("https://www.youtube.com/watch?v=x1", "a", "b", null, 0)));

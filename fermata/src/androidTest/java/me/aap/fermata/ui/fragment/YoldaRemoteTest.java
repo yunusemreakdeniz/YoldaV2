@@ -1,0 +1,317 @@
+package me.aap.fermata.ui.fragment;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.FileInputStream;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+
+import me.aap.fermata.R;
+import me.aap.fermata.ui.activity.MainActivity;
+import me.aap.fermata.ui.activity.MainActivityDelegate;
+
+/**
+ * Telefondan araç kumandası. Emülatörde ikinci (araç) etkinlik yok: aynı etkinlik araç hedefi sayılır
+ * ({@link YoldaRemote#testCar}). Kumanda boş / saydam açılmaz, telefon görünümüne geçince altta sayfa kalır, seçilen
+ * kanal / şarkı / video hedefte açılır. Ekran görüntüleri /data/local/tmp/yolda-ui altına.
+ */
+@RunWith(AndroidJUnit4.class)
+public class YoldaRemoteTest {
+	private static final String TAG = "YoldaTest";
+	private static final String SHOT_DIR = "/data/local/tmp/yolda-ui";
+	private ActivityScenario<MainActivity> scenario;
+
+	@org.junit.Rule
+	public final org.junit.rules.Timeout timeout = org.junit.rules.Timeout.seconds(240);
+
+	@Before
+	public void start() {
+		MainActivityDelegate.skipSetupThisRun = true;
+		String pkg = ctx().getPackageName();
+		for (String p : new String[]{"android.permission.RECORD_AUDIO", "android.permission.POST_NOTIFICATIONS",
+				"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"}) {
+			try {
+				InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(pkg, p);
+			} catch (Exception ignore) {
+			}
+		}
+		ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).edit()
+				.putBoolean("wake_enabled", false).commit();
+		scenario = ActivityScenario.launch(MainActivity.class);
+		waitIdle(2500);
+		Assume.assumeFalse("Bu test telefon ekranında çalışır", onMain(MainActivityDelegate::isCarActivity));
+	}
+
+	@After
+	public void stop() {
+		try {
+			onMain(a -> {
+				YoldaRemote.resetForTest();
+				YoldaRemote.sync(a);
+				a.getControlPanel().closePlayer();
+				return null;
+			});
+		} catch (Throwable ignore) {
+		}
+		YoldaRemote.resetForTest();
+		if (scenario != null) scenario.close();
+	}
+
+	private YoldaRemote open() {
+		onMain(a -> {
+			YoldaRemote.testCar = a;
+			YoldaRemote.sync(a);
+			return null;
+		});
+		assertTrue("Kumanda açılmalı", waitFor(5000, () -> onMain(a -> YoldaRemote.find(a) != null)));
+		waitIdle(600);
+		return onMain(YoldaRemote::find);
+	}
+
+	/** Kumanda tam ekranı kaplar, zemini opak, başlığı ve çalan satırı dolu (boş ekran yok). */
+	@Test
+	public void kumandaAcilirBosDegil() {
+		open();
+		onMain(a -> {
+			YoldaRemote r = YoldaRemote.find(a);
+			assertNotNull(r);
+			View host = a.findViewById(R.id.main_activity);
+			assertEquals("Kumanda genişliği", host.getWidth(), r.getWidth());
+			assertEquals("Kumanda yüksekliği", host.getHeight(), r.getHeight());
+			assertTrue("Kumanda görünür", r.isShown());
+			Drawable bg = r.getBackground();
+			assertTrue("Zemin opak olmalı", (bg instanceof ColorDrawable cd) && (Color_alpha(cd.getColor()) == 255));
+			assertTrue("Başlık görünmeli", hasText(r, "Araç kumandası"));
+			assertTrue("Telefon görünümü düğmesi", hasText(r, "Telefon görünümü"));
+			assertTrue("Çalan satırı dolu", r.nowTitleForTest().length() > 0);
+			return null;
+		});
+		shot("kumanda_muzik");
+	}
+
+	/** TV · Radyo sekmesi kanalları listeler, aramayla süzer; dokunulan kanal araçta açılır. */
+	@Test
+	public void kanalAractaAcilir() {
+		YoldaRemote r = open();
+		onMain(a -> {
+			YoldaRemote.find(a).searchForTest(2, "");
+			return null;
+		});
+		boolean listed = waitFor(20_000, () -> onMain(a -> YoldaRemote.find(a).rowsForTest() > 0));
+		Assume.assumeTrue("Kanal listesi yok (TV eklentisi kapalı)", listed);
+		int all = onMain(a -> YoldaRemote.find(a).rowsForTest());
+		shot("kumanda_tv");
+		onMain(a -> {
+			YoldaRemote.find(a).searchForTest(2, "trt");
+			return null;
+		});
+		waitIdle(800);
+		int trt = onMain(a -> YoldaRemote.find(a).rowsForTest());
+		Log.i(TAG, "Kumanda kanallar: " + all + ", 'trt' ile " + trt);
+		assertTrue("Arama süzmeli (" + trt + " / " + all + ")", (trt > 0) && (trt <= all));
+		assertTrue("İlk kanala dokunulmalı", onMain(a -> YoldaRemote.find(a).clickFirstForTest()));
+		assertTrue("Telefonda onay görünmeli", waitFor(5000,
+				() -> onMain(a -> YoldaRemote.find(a).sentForTest().toString().contains("araçta açılıyor"))));
+		// yayın başlamadan da (CI ağı yavaş) oynatıcıya verildiği "açılan öğe"den görülür
+		boolean opened = waitFor(20_000, () -> onMain(a -> {
+			me.aap.fermata.media.lib.MediaLib.PlayableItem cur = a.getCurrentPlayable();
+			if (cur == null) cur = me.aap.fermata.media.service.MediaSessionCallback.yoldaOpeningItem();
+			return (cur != null) && cur.getName().toLowerCase(java.util.Locale.ROOT).contains("trt");
+		}));
+		Log.i(TAG, "Kumanda: kanal hedefte " + (opened ? "açıldı" : "açılmadı (ağ?)"));
+		assertTrue("Seçilen kanal hedef oynatıcıya verilmeli", opened);
+		shot("kumanda_tv_acildi");
+	}
+
+	/** Şarkı aranır, dokunulan şarkı araçta (hedefte) çalmaya başlar. Ağ yoksa atlanır. */
+	@Test
+	public void sarkiAractaCalar() {
+		open();
+		onMain(a -> {
+			YoldaRemote.find(a).searchForTest(0, "Tarkan");
+			return null;
+		});
+		boolean found = waitFor(45_000, () -> onMain(a -> YoldaRemote.find(a).rowsForTest() > 0));
+		Assume.assumeTrue("Şarkı araması sonuç vermedi (ağ)", found);
+		shot("kumanda_sarki_sonuc");
+		assertTrue(onMain(a -> YoldaRemote.find(a).clickFirstForTest()));
+		assertTrue("Şarkı hedefte açılmalı", waitFor(10_000, () -> YoldaMusicPlayer.nowPlayingId() != null));
+		assertTrue("Telefonda onay", onMain(a -> YoldaRemote.find(a).sentForTest().toString().contains("araçta çalıyor")));
+	}
+
+	/** Video aranır, dokunulan video hedefte YouTube'da açılır. Ağ yoksa atlanır. */
+	@Test
+	public void videoAractaAcilir() {
+		open();
+		onMain(a -> {
+			YoldaRemote.find(a).searchForTest(1, "haber");
+			return null;
+		});
+		boolean found = waitFor(45_000, () -> onMain(a -> YoldaRemote.find(a).rowsForTest() > 0));
+		Assume.assumeTrue("Video araması sonuç vermedi (ağ)", found);
+		shot("kumanda_video_sonuc");
+		assertTrue(onMain(a -> YoldaRemote.find(a).clickFirstForTest()));
+		assertTrue("YouTube hedefte açılmalı", waitFor(10_000,
+				() -> onMain(a -> a.getActiveFragmentId() == R.id.youtube_fragment)));
+	}
+
+	/** Telefon görünümü: kumanda kalkar, altta sayfa var (boş değil), düğmeyle kumandaya dönülür. */
+	@Test
+	public void telefonGorunumuBosKalmaz() {
+		open();
+		onMain(a -> {
+			YoldaRemote.dismissForTest(a);
+			return null;
+		});
+		waitIdle(800);
+		onMain(a -> {
+			assertNull("Kumanda kalkmalı", YoldaRemote.find(a));
+			assertTrue("Kumandaya dönüş düğmesi", YoldaRemote.pillShownForTest(a));
+			assertTrue("Altta bir sayfa açık olmalı", a.getActiveFragmentId() != 0);
+			View body = a.findViewById(R.id.body_layout);
+			assertTrue("Sayfa görünür olmalı", (body != null) && body.isShown() && (body.getHeight() > 0));
+			return null;
+		});
+		shot("kumanda_telefon_gorunumu");
+		assertTrue(onMain(YoldaRemote::clickPillForTest));
+		waitIdle(600);
+		onMain(a -> {
+			assertNotNull("Kumanda geri gelmeli", YoldaRemote.find(a));
+			assertFalse("Düğme kalkmalı", YoldaRemote.pillShownForTest(a));
+			return null;
+		});
+	}
+
+	/** Araç ekranı kopunca kumanda kapanır, düğme de kalmaz. */
+	@Test
+	public void aracKopuncaKapanir() {
+		open();
+		onMain(a -> {
+			YoldaRemote.testCar = null;
+			YoldaRemote.sync(a);
+			return null;
+		});
+		waitIdle(500);
+		onMain(a -> {
+			assertNull("Kumanda kapanmalı", YoldaRemote.find(a));
+			assertFalse("Düğme olmamalı", YoldaRemote.pillShownForTest(a));
+			return null;
+		});
+	}
+
+	/** Etkinlik yeniden kurulunca (tema, dönme) kumanda kendiliğinden yeniden açılır, boş değil. */
+	@Test
+	public void yenidenKurulunca() {
+		open();
+		scenario.recreate();
+		onMain(a -> {
+			YoldaRemote.testCar = a;
+			return null;
+		});
+		assertTrue("Kumanda yeniden açılmalı", waitFor(8000, () -> onMain(a -> YoldaRemote.find(a) != null)));
+		waitIdle(600);
+		onMain(a -> {
+			YoldaRemote r = YoldaRemote.find(a);
+			assertTrue("Başlık görünmeli", hasText(r, "Araç kumandası"));
+			assertTrue("Tam ekran", r.getHeight() == a.findViewById(R.id.main_activity).getHeight());
+			return null;
+		});
+		shot("kumanda_yeniden");
+	}
+
+	// ---- yardımcılar ----
+
+	private static int Color_alpha(int c) {
+		return c >>> 24;
+	}
+
+	private static boolean hasText(View v, String s) {
+		if ((v instanceof TextView t) && t.isShown() && t.getText().toString().contains(s)) return true;
+		if (!(v instanceof ViewGroup g)) return false;
+		for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i), s)) return true;
+		return false;
+	}
+
+	private void shot(String name) {
+		shell("mkdir -p " + SHOT_DIR);
+		shell("screencap -p " + SHOT_DIR + "/" + name + ".png");
+	}
+
+	private static void shell(String cmd) {
+		try (ParcelFileDescriptor pfd = InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(cmd);
+				 FileInputStream in = new FileInputStream(pfd.getFileDescriptor())) {
+			byte[] buf = new byte[1024];
+			//noinspection StatementWithEmptyBody
+			while (in.read(buf) > 0) ;
+		} catch (Exception ex) {
+			Log.w(TAG, "Kabuk komutu: " + cmd, ex);
+		}
+	}
+
+	private interface Fn<T> {
+		T apply(MainActivityDelegate a);
+	}
+
+	private <T> T onMain(Fn<T> fn) {
+		AtomicReference<T> ref = new AtomicReference<>();
+		AtomicReference<Throwable> fail = new AtomicReference<>();
+		scenario.onActivity(act -> {
+			try {
+				ref.set(fn.apply(MainActivityDelegate.get(act)));
+			} catch (Throwable ex) {
+				fail.set(ex);
+			}
+		});
+		Throwable f = fail.get();
+		if (f instanceof RuntimeException re) throw re;
+		if (f instanceof Error er) throw er;
+		if (f != null) throw new RuntimeException(f);
+		return ref.get();
+	}
+
+	private static boolean waitFor(long ms, BooleanSupplier cond) {
+		long end = SystemClock.elapsedRealtime() + ms;
+		while (SystemClock.elapsedRealtime() < end) {
+			if (cond.getAsBoolean()) return true;
+			waitIdle(500);
+		}
+		return cond.getAsBoolean();
+	}
+
+	private static void waitIdle(long ms) {
+		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException ignore) {
+		}
+		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+	}
+
+	private static Context ctx() {
+		return InstrumentationRegistry.getInstrumentation().getTargetContext();
+	}
+}
