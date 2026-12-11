@@ -465,10 +465,20 @@ public final class YoldaRemote extends FrameLayout {
 		Context c = getContext();
 		results.removeAllViews();
 		section("Videolar");
+		boolean narrow = c.getResources().getConfiguration().screenWidthDp < 420;
 		List<View> rows = new ArrayList<>();
 		for (YtMusic.Track tr : list.subList(0, Math.min(list.size(), 20))) {
-			View open = YoldaKit.pill(c, "Araçta aç", YoldaKit.Kind.ACCENT, R.drawable.yi_play, v -> playVideo(tr));
-			open.setContentDescription("Araçta aç: " + tr.title());
+			// dar telefonda geniş "Araçta aç" düğmesi başlığı "The…" diye kesiyordu: orada şarkılardaki gibi yuvarlak düğme
+			View open;
+			if (narrow) {
+				LinearLayout box = YoldaKit.hbox(c); // satır sağ öğeyi wrap_content ekler: yuvarlak düğme kutuda sabit ölçüde
+				box.addView(YoldaKit.round(c, R.drawable.yi_play, "Araçta aç: " + tr.title(), YoldaKit.Kind.ACCENT, 44,
+						v -> playVideo(tr)), new LinearLayout.LayoutParams(YoldaKit.dp(c, 44), YoldaKit.dp(c, 44)));
+				open = box;
+			} else {
+				open = YoldaKit.pill(c, "Araçta aç", YoldaKit.Kind.ACCENT, R.drawable.yi_play, v -> playVideo(tr));
+				open.setContentDescription("Araçta aç: " + tr.title());
+			}
 			rows.add(YoldaKit.row(c, R.drawable.yi_youtube, 0xFFFF4E45, tr.title(), songSub(tr), open, v -> playVideo(tr)));
 		}
 		results.addView(YoldaKit.list(c, rows), new LinearLayout.LayoutParams(-1, -2));
