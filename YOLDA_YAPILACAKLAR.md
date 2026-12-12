@@ -26,7 +26,7 @@ F. [x] (v2-168) Sesli asistan: Gemini bağlıysa anlama da Gemini ile (doğal c�
 G. [x] (v2-169) "Kaldığın yerden" kartında daha çok veri: son dinlenen / izlenen birkaç öğe, ilerleme, ne zaman
 H. [x] (v2-170) Ekolayzer kartı (hazır ayarlar: Pop, Rock, Konuşma, Bas, Araç; bant ayarları)
 B. [x] (v2-173) Kartlardaki simge ve düğmelerin kalanı (kanal / favori kutucukları, kısayol çipleri) 48dp altında kalmasın
-0. [ ] Kalıcı imza anahtarı: güncellemeler eskinin üzerine kurulsun, ayarlar / kart düzeni / görünüm silinmesin (kullanıcı onayı bekliyor: anahtar oluşturma ve GitHub gizli ayarları)
+0. [x] (v2-322) Kalıcı imza anahtarı: güncellemeler eskinin üzerine kurulsun, ayarlar / kart düzeni / görünüm silinmesin (v2-321'den geçişte bir kez kaldır-kur gerekti)
 7. [x] (v2-174) Her karta dokununca kendi sayfası (henüz sayfası olmayan kartlar için)
 8. [x] (v2-182) Medya kartı: telefondaki videolar (en yeni üstte, klasörler, kaldığı yerden) ve fotoğraflar (yalnız telefonda)
 9. [x] (v2-181) Mobil veri sınırı ve uyarısı (aç / kapat); aşınca devam edene devam
@@ -57,7 +57,7 @@ Q8. [x] (v2-181) Araç bakım ve yakıt defteri (muayene, sigorta, yağ değişi
 Q9. [x] (v2-179) Namaz vakitleri
 Q10. [x] (v2-181) Telefon durumu (pil, veri, sinyal) ve hızlı ayarlar
 Q11. [x] (v2-181) Hızlı mesaj (WhatsApp / SMS hazır cevaplar, "varınca haber ver")
-Q12. [x] (v2-182, Süper Lig, TheSportsDB deneme anahtarı; canlı değil) Spor skorları
+Q12. [x] (v2-182, Süper Lig, TheSportsDB deneme anahtarı; canlı değil; v2-323'ten itibaren ESPN yedeği) Spor skorları
 R3. [x] (v2-181) Dayanıklılık testinde donma (ANR "no focused window"): neden bulundu (v2-175): rastgele dokunuş "Video + harita"yı açıyor, uygulama küçük pencereye (PiP) geçiyor, harita mağazaya yönleniyor; uygulama küçük penceredeyken gelen tuşlar odaksız pencereye düşüyor. v2-175: harita uygulaması yoksa küçük pencereye geçilmez. Kalan: başlatıcıdan dönünce küçük pencereden tam ekrana çıkış (onNewIntent'te PiP'ten çık), sonra monkey yeniden denenecek
 R2. [x] (v2-181) Uyarı geçmişi için sesli komut ("son uyarılar", "az önce ne dedin") ve Gemini'nin geçmişi okuyabilmesi
 
