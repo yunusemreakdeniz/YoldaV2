@@ -10070,8 +10070,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void addOverlayHeadButton(@DrawableRes int icon, String desc, Runnable onClick) {
 		if (!(overlay instanceof ViewGroup ov) || (ov.getChildCount() == 0) || !(ov.getChildAt(0) instanceof ViewGroup panel)
 				|| !(panel.getChildAt(0) instanceof LinearLayout box) || !(box.getChildAt(0) instanceof LinearLayout head)) return;
+		if ((head.getChildAt(0) instanceof TextView tt) && !(tt.getTag() instanceof Boolean)) {
+			// başlık simgelerle daralır: kesilmesin, 14 sp'ye kadar küçülsün (setSingleLine autosize'ı bozar)
+			tt.setTag(Boolean.TRUE);
+			tt.setSingleLine(false);
+			me.aap.fermata.ui.view.YoldaKit.shrinkable(tt);
+			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tt, 14, 22, 1,
+					android.util.TypedValue.COMPLEX_UNIT_SP);
+			tt.setLayoutParams(new LinearLayout.LayoutParams(0, dp(32), 1f));
+		}
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(48));
-		lp.rightMargin = dp(10);
+		lp.leftMargin = dp(6);
 		head.addView(me.aap.fermata.ui.view.YoldaKit.round(head.getContext(), icon, desc, me.aap.fermata.ui.view.YoldaKit.Kind.GHOST, 48,
 				v -> onClick.run()), head.getChildCount() - 1, lp);
 	}

@@ -598,6 +598,9 @@ public class YoldaAtoZTest {
 		});
 		waitIdle(800);
 		shot("favoriler_paneli");
+		android.widget.TextView title = onMain(a -> (android.widget.TextView) byText(a.getActiveFragment().getView(), "Favoriler"));
+		assertNotNull("Başlık olmalı", title);
+		assertEquals("Başlık kesilmemeli", 0, (int) onMain(a -> (title.getLayout() == null) ? 0 : title.getLayout().getEllipsisCount(0)));
 		assertNotNull("Başlıkta Ekle simgesi olmalı", onMain(a -> byDescShown(a.getActiveFragment().getView(), "Favori ekle")));
 		View edit = onMain(a -> byDescShown(a.getActiveFragment().getView(), "Favorileri düzenle"));
 		assertNotNull("Başlıkta Düzenle simgesi olmalı", edit);
