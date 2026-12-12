@@ -38,4 +38,23 @@ public class YoldaTrafficSportsTest {
 		assertEquals(YoldaIntents.Kind.SPORTS, YoldaIntents.parse("maç sonuçları").kind());
 		assertEquals("galatasaray", YoldaIntents.parse("galatasaray maçı ne zaman").arg());
 	}
+
+	@Test
+	public void sporEspnYedek() throws Exception {
+		String d1 = "{\"events\":[{\"id\":\"1\",\"date\":\"2026-12-12T16:00Z\",\"status\":{\"type\":{\"state\":\"post\"}},"
+				+ "\"competitions\":[{\"competitors\":[{\"homeAway\":\"home\",\"score\":\"0\",\"team\":{\"shortDisplayName\":\"Eyupspor\"}},"
+				+ "{\"homeAway\":\"away\",\"score\":\"4\",\"team\":{\"shortDisplayName\":\"Galatasaray\"}}]}]}]}";
+		String d2 = "{\"events\":[{\"id\":\"2\",\"date\":\"2026-12-14T17:00:00Z\",\"status\":{\"type\":{\"state\":\"in\"}},"
+				+ "\"competitions\":[{\"competitors\":[{\"homeAway\":\"away\",\"score\":\"1\",\"team\":{\"displayName\":\"Trabzonspor\"}},"
+				+ "{\"homeAway\":\"home\",\"score\":\"0\",\"team\":{\"shortDisplayName\":\"Besiktas\"}}]}]}]}";
+		String[] r = YoldaSports.espnToEvents(java.util.Arrays.asList(d1, d2, d1, "{}"), java.time.ZoneId.of("Europe/Istanbul"));
+		List<YoldaSports.Match> past = YoldaSports.parse(r[0]), next = YoldaSports.parse(r[1]);
+		assertEquals(1, past.size()); // aynı maç iki günde gelse de bir kez
+		assertEquals("Eyupspor 0-4 Galatasaray", past.get(0).line());
+		assertEquals("2026-12-12", past.get(0).date());
+		assertEquals("19:00", past.get(0).time()); // UTC 16:00 → İstanbul 19:00
+		assertEquals(1, next.size());
+		assertTrue(!next.get(0).played()); // süren maçın skoru yazılmaz
+		assertEquals("Besiktas - Trabzonspor · 12.14 20:00", next.get(0).line());
+	}
 }
