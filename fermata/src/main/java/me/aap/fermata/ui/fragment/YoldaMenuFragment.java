@@ -256,8 +256,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 	private void addApiKeySettings(Context ctx, LinearLayout set) {
 		// Gemini: Yolda'nın anlamadığı sorular, sohbet ve bilgi soruları (anahtar yalnız bu telefonda saklanır)
 		boolean gem = YoldaGemini.isEnabled(ctx);
-		View gi = item(ctx, R.drawable.yi_mic, "Gemini yapay zekâ: " + (gem ? "Bağlı (kaldırmak için basılı tut)" : "Bağlı değil — anahtar gir"),
-				0xFFBFDBFE, 0xFF2563EB, v -> me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_gemini_key, R.drawable.yi_edit)
+		Runnable gemEnter = () -> me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_gemini_key, R.drawable.yi_edit)
 						.onSuccess(k -> {
 							if ((k == null) || k.trim().isEmpty()) return;
 							YoldaGemini.setKey(ctx, k);
@@ -269,14 +268,14 @@ public class YoldaMenuFragment extends MainActivityFragment {
 								YoldaStyle.toast(ctx, err);
 								if (isAdded()) render();
 							});
-						}));
-		gi.setOnLongClickListener(v -> {
+						});
+		Runnable gemRemove = () -> {
 			YoldaGemini.setKey(ctx, null);
 			YoldaStyle.toast(ctx, "Gemini bağlantısı kaldırıldı");
-			render();
-			return true;
-		});
-		set.addView(gi);
+			if (isAdded()) render();
+		};
+		set.addView(keyItem(ctx, R.drawable.yi_mic, "Gemini yapay zekâ", gem ? "Bağlı · dokun: değiştir ya da kaldır" : "Bağlı değil — anahtar gir",
+				0xFFBFDBFE, 0xFF2563EB, gem, gemEnter, gemRemove));
 		if (gem) { // Gemini doğal sesi (Mola'dan): Hey Yolda yanıtları Gemini'nin sesiyle
 			boolean gv = YoldaGeminiVoice.setting(ctx);
 			set.addView(item(ctx, R.drawable.yi_mic, "Doğal ses (Gemini): " + (gv ? "Açık" : "Kapalı") + " · dokun: değiştir",
@@ -289,22 +288,39 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		}
 		// TomTom: haritada sınırı yazılı olmayan yollarda hız sınırı (isteğe bağlı, kullanıcının ücretsiz anahtarı)
 		boolean tt = YoldaTomTom.isEnabled(ctx);
-		View ti = item(ctx, R.drawable.yi_radar, "TomTom hız sınırı: " + (tt ? (YoldaTomTom.keyBad ? "Anahtar geçersiz — yeniden gir"
-						: "Bağlı (kaldırmak için basılı tut)") : "Bağlı değil — anahtar gir"),
-				0xFFFDE68A, 0xFFD97706, v -> me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_tomtom_key, R.drawable.yi_edit)
-						.onSuccess(k -> {
-							if ((k == null) || k.trim().isEmpty()) return;
-							YoldaTomTom.setKey(ctx, k);
-							YoldaStyle.toast(ctx, "TomTom anahtarı kaydedildi: sınırı yazılı olmayan yollarda kullanılacak");
-							if (isAdded()) render();
-						}));
-		ti.setOnLongClickListener(v -> {
+		Runnable ttEnter = () -> me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_tomtom_key, R.drawable.yi_edit)
+				.onSuccess(k -> {
+					if ((k == null) || k.trim().isEmpty()) return;
+					YoldaTomTom.setKey(ctx, k);
+					YoldaStyle.toast(ctx, "TomTom anahtarı kaydedildi: sınırı yazılı olmayan yollarda kullanılacak");
+					if (isAdded()) render();
+				});
+		Runnable ttRemove = () -> {
 			YoldaTomTom.setKey(ctx, null);
 			YoldaStyle.toast(ctx, "TomTom bağlantısı kaldırıldı");
-			render();
+			if (isAdded()) render();
+		};
+		set.addView(keyItem(ctx, R.drawable.yi_radar, "TomTom hız sınırı", tt ? (YoldaTomTom.keyBad ? "Anahtar geçersiz — dokun: değiştir ya da kaldır"
+				: "Bağlı · dokun: değiştir ya da kaldır") : "Bağlı değil — anahtar gir", 0xFFFDE68A, 0xFFD97706, tt, ttEnter, ttRemove));
+	}
+
+	/**
+	 * Anahtar satırı. Anahtar yokken dokununca girilir; varken dokunmak da basılı tutmak da önce sorar
+	 * (Değiştir / Kaldır / Vazgeç): anahtar yanlışlıkla silinmesin.
+	 */
+	private View keyItem(Context ctx, @DrawableRes int icon, String name, String state, int fg, int bg, boolean has,
+											 Runnable enter, Runnable remove) {
+		Runnable ask = () -> getActivityDelegate().createDialogBuilder(ctx).setTitle(name)
+				.setMessage("Bu telefonda kayıtlı " + name.split(" ")[0] + " anahtarı ne yapılsın?")
+				.setPositiveButton("Değiştir", (d, w) -> enter.run())
+				.setNeutralButton("Kaldır", (d, w) -> remove.run())
+				.setNegativeButton("Vazgeç", null).show();
+		View v = item(ctx, icon, name + ": " + state, fg, bg, x -> (has ? ask : enter).run());
+		if (has) v.setOnLongClickListener(x -> {
+			ask.run();
 			return true;
 		});
-		set.addView(ti);
+		return v;
 	}
 
 	/** Uyku zamanlayıcısı, mesajları sesli okuma, araçtan inince durdurma ve sesli karşılama. */

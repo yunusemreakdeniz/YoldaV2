@@ -538,6 +538,53 @@ public class YoldaAtoZTest {
 		ctx().getSharedPreferences("yolda_favs", Context.MODE_PRIVATE).edit().clear().commit();
 	}
 
+	/** Ayarlar: TomTom / Gemini anahtarı dokunmakla ya da basılı tutmakla silinmez, önce sorulur. */
+	@Test
+	public void anahtarSormadanSilinmez() {
+		YoldaTomTom.setKey(ctx(), "deneme-anahtari");
+		try {
+			onMain(a -> a.showFragment(R.id.yolda_menu_fragment));
+			waitIdle(1200);
+			View row = onMain(a -> clickableAncestor(byTextPrefix(a.getActiveFragment().getView(), "TomTom hız sınırı:")));
+			assertNotNull("TomTom satırı olmalı", row);
+			onMain(a -> row.performClick());
+			waitIdle(700);
+			shot("anahtar_kaldir_sorusu");
+			assertTrue("Dokununca anahtar silinmemeli", YoldaTomTom.isEnabled(ctx()));
+			onMain(a -> {
+				a.onBackPressed(); // soru kapanır
+				return null;
+			});
+			waitIdle(500);
+			onMain(a -> row.performLongClick());
+			waitIdle(700);
+			assertTrue("Basılı tutunca anahtar silinmemeli", YoldaTomTom.isEnabled(ctx()));
+			onMain(a -> {
+				a.onBackPressed();
+				return null;
+			});
+		} finally {
+			YoldaTomTom.setKey(ctx(), null);
+		}
+	}
+
+	private static View byTextPrefix(View v, String s) {
+		if ((v == null) || (v.getVisibility() != View.VISIBLE)) return null;
+		if ((v instanceof android.widget.TextView tv) && tv.getText().toString().startsWith(s)) return v;
+		if (v instanceof ViewGroup g) {
+			for (int i = 0; i < g.getChildCount(); i++) {
+				View f = byTextPrefix(g.getChildAt(i), s);
+				if (f != null) return f;
+			}
+		}
+		return null;
+	}
+
+	private static View clickableAncestor(View v) {
+		while ((v != null) && !v.isClickable()) v = (v.getParent() instanceof View p) ? p : null;
+		return v;
+	}
+
 	/** Favoriler paneli: ＋ ve ✎ başlıkta simge; listenin ilk satırı favorinin kendisi. */
 	@Test
 	public void favorilerPaneliBaslikSimgeleri() {
