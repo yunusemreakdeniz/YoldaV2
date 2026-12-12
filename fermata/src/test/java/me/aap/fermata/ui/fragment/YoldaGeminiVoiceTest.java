@@ -17,6 +17,20 @@ public class YoldaGeminiVoiceTest {
 	}
 
 	@Test
+	public void hataMesajiVeTalimat() {
+		String err = "{\"error\":{\"code\":400,\"message\":\"Model tried to generate text,\\n but it should only be used for TTS.\",\"status\":\"INVALID_ARGUMENT\"}}";
+		assertEquals("Model tried to generate text, but it should only be used for TTS.", YoldaGeminiVoice.errorMessage(err));
+		assertEquals("", YoldaGeminiVoice.errorMessage(""));
+		assertEquals("", YoldaGeminiVoice.errorMessage("<html>"));
+		assertEquals("", YoldaGeminiVoice.errorMessage(null));
+		String uzun = "{\"error\":{\"message\":\"" + "a".repeat(300) + "\"}}";
+		assertEquals(161, YoldaGeminiVoice.errorMessage(uzun).length());
+		String p = YoldaGeminiVoice.sayPrompt("Yarın hava güneşli.");
+		assertTrue(p, p.endsWith("\nYarın hava güneşli."));
+		assertTrue(p, p.contains("seslendir"));
+	}
+
+	@Test
 	public void sesVerisi() throws Exception {
 		String js = "{\"candidates\":[{\"content\":{\"parts\":[{\"inlineData\":{\"mimeType\":\"audio/L16;rate=24000\",\"data\":\"AAEC\"}}]}}]}";
 		assertEquals("AAEC", YoldaGeminiVoice.audioBase64(js));

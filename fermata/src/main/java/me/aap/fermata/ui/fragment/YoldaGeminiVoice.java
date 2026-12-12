@@ -59,6 +59,27 @@ public final class YoldaGeminiVoice {
 				.toString();
 	}
 
+	/**
+	 * 400 sonrası yeniden deneme metni: seslendirme modeli düz metni bazen yanıtlanacak bir istek sanıp "metin
+	 * üretmeye çalıştı" diye reddediyor; açık "seslendir" talimatıyla yalnız okunacak kısım okunur.
+	 */
+	static String sayPrompt(String text) {
+		return "Aşağıdaki metni hiçbir şey eklemeden, doğal bir Türkçeyle seslendir:\n" + text;
+	}
+
+	/** Hata yanıtındaki açıklama (tanı günlüğü için, en çok 160 harf); yoksa boş. */
+	static String errorMessage(@Nullable String json) {
+		if ((json == null) || json.isEmpty()) return "";
+		try {
+			JSONObject e = new JSONObject(json).optJSONObject("error");
+			String m = (e != null) ? e.optString("message") : "";
+			m = m.replaceAll("\\s+", " ").trim();
+			return (m.length() > 160) ? m.substring(0, 160) + "…" : m;
+		} catch (Throwable ex) {
+			return "";
+		}
+	}
+
 	/** Yanıttaki ses verisi (base64, 16 bit PCM, 24 kHz, mono); yoksa null. */
 	@Nullable
 	static String audioBase64(String json) throws Exception {
@@ -157,18 +178,21 @@ public final class YoldaGeminiVoice {
 	@Nullable
 	private static byte[] fetch(String key, String part) {
 		try {
-			String b = body(part);
 			for (int mi = modelIdx; mi < MODELS.length; mi++) {
+				String url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODELS[mi] + ":generateContent";
 				int[] code = new int[1];
-				String resp = YoldaGemini.postTo("https://generativelanguage.googleapis.com/v1beta/models/" + MODELS[mi]
-						+ ":generateContent", key, b, code, 9000);
+				String resp = YoldaGemini.postTo(url, key, body(part), code, 9000);
+				if (code[0] == 400) { // düz metin reddedildi: bir kez açık "seslendir" talimatıyla
+					YoldaLog.add("Gemini sesi " + MODELS[mi] + ": 400 " + errorMessage(resp) + " · talimatla yeniden");
+					resp = YoldaGemini.postTo(url, key, body(sayPrompt(part)), code, 9000);
+				}
 				if (code[0] == 200) {
 					String a = audioBase64(resp);
 					if (a == null) return null;
 					modelIdx = mi;
 					return Base64.decode(a, Base64.DEFAULT);
 				}
-				YoldaLog.add("Gemini sesi " + MODELS[mi] + ": " + code[0]);
+				YoldaLog.add("Gemini sesi " + MODELS[mi] + ": " + code[0] + " " + errorMessage(resp));
 				if (code[0] != 404) return null; // model yoksa sıradaki, diğer hatada telefonun sesi
 			}
 		} catch (Throwable ex) {
