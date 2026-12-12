@@ -3667,7 +3667,28 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	@Override
 	public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
 													 @Nullable Bundle savedInstanceState) {
-		// Arka plan sorguları bitince ilgili kart yenilensin (takvim, medya)
+		listenForBackgroundLoads();
+		Context ctx = requireContext();
+		syncV5(ctx);
+		t = YoldaStyle.current(ctx);
+		deck = YoldaDeck.decode(prefs(ctx).getString(PREF_DECK, null));
+		addLateCards(ctx);
+		boolean car = getActivityDelegate().isCarActivity();
+		phoneBuilt = phoneMode();
+		if (phoneBuilt) { // telefon görünümü: düzenli ızgara (araçta her zaman deste)
+			buildPhoneRoot(ctx, car);
+			return root;
+		}
+
+		LinearLayout col = createDeckRoot(ctx, car);
+		addDeckColumn(ctx, car, col);
+		buildTopRow(ctx, car, col);
+		setUpDeckList(ctx, car, col);
+		return root;
+	}
+
+	/** Arka plan sorguları (takvim, medya) bitince ilgili kart yenilensin. */
+	private void listenForBackgroundLoads() {
 		YoldaCalendar.CACHE.onLoaded = () -> {
 			if (isAdded()) refreshCard(YoldaDeck.CALENDAR);
 		};
@@ -3676,11 +3697,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		};
 		YoldaMedia.VIDEOS.onLoaded = media;
 		YoldaMedia.PHOTOS.onLoaded = media;
-		Context ctx = requireContext();
-		syncV5(ctx);
-		t = YoldaStyle.current(ctx);
-		deck = YoldaDeck.decode(prefs(ctx).getString(PREF_DECK, null));
-		// Sonradan gelen sabit kartlar (Navigasyon) önceki kurulumların destesine bir kez eklenir
+	}
+
+	/** Sonradan eklenen sabit kartlar (Navigasyon, Yansıtma…) eski kurulumların destesine bir kez eklenir. */
+	private void addLateCards(Context ctx) {
 		for (String nt : new String[]{YoldaDeck.RESUME, YoldaDeck.FAVS, YoldaDeck.WEATHER, YoldaDeck.PHARMACY,
 				YoldaDeck.RADAR, YoldaDeck.CALLS, YoldaDeck.TRIPS, YoldaDeck.PARK, YoldaDeck.FUEL, YoldaDeck.EQ, YoldaDeck.FX, YoldaDeck.PRAYER, YoldaDeck.NEWS, YoldaDeck.STATUS, YoldaDeck.CHARGER, YoldaDeck.NOTES, YoldaDeck.QUICKMSG, YoldaDeck.CALENDAR, YoldaDeck.CARCARE, YoldaDeck.PODCAST, YoldaDeck.MEDIA, YoldaDeck.TRAFFIC, YoldaDeck.SPORTS, YoldaDeck.QUAKE}) {
 			if (prefs(ctx).getBoolean("deck_has_" + nt, false)) continue;
@@ -3697,25 +3717,27 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		if (deck.retitle(YoldaDeck.RADAR, "Radar ve hız", YoldaDeck.titleOf(YoldaDeck.RADAR)))
 			prefs(ctx).edit().putString(PREF_DECK, deck.encode()).apply();
-		boolean car = getActivityDelegate().isCarActivity();
-		phoneBuilt = phoneMode();
-		if (phoneBuilt) { // telefon görünümü: düzenli ızgara (araçta her zaman deste)
-			root = new FrameLayout(ctx);
-			YoldaStyle.applyScreenBackground(root, t);
-			root.addView(phoneHome(ctx), new FrameLayout.LayoutParams(-1, -1));
-			addSignature(ctx); // her görünümde sabit yerinde
-			root.postDelayed(phTick, 1500);
-			root.post(this::fixBodyMode);
-			root.postDelayed(this::fixBodyMode, 1500); // geri yükleme biraz sonra da gelebiliyor
-			YoldaGlow pg = rootGlow(); // ızgara / Pano: efektler canlı, araçta ≈15 kare
-			if (pg != null) {
-				pg.setDrift(true);
-				pg.setMinFrameMs(car ? 66 : 0);
-			}
-			YoldaVoice.preload(getActivityDelegate());
-			return root;
-		}
+	}
 
+	/** Telefon görünümü: kartlar düzenli ızgarada (araçta her zaman deste). */
+	private void buildPhoneRoot(Context ctx, boolean car) {
+		root = new FrameLayout(ctx);
+		YoldaStyle.applyScreenBackground(root, t);
+		root.addView(phoneHome(ctx), new FrameLayout.LayoutParams(-1, -1));
+		addSignature(ctx); // her görünümde sabit yerinde
+		root.postDelayed(phTick, 1500);
+		root.post(this::fixBodyMode);
+		root.postDelayed(this::fixBodyMode, 1500); // geri yükleme biraz sonra da gelebiliyor
+		YoldaGlow pg = rootGlow(); // ızgara / Pano: efektler canlı, araçta ≈15 kare
+		if (pg != null) {
+			pg.setDrift(true);
+			pg.setMinFrameMs(car ? 66 : 0);
+		}
+		YoldaVoice.preload(getActivityDelegate());
+	}
+
+	/** Deste görünümünün kökünü ve zeminini kurar (tam ekran video, ışıltılar); kartların dikey sütununu döndürür. */
+	private LinearLayout createDeckRoot(Context ctx, boolean car) {
 		root = new FrameLayout(ctx);
 		YoldaStyle.applyScreenBackground(root, t);
 		// Deste (yığın): video her zaman tam ekran; Pano'dan kalan "küçük pencere" anahtarı kapatılır
@@ -3740,6 +3762,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		deckBigSign = false;
 		android.util.Log.i("Yolda", "Deste düzeni: sol sütun " + deckSideWanted(ctx) + " · " + YoldaStyle.widthDp(ctx) + "x"
 				+ YoldaStyle.heightDp(ctx) + " dp · yön " + getResources().getConfiguration().orientation);
+		return col;
+	}
+
+	/** Kart sütununu köke ekler; yatay ve geniş ekranda solda sürüş bilgisi sütunuyla birlikte. */
+	private void addDeckColumn(Context ctx, boolean car, LinearLayout col) {
 		if (deckSideWanted(ctx)) { // yatay ve yeterince geniş: solda sürüş bilgisi sütunu, sağda kartlar
 			LinearLayout wrap = hrow(ctx);
 			LinearLayout side = new LinearLayout(ctx);
@@ -3756,8 +3783,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		} else {
 			root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 		}
+	}
 
-		// Üst satır: saat ve tarih, sağda düzenle
+	/**
+	 * Destenin üst satırı: saat ve tarih, hava rozeti, hız hapı, çalan şey ve sağda düğmeler (tema, ayarlar, ana
+	 * kart, kaldırılanlar, düzenle).
+	 */
+	private void buildTopRow(Context ctx, boolean car, LinearLayout col) {
 		LinearLayout top = new LinearLayout(ctx);
 		topRow = top;
 		top.setOrientation(LinearLayout.HORIZONTAL);
@@ -3823,8 +3855,34 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			date.setPadding(dp(12), dp(4), 0, 0);
 			top.addView(date, new LinearLayout.LayoutParams(0, -2, 1f));
 		}
-		// Çalan: destede oynatıcı çubuğu yok; çalan şeyin adı burada, dokununca Şimdi çalıyor / video
-		// Hava: saatin yanında küçük rozet (☀ 18°); dokununca hava durumu
+		addWeatherChip(ctx, top);
+		LinearLayout sp = addSpeedPill(ctx, top);
+		int hg = narrowHeader ? dp(6) : dp(10); // dar ekranda düğme aralığı daralır: tema düğmesi de sığsın
+		addNowPlayingPill(ctx, car, top, hg);
+		addHeaderButtons(ctx, top, hg);
+		groupHeaderButtons(ctx, top); // Görünüm · Tema · Ayarlar · Düzenle tek kapsülde
+		deckSpeedDropped = false;
+		// v5 sol sütun görünürken (araçta Pano / Izgara) saat, tarih, hava ve hız zaten sütunda: üst satırda
+		// ikinci kopyası yer kaplayıp kartları (Kaynak kutusu) eziyordu
+		if ((deckSide == null) && !narrowHeader && YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible()) {
+			clock.setVisibility(View.GONE);
+			date.setVisibility(View.GONE);
+			wxHidden = true;
+			if (wxChip != null) wxChip.setVisibility(View.GONE);
+			deckSpeedDropped = true;
+			sp.setVisibility(View.GONE);
+		}
+		// tek satırlık üst kısım sığmazsa (yatayda solda sayfa çubuğu, dar araç ekranı) önce hava, sonra hız gizlenir:
+		// düğme kapsülü ekranın sağından taşıyordu
+		if ((deckSide == null) && !narrowHeader)
+			top.addOnLayoutChangeListener((v, l, tp, r, b, ol, ot, or, ob) -> fitTopRow(top));
+		col.addView(top);
+		addPortraitSpeedRow(ctx, col, sp);
+		if (narrowHeader) fitClock(clock, 28, 16); // düğmeler çoksa (çalan + tema + telefon + ayarlar) saat sığacak kadar küçülür
+	}
+
+	/** Hava rozeti (☀ 18°): geniş ekranda üst satırda kapsül, dar ekranda ve sol sütunda tarihin yanında sade yazı. */
+	private void addWeatherChip(Context ctx, LinearLayout top) {
 		wxChip = text(ctx, "", 15, true, t.ink);
 		wxChip.setSingleLine(true);
 		wxChip.setGravity(Gravity.CENTER);
@@ -3859,7 +3917,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			wxHidden = YoldaStyle.widthDp(ctx) < 480; // çok dar yatay üst satır: hava kapsülüne yer yok
 		}
 		updateWeatherChip();
-		// Hız: üst satırda sabit hap (levha = sınır, yanında anlık hız); kabukta kartın üstüne biniyordu
+	}
+
+	/**
+	 * Hız hapı: hız sınırı levhası ve anlık hız (altında radar / sınır); dokununca radar sayfası. Yeri görünüme göre
+	 * değişir.
+	 */
+	private LinearLayout addSpeedPill(Context ctx, LinearLayout top) {
 		LinearLayout sp = hrow(ctx);
 		sp.setGravity(Gravity.CENTER_VERTICAL);
 		sp.setPadding(0, 0, dp(6), 0);
@@ -3937,6 +4001,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		deckSpeedSmall = inDate;
 		deckSpeedWide = true; // her yerde görünür (yığın görünümünde hız sınırı sabit)
 		updateDeckSpeed();
+		return sp;
+	}
+
+	/**
+	 * Çalan hapı: destede oynatıcı çubuğu yok; çalan şeyin adı burada, dokununca Şimdi çalıyor / video. 1,5 sn'de
+	 * bir yenilenir.
+	 */
+	private void addNowPlayingPill(Context ctx, boolean car, LinearLayout top, int hg) {
 		TextView playing = text(ctx, "", 15, true, 0xFFFFFFFF);
 		playing.setSingleLine(true);
 		playing.setEllipsize(TextUtils.TruncateAt.END);
@@ -3956,7 +4028,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			YoldaStyle.haptic(v);
 			YoldaNowPlaying.open(getActivityDelegate());
 		});
-		int hg = narrowHeader ? dp(6) : dp(10); // dar ekranda düğme aralığı daralır: tema düğmesi de sığsın
 		LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(pillIconOnly ? dp(44) : -2, dp(44));
 		plp.rightMargin = hg;
 		top.addView(playing, plp);
@@ -3971,7 +4042,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 		};
 		playing.post(tick);
-		// Tema: dokun → temalar (renk örnekleri, gündüz / gece); basılı tut → sıradaki tema
+	}
+
+	/**
+	 * Üst satırın sağındaki düğmeler: görünüm, tema (basılı tut: sıradaki tema), ayarlar, ana karta dön, kaldırılan
+	 * kartlar, düzenle.
+	 */
+	private void addHeaderButtons(Context ctx, LinearLayout top, int hg) {
 		ImageView themeBtn = themeBtnView = roundButton(ctx, R.drawable.yi_palette, "Tema: " + YoldaStyle.label(ctx), v -> {
 			YoldaStyle.haptic(v);
 			me.aap.fermata.ui.view.YoldaThemePicker.show(getActivityDelegate());
@@ -4018,23 +4095,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		restoreBtn.setVisibility(View.GONE);
 		editBtn = roundButton(ctx, R.drawable.yi_edit, "Düzenle", v -> setEditing(!editing));
 		top.addView(editBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
-		groupHeaderButtons(ctx, top); // Görünüm · Tema · Ayarlar · Düzenle tek kapsülde
-		deckSpeedDropped = false;
-		// v5 sol sütun görünürken (araçta Pano / Izgara) saat, tarih, hava ve hız zaten sütunda: üst satırda
-		// ikinci kopyası yer kaplayıp kartları (Kaynak kutusu) eziyordu
-		if ((deckSide == null) && !narrowHeader && YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible()) {
-			clock.setVisibility(View.GONE);
-			date.setVisibility(View.GONE);
-			wxHidden = true;
-			if (wxChip != null) wxChip.setVisibility(View.GONE);
-			deckSpeedDropped = true;
-			sp.setVisibility(View.GONE);
-		}
-		// tek satırlık üst kısım sığmazsa (yatayda solda sayfa çubuğu, dar araç ekranı) önce hava, sonra hız gizlenir:
-		// düğme kapsülü ekranın sağından taşıyordu
-		if ((deckSide == null) && !narrowHeader)
-			top.addOnLayoutChangeListener((v, l, tp, r, b, ol, ot, or, ob) -> fitTopRow(top));
-		col.addView(top);
+	}
+
+	/** Dikey telefonda hız kapsülü saatin altında kendi satırında, büyük; sağında imza. */
+	private void addPortraitSpeedRow(Context ctx, LinearLayout col, LinearLayout sp) {
 		if (narrowHeader && (sp.getParent() == null)) { // dikey: hız kapsülü saatin altında, büyük; sağında imza
 			LinearLayout sr = hrow(ctx);
 			sr.setGravity(Gravity.CENTER_VERTICAL);
@@ -4050,9 +4114,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			srl.topMargin = dp(8);
 			col.addView(sr, srl);
 		}
-		if (narrowHeader) fitClock(clock, 28, 16); // düğmeler çoksa (çalan + tema + telefon + ayarlar) saat sığacak kadar küçülür
+	}
 
-		// Deste
+	/** Deste listesi: yatay kaydırılan kartlar, yerine oturma, sayfa noktaları ve kart geçişi dinleyicileri. */
+	private void setUpDeckList(Context ctx, boolean car, LinearLayout col) {
 		list = new RecyclerView(ctx);
 		list.setClipToPadding(false);
 		list.setClipChildren(false);
@@ -4145,7 +4210,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaRouteWeather.addListener(routeWeatherListener);
 		YoldaMapsNav.addListener(mapsListener);
 		guideSeen = (YoldaMapsNav.guide() != null);
-		return root;
 	}
 
 	/** Taşma payı artarken son taşma (dp): payla azalmıyorsa büyütme durur. */
