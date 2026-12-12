@@ -8928,652 +8928,719 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		MainActivityDelegate a = getActivityDelegate();
 		Fit fz = fit();
 		int tile = dp(fz.tile());
-		switch (c.type()) {
-			case YoldaDeck.TV -> { // kutucuğun altında kanal adı (logosu olmayan kanal da tanınsın)
-				return withOrderButton(ctx, tvCardContent(ctx, a), false); // son izlenen + dört logo
-			}
-			case YoldaDeck.RADIO -> {
-				return withOrderButton(ctx, radioCardContent(ctx, a), true); // istasyon satırları
-			}
-			case YoldaDeck.MUSIC -> {
-				List<YtMusic.Track> rec = MusicFragment.recent(ctx);
-				if (rec.isEmpty()) { // ilk açılışta da kartın yüzünde tek dokunuşla çalınacak üç seçenek
-					LinearLayout row = hrow(ctx);
-					for (String[] q : new String[][]{{"▶ Türkçe pop", "türkçe pop"}, {"▶ Yolculuk şarkıları", "yolculuk şarkıları"},
-							{"▶ Akustik", "akustik türkçe"}})
-						row.addView(chipBtn(ctx, q[0], v -> MusicFragment.playQuery(a, q[1])), chipLp());
-					return scroll(ctx, row);
-				}
-				LinearLayout row = hrow(ctx);
-				for (int i = 0; i < Math.min(8, rec.size()); i++) {
-					YtMusic.Track tr = rec.get(i);
-					int idx = i;
-					View cover = imageTile(ctx, tr.thumb(), null, tile, false, tr.title(),
-							v -> MusicFragment.playTracks(a, rec, idx));
-					row.addView(cover, tileLp(tile));
-				}
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.YOUTUBE -> {
-				LinearLayout row = hrow(ctx);
-				// İzlediğin kanallar: dokun aç, basılı tut kaldır; sonra "+ Kanal"
-				for (String ch : ytChannels(ctx)) {
-					TextView cb = chipBtn(ctx, "▶ " + ch, v -> YoutubeHomeFragment.searchFor(a, ch));
-					cb.setContentDescription("YouTube kanalı: " + ch);
-					cb.setOnLongClickListener(v -> {
-						List<String> l = ytChannels(ctx);
-						l.remove(ch);
-						saveYtChannels(ctx, l);
-						YoldaStyle.toast(ctx, "Kaldırıldı: " + ch);
-						refreshCard(YoldaDeck.YOUTUBE);
-						return true;
-					});
-					row.addView(cb, chipLp());
-				}
-				for (String[] q : new String[][]{{"Haber", "haber canlı"}, {"Canlı yayın", "canlı yayın türkiye"},
-						{"Müzik", "türkçe pop"}, {"Spor", "spor özet"}, {"Belgesel", "belgesel türkçe"}}) {
-					row.addView(chipBtn(ctx, q[0], v -> YoutubeHomeFragment.searchFor(a, q[1])), chipLp());
-				}
-				boolean anyYt = !ytChannels(ctx).isEmpty();
-				return withActions(ctx, scroll(ctx, row), "YouTube kanalı ekle", () -> addYtChannel(ctx),
-						anyYt ? "YouTube kanallarımı düzenle" : null, anyYt ? () -> showYtChannelsEditor(ctx) : null);
-			}
-			case YoldaDeck.WEB -> {
-				LinearLayout row = hrow(ctx);
-				for (String[] s : new String[][]{{"Google", "https://www.google.com"}, {"Hava durumu", "https://www.mgm.gov.tr"},
-						{"Haberler", "https://news.google.com/?hl=tr&gl=TR&ceid=TR:tr"}, {"Vikipedi", "https://tr.m.wikipedia.org"}}) {
-					row.addView(chipBtn(ctx, s[0], v -> HomeFragment.openWeb(a, s[1])), chipLp());
-				}
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.RESUME -> {
-				View act = resumeActions(ctx, a); // "▶ Devam et" + "Tümünü gör" (içerik kutusu kartın ortasında)
-				if (act != null) return act;
-				LinearLayout row = hrow(ctx);
-				if (lastItem != null) {
-					MediaLib.PlayableItem li = lastItem;
-					FrameLayout plate = (FrameLayout) imageTile(ctx, null, null, tile, true, li.getName(), v -> playItem(a, li));
-					loadItemIcon((ImageView) plate.getChildAt(1), (ImageView) plate.getChildAt(0), li);
-					row.addView(plate, tileLp(tile));
-				}
-				List<YtMusic.Track> rec = MusicFragment.recent(ctx);
-				if (!rec.isEmpty()) {
-					row.addView(imageTile(ctx, rec.get(0).thumb(), null, tile, false, rec.get(0).title(),
-							v -> MusicFragment.playTracks(a, rec, 0)), tileLp(tile));
-				}
-				// Geçmiş: son çalınanlar, ne zaman ve ne kadarı dinlendi; dokununca kaldığı yerden
-				long now = System.currentTimeMillis();
-				int added = 0;
-				for (YoldaPlayHistory.Entry e : YoldaPlayHistory.all(ctx)) {
-					if (added >= 5) break;
-					if ((lastItem != null) && e.id().equals(lastItem.getId())) continue; // kutucukta zaten var
-					int pc = e.percent();
-					String label = "▶ " + e.name() + ((pc >= 0) ? (" · %" + pc) : "") + " · " + YoldaPlayHistory.ago(e.at(), now);
-					TextView ch = chipBtn(ctx, label, v -> resumeEntry(a, e));
-					ch.setContentDescription(e.kind() + ": " + e.name() + ", " + YoldaPlayHistory.ago(e.at(), now));
-					row.addView(ch, chipLp());
-					added++;
-				}
-				if (!YoldaPlayHistory.all(ctx).isEmpty()) // kendi sayfası: geçmişin tamamı, ilerleme, temizle
-					row.addView(chipBtn(ctx, "Tümünü gör ›", v -> a.showFragment(R.id.yolda_history_fragment)), chipLp());
-				if (row.getChildCount() == 0) { // henüz bir şey çalmadı: kart boş kalmasın, başlamak için kısa yollar
-					row.addView(chipBtn(ctx, "📻 Radyo", v -> ChannelsFragment.openSegment(a, true)), chipLp());
-					row.addView(chipBtn(ctx, "▶ YouTube", v -> a.showFragment(R.id.yolda_youtube)), chipLp());
-					row.addView(chipBtn(ctx, "♪ Müzik", v -> a.showFragment(R.id.yolda_music)), chipLp());
-					row.addView(chipBtn(ctx, "📺 TV", v -> ChannelsFragment.openSegment(a, false)), chipLp());
-				}
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.FAVS -> { // kutucuğun altında ad satırı var
-				return favRow(ctx, a, Math.max(dp(48), tile - dp(Math.round(17 * Math.max(1f,
-						getResources().getConfiguration().fontScale)))));
-			}
-			case YoldaDeck.TRAFFIC -> { // eve / işe süre (dokun: yol tarifi), canlı trafik haritada
-				LinearLayout row = hrow(ctx);
-				String hd = trafficDest(ctx, "nav_home"), wd = trafficDest(ctx, "nav_work");
-				String bigDest = (hd != null) ? hd : wd; // büyük yazılan: ev, yoksa iş
-				YoldaTraffic.Eta be = (bigDest != null) ? trafficEta.get(bigDest) : null;
-				if (be != null) {
-					LinearLayout bigBox = hrow(ctx);
-					bigBox.addView(text(ctx, String.valueOf(be.minutes()), fz.big(), true, 0xFFFFFFFF));
-					LinearLayout side = new LinearLayout(ctx);
-					side.setOrientation(LinearLayout.VERTICAL);
-					side.setPadding(dp(8), 0, dp(14), 0);
-					side.addView(text(ctx, "dk · " + ((bigDest.equals(hd)) ? "Eve" : "İşe") + " "
-							+ YoldaTraffic.text(be).substring(YoldaTraffic.text(be).indexOf('·') + 2), 15, true, 0xFFFFFFFF));
-					side.addView(text(ctx, YoldaTraffic.note(be), 15, true, YoldaTraffic.noteColor(be)));
-					bigBox.addView(side);
-					bigBox.setMinimumHeight(dp(48));
-					bigBox.setOnClickListener(v -> NavFragment.navigateTo(ctx, bigDest, false));
-					bigBox.setContentDescription(((bigDest.equals(hd)) ? "Eve " : "İşe ") + YoldaTraffic.text(be) + ", "
-							+ YoldaTraffic.note(be) + ". Yol tarifi için dokun");
-					row.addView(bigBox);
-				}
-				LinearLayout chips = hrow(ctx);
-				for (String[] k : new String[][]{{"nav_home", "🏠 Ev"}, {"nav_work", "💼 İş"}}) {
-					String d = trafficDest(ctx, k[0]);
-					if ((d == null) || ((be != null) && d.equals(bigDest))) continue; // büyük yazılanı çipte tekrarlama
-					YoldaTraffic.Eta e = trafficEta.get(d);
-					chips.addView(chipBtn(ctx, k[1] + ((e != null) ? (" · " + e.minutes() + " dk") : ""),
-							v -> NavFragment.navigateTo(ctx, d, false)), chipLp());
-				}
-				String h = hd;
-				chips.addView(chipBtn(ctx, "🚦 Canlı trafik", v -> HomeFragment.openWeb(a, YoldaTraffic.mapsUrl((h != null) ? h : ""))), chipLp());
-				row.addView(scroll(ctx, chips), new LinearLayout.LayoutParams(0, -2, 1f));
-				return row;
-			}
-			case YoldaDeck.QUAKE -> { // son depremler: büyüklük renkli çip (dokun: söyle), sonda tam liste
-				LinearLayout row = hrow(ctx);
-				long now = System.currentTimeMillis();
-				List<YoldaQuake.Quake> qs = YoldaQuake.cached();
-				for (int i = 0; i < Math.min(4, qs.size()); i++) {
-					YoldaQuake.Quake q = qs.get(i);
-					TextView ch = chipBtn(ctx, YoldaQuake.mag(q) + " · " + Math.round(q.distKm()) + " km · "
-							+ YoldaQuake.ago(q.timeMs(), now).replace(" önce", ""), v -> YoldaSpeak.sayAlways(ctx,
-							YoldaQuake.mag(q) + " büyüklüğünde, " + q.region() + ", " + Math.round(q.distKm()) + " kilometre uzakta, "
-									+ YoldaQuake.ago(q.timeMs(), System.currentTimeMillis())));
-					ch.setTextColor(YoldaQuake.color(q));
-					ch.setContentDescription("Deprem " + YoldaQuake.line(q, now));
-					row.addView(ch, chipLp());
-				}
-				row.addView(chipBtn(ctx, "Tüm liste", v -> showQuakes(ctx)), chipLp());
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.SPORTS -> { // son sonuçlar ve sıradaki maçlar; takımını seç
-				LinearLayout row = hrow(ctx);
-				List<YoldaSports.Match>[] ms = YoldaSports.matches(ctx, false);
-				View gs = glanceRow(ctx, YoldaDeck.SPORTS, v -> open(c)); // son skor (yoksa sıradaki maç) büyük
-				if (gs != null) row.addView(gs);
-				for (int i = (gs != null) && !ms[0].isEmpty() ? 1 : 0; i < Math.min(3, ms[0].size()); i++) {
-					YoldaSports.Match m = ms[0].get(i);
-					row.addView(chipBtn(ctx, "⚽ " + m.line(), v -> YoldaSpeak.sayAlways(ctx, m.line())), chipLp());
-				}
-				for (int i = 0; i < Math.min(2, ms[1].size()); i++) {
-					YoldaSports.Match m = ms[1].get(i);
-					row.addView(chipBtn(ctx, "📅 " + m.line(), v -> YoldaSpeak.sayAlways(ctx, m.line())), chipLp());
-				}
-				String tm = YoldaSports.team(ctx);
-				row.addView(chipBtn(ctx, (tm == null) ? "Takımını seç" : ("Takım: " + tm), v -> askText("Tuttuğun takım", "Ör. Galatasaray (boş: hepsi)", s -> {
-					YoldaSports.setTeam(ctx, s);
-					refreshCard(YoldaDeck.SPORTS);
-				})), chipLp());
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.MEDIA -> { // son videolar (▶ oynatıcıda), telefonda son fotoğraflar (galeride)
-				LinearLayout row = hrow(ctx);
-				if (!YoldaMedia.hasPermission(ctx)) {
-					row.addView(chipBtn(ctx, "🎬 Videolara erişim izni ver", v -> askMediaPermission(a)), chipLp());
-					return row;
-				}
-				for (YoldaMedia.Item it : YoldaMedia.videosCached(ctx, 6)) row.addView(mediaTile(ctx, it, tile, true, v -> playLocalVideo(a, it)), tileLp(tile));
-				if (!a.isCarActivity()) for (YoldaMedia.Item it : YoldaMedia.photosCached(ctx, 6))
-					row.addView(mediaTile(ctx, it, tile, false, v -> openPhoto(ctx, it)), tileLp(tile));
-				return (row.getChildCount() == 0) ? null : scroll(ctx, row);
-			}
-			case YoldaDeck.PODCAST -> { // aboneliklerin son bölümü tek dokunuşla; ＋ podcast ara, ✎ abonelikleri düzenle
-				LinearLayout row = hrow(ctx);
-				List<YoldaPodcast.Show> subs = YoldaPodcast.subscriptions(ctx);
-				for (YoldaPodcast.Show s : subs) {
-					if (row.getChildCount() >= 6) break;
-					row.addView(imageTile(ctx, s.art(), null, tile, false, s.name(), v -> playLatestEpisode(a, s)), tileLp(tile));
-				}
-				return withActions(ctx, (row.getChildCount() == 0) ? null : scroll(ctx, row), "Podcast ara", () -> searchPodcast(a, ctx),
-						subs.isEmpty() ? null : "Abonelikleri düzenle", subs.isEmpty() ? null : () -> editPodcasts(ctx));
-			}
-			case YoldaDeck.CALENDAR -> { // sıradaki etkinlikler: dokun → konumu varsa yol tarifi, yoksa okunur
-				LinearLayout row = hrow(ctx);
-				if (!YoldaCalendar.hasPermission(ctx)) {
-					row.addView(chipBtn(ctx, "📅 Takvim iznini ver", v -> askCalendarPermission(a)), chipLp());
-					return row;
-				}
-				long now = System.currentTimeMillis();
-				List<YoldaCalendar.Event> evs = YoldaCalendar.upcomingCached(ctx);
-				if (!evs.isEmpty()) { // sıradaki etkinliğe kalan süre büyük (dokun: yol tarifi ya da okunur)
-					YoldaCalendar.Event e0 = evs.get(0);
-					View gc = glanceRow(ctx, YoldaDeck.CALENDAR, v -> {
-						if (!e0.location().isEmpty()) NavFragment.navigateTo(ctx, e0.location(), true);
-						else YoldaSpeak.sayAlways(ctx, YoldaCalendar.when(e0, System.currentTimeMillis()) + ", " + e0.title());
-					});
-					if (gc != null) row.addView(gc);
-				}
-				for (YoldaCalendar.Event e : evs) {
-					if ((row.getChildCount() > 0) && (e == evs.get(0))) continue; // büyük yazılanı çipte tekrarlama
-					if (row.getChildCount() >= 4) break;
-					String tt = YoldaCalendar.when(e, now) + " · " + ((e.title().length() > 28) ? (e.title().substring(0, 28) + "…") : e.title());
-					row.addView(chipBtn(ctx, (e.location().isEmpty() ? "" : "📍 ") + tt, v -> {
-						if (!e.location().isEmpty()) NavFragment.navigateTo(ctx, e.location(), true);
-						else YoldaSpeak.sayAlways(ctx, YoldaCalendar.when(e, System.currentTimeMillis()) + ", " + e.title());
-					}), chipLp());
-				}
-				return (row.getChildCount() == 0) ? null : scroll(ctx, row);
-			}
-			case YoldaDeck.CARCARE -> { // her kalem: kalan gün (7 gün kala vurgulu), dokun → tarihi gir
-				LinearLayout row = hrow(ctx);
-				long now = System.currentTimeMillis();
-				View gcc = glanceRow(ctx, YoldaDeck.CARCARE, v -> open(c)); // en yakın kalem büyük
-				if (gcc != null) row.addView(gcc);
-				for (String[] it : YoldaCarCare.ITEMS) {
-					long due = YoldaCarCare.due(ctx, it[0]);
-					String lbl = it[1] + " · " + ((due < 0) ? "tarih gir" : YoldaCarCare.left(YoldaCarCare.daysLeft(due, now)));
-					TextView ch = chipBtn(ctx, lbl, v -> editCarCare(ctx, it));
-					if ((due >= 0) && (YoldaCarCare.daysLeft(due, now) <= 7)) {
-						GradientDrawable wb = new GradientDrawable();
-						wb.setCornerRadius(dp(999));
-						wb.setColor(0xFFFFF4D6);
-						ch.setBackground(wb);
-						ch.setTextColor(0xFF111827);
-					}
-					row.addView(ch, chipLp());
-				}
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.QUICKMSG -> { // hazır cevaplar: dokun → son mesaja yanıt ya da paylaş; varınca haber ver
-				LinearLayout row = hrow(ctx);
-				String who = YoldaQuickMsg.arrivalNotice(ctx);
-				row.addView(chipBtn(ctx, (who == null) ? "📍 Varınca haber ver" : ("📍 Varınca: " + who + " · kapat"), v -> {
-					if (YoldaQuickMsg.arrivalNotice(ctx) != null) {
-						YoldaQuickMsg.setArrivalNotice(ctx, null);
-						refreshCard(YoldaDeck.QUICKMSG);
-					} else {
-						askText("Varınca kime haber verilsin?", "Kişi (ör. Annem)", s -> {
-							YoldaQuickMsg.setArrivalNotice(ctx, s);
-							YoldaStyle.toast(ctx, "Yolculuk bitince " + s + " için hatırlatacağım");
-							refreshCard(YoldaDeck.QUICKMSG);
-						});
-					}
-				}), chipLp());
-				for (String m : YoldaQuickMsg.presets(ctx))
-					row.addView(chipBtn(ctx, m, v -> YoldaStyle.toast(ctx, YoldaQuickMsg.send(ctx, m))), chipLp());
-				return withActions(ctx, scroll(ctx, row), "Hazır cevap ekle", () -> askText("Hazır cevap ekle", "Ör. 5 dakikaya oradayım", s -> {
-					List<String> l = YoldaQuickMsg.presets(ctx);
-					l.add(s);
-					YoldaQuickMsg.savePresets(ctx, l);
-					refreshCard(YoldaDeck.QUICKMSG);
-				}), "Hazır cevapları düzenle", () -> showQuickMsgEditor(ctx));
-			}
-			case YoldaDeck.NOTES -> { // sıradaki hatırlatmalar ve son notlar (dokun: okunur), sesli not ekle
-				LinearLayout row = hrow(ctx);
-				long now = System.currentTimeMillis();
-				List<YoldaNotes.Reminder> rems = YoldaNotes.reminders(ctx);
-				View gn = rems.isEmpty() ? null : glanceRow(ctx, YoldaDeck.NOTES, v -> YoldaSpeak.sayAlways(ctx, rems.get(0).text()));
-				if (gn != null) row.addView(gn); // sıradaki hatırlatmaya kalan süre büyük
-				for (YoldaNotes.Reminder r : rems) {
-					if ((gn != null) && (r == rems.get(0))) continue;
-					if (row.getChildCount() >= 3) break;
-					row.addView(chipBtn(ctx, "⏰ " + YoldaNotes.left(r.due(), now), v -> YoldaSpeak.sayAlways(ctx, r.text())), chipLp());
-				}
-				List<YoldaNotes.Note> nl = YoldaNotes.notes(ctx);
-				for (int i = 0; i < Math.min(3, nl.size()); i++) {
-					YoldaNotes.Note n = nl.get(i);
-					String tt = (n.text().length() > 32) ? (n.text().substring(0, 32) + "…") : n.text();
-					row.addView(chipBtn(ctx, tt, v -> YoldaSpeak.sayAlways(ctx, n.text())), chipLp());
-				}
-				return withActions(ctx, scroll(ctx, row), "Sesli not ekle", () -> a.startVoiceAssistant(), null, null);
-			}
-			case YoldaDeck.CHARGER -> { // en yakın üç istasyon: dokun → yol tarifi
-				List<YoldaNearby.Spot> sl = NearbyFragment.lastChargers;
-				if (sl.isEmpty()) return null;
-				LinearLayout row = hrow(ctx);
-				YoldaNearby.Spot s0 = sl.get(0);
-				View gch = glanceRow(ctx, YoldaDeck.CHARGER, v -> NavFragment.navigateTo(ctx,
-						String.format(java.util.Locale.ROOT, "%.6f,%.6f", s0.lat(), s0.lon()), false)); // en yakını büyük
-				if (gch != null) row.addView(gch);
-				for (int i = (gch != null) ? 1 : 0; i < Math.min(3, sl.size()); i++) {
-					YoldaNearby.Spot s = sl.get(i);
-					row.addView(chipBtn(ctx, "⚡ " + s.name() + " · " + YoldaPlaceSuggest.distance(s.meters()), v -> NavFragment.navigateTo(ctx,
-							String.format(java.util.Locale.ROOT, "%.6f,%.6f", s.lat(), s.lon()), false)), chipLp());
-				}
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.STATUS -> { // pil, bağlantı, veri; dokun → sayfa
-				LinearLayout row = hrow(ctx);
-				int[] bt = StatusFragment.battery(ctx);
-				row.addView(chipBtn(ctx, "🔋 " + ((bt[0] >= 0) ? ("%" + bt[0]) : "?") + ((bt[1] == 1) ? " ⚡" : ""), v -> open(c)), chipLp());
-				row.addView(chipBtn(ctx, "📶 " + StatusFragment.network(ctx), v -> open(c)), chipLp());
-				int lim = YoldaData.limitMb(ctx);
-				long used = YoldaData.usedThisMonth(ctx);
-				row.addView(chipBtn(ctx, "Veri " + YoldaData.size(used) + ((lim > 0) ? (" · %" + YoldaData.percent(used, lim)) : ""),
-						v -> open(c)), chipLp());
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.FX -> { // kurlar ve altın çipleri
-				LinearLayout row = hrow(ctx);
-				String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(new java.util.Date());
-				SharedPreferences fp = prefs(ctx);
-				SharedPreferences.Editor fe = null;
-				for (YoldaInfo.Rate r : YoldaInfo.rates(ctx, false)) {
-					String key = "fx_d_" + r.code(), old = fp.getString(key, null), cur = YoldaCardStats.fxRoll(old, day, r.sell());
-					if (!cur.equals(old)) fe = ((fe == null) ? fp.edit() : fe).putString(key, cur);
-					double pct = YoldaCardStats.fxChange(cur, r.sell());
-					if (row.getChildCount() == 0) { // ilk kur (dolar) büyük
-						String t = YoldaCardStats.fxText(pct);
-						row.addView(bigRow(ctx, YoldaInfo.money(r.sell()).replace(" ₺", ""), r.name(), t.isEmpty() ? "" : (t + " dünden"),
-								YoldaCardStats.fxColor(pct), v -> open(c)));
-						continue;
-					}
-					TextView ch = chipBtn(ctx, "", v -> open(c));
-					ch.setText(withTail(r.name() + " " + YoldaInfo.money(r.sell()), YoldaCardStats.fxText(pct), YoldaCardStats.fxColor(pct)));
-					row.addView(ch, chipLp());
-				}
-				if (fe != null) fe.apply();
-				return (row.getChildCount() == 0) ? null : scroll(ctx, row);
-			}
-			case YoldaDeck.PRAYER -> { // altı vakit, sıradaki vurgulu
-				LinearLayout row = hrow(ctx);
-				java.util.Calendar cal = java.util.Calendar.getInstance();
-				int now = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE);
-				List<YoldaInfo.Prayer> pl = YoldaInfo.prayers(ctx, false);
-				YoldaInfo.Prayer nx = YoldaInfo.next(pl, now);
-				if ((nx != null) && (nx.minute() >= 0)) { // sıradaki vakte kalan süre büyük; sonraki iki vakit ve uyarı çipi
-					row.addView(bigRow(ctx, spanUnits(YoldaInfo.left(nx, now)), nx.name() + " " + nx.time(), "kaldı", 0xDDFFFFFF,
-							v -> open(c)));
-					int k = pl.indexOf(nx);
-					for (int j = 1; j <= 2; j++) {
-						YoldaInfo.Prayer p = pl.get((k + j) % pl.size());
-						row.addView(chipBtn(ctx, p.name() + " " + p.time(), v -> open(c)), chipLp());
-					}
-					boolean warn = prefs(ctx).getBoolean(PRAYER_WARN, false);
-					row.addView(chipBtn(ctx, warn ? "🔔 10 dk kala söyler" : "🔕 10 dk kala söyle", v -> {
-						prefs(ctx).edit().putBoolean(PRAYER_WARN, !warn).apply();
-						YoldaStyle.toast(ctx, warn ? "Vakit uyarısı kapatıldı" : "Vakte 10 dakika kala sesli söylenecek");
-						refreshCard(YoldaDeck.PRAYER);
-					}), chipLp());
-					return scroll(ctx, row);
-				}
-				for (YoldaInfo.Prayer p : pl) {
-					TextView ch = chipBtn(ctx, p.name() + " " + p.time(), v -> open(c));
-					if ((nx != null) && p.name().equals(nx.name())) {
-						GradientDrawable sb = new GradientDrawable();
-						sb.setCornerRadius(dp(999));
-						sb.setColor(0xFFFFF4D6);
-						ch.setBackground(sb);
-						ch.setTextColor(0xFF111827);
-					}
-					row.addView(ch, chipLp());
-				}
-				return (row.getChildCount() == 0) ? null : scroll(ctx, row);
-			}
-			case YoldaDeck.NEWS -> { // oku + ilk başlıklar (dokun: okunur)
-				List<YoldaInfo.News> nl = YoldaInfo.news(ctx, false);
-				if (nl.isEmpty()) return null;
-				LinearLayout row = hrow(ctx);
-				row.addView(chipBtn(ctx, "🔊 Başlıkları oku / ⏹", v -> {
-					if (YoldaSpeak.isSpeaking()) YoldaSpeak.stop();
-					else YoldaSpeak.sayAlways(ctx, YoldaInfo.newsSpoken(nl, 5));
-				}), chipLp());
-				for (int i = 0; i < Math.min(4, nl.size()); i++) {
-					YoldaInfo.News n = nl.get(i);
-					String tt = (n.title().length() > 42) ? (n.title().substring(0, 42) + "…") : n.title();
-					row.addView(chipBtn(ctx, tt, v -> {
-						if (YoldaSpeak.isSpeaking()) YoldaSpeak.stop();
-						else YoldaSpeak.sayAlways(ctx, n.title());
-					}), chipLp());
-				}
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.EQ -> { // hazır ayar çipleri: seçili olan vurgulu, dokununca çalan yayına hemen uygulanır
-				LinearLayout row = hrow(ctx);
-				String cur = me.aap.fermata.media.engine.YoldaEq.current(ctx);
-				for (String n : me.aap.fermata.media.engine.YoldaEq.names()) {
-					TextView ch = chipBtn(ctx, n, v -> {
-						me.aap.fermata.media.engine.YoldaEq.setCurrent(ctx, n);
-						a.getMediaSessionCallback().yoldaEqChanged();
-						YoldaStyle.toast(ctx, "Ses ayarı: " + n);
-						refreshCard(YoldaDeck.EQ);
-					});
-					if (n.equals(cur)) {
-						GradientDrawable sb = new GradientDrawable();
-						sb.setCornerRadius(dp(999));
-						sb.setColor(0xFFFFF4D6);
-						ch.setBackground(sb);
-						ch.setTextColor(0xFF111827);
-					}
-					ch.setContentDescription("Ses ayarı " + n + (n.equals(cur) ? ", seçili" : ""));
-					row.addView(ch, chipLp());
-				}
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.FUEL -> { // üç fiyat çipi (dokun: o yakıtı seç) ve en yakın benzinlik
-				YoldaFuel.Prices fp = YoldaFuel.cached(ctx);
-				LinearLayout row = hrow(ctx);
-				View gfu = glanceRow(ctx, YoldaDeck.FUEL, v -> open(c)); // seçili yakıt fiyatı büyük
-				if (gfu != null) row.addView(gfu);
-				if (fp != null) for (String ty : new String[]{"gasoline", "diesel", "lpg"}) {
-					String ch = YoldaFuel.change(fp.changeOf(ty));
-					row.addView(chipBtn(ctx, YoldaFuel.label(ty) + " " + YoldaFuel.money((double) YoldaFuelLocal.price(ctx, ty, fp)[0])
-							+ (ch.isEmpty() ? "" : ("  " + ch)), v -> {
-						YoldaFuel.setType(ctx, ty);
-						refreshCard(YoldaDeck.FUEL);
-					}), chipLp());
-				}
-				row.addView(chipBtn(ctx, "⛽ En yakın benzinlik", v -> NavFragment.navigateTo(ctx, "benzin istasyonu", false)), chipLp());
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.PARK -> { // buraya park ettim · aracıma git
-				LinearLayout row = hrow(ctx);
-				double[] pk = YoldaRadar.park(ctx);
-				long now = System.currentTimeMillis();
-				if (pk != null) {
-					String l2 = "";
-					if (!Double.isNaN(YoldaRadar.lat)) {
-						double m = YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pk[0], pk[1]);
-						l2 = YoldaDriveCore.distText(m) + " · yürüyerek " + YoldaCardStats.walkMin(m) + " dk";
-					}
-					row.addView(bigRow(ctx, spanUnits(YoldaCardStats.elapsed(now - (long) pk[2])), "park edeli", l2, 0xDDFFFFFF,
-							v -> YoldaRadar.walkToPark(ctx)));
-					YoldaNotes.Reminder pr = null;
-					for (YoldaNotes.Reminder r : YoldaNotes.reminders(ctx))
-						if (r.text().equals(YoldaAnswers.PARK_MSG)) pr = r;
-					if (pr != null) { // kurulu: saatini göster, dokun → iptal
-						String hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date(pr.due()));
-						TextView rc = chipBtn(ctx, "⏰ " + hm + " · iptal", v -> {
-							YoldaAnswers.cancelReminder(ctx, YoldaAnswers.PARK_MSG);
-							YoldaStyle.toast(ctx, "Park hatırlatması iptal edildi");
-							refreshCard(YoldaDeck.PARK);
-						});
-						rc.setContentDescription("Park hatırlatması " + hm + ". İptal için dokun");
-						row.addView(rc, chipLp());
-					} else {
-						for (int mn : new int[]{60, 120}) row.addView(chipBtn(ctx, "⏰ " + (mn / 60) + " sa sonra hatırlat", v -> {
-							YoldaAnswers.remind(ctx, mn, "Park süren doluyor");
-							YoldaStyle.toast(ctx, (mn / 60) + " saat sonra hatırlatılacak");
-							refreshCard(YoldaDeck.PARK);
-						}), chipLp());
-					}
-					row.addView(chipBtn(ctx, "Aracıma git", v -> YoldaRadar.walkToPark(ctx)), chipLp());
-				}
-				row.addView(chipBtn(ctx, "🅿 Buraya park ettim", v -> {
-					YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx, false) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
-					refreshCard(YoldaDeck.PARK);
-				}), chipLp());
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.TRIPS -> { // son yolculuklar: dokun → o yolculuğun ayrıntısı
-				List<YoldaRadar.TripItem> tl = YoldaRadar.tripItems(ctx);
-				LinearLayout row = hrow(ctx);
-				if (!a.isCarActivity()) { // telefonda elle: Yolculuğu başlat / bitir (araçta bağlanınca kendiliğinden)
-					boolean on = YoldaRadar.tripActive();
-					row.addView(chipBtn(ctx, on ? String.format(new java.util.Locale("tr"), "■ Yolculuğu bitir · %.1f km",
-							YoldaRadar.tripMeters() / 1000f) : "▶ Yolculuğu başlat", v -> {
-						YoldaStyle.toast(ctx, on ? YoldaRadar.stopTripByHand(ctx) : YoldaRadar.startTripByHand(ctx));
-						refreshCard(YoldaDeck.TRIPS);
-					}), chipLp());
-				}
-				if (tl.isEmpty()) return (row.getChildCount() == 0) ? null : scroll(ctx, row);
-				List<YoldaDriveCore.TripRec> recs = new ArrayList<>();
-				for (YoldaRadar.TripItem ti : tl) recs.add(ti.rec());
-				YoldaCardStats.Week wk = YoldaCardStats.week(recs, System.currentTimeMillis());
-				if (wk.count() > 0) { // bu hafta: toplam büyük, yanında günlük çubuklar (dokun: geçmiş)
-					View.OnClickListener all = v -> a.showFragment(R.id.yolda_trip_fragment);
-					row.addView(bigRow(ctx, spanUnits(String.format(new java.util.Locale("tr"), "%.0f km", wk.meters() / 1000f)),
-							"bu hafta · " + wk.count() + " yolculuk", YoldaCardStats.elapsed(wk.ms()) + " · ort. "
-									+ YoldaCardStats.avgKmh(wk) + " km/s", 0xDDFFFFFF, all), 0);
-					View bars = YoldaCardStats.weekBars(ctx, wk.dayMeters(), wk.today(), 0xFFA5B4FC);
-					bars.setContentDescription("Haftalık sürüş çubukları");
-					bars.setOnClickListener(all);
-					LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(140), dp(Math.min(56, fit().chipH())));
-					blp.rightMargin = dp(16);
-					row.addView(bars, 1, blp);
-				}
-				java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("d MMM", new java.util.Locale("tr"));
-				for (int i = 0; i < Math.min(wk.count() > 0 ? 2 : 4, tl.size()); i++) {
-					YoldaRadar.TripItem ti = tl.get(i);
-					int idx = i;
-					String name = ti.route().isEmpty() ? df.format(new java.util.Date(ti.rec().startWall())) : ti.route();
-					row.addView(chipBtn(ctx, name + " · " + String.format(new java.util.Locale("tr"), "%.0f km",
-							ti.rec().meters() / 1000f), v -> {
-						TripFragment.showIndex = idx;
-						a.showFragment(R.id.yolda_trip_fragment);
-					}), chipLp());
-				}
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.WEATHER -> {
-				return weatherCardContent(ctx, c);
-			}
-			case YoldaDeck.RADAR -> {
-				return radarActions(ctx, fit());
-			}
+		return switch (c.type()) {
+			// son izlenen + dört logo; kutucuğun altında kanal adı (logosu olmayan kanal da tanınsın)
+			case YoldaDeck.TV -> withOrderButton(ctx, tvCardContent(ctx, a), false);
+			case YoldaDeck.RADIO -> withOrderButton(ctx, radioCardContent(ctx, a), true); // istasyon satırları
+			case YoldaDeck.MUSIC -> musicCardContent(ctx, a, tile);
+			case YoldaDeck.YOUTUBE -> youtubeCardContent(ctx, a);
+			case YoldaDeck.WEB -> webCardContent(ctx, a);
+			case YoldaDeck.RESUME -> resumeCardContent(ctx, a, tile);
+			case YoldaDeck.FAVS -> // kutucuğun altında ad satırı var
+					favRow(ctx, a, Math.max(dp(48), tile - dp(Math.round(17 * Math.max(1f,
+							getResources().getConfiguration().fontScale)))));
+			case YoldaDeck.TRAFFIC -> trafficCardContent(ctx, a, fz);
+			case YoldaDeck.QUAKE -> quakeCardContent(ctx);
+			case YoldaDeck.SPORTS -> sportsCardContent(ctx, c);
+			case YoldaDeck.MEDIA -> mediaCardContent(ctx, a, tile);
+			case YoldaDeck.PODCAST -> podcastCardContent(ctx, a, tile);
+			case YoldaDeck.CALENDAR -> calendarCardContent(ctx, a);
+			case YoldaDeck.CARCARE -> carCareCardContent(ctx, c);
+			case YoldaDeck.QUICKMSG -> quickMsgCardContent(ctx);
+			case YoldaDeck.NOTES -> notesCardContent(ctx, a);
+			case YoldaDeck.CHARGER -> chargerCardContent(ctx);
+			case YoldaDeck.STATUS -> statusCardContent(ctx, c);
+			case YoldaDeck.FX -> fxCardContent(ctx, c);
+			case YoldaDeck.PRAYER -> prayerCardContent(ctx, c);
+			case YoldaDeck.NEWS -> newsCardContent(ctx);
+			case YoldaDeck.EQ -> eqCardContent(ctx, a);
+			case YoldaDeck.FUEL -> fuelCardContent(ctx, c);
+			case YoldaDeck.PARK -> parkCardContent(ctx);
+			case YoldaDeck.TRIPS -> tripsCardContent(ctx, a);
+			case YoldaDeck.WEATHER -> weatherCardContent(ctx, c);
+			case YoldaDeck.RADAR -> radarActions(ctx, fit());
 			case YoldaDeck.CALLS -> { // seçilen kişiler: büyük yuvarlak, adı altında; sonda "+"
 				boolean any = !YoldaCalls.favorites(ctx).isEmpty();
-				return withActions(ctx, callsCardContent(ctx, a), "Kişi ekle", () -> pickContact(ctx),
+				yield withActions(ctx, callsCardContent(ctx, a), "Kişi ekle", () -> pickContact(ctx),
 						any ? "Kişileri düzenle" : null, any ? () -> showContactsEditor(ctx) : null);
 			}
-			case YoldaDeck.PHARMACY -> { // yıldızlı ilçe / iller: tek dokunuşla o yerin nöbetçileri
-				LinearLayout row = hrow(ctx);
-				YoldaPharmacy.Near pn = YoldaPharmacy.nearest(ctx); // son bakılan listenin en yakını (dokun: yol tarifi)
-				View gph = (pn == null) ? null : glanceRow(ctx, YoldaDeck.PHARMACY, v -> NavFragment.navigateTo(ctx,
-						String.format(java.util.Locale.ROOT, "%.6f,%.6f", pn.lat(), pn.lon()), false));
-				if (gph != null) row.addView(gph);
-				for (String s : YoldaPharmacy.stars(ctx, "ilce")) {
-					int bar = s.indexOf('|'), sl = s.indexOf('/');
-					if ((bar < 0) || (sl < 0) || (sl > bar) || (row.getChildCount() >= 5)) continue;
-					String ilSlug = s.substring(0, sl);
-					YoldaPharmacy.Place ilce = new YoldaPharmacy.Place(s.substring(sl + 1, bar), s.substring(bar + 1));
-					row.addView(chipBtn(ctx, "★ " + ilce.name(), v -> {
-						YoldaPharmacy.Place il = YoldaPharmacy.selectedIl(ctx);
-						if ((il == null) || !il.slug().equals(ilSlug)) il = new YoldaPharmacy.Place(ilSlug,
-								YoldaPharmacy.title(ilSlug));
-						for (String x : YoldaPharmacy.stars(ctx, "il")) {
-							YoldaPharmacy.Place p = YoldaPharmacy.Place.decode(x);
-							if ((p != null) && p.slug().equals(ilSlug)) il = p;
-						}
-						YoldaPharmacy.select(ctx, il, ilce);
-						open(c);
-					}), chipLp());
-				}
-				for (String s : YoldaPharmacy.stars(ctx, "il")) {
-					YoldaPharmacy.Place il = YoldaPharmacy.Place.decode(s);
-					if ((il == null) || (row.getChildCount() >= 6)) continue;
-					row.addView(chipBtn(ctx, "★ " + il.name(), v -> {
-						YoldaPharmacy.select(ctx, il, null);
-						open(c);
-					}), chipLp());
-				}
-				if (row.getChildCount() == ((gph != null) ? 1 : 0)) row.addView(chipBtn(ctx, "Yakınımdaki nöbetçiler", v -> open(c)), chipLp());
-				boolean anyStar = !YoldaPharmacy.stars(ctx, "ilce").isEmpty() || !YoldaPharmacy.stars(ctx, "il").isEmpty();
-				return withActions(ctx, scroll(ctx, row), "Eczane yeri ekle (il / ilçe seç, yıldızla)", () -> open(c),
-						anyStar ? "Yıldızlı eczane yerlerini düzenle" : null, anyStar ? () -> editPharmacyStars(ctx) : null);
-			}
-			case YoldaDeck.NAV -> {
-				return withEditButton(ctx, navCardContent(ctx, a), "Navigasyon kısayollarını düzenle", () -> showNavEditor(ctx));
-			}
-			case YoldaDeck.PHONE, YoldaDeck.MIRROR -> {
-				LinearLayout row = hrow(ctx);
-				java.util.List<String> miss = YoldaPhonePerms.missing(ctx);
-				if (!miss.isEmpty()) {
-					row.addView(chipBtn(ctx, "⚠ " + miss.size() + " izin eksik — kurulum", v ->
-							YoldaSetupFragment.openPerms(a)), chipLp());
-				}
-				if (YoldaDeck.PHONE.equals(c.type())) { // telefondaki uygulamalar: ekle, düzenle, aç
-					int at = labeledTile(tile);
-					row.setGravity(Gravity.TOP);
-					android.content.pm.PackageManager pm = ctx.getPackageManager();
-					for (String pkg : phoneApps(ctx)) {
-						CharSequence label;
-						android.graphics.drawable.Drawable icon;
-						try {
-							android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
-							label = pm.getApplicationLabel(ai);
-							icon = pm.getApplicationIcon(ai);
-						} catch (Exception ex) {
-							continue; // kaldırılmış uygulama
-						}
-						LinearLayout cell = new LinearLayout(ctx);
-						cell.setOrientation(LinearLayout.VERTICAL);
-						cell.setGravity(Gravity.CENTER_HORIZONTAL);
-						ImageView iv = new ImageView(ctx);
-						iv.setImageDrawable(icon);
-						iv.setContentDescription(label);
-						iv.setClickable(true);
-						iv.setOnClickListener(v -> openPhoneApp(a, ctx, pkg, label));
-						pressEffect(iv);
-						cell.addView(iv, new LinearLayout.LayoutParams(at, at));
-						TextView name = text(ctx, String.valueOf(label), 12, false, 0xE6FFFFFF);
-						name.setSingleLine(true);
-						name.setEllipsize(TextUtils.TruncateAt.END);
-						name.setGravity(Gravity.CENTER);
-						name.setMaxWidth(at + dp(12));
-						cell.addView(name, new LinearLayout.LayoutParams(-2, -2));
-						LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
-						clp.rightMargin = dp(10);
-						row.addView(cell, clp);
-					}
-					boolean anyApp = !phoneApps(ctx).isEmpty();
-					return withActions(ctx, scroll(ctx, row), "Uygulama ekle", this::pickPhoneApp,
-							anyApp ? "Uygulamaları düzenle" : null, anyApp ? this::editPhoneApps : null);
-				}
-				return row;
-			}
-			case YoldaDeck.SETTINGS -> {
-				LinearLayout row = hrow(ctx);
-				row.addView(chipBtn(ctx, "Tema: " + YoldaStyle.label(ctx),
-						v -> me.aap.fermata.ui.view.YoldaThemePicker.show(getActivityDelegate())), chipLp());
-				boolean autoTheme = YoldaStyle.isAuto(ctx);
-				row.addView(chipBtn(ctx, "Otomatik tema: " + (autoTheme ? "Açık" : "Kapalı"), v -> {
-					YoldaStyle.setAuto(ctx, !autoTheme);
-					adapter.notifyDataSetChanged();
-				}), chipLp());
-				boolean wake = YoldaWake.isEnabled(ctx);
-				row.addView(chipBtn(ctx, "Hey Yolda: " + (wake ? "Açık" : "Kapalı"), v -> {
-					YoldaWake.setEnabled(a, !wake);
-					adapter.notifyDataSetChanged();
-				}), chipLp());
-				row.addView(chipBtn(ctx, "Telefon izinleri", v -> YoldaSetupFragment.openPerms(a)), chipLp());
-				row.addView(chipBtn(ctx, "Video kalitesi: " + YoldaStyle.videoQualityLabel(YoldaStyle.videoQuality(ctx)), v -> {
-					String q = YoldaStyle.nextVideoQuality(ctx);
-					YoldaStyle.toast(ctx, "Video kalitesi: " + YoldaStyle.videoQualityLabel(q)
-							+ ("auto".equals(q) ? " (mobil veride en çok 720p)" : ""));
-					refreshCard(YoldaDeck.SETTINGS);
-				}), chipLp());
-				boolean auto = prefs(ctx).getBoolean("car_autoplay", true);
-				row.addView(chipBtn(ctx, "Araçta otomatik çal: " + (auto ? "Açık" : "Kapalı"), v -> {
-					prefs(ctx).edit().putBoolean("car_autoplay", !auto).apply();
-					adapter.notifyDataSetChanged();
-				}), chipLp());
-				boolean ads = prefs(ctx).getBoolean("adblock", true);
-				row.addView(chipBtn(ctx, "Reklam engel: " + (ads ? "Açık" : "Kapalı"), v -> {
-					prefs(ctx).edit().putBoolean("adblock", !ads).apply();
-					adapter.notifyDataSetChanged();
-				}), chipLp());
-				return scroll(ctx, row);
-			}
-			case YoldaDeck.ADD -> {
-				LinearLayout row = hrow(ctx);
-				return withActions(ctx, row, "Kart ekle", this::showAddMenu, "Kartları düzenle", () -> setEditing(true));
-			}
-			case YoldaDeck.TV_CHANNEL, YoldaDeck.RADIO_CHANNEL, YoldaDeck.RADIO_STREAM -> {
-				LinearLayout row = hrow(ctx);
-				row.setGravity(Gravity.START | Gravity.BOTTOM);
-				View logo = imageTile(ctx, c.logo(), YoldaDeck.RADIO_STREAM.equals(c.type()) ? null : c.data(),
-						dp(fz.logo()), true, null, v -> open(c));
-				row.addView(logo, new LinearLayout.LayoutParams(dp(fz.logo()), dp(fz.logo())));
-				return row;
-			}
-			default -> {
-				return null;
-			}
+			case YoldaDeck.PHARMACY -> pharmacyCardContent(ctx, c);
+			case YoldaDeck.NAV ->
+					withEditButton(ctx, navCardContent(ctx, a), "Navigasyon kısayollarını düzenle", () -> showNavEditor(ctx));
+			case YoldaDeck.PHONE, YoldaDeck.MIRROR -> phoneCardContent(ctx, c, a, tile);
+			case YoldaDeck.SETTINGS -> settingsCardContent(ctx, a);
+			case YoldaDeck.ADD ->
+					withActions(ctx, hrow(ctx), "Kart ekle", this::showAddMenu, "Kartları düzenle", () -> setEditing(true));
+			case YoldaDeck.TV_CHANNEL, YoldaDeck.RADIO_CHANNEL, YoldaDeck.RADIO_STREAM -> channelCardContent(ctx, c, fz);
+			default -> null;
+		};
+	}
+
+	/** Müzik kartı: son çalınan şarkıların kapakları; boşsa hazır çalma seçenekleri. */
+	private View musicCardContent(Context ctx, MainActivityDelegate a, int tile) {
+		List<YtMusic.Track> rec = MusicFragment.recent(ctx);
+		if (rec.isEmpty()) { // ilk açılışta da kartın yüzünde tek dokunuşla çalınacak üç seçenek
+			LinearLayout row = hrow(ctx);
+			for (String[] q : new String[][]{{"▶ Türkçe pop", "türkçe pop"}, {"▶ Yolculuk şarkıları", "yolculuk şarkıları"},
+					{"▶ Akustik", "akustik türkçe"}})
+				row.addView(chipBtn(ctx, q[0], v -> MusicFragment.playQuery(a, q[1])), chipLp());
+			return scroll(ctx, row);
 		}
+		LinearLayout row = hrow(ctx);
+		for (int i = 0; i < Math.min(8, rec.size()); i++) {
+			YtMusic.Track tr = rec.get(i);
+			int idx = i;
+			View cover = imageTile(ctx, tr.thumb(), null, tile, false, tr.title(),
+					v -> MusicFragment.playTracks(a, rec, idx));
+			row.addView(cover, tileLp(tile));
+		}
+		return scroll(ctx, row);
+	}
+
+	/** YouTube kartı: izlediğin kanallar ve hazır arama çipleri. */
+	private View youtubeCardContent(Context ctx, MainActivityDelegate a) {
+		LinearLayout row = hrow(ctx);
+		// İzlediğin kanallar: dokun aç, basılı tut kaldır; sonra "+ Kanal"
+		for (String ch : ytChannels(ctx)) {
+			TextView cb = chipBtn(ctx, "▶ " + ch, v -> YoutubeHomeFragment.searchFor(a, ch));
+			cb.setContentDescription("YouTube kanalı: " + ch);
+			cb.setOnLongClickListener(v -> {
+				List<String> l = ytChannels(ctx);
+				l.remove(ch);
+				saveYtChannels(ctx, l);
+				YoldaStyle.toast(ctx, "Kaldırıldı: " + ch);
+				refreshCard(YoldaDeck.YOUTUBE);
+				return true;
+			});
+			row.addView(cb, chipLp());
+		}
+		for (String[] q : new String[][]{{"Haber", "haber canlı"}, {"Canlı yayın", "canlı yayın türkiye"},
+				{"Müzik", "türkçe pop"}, {"Spor", "spor özet"}, {"Belgesel", "belgesel türkçe"}}) {
+			row.addView(chipBtn(ctx, q[0], v -> YoutubeHomeFragment.searchFor(a, q[1])), chipLp());
+		}
+		boolean anyYt = !ytChannels(ctx).isEmpty();
+		return withActions(ctx, scroll(ctx, row), "YouTube kanalı ekle", () -> addYtChannel(ctx),
+				anyYt ? "YouTube kanallarımı düzenle" : null, anyYt ? () -> showYtChannelsEditor(ctx) : null);
+	}
+
+	/** Tarayıcı kartı: sık açılan sayfaların çipleri. */
+	private View webCardContent(Context ctx, MainActivityDelegate a) {
+		LinearLayout row = hrow(ctx);
+		for (String[] s : new String[][]{{"Google", "https://www.google.com"}, {"Hava durumu", "https://www.mgm.gov.tr"},
+				{"Haberler", "https://news.google.com/?hl=tr&gl=TR&ceid=TR:tr"}, {"Vikipedi", "https://tr.m.wikipedia.org"}}) {
+			row.addView(chipBtn(ctx, s[0], v -> HomeFragment.openWeb(a, s[1])), chipLp());
+		}
+		return scroll(ctx, row);
+	}
+
+	/** Kaldığın yerden kartı. */
+	private View resumeCardContent(Context ctx, MainActivityDelegate a, int tile) {
+		View act = resumeActions(ctx, a); // "▶ Devam et" + "Tümünü gör" (içerik kutusu kartın ortasında)
+		if (act != null) return act;
+		LinearLayout row = hrow(ctx);
+		if (lastItem != null) {
+			MediaLib.PlayableItem li = lastItem;
+			FrameLayout plate = (FrameLayout) imageTile(ctx, null, null, tile, true, li.getName(), v -> playItem(a, li));
+			loadItemIcon((ImageView) plate.getChildAt(1), (ImageView) plate.getChildAt(0), li);
+			row.addView(plate, tileLp(tile));
+		}
+		List<YtMusic.Track> rec = MusicFragment.recent(ctx);
+		if (!rec.isEmpty()) {
+			row.addView(imageTile(ctx, rec.get(0).thumb(), null, tile, false, rec.get(0).title(),
+					v -> MusicFragment.playTracks(a, rec, 0)), tileLp(tile));
+		}
+		// Geçmiş: son çalınanlar, ne zaman ve ne kadarı dinlendi; dokununca kaldığı yerden
+		long now = System.currentTimeMillis();
+		int added = 0;
+		for (YoldaPlayHistory.Entry e : YoldaPlayHistory.all(ctx)) {
+			if (added >= 5) break;
+			if ((lastItem != null) && e.id().equals(lastItem.getId())) continue; // kutucukta zaten var
+			int pc = e.percent();
+			String label = "▶ " + e.name() + ((pc >= 0) ? (" · %" + pc) : "") + " · " + YoldaPlayHistory.ago(e.at(), now);
+			TextView ch = chipBtn(ctx, label, v -> resumeEntry(a, e));
+			ch.setContentDescription(e.kind() + ": " + e.name() + ", " + YoldaPlayHistory.ago(e.at(), now));
+			row.addView(ch, chipLp());
+			added++;
+		}
+		if (!YoldaPlayHistory.all(ctx).isEmpty()) // kendi sayfası: geçmişin tamamı, ilerleme, temizle
+			row.addView(chipBtn(ctx, "Tümünü gör ›", v -> a.showFragment(R.id.yolda_history_fragment)), chipLp());
+		if (row.getChildCount() == 0) { // henüz bir şey çalmadı: kart boş kalmasın, başlamak için kısa yollar
+			row.addView(chipBtn(ctx, "📻 Radyo", v -> ChannelsFragment.openSegment(a, true)), chipLp());
+			row.addView(chipBtn(ctx, "▶ YouTube", v -> a.showFragment(R.id.yolda_youtube)), chipLp());
+			row.addView(chipBtn(ctx, "♪ Müzik", v -> a.showFragment(R.id.yolda_music)), chipLp());
+			row.addView(chipBtn(ctx, "📺 TV", v -> ChannelsFragment.openSegment(a, false)), chipLp());
+		}
+		return scroll(ctx, row);
+	}
+
+	/** Trafik kartı: eve / işe süre (dokun: yol tarifi), canlı trafik haritada */
+	private View trafficCardContent(Context ctx, MainActivityDelegate a, Fit fz) {
+		LinearLayout row = hrow(ctx);
+		String hd = trafficDest(ctx, "nav_home"), wd = trafficDest(ctx, "nav_work");
+		String bigDest = (hd != null) ? hd : wd; // büyük yazılan: ev, yoksa iş
+		YoldaTraffic.Eta be = (bigDest != null) ? trafficEta.get(bigDest) : null;
+		if (be != null) {
+			LinearLayout bigBox = hrow(ctx);
+			bigBox.addView(text(ctx, String.valueOf(be.minutes()), fz.big(), true, 0xFFFFFFFF));
+			LinearLayout side = new LinearLayout(ctx);
+			side.setOrientation(LinearLayout.VERTICAL);
+			side.setPadding(dp(8), 0, dp(14), 0);
+			side.addView(text(ctx, "dk · " + ((bigDest.equals(hd)) ? "Eve" : "İşe") + " "
+					+ YoldaTraffic.text(be).substring(YoldaTraffic.text(be).indexOf('·') + 2), 15, true, 0xFFFFFFFF));
+			side.addView(text(ctx, YoldaTraffic.note(be), 15, true, YoldaTraffic.noteColor(be)));
+			bigBox.addView(side);
+			bigBox.setMinimumHeight(dp(48));
+			bigBox.setOnClickListener(v -> NavFragment.navigateTo(ctx, bigDest, false));
+			bigBox.setContentDescription(((bigDest.equals(hd)) ? "Eve " : "İşe ") + YoldaTraffic.text(be) + ", "
+					+ YoldaTraffic.note(be) + ". Yol tarifi için dokun");
+			row.addView(bigBox);
+		}
+		LinearLayout chips = hrow(ctx);
+		for (String[] k : new String[][]{{"nav_home", "🏠 Ev"}, {"nav_work", "💼 İş"}}) {
+			String d = trafficDest(ctx, k[0]);
+			if ((d == null) || ((be != null) && d.equals(bigDest))) continue; // büyük yazılanı çipte tekrarlama
+			YoldaTraffic.Eta e = trafficEta.get(d);
+			chips.addView(chipBtn(ctx, k[1] + ((e != null) ? (" · " + e.minutes() + " dk") : ""),
+					v -> NavFragment.navigateTo(ctx, d, false)), chipLp());
+		}
+		String h = hd;
+		chips.addView(chipBtn(ctx, "🚦 Canlı trafik", v -> HomeFragment.openWeb(a, YoldaTraffic.mapsUrl((h != null) ? h : ""))), chipLp());
+		row.addView(scroll(ctx, chips), new LinearLayout.LayoutParams(0, -2, 1f));
+		return row;
+	}
+
+	/** Son depremler kartı: son depremler: büyüklük renkli çip (dokun: söyle), sonda tam liste */
+	private View quakeCardContent(Context ctx) {
+		LinearLayout row = hrow(ctx);
+		long now = System.currentTimeMillis();
+		List<YoldaQuake.Quake> qs = YoldaQuake.cached();
+		for (int i = 0; i < Math.min(4, qs.size()); i++) {
+			YoldaQuake.Quake q = qs.get(i);
+			TextView ch = chipBtn(ctx, YoldaQuake.mag(q) + " · " + Math.round(q.distKm()) + " km · "
+					+ YoldaQuake.ago(q.timeMs(), now).replace(" önce", ""), v -> YoldaSpeak.sayAlways(ctx,
+					YoldaQuake.mag(q) + " büyüklüğünde, " + q.region() + ", " + Math.round(q.distKm()) + " kilometre uzakta, "
+							+ YoldaQuake.ago(q.timeMs(), System.currentTimeMillis())));
+			ch.setTextColor(YoldaQuake.color(q));
+			ch.setContentDescription("Deprem " + YoldaQuake.line(q, now));
+			row.addView(ch, chipLp());
+		}
+		row.addView(chipBtn(ctx, "Tüm liste", v -> showQuakes(ctx)), chipLp());
+		return scroll(ctx, row);
+	}
+
+	/** Spor kartı: son sonuçlar ve sıradaki maçlar; takımını seç */
+	private View sportsCardContent(Context ctx, YoldaDeck.Card c) {
+		LinearLayout row = hrow(ctx);
+		List<YoldaSports.Match>[] ms = YoldaSports.matches(ctx, false);
+		View gs = glanceRow(ctx, YoldaDeck.SPORTS, v -> open(c)); // son skor (yoksa sıradaki maç) büyük
+		if (gs != null) row.addView(gs);
+		for (int i = (gs != null) && !ms[0].isEmpty() ? 1 : 0; i < Math.min(3, ms[0].size()); i++) {
+			YoldaSports.Match m = ms[0].get(i);
+			row.addView(chipBtn(ctx, "⚽ " + m.line(), v -> YoldaSpeak.sayAlways(ctx, m.line())), chipLp());
+		}
+		for (int i = 0; i < Math.min(2, ms[1].size()); i++) {
+			YoldaSports.Match m = ms[1].get(i);
+			row.addView(chipBtn(ctx, "📅 " + m.line(), v -> YoldaSpeak.sayAlways(ctx, m.line())), chipLp());
+		}
+		String tm = YoldaSports.team(ctx);
+		row.addView(chipBtn(ctx, (tm == null) ? "Takımını seç" : ("Takım: " + tm), v -> askText("Tuttuğun takım", "Ör. Galatasaray (boş: hepsi)", s -> {
+			YoldaSports.setTeam(ctx, s);
+			refreshCard(YoldaDeck.SPORTS);
+		})), chipLp());
+		return scroll(ctx, row);
+	}
+
+	/** Medya kartı: son videolar (▶ oynatıcıda), telefonda son fotoğraflar (galeride) */
+	private View mediaCardContent(Context ctx, MainActivityDelegate a, int tile) {
+		LinearLayout row = hrow(ctx);
+		if (!YoldaMedia.hasPermission(ctx)) {
+			row.addView(chipBtn(ctx, "🎬 Videolara erişim izni ver", v -> askMediaPermission(a)), chipLp());
+			return row;
+		}
+		for (YoldaMedia.Item it : YoldaMedia.videosCached(ctx, 6)) row.addView(mediaTile(ctx, it, tile, true, v -> playLocalVideo(a, it)), tileLp(tile));
+		if (!a.isCarActivity()) for (YoldaMedia.Item it : YoldaMedia.photosCached(ctx, 6))
+			row.addView(mediaTile(ctx, it, tile, false, v -> openPhoto(ctx, it)), tileLp(tile));
+		return (row.getChildCount() == 0) ? null : scroll(ctx, row);
+	}
+
+	/** Podcast kartı: aboneliklerin son bölümü tek dokunuşla; ＋ podcast ara, ✎ abonelikleri düzenle */
+	private View podcastCardContent(Context ctx, MainActivityDelegate a, int tile) {
+		LinearLayout row = hrow(ctx);
+		List<YoldaPodcast.Show> subs = YoldaPodcast.subscriptions(ctx);
+		for (YoldaPodcast.Show s : subs) {
+			if (row.getChildCount() >= 6) break;
+			row.addView(imageTile(ctx, s.art(), null, tile, false, s.name(), v -> playLatestEpisode(a, s)), tileLp(tile));
+		}
+		return withActions(ctx, (row.getChildCount() == 0) ? null : scroll(ctx, row), "Podcast ara", () -> searchPodcast(a, ctx),
+				subs.isEmpty() ? null : "Abonelikleri düzenle", subs.isEmpty() ? null : () -> editPodcasts(ctx));
+	}
+
+	/** Takvim kartı: sıradaki etkinlikler: dokun → konumu varsa yol tarifi, yoksa okunur */
+	private View calendarCardContent(Context ctx, MainActivityDelegate a) {
+		LinearLayout row = hrow(ctx);
+		if (!YoldaCalendar.hasPermission(ctx)) {
+			row.addView(chipBtn(ctx, "📅 Takvim iznini ver", v -> askCalendarPermission(a)), chipLp());
+			return row;
+		}
+		long now = System.currentTimeMillis();
+		List<YoldaCalendar.Event> evs = YoldaCalendar.upcomingCached(ctx);
+		if (!evs.isEmpty()) { // sıradaki etkinliğe kalan süre büyük (dokun: yol tarifi ya da okunur)
+			YoldaCalendar.Event e0 = evs.get(0);
+			View gc = glanceRow(ctx, YoldaDeck.CALENDAR, v -> {
+				if (!e0.location().isEmpty()) NavFragment.navigateTo(ctx, e0.location(), true);
+				else YoldaSpeak.sayAlways(ctx, YoldaCalendar.when(e0, System.currentTimeMillis()) + ", " + e0.title());
+			});
+			if (gc != null) row.addView(gc);
+		}
+		for (YoldaCalendar.Event e : evs) {
+			if ((row.getChildCount() > 0) && (e == evs.get(0))) continue; // büyük yazılanı çipte tekrarlama
+			if (row.getChildCount() >= 4) break;
+			String tt = YoldaCalendar.when(e, now) + " · " + ((e.title().length() > 28) ? (e.title().substring(0, 28) + "…") : e.title());
+			row.addView(chipBtn(ctx, (e.location().isEmpty() ? "" : "📍 ") + tt, v -> {
+				if (!e.location().isEmpty()) NavFragment.navigateTo(ctx, e.location(), true);
+				else YoldaSpeak.sayAlways(ctx, YoldaCalendar.when(e, System.currentTimeMillis()) + ", " + e.title());
+			}), chipLp());
+		}
+		return (row.getChildCount() == 0) ? null : scroll(ctx, row);
+	}
+
+	/** Araç bakım kartı: her kalem: kalan gün (7 gün kala vurgulu), dokun → tarihi gir */
+	private View carCareCardContent(Context ctx, YoldaDeck.Card c) {
+		LinearLayout row = hrow(ctx);
+		long now = System.currentTimeMillis();
+		View gcc = glanceRow(ctx, YoldaDeck.CARCARE, v -> open(c)); // en yakın kalem büyük
+		if (gcc != null) row.addView(gcc);
+		for (String[] it : YoldaCarCare.ITEMS) {
+			long due = YoldaCarCare.due(ctx, it[0]);
+			String lbl = it[1] + " · " + ((due < 0) ? "tarih gir" : YoldaCarCare.left(YoldaCarCare.daysLeft(due, now)));
+			TextView ch = chipBtn(ctx, lbl, v -> editCarCare(ctx, it));
+			if ((due >= 0) && (YoldaCarCare.daysLeft(due, now) <= 7)) {
+				GradientDrawable wb = new GradientDrawable();
+				wb.setCornerRadius(dp(999));
+				wb.setColor(0xFFFFF4D6);
+				ch.setBackground(wb);
+				ch.setTextColor(0xFF111827);
+			}
+			row.addView(ch, chipLp());
+		}
+		return scroll(ctx, row);
+	}
+
+	/** Hızlı mesaj kartı: hazır cevaplar: dokun → son mesaja yanıt ya da paylaş; varınca haber ver */
+	private View quickMsgCardContent(Context ctx) {
+		LinearLayout row = hrow(ctx);
+		String who = YoldaQuickMsg.arrivalNotice(ctx);
+		row.addView(chipBtn(ctx, (who == null) ? "📍 Varınca haber ver" : ("📍 Varınca: " + who + " · kapat"), v -> {
+			if (YoldaQuickMsg.arrivalNotice(ctx) != null) {
+				YoldaQuickMsg.setArrivalNotice(ctx, null);
+				refreshCard(YoldaDeck.QUICKMSG);
+			} else {
+				askText("Varınca kime haber verilsin?", "Kişi (ör. Annem)", s -> {
+					YoldaQuickMsg.setArrivalNotice(ctx, s);
+					YoldaStyle.toast(ctx, "Yolculuk bitince " + s + " için hatırlatacağım");
+					refreshCard(YoldaDeck.QUICKMSG);
+				});
+			}
+		}), chipLp());
+		for (String m : YoldaQuickMsg.presets(ctx))
+			row.addView(chipBtn(ctx, m, v -> YoldaStyle.toast(ctx, YoldaQuickMsg.send(ctx, m))), chipLp());
+		return withActions(ctx, scroll(ctx, row), "Hazır cevap ekle", () -> askText("Hazır cevap ekle", "Ör. 5 dakikaya oradayım", s -> {
+			List<String> l = YoldaQuickMsg.presets(ctx);
+			l.add(s);
+			YoldaQuickMsg.savePresets(ctx, l);
+			refreshCard(YoldaDeck.QUICKMSG);
+		}), "Hazır cevapları düzenle", () -> showQuickMsgEditor(ctx));
+	}
+
+	/** Notlar kartı: sıradaki hatırlatmalar ve son notlar (dokun: okunur), sesli not ekle */
+	private View notesCardContent(Context ctx, MainActivityDelegate a) {
+		LinearLayout row = hrow(ctx);
+		long now = System.currentTimeMillis();
+		List<YoldaNotes.Reminder> rems = YoldaNotes.reminders(ctx);
+		View gn = rems.isEmpty() ? null : glanceRow(ctx, YoldaDeck.NOTES, v -> YoldaSpeak.sayAlways(ctx, rems.get(0).text()));
+		if (gn != null) row.addView(gn); // sıradaki hatırlatmaya kalan süre büyük
+		for (YoldaNotes.Reminder r : rems) {
+			if ((gn != null) && (r == rems.get(0))) continue;
+			if (row.getChildCount() >= 3) break;
+			row.addView(chipBtn(ctx, "⏰ " + YoldaNotes.left(r.due(), now), v -> YoldaSpeak.sayAlways(ctx, r.text())), chipLp());
+		}
+		List<YoldaNotes.Note> nl = YoldaNotes.notes(ctx);
+		for (int i = 0; i < Math.min(3, nl.size()); i++) {
+			YoldaNotes.Note n = nl.get(i);
+			String tt = (n.text().length() > 32) ? (n.text().substring(0, 32) + "…") : n.text();
+			row.addView(chipBtn(ctx, tt, v -> YoldaSpeak.sayAlways(ctx, n.text())), chipLp());
+		}
+		return withActions(ctx, scroll(ctx, row), "Sesli not ekle", () -> a.startVoiceAssistant(), null, null);
+	}
+
+	/** Şarj istasyonları kartı: en yakın üç istasyon: dokun → yol tarifi */
+	@Nullable
+	private View chargerCardContent(Context ctx) {
+		List<YoldaNearby.Spot> sl = NearbyFragment.lastChargers;
+		if (sl.isEmpty()) return null;
+		LinearLayout row = hrow(ctx);
+		YoldaNearby.Spot s0 = sl.get(0);
+		View gch = glanceRow(ctx, YoldaDeck.CHARGER, v -> NavFragment.navigateTo(ctx,
+				String.format(java.util.Locale.ROOT, "%.6f,%.6f", s0.lat(), s0.lon()), false)); // en yakını büyük
+		if (gch != null) row.addView(gch);
+		for (int i = (gch != null) ? 1 : 0; i < Math.min(3, sl.size()); i++) {
+			YoldaNearby.Spot s = sl.get(i);
+			row.addView(chipBtn(ctx, "⚡ " + s.name() + " · " + YoldaPlaceSuggest.distance(s.meters()), v -> NavFragment.navigateTo(ctx,
+					String.format(java.util.Locale.ROOT, "%.6f,%.6f", s.lat(), s.lon()), false)), chipLp());
+		}
+		return scroll(ctx, row);
+	}
+
+	/** Telefon durumu kartı: pil, bağlantı, veri; dokun → sayfa */
+	private View statusCardContent(Context ctx, YoldaDeck.Card c) {
+		LinearLayout row = hrow(ctx);
+		int[] bt = StatusFragment.battery(ctx);
+		row.addView(chipBtn(ctx, "🔋 " + ((bt[0] >= 0) ? ("%" + bt[0]) : "?") + ((bt[1] == 1) ? " ⚡" : ""), v -> open(c)), chipLp());
+		row.addView(chipBtn(ctx, "📶 " + StatusFragment.network(ctx), v -> open(c)), chipLp());
+		int lim = YoldaData.limitMb(ctx);
+		long used = YoldaData.usedThisMonth(ctx);
+		row.addView(chipBtn(ctx, "Veri " + YoldaData.size(used) + ((lim > 0) ? (" · %" + YoldaData.percent(used, lim)) : ""),
+				v -> open(c)), chipLp());
+		return scroll(ctx, row);
+	}
+
+	/** Döviz / altın kartı: kurlar ve altın çipleri */
+	private View fxCardContent(Context ctx, YoldaDeck.Card c) {
+		LinearLayout row = hrow(ctx);
+		String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(new java.util.Date());
+		SharedPreferences fp = prefs(ctx);
+		SharedPreferences.Editor fe = null;
+		for (YoldaInfo.Rate r : YoldaInfo.rates(ctx, false)) {
+			String key = "fx_d_" + r.code(), old = fp.getString(key, null), cur = YoldaCardStats.fxRoll(old, day, r.sell());
+			if (!cur.equals(old)) fe = ((fe == null) ? fp.edit() : fe).putString(key, cur);
+			double pct = YoldaCardStats.fxChange(cur, r.sell());
+			if (row.getChildCount() == 0) { // ilk kur (dolar) büyük
+				String t = YoldaCardStats.fxText(pct);
+				row.addView(bigRow(ctx, YoldaInfo.money(r.sell()).replace(" ₺", ""), r.name(), t.isEmpty() ? "" : (t + " dünden"),
+						YoldaCardStats.fxColor(pct), v -> open(c)));
+				continue;
+			}
+			TextView ch = chipBtn(ctx, "", v -> open(c));
+			ch.setText(withTail(r.name() + " " + YoldaInfo.money(r.sell()), YoldaCardStats.fxText(pct), YoldaCardStats.fxColor(pct)));
+			row.addView(ch, chipLp());
+		}
+		if (fe != null) fe.apply();
+		return (row.getChildCount() == 0) ? null : scroll(ctx, row);
+	}
+
+	/** Namaz vakitleri kartı: altı vakit, sıradaki vurgulu */
+	private View prayerCardContent(Context ctx, YoldaDeck.Card c) {
+		LinearLayout row = hrow(ctx);
+		java.util.Calendar cal = java.util.Calendar.getInstance();
+		int now = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE);
+		List<YoldaInfo.Prayer> pl = YoldaInfo.prayers(ctx, false);
+		YoldaInfo.Prayer nx = YoldaInfo.next(pl, now);
+		if ((nx != null) && (nx.minute() >= 0)) { // sıradaki vakte kalan süre büyük; sonraki iki vakit ve uyarı çipi
+			row.addView(bigRow(ctx, spanUnits(YoldaInfo.left(nx, now)), nx.name() + " " + nx.time(), "kaldı", 0xDDFFFFFF,
+					v -> open(c)));
+			int k = pl.indexOf(nx);
+			for (int j = 1; j <= 2; j++) {
+				YoldaInfo.Prayer p = pl.get((k + j) % pl.size());
+				row.addView(chipBtn(ctx, p.name() + " " + p.time(), v -> open(c)), chipLp());
+			}
+			boolean warn = prefs(ctx).getBoolean(PRAYER_WARN, false);
+			row.addView(chipBtn(ctx, warn ? "🔔 10 dk kala söyler" : "🔕 10 dk kala söyle", v -> {
+				prefs(ctx).edit().putBoolean(PRAYER_WARN, !warn).apply();
+				YoldaStyle.toast(ctx, warn ? "Vakit uyarısı kapatıldı" : "Vakte 10 dakika kala sesli söylenecek");
+				refreshCard(YoldaDeck.PRAYER);
+			}), chipLp());
+			return scroll(ctx, row);
+		}
+		for (YoldaInfo.Prayer p : pl) {
+			TextView ch = chipBtn(ctx, p.name() + " " + p.time(), v -> open(c));
+			if ((nx != null) && p.name().equals(nx.name())) {
+				GradientDrawable sb = new GradientDrawable();
+				sb.setCornerRadius(dp(999));
+				sb.setColor(0xFFFFF4D6);
+				ch.setBackground(sb);
+				ch.setTextColor(0xFF111827);
+			}
+			row.addView(ch, chipLp());
+		}
+		return (row.getChildCount() == 0) ? null : scroll(ctx, row);
+	}
+
+	/** Haberler kartı: oku + ilk başlıklar (dokun: okunur) */
+	@Nullable
+	private View newsCardContent(Context ctx) {
+		List<YoldaInfo.News> nl = YoldaInfo.news(ctx, false);
+		if (nl.isEmpty()) return null;
+		LinearLayout row = hrow(ctx);
+		row.addView(chipBtn(ctx, "🔊 Başlıkları oku / ⏹", v -> {
+			if (YoldaSpeak.isSpeaking()) YoldaSpeak.stop();
+			else YoldaSpeak.sayAlways(ctx, YoldaInfo.newsSpoken(nl, 5));
+		}), chipLp());
+		for (int i = 0; i < Math.min(4, nl.size()); i++) {
+			YoldaInfo.News n = nl.get(i);
+			String tt = (n.title().length() > 42) ? (n.title().substring(0, 42) + "…") : n.title();
+			row.addView(chipBtn(ctx, tt, v -> {
+				if (YoldaSpeak.isSpeaking()) YoldaSpeak.stop();
+				else YoldaSpeak.sayAlways(ctx, n.title());
+			}), chipLp());
+		}
+		return scroll(ctx, row);
+	}
+
+	/** Ekolayzer kartı: hazır ayar çipleri: seçili olan vurgulu, dokununca çalan yayına hemen uygulanır */
+	private View eqCardContent(Context ctx, MainActivityDelegate a) {
+		LinearLayout row = hrow(ctx);
+		String cur = me.aap.fermata.media.engine.YoldaEq.current(ctx);
+		for (String n : me.aap.fermata.media.engine.YoldaEq.names()) {
+			TextView ch = chipBtn(ctx, n, v -> {
+				me.aap.fermata.media.engine.YoldaEq.setCurrent(ctx, n);
+				a.getMediaSessionCallback().yoldaEqChanged();
+				YoldaStyle.toast(ctx, "Ses ayarı: " + n);
+				refreshCard(YoldaDeck.EQ);
+			});
+			if (n.equals(cur)) {
+				GradientDrawable sb = new GradientDrawable();
+				sb.setCornerRadius(dp(999));
+				sb.setColor(0xFFFFF4D6);
+				ch.setBackground(sb);
+				ch.setTextColor(0xFF111827);
+			}
+			ch.setContentDescription("Ses ayarı " + n + (n.equals(cur) ? ", seçili" : ""));
+			row.addView(ch, chipLp());
+		}
+		return scroll(ctx, row);
+	}
+
+	/** Akaryakıt kartı: üç fiyat çipi (dokun: o yakıtı seç) ve en yakın benzinlik */
+	private View fuelCardContent(Context ctx, YoldaDeck.Card c) {
+		YoldaFuel.Prices fp = YoldaFuel.cached(ctx);
+		LinearLayout row = hrow(ctx);
+		View gfu = glanceRow(ctx, YoldaDeck.FUEL, v -> open(c)); // seçili yakıt fiyatı büyük
+		if (gfu != null) row.addView(gfu);
+		if (fp != null) for (String ty : new String[]{"gasoline", "diesel", "lpg"}) {
+			String ch = YoldaFuel.change(fp.changeOf(ty));
+			row.addView(chipBtn(ctx, YoldaFuel.label(ty) + " " + YoldaFuel.money((double) YoldaFuelLocal.price(ctx, ty, fp)[0])
+					+ (ch.isEmpty() ? "" : ("  " + ch)), v -> {
+				YoldaFuel.setType(ctx, ty);
+				refreshCard(YoldaDeck.FUEL);
+			}), chipLp());
+		}
+		row.addView(chipBtn(ctx, "⛽ En yakın benzinlik", v -> NavFragment.navigateTo(ctx, "benzin istasyonu", false)), chipLp());
+		return scroll(ctx, row);
+	}
+
+	/** Park kartı: buraya park ettim · aracıma git */
+	private View parkCardContent(Context ctx) {
+		LinearLayout row = hrow(ctx);
+		double[] pk = YoldaRadar.park(ctx);
+		long now = System.currentTimeMillis();
+		if (pk != null) {
+			String l2 = "";
+			if (!Double.isNaN(YoldaRadar.lat)) {
+				double m = YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pk[0], pk[1]);
+				l2 = YoldaDriveCore.distText(m) + " · yürüyerek " + YoldaCardStats.walkMin(m) + " dk";
+			}
+			row.addView(bigRow(ctx, spanUnits(YoldaCardStats.elapsed(now - (long) pk[2])), "park edeli", l2, 0xDDFFFFFF,
+					v -> YoldaRadar.walkToPark(ctx)));
+			YoldaNotes.Reminder pr = null;
+			for (YoldaNotes.Reminder r : YoldaNotes.reminders(ctx))
+				if (r.text().equals(YoldaAnswers.PARK_MSG)) pr = r;
+			if (pr != null) { // kurulu: saatini göster, dokun → iptal
+				String hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date(pr.due()));
+				TextView rc = chipBtn(ctx, "⏰ " + hm + " · iptal", v -> {
+					YoldaAnswers.cancelReminder(ctx, YoldaAnswers.PARK_MSG);
+					YoldaStyle.toast(ctx, "Park hatırlatması iptal edildi");
+					refreshCard(YoldaDeck.PARK);
+				});
+				rc.setContentDescription("Park hatırlatması " + hm + ". İptal için dokun");
+				row.addView(rc, chipLp());
+			} else {
+				for (int mn : new int[]{60, 120}) row.addView(chipBtn(ctx, "⏰ " + (mn / 60) + " sa sonra hatırlat", v -> {
+					YoldaAnswers.remind(ctx, mn, "Park süren doluyor");
+					YoldaStyle.toast(ctx, (mn / 60) + " saat sonra hatırlatılacak");
+					refreshCard(YoldaDeck.PARK);
+				}), chipLp());
+			}
+			row.addView(chipBtn(ctx, "Aracıma git", v -> YoldaRadar.walkToPark(ctx)), chipLp());
+		}
+		row.addView(chipBtn(ctx, "🅿 Buraya park ettim", v -> {
+			YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx, false) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
+			refreshCard(YoldaDeck.PARK);
+		}), chipLp());
+		return scroll(ctx, row);
+	}
+
+	/** Yolculuklar kartı: son yolculuklar: dokun → o yolculuğun ayrıntısı */
+	private View tripsCardContent(Context ctx, MainActivityDelegate a) {
+		List<YoldaRadar.TripItem> tl = YoldaRadar.tripItems(ctx);
+		LinearLayout row = hrow(ctx);
+		if (!a.isCarActivity()) { // telefonda elle: Yolculuğu başlat / bitir (araçta bağlanınca kendiliğinden)
+			boolean on = YoldaRadar.tripActive();
+			row.addView(chipBtn(ctx, on ? String.format(new java.util.Locale("tr"), "■ Yolculuğu bitir · %.1f km",
+					YoldaRadar.tripMeters() / 1000f) : "▶ Yolculuğu başlat", v -> {
+				YoldaStyle.toast(ctx, on ? YoldaRadar.stopTripByHand(ctx) : YoldaRadar.startTripByHand(ctx));
+				refreshCard(YoldaDeck.TRIPS);
+			}), chipLp());
+		}
+		if (tl.isEmpty()) return (row.getChildCount() == 0) ? null : scroll(ctx, row);
+		List<YoldaDriveCore.TripRec> recs = new ArrayList<>();
+		for (YoldaRadar.TripItem ti : tl) recs.add(ti.rec());
+		YoldaCardStats.Week wk = YoldaCardStats.week(recs, System.currentTimeMillis());
+		if (wk.count() > 0) { // bu hafta: toplam büyük, yanında günlük çubuklar (dokun: geçmiş)
+			View.OnClickListener all = v -> a.showFragment(R.id.yolda_trip_fragment);
+			row.addView(bigRow(ctx, spanUnits(String.format(new java.util.Locale("tr"), "%.0f km", wk.meters() / 1000f)),
+					"bu hafta · " + wk.count() + " yolculuk", YoldaCardStats.elapsed(wk.ms()) + " · ort. "
+							+ YoldaCardStats.avgKmh(wk) + " km/s", 0xDDFFFFFF, all), 0);
+			View bars = YoldaCardStats.weekBars(ctx, wk.dayMeters(), wk.today(), 0xFFA5B4FC);
+			bars.setContentDescription("Haftalık sürüş çubukları");
+			bars.setOnClickListener(all);
+			LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(140), dp(Math.min(56, fit().chipH())));
+			blp.rightMargin = dp(16);
+			row.addView(bars, 1, blp);
+		}
+		java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("d MMM", new java.util.Locale("tr"));
+		for (int i = 0; i < Math.min(wk.count() > 0 ? 2 : 4, tl.size()); i++) {
+			YoldaRadar.TripItem ti = tl.get(i);
+			int idx = i;
+			String name = ti.route().isEmpty() ? df.format(new java.util.Date(ti.rec().startWall())) : ti.route();
+			row.addView(chipBtn(ctx, name + " · " + String.format(new java.util.Locale("tr"), "%.0f km",
+					ti.rec().meters() / 1000f), v -> {
+				TripFragment.showIndex = idx;
+				a.showFragment(R.id.yolda_trip_fragment);
+			}), chipLp());
+		}
+		return scroll(ctx, row);
+	}
+
+	/** Eczane kartı: yıldızlı ilçe / iller: tek dokunuşla o yerin nöbetçileri */
+	private View pharmacyCardContent(Context ctx, YoldaDeck.Card c) {
+		LinearLayout row = hrow(ctx);
+		YoldaPharmacy.Near pn = YoldaPharmacy.nearest(ctx); // son bakılan listenin en yakını (dokun: yol tarifi)
+		View gph = (pn == null) ? null : glanceRow(ctx, YoldaDeck.PHARMACY, v -> NavFragment.navigateTo(ctx,
+				String.format(java.util.Locale.ROOT, "%.6f,%.6f", pn.lat(), pn.lon()), false));
+		if (gph != null) row.addView(gph);
+		for (String s : YoldaPharmacy.stars(ctx, "ilce")) {
+			int bar = s.indexOf('|'), sl = s.indexOf('/');
+			if ((bar < 0) || (sl < 0) || (sl > bar) || (row.getChildCount() >= 5)) continue;
+			String ilSlug = s.substring(0, sl);
+			YoldaPharmacy.Place ilce = new YoldaPharmacy.Place(s.substring(sl + 1, bar), s.substring(bar + 1));
+			row.addView(chipBtn(ctx, "★ " + ilce.name(), v -> {
+				YoldaPharmacy.Place il = YoldaPharmacy.selectedIl(ctx);
+				if ((il == null) || !il.slug().equals(ilSlug)) il = new YoldaPharmacy.Place(ilSlug,
+						YoldaPharmacy.title(ilSlug));
+				for (String x : YoldaPharmacy.stars(ctx, "il")) {
+					YoldaPharmacy.Place p = YoldaPharmacy.Place.decode(x);
+					if ((p != null) && p.slug().equals(ilSlug)) il = p;
+				}
+				YoldaPharmacy.select(ctx, il, ilce);
+				open(c);
+			}), chipLp());
+		}
+		for (String s : YoldaPharmacy.stars(ctx, "il")) {
+			YoldaPharmacy.Place il = YoldaPharmacy.Place.decode(s);
+			if ((il == null) || (row.getChildCount() >= 6)) continue;
+			row.addView(chipBtn(ctx, "★ " + il.name(), v -> {
+				YoldaPharmacy.select(ctx, il, null);
+				open(c);
+			}), chipLp());
+		}
+		if (row.getChildCount() == ((gph != null) ? 1 : 0)) row.addView(chipBtn(ctx, "Yakınımdaki nöbetçiler", v -> open(c)), chipLp());
+		boolean anyStar = !YoldaPharmacy.stars(ctx, "ilce").isEmpty() || !YoldaPharmacy.stars(ctx, "il").isEmpty();
+		return withActions(ctx, scroll(ctx, row), "Eczane yeri ekle (il / ilçe seç, yıldızla)", () -> open(c),
+				anyStar ? "Yıldızlı eczane yerlerini düzenle" : null, anyStar ? () -> editPharmacyStars(ctx) : null);
+	}
+
+	/** Telefon / ekran yansıtma kartı. */
+	private View phoneCardContent(Context ctx, YoldaDeck.Card c, MainActivityDelegate a, int tile) {
+		LinearLayout row = hrow(ctx);
+		java.util.List<String> miss = YoldaPhonePerms.missing(ctx);
+		if (!miss.isEmpty()) {
+			row.addView(chipBtn(ctx, "⚠ " + miss.size() + " izin eksik — kurulum", v ->
+					YoldaSetupFragment.openPerms(a)), chipLp());
+		}
+		if (YoldaDeck.PHONE.equals(c.type())) { // telefondaki uygulamalar: ekle, düzenle, aç
+			int at = labeledTile(tile);
+			row.setGravity(Gravity.TOP);
+			android.content.pm.PackageManager pm = ctx.getPackageManager();
+			for (String pkg : phoneApps(ctx)) {
+				CharSequence label;
+				android.graphics.drawable.Drawable icon;
+				try {
+					android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+					label = pm.getApplicationLabel(ai);
+					icon = pm.getApplicationIcon(ai);
+				} catch (Exception ex) {
+					continue; // kaldırılmış uygulama
+				}
+				LinearLayout cell = new LinearLayout(ctx);
+				cell.setOrientation(LinearLayout.VERTICAL);
+				cell.setGravity(Gravity.CENTER_HORIZONTAL);
+				ImageView iv = new ImageView(ctx);
+				iv.setImageDrawable(icon);
+				iv.setContentDescription(label);
+				iv.setClickable(true);
+				iv.setOnClickListener(v -> openPhoneApp(a, ctx, pkg, label));
+				pressEffect(iv);
+				cell.addView(iv, new LinearLayout.LayoutParams(at, at));
+				TextView name = text(ctx, String.valueOf(label), 12, false, 0xE6FFFFFF);
+				name.setSingleLine(true);
+				name.setEllipsize(TextUtils.TruncateAt.END);
+				name.setGravity(Gravity.CENTER);
+				name.setMaxWidth(at + dp(12));
+				cell.addView(name, new LinearLayout.LayoutParams(-2, -2));
+				LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
+				clp.rightMargin = dp(10);
+				row.addView(cell, clp);
+			}
+			boolean anyApp = !phoneApps(ctx).isEmpty();
+			return withActions(ctx, scroll(ctx, row), "Uygulama ekle", this::pickPhoneApp,
+					anyApp ? "Uygulamaları düzenle" : null, anyApp ? this::editPhoneApps : null);
+		}
+		return row;
+	}
+
+	/** Ayarlar kartı. */
+	private View settingsCardContent(Context ctx, MainActivityDelegate a) {
+		LinearLayout row = hrow(ctx);
+		row.addView(chipBtn(ctx, "Tema: " + YoldaStyle.label(ctx),
+				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(getActivityDelegate())), chipLp());
+		boolean autoTheme = YoldaStyle.isAuto(ctx);
+		row.addView(chipBtn(ctx, "Otomatik tema: " + (autoTheme ? "Açık" : "Kapalı"), v -> {
+			YoldaStyle.setAuto(ctx, !autoTheme);
+			adapter.notifyDataSetChanged();
+		}), chipLp());
+		boolean wake = YoldaWake.isEnabled(ctx);
+		row.addView(chipBtn(ctx, "Hey Yolda: " + (wake ? "Açık" : "Kapalı"), v -> {
+			YoldaWake.setEnabled(a, !wake);
+			adapter.notifyDataSetChanged();
+		}), chipLp());
+		row.addView(chipBtn(ctx, "Telefon izinleri", v -> YoldaSetupFragment.openPerms(a)), chipLp());
+		row.addView(chipBtn(ctx, "Video kalitesi: " + YoldaStyle.videoQualityLabel(YoldaStyle.videoQuality(ctx)), v -> {
+			String q = YoldaStyle.nextVideoQuality(ctx);
+			YoldaStyle.toast(ctx, "Video kalitesi: " + YoldaStyle.videoQualityLabel(q)
+					+ ("auto".equals(q) ? " (mobil veride en çok 720p)" : ""));
+			refreshCard(YoldaDeck.SETTINGS);
+		}), chipLp());
+		boolean auto = prefs(ctx).getBoolean("car_autoplay", true);
+		row.addView(chipBtn(ctx, "Araçta otomatik çal: " + (auto ? "Açık" : "Kapalı"), v -> {
+			prefs(ctx).edit().putBoolean("car_autoplay", !auto).apply();
+			adapter.notifyDataSetChanged();
+		}), chipLp());
+		boolean ads = prefs(ctx).getBoolean("adblock", true);
+		row.addView(chipBtn(ctx, "Reklam engel: " + (ads ? "Açık" : "Kapalı"), v -> {
+			prefs(ctx).edit().putBoolean("adblock", !ads).apply();
+			adapter.notifyDataSetChanged();
+		}), chipLp());
+		return scroll(ctx, row);
+	}
+
+	/** Tek kanal kartı (kullanıcının eklediği TV / radyo kanalı): büyük logo. */
+	private View channelCardContent(Context ctx, YoldaDeck.Card c, Fit fz) {
+		LinearLayout row = hrow(ctx);
+		row.setGravity(Gravity.START | Gravity.BOTTOM);
+		View logo = imageTile(ctx, c.logo(), YoldaDeck.RADIO_STREAM.equals(c.type()) ? null : c.data(),
+				dp(fz.logo()), true, null, v -> open(c));
+		row.addView(logo, new LinearLayout.LayoutParams(dp(fz.logo()), dp(fz.logo())));
+		return row;
 	}
 
 	/** Düzenle kipinde kartın altı: ◀ ▶ sırala, ✕ kaldır. */
