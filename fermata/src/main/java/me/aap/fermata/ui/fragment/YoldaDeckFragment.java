@@ -41,9 +41,13 @@ import me.aap.fermata.media.radio.RadioBrowser;
 import me.aap.fermata.media.radio.YoldaStreamItem;
 import me.aap.fermata.media.yt.YtMusic;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.YoldaChipScroll;
+import me.aap.fermata.ui.view.YoldaFlowRow;
 import me.aap.fermata.ui.view.YoldaGlow;
 import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaNowPlaying;
+import me.aap.fermata.ui.view.YoldaScoreRing;
+import me.aap.fermata.ui.view.YoldaSignatureDrawable;
 import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.utils.log.Log;
 import me.aap.utils.ui.UiUtils;
@@ -430,54 +434,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 		}
 		if (!Boolean.TRUE.equals(best.getTag(R.id.yolda_signature_card))) {
-			best.setForeground(new SignatureDrawable(ctx, dp(10)));
+			best.setForeground(new YoldaSignatureDrawable(ctx, dp(10)));
 			best.setTag(R.id.yolda_signature_card, Boolean.TRUE);
-		}
-	}
-
-	/** Kartın sağ alt köşesine çizilen imza (kartın önünde; yerleşimi ve dokunuşu etkilemez). */
-	private static final class SignatureDrawable extends android.graphics.drawable.Drawable {
-		private final android.text.TextPaint p = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-		private final int pad;
-
-		SignatureDrawable(Context ctx, int pad) {
-			this.pad = pad;
-			try {
-				p.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.yolda_signature));
-			} catch (Throwable ignore) {
-			}
-			p.setColor(me.aap.fermata.ui.view.YoldaStyle.TEXT_2);
-			float d = ctx.getResources().getDisplayMetrics().density;
-			p.setShadowLayer(3 * d, 0, d, 0x40000000);
-			p.setTextAlign(android.graphics.Paint.Align.RIGHT);
-		}
-
-		@Override
-		public void draw(@NonNull android.graphics.Canvas c) {
-			android.graphics.Rect b = getBounds();
-			if (b.isEmpty()) return;
-			p.setTextSize(Math.max(b.height() * 0.24f, 14f * 2)); // kart boyuna göre, okunur
-			float w = p.measureText("Akdeniz");
-			float x = b.right - pad, y = b.bottom - pad - p.descent();
-			int save = c.save();
-			c.rotate(-6f, x - w / 2f, y);
-			c.drawText("Akdeniz", x, y, p);
-			c.restoreToCount(save);
-		}
-
-		@Override
-		public void setAlpha(int a) {
-			p.setAlpha(a);
-		}
-
-		@Override
-		public void setColorFilter(@Nullable android.graphics.ColorFilter cf) {
-			p.setColorFilter(cf);
-		}
-
-		@Override
-		public int getOpacity() {
-			return android.graphics.PixelFormat.TRANSLUCENT;
 		}
 	}
 
@@ -6635,7 +6593,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		b.setBackground(softBg(22));
 		b.setPadding(dp(10), dp(10), dp(14), dp(10));
 		int sz = lowFx ? 80 : 72;
-		b.addView(new ScoreRing(ctx, dw.score(), lowFx ? 26 : 24), new LinearLayout.LayoutParams(dp(sz), dp(sz)));
+		b.addView(new YoldaScoreRing(ctx, dw.score(), lowFx ? 26 : 24), new LinearLayout.LayoutParams(dp(sz), dp(sz)));
 		LinearLayout t = vbox(ctx);
 		t.addView(text(ctx, "Sürüş puanı", lowFx ? 13 : 12, false, 0xBFFFFFFF));
 		int diff = (dw.prevScore() >= 0) ? (dw.score() - dw.prevScore()) : 0;
@@ -6662,46 +6620,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaKit.shrinkable(t);
 		t.setBackground(softBg(999));
 		return t;
-	}
-
-	/** Puan halkası: iz, puan kadar yay (85+ yeşil, 70+ sarı, altı turuncu), ortada sayı. */
-	private static final class ScoreRing extends View {
-		private final int score;
-		private final float textSp;
-		private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-		private final android.graphics.RectF r = new android.graphics.RectF();
-
-		ScoreRing(Context ctx, int score, float textSp) {
-			super(ctx);
-			this.score = Math.max(0, Math.min(100, score));
-			this.textSp = textSp;
-			setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-		}
-
-		static int color(int score) {
-			return (score >= 85) ? 0xFF6EE7B7 : (score >= 70) ? 0xFFFDE68A : 0xFFFDBA74;
-		}
-
-		@Override
-		protected void onDraw(@NonNull android.graphics.Canvas c) {
-			float w = getWidth(), h = getHeight(), d = getResources().getDisplayMetrics().density;
-			float sw = Math.max(4 * d, Math.min(w, h) * 0.11f);
-			r.set(sw / 2, sw / 2, w - sw / 2, h - sw / 2);
-			p.setStyle(android.graphics.Paint.Style.STROKE);
-			p.setStrokeWidth(sw);
-			p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-			p.setColor(0x1FFFFFFF);
-			c.drawOval(r, p);
-			p.setColor(color(score));
-			c.drawArc(r, -90, 360f * score / 100f, false, p);
-			p.setStyle(android.graphics.Paint.Style.FILL);
-			p.setColor(0xFFFFFFFF);
-			p.setTypeface(Typeface.DEFAULT_BOLD);
-			p.setTextAlign(android.graphics.Paint.Align.CENTER);
-			p.setTextSize(textSp * getResources().getDisplayMetrics().scaledDensity);
-			android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
-			c.drawText(String.valueOf(score), w / 2, h / 2 - (fm.ascent + fm.descent) / 2, p);
-		}
 	}
 
 	private Spec specWeather(Context ctx, YoldaDeck.Card c) {
@@ -7512,12 +7430,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		});
 	}
 
-	private LinearLayout.LayoutParams contactLp(int ts) {
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ts + dp(16), -2);
-		lp.rightMargin = dp(6);
-		return lp;
-	}
-
 	/** Kişi kutucuğu: renkli yuvarlakta baş harfler (ya da fotoğraf), altında ad. c null: "+ Ekle". */
 	private View contactTile(Context ctx, MainActivityDelegate a, @Nullable YoldaCalls.Contact c, int ts) {
 		LinearLayout col = new LinearLayout(ctx);
@@ -7874,66 +7786,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private static int mix(float[] acc, float sum) {
 		return 0xFF000000 | (Math.round(acc[0] / sum) << 16) | (Math.round(acc[1] / sum) << 8) | Math.round(acc[2] / sum);
-	}
-
-	/**
-	 * Arka plan ışıltıları: kartın iki renginde büyük, yumuşak ışık lekeleri; yavaşça süzülür (animasyonlar
-	 * kapalıysa sabit). Renk değişince yumuşakça geçer.
-	 */
-	private static final class Glow extends View {
-		private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-		private int c1 = 0xFF3B82F6, c2 = 0xFF7C3AED;
-		private int t1 = c1, t2 = c2;
-		private final long start = android.os.SystemClock.uptimeMillis();
-		boolean drift = true;
-
-		Glow(Context ctx) {
-			super(ctx);
-		}
-
-		void setColors(int a, int b) {
-			if ((a == t1) && (b == t2)) return;
-			t1 = a;
-			t2 = b;
-			invalidate();
-		}
-
-		private static int towards(int from, int to, float k) {
-			int r = Math.round(((from >> 16) & 0xFF) + (((to >> 16) & 0xFF) - ((from >> 16) & 0xFF)) * k);
-			int g = Math.round(((from >> 8) & 0xFF) + (((to >> 8) & 0xFF) - ((from >> 8) & 0xFF)) * k);
-			int bl = Math.round((from & 0xFF) + ((to & 0xFF) - (from & 0xFF)) * k);
-			return 0xFF000000 | (r << 16) | (g << 8) | bl;
-		}
-
-		private boolean motionOn() {
-			if (android.os.Build.VERSION.SDK_INT < 26) return true;
-			return android.animation.ValueAnimator.areAnimatorsEnabled();
-		}
-
-		@Override
-		protected void onDraw(@NonNull android.graphics.Canvas c) {
-			float w = getWidth(), h = getHeight();
-			if ((w <= 0) || (h <= 0)) return;
-			boolean anim = drift && motionOn();
-			// renk geçişi: her karede hedefe biraz yaklaş (animasyon kapalıysa hemen)
-			boolean fade = motionOn(); // renk geçişi araçta da yumuşak (yalnız geçiş süresince çizilir)
-			c1 = fade ? towards(c1, t1, 0.12f) : t1;
-			c2 = fade ? towards(c2, t2, 0.12f) : t2;
-			float s = anim ? (android.os.SystemClock.uptimeMillis() - start) / 1000f : 0f;
-			float r = Math.max(w, h) * 0.62f;
-			blob(c, c1, w * (0.25f + 0.08f * (float) Math.sin(s * 0.21)), h * (0.30f + 0.10f * (float) Math.cos(s * 0.17)), r, 0x88);
-			blob(c, c2, w * (0.78f + 0.07f * (float) Math.cos(s * 0.19)), h * (0.72f + 0.09f * (float) Math.sin(s * 0.23)), r, 0x77);
-			blob(c, towards(c1, 0xFFFFFFFF, 0.25f), w * (0.55f + 0.12f * (float) Math.sin(s * 0.13)), h * 0.10f, r * 0.55f, 0x33);
-			boolean settling = fade && ((c1 != t1) || (c2 != t2));
-			if (anim || settling) postInvalidateOnAnimation();
-		}
-
-		private void blob(android.graphics.Canvas c, int color, float x, float y, float r, int alpha) {
-			p.setShader(new android.graphics.RadialGradient(x, y, r, new int[]{(color & 0x00FFFFFF) | (alpha << 24),
-					(color & 0x00FFFFFF) | ((alpha / 3) << 24), color & 0x00FFFFFF}, new float[]{0f, 0.45f, 1f},
-					android.graphics.Shader.TileMode.CLAMP));
-			c.drawCircle(x, y, r, p);
-		}
 	}
 
 	/** Ortaya en yakın kart en son (en üstte) çizilir. */
@@ -10958,36 +10810,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return Math.max(dp(48), tile - dp(Math.round(17 * Math.max(1f, getResources().getConfiguration().fontScale))));
 	}
 
-	private View channelRow(Context ctx, MainActivityDelegate a, List<MediaLib.PlayableItem> l, int tile) {
-		if (l.isEmpty()) return null;
-		LinearLayout row = hrow(ctx);
-		row.setGravity(Gravity.TOP);
-		for (MediaLib.PlayableItem pi : l) {
-			FrameLayout plate = (FrameLayout) imageTile(ctx, null, null, tile, true, pi.getName(), v -> {
-				a.getBody().playItem(pi);
-				if (!pi.isVideo()) YoldaNowPlaying.show(a);
-			});
-			ImageView logo = (ImageView) plate.getChildAt(1);
-			ImageView ph = (ImageView) plate.getChildAt(0);
-			if (!pi.isVideo()) ph.setImageResource(R.drawable.yi_live); // radyo: logo gelene kadar radyo simgesi
-			loadItemIcon(logo, ph, pi);
-			LinearLayout cell = new LinearLayout(ctx);
-			cell.setOrientation(LinearLayout.VERTICAL);
-			cell.setGravity(Gravity.CENTER_HORIZONTAL);
-			cell.addView(plate, new LinearLayout.LayoutParams(tile, tile));
-			TextView name = text(ctx, pi.getName(), 12, false, 0xE6FFFFFF);
-			name.setSingleLine(true);
-			name.setEllipsize(TextUtils.TruncateAt.END);
-			name.setGravity(Gravity.CENTER);
-			name.setMaxWidth(tile + dp(12));
-			cell.addView(name, new LinearLayout.LayoutParams(-2, -2));
-			LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
-			clp.rightMargin = dp(10);
-			row.addView(cell, clp);
-		}
-		return scroll(ctx, row);
-	}
-
 	/**
 	 * Kare kutucuk: {@code white} ise beyaz plaka üzerinde logo (kanallar), değilse kapak (şarkılar).
 	 * {@code itemId} verilirse logo o öğeden yüklenir. Çocuklar: 0 yer tutucu simge, 1 resim.
@@ -11098,7 +10920,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			boolean chips = true;
 			for (int i = 0; chips && (i < l.getChildCount()); i++) chips = l.getChildAt(i) instanceof TextView;
 			if (chips) {
-				FlowRow f = new FlowRow(ctx, dp(10));
+				YoldaFlowRow f = new YoldaFlowRow(ctx, dp(10));
 				while (l.getChildCount() > 0) {
 					View c = l.getChildAt(0);
 					ViewGroup.LayoutParams p = c.getLayoutParams();
@@ -11118,7 +10940,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				return sv;
 			}
 		}
-		HorizontalScrollView hs = new ChipScroll(ctx);
+		HorizontalScrollView hs = new YoldaChipScroll(ctx);
 		hs.setHorizontalScrollBarEnabled(false);
 		hs.setHorizontalFadingEdgeEnabled(true);
 		hs.setFadingEdgeLength(dp(28));
@@ -11130,89 +10952,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private static boolean flowWanted(Context ctx) {
 		android.content.res.Configuration c = ctx.getResources().getConfiguration();
 		return !YoldaStyle.v5 && (c.screenHeightDp > c.screenWidthDp) && (c.screenHeightDp >= 560);
-	}
-
-	/** Çipleri satıra sığdığı kadar dizer, sığmayanı alt satıra geçirir. */
-	private static final class FlowRow extends ViewGroup {
-		private final int gap;
-
-		FlowRow(Context ctx, int gap) {
-			super(ctx);
-			this.gap = gap;
-		}
-
-		@Override
-		protected void onMeasure(int ws, int hs) {
-			int max = (MeasureSpec.getMode(ws) == MeasureSpec.UNSPECIFIED) ? Integer.MAX_VALUE : MeasureSpec.getSize(ws);
-			int x = 0, y = 0, lh = 0, used = 0;
-			for (int i = 0; i < getChildCount(); i++) {
-				View c = getChildAt(i);
-				if (c.getVisibility() == GONE) continue;
-				ViewGroup.LayoutParams p = c.getLayoutParams();
-				int cws = (p.width > 0) ? MeasureSpec.makeMeasureSpec(Math.min(p.width, max), MeasureSpec.EXACTLY)
-						: MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST);
-				int chs = (p.height > 0) ? MeasureSpec.makeMeasureSpec(p.height, MeasureSpec.EXACTLY)
-						: MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
-				c.measure(cws, chs);
-				int cw = c.getMeasuredWidth(), ch = c.getMeasuredHeight();
-				if ((x > 0) && (x + cw > max)) {
-					y += lh + gap;
-					x = lh = 0;
-				}
-				used = Math.max(used, x + cw);
-				x += cw + gap;
-				lh = Math.max(lh, ch);
-			}
-			setMeasuredDimension(resolveSize(used, ws), resolveSize(y + lh, hs));
-		}
-
-		@Override
-		protected void onLayout(boolean changed, int l, int t, int r, int b) {
-			int max = r - l, x = 0, y = 0, lh = 0;
-			for (int i = 0; i < getChildCount(); i++) {
-				View c = getChildAt(i);
-				if (c.getVisibility() == GONE) continue;
-				int cw = c.getMeasuredWidth(), ch = c.getMeasuredHeight();
-				if ((x > 0) && (x + cw > max)) {
-					y += lh + gap;
-					x = lh = 0;
-				}
-				c.layout(x, y, x + cw, y + ch);
-				x += cw + gap;
-				lh = Math.max(lh, ch);
-			}
-		}
-	}
-
-	/**
-	 * Kart içindeki yatay kısayol şeridi: kaydırılabildiği sürece desteye (dış yatay liste) dokunuşu
-	 * kaptırmaz; şeridin sonuna gelince deste kaymaya devam eder.
-	 */
-	private static final class ChipScroll extends HorizontalScrollView {
-		private float downX;
-
-		ChipScroll(Context ctx) {
-			super(ctx);
-		}
-
-		@Override
-		public boolean dispatchTouchEvent(MotionEvent e) {
-			switch (e.getActionMasked()) {
-				case MotionEvent.ACTION_DOWN -> {
-					downX = e.getX();
-					if (canScrollHorizontally(1) || canScrollHorizontally(-1))
-						getParent().requestDisallowInterceptTouchEvent(true);
-				}
-				case MotionEvent.ACTION_MOVE -> {
-					float dx = e.getX() - downX;
-					boolean can = (dx < 0) ? canScrollHorizontally(1) : canScrollHorizontally(-1);
-					getParent().requestDisallowInterceptTouchEvent(can);
-				}
-				default -> {
-				}
-			}
-			return super.dispatchTouchEvent(e);
-		}
 	}
 
 	private LinearLayout.LayoutParams tileLp(int tile) {

@@ -9,7 +9,6 @@ import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
 import android.text.TextUtils;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -594,68 +593,5 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 
 	private int dp(int v) {
 		return Math.round(v * getResources().getDisplayMetrics().density);
-	}
-
-	/** İnce ilerleme çizgisi; dokunup sürükleyince ileri/geri sarar (canlı yayında kapalı). */
-	private final class ProgressLine extends View {
-		private final android.graphics.Paint bg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-		private final android.graphics.Paint fg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-		private float frac;
-		private boolean seekable;
-
-		ProgressLine(Context ctx) {
-			super(ctx);
-			bg.setColor(0x40FFFFFF);
-			fg.setColor(0xFFFFFFFF);
-		}
-
-		void set(float f, boolean canSeek) {
-			seekable = canSeek;
-			if (Math.abs(f - frac) > 0.0005f) {
-				frac = f;
-				invalidate();
-			}
-		}
-
-		@Override
-		protected void onDraw(@NonNull android.graphics.Canvas c) {
-			float h = dragging ? dp(7) : dp(5);
-			float y = getHeight() / 2f;
-			float l = dp(22), r = getWidth() - dp(22);
-			if (r <= l) return;
-			c.drawRoundRect(l, y - h / 2, r, y + h / 2, h, h, bg);
-			float x = l + (r - l) * frac;
-			c.drawRoundRect(l, y - h / 2, x, y + h / 2, h, h, fg);
-			if (seekable) c.drawCircle(x, y, dragging ? dp(11) : dp(7), fg); // tutamak: sürüklenebildiği belli olsun
-		}
-
-		@Override
-		public boolean onTouchEvent(MotionEvent e) {
-			if (!seekable) return false;
-			float l = dp(22), r = getWidth() - dp(22);
-			float f = Math.max(0f, Math.min(1f, (e.getX() - l) / Math.max(1f, r - l)));
-			switch (e.getActionMasked()) {
-				case MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-					dragging = true;
-					getParent().requestDisallowInterceptTouchEvent(true);
-					frac = f;
-					invalidate();
-					return true;
-				}
-				case MotionEvent.ACTION_UP -> {
-					dragging = false;
-					frac = f;
-					invalidate();
-					seekTo(f);
-					return true;
-				}
-				case MotionEvent.ACTION_CANCEL -> {
-					dragging = false;
-					invalidate();
-					return true;
-				}
-			}
-			return false;
-		}
 	}
 }
