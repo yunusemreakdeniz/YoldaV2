@@ -538,6 +538,35 @@ public class YoldaAtoZTest {
 		ctx().getSharedPreferences("yolda_favs", Context.MODE_PRIVATE).edit().clear().commit();
 	}
 
+	/** Favoriler paneli: ＋ ve ✎ başlıkta simge; listenin ilk satırı favorinin kendisi. */
+	@Test
+	public void favorilerPaneliBaslikSimgeleri() {
+		ctx().getSharedPreferences("yolda_favs", Context.MODE_PRIVATE).edit().clear().commit();
+		YoldaFavs.add(ctx(), YoldaDeck.URL, "Birinci", "https://a.example", null);
+		onMain(a -> a.showFragment(R.id.home_fragment));
+		waitIdle(1200);
+		onMain(a -> {
+			((YoldaDeckFragment) a.getActiveFragment()).openFavorites();
+			return null;
+		});
+		waitIdle(800);
+		shot("favoriler_paneli");
+		assertNotNull("Başlıkta Ekle simgesi olmalı", onMain(a -> byDescShown(a.getActiveFragment().getView(), "Favori ekle")));
+		View edit = onMain(a -> byDescShown(a.getActiveFragment().getView(), "Favorileri düzenle"));
+		assertNotNull("Başlıkta Düzenle simgesi olmalı", edit);
+		assertNull("Ekle artık liste satırı olmamalı", onMain(a -> byText(a.getActiveFragment().getView(), "＋ Favori ekle")));
+		assertNull("Düzenle artık liste satırı olmamalı", onMain(a -> byText(a.getActiveFragment().getView(), "✎ Favorileri düzenle")));
+		assertNotNull("Favori listede olmalı", onMain(a -> byText(a.getActiveFragment().getView(), "Birinci")));
+		onMain(a -> edit.performClick());
+		waitIdle(800);
+		assertNotNull("Düzenleme ekranı açılmalı", onMain(a -> byText(a.getActiveFragment().getView(), "Favorileri düzenle")));
+		onMain(a -> {
+			a.onBackPressed();
+			return null;
+		});
+		ctx().getSharedPreferences("yolda_favs", Context.MODE_PRIVATE).edit().clear().commit();
+	}
+
 	/** Ana sayfa düğmesinin üstünde geri düğmesi: bir önceki ekrana döner. */
 	@Test
 	public void geriDugmesiAnaSayfaUstunde() {

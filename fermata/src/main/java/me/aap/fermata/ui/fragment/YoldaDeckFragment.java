@@ -10059,12 +10059,21 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			return;
 		}
 		List<Row> rows = new ArrayList<>();
-		rows.add(new Row("＋ Favori ekle", "Kanal, radyo, YouTube kanalı, şarkı, web sayfası", null, R.drawable.yi_add,
-				this::showFavAddMenu));
-		rows.add(new Row("✎ Favorileri düzenle", "Sırala, adını değiştir, kaldır", null, R.drawable.yi_edit,
-				this::editFavorites));
 		for (YoldaDeck.Card f : l) rows.add(new Row(f.title(), favKind(f.type()), f.logo(), favIcon(f.type()), () -> open(f)));
 		showPicker("Favoriler", rows, null);
+		// ＋ ve ✎ liste satırı değil, başlıkta ✕'in solunda: favoriler listenin en üstünden başlar
+		addOverlayHeadButton(R.drawable.yi_add, "Favori ekle", this::showFavAddMenu);
+		addOverlayHeadButton(R.drawable.yi_edit, "Favorileri düzenle", this::editFavorites);
+	}
+
+	/** Açık panelin başlığına, ✕'in soluna yuvarlak simge düğmesi ekler (panel yoksa bir şey yapmaz). */
+	private void addOverlayHeadButton(@DrawableRes int icon, String desc, Runnable onClick) {
+		if (!(overlay instanceof ViewGroup ov) || (ov.getChildCount() == 0) || !(ov.getChildAt(0) instanceof ViewGroup panel)
+				|| !(panel.getChildAt(0) instanceof LinearLayout box) || !(box.getChildAt(0) instanceof LinearLayout head)) return;
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(48));
+		lp.rightMargin = dp(10);
+		head.addView(me.aap.fermata.ui.view.YoldaKit.round(head.getContext(), icon, desc, me.aap.fermata.ui.view.YoldaKit.Kind.GHOST, 48,
+				v -> onClick.run()), head.getChildCount() - 1, lp);
 	}
 
 	/** Favoriye ne eklenecek: çalan, TV, radyo, YouTube kanalı, şarkı / sanatçı, web sayfası. */
