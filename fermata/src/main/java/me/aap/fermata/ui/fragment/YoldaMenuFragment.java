@@ -114,6 +114,24 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		LinearLayout groups = new LinearLayout(ctx);
 		groups.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
 
+		LinearLayout[] gs = {libraryGroup(ctx, a), linksGroup(ctx, a, am), settingsGroup(ctx, a)};
+		for (int i = 0; i < gs.length; i++) {
+			LinearLayout.LayoutParams lp = wide ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2);
+			if (i > 0) {
+				if (wide) lp.leftMargin = dp(16);
+				else lp.topMargin = dp(16);
+			}
+			groups.addView(gs[i], lp);
+		}
+		LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
+		glp.topMargin = dp(22);
+		col.addView(groups, glp);
+
+		addCarStatus(ctx, a, col);
+	}
+
+	/** KİTAPLIK grubu: favoriler, kaldığın yerden, videolar, çalma listeleri, sesli kitaplar. */
+	private LinearLayout libraryGroup(Context ctx, MainActivityDelegate a) {
 		LinearLayout lib = group(ctx, "KİTAPLIK");
 		lib.addView(item(ctx, R.drawable.yi_star, "Favoriler", 0xFFFCD34D, 0xFFF59E0B,
 				v -> a.showFragment(R.id.favorites_fragment)));
@@ -131,7 +149,11 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			YoldaStyle.toast(ctx, "Kitabın klasörünü seç; kaldığın yerden sürer. Hız ve uyku Şimdi çalıyor'da");
 			a.showFragment(R.id.folders_fragment);
 		}));
+		return lib;
+	}
 
+	/** BAĞLANTILAR grubu: navigasyon, yol çalışmaları, telefon, tarayıcı, kanal listesi ve Xtream Codes. */
+	private LinearLayout linksGroup(Context ctx, MainActivityDelegate a, AddonManager am) {
 		LinearLayout links = group(ctx, "BAĞLANTILAR");
 		links.addView(item(ctx, R.drawable.yi_nav, "Navigasyon", 0xFF5EEAD4, 0xFF0D9488,
 				v -> a.showFragment(R.id.yolda_nav_fragment)));
@@ -152,8 +174,49 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		if (am.hasAddon(R.id.tv_fragment)) // Xtream Codes (Mola'dan): sunucu + kullanıcı + şifre
 			links.addView(item(ctx, R.drawable.yi_tv, "Xtream Codes ekle (IPTV)", 0xFFC4B5FD, 0xFF7C3AED,
 					v -> YoldaXtream.ask(a)));
+		return links;
+	}
 
+	/** AYARLAR grubu: görünüm, bağlantı anahtarları, oynatma, ses ve tanı ayarları. */
+	private LinearLayout settingsGroup(Context ctx, MainActivityDelegate a) {
 		LinearLayout set = group(ctx, "AYARLAR");
+		addDisplaySettings(ctx, a, set);
+		addApiKeySettings(ctx, set);
+		// Uygulama içi güncelleme (Mola'dan): GitHub'daki daha yeni Yolda APK'sını bulur, onaylanınca indirip kurar
+		int build = YoldaUpdate.buildNumber(me.aap.fermata.BuildConfig.VERSION_NAME);
+		set.addView(item(ctx, R.drawable.yi_refresh, "Güncellemeleri denetle" + ((build > 0) ? (" · şu an v2-" + build) : ""),
+				0xFFBBF7D0, 0xFF16A34A, v -> {
+					YoldaStyle.toast(ctx, "Yeni sürüm aranıyor…");
+					me.aap.fermata.ui.activity.MainActivity m = me.aap.fermata.ui.activity.MainActivity.getActiveInstance();
+					if (m != null) m.checkUpdates(true);
+				}));
+		// Direksiyon tuşları (Mola'dan): önceki / sonraki / oynat tuşlarının dokunma, çift dokunma, uzun basma eylemi
+		set.addView(item(ctx, R.drawable.yi_car, "Direksiyon tuşları · önceki, sonraki, oynat", 0xFFFED7AA, 0xFFEA580C,
+				v -> showKeys(ctx)));
+		addPlaybackSettings(ctx, a, set);
+		// Temalar: renk örnekleriyle seçim; tek tema ya da gündüz / gece otomatik (araçta farlara, telefonda gün batımına göre)
+		boolean autoTheme = YoldaStyle.isAuto(ctx);
+		String tl = autoTheme ? ("Tema: ☀ " + YoldaStyle.THEMES[YoldaStyle.dayTheme(ctx)].name + " / 🌙 "
+				+ YoldaStyle.THEMES[YoldaStyle.nightTheme(ctx)].name) : ("Tema: " + YoldaStyle.label(ctx));
+		set.addView(item(ctx, R.drawable.yi_palette, tl, 0xFFDDD6FE, 0xFF7C3AED,
+				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a)));
+		// Bekleme saati: ana ekranda bir süre dokunulmazsa çalışma alanında analog saat (varsayılan kapalı)
+		// tek satır; süre, saat yüzü ve gece kısık tek pencerede (önceden üç satır, her dokunuş bir sonrakine)
+		int idle = me.aap.fermata.ui.view.YoldaIdleClock.minutes(ctx);
+		set.addView(item(ctx, R.drawable.timer, "Bekleme saati: " + ((idle == 0) ? "Kapalı" : (idle + " dk dokunulmazsa · "
+						+ (me.aap.fermata.ui.view.YoldaIdleClock.simpleFace(ctx) ? "sade" : "klasik"))),
+				0xFFFDE68A, 0xFFB45309, v -> showClockDialog(ctx)));
+		addVoiceSettings(ctx, a, set);
+		set.addView(item(ctx, R.drawable.yi_history, "Tanı günlüğü", 0xFFFECACA, 0xFFDC2626, v -> showLog(ctx, a)));
+		set.addView(item(ctx, R.drawable.yi_settings, "Gelişmiş ayarlar · ayarları yedekle / geri yükle", 0xFFE2E8F0, 0xFF64748B,
+				v -> a.showFragment(R.id.settings_fragment)));
+		set.addView(item(ctx, R.drawable.yi_grid, "Diğer seçenekler", 0xFFBAE6FD, 0xFF0284C7,
+				v -> getNavBarMediator().showMenu(a)));
+		return set;
+	}
+
+	/** Video kalitesi, ana ekran görünümü (yalnız telefonda) ve sol düğmelerin yeri. */
+	private void addDisplaySettings(Context ctx, MainActivityDelegate a, LinearLayout set) {
 		// Video kalitesi (veri kullanımı): dokundukça 360 → 480 → 720 → 1080 → Otomatik
 		set.addView(item(ctx, R.drawable.yi_tv, "Video kalitesi: " + YoldaStyle.videoQualityLabel(YoldaStyle.videoQuality(ctx))
 				+ " · değiştir", 0xFFFECACA, 0xFFDC2626, v -> {
@@ -184,6 +247,13 @@ public class YoldaMenuFragment extends MainActivityFragment {
 					a.updateYoldaShell();
 					render();
 				}));
+	}
+
+	/**
+	 * İsteğe bağlı servis anahtarları: Gemini (ve doğal sesi), TomTom hız sınırı. Basılı tutunca bağlantı
+	 * kaldırılır.
+	 */
+	private void addApiKeySettings(Context ctx, LinearLayout set) {
 		// Gemini: Yolda'nın anlamadığı sorular, sohbet ve bilgi soruları (anahtar yalnız bu telefonda saklanır)
 		boolean gem = YoldaGemini.isEnabled(ctx);
 		View gi = item(ctx, R.drawable.yi_mic, "Gemini yapay zekâ: " + (gem ? "Bağlı (kaldırmak için basılı tut)" : "Bağlı değil — anahtar gir"),
@@ -235,17 +305,10 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			return true;
 		});
 		set.addView(ti);
-		// Uygulama içi güncelleme (Mola'dan): GitHub'daki daha yeni Yolda APK'sını bulur, onaylanınca indirip kurar
-		int build = YoldaUpdate.buildNumber(me.aap.fermata.BuildConfig.VERSION_NAME);
-		set.addView(item(ctx, R.drawable.yi_refresh, "Güncellemeleri denetle" + ((build > 0) ? (" · şu an v2-" + build) : ""),
-				0xFFBBF7D0, 0xFF16A34A, v -> {
-					YoldaStyle.toast(ctx, "Yeni sürüm aranıyor…");
-					me.aap.fermata.ui.activity.MainActivity m = me.aap.fermata.ui.activity.MainActivity.getActiveInstance();
-					if (m != null) m.checkUpdates(true);
-				}));
-		// Direksiyon tuşları (Mola'dan): önceki / sonraki / oynat tuşlarının dokunma, çift dokunma, uzun basma eylemi
-		set.addView(item(ctx, R.drawable.yi_car, "Direksiyon tuşları · önceki, sonraki, oynat", 0xFFFED7AA, 0xFFEA580C,
-				v -> showKeys(ctx)));
+	}
+
+	/** Uyku zamanlayıcısı, mesajları sesli okuma, araçtan inince durdurma ve sesli karşılama. */
+	private void addPlaybackSettings(Context ctx, MainActivityDelegate a, LinearLayout set) {
 		// Uyku zamanlayıcısı (Mola'dan): dokun Kapalı → 15 → 30 → 60 dk → Kapalı; kuruluyken kalan süre
 		long left = (YoldaVoice.sleepAt == 0) ? 0 : Math.max(0, YoldaVoice.sleepAt - android.os.SystemClock.elapsedRealtime());
 		int leftMin = (int) ((left + 59_999) / 60_000);
@@ -312,18 +375,10 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			return true;
 		});
 		set.addView(wi);
-		// Temalar: renk örnekleriyle seçim; tek tema ya da gündüz / gece otomatik (araçta farlara, telefonda gün batımına göre)
-		boolean autoTheme = YoldaStyle.isAuto(ctx);
-		String tl = autoTheme ? ("Tema: ☀ " + YoldaStyle.THEMES[YoldaStyle.dayTheme(ctx)].name + " / 🌙 "
-				+ YoldaStyle.THEMES[YoldaStyle.nightTheme(ctx)].name) : ("Tema: " + YoldaStyle.label(ctx));
-		set.addView(item(ctx, R.drawable.yi_palette, tl, 0xFFDDD6FE, 0xFF7C3AED,
-				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a)));
-		// Bekleme saati: ana ekranda bir süre dokunulmazsa çalışma alanında analog saat (varsayılan kapalı)
-		// tek satır; süre, saat yüzü ve gece kısık tek pencerede (önceden üç satır, her dokunuş bir sonrakine)
-		int idle = me.aap.fermata.ui.view.YoldaIdleClock.minutes(ctx);
-		set.addView(item(ctx, R.drawable.timer, "Bekleme saati: " + ((idle == 0) ? "Kapalı" : (idle + " dk dokunulmazsa · "
-						+ (me.aap.fermata.ui.view.YoldaIdleClock.simpleFace(ctx) ? "sade" : "klasik"))),
-				0xFFFDE68A, 0xFFB45309, v -> showClockDialog(ctx)));
+	}
+
+	/** Sesli komut, reklam engelleyici, "Hey Yolda" uyandırma ve hassasiyeti, sesli yanıt. */
+	private void addVoiceSettings(Context ctx, MainActivityDelegate a, LinearLayout set) {
 		set.addView(item(ctx, R.drawable.yi_mic, "Sesli komut", 0xFFA7F3D0, 0xFF059669, v -> a.startVoiceAssistant()));
 		android.content.SharedPreferences yp = ctx.getApplicationContext()
 				.getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE);
@@ -356,26 +411,10 @@ public class YoldaMenuFragment extends MainActivityFragment {
 					if (!speak) YoldaSpeak.say(ctx, "Sesli yanıt açık");
 					render();
 				}));
-		set.addView(item(ctx, R.drawable.yi_history, "Tanı günlüğü", 0xFFFECACA, 0xFFDC2626, v -> showLog(ctx, a)));
-		set.addView(item(ctx, R.drawable.yi_settings, "Gelişmiş ayarlar · ayarları yedekle / geri yükle", 0xFFE2E8F0, 0xFF64748B,
-				v -> a.showFragment(R.id.settings_fragment)));
-		set.addView(item(ctx, R.drawable.yi_grid, "Diğer seçenekler", 0xFFBAE6FD, 0xFF0284C7,
-				v -> getNavBarMediator().showMenu(a)));
+	}
 
-		LinearLayout[] gs = {lib, links, set};
-		for (int i = 0; i < gs.length; i++) {
-			LinearLayout.LayoutParams lp = wide ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2);
-			if (i > 0) {
-				if (wide) lp.leftMargin = dp(16);
-				else lp.topMargin = dp(16);
-			}
-			groups.addView(gs[i], lp);
-		}
-		LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
-		glp.topMargin = dp(22);
-		col.addView(groups, glp);
-
-		// Araç modu durumu: dokununca kurulum ekranı
+	/** Araç modu durumu kutusu (hazır / Android Auto adımları kaldı / kurulu değil); dokununca kurulum ekranı. */
+	private void addCarStatus(Context ctx, MainActivityDelegate a, LinearLayout col) {
 		boolean ok = YoldaInstaller.isCarReady(ctx) && YoldaInstaller.seenInCar(ctx);
 		LinearLayout st = new LinearLayout(ctx);
 		st.setOrientation(LinearLayout.HORIZONTAL);
