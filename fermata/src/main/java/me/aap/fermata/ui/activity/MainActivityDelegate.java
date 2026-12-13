@@ -3612,6 +3612,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		controlPanel.bind(getMediaServiceBinder());
 		// telefondan araç kumandası: araç ekranı bağlıyken telefonda kendiliğinden açılır
 		yoldaStep("telefon kumandası", () -> me.aap.fermata.ui.fragment.YoldaRemote.attach(this));
+		// araçtan inilince bekleyen şarkı: araç ekranı yeniden açılınca kaldığı yerden sürer
+		yoldaStep("müzik sürdür", () -> me.aap.fermata.ui.fragment.YoldaMusicPlayer.screenReady(this));
 		// Yolda Cam: tüm uygulamanın arkasında süzülen pastel ışıklar; çubuklar ve listeler yarı saydam
 		if (me.aap.fermata.ui.view.YoldaStyle.glassActive) {
 			View root = a.findViewById(R.id.main_activity);

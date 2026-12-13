@@ -148,6 +148,19 @@ public final class YoldaRemote extends FrameLayout {
 		}, 1200);
 	}
 
+	/** Son açılan telefon ekranı (kapandıysa null). */
+	@Nullable
+	static MainActivityDelegate phone() {
+		MainActivityDelegate p = phoneRef.get();
+		if (p == null) return null;
+		try {
+			View h = p.findViewById(R.id.main_activity);
+			return ((h != null) && h.isAttachedToWindow()) ? p : null;
+		} catch (Throwable ex) {
+			return null;
+		}
+	}
+
 	/** Bağlı araç ekranı (yoksa null). */
 	@Nullable
 	static MainActivityDelegate car() {

@@ -86,21 +86,25 @@ public final class YoldaMusicPlayer {
 	}
 
 	/**
-	 * Şarkının sayfasını taşıyan canlı ekran: son çalan ekran kapandıysa (araçtan inildi) bağlı araç ekranı; ikisi de
-	 * yoksa null. Önceden kapanmış araç ekranında sayfa kurulmaya çalışılıyor, "ses açılamadı, web görünümü yok"
-	 * deniyordu (araç günlüğü 13 Ara).
+	 * Şarkının sayfasını taşıyan canlı ekran. Son çalan ekran kapandıysa: araçta çalıyorduysa bağlı araç ekranı
+	 * (yoksa null: araçtan inildi, müzik telefonda sürmez, araç bağlanınca sürer); telefonda çalıyorduysa yeniden
+	 * kurulan telefon ekranı. Önceden kapanmış araç ekranında sayfa kurulmaya çalışılıyor, "ses açılamadı, web
+	 * görünümü yok" deniyordu (araç günlüğü 13 Ara).
 	 */
 	@Nullable
 	private static MainActivityDelegate act() {
 		MainActivityDelegate a = actRef.get();
 		if (alive(a)) return a;
-		MainActivityDelegate c = YoldaRemote.car();
-		if (c != null) {
-			actRef = new WeakReference<>(c);
-			return c;
+		MainActivityDelegate n = hostWasCar ? YoldaRemote.car() : YoldaRemote.phone();
+		if (alive(n)) {
+			actRef = new WeakReference<>(n);
+			return n;
 		}
 		return null;
 	}
+
+	/** Şarkı araç ekranında mı başlatıldı (ekran kapanınca hangisinde süreceği). */
+	private static boolean hostWasCar;
 
 	private static boolean alive(@Nullable MainActivityDelegate a) {
 		if (a == null) return false;
@@ -112,30 +116,31 @@ public final class YoldaMusicPlayer {
 		}
 	}
 
-	/** Ekran yokken gelen kurtarma isteği: ekran açılınca bir kez yapılır (en çok 30 sn beklenir). */
-	private static boolean waitingScreen;
+	/** Ekran yokken bekleyen kurtarma (null: yok); ekran açılınca ({@link #screenReady}) ya da oynat isteğinde yapılır. */
+	@Nullable
+	private static String parked;
 
-	private static void recoverWhenScreen(String why) {
-		if (waitingScreen) return;
-		waitingScreen = true;
-		YoldaLog.add("Müzik: ekran yok (" + why + "), ekran açılınca şarkı sürecek");
-		long until = SystemClock.elapsedRealtime() + 30_000;
-		handler().postDelayed(new Runnable() {
-			@Override
-			public void run() {
-				if (!viaWeb || (nowId == null)) {
-					waitingScreen = false;
-					return;
-				}
-				if (act() != null) {
-					waitingScreen = false;
-					recover(why);
-				} else if (SystemClock.elapsedRealtime() < until) handler().postDelayed(this, 1500);
-				else {
-					waitingScreen = false;
-					YoldaLog.add("Müzik: ekran 30 sn'de açılmadı, şarkı beklemede");
-				}
-			}
+	private static void park(String why) {
+		if (parked != null) return;
+		parked = why;
+		YoldaLog.add("Müzik: ekran yok (" + why + "), şarkı " + Math.max(0, (int) lastT) + ". saniyede bekliyor; "
+				+ (hostWasCar ? "araç bağlanınca" : "ekran açılınca") + " sürecek");
+		status("Beklemede · ekran açılınca sürecek", false);
+	}
+
+	/** Her ekran açılışında (MainActivityDelegate): bekleyen şarkı varsa ve bu ekran uygunsa kaldığı yerden sürer. */
+	public static void screenReady(MainActivityDelegate a) {
+		if ((parked == null) || !viaWeb || (nowId == null)) return;
+		if (a.isCarActivity() != hostWasCar) return; // araçta çalan şarkı telefonda açılmaz (ve tersi)
+		String why = parked;
+		// ekran kurulurken sayfa açılmasın: biraz sonra
+		handler().postDelayed(() -> {
+			if ((parked == null) || !viaWeb || (nowId == null)) return;
+			actRef = new WeakReference<>(a);
+			if (act() == null) return;
+			parked = null;
+			YoldaLog.add("Müzik: ekran açıldı, şarkı sürüyor");
+			recover(why);
 		}, 1500);
 	}
 
@@ -285,6 +290,8 @@ public final class YoldaMusicPlayer {
 	static void play(MainActivityDelegate a, List<YtMusic.Track> list, int idx, boolean showPlayer) {
 		if ((a == null) || (list == null) || (idx < 0) || (idx >= list.size())) return;
 		actRef = new WeakReference<>(a);
+		hostWasCar = a.isCarActivity();
+		parked = null;
 		List<YtMusic.Track> q = new ArrayList<>(list);
 		YtMusic.Track tr = q.get(idx);
 		int my = ++seq;
@@ -849,9 +856,10 @@ public final class YoldaMusicPlayer {
 		YtMusic.Track tr = current();
 		if (tr == null) return;
 		if (a == null) {
-			recoverWhenScreen(why);
+			park(why);
 			return;
 		}
+		parked = null;
 		if (reloads >= 3) {
 			if (reloads++ == 3) YoldaLog.add("Müzik: sayfa toparlanamadı (" + why + "), sıradaki deneniyor");
 			lastMoveAt = SystemClock.elapsedRealtime();

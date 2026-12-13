@@ -184,6 +184,131 @@ public class YoldaMusicTest {
 		for (YtMusic.Track t : ext) assertTrue("Tekrar eden şarkı olmamalı: " + t.title(), ids.add(t.id()));
 	}
 
+	// ---- dayanıklılık (araç günlükleri: kapanıyor, çalmıyor, geç başlıyor) ----
+
+	/** Şarkıyı başlatır, sesin gelme süresini (ms) döndürür; ağ / YouTube engeli varsa test atlanır. */
+	private long startSong(String query) throws Exception {
+		List<YtMusic.Track> list = YtMusic.search(query).get(null, 45, TimeUnit.SECONDS);
+		Assume.assumeTrue("Arama sonucu yok", (list != null) && (list.size() >= 2));
+		long t0 = SystemClock.elapsedRealtime();
+		onMain(a -> {
+			MusicFragment.playTracks(a, list, 0);
+			return null;
+		});
+		boolean sound = waitFor(50_000, this::soundActive);
+		long ms = SystemClock.elapsedRealtime() - t0;
+		if (!sound) {
+			String log = YoldaLog.read(ctx());
+			Assume.assumeFalse("YouTube bu ağdan çalmaya izin vermiyor",
+					log.contains("Sign in") || log.contains("bot") || log.contains("LOGIN_REQUIRED") || videoState().contains("video-yok"));
+		}
+		assertTrue("Şarkı sesli başlamalı", sound);
+		return ms;
+	}
+
+	/** Sitede çalanın konumu (sn; yoksa -1). */
+	private static double webPos() {
+		double[] p = YoldaMusicPlayer.webProgress();
+		return (p != null) ? p[0] : -1;
+	}
+
+	private static void logMusic(String since) {
+		for (String l : since.split("\n")) if (l.contains("Müzik")) Log.i(TAG, "GÜNLÜK " + l);
+	}
+
+	/** Başlama süresi: üç farklı aramada ses kaç saniyede geliyor (PERF); 20 sn'yi geçmemeli. */
+	@Test
+	public void muzikBaslamaSuresi() throws Exception {
+		String[] qs = {"Tarkan", "Sezen Aksu", "Barış Manço"};
+		long worst = 0;
+		for (String q : qs) {
+			long ms = startSong(q);
+			worst = Math.max(worst, ms);
+			Log.i(TAG, "PERF müzik başlama (" + q + "): " + ms + " ms");
+			YoldaLog.add("PERF müzik başlama (" + q + "): " + ms + " ms");
+			onMain(a -> {
+				a.getMediaSessionCallback().onPause();
+				return null;
+			});
+			waitIdle(1500);
+		}
+		assertTrue("Şarkı 20 sn içinde sesli başlamalı (en kötü " + worst + " ms)", worst < 20_000);
+	}
+
+	/** Ekranlar arasında gezerken müzik kesilmemeli, sayfa kapanıp yeniden açılmamalı. */
+	@Test
+	public void muzikEkranlarArasindaSurer() throws Exception {
+		startSong("Tarkan");
+		int mark = YoldaLog.read(ctx()).length();
+		int[] pages = {R.id.home_fragment, R.id.yolda_nav_fragment, R.id.yolda_menu_fragment, R.id.yolda_radar_fragment,
+				R.id.yolda_weather_fragment, R.id.yolda_music, R.id.home_fragment};
+		int silent = 0;
+		for (int id : pages) {
+			onMain(a -> a.showFragment(id));
+			waitIdle(3500);
+			boolean on = soundActive();
+			if (!on) silent++;
+			Log.i(TAG, "Müzik sayfa " + id + ": " + videoState());
+		}
+		shot("muzik_gezinme");
+		String since = YoldaLog.read(ctx()).substring(Math.min(mark, YoldaLog.read(ctx()).length()));
+		logMusic(since);
+		assertTrue("Ekran değişirken sayfa kapanmamalı:\n" + since, !since.contains("sayfa kapanmış") && !since.contains("yeniden açılıyor"));
+		assertTrue("Gezinirken müzik susmamalı (" + silent + " sayfada sessiz)", silent == 0);
+	}
+
+	/** Ekran yeniden kurulunca (döndürme / bellek) müzik kaldığı yerden sürmeli, baştan başlamamalı. */
+	@Test
+	public void muzikEkranYenidenKurulunca() throws Exception {
+		startSong("Sezen Aksu");
+		waitIdle(8000);
+		double before = webPos();
+		Log.i(TAG, "Müzik yeniden kurulmadan önce: " + before + " sn");
+		int mark = YoldaLog.read(ctx()).length();
+		long t0 = SystemClock.elapsedRealtime();
+		scenario.recreate();
+		waitIdle(2000);
+		boolean back = waitFor(40_000, this::soundActive);
+		long ms = SystemClock.elapsedRealtime() - t0;
+		double after = webPos();
+		String since = YoldaLog.read(ctx()).substring(Math.min(mark, YoldaLog.read(ctx()).length()));
+		logMusic(since);
+		Log.i(TAG, "PERF müzik ekran yeniden kurulunca sürme: " + ms + " ms (" + before + " → " + after + " sn)");
+		shot("muzik_yeniden_kurulunca");
+		assertTrue("Ekran yeniden kurulunca müzik sürmeli", back);
+		assertTrue("Kaldığı yerden sürmeli (önce " + before + ", sonra " + after + ")", (before < 5) || (after >= before - 5));
+	}
+
+	/**
+	 * Araçtan inip yeniden binme gibi: ekran tamamen kapanır, müzik ekransız sayfa kurmaya çalışmaz (bekler);
+	 * ekran yeniden açılınca kaldığı yerden sürer.
+	 */
+	@Test
+	public void muzikEkranKapanipAcilinca() throws Exception {
+		startSong("Barış Manço");
+		waitIdle(6000);
+		double before = webPos();
+		int mark = YoldaLog.read(ctx()).length();
+		scenario.close();
+		scenario = null;
+		waitIdle(9000); // ekran yok: tick sayfayı bulamaz, şarkı beklemeye alınır
+		String gap = YoldaLog.read(ctx()).substring(Math.min(mark, YoldaLog.read(ctx()).length()));
+		logMusic(gap);
+		assertTrue("Ekran yokken sayfa kurulmaya çalışılmamalı:\n" + gap, !gap.contains("web görünümü yok"));
+		long t0 = SystemClock.elapsedRealtime();
+		scenario = ActivityScenario.launch(MainActivity.class);
+		waitIdle(2000);
+		boolean back = waitFor(40_000, this::soundActive);
+		long ms = SystemClock.elapsedRealtime() - t0;
+		double after = webPos();
+		String since = YoldaLog.read(ctx()).substring(Math.min(mark, YoldaLog.read(ctx()).length()));
+		logMusic(since);
+		Log.i(TAG, "PERF müzik ekran açılınca sürme: " + ms + " ms (" + before + " → " + after + " sn)");
+		shot("muzik_ekran_acilinca");
+		assertTrue("Ekran açılınca müzik sürmeli:\n" + since, back);
+		assertTrue("Kaldığı yerden sürmeli (önce " + before + ", sonra " + after + ")", (before < 5) || (after >= before - 5));
+	}
+
 	// ---- denetimler ----
 
 	/** Ses gerçekten çıkıyor mu: müzik akışı etkin (sessiz web videosu ses akışı açmaz). */
