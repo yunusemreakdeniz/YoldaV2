@@ -228,7 +228,14 @@ public class YoldaMusicTest {
 		String[] qs = {"Tarkan", "Sezen Aksu", "Barış Manço"};
 		long worst = 0;
 		for (String q : qs) {
+			int mark = YoldaLog.read(ctx()).length();
 			long ms = startSong(q);
+			// uygulamanın kendi ölçtüğü süre ("ses 1.5 sn'de geldi"): sayfa adresi hemen değiştiği için testin
+			// gördüğü an önceki şarkının sesine denk gelebiliyor
+			waitIdle(1500);
+			java.util.regex.Matcher m = java.util.regex.Pattern.compile("ses (\\d+(?:\\.\\d+)?) sn'de geldi")
+					.matcher(YoldaLog.read(ctx()).substring(mark));
+			if (m.find()) ms = Math.round(Double.parseDouble(m.group(1)) * 1000);
 			worst = Math.max(worst, ms);
 			Log.i(TAG, "PERF müzik başlama (" + q + "): " + ms + " ms");
 			YoldaLog.add("PERF müzik başlama (" + q + "): " + ms + " ms");

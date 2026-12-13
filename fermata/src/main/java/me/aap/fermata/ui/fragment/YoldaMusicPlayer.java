@@ -462,6 +462,27 @@ public final class YoldaMusicPlayer {
 		openPage(a, tr.id(), url);
 	}
 
+	/**
+	 * Arkadaki YouTube sayfası. Ekran yeniden kurulunca Android eski sayfayı geri yüklüyor ama görünümü hiç
+	 * kurulmuyordu: yükleme isteği boşa gidiyor, müzik bir daha çalmıyordu (emülatör testi, 13 Ara). Görünümsüz
+	 * kalan sayfa kaldırılıp yenisi kurulur.
+	 */
+	@Nullable
+	private static Object pageFragment(MainActivityDelegate a) {
+		Fragment f = ytFragment(a);
+		if (f != null) return f;
+		ActivityFragment e = a.ensureFragment(R.id.youtube_fragment);
+		if ((e == null) || (e.getView() != null)) return e;
+		try {
+			a.getSupportFragmentManager().beginTransaction().remove(e).commitNowAllowingStateLoss();
+			YoldaLog.add("Müzik: arkadaki sayfa görünümsüz kalmıştı, yeniden kuruldu");
+			return a.ensureFragment(R.id.youtube_fragment);
+		} catch (Throwable ex) {
+			Log.e(ex, "YouTube sayfası yeniden kurulamadı");
+			return e;
+		}
+	}
+
 	/** Son sayfa açma (ilk açılış / kurtarma) anı: sayfa kurulurken "sayfa kapanmış" sanılmasın. */
 	private static long openedAt;
 
@@ -496,8 +517,7 @@ public final class YoldaMusicPlayer {
 				if (!id.equals(nowId) || !viaWeb) return;
 				MainActivityDelegate cur = act();
 				if (cur == null) return;
-				Object t = ytFragment(cur);
-				if (t == null) t = cur.ensureFragment(R.id.youtube_fragment);
+				Object t = pageFragment(cur);
 				if (t == null) return;
 				String u = urlOf(t);
 				if ((u == null) || (!onlyEmpty && !u.contains(id))) {
