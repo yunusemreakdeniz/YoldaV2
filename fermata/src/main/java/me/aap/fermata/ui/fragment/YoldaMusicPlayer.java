@@ -477,13 +477,31 @@ public final class YoldaMusicPlayer {
 		ActivityFragment e = a.ensureFragment(R.id.youtube_fragment);
 		if ((e == null) || (e.getView() != null)) return e;
 		try {
+			String st = pageState(a, e);
 			a.getSupportFragmentManager().beginTransaction().remove(e).commitNowAllowingStateLoss();
-			YoldaLog.add("Müzik: arkadaki sayfa görünümsüz kalmıştı, yeniden kuruldu");
+			YoldaLog.add("Müzik: arkadaki sayfa görünümsüz kalmıştı, yeniden kuruldu (" + st + ")");
 			pageRenewed = true;
 			return a.ensureFragment(R.id.youtube_fragment);
 		} catch (Throwable ex) {
 			Log.e(ex, "YouTube sayfası yeniden kurulamadı");
 			return e;
+		}
+	}
+
+	/** Görünümsüz sayfanın durumu (günlük için): neden görünüm kurulmadığı anlaşılsın. */
+	private static String pageState(MainActivityDelegate a, Fragment e) {
+		try {
+			var act = a.getAppActivity();
+			var fm = a.getSupportFragmentManager();
+			return "etkinlik " + Integer.toHexString(System.identityHashCode(act)) + " " + act.getLifecycle().getCurrentState()
+					+ (act.isFinishing() ? " bitiyor" : "") + (act.isDestroyed() ? " yok edildi" : "")
+					+ " · sayfa " + e.getLifecycle().getCurrentState() + (e.isAdded() ? " ekli" : " ekli değil")
+					+ (e.isHidden() ? " gizli" : "") + (e.isDetached() ? " ayrık" : "") + (e.isRemoving() ? " kaldırılıyor" : "")
+					+ " · yönetici " + (fm.isDestroyed() ? "yok edildi" : fm.isStateSaved() ? "durum kaydedildi" : "açık")
+					+ " · kap " + ((act.findViewById(R.id.frame_layout) != null) ? "var" : "yok")
+					+ " · sayfa sayısı " + fm.getFragments().size();
+		} catch (Throwable ex) {
+			return "durum okunamadı: " + ex;
 		}
 	}
 
