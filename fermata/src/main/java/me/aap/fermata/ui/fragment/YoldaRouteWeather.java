@@ -61,7 +61,7 @@ public final class YoldaRouteWeather {
 		String d = dest.trim();
 		NET.submit(() -> {
 			double[] to = YoldaRouteRadars.parseLatLon(d);
-			if (to == null) to = YoldaRouteRadars.geocode(app, d);
+			if (to == null) to = YoldaRouteRadars.geocodeNear(app, d);
 			if (to == null) {
 				YoldaLog.add("Rota havası: hedef bulunamadı (" + d + ")");
 				return;

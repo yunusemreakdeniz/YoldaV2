@@ -2,6 +2,7 @@ package me.aap.fermata.ui.fragment;
 
 import android.os.Handler;
 import android.os.SystemClock;
+import android.view.View;
 import android.webkit.WebView;
 
 import androidx.annotation.Nullable;
@@ -84,9 +85,58 @@ public final class YoldaMusicPlayer {
 		return App.get().getHandler();
 	}
 
+	/**
+	 * Şarkının sayfasını taşıyan canlı ekran: son çalan ekran kapandıysa (araçtan inildi) bağlı araç ekranı; ikisi de
+	 * yoksa null. Önceden kapanmış araç ekranında sayfa kurulmaya çalışılıyor, "ses açılamadı, web görünümü yok"
+	 * deniyordu (araç günlüğü 13 Ara).
+	 */
 	@Nullable
 	private static MainActivityDelegate act() {
-		return actRef.get();
+		MainActivityDelegate a = actRef.get();
+		if (alive(a)) return a;
+		MainActivityDelegate c = YoldaRemote.car();
+		if (c != null) {
+			actRef = new WeakReference<>(c);
+			return c;
+		}
+		return null;
+	}
+
+	private static boolean alive(@Nullable MainActivityDelegate a) {
+		if (a == null) return false;
+		try {
+			View h = a.findViewById(R.id.main_activity);
+			return (h != null) && h.isAttachedToWindow();
+		} catch (Throwable ex) {
+			return false;
+		}
+	}
+
+	/** Ekran yokken gelen kurtarma isteği: ekran açılınca bir kez yapılır (en çok 30 sn beklenir). */
+	private static boolean waitingScreen;
+
+	private static void recoverWhenScreen(String why) {
+		if (waitingScreen) return;
+		waitingScreen = true;
+		YoldaLog.add("Müzik: ekran yok (" + why + "), ekran açılınca şarkı sürecek");
+		long until = SystemClock.elapsedRealtime() + 30_000;
+		handler().postDelayed(new Runnable() {
+			@Override
+			public void run() {
+				if (!viaWeb || (nowId == null)) {
+					waitingScreen = false;
+					return;
+				}
+				if (act() != null) {
+					waitingScreen = false;
+					recover(why);
+				} else if (SystemClock.elapsedRealtime() < until) handler().postDelayed(this, 1500);
+				else {
+					waitingScreen = false;
+					YoldaLog.add("Müzik: ekran 30 sn'de açılmadı, şarkı beklemede");
+				}
+			}
+		}, 1500);
 	}
 
 	// ---- dışarıya açık durum ----
@@ -797,7 +847,11 @@ public final class YoldaMusicPlayer {
 	private static void recover(String why) {
 		MainActivityDelegate a = act();
 		YtMusic.Track tr = current();
-		if ((a == null) || (tr == null)) return;
+		if (tr == null) return;
+		if (a == null) {
+			recoverWhenScreen(why);
+			return;
+		}
 		if (reloads >= 3) {
 			if (reloads++ == 3) YoldaLog.add("Müzik: sayfa toparlanamadı (" + why + "), sıradaki deneniyor");
 			lastMoveAt = SystemClock.elapsedRealtime();

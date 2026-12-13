@@ -287,6 +287,88 @@ public class YoldaUiUxTest {
 	 * sütunda saatin yanında, sesli komut düğmesi geniş, sayfalarda Geri / Ana sayfa sütunda, destede komşu kartlar
 	 * kenardan görünür, her görünümde Düzenle var, kart renkleri (skala / tek renk) uygulanır.
 	 */
+	/**
+	 * Yol tarifi şeridi Pano'da "Pano" yazısının yerinde (içerik aşağı itilmez); bekleme saati açıkken altta, saatin
+	 * yazılarının yerinde. Araç fotoğrafı (13 Ara): üstte ayrı şerit kartları eziyor, saati bozuyordu.
+	 */
+	@Test
+	public void yolSeridiPanoBasligindaVeSaatte() {
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		shell("wm size 800x1280");
+		shell("wm density 160");
+		waitIdle(3000);
+		android.content.SharedPreferences p = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
+		String[] was = {null};
+		try {
+			onMain(a -> {
+				a.showFragment(R.id.home_fragment);
+				return null;
+			});
+			waitIdle(2000);
+			onMain(a -> {
+				YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
+				was[0] = d.homeView();
+				d.setHomeView("pano");
+				return null;
+			});
+			waitIdle(3000);
+			onMain(a -> {
+				YoldaMapsNav.simulate("1,4 km", "Keçiören/Havalimanı/Mamak/Samsun yönünde", "Varış 18:44");
+				return null;
+			});
+			waitIdle(1500);
+			assertTrue("Pano'da yol şeridi görünmeli", onMain(me.aap.fermata.ui.view.YoldaNavStrip::isShown));
+			assertTrue("Şerit Pano başlığının yerinde olmalı", onMain(me.aap.fermata.ui.view.YoldaNavStrip::inTitleForTest));
+			int[] pad = onMain(a -> new int[]{a.getBody().getPaddingTop(),
+					Math.round(me.aap.fermata.ui.view.YoldaNavStrip.H_DP * a.getContext().getResources().getDisplayMetrics().density)});
+			assertTrue("Başlıktaki şerit içeriği aşağı itmemeli: üst pay " + pad[0], pad[0] < pad[1]);
+			String st = onMain(me.aap.fermata.ui.view.YoldaNavStrip::textForTest);
+			assertTrue("Şeritte mesafe ve yön olmalı: " + st, (st != null) && st.contains("1,4") && st.contains("Keçiören"));
+			screenshot("yol_serit_pano_basligi");
+			// bekleme saati: şerit alta iner
+			p.edit().putInt("idle_clock_min", 1).commit();
+			me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+			waitIdle(4000);
+			assertTrue("Bekleme saati gelmeli",
+					onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity))));
+			assertTrue("Saat açıkken şerit altta olmalı", onMain(me.aap.fermata.ui.view.YoldaNavStrip::atBottom));
+			int[] pos = onMain(a -> {
+				View host = a.findViewById(R.id.main_activity);
+				int clockBottom = 0, stripTop = Integer.MAX_VALUE;
+				if (host instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+					View c = g.getChildAt(i);
+					if (c instanceof me.aap.fermata.ui.view.YoldaIdleClock) clockBottom = c.getBottom();
+					if (c instanceof me.aap.fermata.ui.view.YoldaNavStrip) stripTop = c.getTop();
+				}
+				return new int[]{stripTop, clockBottom, host.getHeight()};
+			});
+			assertTrue("Şerit ekranın alt yarısında olmalı: " + pos[0] + " / " + pos[2], pos[0] > pos[2] / 2);
+			screenshot("yol_serit_bekleme_saati");
+			onMain(a -> {
+				View host = a.findViewById(R.id.main_activity);
+				if (host instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++)
+					if (g.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaIdleClock c) c.performClick();
+				return null;
+			});
+			waitIdle(1500);
+			assertTrue("Saat kapanınca şerit yeniden başlıkta olmalı", onMain(me.aap.fermata.ui.view.YoldaNavStrip::inTitleForTest));
+			onMain(a -> {
+				YoldaMapsNav.reset();
+				YoldaMapsNav.simulateRemoved();
+				return null;
+			});
+			waitIdle(1000);
+			assertTrue("Yol tarifi bitince şerit kalkmalı", !onMain(me.aap.fermata.ui.view.YoldaNavStrip::isShown));
+		} finally {
+			p.edit().putInt("idle_clock_min", 0).commit();
+			onMain(a -> {
+				YoldaMapsNav.reset();
+				if ((was[0] != null) && (a.getActiveFragment() instanceof YoldaDeckFragment d)) d.setHomeView(was[0]);
+				return null;
+			});
+		}
+	}
+
 	/** Bekleme saati: ayar açıkken ana ekranda süre dolunca çalışma alanında saat; dokununca kapanır; kapalıyken gelmez. */
 	@Test
 	public void beklemeSaati() {

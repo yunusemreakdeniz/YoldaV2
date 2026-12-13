@@ -133,11 +133,14 @@ public class NavFragment extends MainActivityFragment {
 
 		LinearLayout col = YoldaKit.page(root, ctx);
 		boolean wz = waze();
-		col.addView(YoldaKit.header(ctx, "Navigasyon", "Yol tarifi " + (wz ? "Waze" : "Google Haritalar") + "'da başlar"));
-		YoldaKit.add(col, YoldaKit.segmented(ctx, new String[]{"Google Haritalar", "Waze"}, wz ? 1 : 0, i -> {
+		// harita uygulaması seçimi başlık satırının sağında (ayrı satırda yer kaplıyordu; kullanıcı isteği, 13 Ara)
+		boolean narrow = YoldaStyle.widthDp(ctx) < 480;
+		LinearLayout app = YoldaKit.segmented(ctx, new String[]{narrow ? "Maps" : "Google Haritalar", "Waze"}, wz ? 1 : 0, i -> {
 			prefs().edit().putBoolean("nav_waze", i == 1).apply();
 			render();
-		}), 12);
+		});
+		app.setLayoutParams(new LinearLayout.LayoutParams(dp(narrow ? 168 : 280), dp(52)));
+		col.addView(YoldaKit.header(ctx, "Navigasyon", "Yol tarifi " + (wz ? "Waze" : "Google Haritalar") + "'da başlar", app));
 
 		// Araçta: harita Android Auto'nun navigasyonunda mı, Yolda'nın içinde mi; tek dokunuşla haritayı aç
 		if (a.isCarActivityNotMirror()) {

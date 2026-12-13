@@ -390,6 +390,55 @@ public class YoldaRemoteTest {
 		if (prog) shot("kumanda_ilerleme");
 	}
 
+	/**
+	 * Akıcılık: kumanda 2 sn'de bir çalan kartını yeniler, kanal araması her harfte süzer. İkisi de ana iş
+	 * parçacığında; süreleri PERF satırı olarak yazılır, sınırı aşarsa test düşer (önceden her yenilemede simgeler
+	 * yeniden yükleniyor, favoriler kayıttan okunuyordu).
+	 */
+	@Test
+	public void akicilik() {
+		open();
+		onMain(a -> {
+			YoldaRemote.find(a).refreshNow(); // ısınma
+			return null;
+		});
+		long refreshUs = onMain(a -> {
+			YoldaRemote r = YoldaRemote.find(a);
+			long t0 = System.nanoTime();
+			for (int i = 0; i < 40; i++) r.refreshNow();
+			return (System.nanoTime() - t0) / 40 / 1000;
+		});
+		Log.i(TAG, "PERF kumanda: çalan kartı yenileme " + refreshUs + " µs");
+		YoldaLog.add("PERF kumanda: çalan kartı yenileme " + refreshUs + " µs");
+		assertTrue("Çalan kartı yenilemesi 12 ms altında olmalı: " + refreshUs + " µs", refreshUs < 12_000);
+		onMain(a -> {
+			YoldaRemote.find(a).tabForTest(YoldaRemote.TAB_TV);
+			return null;
+		});
+		boolean listed = waitFor(20_000, () -> onMain(a -> YoldaRemote.find(a).rowsForTest() > 0));
+		Assume.assumeTrue("Kanal listesi yok (TV eklentisi kapalı)", listed);
+		long searchUs = onMain(a -> {
+			YoldaRemote r = YoldaRemote.find(a);
+			String[] qs = {"t", "tr", "trt", "trt ", "trt 1", "trt", "", "a", "at", ""};
+			long t0 = System.nanoTime();
+			for (String q : qs) r.searchForTest(YoldaRemote.TAB_TV, q);
+			return (System.nanoTime() - t0) / qs.length / 1000;
+		});
+		Log.i(TAG, "PERF kumanda: kanal araması (harf başına) " + searchUs + " µs");
+		YoldaLog.add("PERF kumanda: kanal araması (harf başına) " + searchUs + " µs");
+		assertTrue("Kanal araması harf başına 150 ms altında olmalı: " + searchUs + " µs", searchUs < 150_000);
+		long tabUs = onMain(a -> {
+			YoldaRemote r = YoldaRemote.find(a);
+			int[] ts = {YoldaRemote.TAB_FAVS, YoldaRemote.TAB_NAV, YoldaRemote.TAB_TV, YoldaRemote.TAB_MUSIC};
+			long t0 = System.nanoTime();
+			for (int t : ts) r.tabForTest(t);
+			return (System.nanoTime() - t0) / ts.length / 1000;
+		});
+		Log.i(TAG, "PERF kumanda: sekme değiştirme " + tabUs + " µs");
+		YoldaLog.add("PERF kumanda: sekme değiştirme " + tabUs + " µs");
+		assertTrue("Sekme değiştirme 150 ms altında olmalı: " + tabUs + " µs", tabUs < 150_000);
+	}
+
 	private static me.aap.fermata.media.lib.MediaLib.PlayableItem curOrOpening(MainActivityDelegate a) {
 		me.aap.fermata.media.lib.MediaLib.PlayableItem op = me.aap.fermata.media.service.MediaSessionCallback.yoldaOpeningItem();
 		return (op != null) ? op : a.getCurrentPlayable();

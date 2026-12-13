@@ -87,6 +87,15 @@ public final class YoldaRemote extends FrameLayout {
 	private boolean queueMode;
 	/** İlerleme çubuğu: süre (ms) ve sitede mi çalıyor. */
 	private long progDur;
+	/** Son çizilen durum: değişmeyen simge / yazı yeniden kurulmaz (2 sn'de bir yenilenir, araç günlüğü 13 Ara). */
+	private int playIcon, favIconShown, favVis = -1;
+	@Nullable
+	private String favKey, posShown, durShown;
+	private boolean favCached;
+	private long favAt;
+	/** Kanal adlarının aramaya hazır (küçük harf, Türkçe harfsiz) hâli: her harfte yeniden hesaplanmaz. */
+	@Nullable
+	private String[] channelNorm;
 	private boolean progWeb;
 	@Nullable
 	private String coverKey, guideKey;
@@ -505,14 +514,34 @@ public final class YoldaRemote extends FrameLayout {
 		}
 		if (!title.contentEquals(nowTitle.getText())) nowTitle.setText(title);
 		if (!sub.contentEquals(nowSub.getText())) nowSub.setText(sub);
-		playBtn.setImageResource(playing ? R.drawable.yi_pause : R.drawable.yi_play);
-		playBtn.setContentDescription(playing ? "Duraklat" : "Oynat");
+		int pIcon = playing ? R.drawable.yi_pause : R.drawable.yi_play;
+		if (pIcon != playIcon) {
+			playIcon = pIcon;
+			playBtn.setImageResource(pIcon);
+			playBtn.setContentDescription(playing ? "Duraklat" : "Oynat");
+		}
 		showCover(c, img, icon, title);
 		String[] fe = favEntry(c);
-		boolean fav = (fe != null) && YoldaFavs.contains(getContext(), fe[0], fe[2]);
-		favBtn.setVisibility((fe != null) ? VISIBLE : INVISIBLE);
-		favBtn.setImageResource(fav ? R.drawable.yi_star : R.drawable.yi_star_border);
-		favBtn.setContentDescription(fav ? "Favorilerden çıkar" : "Favorilere ekle");
+		// favoriler kayıttan yalnız çalan değişince (ya da ★ basılınca) okunur
+		String fk = (fe != null) ? (fe[0] + '\n' + fe[2]) : null;
+		long now = android.os.SystemClock.elapsedRealtime();
+		if (((favKey == null) ? (fk != null) : !favKey.equals(fk)) || (now - favAt > 10_000)) { // başka yerde değişmiş olabilir
+			favKey = fk;
+			favAt = now;
+			favCached = (fe != null) && YoldaFavs.contains(getContext(), fe[0], fe[2]);
+		}
+		boolean fav = favCached;
+		int fv = (fe != null) ? VISIBLE : INVISIBLE;
+		if (fv != favVis) {
+			favVis = fv;
+			favBtn.setVisibility(fv);
+		}
+		int fi = fav ? R.drawable.yi_star : R.drawable.yi_star_border;
+		if (fi != favIconShown) {
+			favIconShown = fi;
+			favBtn.setImageResource(fi);
+			favBtn.setContentDescription(fav ? "Favorilerden çıkar" : "Favorilere ekle");
+		}
 		updateVolume();
 		updateQueueRow(c);
 		updateProgress(c);
@@ -564,8 +593,15 @@ public final class YoldaRemote extends FrameLayout {
 		if (times.getVisibility() != vis) times.setVisibility(vis);
 		if ((d <= 0) || seek.isDragging()) return;
 		seek.setProgress(Math.min(1f, p / (float) d));
-		posTxt.setText(MusicFragment.fmt(p / 1000));
-		durTxt.setText(MusicFragment.fmt(d / 1000));
+		String ps = MusicFragment.fmt(p / 1000), ds = MusicFragment.fmt(d / 1000);
+		if (!ps.equals(posShown)) {
+			posShown = ps;
+			posTxt.setText(ps);
+		}
+		if (!ds.equals(durShown)) {
+			durShown = ds;
+			durTxt.setText(ds);
+		}
 	}
 
 	private void seekTo(float f) {
@@ -651,6 +687,7 @@ public final class YoldaRemote extends FrameLayout {
 			YoldaFavs.add(ctx, e[0], e[1], e[2], e[3]);
 			note("★ “" + e[1] + "” favorilere eklendi");
 		}
+		favKey = null; // yeniden okunsun
 		YoldaLog.add("Kumanda: favori değişti: " + e[1]);
 		refreshNow();
 		if ((tab == TAB_FAVS) && !queueMode) search(false);
@@ -1257,11 +1294,19 @@ public final class YoldaRemote extends FrameLayout {
 			lib.getItem("TV").main().onCompletion((root, err) -> {
 				if (!(root instanceof MediaLib.BrowsableItem b)) {
 					channels = new ArrayList<>();
+					channelNorm = new String[0];
 					if (my == seq) showChannels(q, my);
 					return;
 				}
 				b.getPlayableChildren(true).main().onCompletion((l, e2) -> {
-					channels = (l != null) ? new ArrayList<>(l) : new ArrayList<>();
+					List<MediaLib.PlayableItem> cl = (l != null) ? new ArrayList<>(l) : new ArrayList<>();
+					String[] nn = new String[cl.size()];
+					for (int i = 0; i < nn.length; i++) {
+						String n = cl.get(i).getName();
+						nn[i] = (n != null) ? norm(n) : null;
+					}
+					channelNorm = nn;
+					channels = cl;
 					if (my == seq) showChannels(q, my);
 				});
 			});
@@ -1270,9 +1315,12 @@ public final class YoldaRemote extends FrameLayout {
 		Context c = getContext();
 		String nq = norm(q);
 		List<View> tv = new ArrayList<>(), radio = new ArrayList<>();
-		for (MediaLib.PlayableItem pi : channels) {
+		String[] nn = channelNorm;
+		for (int i = 0; i < channels.size(); i++) {
+			MediaLib.PlayableItem pi = channels.get(i);
 			String name = pi.getName();
-			if ((name == null) || (!nq.isEmpty() && !norm(name).contains(nq))) continue;
+			String nname = ((nn != null) && (i < nn.length)) ? nn[i] : ((name != null) ? norm(name) : null);
+			if ((name == null) || (nname == null) || (!nq.isEmpty() && !nname.contains(nq))) continue;
 			boolean r = isRadio(pi);
 			List<View> to = r ? radio : tv;
 			if (to.size() >= 60) continue;
@@ -1299,8 +1347,10 @@ public final class YoldaRemote extends FrameLayout {
 		return (p != null) && "Radyo".equals(p.getName());
 	}
 
+	private static final Locale TR = new Locale("tr");
+
 	static String norm(String s) {
-		return s.toLowerCase(new Locale("tr")).replace('ı', 'i').replace('ş', 's').replace('ğ', 'g')
+		return s.toLowerCase(TR).replace('ı', 'i').replace('ş', 's').replace('ğ', 'g')
 				.replace('ü', 'u').replace('ö', 'o').replace('ç', 'c').trim();
 	}
 

@@ -1254,6 +1254,16 @@ public final class YoldaRadar {
 				: "Yolculuk 1 km'den kısa, kaydedilmedi";
 	}
 
+	/**
+	 * Yolculuk bitti, yol tarifi de sürmüyor: hedef (resmi radar rotası, rota havası) unutulur. Önceden 8 saat
+	 * kalıyordu; sonraki kısa yolculuklarda eski / yanlış hedefin rotası gösteriliyordu (13 Ara günlüğü).
+	 */
+	private static void forgetRoute() {
+		if (YoldaMapsNav.active()) return;
+		YoldaRouteRadars.clear("Yolculuk bitti; OpenStreetMap radarları kullanılıyor");
+		YoldaRouteWeather.clear();
+	}
+
 	/** Kısa (20 km altı) yolculuklardan saklanan; 20 km ve üstü olanlar silinene kadar kalır. */
 	private static final int MAX_SHORT = 30, MAX_LONG = 2000;
 
@@ -1285,6 +1295,7 @@ public final class YoldaRadar {
 					: (ds.overMs() >= 30_000) ? "Bir süre hız sınırının üstündeydin." : (ds.accels() > 0) ? (ds.accels() + " kez sert kalktın.") : "Çok sakin sürdün.";
 			if (YoldaCar.isConnected()) YoldaSpeak.say(ctx, "Yolculuk bitti, sürüş puanın " + ds.score() + ". " + why); // araçtan inince telefondan konuşmasın
 			notifyTrip(ctx, t);
+			forgetRoute();
 			changed();
 		} catch (Throwable ex) {
 			Log.e(ex, "Yolculuk kaydedilemedi");

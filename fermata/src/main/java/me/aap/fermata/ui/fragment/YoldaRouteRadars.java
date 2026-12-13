@@ -119,7 +119,7 @@ public final class YoldaRouteRadars {
 		failSaid = false;
 		NET.submit(() -> {
 			double[] to = parseLatLon(dest);
-			if (to == null) to = geocode(app, dest);
+			if (to == null) to = geocodeNear(app, dest);
 			if (to == null) {
 				status = "Hedefin konumu bulunamadı; OpenStreetMap radarları kullanılıyor";
 				YoldaLog.add("Resmi radarlar: hedef bulunamadı (" + dest + ")");
@@ -185,7 +185,7 @@ public final class YoldaRouteRadars {
 			for (Cam c : r.cams()) if (c.kind() == 'a') corr++;
 			status = r.from() + " → " + r.to() + " · " + (r.cams().size() - corr) + " radar, " + (corr / 2) + " hız koridoru ("
 					+ new java.text.SimpleDateFormat("HH:mm", new Locale("tr")).format(new java.util.Date()) + ")";
-			YoldaLog.add("Resmi radarlar: " + status);
+			YoldaLog.add("Resmi radarlar: " + status + " · " + lastParse);
 			YoldaRadar.routeChanged();
 			if (source != Source.OFFICIAL) announce(Source.OFFICIAL, r.cams().size() - corr, corr / 2, null);
 			failSaid = false;
@@ -307,6 +307,7 @@ public final class YoldaRouteRadars {
 		JSONObject d = res.getJSONObject("data");
 		List<Cam> l = new ArrayList<>();
 		JSONArray rs = d.optJSONArray("Radars");
+		lastParse = summary(d, rs);
 		if (rs != null) {
 			for (int i = 0; i < rs.length(); i++) {
 				JSONObject r = rs.getJSONObject(i);
@@ -332,6 +333,40 @@ public final class YoldaRouteRadars {
 				d.optInt("ControlPointCount"), d.optInt("CorridorCount"), l);
 	}
 
+	/** Son yanıtın tanısı (günlüğe): sunucunun sayısı, listedeki radarlar, etkinlik / birim dağılımı. */
+	@Nullable
+	static volatile String lastParse;
+
+	/**
+	 * "sunucu 12 radar · listede 15 (etkin 12) · birim 2:10 1:5": süzgecin neyi elediği görülsün (araçta hep
+	 * "0 radar" geliyordu, 13 Ara; nedeni yanıtın kendisinden okunur).
+	 */
+	static String summary(JSONObject d, @Nullable JSONArray rs) {
+		java.util.TreeMap<String, Integer> owners = new java.util.TreeMap<>(), acts = new java.util.TreeMap<>();
+		int n = (rs != null) ? rs.length() : 0;
+		for (int i = 0; i < n; i++) {
+			JSONObject r = rs.optJSONObject(i);
+			if (r == null) continue;
+			owners.merge(r.optString("owner", "?"), 1, Integer::sum);
+			acts.merge(r.optString("activity", "?"), 1, Integer::sum);
+		}
+		StringBuilder b = new StringBuilder("sunucu ").append(d.optInt("RadarCount", -1)).append(" radar, ")
+				.append(d.optInt("CorridorCount", -1)).append(" koridor · listede ").append(n);
+		if (n > 0) {
+			b.append(" · etkinlik");
+			for (java.util.Map.Entry<String, Integer> e : acts.entrySet()) b.append(' ').append(e.getKey()).append(':').append(e.getValue());
+			b.append(" · birim");
+			for (java.util.Map.Entry<String, Integer> e : owners.entrySet()) b.append(' ').append(e.getKey()).append(':').append(e.getValue());
+		}
+		if (n == 0) {
+			java.util.Iterator<String> k = d.keys();
+			StringBuilder ks = new StringBuilder();
+			while (k.hasNext()) ks.append((ks.length() > 0) ? "," : "").append(k.next());
+			b.append(" · alanlar ").append(ks);
+		}
+		return b.toString();
+	}
+
 	/** Kararlı kimlik (OSM kimlikleriyle çakışmasın: negatif, 2^40 üstü). */
 	static long id(char kind, double la, double lo) {
 		long a = Math.round(la * 1e5), b = Math.round(lo * 1e5);
@@ -347,6 +382,45 @@ public final class YoldaRouteRadars {
 	static String fold(String s) {
 		String t = s.replace('İ', 'i').replace('I', 'ı').toLowerCase(new Locale("tr")).replace('ı', 'i');
 		return Normalizer.normalize(t, Normalizer.Form.NFD).replaceAll("\\p{Mn}+", "").replaceAll("[^a-z]", "");
+	}
+
+	/**
+	 * Hedefi bulunduğun yere yakın ara: Maps'in verdiği hedef çoğu zaman bir yer adı ("etli kuzu kelle söğüş");
+	 * konumsuz aranınca başka ilde aynı adlı bir yer çıkıyordu (Ankara'da giderken rota Kayseri Felahiye'ye
+	 * çözülüp "0 radar" ve yanlış rota havası geliyordu, 13 Ara). Sıra: telefonun adres servisi çevrede (~110 km),
+	 * Photon (konuma yakın olan önce), sonra konumsuz arama.
+	 */
+	@Nullable
+	static double[] geocodeNear(Context app, String q) {
+		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
+		if (Double.isNaN(la)) {
+			double[] last = YoldaRadar.lastKnown(app);
+			if (last != null) {
+				la = last[0];
+				lo = last[1];
+			}
+		}
+		if (!Double.isNaN(la)) {
+			double[] r = geocodeBox(app, q, la, lo, 1.0);
+			if (r != null) return r;
+			try {
+				r = YoldaNearby.geocode(q, la, lo);
+				if ((r != null) && (YoldaRadarCore.dist(la, lo, r[0], r[1]) < 150_000)) return r;
+			} catch (Throwable ignore) {
+			}
+		}
+		return geocode(app, q);
+	}
+
+	@Nullable
+	@SuppressWarnings("deprecation")
+	private static double[] geocodeBox(Context app, String q, double la, double lo, double deg) {
+		try {
+			List<Address> l = new Geocoder(app, new Locale("tr", "TR")).getFromLocationName(q, 1, la - deg, lo - deg, la + deg, lo + deg);
+			if ((l != null) && !l.isEmpty()) return new double[]{l.get(0).getLatitude(), l.get(0).getLongitude()};
+		} catch (Throwable ignore) {
+		}
+		return null;
 	}
 
 	@Nullable

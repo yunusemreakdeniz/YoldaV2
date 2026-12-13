@@ -40,6 +40,18 @@ public class YoldaRouteRadarsTest {
 		assertTrue("OSM kimlikleriyle çakışmasın", first.id() < 0);
 	}
 
+	/** Günlükteki tanı: sunucunun sayısı ve süzgecin elediği radarlar görünsün ("0 radar" nedeni okunabilsin). */
+	@Test
+	public void taniSatiri() throws Exception {
+		YoldaRouteRadars.parse(new JSONObject(SAMPLE));
+		String s = YoldaRouteRadars.lastParse;
+		assertEquals("sunucu 3 radar, 1 koridor · listede 4 · etkinlik 1:1 3:3 · birim 1:1 2:3", s);
+		YoldaRouteRadars.parse(new JSONObject("{\"success\":true,\"data\":{\"RadarCount\":0,\"FromDistrict\":\"A\"}}"));
+		assertTrue("liste yoksa alan adları yazılmalı: " + YoldaRouteRadars.lastParse,
+				YoldaRouteRadars.lastParse.startsWith("sunucu 0 radar, -1 koridor · listede 0 · alanlar ")
+						&& YoldaRouteRadars.lastParse.contains("FromDistrict"));
+	}
+
 	@Test
 	public void hataYaniti() throws Exception {
 		try {

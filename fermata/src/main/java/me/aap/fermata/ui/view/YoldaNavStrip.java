@@ -8,6 +8,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -29,11 +30,19 @@ import me.aap.fermata.ui.fragment.YoldaRadarCore;
 
 /**
  * Yol şeridi (tasarım 3: "Başka sayfadayken"): Maps arka planda yol tarif ederken Navigasyon kartının
- * görünmediği her sayfada çalışma alanının üstünde ince bir şerit. Sayfayı örtmez, içeriği aşağı iter.
+ * görünmediği her sayfada bir şerit. Üç yer:
+ * <ul>
+ * <li>Sayfanın başlık yuvası varsa ({@link #titleSlot}, ör. Pano / Izgara) başlığın yerinde; içerik itilmez
+ * (araç fotoğrafı, 13 Ara: üstte ayrı şerit 384 dp'lik ekranda kartları eziyordu).</li>
+ * <li>Bekleme saati açıkken altta, saatin yazılarının yerinde (saatin kadranını örtmez).</li>
+ * <li>Başka sayfada çalışma alanının üstünde; içeriği aşağı iter.</li>
+ * </ul>
  * Solda dönüş oku, mesafe, ne yapılacağı ve varış; radar yakınsa turuncu hap. Dokununca Maps açılır.
  */
 public final class YoldaNavStrip extends LinearLayout {
 	private static final int TAG = 0x7f0b5e44; // arama ekranı 5e41, 5e42; tuş takımı 5e43
+	/** Başlık yuvası işareti. */
+	private static final int SLOT = 0x7f0b5e45;
 	/** Şerit yüksekliği ve çevresindeki pay (dp). */
 	public static final int H_DP = 64, GAP_DP = 8;
 	private static final List<WeakReference<MainActivityDelegate>> acts = new ArrayList<>();
@@ -41,6 +50,10 @@ public final class YoldaNavStrip extends LinearLayout {
 	private static boolean listening;
 
 	private final MainActivityDelegate a;
+	/** Başlık yuvasında (küçük boy, kendi payı yok). */
+	private final boolean inSlot;
+	/** Bekleme saati açıkken altta. */
+	private boolean atBottom;
 	private final ImageView arrow;
 	private final TextView dist, street, sub, radar;
 
@@ -98,6 +111,15 @@ public final class YoldaNavStrip extends LinearLayout {
 
 	@Nullable
 	private static YoldaNavStrip find(MainActivityDelegate a) {
+		YoldaNavStrip s = overlay(a);
+		if (s != null) return s;
+		FrameLayout slot = findSlot(a);
+		return (slot != null) ? inSlot(slot) : null;
+	}
+
+	/** Çalışma alanının üstündeki (ya da saat açıkken alttaki) şerit; yuvadaki sayılmaz. */
+	@Nullable
+	private static YoldaNavStrip overlay(MainActivityDelegate a) {
 		View host = a.findViewById(R.id.main_activity);
 		if (!(host instanceof ViewGroup g)) return null;
 		for (int i = 0; i < g.getChildCount(); i++)
@@ -105,32 +127,128 @@ public final class YoldaNavStrip extends LinearLayout {
 		return null;
 	}
 
+	@Nullable
+	private static YoldaNavStrip inSlot(FrameLayout slot) {
+		for (int i = 0; i < slot.getChildCount(); i++)
+			if ((slot.getChildAt(i) instanceof YoldaNavStrip s) && (s.getTag(TAG) != null)) return s;
+		return null;
+	}
+
+	/** Etkin sayfadaki görünür başlık yuvası (yoksa null). */
+	@Nullable
+	private static FrameLayout findSlot(MainActivityDelegate a) {
+		androidx.fragment.app.Fragment f = a.getActiveFragment();
+		View root = (f != null) ? f.getView() : null;
+		return (root != null) ? findSlot(root) : null;
+	}
+
+	@Nullable
+	private static FrameLayout findSlot(View v) {
+		if (v.getVisibility() != VISIBLE) return null;
+		if ((v instanceof FrameLayout f) && (v.getTag(SLOT) != null)) return v.isAttachedToWindow() ? f : null;
+		if (!(v instanceof ViewGroup g)) return null;
+		for (int i = 0; i < g.getChildCount(); i++) {
+			FrameLayout r = findSlot(g.getChildAt(i));
+			if (r != null) return r;
+		}
+		return null;
+	}
+
+	/**
+	 * Sayfa başlığını şerit yuvasına sarar: yol tarifi varken şerit başlığın yerine geçer (başlık gizlenir,
+	 * içerik aşağı itilmez); tarif bitince başlık geri gelir. Yuva ekrana gelince şerit kendiliğinden yerleşir.
+	 */
+	public static FrameLayout titleSlot(MainActivityDelegate a, View title) {
+		FrameLayout f = new FrameLayout(title.getContext());
+		f.setTag(SLOT, Boolean.TRUE);
+		f.addView(title, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
+		f.addOnAttachStateChangeListener(new OnAttachStateChangeListener() {
+			@Override
+			public void onViewAttachedToWindow(View v) {
+				v.post(() -> {
+					if (v.isAttachedToWindow()) sync(a);
+				});
+			}
+
+			@Override
+			public void onViewDetachedFromWindow(View v) {
+			}
+		});
+		return f;
+	}
+
+	private static void titleVisible(FrameLayout slot, boolean on) {
+		for (int i = 0; i < slot.getChildCount(); i++) {
+			View c = slot.getChildAt(i);
+			if (!(c instanceof YoldaNavStrip)) c.setVisibility(on ? VISIBLE : INVISIBLE);
+		}
+	}
+
+	private static boolean clockShowing(MainActivityDelegate a) {
+		return YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity));
+	}
+
 	private static void show(MainActivityDelegate a) {
 		View host = a.findViewById(R.id.main_activity);
 		if (!(host instanceof ConstraintLayout cl)) return;
-		YoldaNavStrip s = find(a);
+		boolean clock = clockShowing(a);
+		FrameLayout slot = clock ? null : findSlot(a);
+		YoldaNavStrip s = (slot != null) ? inSlot(slot) : overlay(a);
+		// yer değişti (saat açıldı / kapandı, yuvalı sayfaya geçildi): eskisi kalkar
+		if (slot != null) remove(overlay(a));
+		else {
+			FrameLayout old = findSlot(a);
+			if (old != null) remove(inSlot(old));
+		}
 		if (s == null) {
-			s = new YoldaNavStrip(a);
+			s = new YoldaNavStrip(a, slot != null);
 			s.setTag(TAG, Boolean.TRUE);
-			ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, s.dp(H_DP));
-			lp.startToStart = lp.endToEnd = lp.topToTop = R.id.body_layout;
-			s.setElevation(s.dp(20)); // arama şeridi / ekranı (30) üstünde kalır
-			cl.addView(s, lp);
+			if (slot != null) {
+				slot.addView(s, new FrameLayout.LayoutParams(-1, -1));
+				titleVisible(slot, false);
+			} else {
+				ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, s.dp(H_DP));
+				lp.startToStart = lp.endToEnd = lp.topToTop = R.id.body_layout;
+				s.setElevation(s.dp(20)); // arama şeridi / ekranı (30) ve bekleme saati (12) üstünde kalır
+				cl.addView(s, lp);
+			}
 			s.setAlpha(0f);
 			s.animate().alpha(1f).setDuration(160).start();
-			a.setYoldaNavStrip(s.dp(H_DP + 2 * GAP_DP));
 		}
+		// yuvada ya da saatin altında: sayfa payı yok (saat açıkken gövde zaten gizli, payı değiştirmeye gerek yok)
+		if (slot != null) a.setYoldaNavStrip(0);
+		else if (!clock) a.setYoldaNavStrip(s.dp(H_DP + 2 * GAP_DP));
+		s.atBottom = clock;
 		s.place();
 		s.render();
 	}
 
+	private static void remove(@Nullable YoldaNavStrip s) {
+		if (s == null) return;
+		s.setTag(TAG, null);
+		if (s.getParent() instanceof FrameLayout f && (f.getTag(SLOT) != null)) {
+			f.removeView(s);
+			titleVisible(f, true);
+		} else if (s.getParent() instanceof ViewGroup g) g.removeView(s);
+	}
+
 	private static void hide(MainActivityDelegate a) {
-		YoldaNavStrip s = find(a);
-		if (s != null) {
-			s.setTag(TAG, null);
-			if (s.getParent() instanceof ViewGroup g) g.removeView(s);
-		}
+		remove(overlay(a));
+		FrameLayout slot = findSlot(a);
+		if (slot != null) remove(inSlot(slot));
 		a.setYoldaNavStrip(0);
+	}
+
+	/** Bekleme saati: şerit altta mı (saat yazılarını ona göre bırakır). */
+	public static boolean atBottom(MainActivityDelegate a) {
+		YoldaNavStrip s = overlay(a);
+		return (s != null) && s.atBottom;
+	}
+
+	/** Test: şerit başlık yuvasında mı. */
+	public static boolean inTitleForTest(MainActivityDelegate a) {
+		YoldaNavStrip s = find(a);
+		return (s != null) && s.inSlot;
 	}
 
 	/** Test: şeride dokun. */
@@ -148,9 +266,11 @@ public final class YoldaNavStrip extends LinearLayout {
 		return (s == null) ? null : (s.dist.getText() + " | " + s.street.getText() + " | " + s.sub.getText());
 	}
 
-	private YoldaNavStrip(MainActivityDelegate a) {
+	private YoldaNavStrip(MainActivityDelegate a, boolean inSlot) {
 		super(a.getContext());
 		this.a = a;
+		this.inSlot = inSlot;
+		int big = inSlot ? 40 : 48; // yuvada (52 dp'lik başlık satırı) bir boy küçük
 		Context ctx = getContext();
 		YoldaStyle.Theme th = YoldaStyle.current(ctx);
 		setOrientation(HORIZONTAL);
@@ -178,8 +298,8 @@ public final class YoldaNavStrip extends LinearLayout {
 		ab.setColor(YoldaStyle.alpha(th.accent, 0.28f));
 		arrow.setBackground(ab);
 		arrow.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-		addView(arrow, new LayoutParams(dp(48), dp(48)));
-		dist = label(ctx, 24, 0xFFFFFFFF);
+		addView(arrow, new LayoutParams(dp(big), dp(big)));
+		dist = label(ctx, inSlot ? 21 : 24, 0xFFFFFFFF);
 		dist.setFontFeatureSettings("tnum");
 		LayoutParams dl = new LayoutParams(-2, -2);
 		dl.leftMargin = dp(12);
@@ -187,8 +307,8 @@ public final class YoldaNavStrip extends LinearLayout {
 		LinearLayout info = new LinearLayout(ctx);
 		info.setOrientation(VERTICAL);
 		info.setPadding(dp(12), 0, dp(8), 0);
-		street = label(ctx, 17, 0xFFFFFFFF);
-		sub = label(ctx, 13, 0xCCFFFFFF);
+		street = label(ctx, inSlot ? 15 : 17, 0xFFFFFFFF);
+		sub = label(ctx, inSlot ? 12 : 13, 0xCCFFFFFF);
 		sub.setFontFeatureSettings("tnum");
 		info.addView(street);
 		info.addView(sub);
@@ -200,17 +320,25 @@ public final class YoldaNavStrip extends LinearLayout {
 		rb.setCornerRadius(dp(999));
 		rb.setColor(0xFFFDBA74);
 		radar.setBackground(rb);
-		addView(radar, new LayoutParams(-2, dp(36)));
+		addView(radar, new LayoutParams(-2, dp(inSlot ? 32 : 36)));
+		if (inSlot) setPadding(dp(6), 0, dp(8), 0);
 	}
 
 	/** Şerit sayfanın üst payının içinde (sayfa kendi payını alıyorsa onun altında). */
 	private void place() {
 		if (!(getLayoutParams() instanceof ConstraintLayout.LayoutParams lp)) return;
-		int top = a.yoldaBodyBaseTop() + dp(GAP_DP);
 		View body = a.findViewById(R.id.body_layout);
 		int left = ((body != null) ? body.getPaddingLeft() : 0) + dp(GAP_DP);
-		if ((lp.topMargin != top) || (lp.leftMargin != left) || (lp.rightMargin != dp(GAP_DP))) {
+		int top = atBottom ? 0 : (a.yoldaBodyBaseTop() + dp(GAP_DP));
+		int bottom = atBottom ? dp(GAP_DP) : 0;
+		int tt = atBottom ? ConstraintLayout.LayoutParams.UNSET : R.id.body_layout;
+		int bb = atBottom ? R.id.body_layout : ConstraintLayout.LayoutParams.UNSET;
+		if ((lp.topMargin != top) || (lp.bottomMargin != bottom) || (lp.leftMargin != left) || (lp.rightMargin != dp(GAP_DP))
+				|| (lp.topToTop != tt) || (lp.bottomToBottom != bb)) {
+			lp.topToTop = tt;
+			lp.bottomToBottom = bb;
 			lp.topMargin = top;
+			lp.bottomMargin = bottom;
 			lp.leftMargin = left;
 			lp.rightMargin = dp(GAP_DP);
 			setLayoutParams(lp);

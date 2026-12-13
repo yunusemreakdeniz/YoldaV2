@@ -2209,7 +2209,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		dl.addView(phDate);
 		phDate.setEllipsize(TextUtils.TruncateAt.END);
 		hello.addView(dl);
-		head.addView(hello, new LinearLayout.LayoutParams(0, -2, 1f));
+		// yol tarifi varken şerit selamın yerinde (içerik aşağı itilmez)
+		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(0, -2, 1f);
+		hlp.rightMargin = dp(8);
+		head.addView(me.aap.fermata.ui.view.YoldaNavStrip.titleSlot(a, hello), hlp);
 		// başlık artık tam genişlikte (video + kartların üstünde tek şerit): selam her zaman sığar
 		boolean narrowRight = (dm.widthPixels / dm.density) < 560;
 
@@ -2482,7 +2485,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		TextView tt = text(ctx, title, 20, true, t.ink);
 		tt.setSingleLine(true);
 		legible(tt);
-		top.addView(tt, new LinearLayout.LayoutParams(0, -2, 1f));
+		// yol tarifi varken şerit "Pano" yazısının yerinde (üstte ayrı şerit kartları aşağı itiyordu; araç, 13 Ara)
+		LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(0, -1, 1f);
+		slotLp.rightMargin = dp(10);
+		top.addView(me.aap.fermata.ui.view.YoldaNavStrip.titleSlot(a, tt), slotLp);
 		top.addView(headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx)), new LinearLayout.LayoutParams(-2, dp(SEG_DP)));
 		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, dp(52));
 		tl.bottomMargin = dp(10);
@@ -10079,10 +10085,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					android.util.TypedValue.COMPLEX_UNIT_SP);
 			tt.setLayoutParams(new LinearLayout.LayoutParams(0, dp(32), 1f));
 		}
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(48));
-		lp.leftMargin = dp(6);
 		head.addView(me.aap.fermata.ui.view.YoldaKit.round(head.getContext(), icon, desc, me.aap.fermata.ui.view.YoldaKit.Kind.GHOST, 48,
-				v -> onClick.run()), head.getChildCount() - 1, lp);
+				v -> onClick.run()), head.getChildCount() - 1, overlayHeadLp());
+	}
+
+	/** Panel başlığındaki yuvarlak simge (＋ ✎ ✕): hepsi 48 dp, aralarında eşit 8 dp (✕'te pay yoktu, aralık eşit değildi). */
+	private LinearLayout.LayoutParams overlayHeadLp() {
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(48));
+		lp.leftMargin = dp(8);
+		return lp;
 	}
 
 	/** Favoriye ne eklenecek: çalan, TV, radyo, YouTube kanalı, şarkı / sanatçı, web sayfası. */
@@ -10636,7 +10647,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		TextView tt = me.aap.fermata.ui.view.YoldaKit.one(ctx, title, 22, true, t.ink);
 		head.addView(tt, new LinearLayout.LayoutParams(0, -2, 1f));
 		head.addView(me.aap.fermata.ui.view.YoldaKit.round(ctx, R.drawable.yi_close, "Kapat", me.aap.fermata.ui.view.YoldaKit.Kind.GHOST, 48,
-				v -> closeOverlay()), new LinearLayout.LayoutParams(dp(48), dp(48)));
+				v -> closeOverlay()), overlayHeadLp());
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
 		hlp.bottomMargin = dp(8);
 		box.addView(head, hlp);

@@ -210,6 +210,7 @@ public final class YoldaIdleClock extends View {
 		}).start();
 		post(this::logCovering);
 		post(this::hideUnder);
+		YoldaNavStrip.sync(a); // yol tarifi varsa şerit alta, yazıların yerine
 	}
 
 	/** Saat açılırken gizlenen, saatin altında kalan görünümler (kapanınca geri açılır). */
@@ -301,7 +302,10 @@ public final class YoldaIdleClock extends View {
 	private void hide() {
 		if (getVisibility() != VISIBLE) return;
 		restoreBody();
-		animate().alpha(0f).setDuration(200).withEndAction(() -> setVisibility(GONE)).start();
+		animate().alpha(0f).setDuration(200).withEndAction(() -> {
+			setVisibility(GONE);
+			YoldaNavStrip.sync(a); // şerit yeniden başlığa / üste
+		}).start();
 	}
 
 	/** Testler için: saat görünüyor mu. */
@@ -343,7 +347,9 @@ public final class YoldaIdleClock extends View {
 		}
 
 		boolean playing = simple && isPlaying();
-		float textBlock = dp(playing ? 118 : 70);
+		// yol tarifi şeridi altta: "Uyandırmak için dokunun" yerine o durur, kadran şeridin üstünde kalır
+		boolean nav = YoldaNavStrip.atBottom(a);
+		float textBlock = dp(playing ? 118 : 70) + (nav ? dp(YoldaNavStrip.H_DP + 2 * YoldaNavStrip.GAP_DP - 22) : 0);
 		float d = Math.min(w * 0.8f, h - textBlock - dp(28));
 		d = Math.max(dp(120), Math.min(d, dp(420)));
 		float cx = w / 2f, cy = (h - textBlock) / 2f + dp(6), R = d / 2f;
@@ -418,6 +424,7 @@ public final class YoldaIdleClock extends View {
 			cv.drawText(nowLine(), cx, ty, p);
 			p.setTypeface(Typeface.DEFAULT);
 		}
+		if (nav) return;
 		ty += dp(30);
 		p.setTextSize(sp(13));
 		String hint = "Uyandırmak için dokunun";
