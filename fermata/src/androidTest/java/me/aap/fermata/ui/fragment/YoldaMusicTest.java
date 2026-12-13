@@ -257,21 +257,23 @@ public class YoldaMusicTest {
 				R.id.yolda_weather_fragment, R.id.yolda_music, R.id.home_fragment};
 		int silent = 0;
 		for (int id : pages) {
+			int at = YoldaLog.read(ctx()).length();
 			onMain(a -> a.showFragment(id));
 			waitIdle(3500);
 			boolean on = soundActive();
-			if (!on) silent++;
+			if (!on && !stallRecovered(at)) silent++;
 			Log.i(TAG, "Müzik sayfa " + id + ": " + videoState());
 		}
 		// ana sayfa yeniden kurulur (görünüm değişir): küçük ekrana taşınan sayfa ekrandan düşmemeli
 		for (String v : new String[]{"pano", "deck"}) {
+			int at = YoldaLog.read(ctx()).length();
 			onMain(a -> {
 				if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.setHomeView(v);
 				return null;
 			});
 			waitIdle(4000);
 			boolean on = soundActive();
-			if (!on) silent++;
+			if (!on && !stallRecovered(at)) silent++;
 			Log.i(TAG, "Müzik görünüm " + v + ": " + videoState());
 		}
 		shot("muzik_gezinme");
@@ -337,6 +339,15 @@ public class YoldaMusicTest {
 	// ---- denetimler ----
 
 	/** Ses gerçekten çıkıyor mu: müzik akışı etkin (sessiz web videosu ses akışı açmaz). */
+	/**
+	 * Bu adımda emülatöre özgü "25 sn ilerlemedi" kurtarması oldu mu: emülatörde ses kartı yok, şarkının süresi
+	 * ilerlemez, uygulama şarkıyı yeniden açar; o anki kısa sessizlik gezinmeden değil, emülatördendir.
+	 */
+	private boolean stallRecovered(int since) {
+		String all = YoldaLog.read(ctx());
+		return all.substring(Math.min(since, all.length())).contains("ilerlemedi");
+	}
+
 	private boolean soundActive() {
 		// Emülatör ses kartsız (-noaudio): web sayfasının sesi sisteme "çalan müzik" olarak görünmeyebilir. Doğrudan
 		// akışta oynatıcının durumu, YouTube oynatıcısında videonun sessiz olmayıp ilerlemesi ölçülür.

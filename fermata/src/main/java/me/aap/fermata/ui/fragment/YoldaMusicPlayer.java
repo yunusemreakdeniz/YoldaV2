@@ -56,6 +56,8 @@ public final class YoldaMusicPlayer {
 	private static double lastT = -1;
 	private static long lastMoveAt;
 	private static int noWebTicks;
+	/** Son kurtarmanın açtığı saniye. */
+	private static double recoverT;
 	private static int reloads;
 	private static String lastLoggedOther;
 	// sitede çalanın son okunan konumu (telefon kumandasındaki ilerleme çubuğu için)
@@ -138,8 +140,23 @@ public final class YoldaMusicPlayer {
 
 	/** Her ekran açılışında (MainActivityDelegate): bekleyen şarkı varsa ve bu ekran uygunsa kaldığı yerden sürer. */
 	public static void screenReady(MainActivityDelegate a) {
-		if ((parked == null) || !viaWeb || (nowId == null)) return;
+		if (!viaWeb || (nowId == null)) return;
 		if (a.isCarActivity() != hostWasCar) return; // araçta çalan şarkı telefonda açılmaz (ve tersi)
+		if (parked == null) {
+			// Şarkı çalarken ekran yeniden kuruldu (döndürme / bellek): Android eski sayfayı kendisi geri yüklüyor ama
+			// şarkı baştan ve sessiz açılıyordu, müzik bunu fark etmiyordu (emülatör testi, 13 Ara: 42 sn ses yok).
+			// Şarkı yeni ekranda kaldığı yerden bilerek yeniden açılır.
+			MainActivityDelegate prev = actRef.get();
+			if ((prev == null) || (prev == a)) return;
+			String id = nowId;
+			handler().postDelayed(() -> {
+				if (!viaWeb || !id.equals(nowId) || (parked != null)) return;
+				if (!alive(a)) return;
+				actRef = new WeakReference<>(a);
+				recover("ekran yeniden kuruldu");
+			}, 1500);
+			return;
+		}
 		String why = parked;
 		// ekran kurulurken sayfa açılmasın: biraz sonra
 		handler().postDelayed(() -> {
@@ -822,6 +839,9 @@ public final class YoldaMusicPlayer {
 		if (t >= 0 && Math.abs(t - lastT) > 0.2) {
 			lastT = t;
 			lastMoveAt = now;
+			// kurtarmadan sonra şarkı düzgün ilerliyor: sayaç sıfırlanır (önceden uzun bir şarkıda birkaç ekran
+			// değişimi, sorunsuz çalan şarkıyı "toparlanamadı" diye atlatabiliyordu)
+			if ((reloads > 0) && (t > recoverT + 20)) reloads = 0;
 		}
 		if (songEnded(false, ended, t, d)) {
 			advance();
@@ -957,6 +977,7 @@ public final class YoldaMusicPlayer {
 		reloads++;
 		lastMoveAt = SystemClock.elapsedRealtime();
 		int sec = (int) Math.max(0, lastT);
+		recoverT = sec;
 		YoldaLog.add("Müzik: " + why + ", şarkı " + sec + ". saniyeden yeniden açılıyor");
 		if (why.contains("ana sayfa")) {
 			homeFailAt = SystemClock.elapsedRealtime();
