@@ -235,7 +235,10 @@ public class YoldaMusicTest {
 			waitIdle(1500);
 			java.util.regex.Matcher m = java.util.regex.Pattern.compile("ses (\\d+(?:\\.\\d+)?) sn'de geldi")
 					.matcher(YoldaLog.read(ctx()).substring(mark));
-			if (m.find()) ms = Math.round(Double.parseDouble(m.group(1)) * 1000);
+			// son satır bu şarkınındır: önceki testten kalan şarkının kurtarması da "ses geldi" yazabiliyor
+			String last = null;
+			while (m.find()) last = m.group(1);
+			if (last != null) ms = Math.round(Double.parseDouble(last) * 1000);
 			worst = Math.max(worst, ms);
 			Log.i(TAG, "PERF müzik başlama (" + q + "): " + ms + " ms");
 			YoldaLog.add("PERF müzik başlama (" + q + "): " + ms + " ms");
