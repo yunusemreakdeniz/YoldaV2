@@ -491,14 +491,18 @@ public final class YoldaMusicPlayer {
 	/** Görünümsüz sayfanın durumu (günlük için): neden görünüm kurulmadığı anlaşılsın. */
 	private static String pageState(MainActivityDelegate a, Fragment e) {
 		try {
-			var act = a.getAppActivity();
+			Object act = a.getAppActivity();
 			var fm = a.getSupportFragmentManager();
-			return "etkinlik " + Integer.toHexString(System.identityHashCode(act)) + " " + act.getLifecycle().getCurrentState()
-					+ (act.isFinishing() ? " bitiyor" : "") + (act.isDestroyed() ? " yok edildi" : "")
+			String life = (act instanceof androidx.lifecycle.LifecycleOwner lo) ? String.valueOf(lo.getLifecycle().getCurrentState()) : "?";
+			boolean fin = (act instanceof android.app.Activity ac) && ac.isFinishing();
+			boolean dead = (act instanceof android.app.Activity ac2) && ac2.isDestroyed();
+			View fl = a.findViewById(R.id.frame_layout);
+			return "etkinlik " + Integer.toHexString(System.identityHashCode(act)) + " " + life
+					+ (fin ? " bitiyor" : "") + (dead ? " yok edildi" : "")
 					+ " · sayfa " + e.getLifecycle().getCurrentState() + (e.isAdded() ? " ekli" : " ekli değil")
 					+ (e.isHidden() ? " gizli" : "") + (e.isDetached() ? " ayrık" : "") + (e.isRemoving() ? " kaldırılıyor" : "")
 					+ " · yönetici " + (fm.isDestroyed() ? "yok edildi" : fm.isStateSaved() ? "durum kaydedildi" : "açık")
-					+ " · kap " + ((act.findViewById(R.id.frame_layout) != null) ? "var" : "yok")
+					+ " · kap " + ((fl == null) ? "yok" : fl.isAttachedToWindow() ? "var" : "ekrandan kopuk")
 					+ " · sayfa sayısı " + fm.getFragments().size();
 		} catch (Throwable ex) {
 			return "durum okunamadı: " + ex;
