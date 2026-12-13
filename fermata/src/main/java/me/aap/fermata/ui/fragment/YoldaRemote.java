@@ -152,13 +152,7 @@ public final class YoldaRemote extends FrameLayout {
 	@Nullable
 	static MainActivityDelegate phone() {
 		MainActivityDelegate p = phoneRef.get();
-		if (p == null) return null;
-		try {
-			View h = p.findViewById(R.id.main_activity);
-			return ((h != null) && h.isAttachedToWindow()) ? p : null;
-		} catch (Throwable ex) {
-			return null;
-		}
+		return YoldaMusicPlayer.alive(p) ? p : null;
 	}
 
 	/** Bağlı araç ekranı (yoksa null). */
@@ -167,13 +161,7 @@ public final class YoldaRemote extends FrameLayout {
 		MainActivityDelegate t = testCar;
 		if (t != null) return t;
 		MainActivityDelegate c = carRef.get();
-		if (c == null) return null;
-		try {
-			View h = c.findViewById(R.id.main_activity);
-			return ((h != null) && h.isAttachedToWindow()) ? c : null;
-		} catch (Throwable ex) {
-			return null;
-		}
+		return YoldaMusicPlayer.alive(c) ? c : null;
 	}
 
 	/** Kumanda açık mı olmalı: açar, kapatır ya da yeniler. */

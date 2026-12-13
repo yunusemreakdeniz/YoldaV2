@@ -106,9 +106,17 @@ public final class YoldaMusicPlayer {
 	/** Şarkı araç ekranında mı başlatıldı (ekran kapanınca hangisinde süreceği). */
 	private static boolean hostWasCar;
 
-	private static boolean alive(@Nullable MainActivityDelegate a) {
+	/**
+	 * Ekran gerçekten açık mı. Ekran yeniden kurulunca eski ekranın görünümü bir süre "bağlı" görünüyordu: müzik yok
+	 * edilmiş ekrana bağlı kalıyor, sayfayı ona kurmaya çalışıp hiç çalmıyordu (emülatör testi, 13 Ara). Ekranın ve
+	 * sayfa yöneticisinin yok edilmemiş olması da aranır.
+	 */
+	static boolean alive(@Nullable MainActivityDelegate a) {
 		if (a == null) return false;
 		try {
+			Object act = a.getAppActivity();
+			if ((act instanceof android.app.Activity ac) && (ac.isDestroyed() || ac.isFinishing())) return false;
+			if (a.getSupportFragmentManager().isDestroyed()) return false;
 			View h = a.findViewById(R.id.main_activity);
 			return (h != null) && h.isAttachedToWindow();
 		} catch (Throwable ex) {
