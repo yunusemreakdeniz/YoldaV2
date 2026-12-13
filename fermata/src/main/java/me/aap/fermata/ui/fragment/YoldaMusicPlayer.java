@@ -467,6 +467,9 @@ public final class YoldaMusicPlayer {
 	 * kurulmuyordu: yükleme isteği boşa gidiyor, müzik bir daha çalmıyordu (emülatör testi, 13 Ara). Görünümsüz
 	 * kalan sayfa kaldırılıp yenisi kurulur.
 	 */
+	/** Görünümsüz sayfa yenisiyle değiştirildi: şarkı yenisine yüklenmeli. */
+	private static boolean pageRenewed;
+
 	@Nullable
 	private static Object pageFragment(MainActivityDelegate a) {
 		Fragment f = ytFragment(a);
@@ -476,6 +479,7 @@ public final class YoldaMusicPlayer {
 		try {
 			a.getSupportFragmentManager().beginTransaction().remove(e).commitNowAllowingStateLoss();
 			YoldaLog.add("Müzik: arkadaki sayfa görünümsüz kalmıştı, yeniden kuruldu");
+			pageRenewed = true;
 			return a.ensureFragment(R.id.youtube_fragment);
 		} catch (Throwable ex) {
 			Log.e(ex, "YouTube sayfası yeniden kurulamadı");
@@ -519,9 +523,15 @@ public final class YoldaMusicPlayer {
 				if (cur == null) return;
 				Object t = pageFragment(cur);
 				if (t == null) return;
+				// web görünümü hiç yoksa (sayfa yeni kuruldu) yükle; varsa ve adresi henüz boşsa sayfa yükleniyordur:
+				// yeniden yüklemek yüklemeyi baştan başlatıp yavaş ağda hiç bitirmiyordu (emülatör testi, 13 Ara).
+				// Sayfa kendi ana sayfasını bizimkinin üstüne yüklediyse (adres var, şarkı değil) ilk iki denemede düzelt.
+				boolean noWeb = !(t instanceof Fragment fr) || (webOf(fr) == null) || pageRenewed;
+				if (!noWeb || (t instanceof Fragment fr2) && (webOf(fr2) != null)) pageRenewed = false;
 				String u = urlOf(t);
-				if ((u == null) || (!onlyEmpty && !u.contains(id))) {
-					if (u == null) YoldaLog.add("Müzik: sayfa henüz boş, şarkı yeniden yükleniyor");
+				boolean other = (u != null) && !u.contains(id) && !onlyEmpty;
+				if (noWeb || other) {
+					YoldaLog.add("Müzik: " + (noWeb ? "sayfa görünümü yeni kuruldu" : "sayfa başka adreste") + ", şarkı yükleniyor");
 					openedAt = SystemClock.elapsedRealtime();
 					loadInto(t, url);
 				}
