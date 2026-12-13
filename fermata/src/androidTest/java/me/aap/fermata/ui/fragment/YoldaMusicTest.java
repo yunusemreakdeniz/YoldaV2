@@ -190,12 +190,18 @@ public class YoldaMusicTest {
 	private long startSong(String query) throws Exception {
 		List<YtMusic.Track> list = YtMusic.search(query).get(null, 45, TimeUnit.SECONDS);
 		Assume.assumeTrue("Arama sonucu yok", (list != null) && (list.size() >= 2));
+		String id = list.get(0).id();
 		long t0 = SystemClock.elapsedRealtime();
 		onMain(a -> {
 			MusicFragment.playTracks(a, list, 0);
 			return null;
 		});
-		boolean sound = waitFor(50_000, this::soundActive);
+		// bu şarkının sesi (önceki şarkının sesi sayılmasın)
+		boolean sound = waitFor(50_000, () -> {
+			String u = onMain(this::youtubeUrl);
+			boolean here = MusicFragment.playingViaYoutube() ? ((u != null) && u.contains(id)) : id.equals(MusicFragment.nowPlayingId());
+			return here && soundActive();
+		});
 		long ms = SystemClock.elapsedRealtime() - t0;
 		if (!sound) {
 			String log = YoldaLog.read(ctx());
@@ -250,10 +256,22 @@ public class YoldaMusicTest {
 			if (!on) silent++;
 			Log.i(TAG, "Müzik sayfa " + id + ": " + videoState());
 		}
+		// ana sayfa yeniden kurulur (görünüm değişir): küçük ekrana taşınan sayfa ekrandan düşmemeli
+		for (String v : new String[]{"pano", "deck"}) {
+			onMain(a -> {
+				if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.setHomeView(v);
+				return null;
+			});
+			waitIdle(4000);
+			boolean on = soundActive();
+			if (!on) silent++;
+			Log.i(TAG, "Müzik görünüm " + v + ": " + videoState());
+		}
 		shot("muzik_gezinme");
 		String since = YoldaLog.read(ctx()).substring(Math.min(mark, YoldaLog.read(ctx()).length()));
 		logMusic(since);
-		assertTrue("Ekran değişirken sayfa kapanmamalı:\n" + since, !since.contains("sayfa kapanmış") && !since.contains("yeniden açılıyor"));
+		// emülatörde ses kartı yok: şarkının süresi ilerlemez, "25 sn ilerlemedi" kurtarması burada beklenir (araçta olmaz)
+		assertTrue("Ekran değişirken sayfa kaybolmamalı:\n" + since, !since.contains("sayfa kapanmış") && !since.contains("web görünümü yok"));
 		assertTrue("Gezinirken müzik susmamalı (" + silent + " sayfada sessiz)", silent == 0);
 	}
 

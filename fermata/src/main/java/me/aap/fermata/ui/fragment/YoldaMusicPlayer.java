@@ -459,7 +459,20 @@ public final class YoldaMusicPlayer {
 			else loadInto(existing, url);
 			return;
 		}
-		Object f = existing;
+		openPage(a, tr.id(), url);
+	}
+
+	/** Son sayfa açma (ilk açılış / kurtarma) anı: sayfa kurulurken "sayfa kapanmış" sanılmasın. */
+	private static long openedAt;
+
+	/**
+	 * Arkadaki YouTube sayfasında şarkıyı açar. Sayfa yeni kuruluyorsa görünümü henüz olmayabilir: YouTube sayfası
+	 * görünümsüzken yükleme isteğini sessizce yok sayıyordu ve kurtarma bir daha denemiyordu, müzik bir daha çalmıyordu
+	 * (emülatör testi, 13 Ara: ekran yeniden kurulunca 40 sn ses yok). Sayfa hazır olana dek birkaç kez denenir.
+	 */
+	private static void openPage(MainActivityDelegate a, String id, String url) {
+		openedAt = SystemClock.elapsedRealtime();
+		Object f = ytFragment(a);
 		if (f == null) f = a.ensureFragment(R.id.youtube_fragment);
 		YoldaLog.add("Müzik: arkadaki sayfa " + ((f == null) ? "kurulamadı" : ("hazır, görünüm "
 				+ ((f instanceof Fragment fr) && (fr.getView() != null) ? "var" : "yok"))));
@@ -473,15 +486,26 @@ public final class YoldaMusicPlayer {
 			}
 		}
 		if (f == null) return;
-		Object ff = f;
-		loadInto(ff, url);
-		// Sekme ilk kez açılıyorsa kendi ana sayfasını yükleyip bizimkinin üstüne yazabilir: yeniden dene
-		for (long d : new long[]{800, 2500}) {
+		loadInto(f, url);
+		// Sekme ilk kez açılıyorsa kendi ana sayfasını yükleyip bizimkinin üstüne yazabilir; görünüm sonradan
+		// kurulabilir: yeniden dene (son denemede yalnız sayfa hâlâ boşsa)
+		long[] at = {800, 2500, 5000, 8000};
+		for (int i = 0; i < at.length; i++) {
+			boolean onlyEmpty = i >= 2;
 			handler().postDelayed(() -> {
-				if (!tr.id().equals(nowId) || !viaWeb) return;
-				String u = urlOf(ff);
-				if ((u == null) || !u.contains(tr.id())) loadInto(ff, url);
-			}, d);
+				if (!id.equals(nowId) || !viaWeb) return;
+				MainActivityDelegate cur = act();
+				if (cur == null) return;
+				Object t = ytFragment(cur);
+				if (t == null) t = cur.ensureFragment(R.id.youtube_fragment);
+				if (t == null) return;
+				String u = urlOf(t);
+				if ((u == null) || (!onlyEmpty && !u.contains(id))) {
+					if (u == null) YoldaLog.add("Müzik: sayfa henüz boş, şarkı yeniden yükleniyor");
+					openedAt = SystemClock.elapsedRealtime();
+					loadInto(t, url);
+				}
+			}, at[i]);
 		}
 	}
 
@@ -636,8 +660,12 @@ public final class YoldaMusicPlayer {
 		int my = seq;
 		WebView w = web();
 		if (w == null) {
-			// Arkadaki sayfa ekran değişiminde kapandı: yeniden kur, şarkıyı kaldığı yerden aç
-			if (++noWebTicks == 4) recover("sayfa kapanmış");
+			// sayfa az önce açıldı / yeniden kuruluyor: görünümü birkaç saniye yok olabilir (önceden ikinci bir
+			// kurtarma başlıyor, şarkı iki kez baştan açılıyordu)
+			if (SystemClock.elapsedRealtime() - openedAt < 10_000) return;
+			// Arkadaki sayfa ekran değişiminde kapandı: yeniden kur, şarkıyı kaldığı yerden aç. Kurtarma boşa
+			// giderse 10 sn'de bir yeniden denenir (önceden bir kez denenip müzik bir daha çalmıyordu)
+			if (++noWebTicks % 10 == 4) recover("sayfa kapanmış");
 			return;
 		}
 		noWebTicks = 0;
@@ -787,10 +815,10 @@ public final class YoldaMusicPlayer {
 				Log.e(ex, "YouTube sayfası yeniden kurulamadı");
 			}
 		}
+		openedAt = SystemClock.elapsedRealtime();
+		String id = nowId;
 		handler().postDelayed(() -> {
-			Object f = ytFragment(a);
-			if (f == null) f = a.ensureFragment(R.id.youtube_fragment);
-			if (f != null) loadInto(f, url);
+			if ((id != null) && id.equals(nowId) && viaWeb) openPage(a, id, url);
 		}, (old != null) ? 700 : 0);
 	}
 
@@ -873,11 +901,7 @@ public final class YoldaMusicPlayer {
 		if (why.contains("ana sayfa")) {
 			homeFailAt = SystemClock.elapsedRealtime();
 			freshPage(a, watchUrl(tr.id(), sec));
-		} else {
-			Object f = ytFragment(a);
-			if (f == null) f = a.ensureFragment(R.id.youtube_fragment);
-			if (f != null) loadInto(f, watchUrl(tr.id(), sec));
-		}
+		} else openPage(a, tr.id(), watchUrl(tr.id(), sec));
 		forceSound(tr.id());
 	}
 

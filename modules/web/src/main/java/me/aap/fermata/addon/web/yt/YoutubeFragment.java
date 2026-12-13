@@ -189,6 +189,22 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			target.addView(v, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
 			v.setVisibility(View.VISIBLE);
 			moved = v;
+			// Pano / deste yeniden kurulunca küçük ekran kaldırılıyor: taşınan sayfa onunla birlikte ekrandan
+			// düşüyor, müzik sayfayı bulamayıp "sayfa kapanmış" sanıyor ve şarkı kesiliyordu (emülatör testi, 13 Ara).
+			// Küçük ekran kalkınca sayfa kendi yerine döner.
+			target.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+				@Override
+				public void onViewAttachedToWindow(@NonNull View t) {
+				}
+
+				@Override
+				public void onViewDetachedFromWindow(@NonNull View t) {
+					t.removeOnAttachStateChangeListener(this);
+					new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+						if ((moved == v) && (v.getParent() == t) && !t.isAttachedToWindow()) restore();
+					});
+				}
+			});
 			// pencereden ayrılıp yeniden bağlanan sayfa duraklatılmış olabilir: çizim ve zamanlayıcılar sürsün
 			if (web instanceof android.webkit.WebView wv) {
 				wv.onResume();
