@@ -68,7 +68,10 @@ public class YoldaStabilityTest {
 	public void start() {
 		MainActivityDelegate.skipSetupThisRun = true;
 		String pkg = ctx().getPackageName();
+		// izinlerin hepsi önceden verilir: izin penceresi ekranın önüne geçip etkinliği duraklatıyordu
 		for (String p : new String[]{"android.permission.RECORD_AUDIO", "android.permission.POST_NOTIFICATIONS",
+				"android.permission.READ_EXTERNAL_STORAGE", "android.permission.READ_MEDIA_AUDIO",
+				"android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_IMAGES",
 				"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"}) {
 			try {
 				InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(pkg, p);
