@@ -528,7 +528,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 						}), ca));
 		boolean ma = YoldaMessages.hasAccess(ctx);
 		col.addView(step(ctx, ma ? "✓" : "★", "Mesajları sesli oku (WhatsApp, Telegram, SMS)",
-				"Araçta gelen mesaj sesli okunur, \"Hey Yolda, yanıtla geliyorum\" diye sesle yanıtlanır. Ayarlar → "
+				"Araçta gelen mesaj sesli okunur, \"Merhaba Yolda, yanıtla geliyorum\" diye sesle yanıtlanır. Ayarlar → "
 						+ "Bildirimlere erişim → Yolda V2 → Aç.",
 				ma ? null : "İzni ver", v -> {
 					try {

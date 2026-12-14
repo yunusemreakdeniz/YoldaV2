@@ -125,7 +125,7 @@ public class YoldaSpeedRail extends LinearLayout {
 	}
 
 	/**
-	 * Yatay kip: dikey ana sayfada altta geniş Hey Yolda çubuğunun sağında (yüzen kabuk yok). Levha, hız ve radar
+	 * Yatay kip: dikey ana sayfada altta geniş Merhaba Yolda çubuğunun sağında (yüzen kabuk yok). Levha, hız ve radar
 	 * yan yana; zemin yok, yükseklik çubuğa sığar.
 	 */
 	public void setHorizontal() {

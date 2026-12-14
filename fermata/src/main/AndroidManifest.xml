@@ -908,7 +908,7 @@
             </intent-filter>
         </service>
 
-        <!-- Yolda: "Hey Yolda" araçtayken (uygulama telefonda arka planda) de mikrofonu duyabilsin -->
+        <!-- Yolda: "Merhaba Yolda" araçtayken (uygulama telefonda arka planda) de mikrofonu duyabilsin -->
         <service
             android:name="me.aap.fermata.ui.fragment.YoldaWakeService"
             android:exported="false"

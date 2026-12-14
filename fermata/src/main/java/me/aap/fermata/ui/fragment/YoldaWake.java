@@ -33,8 +33,8 @@ import me.aap.utils.log.Log;
 import me.aap.utils.ui.UiUtils;
 
 /**
- * "Hey Yolda" uyandırma sözcüğü: cihazda, internetsiz çalışan açık kaynak Vosk ses tanıma (Apache-2.0)
- * yalnız birkaç sözcüklük dilbilgisiyle dinler; "Hey Yolda" duyunca Yolda'nın sesli asistanını açar.
+ * "Merhaba Yolda" uyandırma ifadesi (önceden "Merhaba Yolda"): cihazda, internetsiz çalışan açık kaynak Vosk ses tanıma (Apache-2.0)
+ * yalnız birkaç sözcüklük dilbilgisiyle dinler; "Merhaba Yolda" duyunca Yolda'nın sesli asistanını açar.
  * Türkçe küçük model (~37 MB) ilk açılışta bir kez indirilir. Uygulama ekrandayken dinler, sesli asistan
  * konuşurken susar, sonra yeniden dinler.
  */
@@ -42,8 +42,12 @@ public final class YoldaWake {
 	private static final String PREF = "wake_enabled";
 	private static final String MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip";
 	private static final String MODEL_DIR = "vosk-tr";
+	/**
+	 * "Merhaba Yolda" (14 Ara 2026'ya dek "Merhaba Yolda"). Tek sözcükler de dilbilgisinde: model gündelik konuşmadaki
+	 * "yolda"/"yola"/"merhaba"yı tek başına verebilsin, her şeyi uyandırma ifadesine zorlamasın.
+	 */
 	static final String GRAMMAR =
-			"[\"hey yolda\", \"ey yolda\", \"yolda\", \"hey yola\", \"ey yola\", \"yola\", \"[unk]\"]";
+			"[\"merhaba yolda\", \"merhaba\", \"yolda\", \"yola\", \"hey\", \"[unk]\"]";
 
 	/** Model yükleme / mikrofon açma tek bir arka plan iş parçacığında, sırayla (iki dinleyici açılmasın). */
 	private static final java.util.concurrent.ExecutorService EXEC = java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -58,7 +62,7 @@ public final class YoldaWake {
 	@Nullable
 	private static MainActivityDelegate owner;
 	/**
-	 * Araç ekranı (açıksa): "Hey Yolda" komutu her zaman araçta işlenir. Önceden telefon ekranı bir kez öne gelince
+	 * Araç ekranı (açıksa): "Merhaba Yolda" komutu her zaman araçta işlenir. Önceden telefon ekranı bir kez öne gelince
 	 * komut telefonda işleniyor, araçta "dinliyor ama bir şey yapmıyor" oluyordu.
 	 */
 	private static MainActivityDelegate carOwner;
@@ -96,7 +100,7 @@ public final class YoldaWake {
 		assistantBusy = false;
 		stopService();
 		YoldaWakeService.stop(ctx);
-		if (was) YoldaLog.add("Hey Yolda: uygulama ekranda değil, mikrofon kapatıldı"); // zaten kapalıysa yazma
+		if (was) YoldaLog.add("Merhaba Yolda: uygulama ekranda değil, mikrofon kapatıldı"); // zaten kapalıysa yazma
 	}
 	private static boolean paused;
 	private static boolean downloading;
@@ -106,7 +110,7 @@ public final class YoldaWake {
 	}
 
 	public static boolean isEnabled(Context ctx) {
-		// Varsayılan açık: mikrofon izni verilmişse "Hey Yolda" kurulumsuz çalışsın
+		// Varsayılan açık: mikrofon izni verilmişse "Merhaba Yolda" kurulumsuz çalışsın
 		return prefs(ctx).getBoolean(PREF, true);
 	}
 
@@ -145,7 +149,7 @@ public final class YoldaWake {
 		paused = false;
 		if (!isEnabled(ctx) || (service != null) || starting) return;
 		if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-			YoldaLog.add("Hey Yolda: mikrofon izni yok");
+			YoldaLog.add("Merhaba Yolda: mikrofon izni yok");
 			return;
 		}
 		// Telefonda uygulama açıkken mikrofon hizmetini başlat: araçtayken (telefonda arka planda) de duyulsun.
@@ -179,8 +183,8 @@ public final class YoldaWake {
 			App.get().getHandler().post(() -> {
 				starting = false;
 				if (fs == null) { // çoğunlukla mikrofon o an başka bir uygulamada: biraz sonra yeniden dene
-					Log.e(ff, "Hey Yolda başlatılamadı");
-					YoldaLog.add("Hey Yolda başlatılamadı: " + ff);
+					Log.e(ff, "Merhaba Yolda başlatılamadı");
+					YoldaLog.add("Merhaba Yolda başlatılamadı: " + ff);
 					if (!paused) retrySoon(3000);
 					return;
 				}
@@ -195,7 +199,7 @@ public final class YoldaWake {
 				}
 				service = fs;
 				fs.startListening(listener);
-				YoldaLog.add("Hey Yolda: dinliyor (" + (a.isCarActivity() ? "araç" : "telefon") + ")");
+				YoldaLog.add("Merhaba Yolda: dinliyor (" + (a.isCarActivity() ? "araç" : "telefon") + ")");
 				App.get().getHandler().postDelayed(() -> checkSilenced(a, fs), 3000);
 			});
 		});
@@ -207,7 +211,7 @@ public final class YoldaWake {
 
 	/**
 	 * Android arka plandaki uygulamaya mikrofonu sessiz verir (hata da vermez): araç bağlıyken telefonda Yolda
-	 * açılmadıysa "Hey Yolda" hiçbir şey duymaz. Bunu algılayıp nedenini söyler.
+	 * açılmadıysa "Merhaba Yolda" hiçbir şey duymaz. Bunu algılayıp nedenini söyler.
 	 */
 	private static void checkSilenced(MainActivityDelegate a, SpeechService s) {
 		if ((service != s) || (Build.VERSION.SDK_INT < 29)) return;
@@ -219,11 +223,11 @@ public final class YoldaWake {
 			}
 			silenced = sil;
 			if (!sil) return;
-			YoldaLog.add("Hey Yolda: Android mikrofonu susturuyor (Yolda telefonda arka planda, hizmet başlamamış)");
+			YoldaLog.add("Merhaba Yolda: Android mikrofonu susturuyor (Yolda telefonda arka planda, hizmet başlamamış)");
 			if (!silencedNoticeShown) {
 				silencedNoticeShown = true;
-				UiUtils.showInfo(a.getContext(), "“Hey Yolda” şu an duyamıyor: Android mikrofonu kapattı. Arabaya "
-						+ "bağlanmadan önce telefonda Yolda'yı bir kez aç; bildirimde “Hey Yolda dinliyor” görünür.");
+				UiUtils.showInfo(a.getContext(), "“Merhaba Yolda” şu an duyamıyor: Android mikrofonu kapattı. Arabaya "
+						+ "bağlanmadan önce telefonda Yolda'yı bir kez aç; bildirimde “Merhaba Yolda dinliyor” görünür.");
 			}
 		} catch (Throwable ex) {
 			Log.d(ex);
@@ -247,7 +251,7 @@ public final class YoldaWake {
 			return;
 		}
 		if ((owner != null) && (owner != a)) return;
-		YoldaLog.add("Hey Yolda: dinleme durdu (ekran arka planda)");
+		YoldaLog.add("Merhaba Yolda: dinleme durdu (ekran arka planda)");
 		pause();
 	}
 
@@ -263,7 +267,7 @@ public final class YoldaWake {
 		retrySoon(1200);
 	}
 
-	/** Sesli asistan dinliyor: "Hey Yolda" mikrofonu almasın (ikinci komutta mikrofon çakışıyordu). */
+	/** Sesli asistan dinliyor: "Merhaba Yolda" mikrofonu almasın (ikinci komutta mikrofon çakışıyordu). */
 	public static volatile boolean assistantBusy;
 
 	private static void retrySoon(long delay) {
@@ -313,7 +317,7 @@ public final class YoldaWake {
 
 		@Override
 		public void onError(Exception e) {
-			Log.e(e, "Hey Yolda dinleme hatası");
+			Log.e(e, "Merhaba Yolda dinleme hatası");
 			stopService();
 			resumeSoon();
 		}
@@ -333,162 +337,79 @@ public final class YoldaWake {
 		return isWake(json, playing, true);
 	}
 
-	private static final java.util.Set<String> STRONG = new java.util.HashSet<>(java.util.Arrays.asList(
-			"hey yolda", "ey yolda", "hey yol da", "heyolda", "eyolda"));
-
-	/** Sıkı kip (varsayılan): yanlış uyanmaya karşı yüksek güven eşiği. Normal kip eski, daha duyarlı eşik. */
-	static final double CONF_STRICT = 0.88, CONF_NORMAL = 0.6;
+	/** Sözcük güveni: sıkı kip / bir şey çalarken / normal (daha duyarlı) kip. */
+	static final double CONF_STRICT = 0.6, CONF_PLAYING = 0.7, CONF_NORMAL = 0.45;
+	/** "merhaba" başından "yolda" sonuna süre (sn): çok kısa gürültü ya da uzatılmış konuşma değil. */
+	static final double MIN_SPAN = 0.35, MAX_SPAN = 2.5;
+	/** İki sözcük arasındaki en uzun boşluk (sn): birlikte söylenmeli. */
+	static final double MAX_GAP = 0.8;
 
 	/**
-	 * Uyandırma sözcüğü mü. Türkçe küçük model "hey"i çoğunlukla duymaz, "hey yolda"yı tek "yolda" olarak verir;
-	 * bu yüzden "yolda" tek başına kabul edilir ama yalnız sıkı koşullarla (yanlış uyanma: sohbet, radyo, müzik):
+	 * Uyandırma ifadesi mi: "Merhaba Yolda". Önceki "Merhaba Yolda"da model "hey"i duymadığından tek "yolda" ve iki kez
+	 * "yola" da kabul ediliyordu; "yolda" gündelik sözcük olduğundan sohbette ve radyoda sürekli kendiliğinden
+	 * açılıyordu (14 Ara). Artık yalnız iki sözcük birlikte:
 	 * <ul>
-	 * <li>yalnız kesin sonuç (ara sonuçlar gürültülü, sayılmaz),</li>
-	 * <li>sonuç yalnız uyandırma sözcüğü: önünde en çok bir bilinmeyen ("hey"), ardında hiçbir şey,</li>
-	 * <li>sözcük güveni sıkı kipte en az 0.88 (gerçek "hey yolda" kayıtlarında 0.94-0.99),</li>
-	 * <li>"yolda" 0.15-1.2 sn sürmeli (çok kısa gürültü, uzatılmış sözcük değil; araçta kısa söylenen
-	 * gerçek "hey yolda" 0.18 sn, güven 0.92 geldi),</li>
-	 * <li>tek "yola" uyandırmaz (gündelik sözcük); bir şey çalarken yalnız açıkça "hey yolda".</li>
+	 * <li>yalnız kesin sonuç (ara sonuçta güven yok),</li>
+	 * <li>sonuç yalnız "merhaba yolda" (model "yola" da verebilir); önünde en çok bir bilinmeyen, ardında hiçbir şey,</li>
+	 * <li>iki sözcüğün güveni en az 0.6 (bir şey çalarken 0.7, normal kipte 0.45),</li>
+	 * <li>iki sözcük art arda (arada en çok 0.8 sn), ifade 0.35-2.5 sn.</li>
 	 * </ul>
 	 *
 	 * @param playing hoparlörden ses geliyor
-	 * @param strict  sıkı kip (Menü → "Hey Yolda" hassasiyeti)
+	 * @param strict  sıkı kip (Menü → uyandırma hassasiyeti)
 	 */
 	static boolean isWake(String json, boolean playing, boolean strict) {
 		if (json == null) return false;
 		String s = json.toLowerCase(new Locale("tr"));
-		boolean partial = s.contains("\"partial\"");
-		if (partial && strict) return false;
+		if (s.contains("\"partial\"")) return false;
 		String text;
-		java.util.Map<String, Double> conf = new java.util.HashMap<>();
-		double dur = -1;
+		org.json.JSONArray res;
 		try {
 			org.json.JSONObject o = new org.json.JSONObject(s);
-			text = o.optString(partial ? "partial" : "text", "");
-			org.json.JSONArray r = o.optJSONArray("result");
-			if (r != null) for (int i = 0; i < r.length(); i++) {
-				org.json.JSONObject w = r.getJSONObject(i);
-				String word = w.optString("word");
-				conf.merge(word, w.optDouble("conf", 1), Math::min);
-				if (word.equals("yolda") && w.has("start") && w.has("end")) dur = w.optDouble("end") - w.optDouble("start");
-			}
+			text = o.optString("text", "");
+			res = o.optJSONArray("result");
 		} catch (Throwable ex) {
-			int q = s.lastIndexOf(':');
-			if (q < 0) return false;
-			text = s.substring(q + 1).replaceAll("[\"{}]+", " ");
+			return false;
 		}
 		String[] words = text.trim().split("\\s+");
 		int lead = 0;
 		while ((lead < words.length) && words[lead].equals("[unk]")) lead++;
-		if (lead > 1) return false; // önünde birden çok bilinmeyen sözcük: uzun cümlenin içi
+		if (lead > 1) return false; // uzun cümlenin içi
 		StringBuilder b = new StringBuilder();
 		for (int i = lead; i < words.length; i++) {
-			if (words[i].equals("[unk]")) return false; // ardından konuşma sürüyor ("yola çıkalım")
+			if (words[i].equals("[unk]")) return false; // ardından konuşma sürüyor ("merhaba yoldayız")
 			if (!words[i].isEmpty()) b.append(b.length() > 0 ? " " : "").append(words[i]);
 		}
 		String r = b.toString();
-		double min = strict ? (playing ? 0.93 : CONF_STRICT) : CONF_NORMAL;
-		// "hey" ile "yolda" ikisi de ayrı ayrı duyuldu: kazara olması çok zor, araç gürültüsünde güven 0.6'ya
-		// düşüyor (araç günlüğü 10 Ara: müzik çalarken "hey 0.62 yolda 0.63" açmadı)
-		boolean explicit = (lead == 0) && (r.equals("hey yolda") || r.equals("ey yolda"));
-		if (explicit) min = Math.min(min, CONF_NORMAL);
-		// "yola yolda" / "hey yola yolda": "hey" "yola" diye duyulmuş, son sözcük kesin "yolda" (0.95)
-		String[] rw = r.split(" ");
-		if (!partial && (lead == 0) && (rw.length >= 2) && (rw.length <= 3) && rw[rw.length - 1].equals("yolda")) {
-			boolean lead2 = true;
-			for (int i = 0; i < rw.length - 1; i++)
-				if (!java.util.Arrays.asList("hey", "ey", "yola").contains(rw[i])) lead2 = false;
-			Double cy = conf.get("yolda");
-			if (lead2 && rw[rw.length - 2].equals("yola") && (cy != null) && (cy >= min)
-					&& (!strict || ((dur >= MIN_DUR) && (dur <= 1.2)))) return true;
+		if (!r.equals("merhaba yolda") && !r.equals("merhaba yola")) return false;
+		if (res == null) return !strict; // güven/süre bilinmiyor: sıkı kipte sayılmaz
+		double min = !strict ? CONF_NORMAL : (playing ? CONF_PLAYING : CONF_STRICT);
+		double mStart = -1, mEnd = -1, yStart = -1, yEnd = -1;
+		try {
+			for (int i = 0; i < res.length(); i++) {
+				org.json.JSONObject w = res.getJSONObject(i);
+				String word = w.optString("word");
+				boolean m = word.equals("merhaba"), y = word.equals("yolda") || word.equals("yola");
+				if (!m && !y) continue;
+				if (w.optDouble("conf", 0) < min) return false;
+				if (m) {
+					mStart = w.optDouble("start", -1);
+					mEnd = w.optDouble("end", -1);
+				} else {
+					yStart = w.optDouble("start", -1);
+					yEnd = w.optDouble("end", -1);
+				}
+			}
+		} catch (Throwable ex) {
+			return false;
 		}
-		for (String w : new String[]{"hey", "ey", "yolda", "yola", "yol", "da"}) {
-			Double c = conf.get(w);
-			if ((c != null) && (c < min)) return false;
-		}
-		if (strict && (dur >= 0) && ((dur < MIN_DUR) || (dur > 1.2))) return false;
-		if (STRONG.contains(r)) return (lead == 0) || !playing;
-		if (!strict && (r.equals("hey yola") || r.equals("ey yola"))) return lead == 0;
-		// tek "yolda" (sohbette "yoldayım", "yolda kaldık" da böyle çıkar): sıkı kipte sözcük güveni ve süresi
-		// bilinmeli (önceden güven bilgisi yokken de uyanıyordu: gereksiz açılma)
-		if (r.equals("yolda")) return !partial && !playing && (!strict || (!conf.isEmpty() && (dur >= 0)));
-		if (r.equals("yola")) return !strict && !partial && !playing;
-		return false;
+		if ((mStart < 0) || (yEnd < 0)) return !strict;
+		double span = yEnd - mStart, gap = yStart - mEnd;
+		return (span >= MIN_SPAN) && (span <= MAX_SPAN) && (gap <= MAX_GAP);
 	}
 
-	/** Son duyulan (uyandırma olmayan) konuşma: sohbetin ortasındaki "yolda" uyandırmasın. */
+	/** Son duyulan (uyandırma olmayan) konuşma: sohbetin ortasındaki "merhaba yolda" uyandırmasın. */
 	private static long lastSpeechAt;
-	/** Son "neredeyse uyandırma" (tek başına "yolda", güven eşiğin altında). */
-	private static long lastNearAt;
-
-	static final double MIN_DUR = 0.15;
-	/** İkinci deneme bu süre içinde gelirse sayılır (kullanıcı duyulmadığını görüp yineliyor). */
-	static final long REPEAT_MS = 120_000; // araçta denemeler 80-100 sn arayla geldi (11 Ara)
-
-	/**
-	 * Tek başına söylenmiş ama sıkı eşiğe takılmış "yolda" (araç gürültüsünde güven 0.6-0.7 geliyor): kesin sonuç,
-	 * yalnız uyandırma sözcüğü, güven en az 0.6, süre doğal, bir şey çalmıyor.
-	 */
-	static boolean nearWake(String json, boolean playing) {
-		return !playing && (json != null) && !json.contains("\"partial\"") && isWake(json, false, false)
-				&& wakeDurOk(json);
-	}
-
-	private static boolean wakeDurOk(String json) {
-		try {
-			org.json.JSONArray r = new org.json.JSONObject(json).optJSONArray("result");
-			if (r == null) return false; // güven/süre bilinmiyor: yinelemeyle uyandırma yok
-			for (int i = 0; i < r.length(); i++) {
-				org.json.JSONObject w = r.getJSONObject(i);
-				if (!w.optString("word").equals("yolda")) continue;
-				double d = w.optDouble("end", -1) - w.optDouble("start", 0);
-				return (d >= MIN_DUR) && (d <= 1.2);
-			}
-		} catch (Throwable ignore) {
-		}
-		return false;
-	}
-
-	/**
-	 * İkinci "neredeyse" deneme: öncekinden sonra 60 sn içinde ve arada başka konuşma yok. Sohbette "yolda" tek
-	 * başına iki kez, arada hiç konuşma olmadan pek çıkmaz; kullanıcı duyulmayınca yineler.
-	 */
-	static boolean repeatWake(long now, long lastNear, long lastSpeech) {
-		// iki ayrı kesin sonuç: araçta peş peşe söylenen iki deneme 1,2 sn arayla geldi (araç günlüğü 10 Ara)
-		return (lastNear > 0) && (now - lastNear <= REPEAT_MS) && (now - lastNear >= 800) && (lastSpeech < lastNear);
-	}
-
-	/** Son ara sonuçta "yolda" duyulduğu an (kesin sonuç sonra "yola" diye gelebiliyor). */
-	private static long lastPartialYoldaAt;
-
-	/**
-	 * Tek başına "yola": araçta "hey yolda" çoğu kez yalnız "yola" diye geliyor (araç günlüğü 10 Ara: 0.97, 0.78,
-	 * 0.59, 0.35; ara sonuç "yolda"). Tek başına uyandırmaz (gündelik sözcük), yalnız "neredeyse" sayılır: ikinci kez
-	 * söylenirse açılır. Tek başına düşük güvenli "yolda" da böyle. Güven en az 0.4 (bir şey çalarken 0.55); ara sonuç
-	 * az önce "yolda" dediyse güvene bakılmaz.
-	 */
-	static boolean loneYola(String json, boolean playing, boolean partialYolda) {
-		if ((json == null) || json.contains("\"partial\"")) return false;
-		try {
-			org.json.JSONObject o = new org.json.JSONObject(json);
-			String[] w = o.optString("text", "").trim().split("\\s+");
-			int lead = (w.length == 2 && w[0].equals("[unk]")) ? 1 : 0;
-			if ((w.length - lead != 1) || !(w[lead].equals("yola") || w[lead].equals("yolda"))) return false;
-			String word = w[lead];
-			org.json.JSONArray r = o.optJSONArray("result");
-			if (r == null) return false;
-			for (int i = 0; i < r.length(); i++) {
-				org.json.JSONObject x = r.getJSONObject(i);
-				if (!x.optString("word").equals(word)) continue;
-				double d = x.optDouble("end", -1) - x.optDouble("start", 0);
-				if ((d < MIN_DUR) || (d > 1.2)) return false;
-				// araç günlüğü 11 Ara: TV çalarken "yola" 0.585, tek "yolda" 0.41 geldi
-				return partialYolda || (x.optDouble("conf", 0) >= (playing ? 0.55 : 0.4));
-			}
-		} catch (Throwable ignore) {
-		}
-		return false;
-	}
 
 	/** Uyandırma sözcüğü tek başına mı söylendi: önceki konuşmadan en az 2 sn sonra (sıkı kipte). */
 	static boolean isolated(long now, long lastSpeech, boolean strict) {
@@ -515,7 +436,8 @@ public final class YoldaWake {
 	}
 
 	private static void check(String json) {
-		if ((json != null) && json.contains("yol")) YoldaLog.add("Hey Yolda: duyulan " + json.replaceAll("\\s+", " "));
+		if ((json != null) && !json.contains("\"partial\"") && (json.contains("yol") || json.contains("merhaba")))
+			YoldaLog.add("Merhaba Yolda: duyulan " + json.replaceAll("\\s+", " "));
 		if (assistantBusy) return; // asistan zaten açık / dinliyor: kendiliğinden ikinci kez açılmasın
 		boolean playing = false;
 		try {
@@ -534,29 +456,17 @@ public final class YoldaWake {
 		MainActivityDelegate oo = (carOwner != null) ? carOwner : owner;
 		boolean strict = (oo == null) || isStrict(oo.getContext());
 		long t0 = System.currentTimeMillis();
-		if ((json != null) && json.contains("\"partial\"") && json.contains("yolda")) lastPartialYoldaAt = t0;
 		if (!isWake(json, playing, strict)) {
-			if ((strict && nearWake(json, playing)) || loneYola(json, playing, t0 - lastPartialYoldaAt < 3000)) {
-				if (repeatWake(t0, lastNearAt, lastSpeechAt)) {
-					YoldaLog.add("Hey Yolda: ikinci denemede kabul edildi (güven düşüktü)");
-					lastNearAt = 0;
-				} else {
-					lastNearAt = t0;
-					YoldaLog.add("Hey Yolda: güven düşük, bir kez daha söylenirse açılır");
-					return;
-				}
-			} else {
-				if (hasSpeech(json)) lastSpeechAt = t0; // sohbet sürüyor
-				return;
-			}
+			if (hasSpeech(json)) lastSpeechAt = t0; // sohbet sürüyor
+			return;
 		}
 		if (!isolated(t0, lastSpeechAt, strict)) {
-			YoldaLog.add("Hey Yolda: konuşmanın ortasında, sayılmadı");
+			YoldaLog.add("Merhaba Yolda: konuşmanın ortasında, sayılmadı");
 			lastSpeechAt = t0;
 			return;
 		}
 		if (YoldaSpeak.recentlySpoke()) { // Yolda'nın kendi sesi ("Ben Yolda…")
-			YoldaLog.add("Hey Yolda: kendi sesi, sayılmadı");
+			YoldaLog.add("Merhaba Yolda: kendi sesi, sayılmadı");
 			return;
 		}
 		long now = System.currentTimeMillis();
@@ -564,7 +474,7 @@ public final class YoldaWake {
 		lastWake = now;
 		MainActivityDelegate a = (carOwner != null) ? carOwner : owner;
 		if (a == null) return;
-		YoldaLog.add("Hey Yolda duyuldu (" + (a.isCarActivity() ? "araç" : "telefon") + " ekranında işleniyor)");
+		YoldaLog.add("Merhaba Yolda duyuldu (" + (a.isCarActivity() ? "araç" : "telefon") + " ekranında işleniyor)");
 		pause(); // mikrofonu sesli asistana bırak
 		YoldaSpeak.wakeBeep(); // ekrana bakmadan dinlemeye başladığını anla
 		App.get().getHandler().postDelayed(() -> {
@@ -590,9 +500,9 @@ public final class YoldaWake {
 		Context ctx = a.getContext().getApplicationContext();
 		if (!downloadNoticeShown) {
 			downloadNoticeShown = true;
-			UiUtils.showInfo(a.getContext(), "“Hey Yolda” için Türkçe ses modeli indiriliyor (37 MB, bir kez)…");
+			UiUtils.showInfo(a.getContext(), "“Merhaba Yolda” için Türkçe ses modeli indiriliyor (37 MB, bir kez)…");
 		}
-		YoldaLog.add("Hey Yolda modeli indiriliyor");
+		YoldaLog.add("Merhaba Yolda modeli indiriliyor");
 		App.get().getExecutor().submit(() -> {
 			File tmp = new File(ctx.getCacheDir(), "vosk-tr.zip");
 			try {
@@ -609,15 +519,15 @@ public final class YoldaWake {
 					for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
 				}
 				unzip(tmp, modelDir(ctx));
-				YoldaLog.add("Hey Yolda modeli indirildi");
+				YoldaLog.add("Merhaba Yolda modeli indirildi");
 				App.get().getHandler().post(() -> {
 					downloading = false;
-					UiUtils.showInfo(a.getContext(), "Hazır: “Hey Yolda” deyince asistan açılır");
+					UiUtils.showInfo(a.getContext(), "Hazır: “Merhaba Yolda” deyince asistan açılır");
 					start(a);
 				});
 			} catch (Throwable ex) {
 				Log.e(ex, "Model indirilemedi");
-				YoldaLog.add("Hey Yolda modeli indirilemedi: " + ex);
+				YoldaLog.add("Merhaba Yolda modeli indirilemedi: " + ex);
 				App.get().getHandler().post(() -> {
 					downloading = false;
 					lastFail = System.currentTimeMillis();
@@ -658,15 +568,15 @@ public final class YoldaWake {
 		if (downloading) return;
 		downloading = true;
 		Context ctx = a.getContext().getApplicationContext();
-		YoldaLog.add("Hey Yolda modeli uygulamanın içinden açılıyor");
+		YoldaLog.add("Merhaba Yolda modeli uygulamanın içinden açılıyor");
 		App.get().getExecutor().submit(() -> {
 			try (InputStream in = ctx.getAssets().open(BUNDLED)) {
 				unzip(in, modelDir(ctx));
-				YoldaLog.add("Hey Yolda modeli hazır (gömülü)");
+				YoldaLog.add("Merhaba Yolda modeli hazır (gömülü)");
 				App.get().getHandler().post(() -> {
 					downloading = false;
 					if (isModelReady(ctx)) start(a);
-					else YoldaLog.add("Hey Yolda: model açıldı ama tanınmadı; dosyalar: "
+					else YoldaLog.add("Merhaba Yolda: model açıldı ama tanınmadı; dosyalar: "
 							+ java.util.Arrays.toString(modelDir(ctx).list()));
 				});
 			} catch (Throwable ex) {

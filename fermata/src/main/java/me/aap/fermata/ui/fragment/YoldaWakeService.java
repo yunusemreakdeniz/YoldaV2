@@ -15,9 +15,9 @@ import androidx.annotation.Nullable;
 import me.aap.fermata.R;
 
 /**
- * "Hey Yolda" için ön plan hizmeti (mikrofon). Araç bağlıyken Yolda telefonda arka plandadır; Android
- * arka plandaki uygulamaya mikrofonu sessiz verir, bu yüzden "Hey Yolda" araçta hiç duyulmuyordu. Hizmet
- * telefonda uygulama açıkken başlatılır ve "Hey Yolda" açık kaldıkça sürer; bildirimde görünür.
+ * "Merhaba Yolda" için ön plan hizmeti (mikrofon). Araç bağlıyken Yolda telefonda arka plandadır; Android
+ * arka plandaki uygulamaya mikrofonu sessiz verir, bu yüzden "Merhaba Yolda" araçta hiç duyulmuyordu. Hizmet
+ * telefonda uygulama açıkken başlatılır ve "Merhaba Yolda" açık kaldıkça sürer; bildirimde görünür.
  */
 public class YoldaWakeService extends Service {
 	private static final String CHANNEL = "yolda_wake";
@@ -42,7 +42,7 @@ public class YoldaWakeService extends Service {
 			else app.startService(i);
 		} catch (Throwable ex) {
 			starting = false;
-			YoldaLog.add("Hey Yolda hizmeti başlatılamadı: " + ex);
+			YoldaLog.add("Merhaba Yolda hizmeti başlatılamadı: " + ex);
 		}
 	}
 
@@ -65,14 +65,14 @@ public class YoldaWakeService extends Service {
 		try {
 			NotificationManager nm = getSystemService(NotificationManager.class);
 			if ((Build.VERSION.SDK_INT >= 26) && (nm.getNotificationChannel(CHANNEL) == null)) {
-				NotificationChannel ch = new NotificationChannel(CHANNEL, "Hey Yolda", NotificationManager.IMPORTANCE_LOW);
+				NotificationChannel ch = new NotificationChannel(CHANNEL, "Merhaba Yolda", NotificationManager.IMPORTANCE_LOW);
 				ch.setShowBadge(false);
 				nm.createNotificationChannel(ch);
 			}
 			Notification.Builder b = (Build.VERSION.SDK_INT >= 26) ? new Notification.Builder(this, CHANNEL)
 					: new Notification.Builder(this);
-			Notification n = b.setSmallIcon(R.drawable.notification).setContentTitle("Hey Yolda dinliyor")
-					.setContentText("“Hey Yolda” deyince sesli asistan açılır").setOngoing(true).build();
+			Notification n = b.setSmallIcon(R.drawable.notification).setContentTitle("Merhaba Yolda dinliyor")
+					.setContentText("“Merhaba Yolda” deyince sesli asistan açılır").setOngoing(true).build();
 			if (Build.VERSION.SDK_INT >= 30) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
 			else startForeground(ID, n);
 			starting = false;
@@ -84,11 +84,11 @@ public class YoldaWakeService extends Service {
 				return START_NOT_STICKY;
 			}
 			fg = true;
-			YoldaLog.add("Hey Yolda hizmeti çalışıyor (mikrofon arka planda da açık)");
+			YoldaLog.add("Merhaba Yolda hizmeti çalışıyor (mikrofon arka planda da açık)");
 		} catch (Throwable ex) {
 			starting = false;
 			fg = false;
-			YoldaLog.add("Hey Yolda hizmeti ön plana alınamadı: " + ex);
+			YoldaLog.add("Merhaba Yolda hizmeti ön plana alınamadı: " + ex);
 			stopSelf();
 		}
 		// Sistem kendiliğinden yeniden başlatmasın: arka planda mikrofon hizmeti açmak Android 14'te çöker

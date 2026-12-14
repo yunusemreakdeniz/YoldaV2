@@ -276,7 +276,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		};
 		set.addView(keyItem(ctx, R.drawable.yi_mic, "Gemini yapay zekâ", gem ? "Bağlı · dokun: değiştir ya da kaldır" : "Bağlı değil — anahtar gir",
 				0xFFBFDBFE, 0xFF2563EB, gem, gemEnter, gemRemove));
-		if (gem) { // Gemini doğal sesi (Mola'dan): Hey Yolda yanıtları Gemini'nin sesiyle
+		if (gem) { // Gemini doğal sesi (Mola'dan): Merhaba Yolda yanıtları Gemini'nin sesiyle
 			boolean gv = YoldaGeminiVoice.setting(ctx);
 			set.addView(item(ctx, R.drawable.yi_mic, "Doğal ses (Gemini): " + (gv ? "Açık" : "Kapalı") + " · dokun: değiştir",
 					0xFFE9D5FF, 0xFF9333EA, v -> {
@@ -393,7 +393,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		set.addView(wi);
 	}
 
-	/** Sesli komut, reklam engelleyici, "Hey Yolda" uyandırma ve hassasiyeti, sesli yanıt. */
+	/** Sesli komut, reklam engelleyici, "Merhaba Yolda" uyandırma ve hassasiyeti, sesli yanıt. */
 	private void addVoiceSettings(Context ctx, MainActivityDelegate a, LinearLayout set) {
 		set.addView(item(ctx, R.drawable.yi_mic, "Sesli komut", 0xFFA7F3D0, 0xFF059669, v -> a.startVoiceAssistant()));
 		android.content.SharedPreferences yp = ctx.getApplicationContext()
@@ -407,21 +407,21 @@ public class YoldaMenuFragment extends MainActivityFragment {
 					render();
 				}));
 		boolean wake = YoldaWake.isEnabled(ctx);
-		set.addView(item(ctx, R.drawable.yi_mic, "“Hey Yolda” ile uyandır: " + (wake ? "Açık" : "Kapalı"),
+		set.addView(item(ctx, R.drawable.yi_mic, "“Merhaba Yolda” ile uyandır: " + (wake ? "Açık" : "Kapalı"),
 				0xFFBBF7D0, 0xFF16A34A, v -> {
 					YoldaWake.setEnabled(a, !wake);
 					render();
 				}));
 		if (wake) { // yanlış uyanma çoksa sıkı (varsayılan), uyanmıyorsa normal
 			boolean strict = YoldaWake.isStrict(ctx);
-			set.addView(item(ctx, R.drawable.yi_mic, "“Hey Yolda” hassasiyeti: " + (strict ? "Sıkı (yanlış uyanmaz)" : "Normal (daha duyarlı)"),
+			set.addView(item(ctx, R.drawable.yi_mic, "“Merhaba Yolda” hassasiyeti: " + (strict ? "Sıkı (yanlış uyanmaz)" : "Normal (daha duyarlı)"),
 					0xFFBBF7D0, 0xFF16A34A, v -> {
 						YoldaWake.setStrict(ctx, !strict);
 						render();
 					}));
 		}
 		boolean speak = YoldaSpeak.isEnabled(ctx);
-		set.addView(item(ctx, R.drawable.yi_mic, "Sesli yanıt (Hey Yolda konuşsun): " + (speak ? "Açık" : "Kapalı"),
+		set.addView(item(ctx, R.drawable.yi_mic, "Sesli yanıt (Merhaba Yolda konuşsun): " + (speak ? "Açık" : "Kapalı"),
 				0xFFDDD6FE, 0xFF7C3AED, v -> {
 					YoldaSpeak.setEnabled(ctx, !speak);
 					if (!speak) YoldaSpeak.say(ctx, "Sesli yanıt açık");

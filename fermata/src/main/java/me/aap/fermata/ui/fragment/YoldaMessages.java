@@ -111,7 +111,7 @@ public class YoldaMessages extends NotificationListenerService {
 			// Ayardan kapatılabilir (Menü → Mesajları sesli oku; "mesaj okumayı kapat"): kapalıyken okunmaz,
 			// "mesajı oku" deyince son mesaj yine okunur
 			if (car && isEnabled(ctx))
-				YoldaSpeak.sayAlways(ctx, spoken(app, sender, text.toString()) + ". Yanıtlamak için Hey Yolda, yanıtla de");
+				YoldaSpeak.sayAlways(ctx, spoken(app, sender, text.toString()) + ". Yanıtlamak için Merhaba Yolda, yanıtla de");
 		} catch (Throwable ex) {
 			YoldaLog.add("Mesaj okunamadı: " + ex.getClass().getSimpleName());
 		}

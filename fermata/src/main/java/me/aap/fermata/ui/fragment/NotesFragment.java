@@ -26,7 +26,7 @@ import me.aap.fermata.ui.view.YoldaStyle;
 
 /**
  * Notlar sayfası (Notlar kartına dokununca): sıradaki hatırlatmalar (ne zaman, iptal), notlar (dokun: oku, Sil),
- * yazarak ya da sesle not ekle ("Hey Yolda, not al: …"), "Notları oku", "Tümünü sil" (iki dokunuş).
+ * yazarak ya da sesle not ekle ("Merhaba Yolda, not al: …"), "Notları oku", "Tümünü sil" (iki dokunuş).
  */
 public class NotesFragment extends MainActivityFragment {
 	private FrameLayout root;
@@ -140,7 +140,7 @@ public class NotesFragment extends MainActivityFragment {
 		// Notlar
 		YoldaKit.add(cs[1], YoldaKit.label(ctx, nl.isEmpty() ? "Notlar" : ("Notlar · " + nl.size())), 0);
 		if (nl.isEmpty()) {
-			YoldaKit.add(cs[1], YoldaKit.empty(ctx, "Henüz not yok. Yaz ya da “Hey Yolda, not al” de.", null), 8);
+			YoldaKit.add(cs[1], YoldaKit.empty(ctx, "Henüz not yok. Yaz ya da “Merhaba Yolda, not al” de.", null), 8);
 			return;
 		}
 		SimpleDateFormat df = new SimpleDateFormat("d MMM HH:mm", new Locale("tr"));

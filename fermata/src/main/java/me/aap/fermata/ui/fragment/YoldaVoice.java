@@ -24,7 +24,7 @@ import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.utils.app.App;
 
 /**
- * Hey Yolda sesli komutları (Fermata'nın komutlarından önce denenir). Cümle {@link YoldaIntents} ile niyete
+ * Merhaba Yolda sesli komutları (Fermata'nın komutlarından önce denenir). Cümle {@link YoldaIntents} ile niyete
  * çevrilir, burada yürütülür; sonuç kısa bir yazıyla gösterilir ve {@link YoldaSpeak} ile söylenir.
  * Tanıma motorunun bütün tahminleri denenir: ilki anlaşılmasa da ikincisi ("tirete haber" / "TRT Haber") tutabilir.
  */
@@ -49,7 +49,7 @@ public final class YoldaVoice {
 	/** Tanıma motoruna önceden bildirilecek adlar: kanallar, seçili kişiler, komutlar ("TRT Haber" daha doğru duyulsun). */
 	public static ArrayList<String> hintNames(Context ctx) {
 		ArrayList<String> l = new ArrayList<>();
-		for (String s : new String[]{"Hey Yolda", "aç", "kapat", "duraklat", "devam et", "sonraki", "önceki", "sesi aç", "sesi kıs",
+		for (String s : new String[]{"Merhaba Yolda", "aç", "kapat", "duraklat", "devam et", "sonraki", "önceki", "sesi aç", "sesi kıs",
 				"ara", "eve git", "işe git", "en yakın benzinlik", "en yakın eczane", "hava nasıl", "saat kaç", "ne çalıyor",
 				"YouTube", "YouTube Music", "radyo", "favoriler", "radar", "park", "yolculuk özeti", "otuz dakika sonra kapat"}) l.add(s);
 		for (YoldaCalls.Contact c : YoldaCalls.favorites(ctx)) l.add(c.name());
@@ -647,7 +647,7 @@ public final class YoldaVoice {
 			}
 			case WAKE_OFF -> {
 				YoldaWake.setEnabled(a, false);
-				reply(a, "Hey Yolda kapatıldı. Mikrofon düğmesiyle konuşabilirsin, Ayarlar'dan yeniden açabilirsin");
+				reply(a, "Merhaba Yolda kapatıldı. Mikrofon düğmesiyle konuşabilirsin, Ayarlar'dan yeniden açabilirsin");
 			}
 			case SUN -> YoldaWeather.detail(ctx, false).main().onCompletion((d, err) -> {
 				if ((d == null) || (d.sunset() == null)) reply(a, "Bilgi alınamadı");
@@ -1003,7 +1003,7 @@ public final class YoldaVoice {
 				me.aap.fermata.ui.view.YoldaAnswerCard.show(a, null, ans);
 				lastFeedback = ans;
 				YoldaSpeak.say(a.getContext(), ans);
-				// Sohbet akıcı: yanıt bitince mikrofon kendiliğinden açılır, "Hey Yolda" demeden devam edilir.
+				// Sohbet akıcı: yanıt bitince mikrofon kendiliğinden açılır, "Merhaba Yolda" demeden devam edilir.
 				// Sessiz kalınırsa ya da "teşekkürler" denirse kapanır.
 				continueConversation(a, seq, ans);
 				return;
@@ -1060,7 +1060,7 @@ public final class YoldaVoice {
 	}
 
 	/**
-	 * Yanıt söylenince mikrofonu yeniden aç (kısa bip ile): sohbet "Hey Yolda" demeden sürer. Sessizlikte
+	 * Yanıt söylenince mikrofonu yeniden aç (kısa bip ile): sohbet "Merhaba Yolda" demeden sürer. Sessizlikte
 	 * tanıyıcı kendiliğinden kapanır ("konuşma duyulmadı"), "teşekkürler" denince "Rica ederim" der.
 	 */
 	static void continueConversation(MainActivityDelegate a, int seq, String ans) {
@@ -1069,7 +1069,7 @@ public final class YoldaVoice {
 			followUps = 0;
 			return;
 		}
-		YoldaWake.assistantBusy = true; // bekleme arasında "Hey Yolda" mikrofonu almasın
+		YoldaWake.assistantBusy = true; // bekleme arasında "Merhaba Yolda" mikrofonu almasın
 		YoldaSpeak.afterSpeech(() -> {
 			if (seq != voiceSeq) {
 				YoldaWake.assistantBusy = false;
@@ -1141,17 +1141,17 @@ public final class YoldaVoice {
 
 	/**
 	 * Anlaşılmadı ya da hiçbir şey duyulmadı: "Anlayamadım, tekrar söyler misin?" deyip mikrofonu yeniden açar
-	 * (yeniden "Hey Yolda" demek gerekmez). Art arda en çok iki kez; sonra vazgeçer, "Hey Yolda" dinlemesi sürer.
+	 * (yeniden "Merhaba Yolda" demek gerekmez). Art arda en çok iki kez; sonra vazgeçer, "Merhaba Yolda" dinlemesi sürer.
 	 */
 	public static void listenAgain(MainActivityDelegate a) {
 		Context ctx = a.getContext();
 		if (retries >= MAX_RETRIES) {
 			retries = 0;
-			YoldaSpeak.say(ctx, "Anlayamadım. Hazır olunca Hey Yolda de.");
+			YoldaSpeak.say(ctx, "Anlayamadım. Hazır olunca Merhaba Yolda de.");
 			return;
 		}
 		retries++;
-		YoldaWake.assistantBusy = true; // bekleme arasında "Hey Yolda" mikrofonu almasın
+		YoldaWake.assistantBusy = true; // bekleme arasında "Merhaba Yolda" mikrofonu almasın
 		YoldaSpeak.say(ctx, "Anlayamadım, tekrar söyler misin?");
 		// soru bitince (Gemini sesi dahil) mikrofon açılır: kendi sesini duyup yazmasın
 		YoldaSpeak.afterSpeech(() -> {

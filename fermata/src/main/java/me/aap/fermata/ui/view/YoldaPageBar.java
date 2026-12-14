@@ -38,7 +38,7 @@ public final class YoldaPageBar extends LinearLayout {
 		addView(new View(ctx)); // ara boşluk (hız ana sayfanın üst satırında; sütunda yer yok, mikrofonu aşağı itiyordu)
 		mic = button(ctx, R.drawable.yi_mic, "Sesli komut", v -> a.startVoiceAssistant());
 		addView(mic);
-		// dikey ana sayfa: altta geniş "Hey Yolda" (tasarımdaki telefon düzeni; yüzen kabuk yok)
+		// dikey ana sayfa: altta geniş "Merhaba Yolda" (tasarımdaki telefon düzeni; yüzen kabuk yok)
 		wide = new LinearLayout(ctx);
 		wide.setGravity(Gravity.CENTER_VERTICAL);
 		wide.setPadding(dp(6), 0, dp(16), 0);
@@ -55,13 +55,13 @@ public final class YoldaPageBar extends LinearLayout {
 		dot.addView(mi, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
 		wide.addView(dot, new LayoutParams(dp(44), dp(44)));
 		android.widget.TextView tx = new android.widget.TextView(ctx);
-		tx.setText("Hey Yolda");
+		tx.setText("Merhaba Yolda");
 		tx.setTextSize(17);
 		tx.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
 		wideText = tx;
 		tx.setPadding(dp(12), 0, 0, 0);
 		wide.addView(tx, new LayoutParams(0, -2, 1f));
-		// dinlerken sağda küçük ses çubukları (tasarım: Hey Yolda ışıltısı)
+		// dinlerken sağda küçük ses çubukları (tasarım: Merhaba Yolda ışıltısı)
 		bars = new YoldaAiGlow.Bars(ctx);
 		bars.setVisibility(GONE);
 		LayoutParams blp = new LayoutParams(dp(20), dp(18));
@@ -97,7 +97,7 @@ public final class YoldaPageBar extends LinearLayout {
 	private void updateListening() {
 		if (wideText == null) return;
 		boolean on = YoldaAiGlow.isListening();
-		wideText.setText(on ? "Dinliyorum…" : "Hey Yolda");
+		wideText.setText(on ? "Dinliyorum…" : "Merhaba Yolda");
 		bars.setVisibility(on ? VISIBLE : GONE);
 		if (on) {
 			int[] gc = YoldaAiGlow.colors(YoldaStyle.current(getContext()));
@@ -165,7 +165,7 @@ public final class YoldaPageBar extends LinearLayout {
 		return speed;
 	}
 
-	/** Dikey ana sayfa kipi: yalnız altta geniş Hey Yolda (Geri / Ana sayfa yok). */
+	/** Dikey ana sayfa kipi: yalnız altta geniş Merhaba Yolda (Geri / Ana sayfa yok). */
 	public void setHome(boolean h) {
 		if (home == h) return;
 		home = h;

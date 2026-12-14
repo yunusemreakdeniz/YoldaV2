@@ -638,7 +638,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			yoldaGoHome();
 		}
 		carPausedAt = 0;
-		me.aap.fermata.ui.fragment.YoldaWake.resumed(this); // "Hey Yolda" dinlemeye başla (açıksa)
+		me.aap.fermata.ui.fragment.YoldaWake.resumed(this); // "Merhaba Yolda" dinlemeye başla (açıksa)
 		for (FermataAddon addon : AddonManager.get().getAddons()) {
 			if (addon instanceof FermataActivityAddon)
 				((FermataActivityAddon) addon).onActivityResume(this);
@@ -1769,7 +1769,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	public void startVoiceAssistant() {
-		// tanı: asistanı ne açtı (Hey Yolda, düğme, direksiyon tuşu, yeniden dinleme) — gereksiz açılmanın nedeni
+		// tanı: asistanı ne açtı (Merhaba Yolda, düğme, direksiyon tuşu, yeniden dinleme) — gereksiz açılmanın nedeni
 		try {
 			StackTraceElement[] st = new Throwable().getStackTrace();
 			StackTraceElement c = (st.length > 1) ? st[1] : null;
@@ -1822,7 +1822,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		}).then(v -> {
 			SpeechListener old = speechListener;
 			if (old != null) {
-				old.replaced = true; // kapanırken "Hey Yolda"yı yeniden açmasın: mikrofon yeni dinlemede
+				old.replaced = true; // kapanırken "Merhaba Yolda"yı yeniden açmasın: mikrofon yeni dinlemede
 				old.destroy();
 			}
 			me.aap.fermata.ui.fragment.YoldaWake.pause();
@@ -1831,7 +1831,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			String lang = (locale == null) ? getPrefs().getVoiceControlLang(this) : locale;
 			Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
 			i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-			i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5); // Hey Yolda ilk tahmin tutmazsa diğerlerini dener
+			i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5); // Merhaba Yolda ilk tahmin tutmazsa diğerlerini dener
 			i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
 			i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
 			speechListener = new SpeechListener(p, textInput);
@@ -2112,8 +2112,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		} catch (Throwable ignore) {
 		}
 		if (voiceButton != null) styleVoiceButton(voiceButton);
-		if (yoldaPageBar != null) yoldaPageBar.applyTheme(); // sayfa çubuğu ve alttaki Hey Yolda da yeni temayla
-		if (yoldaRail != null) yoldaRail.applyTheme(); // sütundaki Hey Yolda ve kısayollar temanın vurgusunda
+		if (yoldaPageBar != null) yoldaPageBar.applyTheme(); // sayfa çubuğu ve alttaki Merhaba Yolda da yeni temayla
+		if (yoldaRail != null) yoldaRail.applyTheme(); // sütundaki Merhaba Yolda ve kısayollar temanın vurgusunda
 		if (yoldaBack != null) {
 			yoldaBack.setBackground(me.aap.fermata.ui.view.YoldaStyle.glass(ctx,
 					me.aap.fermata.ui.view.YoldaStyle.current(ctx), 999));
@@ -2188,7 +2188,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** Dar ekranda iç sayfa: sabit sayfa çubuğu görünür, kabuk yok. */
 	private boolean yoldaPageBarOn;
 	private int yoldaPageBarFid;
-	/** Dikey telefon ana sayfası: altta geniş Hey Yolda, kabuk yok. */
+	/** Dikey telefon ana sayfası: altta geniş Merhaba Yolda, kabuk yok. */
 	private boolean yoldaHomeBarOn;
 
 	/** Yatayda sayfa çubuğu soldaysa araç çubuğu (Fermata klasörleri) onun sağından başlar (dp). */
@@ -2198,7 +2198,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				? me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP : 0;
 	}
 
-	/** Dikey telefon ana sayfası: altta geniş Hey Yolda (hız göstergesi onun içinde, yüzen kabuk yok). */
+	/** Dikey telefon ana sayfası: altta geniş Merhaba Yolda (hız göstergesi onun içinde, yüzen kabuk yok). */
 	public boolean isYoldaHomeBar() {
 		return yoldaHomeBarOn;
 	}
@@ -2370,7 +2370,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		hideShell(false);
 	}
 
-	/** @param micOnly yalnız yüzen sesli düğme ve küre (dikey ana sayfa: altta geniş Hey Yolda var) */
+	/** @param micOnly yalnız yüzen sesli düğme ve küre (dikey ana sayfa: altta geniş Merhaba Yolda var) */
 	private void hideShell(boolean micOnly) {
 		if (!yoldaShellOut.isEmpty() && (shellPartial != micOnly)) showShell(); // kip değişti: önce geri koy
 		if (!yoldaShellOut.isEmpty() || !(findViewById(R.id.main_activity) instanceof ConstraintLayout host)) return;
@@ -2509,7 +2509,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			}
 		}
 		boolean pageBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode && (!homeId || landHome);
-		// dikey telefon ana sayfası: yüzen kabuk yerine altta geniş Hey Yolda (tasarımdaki telefon düzeni)
+		// dikey telefon ana sayfası: yüzen kabuk yerine altta geniş Merhaba Yolda (tasarımdaki telefon düzeni)
 		boolean homeBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode && !land && !isCarActivity()
 				&& (getActiveFragmentId() == R.id.home_fragment);
 		yoldaHomeBarOn = homeBar;
@@ -2574,7 +2574,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				else top = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + s;
 			}
 			int bottom = framed ? toIntPx(ctx, areaFull ? 10 : 12) : 0;
-			// dikey ana sayfa: kartlar alttaki Hey Yolda çubuğunun üstünde biter (altına giriyordu)
+			// dikey ana sayfa: kartlar alttaki Merhaba Yolda çubuğunun üstünde biter (altına giriyordu)
 			if (homeBar) bottom = toIntPx(ctx, me.aap.fermata.ui.view.YoldaStyle.VOICE_DP + me.aap.fermata.ui.view.YoldaStyle.VOICE_BOTTOM_DP + 8);
 			if ((bl.leftMargin != left) || (bl.rightMargin != m) || (bl.topMargin != top) || (bl.bottomMargin != bottom)) {
 				bl.leftMargin = left;
@@ -2613,7 +2613,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			b.setClipToOutline(false);
 			b.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
 		}
-		// Yüzen kabuk hiçbir yerde yok (kullanıcı isteği): gezinme sol sütunda, sayfa çubuğunda ya da altta Hey Yolda'da
+		// Yüzen kabuk hiçbir yerde yok (kullanıcı isteği): gezinme sol sütunda, sayfa çubuğunda ya da altta Merhaba Yolda'da
 		hideShell(false);
 		placeControlPanel(want);
 		if ((want != was) || (want != wasRail)) {
@@ -2752,7 +2752,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		b.setId(View.generateViewId());
 		host.addView(b, lp);
 		styleVoiceButton(b);
-		// "Hey Yolda" dinlerken sağ üstte yeşil nokta
+		// "Merhaba Yolda" dinlerken sağ üstte yeşil nokta
 		View dot = new View(ctx);
 		android.graphics.drawable.GradientDrawable dd = new android.graphics.drawable.GradientDrawable();
 		dd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
@@ -2771,7 +2771,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				if (!b.isAttachedToWindow()) return;
 				boolean on = me.aap.fermata.ui.fragment.YoldaWake.isListening();
 				dot.setVisibility(on ? View.VISIBLE : View.GONE);
-				b.setContentDescription(on ? "Sesli komut (Hey Yolda dinliyor)" : "Sesli komut");
+				b.setContentDescription(on ? "Sesli komut (Merhaba Yolda dinliyor)" : "Sesli komut");
 				b.postDelayed(this, 1500);
 			}
 		};
@@ -4121,7 +4121,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 		// Yolda: pencere yerine uygulamanın üstünde ışık efekti
 		private me.aap.fermata.ui.view.VoiceGlowView glow;
-		/** Yerine yeni dinleme açıldı: kapanırken mikrofonu "Hey Yolda"ya geri verme. */
+		/** Yerine yeni dinleme açıldı: kapanırken mikrofonu "Merhaba Yolda"ya geri verme. */
 		boolean replaced;
 		private boolean released;
 
@@ -4158,9 +4158,9 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 
 		private void removeGlow() {
-			// asistan bitti: "Hey Yolda"yı yeniden dinle (yerine yeni dinleme açıldıysa değil)
+			// asistan bitti: "Merhaba Yolda"yı yeniden dinle (yerine yeni dinleme açıldıysa değil)
 			if (!replaced) me.aap.fermata.ui.fragment.YoldaWake.resumeSoon();
-			if (!replaced) me.aap.fermata.ui.view.YoldaAiGlow.setListening(false); // düğmeler "Hey Yolda"ya döner
+			if (!replaced) me.aap.fermata.ui.view.YoldaAiGlow.setListening(false); // düğmeler "Merhaba Yolda"ya döner
 			View v = glow;
 			glow = null;
 			if (v == null) return;
@@ -4316,7 +4316,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
 				showAlert(getContext(), R.string.err_no_audio_record_perm);
 			} else if (!textInput && (error == SpeechRecognizer.ERROR_NO_MATCH) && heardSpeech) {
-				// konuşuldu ama sözcük çıkarılamadı: yeniden "Hey Yolda" demeden tekrar dinle. Hiç konuşulmadıysa
+				// konuşuldu ama sözcük çıkarılamadı: yeniden "Merhaba Yolda" demeden tekrar dinle. Hiç konuşulmadıysa
 				// (yanlış uyanma, sessizlik) yeniden açılmaz: önceden boşuna iki kez daha açılıyordu
 				me.aap.fermata.ui.fragment.YoldaVoice.listenAgain(MainActivityDelegate.this);
 			} else if (!textInput && (error == SpeechRecognizer.ERROR_NO_MATCH)) {

@@ -101,7 +101,7 @@ public class ContactsFragment extends MainActivityFragment {
 		// numara tuşla (tasarım 8): kişilerde olmayan numarayı ara
 		View dialB = editing ? null : YoldaKit.round(ctx, R.drawable.yi_dialpad, "Tuş takımı", YoldaKit.Kind.GHOST, 52,
 				v -> me.aap.fermata.ui.view.YoldaDialPad.open(a));
-		col.addView(YoldaKit.header(ctx, "Kişiler", editing ? "Sırala ya da kaldır" : "Dokun → ara · sesle: “Hey Yolda, annemi ara”",
+		col.addView(YoldaKit.header(ctx, "Kişiler", editing ? "Sırala ya da kaldır" : "Dokun → ara · sesle: “Merhaba Yolda, annemi ara”",
 				dialB, edit, addB));
 		if (l.isEmpty()) {
 			YoldaKit.add(col, YoldaKit.empty(ctx, "Henüz kişi yok. Eklediğin kişiler burada ve Kişiler kartında görünür; tek dokunuşla aranır.",

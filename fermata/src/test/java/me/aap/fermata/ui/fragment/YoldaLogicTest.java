@@ -311,112 +311,79 @@ public class YoldaLogicTest {
 		assertNull(YoldaRouteWeather.at(h, 30_000_000L));
 	}
 
-	// ---- "Hey Yolda" uyandırma ----
+	// ---- "Merhaba Yolda" uyandırma ----
 
-	@Test
-	public void heyYolda() {
-		// gerçek (sentetik) "hey yolda" kayıtlarının Vosk sonucu: model "hey"i duymaz, tek "yolda" verir
-		String real1 = "{\"result\" : [{\"conf\" : 0.938070, \"end\" : 0.720000, \"start\" : 0.300000, \"word\" : \"yolda\"}], \"text\" : \"yolda\"}";
-		String real2 = "{\"result\" : [{\"conf\" : 0.991270, \"end\" : 1.290000, \"start\" : 0.720000, \"word\" : \"yolda\"}], \"text\" : \"yolda\"}";
-		assertTrue(YoldaWake.isWake(real1));
-		assertTrue(YoldaWake.isWake(real2));
-		assertTrue(YoldaWake.isWake("{\"text\" : \"hey yolda\"}"));
-		assertTrue(YoldaWake.isWake("{\"text\" : \"hey yol da\"}"));
-		assertTrue(YoldaWake.isWake("{\"text\" : \"HEY YOLDA\"}"));
-		assertTrue(YoldaWake.isWake("{\"text\" : \"ey yolda\"}"));
-		assertTrue(YoldaWake.isWake("{\"result\" : [{\"conf\" : 1.0, \"word\" : \"hey\"}, "
-				+ "{\"conf\" : 0.97, \"word\" : \"yolda\"}], \"text\" : \"hey yolda\"}"));
-		// sıkı kip: ara sonuç sayılmaz
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"partial\" : \"hey yolda\"}"));
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"partial\" : \"yolda\"}"));
-		// sıkı kip: güven düşük (sohbette "yoldayım", "yolda kaldık" benzeri)
-		org.junit.Assert.assertFalse(YoldaWake.isWake(real1.replace("0.938070", "0.71")));
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"result\" : [{\"conf\" : 0.31, \"word\" : \"hey\"}, "
-				+ "{\"conf\" : 0.42, \"word\" : \"yolda\"}], \"text\" : \"hey yolda\"}"));
-		// sıkı kip: süre doğal değil (0.1 sn çıtırtı, 2 sn uzatılmış)
-		org.junit.Assert.assertFalse(YoldaWake.isWake(real1.replace("\"end\" : 0.720000", "\"end\" : 0.400000")));
-		org.junit.Assert.assertFalse(YoldaWake.isWake(real1.replace("\"end\" : 0.720000", "\"end\" : 2.300000")));
-		// tek "yola" artık uyandırmaz; "hey yola" yalnız normal kipte
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"yola\"}"));
-		// güven / süre bilgisi olmayan tek "yolda" sıkı kipte uyandırmaz (sohbette gereksiz açılma); normal kipte uyandırır
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"yolda\"}"));
-		assertTrue(YoldaWake.isWake("{\"text\" : \"yolda\"}", false, false));
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"hey yola\"}"));
-		assertTrue(YoldaWake.isWake("{\"text\" : \"hey yola\"}", false, false));
-		// devamı olan ya da uzun cümle içi uyandırmaz
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"yola [unk]\"}"));
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"hey yolda [unk]\"}"));
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"[unk] [unk] yolda [unk]\"}"));
-		// bir şey çalarken: tek "yolda" uyandırmaz, açık "hey yolda" yüksek güvenle uyandırır
-		org.junit.Assert.assertFalse(YoldaWake.isWake(real2, true));
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"[unk] yolda\"}", true));
-		assertTrue(YoldaWake.isWake("{\"result\" : [{\"conf\" : 0.99, \"word\" : \"hey\"}, {\"conf\" : 0.98, \"word\" : \"yolda\"}], "
-				+ "\"text\" : \"hey yolda\"}", true));
-		// normal kip (daha duyarlı): eski davranış
-		assertTrue(YoldaWake.isWake("{\"partial\" : \"hey yolda\"}", false, false));
-		assertTrue(YoldaWake.isWake(real1.replace("0.938070", "0.71"), false, false));
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"partial\" : \"\"}"));
-		org.junit.Assert.assertFalse(YoldaWake.isWake(null));
+	private static String mw(double cm, double ms, double me, double cy, double ys, double ye, String yw) {
+		return "{\"result\" : [{\"conf\" : " + cm + ", \"end\" : " + me + ", \"start\" : " + ms + ", \"word\" : \"merhaba\"}, "
+				+ "{\"conf\" : " + cy + ", \"end\" : " + ye + ", \"start\" : " + ys + ", \"word\" : \"" + yw + "\"}], "
+				+ "\"text\" : \"merhaba " + yw + "\"}";
 	}
 
 	@Test
-	public void heyYoldaTekBasina() {
-		// sohbetin ortasında: önceki konuşmadan 2 sn geçmeden "yolda" uyandırmaz (sıkı kip)
+	public void merhabaYolda() {
+		String ok = mw(0.97, 0.30, 0.82, 0.95, 0.84, 1.25, "yolda");
+		assertTrue(YoldaWake.isWake(ok));
+		assertTrue(YoldaWake.isWake(ok.replace("\"text\" : \"merhaba", "\"text\" : \"[unk] merhaba"))); // önünde bir "ee"
+		assertTrue(YoldaWake.isWake(ok.replace("merhaba", "MERHABA").replace("yolda", "Yolda")));
+		assertTrue(YoldaWake.isWake(mw(0.9, 0.3, 0.8, 0.8, 0.82, 1.1, "yola"))); // model "yola" verebilir
+		// bir şey çalarken eşik 0.7; normal kipte 0.45
+		assertTrue(YoldaWake.isWake(mw(0.75, 0.3, 0.8, 0.72, 0.82, 1.2, "yolda"), true, true));
+		org.junit.Assert.assertFalse(YoldaWake.isWake(mw(0.65, 0.3, 0.8, 0.9, 0.82, 1.2, "yolda"), true, true));
+		org.junit.Assert.assertFalse(YoldaWake.isWake(mw(0.55, 0.3, 0.8, 0.9, 0.82, 1.2, "yolda")));
+		assertTrue(YoldaWake.isWake(mw(0.5, 0.3, 0.8, 0.5, 0.82, 1.2, "yolda"), false, false));
+		// iki sözcük ayrı ayrı söylendi (arada 1,5 sn) / çok kısa / çok uzun
+		org.junit.Assert.assertFalse(YoldaWake.isWake(mw(0.9, 0.3, 0.8, 0.9, 2.3, 2.7, "yolda")));
+		org.junit.Assert.assertFalse(YoldaWake.isWake(mw(0.9, 0.30, 0.40, 0.9, 0.40, 0.55, "yolda")));
+		org.junit.Assert.assertFalse(YoldaWake.isWake(mw(0.9, 0.3, 1.8, 0.9, 1.9, 3.2, "yolda")));
+		// ara sonuç, güvensiz sonuç (sıkı kip), devamı olan cümle, uzun cümlenin içi
+		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"partial\" : \"merhaba yolda\"}"));
+		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"merhaba yolda\"}"));
+		assertTrue(YoldaWake.isWake("{\"text\" : \"merhaba yolda\"}", false, false));
+		org.junit.Assert.assertFalse(YoldaWake.isWake(ok.replace("\"text\" : \"merhaba yolda\"", "\"text\" : \"merhaba yolda [unk]\"")));
+		org.junit.Assert.assertFalse(YoldaWake.isWake(ok.replace("\"text\" : \"merhaba yolda\"", "\"text\" : \"[unk] [unk] merhaba yolda\"")));
+		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"partial\" : \"\"}"));
+		org.junit.Assert.assertFalse(YoldaWake.isWake(null));
+		org.junit.Assert.assertFalse(YoldaWake.isWake("bozuk"));
+	}
+
+	/** Eski "Hey Yolda" ile kendiliğinden açılan gerçek araç sonuçları: hiçbiri artık uyandırmaz. */
+	@Test
+	public void eskiYanlisUyanmalarArtikYok() {
+		String[] real = {
+				"{\"result\" : [{\"conf\" : 0.938070, \"end\" : 0.720000, \"start\" : 0.300000, \"word\" : \"yolda\"}], \"text\" : \"yolda\"}",
+				"{\"result\" : [{\"conf\" : 0.922792, \"end\" : 2733.349951, \"start\" : 2733.169951, \"word\" : \"yolda\"}], \"text\" : \"yolda\"}",
+				"{\"result\" : [{\"conf\" : 0.622609, \"end\" : 1536.614673, \"start\" : 1536.222827, \"word\" : \"hey\"}, "
+						+ "{\"conf\" : 0.627517, \"end\" : 1536.949976, \"start\" : 1536.639985, \"word\" : \"yolda\"}], \"text\" : \"hey yolda\"}",
+				"{\"result\" : [{\"conf\" : 0.453084, \"end\" : 1658.913101, \"start\" : 1658.673101, \"word\" : \"yola\"}, "
+						+ "{\"conf\" : 0.954901, \"end\" : 1659.199976, \"start\" : 1658.929214, \"word\" : \"yolda\"}], \"text\" : \"yola yolda\"}",
+				"{ \"result\" : [{ \"conf\" : 0.776618, \"end\" : 222.660175, \"start\" : 222.480006, \"word\" : \"yola\" }], \"text\" : \"yola\" }",
+				"{\"text\" : \"hey yolda\"}", "{\"text\" : \"yolda\"}", "{\"text\" : \"merhaba\"}", "{\"text\" : \"[unk] yolda\"}",
+				"{\"result\" : [{\"conf\" : 0.99, \"end\" : 0.8, \"start\" : 0.3, \"word\" : \"merhaba\"}], \"text\" : \"merhaba\"}",
+				"{\"text\" : \"merhaba [unk] yolda\"}", "{\"text\" : \"yolda merhaba\"}"};
+		for (String r : real)
+			for (boolean playing : new boolean[]{false, true})
+				for (boolean strict : new boolean[]{true, false})
+					org.junit.Assert.assertFalse(r + " " + playing + " " + strict, YoldaWake.isWake(r, playing, strict));
+	}
+
+	@Test
+	public void uyandirmaKonusmaArasinda() {
 		org.junit.Assert.assertFalse(YoldaWake.isolated(10_000, 9_000, true));
-		// araç günlüğü (9 Ara): kısa söylenen gerçek "hey yolda" (0.18 sn, 0.92) uyandırmalı
-		assertTrue(YoldaWake.isWake("{\"result\" : [{\"conf\" : 0.922792, \"end\" : 2733.349951, \"start\" : 2733.169951, "
-				+ "\"word\" : \"yolda\"}], \"text\" : \"yolda\"}"));
-		// araç günlüğü (10 Ara, müzik çalarken): "hey" ve "yolda" ayrı ayrı duyuldu, güven 0.62
-		String hey = "{\"result\" : [{\"conf\" : 0.622609, \"end\" : 1536.614673, \"start\" : 1536.222827, \"word\" : \"hey\"}, "
-				+ "{\"conf\" : 0.627517, \"end\" : 1536.949976, \"start\" : 1536.639985, \"word\" : \"yolda\"}], \"text\" : \"hey yolda\"}";
-		assertTrue(YoldaWake.isWake(hey, true, true));
-		org.junit.Assert.assertFalse(YoldaWake.isWake(hey.replace("0.622609", "0.40"), true, true));
-		// "yola yolda": "hey" "yola" duyulmuş, "yolda" kesin
-		String yy = "{\"result\" : [{\"conf\" : 0.453084, \"end\" : 1658.913101, \"start\" : 1658.673101, \"word\" : \"yola\"}, "
-				+ "{\"conf\" : 0.954901, \"end\" : 1659.199976, \"start\" : 1658.929214, \"word\" : \"yolda\"}], \"text\" : \"yola yolda\"}";
-		assertTrue(YoldaWake.isWake(yy, true, true));
-		org.junit.Assert.assertFalse(YoldaWake.isWake(yy.replace("0.954901", "0.80"), true, true));
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"text\" : \"yola yolda [unk]\"}"));
-		// tek "yola" yine uyandırmaz (gündelik sözcük)
-		org.junit.Assert.assertFalse(YoldaWake.isWake("{\"result\" : [{\"conf\" : 0.968743, \"end\" : 1527.589976, "
-				+ "\"start\" : 1527.169976, \"word\" : \"yola\"}], \"text\" : \"yola\"}"));
-		// güveni düşük tek "yolda": hemen değil, yinelenirse
-		String low = "{\"result\" : [{\"conf\" : 0.686870, \"end\" : 2628.749687, \"start\" : 2628.420273, "
-				+ "\"word\" : \"yolda\"}], \"text\" : \"yolda\"}";
-		org.junit.Assert.assertFalse(YoldaWake.isWake(low));
-		assertTrue(YoldaWake.nearWake(low, false));
-		org.junit.Assert.assertFalse(YoldaWake.nearWake(low, true)); // bir şey çalarken yok
-		org.junit.Assert.assertFalse(YoldaWake.nearWake("{\"text\" : \"yolda\"}", false)); // güven/süre bilinmiyor
-		org.junit.Assert.assertFalse(YoldaWake.nearWake(low.replace("0.686870", "0.45"), false));
-		org.junit.Assert.assertFalse(YoldaWake.nearWake("{\"text\" : \"yolda [unk]\"}", false));
-		assertTrue(YoldaWake.repeatWake(100_000, 60_000, 10_000)); // 40 sn sonra yeniden, arada konuşma yok
-		org.junit.Assert.assertFalse(YoldaWake.repeatWake(100_000, 60_000, 70_000)); // arada konuşma var
-		org.junit.Assert.assertFalse(YoldaWake.repeatWake(200_000, 60_000, 10_000)); // çok önceydi
-		org.junit.Assert.assertFalse(YoldaWake.repeatWake(100_000, 0, 0)); // önceki yok
-		assertTrue(YoldaWake.repeatWake(61_200, 60_000, 10_000)); // araçta peş peşe iki deneme, 1,2 sn arayla
-		org.junit.Assert.assertFalse(YoldaWake.repeatWake(60_300, 60_000, 10_000)); // aynı anda iki sonuç
-		// araç günlüğü 10 Ara: "hey yolda" yalnız "yola" diye geldi; tek başına uyandırmaz, "neredeyse" sayılır
-		String yola = "{ \"result\" : [{ \"conf\" : 0.776618, \"end\" : 222.660175, \"start\" : 222.480006, \"word\" : \"yola\" }], \"text\" : \"yola\" }";
-		org.junit.Assert.assertFalse(YoldaWake.isWake(yola, false, true));
-		org.junit.Assert.assertFalse(YoldaWake.isWake(yola, true, true));
-		assertTrue(YoldaWake.loneYola(yola, false, false));
-		assertTrue(YoldaWake.loneYola(yola, true, false)); // TV açıkken 0.78
-		String weak = yola.replace("0.776618", "0.351741");
-		org.junit.Assert.assertFalse(YoldaWake.loneYola(weak, false, false));
-		assertTrue(YoldaWake.loneYola(weak, false, true)); // ara sonuç az önce "yolda" dedi
-		org.junit.Assert.assertFalse(YoldaWake.loneYola(yola.replace("0.776618", "0.5"), true, false)); // çalarken eşik 0.55
-		assertTrue(YoldaWake.loneYola(yola.replace("0.776618", "0.585142"), true, false)); // 11 Ara, TV açıkken
-		assertTrue(YoldaWake.loneYola(yola.replace("0.776618", "0.409192").replace("\"yola\"", "\"yolda\""), false, false)); // tek "yolda" 0.41
-		assertTrue(YoldaWake.repeatWake(180_000, 80_000, 10_000)); // 100 sn sonra ikinci deneme
-		org.junit.Assert.assertFalse(YoldaWake.loneYola("{\"partial\" : \"yola\"}", false, true));
-		org.junit.Assert.assertFalse(YoldaWake.loneYola("{\"text\" : \"yola\"}", false, true)); // süre bilinmiyor
-		org.junit.Assert.assertFalse(YoldaWake.loneYola(yola.replace("\"text\" : \"yola\"", "\"text\" : \"yola [unk]\""), false, true));
-		org.junit.Assert.assertFalse(YoldaWake.loneYola(yola.replace("222.660175", "224.0"), false, true)); // uzatılmış
 		assertTrue(YoldaWake.isolated(10_000, 7_500, true));
 		assertTrue(YoldaWake.isolated(10_000, 9_900, false));
 		assertTrue(YoldaWake.hasSpeech("{\"text\" : \"[unk] [unk]\"}"));
 		org.junit.Assert.assertFalse(YoldaWake.hasSpeech("{\"text\" : \"\"}"));
 		org.junit.Assert.assertFalse(YoldaWake.hasSpeech("{\"partial\" : \"yolda\"}"));
+		// dilbilgisi: yeni ifade ve tek sözcükler (gündelik "yolda" ifadeye zorlanmasın)
+		assertTrue(YoldaWake.GRAMMAR.contains("\"merhaba yolda\""));
+		assertTrue(YoldaWake.GRAMMAR.contains("\"yolda\""));
+		org.junit.Assert.assertFalse(YoldaWake.GRAMMAR.contains("hey yolda"));
+	}
+
+	@Test
+	public void merhabaYoldaKomutOnEki() {
+		assertEquals("trt haber aç", YoldaIntents.clean("Merhaba Yolda, TRT Haber aç lütfen."));
+		assertEquals("saat kaç", YoldaIntents.clean("merhaba yolda saat kaç"));
 	}
 
 	// ---- radyo sesli komutu ----

@@ -8,7 +8,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Hey Yolda: söylenen cümleyi niyete çevirir (Android'den bağımsız; birim testleriyle denetlenir).
+ * Merhaba Yolda: söylenen cümleyi niyete çevirir (Android'den bağımsız; birim testleriyle denetlenir).
  * Önce temizlik (uyandırma sözcüğü, nezaket sözcükleri, noktalama), sonra sırayla kalıplar: daha özel olan önce.
  * Kanal adı eşleşmesi kanal listesi gerektirdiği için burada değil; {@link #channelScore} puanlar.
  */
@@ -90,7 +90,7 @@ public final class YoldaIntents {
 
 	// ---- temizlik ----
 
-	private static final Pattern WAKE = Pattern.compile("^(hey |hay |ey |hi )?(yolda|yola|yoldaş)[, ]+");
+	private static final Pattern WAKE = Pattern.compile("^(merhaba |hey |hay |ey |hi )?(yolda|yola|yoldaş)[, ]+");
 	private static final Pattern POLITE_HEAD = Pattern.compile("^((lütfen|acaba|bana|beni|şimdi|hadi|haydi) )+");
 	private static final Pattern POLITE_TAIL = Pattern.compile("( (lütfen|bakalım|hadi|haydi|misin|mısın|musun|müsün))+$");
 
@@ -110,7 +110,7 @@ public final class YoldaIntents {
 	private static final String[][] MISHEARD = {{"tirete", "trt"}, {"te re te", "trt"}, {"te ar te", "trt"},
 			{"yutup", "youtube"}, {"yutub", "youtube"}, {"yu tüp", "youtube"}, {"you tube", "youtube"}, {"yu tub", "youtube"},
 			{"ef em", "fm"}, {"efem", "fm"}, {"en tivi", "ntv"}, {"en te ve", "ntv"}, {"a tivi", "atv"}, {"a te ve", "atv"},
-			{"haber türk", "habertürk"}, {"teve", "tv"}, {"tivi", "tv"}, {"hey yoldaş", "hey yolda"}, {"hey yollar", "hey yolda"}};
+			{"haber türk", "habertürk"}, {"teve", "tv"}, {"tivi", "tv"}, {"hey yoldaş", "hey yolda"}, {"hey yollar", "hey yolda"}, {"merhaba yoldaş", "merhaba yolda"}, {"merhaba yollar", "merhaba yolda"}};
 
 	static String fixMisheard(String c) {
 		String t = " " + c + " ";
@@ -379,10 +379,10 @@ public final class YoldaIntents {
 			}
 		}
 
-		// uyarı denemesi, Hey Yolda'yı kapat, harita uygulaması
+		// uyarı denemesi, Merhaba Yolda'yı kapat, harita uygulaması
 		if (c.matches("(radar )?uyarı(yı|sını)? (dene|test et)|deneme uyarısı( ver)?|uyarıyı göster"))
 			return Intent.of(Kind.TEST_ALERT);
-		if (c.matches("(hey )?yolda'?(yı|yi)? (kapat|sustur|devre dışı bırak)|uyandırma(yı)? kapat|beni dinleme(yi)? (bırak|kapat)|dinlemeyi kapat"))
+		if (c.matches("(hey |merhaba )?yolda'?(yı|yi)? (kapat|sustur|devre dışı bırak)|uyandırma(yı)? kapat|beni dinleme(yi)? (bırak|kapat)|dinlemeyi kapat"))
 			return Intent.of(Kind.WAKE_OFF);
 		if (c.matches("waze'?(ı|i|yi)? (kullan|seç)|waze ile (git|gidelim)|haritada waze kullan")) return Intent.of(Kind.NAV_APP, "waze");
 		if (c.matches("(google )?haritalar'?(ı)? (kullan|seç)|google maps'?(i)? (kullan|seç)|google haritalar ile (git|gidelim)"))

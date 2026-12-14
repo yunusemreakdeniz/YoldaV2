@@ -259,7 +259,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	}
 
 	/**
-	 * Hey Yolda "devam et": çalıyorsa (ses kısık kaldıysa açar) dokunmaz; duraklatılmış / kapatılmış bir şey varsa
+	 * Merhaba Yolda "devam et": çalıyorsa (ses kısık kaldıysa açar) dokunmaz; duraklatılmış / kapatılmış bir şey varsa
 	 * sürdürür. @return false sürdürülecek bir şey yoksa.
 	 */
 	public static boolean togglePlayIfStopped(MainActivityDelegate a) {

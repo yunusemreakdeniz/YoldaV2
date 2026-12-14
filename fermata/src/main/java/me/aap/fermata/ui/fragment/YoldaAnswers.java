@@ -25,7 +25,7 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.utils.app.App;
 
 /**
- * Hey Yolda'nın bilgi yanıtları: tarih, şarj, hız, konum, yarınki / haftalık hava, hatırlatıcı ve
+ * Merhaba Yolda'nın bilgi yanıtları: tarih, şarj, hız, konum, yarınki / haftalık hava, hatırlatıcı ve
  * Vikipedi'den kısa tanım ("X nedir / kimdir"). Hepsi ücretsiz: Vikipedi ve Open-Meteo herkese açık.
  */
 final class YoldaAnswers {

@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Sesli asistan (pencere değil, uygulamanın üstünde). Tasarım "Hey Yolda — sesli arama": sayfa hafifçe kararır
+ * Sesli asistan (pencere değil, uygulamanın üstünde). Tasarım "Merhaba Yolda — sesli arama": sayfa hafifçe kararır
  * (görünür kalır; araçta sol menü hiç kararmaz), ekranın kenarında temanın iki rengiyle ince bir ışık döner
  * (sese göre parlar), altta tek cam panel: durum noktası + "DİNLİYORUM" + ses çubukları + kapat, söylenen cümle
  * (canlı), bulunduğun ekrana göre örnek komutlar. Komut anlaşılınca kenar ışığı söner, panel ne yapıldığını
@@ -71,7 +71,7 @@ public class VoiceGlowView extends FrameLayout {
 		setWillNotDraw(false);
 		setClickable(true);
 		this.transcript = transcript;
-		int[] gc = YoldaAiGlow.colors(t); // Hey Yolda düğmelerindeki ışıltıyla aynı iki renk
+		int[] gc = YoldaAiGlow.colors(t); // Merhaba Yolda düğmelerindeki ışıltıyla aynı iki renk
 		c1 = gc[0];
 		c2 = gc[1];
 		p.setStyle(Paint.Style.STROKE);

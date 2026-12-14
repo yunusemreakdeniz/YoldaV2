@@ -100,9 +100,20 @@ jobs:
           A=fermata/src/androidTest/assets
           synth() { espeak-ng -v tr $2 -w /tmp/s.wav "$1" && sox /tmp/s.wav -r 16000 -c 1 -b 16 -e signed-integer "$A/$3" || echo "ses üretilemedi: $3"; }
           if command -v espeak-ng >/dev/null && command -v sox >/dev/null; then
+            synth "merhaba yolda" "-s 140" merhaba_yolda.wav
+            synth "merhaba, yolda" "-s 120 -p 40" merhaba_yolda_2.wav
+            synth "merhaba yolda" "-s 170 -p 60" merhaba_yolda_3.wav
+            # uyandırmamalı: eski ifade ve gündelik cümleler
             synth "hey yolda" "-s 140" hey_yolda.wav
-            synth "hey, yolda" "-s 120 -p 40" hey_yolda_2.wav
             synth "yolda" "-s 140" yolda.wav
+            synth "yoldayım geliyorum" "-s 150" yanlis_1.wav
+            synth "yola çıktık" "-s 150" yanlis_2.wav
+            synth "merhaba nasılsın" "-s 150" yanlis_3.wav
+            synth "yolda kaldık" "-s 140" yanlis_4.wav
+            synth "merhaba arkadaşlar bugün yola çıkıyoruz" "-s 160" yanlis_5.wav
+            synth "şu an yoldayım sonra ararım" "-s 160" yanlis_6.wav
+            synth "merhaba" "-s 140" yanlis_7.wav
+            synth "yolda mısın" "-s 140" yanlis_8.wav
           fi
           ls -la $A || true
       - name: Test APK'larını derle

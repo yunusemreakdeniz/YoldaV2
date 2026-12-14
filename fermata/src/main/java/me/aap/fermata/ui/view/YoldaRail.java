@@ -33,7 +33,7 @@ import me.aap.fermata.ui.fragment.YoldaWeather;
 /**
  * v5 sabit sol sütun (yatay, en az 720 dp; araç ekranı): saat ve yanında imza, tarih, hava, hız sınırı / anlık hız /
  * radar, menü öğeleri (ana sayfada kısayollar; diğer sayfalarda ‹ Geri ve ⌂ Ana sayfa), yalnız ses halinde mini
- * oynatıcı ve en altta geniş "Hey Yolda" düğmesi. Sağda tek çalışma alanı: bütün sayfalar, video ve arama orada
+ * oynatıcı ve en altta geniş "Merhaba Yolda" düğmesi. Sağda tek çalışma alanı: bütün sayfalar, video ve arama orada
  * açılır. Kabuk (yüzen düğmeler) bu düzende yoktur.
  */
 public final class YoldaRail extends LinearLayout {
@@ -248,7 +248,7 @@ public final class YoldaRail extends LinearLayout {
 		LinearLayout mtx = new LinearLayout(ctx);
 		mtx.setOrientation(VERTICAL);
 		mtx.setPadding(dp(12), 0, 0, 0);
-		TextView m1 = micTitle = text(ctx, "Hey Yolda", 16, true, 0xFFF3D48F);
+		TextView m1 = micTitle = text(ctx, "Merhaba Yolda", 16, true, 0xFFF3D48F);
 		m1.setSingleLine(true);
 		mtx.addView(m1);
 		TextView m2 = micSub = text(ctx, "Dokun ya da söyle", 11, false, 0x9EF3D48F);
@@ -270,11 +270,11 @@ public final class YoldaRail extends LinearLayout {
 		YoldaAiGlow.addListener(listenChanged);
 	}
 
-	/** Dinlerken: kapsül "Dinliyorum…" der, mikrofon dairesi temanın renklerini alır (tasarım: Hey Yolda ışıltısı). */
+	/** Dinlerken: kapsül "Dinliyorum…" der, mikrofon dairesi temanın renklerini alır (tasarım: Merhaba Yolda ışıltısı). */
 	private void updateListening() {
 		if (micTitle == null) return;
 		boolean on = YoldaAiGlow.isListening();
-		micTitle.setText(on ? "Dinliyorum…" : "Hey Yolda");
+		micTitle.setText(on ? "Dinliyorum…" : "Merhaba Yolda");
 		boolean small = micSubHidden;
 		micSub.setVisibility((on || small) ? GONE : VISIBLE);
 		if (on) {
@@ -292,7 +292,7 @@ public final class YoldaRail extends LinearLayout {
 	/** Alçak ekranda alt yazı gizli (onSizeChanged). */
 	private boolean micSubHidden;
 
-	/** Tema değişti: Hey Yolda ve kısayollar temanın vurgu renginde (önceden sabit altın kalıyordu). */
+	/** Tema değişti: Merhaba Yolda ve kısayollar temanın vurgu renginde (önceden sabit altın kalıyordu). */
 	public void applyTheme() {
 		styleMic();
 		refresh();

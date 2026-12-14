@@ -21,7 +21,7 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.YoldaSpeak;
 
 /**
- * Hey Yolda yanıt kartı: sorduğun ("Sen: …") ve Gemini'nin yanıtı çalışma alanının üstünde cam kartta. Kısa
+ * Merhaba Yolda yanıt kartı: sorduğun ("Sen: …") ve Gemini'nin yanıtı çalışma alanının üstünde cam kartta. Kısa
  * bildirim (toast) gibi kaybolmaz: yanıt okunurken durur, okuma bitince birkaç saniye sonra kendiliğinden kapanır.
  * Düğmeler: 🎤 Devam et (yeniden sor), ■ Durdur (okumayı kes), ✕ Kapat.
  */
@@ -61,7 +61,7 @@ public final class YoldaAnswerCard extends LinearLayout {
 		setBackground(YoldaStyle.menuPanel(ctx));
 		setElevation(dp(45));
 		setClickable(true); // arkasına dokunuş geçmesin
-		setContentDescription("Hey Yolda yanıtı");
+		setContentDescription("Merhaba Yolda yanıtı");
 
 		LinearLayout head = new LinearLayout(ctx);
 		head.setGravity(Gravity.CENTER_VERTICAL);

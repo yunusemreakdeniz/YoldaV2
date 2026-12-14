@@ -77,7 +77,7 @@ public final class YoldaActions {
 			{"gün batımı ne zaman", "güneş saatleri"},
 			// görünüm
 			{"[okyanus / gece / gün batımı / orman ...] teması / temayı değiştir / temayı otomatik yap", "tema"},
-			{"sesli yanıtı aç / sesli yanıtı kapat / hey yoldayı kapat", "asistan ayarları"},
+			{"sesli yanıtı aç / sesli yanıtı kapat / merhaba yoldayı kapat", "asistan ayarları"},
 	};
 
 	private YoldaActions() {

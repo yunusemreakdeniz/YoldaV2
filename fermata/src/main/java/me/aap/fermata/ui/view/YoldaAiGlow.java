@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Hey Yolda düğmelerinin kenarında dönen ışıltı (yapay zekâ arama çubuklarındaki gibi): temanın iki rengi,
+ * Merhaba Yolda düğmelerinin kenarında dönen ışıltı (yapay zekâ arama çubuklarındaki gibi): temanın iki rengi,
  * aralarında boşluk, kenarda yavaşça döner; içe doğru belli belirsiz bir ışık nefes alır. Sesli asistan
  * dinlerken bütün düğmelerde hızlanır ve belirginleşir. Görünümün ön planı (foreground) olarak takılır;
  * düğmenin kendi zemini ve yazıları değişmez.

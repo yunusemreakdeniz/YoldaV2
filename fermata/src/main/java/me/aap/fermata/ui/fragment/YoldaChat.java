@@ -5,7 +5,7 @@ import androidx.annotation.Nullable;
 import java.util.Random;
 
 /**
- * Hey Yolda kısa sohbet: selamlaşma, hal hatır, teşekkür, şaka, sürücüye göre öneriler. İnternet ve dil modeli
+ * Merhaba Yolda kısa sohbet: selamlaşma, hal hatır, teşekkür, şaka, sürücüye göre öneriler. İnternet ve dil modeli
  * gerektirmez (ücretsiz, çevrimdışı); cümleler elle yazılmış kalıplardır. Bazı yanıtların ardından bir iş de
  * yapılır ("acıktım" → yakındaki restoranlar, "uykum geldi" → dinlenme tesisi).
  * Android'den bağımsızdır; birim testleriyle denetlenir.
@@ -46,7 +46,7 @@ public final class YoldaChat {
 		String s = c.replaceAll("^(ya |peki |şey |hmm |eee |yani )+", "").trim();
 
 		// selamlaşma
-		if (s.matches("(merhaba|selam|selamlar|selamün aleyküm|selamun aleyküm|hey|alo|merhabalar|naber|ne haber|nabersin|hey yolda|yolda)"))
+		if (s.matches("(merhaba|selam|selamlar|selamün aleyküm|selamun aleyküm|hey|alo|merhabalar|naber|ne haber|nabersin|hey yolda|merhaba yolda|yolda)"))
 			return new Reply(pick(r, greet(hour) + "! Nereye gidiyoruz?", "Merhaba! Ne dinlemek istersin?",
 					"Selam! Yol arkadaşın hazır."), null);
 		if (s.matches("günaydın.*")) return new Reply(pick(r, "Günaydın! Güzel bir gün olsun.",

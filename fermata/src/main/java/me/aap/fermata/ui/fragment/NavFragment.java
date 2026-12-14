@@ -707,7 +707,7 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	/**
-	 * Hey Yolda: hedefe rota (araçta Android Auto'nun haritası, telefonda harita uygulaması).
+	 * Merhaba Yolda: hedefe rota (araçta Android Auto'nun haritası, telefonda harita uygulaması).
 	 *
 	 * @param which "home" / "work" (kayıtlı adres) ya da null (dest kullanılır)
 	 * @return rota başlatılan hedef; kayıtlı adres yoksa null (Navigasyon ekranı açılır)

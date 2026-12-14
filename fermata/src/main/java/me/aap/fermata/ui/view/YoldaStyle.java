@@ -104,7 +104,7 @@ public final class YoldaStyle {
 		return Color.HSVToColor(h);
 	}
 
-	/** Hey Yolda, kısayollar ve hızlı erişimin vurgu rengi: seçili temanın vurgusu (önceden sabit altındı). */
+	/** Merhaba Yolda, kısayollar ve hızlı erişimin vurgu rengi: seçili temanın vurgusu (önceden sabit altındı). */
 	public static int signal(Context ctx) {
 		return current(ctx).accent | 0xFF000000;
 	}
@@ -125,7 +125,7 @@ public final class YoldaStyle {
 		return Color.HSVToColor(hsv);
 	}
 
-	/** Hey Yolda dairesinin koyu dolgusu: vurgunun koyu tonları. */
+	/** Merhaba Yolda dairesinin koyu dolgusu: vurgunun koyu tonları. */
 	public static int[] signalDot(Context ctx) {
 		int a = signal(ctx);
 		return new int[]{calm(a, 0.9f, 0.32f), calm(a, 0.9f, 0.15f)};

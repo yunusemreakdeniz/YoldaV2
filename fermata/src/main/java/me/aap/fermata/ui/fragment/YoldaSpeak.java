@@ -15,7 +15,7 @@ import me.aap.utils.app.App;
 import me.aap.utils.log.Log;
 
 /**
- * Hey Yolda'nın sesli yanıtı: komut anlaşılınca kısa bir Türkçe cümleyle söylenir (araçta ekrana bakmadan
+ * Merhaba Yolda'nın sesli yanıtı: komut anlaşılınca kısa bir Türkçe cümleyle söylenir (araçta ekrana bakmadan
  * ne olduğunu duyarsın). Konuşurken çalan müzik kısılır (ducking), bitince eski sesine döner.
  * Ayar: "Sesli yanıt" (Menü) ya da "sesli yanıtı kapat / aç" komutu.
  */
@@ -54,10 +54,10 @@ public final class YoldaSpeak {
 		if ((text == null) || text.isEmpty()) return;
 		lastSpoken = text;
 		sayAt = android.os.SystemClock.elapsedRealtime();
-		YoldaLog.add("Hey Yolda yanıtı: " + text);
+		YoldaLog.add("Merhaba Yolda yanıtı: " + text);
 		if (!isEnabled(ctx)) return;
 		// Konuşma istendiği andan bitene dek "konuşuyor": Gemini sesi inerken / çalarken de (yoksa mikrofon
-		// 1,2 sn sonra açılıp Gemini'nin söylediklerini yazıyor, "Hey Yolda" da onun sesiyle uyanıyordu)
+		// 1,2 sn sonra açılıp Gemini'nin söylediklerini yazıyor, "Merhaba Yolda" da onun sesiyle uyanıyordu)
 		markBusy();
 		if (YoldaGeminiVoice.on(ctx)) { // isteğe bağlı Gemini doğal sesi; olmazsa telefonun sesi
 			YoldaGeminiVoice.speak(ctx, text, t -> speakNow(ctx, t));
@@ -66,7 +66,7 @@ public final class YoldaSpeak {
 		speakNow(ctx, text);
 	}
 
-	/** Uyarılar (radar): Hey Yolda yanıt ayarından bağımsız; kendi ayarı radar ekranında. */
+	/** Uyarılar (radar): Merhaba Yolda yanıt ayarından bağımsız; kendi ayarı radar ekranında. */
 	public static void sayAlways(Context ctx, String text) {
 		if ((text == null) || text.isEmpty()) return;
 		speakNow(ctx, text);
@@ -185,7 +185,7 @@ public final class YoldaSpeak {
 
 	/** Konuşmayı hemen kes (haber okuma, uzun yanıt): ekrandaki düğme, duraklat tuşu, "dur / sus", mikrofon. */
 	public static void stop() {
-		if (after != null) me.aap.fermata.ui.fragment.YoldaWake.assistantBusy = false; // bekleyen dinleme iptal: "Hey Yolda" takılı kalmasın
+		if (after != null) me.aap.fermata.ui.fragment.YoldaWake.assistantBusy = false; // bekleyen dinleme iptal: "Merhaba Yolda" takılı kalmasın
 		after = null;
 		pending = null;
 		boolean was = speaking;
@@ -265,12 +265,12 @@ public final class YoldaSpeak {
 	private static volatile boolean speaking;
 	private static volatile long spokeAt;
 
-	/** Yolda şu an konuşuyor ya da az önce konuştu ("Ben Yolda…" kendi sesiyle "Hey Yolda"yı açmasın). */
+	/** Yolda şu an konuşuyor ya da az önce konuştu ("Ben Yolda…" kendi sesiyle "Merhaba Yolda"yı açmasın). */
 	public static boolean recentlySpoke() {
 		return isSpeaking() || (android.os.SystemClock.elapsedRealtime() - spokeAt < 2500); // yankı kuyruğu da sayılır
 	}
 
-	/** "Hey Yolda" duyulunca kısa bip: dinlemeye başladığını ekrana bakmadan anla. */
+	/** "Merhaba Yolda" duyulunca kısa bip: dinlemeye başladığını ekrana bakmadan anla. */
 	public static void wakeBeep() {
 		try {
 			ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_MUSIC, 70);

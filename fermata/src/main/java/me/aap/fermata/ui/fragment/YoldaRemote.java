@@ -1089,7 +1089,7 @@ public final class YoldaRemote extends FrameLayout {
 
 	// ---- sesle arama ----
 
-	/** Telefonun mikrofonuyla dinler; susunca yazıyı arama kutusuna koyup arar. Hey Yolda bu sırada susar. */
+	/** Telefonun mikrofonuyla dinler; susunca yazıyı arama kutusuna koyup arar. Merhaba Yolda bu sırada susar. */
 	private void toggleVoice() {
 		if (rec != null) {
 			stopVoice();
@@ -1115,7 +1115,7 @@ public final class YoldaRemote extends FrameLayout {
 			return;
 		}
 		rec = r;
-		YoldaWake.assistantBusy = true; // "Hey Yolda" mikrofonu almasın
+		YoldaWake.assistantBusy = true; // "Merhaba Yolda" mikrofonu almasın
 		YoldaWake.pause();
 		r.setRecognitionListener(new RecognitionListener() {
 			@Override

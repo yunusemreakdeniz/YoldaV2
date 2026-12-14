@@ -121,7 +121,7 @@ public final class YoldaSearchMic {
 		a.startSpeechRecognizer().onSuccess(q -> {
 			if ((q == null) || q.isEmpty()) return;
 			String s = q.get(0);
-			// Hey Yolda ile aynı tanıma; yazarken kısa sözler: "temizle", "vazgeç", "ara"
+			// Merhaba Yolda ile aynı tanıma; yazarken kısa sözler: "temizle", "vazgeç", "ara"
 			switch (spokenEdit(s)) {
 				case CLEAR -> {
 					e.setText("");

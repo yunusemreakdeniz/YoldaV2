@@ -673,7 +673,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Yatay ekranda (araç, yatay telefon / tablet) Pano iki sütunlu kurulur; tek kart yenilemesi buna göre. */
 	private boolean panoWideBuilt;
 
-	/** Sol alttaki yüzen Hey Yolda düğmesini göster / gizle. */
+	/** Sol alttaki yüzen Merhaba Yolda düğmesini göster / gizle. */
 	private void showVoiceOrb(boolean show) {
 		try {
 			getActivityDelegate().setVoiceOrbHidden(!show);
@@ -933,7 +933,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		quickBtn(ctx, quick, R.drawable.yi_home_fill, "Ev", v -> NavFragment.voiceGo(a, "home", null), false, 0xFF7DD3FC);
 		quickBtn(ctx, quick, R.drawable.yi_work, "İş", v -> NavFragment.voiceGo(a, "work", null), true, 0xFFA5B4FC);
 		quickBtn(ctx, quick, R.drawable.yi_nav, "Rota", v -> a.showFragment(R.id.yolda_nav_fragment), true, 0xFF86EFAC);
-		// "Hey Yolda" yüzen mikrofonla aynıydı: yerine benzinlik
+		// "Merhaba Yolda" yüzen mikrofonla aynıydı: yerine benzinlik
 		quickBtn(ctx, quick, R.drawable.yi_fuel, "Benzinlik", v -> NavFragment.navigateTo(ctx, "benzin istasyonu", false), true, 0xFFFCD34D);
 		col.addView(quick, ql);
 	}
@@ -2293,7 +2293,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams sgp = new LinearLayout.LayoutParams(-2, dp(SEG_DP));
 		sgp.leftMargin = dp(narrowRight ? 4 : 8);
 		head.addView(seg, sgp);
-		ImageView mic = roundButton(ctx, R.drawable.yi_mic, "Hey Yolda", v -> a.startVoiceAssistant());
+		ImageView mic = roundButton(ctx, R.drawable.yi_mic, "Merhaba Yolda", v -> a.startVoiceAssistant());
 		GradientDrawable mg = new GradientDrawable();
 		mg.setShape(GradientDrawable.OVAL);
 		mg.setColor(0x33000000);
@@ -2459,7 +2459,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// altta: mikrofon (altın) ve imza
 		LinearLayout mr = hrow(ctx);
 		mr.setGravity(Gravity.CENTER_VERTICAL);
-		ImageView mic = roundButton(ctx, R.drawable.yi_mic, "Hey Yolda", v -> a.startVoiceAssistant());
+		ImageView mic = roundButton(ctx, R.drawable.yi_mic, "Merhaba Yolda", v -> a.startVoiceAssistant());
 		GradientDrawable mg = new GradientDrawable();
 		mg.setShape(GradientDrawable.OVAL);
 		mg.setColor(0x33000000);
@@ -7319,7 +7319,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		rows.add(new Kv("Tema", YoldaStyle.label(ctx), 0xFFFFFFFF,
 				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(getActivityDelegate())));
 		boolean wake = YoldaWake.isEnabled(ctx);
-		rows.add(new Kv("Hey Yolda", wake ? "Açık" : "Kapalı", wake ? 0xFF86EFAC : 0x99FFFFFF, v -> {
+		rows.add(new Kv("Merhaba Yolda", wake ? "Açık" : "Kapalı", wake ? 0xFF86EFAC : 0x99FFFFFF, v -> {
 			YoldaWake.setEnabled(a, !wake);
 			adapter.notifyDataSetChanged();
 		}));
@@ -8511,7 +8511,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			case YoldaDeck.WEB -> new Look(0xFF60A5FA, 0xFF1D4ED8, R.drawable.yi_globe, true, "TARAYICI",
 					"İnternette gez, reklamsız");
 			case YoldaDeck.SETTINGS -> new Look(0xFF94A3B8, 0xFF334155, R.drawable.yi_settings, true, "AYARLAR",
-					"Tema, Hey Yolda, reklam engelleyici ve dahası");
+					"Tema, Merhaba Yolda, reklam engelleyici ve dahası");
 			case YoldaDeck.ADD -> new Look(0xFFA78BFA, 0xFF5B21B6, R.drawable.yi_add, true, "EKLE",
 					"TV, radyo, YouTube kanalı ya da web sayfası kartı ekle" + ((removedCount() > 0)
 							? (" · kaldırılan " + removedCount() + " kart geri getirilebilir") : ""));
@@ -9684,7 +9684,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			adapter.notifyDataSetChanged();
 		}), chipLp());
 		boolean wake = YoldaWake.isEnabled(ctx);
-		row.addView(chipBtn(ctx, "Hey Yolda: " + (wake ? "Açık" : "Kapalı"), v -> {
+		row.addView(chipBtn(ctx, "Merhaba Yolda: " + (wake ? "Açık" : "Kapalı"), v -> {
 			YoldaWake.setEnabled(a, !wake);
 			adapter.notifyDataSetChanged();
 		}), chipLp());
@@ -9921,7 +9921,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return null;
 	}
 
-	/** Favori / kanal kartını aç (Hey Yolda "favorilerimden … aç" da kullanır). @return açılabilen türdeyse true. */
+	/** Favori / kanal kartını aç (Merhaba Yolda "favorilerimden … aç" da kullanır). @return açılabilen türdeyse true. */
 	public static boolean openFavorite(MainActivityDelegate a, YoldaDeck.Card c) {
 		Context ctx = a.getContext();
 		switch (c.type()) {
@@ -10053,7 +10053,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Favorilerin tam listesi (dokun: çal / aç); başta ekleme. */
-	/** Hey Yolda "favorileri aç". */
+	/** Merhaba Yolda "favorileri aç". */
 	public void openFavorites() {
 		if (isAdded()) showFavorites();
 	}

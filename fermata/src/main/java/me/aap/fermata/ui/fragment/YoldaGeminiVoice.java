@@ -17,7 +17,7 @@ import org.json.JSONObject;
 import me.aap.fermata.ui.view.YoldaStyle;
 
 /**
- * Gemini doğal sesi (Mola'dan uyarlandı): Hey Yolda yanıtları isteğe bağlı olarak Gemini'nin konuşma modeliyle
+ * Gemini doğal sesi (Mola'dan uyarlandı): Merhaba Yolda yanıtları isteğe bağlı olarak Gemini'nin konuşma modeliyle
  * okunur (telefonun robotik sesi yerine). Kullanıcının kendi Gemini anahtarıyla; uyarılar (radar) her zaman
  * telefonun sesiyle (hızlı olsun). Ses gelmezse ya da hata olursa telefonun sesine düşülür. Varsayılan kapalı.
  */

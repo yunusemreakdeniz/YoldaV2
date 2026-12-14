@@ -23,7 +23,7 @@ import java.util.function.Consumer;
 import me.aap.utils.app.App;
 
 /**
- * Hey Yolda'nın Gemini bağlantısı: Yolda'nın kendi komutlarıyla çözülemeyen sorular, sohbet ve bilgi soruları
+ * Merhaba Yolda'nın Gemini bağlantısı: Yolda'nın kendi komutlarıyla çözülemeyen sorular, sohbet ve bilgi soruları
  * Google Gemini'ye sorulur. Kullanıcı kendi API anahtarını girer (Google AI Studio'dan ücretsiz alınır);
  * anahtar yalnız bu telefonda saklanır, günlüğe yazılmaz. Konuşmanın son birkaç adımı hatırlanır (ardışık sorular).
  */
