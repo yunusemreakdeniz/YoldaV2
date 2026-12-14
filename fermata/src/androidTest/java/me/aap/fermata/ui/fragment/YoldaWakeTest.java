@@ -71,24 +71,30 @@ public class YoldaWakeTest {
 		assertTrue("“yolda” ya da “yola” modelin sözlüğünde olmalı", found > 0);
 	}
 
-	/** Uyandırması gereken sentetik kayıtlar (CI'da espeak-ng). */
-	private static final String[] WAKE_WAVS = {"merhaba_yolda.wav", "merhaba_yolda_2.wav", "merhaba_yolda_3.wav"};
-	/** Uyandırmaması gerekenler: eski ifade, gündelik "yolda"/"yola"/"merhaba" cümleleri (sohbet, radyo). */
-	private static final String[] NO_WAKE_WAVS = {"hey_yolda.wav", "yolda.wav", "yanlis_1.wav", "yanlis_2.wav",
-			"yanlis_3.wav", "yanlis_4.wav", "yanlis_5.wav", "yanlis_6.wav", "yanlis_7.wav", "yanlis_8.wav"};
+	/**
+	 * Doğal Türkçe sesli kayıtlar (androidTest/assets/wake, Microsoft sinir ağı sesleri, erkek ve kadın):
+	 * uyandir_* asistanı açmalı, uyandirma_* açmamalı (eski "hey yolda", "yoldayım geliyorum", "merhaba yoldayız",
+	 * "merhaba yoldaş", "herkese merhaba yolda trafik var"...).
+	 */
+	private static String[] wavs(String prefix) throws Exception {
+		java.util.List<String> l = new java.util.ArrayList<>();
+		String[] all = InstrumentationRegistry.getInstrumentation().getContext().getAssets().list("wake");
+		if (all != null) for (String f : all) if (f.startsWith(prefix)) l.add("wake/" + f);
+		return l.toArray(new String[0]);
+	}
 
 	@Test
 	public void sentetikMerhabaYoldaTaninir() throws Exception {
 		Model m = model();
 		int tried = 0, woke = 0;
-		for (String f : WAKE_WAVS) {
+		for (String f : wavs("uyandir_")) {
 			Boolean w = wakes(m, f);
 			if (w == null) continue;
 			tried++;
 			if (w) woke++;
 		}
-		Assume.assumeTrue("Sentetik ses dosyası yok", tried > 0);
-		assertTrue("Sentetik “merhaba yolda” kayıtlarının çoğu tanınmalı: " + woke + "/" + tried, woke * 2 > tried);
+		assertTrue("Ses kayıtları (assets/wake) bulunamadı", tried > 0);
+		assertTrue("“Merhaba Yolda” kayıtlarının hepsi tanınmalı: " + woke + "/" + tried, woke == tried);
 	}
 
 	/** Yanlış uyanma: gündelik cümlelerin hiçbiri asistanı açmamalı (önceden "yolda" geçen her söz açıyordu). */
@@ -97,13 +103,13 @@ public class YoldaWakeTest {
 		Model m = model();
 		int tried = 0;
 		java.util.List<String> bad = new java.util.ArrayList<>();
-		for (String f : NO_WAKE_WAVS) {
+		for (String f : wavs("uyandirma_")) {
 			Boolean w = wakes(m, f);
 			if (w == null) continue;
 			tried++;
 			if (w) bad.add(f);
 		}
-		Assume.assumeTrue("Sentetik ses dosyası yok", tried > 0);
+		assertTrue("Ses kayıtları (assets/wake) bulunamadı", tried > 0);
 		assertTrue("Bunlar asistanı açmamalıydı: " + bad, bad.isEmpty());
 	}
 
@@ -117,8 +123,7 @@ public class YoldaWakeTest {
 		} catch (Exception ex) {
 			return null;
 		}
-		try (Recognizer r = new Recognizer(m, 16000.0f, YoldaWake.GRAMMAR)) {
-			r.setWords(true); // uygulamadaki gibi (sözcük güveni)
+		try (Recognizer r = YoldaWake.newRecognizer(m)) { // uygulamadaki gibi (serbest tanıma, sözcük güveni)
 			StringBuilder all = new StringBuilder();
 			boolean w = false;
 			int off = 44; // WAV başlığı

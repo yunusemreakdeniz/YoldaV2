@@ -326,6 +326,7 @@ public class YoldaLogicTest {
 		assertTrue(YoldaWake.isWake(ok.replace("\"text\" : \"merhaba", "\"text\" : \"[unk] merhaba"))); // önünde bir "ee"
 		assertTrue(YoldaWake.isWake(ok.replace("merhaba", "MERHABA").replace("yolda", "Yolda")));
 		assertTrue(YoldaWake.isWake(mw(0.9, 0.3, 0.8, 0.8, 0.82, 1.1, "yola"))); // model "yola" verebilir
+		assertTrue(YoldaWake.isWake(mw(0.9, 0.3, 0.8, 0.8, 0.82, 1.2, "yoldan"))); // gürültüde
 		// bir şey çalarken eşik 0.7; normal kipte 0.45
 		assertTrue(YoldaWake.isWake(mw(0.75, 0.3, 0.8, 0.72, 0.82, 1.2, "yolda"), true, true));
 		org.junit.Assert.assertFalse(YoldaWake.isWake(mw(0.65, 0.3, 0.8, 0.9, 0.82, 1.2, "yolda"), true, true));
@@ -359,7 +360,13 @@ public class YoldaLogicTest {
 				"{ \"result\" : [{ \"conf\" : 0.776618, \"end\" : 222.660175, \"start\" : 222.480006, \"word\" : \"yola\" }], \"text\" : \"yola\" }",
 				"{\"text\" : \"hey yolda\"}", "{\"text\" : \"yolda\"}", "{\"text\" : \"merhaba\"}", "{\"text\" : \"[unk] yolda\"}",
 				"{\"result\" : [{\"conf\" : 0.99, \"end\" : 0.8, \"start\" : 0.3, \"word\" : \"merhaba\"}], \"text\" : \"merhaba\"}",
-				"{\"text\" : \"merhaba [unk] yolda\"}", "{\"text\" : \"yolda merhaba\"}"};
+				"{\"text\" : \"merhaba [unk] yolda\"}", "{\"text\" : \"yolda merhaba\"}",
+				// serbest tanımanın doğal seslerdeki sonuçları (14 Ara): ifade cümlenin parçası
+				"{\"result\" : [{\"conf\" : 1.0, \"end\" : 0.9, \"start\" : 0.5, \"word\" : \"merhaba\"}, "
+						+ "{\"conf\" : 1.0, \"end\" : 1.5, \"start\" : 0.95, \"word\" : \"yoldayız\"}], \"text\" : \"merhaba yoldayız\"}",
+				"{\"text\" : \"merhaba yoldaş\"}", "{\"text\" : \"herkese merhaba yolda trafik var\"}",
+				"{\"text\" : \"merhaba yoldan sesleniyorum\"}", "{\"text\" : \"yoldayım geliyorum\"}",
+				"{\"text\" : \"merhaba yolda mısın\"}"};
 		for (String r : real)
 			for (boolean playing : new boolean[]{false, true})
 				for (boolean strict : new boolean[]{true, false})
@@ -374,10 +381,6 @@ public class YoldaLogicTest {
 		assertTrue(YoldaWake.hasSpeech("{\"text\" : \"[unk] [unk]\"}"));
 		org.junit.Assert.assertFalse(YoldaWake.hasSpeech("{\"text\" : \"\"}"));
 		org.junit.Assert.assertFalse(YoldaWake.hasSpeech("{\"partial\" : \"yolda\"}"));
-		// dilbilgisi: yeni ifade ve tek sözcükler (gündelik "yolda" ifadeye zorlanmasın)
-		assertTrue(YoldaWake.GRAMMAR.contains("\"merhaba yolda\""));
-		assertTrue(YoldaWake.GRAMMAR.contains("\"yolda\""));
-		org.junit.Assert.assertFalse(YoldaWake.GRAMMAR.contains("hey yolda"));
 	}
 
 	@Test

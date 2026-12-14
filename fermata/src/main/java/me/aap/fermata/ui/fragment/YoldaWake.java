@@ -43,11 +43,16 @@ public final class YoldaWake {
 	private static final String MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip";
 	private static final String MODEL_DIR = "vosk-tr";
 	/**
-	 * "Merhaba Yolda" (14 Ara 2026'ya dek "Merhaba Yolda"). Tek sözcükler de dilbilgisinde: model gündelik konuşmadaki
-	 * "yolda"/"yola"/"merhaba"yı tek başına verebilsin, her şeyi uyandırma ifadesine zorlamasın.
+	 * Serbest tanıma (dilbilgisi yok): model tüm sözlüğüyle dinler. Önceden birkaç sözcüklük dilbilgisi her şeyi
+	 * o sözcüklere zorluyordu: "yoldayım" → "yolda", "merhaba yoldayız" → "merhaba yolda" (güven 1.00), bu yüzden
+	 * "Hey Yolda" sürekli kendiliğinden açılıyordu. Serbest tanımada cümle olduğu gibi yazılır, yalnız tam
+	 * "merhaba yolda" uyandırır (14 Ara 2026, doğal Türkçe seslerle denendi).
 	 */
-	static final String GRAMMAR =
-			"[\"merhaba yolda\", \"merhaba\", \"yolda\", \"yola\", \"hey\", \"[unk]\"]";
+	static Recognizer newRecognizer(Model m) throws java.io.IOException {
+		Recognizer r = new Recognizer(m, 16000.0f);
+		r.setWords(true); // sözcük güveni ve süresi
+		return r;
+	}
 
 	/** Model yükleme / mikrofon açma tek bir arka plan iş parçacığında, sırayla (iki dinleyici açılmasın). */
 	private static final java.util.concurrent.ExecutorService EXEC = java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -169,10 +174,7 @@ public final class YoldaWake {
 			try {
 				LibVosk.setLogLevel(LogLevel.WARNINGS);
 				if (model == null) model = new Model(dir);
-				if (recognizer == null) {
-					recognizer = new Recognizer(model, 16000.0f, GRAMMAR);
-					recognizer.setWords(true); // sözcük güveni: yanlış uyanmayı ayıklamak için
-				}
+				if (recognizer == null) recognizer = newRecognizer(model);
 				else recognizer.reset();
 				s = new SpeechService(recognizer, 16000.0f);
 			} catch (Throwable ex) {
@@ -350,7 +352,7 @@ public final class YoldaWake {
 	 * açılıyordu (14 Ara). Artık yalnız iki sözcük birlikte:
 	 * <ul>
 	 * <li>yalnız kesin sonuç (ara sonuçta güven yok),</li>
-	 * <li>sonuç yalnız "merhaba yolda" (model "yola" da verebilir); önünde en çok bir bilinmeyen, ardında hiçbir şey,</li>
+	 * <li>duyulan cümlenin tamamı "merhaba yolda" ("merhaba yoldayız", "herkese merhaba yolda trafik var" değil),</li>
 	 * <li>iki sözcüğün güveni en az 0.6 (bir şey çalarken 0.7, normal kipte 0.45),</li>
 	 * <li>iki sözcük art arda (arada en çok 0.8 sn), ifade 0.35-2.5 sn.</li>
 	 * </ul>
@@ -381,7 +383,8 @@ public final class YoldaWake {
 			if (!words[i].isEmpty()) b.append(b.length() > 0 ? " " : "").append(words[i]);
 		}
 		String r = b.toString();
-		if (!r.equals("merhaba yolda") && !r.equals("merhaba yola")) return false;
+		// gürültüde "yolda" bazen "yola"/"yoldan" duyuluyor (yol gürültüsüyle 3 dB'de); tek başına söylenmiş olmalı
+		if (!r.equals("merhaba yolda") && !r.equals("merhaba yola") && !r.equals("merhaba yoldan")) return false;
 		if (res == null) return !strict; // güven/süre bilinmiyor: sıkı kipte sayılmaz
 		double min = !strict ? CONF_NORMAL : (playing ? CONF_PLAYING : CONF_STRICT);
 		double mStart = -1, mEnd = -1, yStart = -1, yEnd = -1;
@@ -389,7 +392,7 @@ public final class YoldaWake {
 			for (int i = 0; i < res.length(); i++) {
 				org.json.JSONObject w = res.getJSONObject(i);
 				String word = w.optString("word");
-				boolean m = word.equals("merhaba"), y = word.equals("yolda") || word.equals("yola");
+				boolean m = word.equals("merhaba"), y = word.equals("yolda") || word.equals("yola") || word.equals("yoldan");
 				if (!m && !y) continue;
 				if (w.optDouble("conf", 0) < min) return false;
 				if (m) {
@@ -436,8 +439,11 @@ public final class YoldaWake {
 	}
 
 	private static void check(String json) {
-		if ((json != null) && !json.contains("\"partial\"") && (json.contains("yol") || json.contains("merhaba")))
-			YoldaLog.add("Merhaba Yolda: duyulan " + json.replaceAll("\\s+", " "));
+		// yalnız uyandırma denemeleri günlüğe (serbest tanımada çevredeki konuşmanın tamamı yazılmasın)
+		if ((json != null) && !json.contains("\"partial\"") && json.contains("merhaba") && json.contains("yol")) {
+			String t = json.replaceAll("\\s+", " ");
+			YoldaLog.add("Merhaba Yolda: duyulan " + ((t.length() > 400) ? t.substring(0, 400) + "…" : t));
+		}
 		if (assistantBusy) return; // asistan zaten açık / dinliyor: kendiliğinden ikinci kez açılmasın
 		boolean playing = false;
 		try {
