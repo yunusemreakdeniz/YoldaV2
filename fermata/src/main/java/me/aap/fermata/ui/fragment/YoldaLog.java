@@ -64,7 +64,10 @@ public final class YoldaLog {
 				if (e.getDescription() != null) b.append(" · ").append(e.getDescription());
 				b.append(" · önem ").append(e.getImportance());
 				if (e.getPss() > 0) b.append(" · bellek ").append(e.getPss() / 1024).append(" MB");
+				if ((e.getReason() == 2) || (e.getReason() == 5)) b.append(" · sinyal ").append(e.getStatus());
 				if (e.getReason() == 6) b.append('\n').append(anrTrace(e)); // yanıt vermedi: ana iş parçacığı nerede takıldı
+				// yerel çökme: dökümdeki kütüphane / işlev adları (hangi parça çöktü: VLC, web görünümü, ses tanıma…)
+				if ((e.getReason() == 5) && (android.os.Build.VERSION.SDK_INT >= 31)) b.append('\n').append(nativeTrace(e));
 				add(b.toString());
 			}
 			if (newest != seen) p.edit().putLong("exit_seen", newest).apply();
@@ -93,6 +96,44 @@ public final class YoldaLog {
 			case 16 -> "uygulama güncellendi";
 			default -> "bilinmiyor (" + r + ")";
 		};
+	}
+
+	/**
+	 * Yerel çökme dökümü (Android 12+, ikili biçim): içindeki okunabilir dizgilerden kütüphane ve işlev adları
+	 * çıkarılır. Tam döküm çözülemez ama hangi kütüphanede çöktüğü (libvlc, webview, vosk…) görünür.
+	 */
+	@androidx.annotation.RequiresApi(30)
+	static String nativeTrace(android.app.ApplicationExitInfo e) {
+		try (java.io.InputStream in = e.getTraceInputStream()) {
+			if (in == null) return "döküm yok";
+			byte[] buf = new byte[300_000];
+			int n = 0;
+			for (int r; (n < buf.length) && ((r = in.read(buf, n, buf.length - n)) > 0); ) n += r;
+			return printable(buf, n);
+		} catch (Throwable ex) {
+			return "döküm okunamadı: " + ex;
+		}
+	}
+
+	/** İkili veriden kütüphane (.so) ve işlev adı gibi görünen dizgiler: sıralı, tekrarsız, en çok 20. */
+	static String printable(byte[] buf, int n) {
+		java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+		StringBuilder cur = new StringBuilder();
+		for (int i = 0; i <= n; i++) {
+			int c = (i < n) ? (buf[i] & 0xff) : 0;
+			if ((c >= 0x20) && (c < 0x7f)) {
+				cur.append((char) c);
+				continue;
+			}
+			if (cur.length() >= 6) {
+				String t = cur.toString();
+				if (t.contains(".so") || t.contains("Abort message") || t.startsWith("_Z") || t.contains("::")
+						|| t.startsWith("SIG")) out.add(t.length() > 160 ? t.substring(0, 160) : t);
+			}
+			cur.setLength(0);
+			if (out.size() >= 20) break;
+		}
+		return out.isEmpty() ? "dökümde okunur ad yok" : String.join(" | ", out);
 	}
 
 	@androidx.annotation.RequiresApi(30)
