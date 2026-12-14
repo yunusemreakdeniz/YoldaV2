@@ -217,10 +217,26 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	/** Etkinlik önceki oturumdan geri yüklendi (açılış bekçisi: son sayfa yerine ana sayfa). */
 	private boolean yoldaRestored;
+	/**
+	 * Bu işlemde daha önce telefon ekranı açıldı mı. Ekran aynı oturumda yeniden kurulunca (gece teması, bellek)
+	 * önceden bekçi bunu "önceki oturum" sanıp açık sayfayı (Müzik, Kanallar…) kapatıyor, ana sayfaya atıyordu
+	 * (dayanıklılık testi, 14 Ara). Uygulama kapatılıp yeniden başlatılınca (yeni işlem) yine ana sayfa açılır.
+	 */
+	private static boolean processHadPhoneActivity;
+
+	/** Testler için: geri yüklenen ekran "önceki oturum" sayıldı mı. */
+	@androidx.annotation.VisibleForTesting
+	public boolean yoldaRestoredForTest() {
+		return yoldaRestored;
+	}
 
 	@Override
 	public void onActivityCreate(@Nullable Bundle state) {
-		yoldaRestored = (state != null);
+		yoldaRestored = (state != null) && !processHadPhoneActivity;
+		try {
+			if (!isCarActivity()) processHadPhoneActivity = true;
+		} catch (Throwable ignore) {
+		}
 		super.onActivityCreate(state);
 		Intent intent = getIntent();
 		if ((intent != null) && INTENT_ACTION_FINISH.equals(intent.getAction())) {

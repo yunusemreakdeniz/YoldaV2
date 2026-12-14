@@ -123,9 +123,13 @@ public class YoldaStabilityTest {
 			onMain(a -> a.showFragment(id));
 			waitIdle(1200);
 			scenario.recreate();
-			waitIdle(1500);
+			// açılış bekçisi 2,5 sn'de bakar: aynı oturumda yeniden kurulan ekranın sayfası korunmalı
+			waitIdle(3500);
 			if (!pageUp()) bad.add(name);
-			Log.i(TAG, "Dayanıklılık yeniden kurma: " + name + " → " + (pageUp() ? "tamam" : "SAYFA YOK"));
+			Integer now = onMain(a -> a.getActiveFragmentId());
+			if ((now == null) || (now != id)) bad.add(name + " → " + ((now == null) ? "yok" : name(now)) + " açıldı");
+			Log.i(TAG, "Dayanıklılık yeniden kurma: " + name + " → " + (pageUp() ? "tamam" : "SAYFA YOK")
+					+ " · açık sayfa " + ((now == null) ? "yok" : name(now)));
 		}
 		shot("dayaniklilik_yeniden_kurma");
 		finish("Ekran yeniden kurulunca sayfa gelmeli: " + bad, bad.isEmpty());
