@@ -58,6 +58,9 @@ public final class YoldaPageBar extends LinearLayout {
 		tx.setText("Merhaba Yolda");
 		tx.setTextSize(17);
 		tx.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+		tx.setMaxLines(1);
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tx, 11, 17, 1,
+				android.util.TypedValue.COMPLEX_UNIT_SP);
 		wideText = tx;
 		tx.setPadding(dp(12), 0, 0, 0);
 		wide.addView(tx, new LayoutParams(0, -2, 1f));

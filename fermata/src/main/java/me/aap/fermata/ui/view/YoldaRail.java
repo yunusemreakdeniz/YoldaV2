@@ -249,7 +249,10 @@ public final class YoldaRail extends LinearLayout {
 		mtx.setOrientation(VERTICAL);
 		mtx.setPadding(dp(12), 0, 0, 0);
 		TextView m1 = micTitle = text(ctx, "Merhaba Yolda", 16, true, 0xFFF3D48F);
-		m1.setSingleLine(true);
+		m1.setMaxLines(1);
+		// "Merhaba Yolda" dar sütunda 16 sp ile sığmıyordu ("Merhaba Yo"): alana göre 11-16 sp küçülür
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(m1, 11, 16, 1,
+				android.util.TypedValue.COMPLEX_UNIT_SP);
 		mtx.addView(m1);
 		TextView m2 = micSub = text(ctx, "Dokun ya da söyle", 11, false, 0x9EF3D48F);
 		m2.setSingleLine(true);

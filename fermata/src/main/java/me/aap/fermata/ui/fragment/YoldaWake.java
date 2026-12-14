@@ -33,8 +33,8 @@ import me.aap.utils.log.Log;
 import me.aap.utils.ui.UiUtils;
 
 /**
- * "Merhaba Yolda" uyandırma ifadesi (önceden "Merhaba Yolda"): cihazda, internetsiz çalışan açık kaynak Vosk ses tanıma (Apache-2.0)
- * yalnız birkaç sözcüklük dilbilgisiyle dinler; "Merhaba Yolda" duyunca Yolda'nın sesli asistanını açar.
+ * "Merhaba Yolda" uyandırma ifadesi (önceden "Hey Yolda"): cihazda, internetsiz çalışan açık kaynak Vosk ses tanıma (Apache-2.0)
+ * tüm sözlükle serbest dinler, yalnız cümlenin tamamı bu ifadeyse; "Merhaba Yolda" duyunca Yolda'nın sesli asistanını açar.
  * Türkçe küçük model (~37 MB) ilk açılışta bir kez indirilir. Uygulama ekrandayken dinler, sesli asistan
  * konuşurken susar, sonra yeniden dinler.
  */
@@ -347,7 +347,7 @@ public final class YoldaWake {
 	static final double MAX_GAP = 0.8;
 
 	/**
-	 * Uyandırma ifadesi mi: "Merhaba Yolda". Önceki "Merhaba Yolda"da model "hey"i duymadığından tek "yolda" ve iki kez
+	 * Uyandırma ifadesi mi: "Merhaba Yolda". Önceki "Hey Yolda"da model "hey"i duymadığından tek "yolda" ve iki kez
 	 * "yola" da kabul ediliyordu; "yolda" gündelik sözcük olduğundan sohbette ve radyoda sürekli kendiliğinden
 	 * açılıyordu (14 Ara). Artık yalnız iki sözcük birlikte:
 	 * <ul>
