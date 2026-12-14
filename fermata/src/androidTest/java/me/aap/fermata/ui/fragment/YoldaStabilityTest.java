@@ -1,0 +1,467 @@
+package me.aap.fermata.ui.fragment;
+
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.content.ComponentCallbacks2;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.View;
+
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.Lifecycle;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+
+import me.aap.fermata.R;
+import me.aap.fermata.media.lib.MediaLib;
+import me.aap.fermata.ui.activity.MainActivity;
+import me.aap.fermata.ui.activity.MainActivityDelegate;
+
+/**
+ * Dayanıklılık: rastgele dokunma testinin (monkey) denemediği, araçta gerçekten yaşanan durumlar. Her sayfa
+ * ekran yeniden kurulunca, bellek azalınca, arka plana gidip gelince, internet yokken, tema / yazı boyu / yön
+ * değişince ve art arda hızlı geçişlerde çökmeden, donmadan ayakta kalmalı. Her testte ana iş parçacığı
+ * ölçülür (en uzun takılma) ve uygulama günlüğünde "ÇÖKME" satırı aranır.
+ */
+@RunWith(AndroidJUnit4.class)
+public class YoldaStabilityTest {
+	private static final String TAG = "YoldaTest";
+	private static final String SHOT_DIR = "/data/local/tmp/yolda-ui";
+	/** Android 5 sn takılmada "yanıt vermiyor" der; emülatör yavaş, ekran kurulumu 2-3 sn sürebiliyor: 4 sn sınır. */
+	private static final long MAX_STALL_MS = 4000;
+	private static final int[] PAGES = {R.id.home_fragment, R.id.yolda_music, R.id.yolda_channels_fragment,
+			R.id.yolda_nav_fragment, R.id.yolda_menu_fragment, R.id.yolda_radar_fragment, R.id.yolda_weather_fragment,
+			R.id.yolda_trip_fragment, R.id.yolda_contacts_fragment, R.id.yolda_park_fragment, R.id.yolda_fuel_fragment,
+			R.id.yolda_pharmacy_fragment, R.id.yolda_nearby_fragment, R.id.yolda_notes_fragment,
+			R.id.yolda_history_fragment, R.id.yolda_info_fragment, R.id.yolda_status_fragment, R.id.yolda_eq_fragment};
+
+	private ActivityScenario<MainActivity> scenario;
+	private int logMark;
+	private Watchdog dog;
+
+	@org.junit.Rule
+	public final org.junit.rules.Timeout timeout = org.junit.rules.Timeout.seconds(600);
+
+	@Before
+	public void start() {
+		MainActivityDelegate.skipSetupThisRun = true;
+		String pkg = ctx().getPackageName();
+		for (String p : new String[]{"android.permission.RECORD_AUDIO", "android.permission.POST_NOTIFICATIONS",
+				"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"}) {
+			try {
+				InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(pkg, p);
+			} catch (Exception ignore) {
+			}
+		}
+		ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).edit()
+				.putBoolean("wake_enabled", false).commit();
+		logMark = YoldaLog.read(ctx()).length();
+		scenario = ActivityScenario.launch(MainActivity.class);
+		waitIdle(2500);
+		dog = new Watchdog();
+	}
+
+	@After
+	public void stop() {
+		if (dog != null) dog.stop();
+		// testin değiştirdiği cihaz ayarları her durumda geri alınır
+		shell("cmd connectivity airplane-mode disable");
+		shell("svc wifi enable");
+		shell("svc data enable");
+		shell("cmd uimode night no");
+		shell("settings put system font_scale 1.0");
+		shell("settings put system accelerometer_rotation 0");
+		shell("settings put system user_rotation 0");
+		try {
+			onMain(a -> {
+				a.getControlPanel().closePlayer();
+				return null;
+			});
+		} catch (Throwable ignore) {
+		}
+		if (scenario != null) scenario.close();
+	}
+
+	// ---- testler ----
+
+	/** Her sayfada ekran yeniden kurulur (döndürme / bellek için Android'in kapatıp açması): sayfa geri gelmeli. */
+	@Test
+	public void herSayfaEkranYenidenKurulunca() {
+		List<String> bad = new ArrayList<>();
+		for (int id : PAGES) {
+			String name = name(id);
+			onMain(a -> a.showFragment(id));
+			waitIdle(1200);
+			scenario.recreate();
+			waitIdle(1500);
+			if (!pageUp()) bad.add(name);
+			Log.i(TAG, "Dayanıklılık yeniden kurma: " + name + " → " + (pageUp() ? "tamam" : "SAYFA YOK"));
+		}
+		shot("dayaniklilik_yeniden_kurma");
+		finish("Ekran yeniden kurulunca sayfa gelmeli: " + bad, bad.isEmpty());
+	}
+
+	/** Bellek azaldı uyarıları (tüm düzeyler) her sayfada: gizli sayfalar boşaltılır, uygulama düşmez. */
+	@Test
+	public void bellekAzalinca() {
+		int[] levels = {ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE, ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW,
+				ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL, ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN,
+				ComponentCallbacks2.TRIM_MEMORY_BACKGROUND, ComponentCallbacks2.TRIM_MEMORY_MODERATE,
+				ComponentCallbacks2.TRIM_MEMORY_COMPLETE};
+		List<String> bad = new ArrayList<>();
+		for (int id : PAGES) {
+			onMain(a -> a.showFragment(id));
+			waitIdle(800);
+			for (int lv : levels) {
+				onMain(a -> {
+					Application app = (Application) a.getContext().getApplicationContext();
+					app.onTrimMemory(lv);
+					return null;
+				});
+			}
+			onMain(a -> {
+				((Application) a.getContext().getApplicationContext()).onLowMemory();
+				return null;
+			});
+			waitIdle(800);
+			if (!pageUp()) bad.add(name(id));
+		}
+		// sistemin kendi uyarısı da (sahte değil, gerçek yol)
+		shell("am send-trim-memory " + ctx().getPackageName() + " RUNNING_CRITICAL");
+		waitIdle(1500);
+		// boşaltılan sayfalar yeniden açılabilmeli
+		for (int id : PAGES) {
+			onMain(a -> a.showFragment(id));
+			waitIdle(500);
+			if (!pageUp()) bad.add(name(id) + " (sonra)");
+		}
+		finish("Bellek azalınca sayfalar ayakta kalmalı: " + bad, bad.isEmpty());
+	}
+
+	/** Arka plana gidip gelme (araç ekranı kapanıp açılır, telefona bakılır): 3 tur, her sayfada. */
+	@Test
+	public void arkaPlanaGidipGelince() {
+		List<String> bad = new ArrayList<>();
+		for (int round = 0; round < 3; round++) {
+			for (int id : PAGES) {
+				onMain(a -> a.showFragment(id));
+				waitIdle(300);
+				scenario.moveToState(Lifecycle.State.CREATED);
+				waitIdle(round == 0 ? 600 : 150);
+				scenario.moveToState(Lifecycle.State.RESUMED);
+				waitIdle(400);
+				if (!pageUp()) bad.add(name(id) + " (tur " + (round + 1) + ")");
+			}
+		}
+		finish("Arka plandan dönünce sayfa gelmeli: " + bad, bad.isEmpty());
+	}
+
+	/**
+	 * İnternet yokken (tünel, çekmeyen yol): her sayfa açılır, TV kanalı ve müzik denenir, hava / yakıt / eczane /
+	 * radar istekleri hata verir; uygulama düşmemeli, donmamalı. İnternet gelince yeniden çalışmalı.
+	 */
+	@Test
+	public void internetYokken() {
+		MediaLib.PlayableItem ch = channel("TRT 1");
+		shell("cmd connectivity airplane-mode enable");
+		shell("svc wifi disable");
+		shell("svc data disable");
+		waitIdle(2500);
+		List<String> bad = new ArrayList<>();
+		for (int id : PAGES) {
+			onMain(a -> a.showFragment(id));
+			waitIdle(1500);
+			if (!pageUp()) bad.add(name(id));
+		}
+		if (ch != null) {
+			onMain(a -> {
+				a.getBody().playItem(ch);
+				return null;
+			});
+			waitIdle(6000);
+		}
+		onMain(a -> a.showFragment(R.id.yolda_music));
+		waitIdle(3000);
+		shot("dayaniklilik_internet_yok");
+		shell("cmd connectivity airplane-mode disable");
+		shell("svc wifi enable");
+		shell("svc data enable");
+		waitIdle(5000);
+		for (int id : new int[]{R.id.home_fragment, R.id.yolda_weather_fragment, R.id.yolda_music}) {
+			onMain(a -> a.showFragment(id));
+			waitIdle(1500);
+			if (!pageUp()) bad.add(name(id) + " (internet gelince)");
+		}
+		finish("İnternet yokken sayfalar ayakta kalmalı: " + bad, bad.isEmpty());
+	}
+
+	/** Gece/gündüz teması, büyük yazı, yatay/dikey: her biri ekranı yeniden kurar, her sayfada denenir. */
+	@Test
+	public void temaYaziVeYonDegisince() {
+		String[][] steps = {{"cmd uimode night yes"}, {"settings put system font_scale 1.3"},
+				{"settings put system accelerometer_rotation 0", "settings put system user_rotation 1"},
+				{"cmd uimode night no", "settings put system font_scale 1.0", "settings put system user_rotation 0"}};
+		List<String> bad = new ArrayList<>();
+		int[] some = {R.id.home_fragment, R.id.yolda_music, R.id.yolda_channels_fragment, R.id.yolda_nav_fragment,
+				R.id.yolda_radar_fragment, R.id.yolda_weather_fragment, R.id.yolda_menu_fragment, R.id.yolda_fuel_fragment};
+		for (String[] step : steps) {
+			for (String c : step) shell(c);
+			waitIdle(3000);
+			for (int id : some) {
+				onMain(a -> a.showFragment(id));
+				waitIdle(700);
+				if (!pageUp()) bad.add(name(id) + " (" + step[step.length - 1] + ")");
+			}
+		}
+		finish("Tema / yazı / yön değişince sayfalar gelmeli: " + bad, bad.isEmpty());
+	}
+
+	/**
+	 * Uzun sürüş gibi: tüm sayfalar 6 tur hızla gezilir. Bellek her turda büyümemeli (sızıntı → araçta "bellek
+	 * yetmedi" kapanması, 10 Ara günlüğü), ana iş parçacığı takılmamalı.
+	 */
+	@Test
+	public void uzunGezintideBellekSizmaz() {
+		long first = 0;
+		long last = 0;
+		for (int round = 0; round < 6; round++) {
+			for (int id : PAGES) {
+				onMain(a -> a.showFragment(id));
+				waitIdle(250);
+			}
+			onMain(a -> a.showFragment(R.id.home_fragment));
+			waitIdle(1500);
+			long used = usedMb();
+			Log.i(TAG, "PERF bellek tur " + (round + 1) + ": " + used + " MB (Java " + javaMb() + " MB)");
+			if (round == 1) first = used; // ilk tur ısınma: önbellekler dolar
+			last = used;
+		}
+		YoldaLog.add("PERF bellek: 2. tur " + first + " MB → 6. tur " + last + " MB");
+		finish("Bellek turdan tura büyümemeli (2. tur " + first + " MB, 6. tur " + last + " MB)", last - first < 60);
+	}
+
+	/** Art arda hızlı dokunuş: kanallar arasında 150 ms'de bir geçiş, sayfalar arasında 80 ms'de bir. */
+	@Test
+	public void hizliArtArdaGecis() {
+		List<MediaLib.PlayableItem> chs = new ArrayList<>();
+		for (String n : new String[]{"TRT 1", "Show TV", "Kanal D", "Star TV", "ATV", "TRT Haber"}) {
+			MediaLib.PlayableItem c = channel(n);
+			if (c != null) chs.add(c);
+		}
+		for (int i = 0; i < 18 && !chs.isEmpty(); i++) {
+			MediaLib.PlayableItem c = chs.get(i % chs.size());
+			onMain(a -> {
+				a.getBody().playItem(c);
+				return null;
+			});
+			sleep(150);
+		}
+		waitIdle(4000);
+		for (int i = 0; i < 3; i++) {
+			for (int id : PAGES) {
+				onMain(a -> a.showFragment(id));
+				sleep(80);
+			}
+		}
+		waitIdle(2000);
+		boolean up = pageUp();
+		finish("Hızlı geçişlerden sonra sayfa ayakta olmalı", up);
+	}
+
+	// ---- denetim ----
+
+	/** Sonuç: kendi koşulu + ana iş parçacığı takılmadı + günlükte çökme yok. */
+	private void finish(String msg, boolean ok) {
+		long stall = dog.stop();
+		String log = YoldaLog.read(ctx());
+		String since = log.substring(Math.min(logMark, log.length()));
+		List<String> crashes = new ArrayList<>();
+		for (String l : since.split("\n")) if (l.contains("ÇÖKME") || l.contains("Araç açılış hatası")) crashes.add(l);
+		Log.i(TAG, "PERF ana iş parçacığı en uzun takılma: " + stall + " ms");
+		for (String l : crashes) Log.e(TAG, "GÜNLÜK " + l);
+		assertTrue(msg, ok);
+		assertTrue("Uygulama günlüğünde çökme var:\n" + String.join("\n", crashes), crashes.isEmpty());
+		assertTrue("Ana iş parçacığı " + stall + " ms takıldı (en çok " + MAX_STALL_MS + ")", stall <= MAX_STALL_MS);
+	}
+
+	/** Etkin sayfa var, görünümü ekranda. */
+	private boolean pageUp() {
+		try {
+			Boolean r = onMain(a -> {
+				Fragment f = (Fragment) a.getActiveFragment();
+				View v = (f != null) ? f.getView() : null;
+				return (v != null) && v.isAttachedToWindow();
+			});
+			return Boolean.TRUE.equals(r);
+		} catch (Throwable ex) {
+			Log.w(TAG, "Sayfa denetlenemedi", ex);
+			return false;
+		}
+	}
+
+	private static String name(int id) {
+		try {
+			return ctx().getResources().getResourceEntryName(id);
+		} catch (Exception ex) {
+			return String.valueOf(id);
+		}
+	}
+
+	/** Ana iş parçacığını 100 ms'de bir yoklar; en uzun gecikmeyi tutar. */
+	private static final class Watchdog {
+		private final Handler main = new Handler(Looper.getMainLooper());
+		private final AtomicLong worst = new AtomicLong();
+		private volatile boolean on = true;
+		private final Thread th;
+
+		Watchdog() {
+			th = new Thread(() -> {
+				while (on) {
+					long t0 = SystemClock.uptimeMillis();
+					java.util.concurrent.CountDownLatch l = new java.util.concurrent.CountDownLatch(1);
+					main.post(l::countDown);
+					try {
+						l.await();
+					} catch (InterruptedException ex) {
+						return;
+					}
+					long d = SystemClock.uptimeMillis() - t0;
+					if (d > worst.get()) worst.set(d);
+					try {
+						Thread.sleep(100);
+					} catch (InterruptedException ex) {
+						return;
+					}
+				}
+			}, "yolda-bekci");
+			th.setDaemon(true);
+			th.start();
+		}
+
+		long stop() {
+			on = false;
+			return worst.get();
+		}
+	}
+
+	// ---- yardımcılar ----
+
+	private static long usedMb() {
+		android.os.Debug.MemoryInfo mi = new android.os.Debug.MemoryInfo();
+		Runtime.getRuntime().gc();
+		android.os.Debug.getMemoryInfo(mi);
+		return mi.getTotalPss() / 1024;
+	}
+
+	private static long javaMb() {
+		Runtime r = Runtime.getRuntime();
+		return (r.totalMemory() - r.freeMemory()) >> 20;
+	}
+
+	private MediaLib.PlayableItem channel(String name) {
+		long end = SystemClock.elapsedRealtime() + 20_000;
+		while (SystemClock.elapsedRealtime() < end) {
+			try {
+				AtomicReference<List<MediaLib.PlayableItem>> ref = new AtomicReference<>();
+				java.util.concurrent.CountDownLatch l = new java.util.concurrent.CountDownLatch(1);
+				onMain(a -> {
+					a.getLib().getItem("TV").then(root -> ((MediaLib.BrowsableItem) root).getPlayableChildren(true))
+							.onCompletion((r, err) -> {
+								ref.set(r);
+								l.countDown();
+							});
+					return null;
+				});
+				l.await(10, java.util.concurrent.TimeUnit.SECONDS);
+				if (ref.get() != null) for (MediaLib.PlayableItem pi : ref.get()) if (name.equals(pi.getName())) return pi;
+			} catch (Exception ex) {
+				Log.i(TAG, "Kanal listesi henüz hazır değil: " + ex);
+			}
+			waitIdle(1000);
+		}
+		return null;
+	}
+
+	private void shot(String name) {
+		shell("mkdir -p " + SHOT_DIR);
+		shell("screencap -p " + SHOT_DIR + "/" + name + ".png");
+	}
+
+	private static String shell(String cmd) {
+		try (ParcelFileDescriptor pfd = InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(cmd);
+				 FileInputStream in = new FileInputStream(pfd.getFileDescriptor())) {
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			byte[] buf = new byte[1024];
+			int n;
+			while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+			return out.toString();
+		} catch (Exception ex) {
+			Log.w(TAG, "Kabuk komutu: " + cmd, ex);
+			return "";
+		}
+	}
+
+	private interface Fn<T> {
+		T apply(MainActivityDelegate a);
+	}
+
+	private <T> T onMain(Fn<T> fn) {
+		AtomicReference<T> ref = new AtomicReference<>();
+		AtomicReference<RuntimeException> fail = new AtomicReference<>();
+		scenario.onActivity(act -> {
+			try {
+				ref.set(fn.apply(MainActivityDelegate.get(act)));
+			} catch (RuntimeException ex) {
+				fail.set(ex);
+			}
+		});
+		if (fail.get() != null) throw fail.get();
+		return ref.get();
+	}
+
+	@SuppressWarnings("unused")
+	private static boolean waitFor(long ms, BooleanSupplier cond) {
+		long end = SystemClock.elapsedRealtime() + ms;
+		while (SystemClock.elapsedRealtime() < end) {
+			if (cond.getAsBoolean()) return true;
+			waitIdle(500);
+		}
+		return cond.getAsBoolean();
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException ignore) {
+		}
+	}
+
+	private static void waitIdle(long ms) {
+		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		sleep(ms);
+		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+	}
+
+	private static Context ctx() {
+		return InstrumentationRegistry.getInstrumentation().getTargetContext();
+	}
+}
