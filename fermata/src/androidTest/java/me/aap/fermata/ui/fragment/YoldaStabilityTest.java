@@ -57,6 +57,9 @@ public class YoldaStabilityTest {
 	private ActivityScenario<MainActivity> scenario;
 	private int logMark;
 	private Watchdog dog;
+	/** Test interneti / görünüm ayarlarını değiştirdi (sonunda geri alınacak). */
+	private boolean netChanged;
+	private boolean uiChanged;
 
 	@org.junit.Rule
 	public final org.junit.rules.Timeout timeout = org.junit.rules.Timeout.seconds(600);
@@ -83,14 +86,19 @@ public class YoldaStabilityTest {
 	@After
 	public void stop() {
 		if (dog != null) dog.stop();
-		// testin değiştirdiği cihaz ayarları her durumda geri alınır
-		shell("cmd connectivity airplane-mode disable");
-		shell("svc wifi enable");
-		shell("svc data enable");
-		shell("cmd uimode night no");
-		shell("settings put system font_scale 1.0");
-		shell("settings put system accelerometer_rotation 0");
-		shell("settings put system user_rotation 0");
+		// testin değiştirdiği cihaz ayarları geri alınır. Yalnız değiştiren testte: değişmeyen ayarı "geri almak" da
+		// ekranı yeniden kurduruyor, sonraki testin açılışında test aracı ekranın izini kaybediyordu.
+		if (netChanged) {
+			shell("cmd connectivity airplane-mode disable");
+			shell("svc wifi enable");
+			shell("svc data enable");
+		}
+		if (uiChanged) {
+			shell("cmd uimode night no");
+			shell("settings put system font_scale 1.0");
+			shell("settings put system user_rotation 0");
+		}
+		if (netChanged || uiChanged) waitIdle(4000);
 		try {
 			onMain(a -> {
 				a.getControlPanel().closePlayer();
@@ -182,6 +190,7 @@ public class YoldaStabilityTest {
 	@Test
 	public void internetYokken() {
 		MediaLib.PlayableItem ch = channel("TRT 1");
+		netChanged = true;
 		shell("cmd connectivity airplane-mode enable");
 		shell("svc wifi disable");
 		shell("svc data disable");
@@ -223,6 +232,7 @@ public class YoldaStabilityTest {
 		List<String> bad = new ArrayList<>();
 		int[] some = {R.id.home_fragment, R.id.yolda_music, R.id.yolda_channels_fragment, R.id.yolda_nav_fragment,
 				R.id.yolda_radar_fragment, R.id.yolda_weather_fragment, R.id.yolda_menu_fragment, R.id.yolda_fuel_fragment};
+		uiChanged = true;
 		for (String[] step : steps) {
 			for (String c : step) shell(c);
 			waitIdle(3000);
