@@ -610,10 +610,10 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Override
 	protected void onActivitySaveInstanceState(@NonNull Bundle outState) {
 		super.onActivitySaveInstanceState(outState);
-		if (isRecreating()) {
-			outState.putInt("navId", getActiveNavItemId());
-			outState.putInt("fragmentId", getActiveFragmentId());
-		}
+		// sistem yeniden kurduğunda da (tema, bellek, yön) açık sayfa korunur; süreç öldükten sonra
+		// başlatıcıdan açılış ana sayfaya döner (yoldaStartupGuard)
+		outState.putInt("navId", getActiveNavItemId());
+		outState.putInt("fragmentId", getActiveFragmentId());
 	}
 
 	public void recreate() {
