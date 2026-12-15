@@ -1269,6 +1269,18 @@ public class YoldaUiUxTest {
 				return;
 			}
 		}
+		// İlk sözcüğü bile sığmayan yazı ("Kaldığı…", "YouTu…", "Pazart…"): boyutu ne olursa olsun kusur. Uzun
+		// alt yazının sonda "…" ile kısalması olağan; ama hiçbir sözcüğü tam görünmeyen yazı okunmaz.
+		for (int i = 0; i < l.getLineCount(); i++) {
+			if (l.getEllipsisCount(i) <= 0) continue;
+			int ls = l.getLineStart(i);
+			int shown = Math.max(0, Math.min(t.length(), ls + l.getEllipsisStart(i)));
+			String vis = t.subSequence(ls, shown).toString().trim();
+			if ((vis.length() < t.length() - ls) && (vis.indexOf(' ') < 0)) {
+				out.add(name + ": ilk sözcük bile sığmıyor (\"" + vis + "…\") — " + desc(tv));
+				return;
+			}
+		}
 		float sp = tv.getTextSize() / tv.getResources().getDisplayMetrics().scaledDensity;
 		if (sp >= 20) {
 			for (int i = 0; i < l.getLineCount(); i++) {
