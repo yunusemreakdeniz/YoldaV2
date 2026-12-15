@@ -292,14 +292,26 @@ public final class YoldaWake {
 		gen++;
 		SpeechService s = service;
 		service = null;
-		if (s != null) {
+		if (s == null) return;
+		// Durdurma ana iş parçacığında yapılmaz: ses sunucusu o an çökmüşse (Android onu yeniden
+		// başlatırken) AudioRecord kilidi ~5 sn bekler ve ekran donar (ANR). Başlatmayla aynı sıralı
+		// iş parçacığında durdurulur; normalde ~0,2 sn'de biter, en çok STOP_WAIT kadar beklenir.
+		java.util.concurrent.Future<?> f = EXEC.submit(() -> {
 			try {
 				s.stop();
 				s.shutdown();
 			} catch (Throwable ignore) {
 			}
+		});
+		try {
+			f.get(STOP_WAIT, java.util.concurrent.TimeUnit.MILLISECONDS);
+		} catch (Throwable ex) {
+			YoldaLog.add("Merhaba Yolda: mikrofon geç bırakılıyor (ses sistemi yanıt vermiyor)");
 		}
 	}
+
+	/** stopService'in ana iş parçacığında en çok bekleyeceği süre (ms). */
+	static final long STOP_WAIT = 800;
 
 	private static final RecognitionListener listener = new RecognitionListener() {
 		@Override
