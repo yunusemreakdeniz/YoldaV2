@@ -361,6 +361,26 @@ public final class YoldaKit {
 		});
 	}
 
+	/**
+	 * Yer yoksa yarım gösterme: ilk sözcüğü bile sığmayan ikincil yazı ("Sa…", boş "…") görünmez olur, yer açılınca
+	 * (genişlik ya da yazı değişince) yeniden görünür. Görünmez kalan yazı yerini korur, satır zıplamaz.
+	 */
+	public static void hideWhenCut(TextView tv) {
+		tv.addOnLayoutChangeListener((v, l, t, r, b2, ol, ot, or, ob) -> {
+			CharSequence s = tv.getText();
+			if ((s == null) || (tv.getVisibility() == View.GONE)) return;
+			String str = s.toString().trim();
+			if (str.isEmpty()) return;
+			int sp = str.indexOf(' ');
+			String first = (sp > 0) ? str.substring(0, sp) : str;
+			int avail = tv.getWidth() - tv.getTotalPaddingLeft() - tv.getTotalPaddingRight();
+			int want = (tv.getPaint().measureText(first) <= avail) ? View.VISIBLE : View.INVISIBLE;
+			if (tv.getVisibility() != want) tv.post(() -> {
+				if (tv.getVisibility() != View.GONE) tv.setVisibility(want);
+			});
+		});
+	}
+
 	/** shrinkable'ın özgün yazı boyutu için etiket anahtarı (uygulamaya özgü kimlik). */
 	private static final int R_SHRINK = me.aap.fermata.R.id.yolda_shrink_base;
 

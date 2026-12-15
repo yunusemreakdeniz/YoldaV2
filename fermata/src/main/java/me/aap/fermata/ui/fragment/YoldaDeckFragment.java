@@ -3897,7 +3897,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		clock.setSingleLine(true); // dar satırda iki satıra kırılıp başlığı (ve kartları) büyütmesin
 		clock.setTypeface(Typeface.DEFAULT_BOLD);
 		clock.setTextColor(t.ink);
-		TextView date = YoldaStyle.turkishDate(ctx, "EEEE, d MMMM");
+		// çok dar telefonda (<360 dp) hava yanında "Sa…" diye kesiliyordu: kısa biçim ("Sal 15 Ara")
+		TextView date = YoldaStyle.turkishDate(ctx, (YoldaStyle.widthDp(ctx) < 360) ? "EEE d MMM" : "EEEE, d MMMM");
 		date.setTextColor(t.muted);
 		date.setSingleLine(true);
 		date.setEllipsize(TextUtils.TruncateAt.END);
@@ -3913,6 +3914,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			dateLine.setOrientation(LinearLayout.HORIZONTAL);
 			dateLine.setGravity(Gravity.CENTER_VERTICAL);
 			date.setTextSize(12);
+			me.aap.fermata.ui.view.YoldaKit.hideWhenCut(date);
 			dateLine.addView(date, new LinearLayout.LayoutParams(0, -2, 1f));
 			clockCol.addView(dateLine, new LinearLayout.LayoutParams(-1, -2));
 			top.addView(clockCol, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -3947,6 +3949,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			top.addView(clock);
 			date.setTextSize(14);
 			date.setPadding(dp(12), dp(4), 0, 0);
+			// hava, hız ve düğmeler yeri alınca tarih sıfır genişliğe iniyordu (boş "…"): sığmazsa görünmez
+			me.aap.fermata.ui.view.YoldaKit.hideWhenCut(date);
 			top.addView(date, new LinearLayout.LayoutParams(0, -2, 1f));
 		}
 		addWeatherChip(ctx, top);
@@ -11031,11 +11035,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		TextView t1 = text(ctx, l1, sz, true, 0xFFFFFFFF);
 		t1.setSingleLine(true); // dar yerde kesilmesin, "…" ile kısalsın
 		t1.setEllipsize(TextUtils.TruncateAt.END);
+		me.aap.fermata.ui.view.YoldaKit.hideWhenCut(t1); // hiç yer yoksa yarım "…" yerine görünmez
 		side.addView(t1);
 		if (!l2.isEmpty()) {
 			TextView t2 = text(ctx, l2, sz, true, l2Color);
 			t2.setSingleLine(true);
 			t2.setEllipsize(TextUtils.TruncateAt.END);
+			me.aap.fermata.ui.view.YoldaKit.hideWhenCut(t2);
 			side.addView(t2);
 		}
 		box.addView(side, new LinearLayout.LayoutParams(0, -2, 1f));

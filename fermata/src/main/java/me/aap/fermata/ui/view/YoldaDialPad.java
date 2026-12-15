@@ -100,6 +100,9 @@ public final class YoldaDialPad extends FrameLayout {
 				(inside(v, v.keys.getChildAt(10)) && inside(v, v.call)) ? 1 : 0};
 	}
 
+	/** Başlık yazısı (dar kipte kısalır: araçta "NU…" diye kesiliyordu). */
+	private TextView cap;
+
 	/** Dar sol panel kipi; değiştiyse true. */
 	private boolean setTight(boolean t) {
 		if (t == tight) return false;
@@ -111,7 +114,12 @@ public final class YoldaDialPad extends FrameLayout {
 		dl.leftMargin = dp(t ? 6 : 12);
 		del.setPadding(dp(t ? 10 : 14), dp(t ? 10 : 14), dp(t ? 10 : 14), dp(t ? 10 : 14));
 		// sığmazsa baş kısmı kısalır: son rakamlar (en son basılan) hep görünür
-		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(number, t ? 14 : 18,
+		if (cap != null) {
+			cap.setText(t ? "TUŞLA" : "NUMARA TUŞLA");
+			cap.setLetterSpacing(t ? 0.06f : 0.14f);
+		}
+		// dar araç panelinde "0532 123 45 67" 14 sp'de sığmıyordu ("… 123 45 67"): 11 sp'ye dek küçülür
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(number, t ? 11 : 18,
 				t ? 30 : (wide ? 42 : 34), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
 		number.setEllipsize(t ? TextUtils.TruncateAt.START : null);
 		return true;
@@ -184,7 +192,7 @@ public final class YoldaDialPad extends FrameLayout {
 		LinearLayout.LayoutParams dotl = new LinearLayout.LayoutParams(dp(8), dp(8));
 		dotl.rightMargin = dp(10);
 		head.addView(dot, dotl);
-		TextView cap = text(ctx, "NUMARA TUŞLA", 14, true, accent);
+		TextView cap = this.cap = text(ctx, "NUMARA TUŞLA", 14, true, accent);
 		cap.setLetterSpacing(0.14f);
 		cap.setSingleLine(true);
 		cap.setEllipsize(TextUtils.TruncateAt.END);
@@ -400,6 +408,10 @@ public final class YoldaDialPad extends FrameLayout {
 			dl.leftMargin = dp(12);
 			del.setPadding(dp(14), dp(14), dp(14), dp(14));
 			number.setEllipsize(null);
+			if (cap != null) {
+				cap.setText("NUMARA TUŞLA");
+				cap.setLetterSpacing(0.14f);
+			}
 		}
 		if (w) { // başlık sol sütunda: tuş sütunu bütün yüksekliği kullanır (araç ekranı kısa)
 			left.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
