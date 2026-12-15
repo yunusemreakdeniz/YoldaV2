@@ -3428,7 +3428,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		java.util.Date d = new java.util.Date();
 		phClock.setText(new java.text.SimpleDateFormat("HH:mm", new java.util.Locale("tr")).format(d));
-		if (phDate != null) phDate.setText(new java.text.SimpleDateFormat("EEEE, d MMMM", new java.util.Locale("tr")).format(d));
+		if (phDate != null) { // dar telefonda saat ve hava yanında "Pazartesi,…" diye kesiliyordu: kısa biçim
+			String fmt = (YoldaStyle.widthDp(phDate.getContext()) < 360) ? "EEE d MMM" : "EEEE, d MMMM";
+			phDate.setText(new java.text.SimpleDateFormat(fmt, new java.util.Locale("tr")).format(d));
+		}
 		MainActivityDelegate a = getActivityDelegate();
 		var cb = a.getMediaSessionCallback();
 		String title = YoldaNowPlaying.titleOf(cb);
@@ -8607,6 +8610,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout names = new LinearLayout(ctx);
 		names.setOrientation(LinearLayout.VERTICAL);
 		names.setPadding(dp(14), 0, dp(8), 0);
+		// çok dar telefonda (<360 dp) simge kutusu ile › arasında ad "Kaldığın …" diye kesiliyordu: süs olan kutu
+		// gizlenir, yer ada kalır (kartın rengi ve filigranı türünü zaten gösterir)
+		if (!fz.row() && (YoldaStyle.widthDp(ctx) < 360)) {
+			chip.setVisibility(View.GONE);
+			names.setPadding(0, 0, dp(8), 0);
+		}
 		LinearLayout tagRow = new LinearLayout(ctx);
 		tagRow.setOrientation(LinearLayout.HORIZONTAL);
 		tagRow.setGravity(Gravity.CENTER_VERTICAL);

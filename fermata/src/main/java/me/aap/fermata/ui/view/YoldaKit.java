@@ -336,7 +336,33 @@ public final class YoldaKit {
 		tv.setHorizontallyScrolling(false);
 		tv.setMaxLines(1);
 		tv.setEllipsize(TextUtils.TruncateAt.END);
+		// Genişliği içeriğe göre olan yazıda (düğme etiketi, kart adı) Android'in otomatik boyutu çalışmıyor; yazı
+		// "Kaldığı…", "YouT…" diye kesiliyordu. Sığmazsa adım adım küçülür (en çok %30), yazı değişince geri büyür.
+		if (tv.getTag(R_SHRINK) != null) return;
+		float base = tv.getTextSize();
+		tv.setTag(R_SHRINK, base);
+		tv.addOnLayoutChangeListener((v, l, t, r, b2, ol, ot, or, ob) -> {
+			android.text.Layout lay = tv.getLayout();
+			if ((lay == null) || (lay.getLineCount() == 0) || (lay.getEllipsisCount(0) <= 0)) return;
+			Object o = tv.getTag(R_SHRINK);
+			float orig = (o instanceof Float f) ? f : base;
+			float cur = tv.getTextSize();
+			float next = cur - tv.getResources().getDisplayMetrics().scaledDensity;
+			if (next < orig * 0.7f) return;
+			tv.post(() -> tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, next));
+		});
+		tv.addTextChangedListener(new android.text.TextWatcher() {
+			@Override public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
+			@Override public void onTextChanged(CharSequence s, int st, int bf, int c) {}
+			@Override public void afterTextChanged(android.text.Editable e) {
+				Object o = tv.getTag(R_SHRINK);
+				if ((o instanceof Float f) && (tv.getTextSize() != f)) tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, f);
+			}
+		});
 	}
+
+	/** shrinkable'ın özgün yazı boyutu için etiket anahtarı (uygulamaya özgü kimlik). */
+	private static final int R_SHRINK = me.aap.fermata.R.id.yolda_shrink_base;
 
 	// ---- düğmeler ----
 

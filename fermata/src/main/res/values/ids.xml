@@ -172,4 +172,5 @@
 
     <item name="cursor" type="id" />
 
+    <item name="yolda_shrink_base" type="id" />
 </resources>
