@@ -102,6 +102,9 @@ public final class YoldaDialPad extends FrameLayout {
 
 	/** Başlık yazısı (dar kipte kısalır: araçta "NU…" diye kesiliyordu). */
 	private TextView cap;
+	/** Kapat düğmesi ve yazısı: dar kipte yalnız ✕ (başlığa yer kalsın; ad erişilebilirlikte durur). */
+	private LinearLayout closeBtn;
+	private TextView closeText;
 
 	/** Dar sol panel kipi; değiştiyse true. */
 	private boolean setTight(boolean t) {
@@ -118,11 +121,19 @@ public final class YoldaDialPad extends FrameLayout {
 			cap.setText(t ? "TUŞLA" : "NUMARA TUŞLA");
 			cap.setLetterSpacing(t ? 0.06f : 0.14f);
 		}
+		closeMode(t);
 		// dar araç panelinde "0532 123 45 67" 14 sp'de sığmıyordu ("… 123 45 67"): 11 sp'ye dek küçülür
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(number, t ? 11 : 18,
 				t ? 30 : (wide ? 42 : 34), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
 		number.setEllipsize(t ? TextUtils.TruncateAt.START : null);
 		return true;
+	}
+
+	private void closeMode(boolean iconOnly) {
+		if ((closeBtn == null) || (closeText == null)) return;
+		closeText.setVisibility(iconOnly ? GONE : VISIBLE);
+		closeBtn.setPadding(dp(iconOnly ? 13 : 16), 0, dp(iconOnly ? 13 : 18), 0);
+		closeBtn.setMinimumWidth(dp(48));
 	}
 
 	/** Görünüm tuş takımının içinde mi (taşıp kesilmemiş). */
@@ -197,7 +208,7 @@ public final class YoldaDialPad extends FrameLayout {
 		cap.setSingleLine(true);
 		cap.setEllipsize(TextUtils.TruncateAt.END);
 		head.addView(cap, new LinearLayout.LayoutParams(0, -2, 1f));
-		LinearLayout closeB = new LinearLayout(ctx);
+		LinearLayout closeB = closeBtn = new LinearLayout(ctx);
 		closeB.setGravity(Gravity.CENTER);
 		closeB.setPadding(dp(16), 0, dp(18), 0);
 		ImageView xi = new ImageView(ctx);
@@ -205,7 +216,7 @@ public final class YoldaDialPad extends FrameLayout {
 		xi.setImageTintList(ColorStateList.valueOf(INK));
 		xi.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 		closeB.addView(xi, new LinearLayout.LayoutParams(dp(18), dp(18)));
-		TextView xt = text(ctx, "Kapat", 15, true, INK);
+		TextView xt = closeText = text(ctx, "Kapat", 15, true, INK);
 		xt.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 		LinearLayout.LayoutParams xtl = new LinearLayout.LayoutParams(-2, -2);
 		xtl.leftMargin = dp(6);
@@ -412,6 +423,7 @@ public final class YoldaDialPad extends FrameLayout {
 				cap.setText("NUMARA TUŞLA");
 				cap.setLetterSpacing(0.14f);
 			}
+			closeMode(false);
 		}
 		if (w) { // başlık sol sütunda: tuş sütunu bütün yüksekliği kullanır (araç ekranı kısa)
 			left.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));

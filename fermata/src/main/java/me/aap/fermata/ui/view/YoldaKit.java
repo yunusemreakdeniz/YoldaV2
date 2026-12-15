@@ -337,26 +337,41 @@ public final class YoldaKit {
 		tv.setMaxLines(1);
 		tv.setEllipsize(TextUtils.TruncateAt.END);
 		// Genişliği içeriğe göre olan yazıda (düğme etiketi, kart adı) Android'in otomatik boyutu çalışmıyor; yazı
-		// "Kaldığı…", "YouT…" diye kesiliyordu. Sığmazsa adım adım küçülür (en çok %30), yazı değişince geri büyür.
+		// "Kaldığı…", "YouT…" diye kesiliyordu. Kesikse sığan boyut TEK adımda hesaplanır (en çok %30 küçülür);
+		// sığıyorsa hiçbir şey yapılmaz. Böylece yerleşim döngüye girmez (adım adım küçültme sık güncellenen yazıda
+		// ana iş parçacığını meşgul tutup testlerde "boşta değil" zaman aşımına yol açıyordu). Yazı içeriği değişince
+		// özgün boyuta döner.
 		if (tv.getTag(R_SHRINK) != null) return;
 		float base = tv.getTextSize();
 		tv.setTag(R_SHRINK, base);
 		tv.addOnLayoutChangeListener((v, l, t, r, b2, ol, ot, or, ob) -> {
 			android.text.Layout lay = tv.getLayout();
 			if ((lay == null) || (lay.getLineCount() == 0) || (lay.getEllipsisCount(0) <= 0)) return;
-			Object o = tv.getTag(R_SHRINK);
-			float orig = (o instanceof Float f) ? f : base;
+			CharSequence s = tv.getText();
+			int avail = tv.getWidth() - tv.getTotalPaddingLeft() - tv.getTotalPaddingRight();
+			if ((s == null) || (avail <= 0)) return;
 			float cur = tv.getTextSize();
-			float next = cur - tv.getResources().getDisplayMetrics().scaledDensity;
-			if (next < orig * 0.7f) return;
-			tv.post(() -> tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, next));
+			float min = base * 0.7f;
+			float step = tv.getResources().getDisplayMetrics().scaledDensity;
+			android.text.TextPaint p = new android.text.TextPaint(tv.getPaint());
+			float size = cur;
+			do {
+				size -= step;
+				p.setTextSize(size);
+			} while ((size > min) && (p.measureText(s, 0, s.length()) > avail));
+			float target = Math.max(min, size);
+			if (target < cur - 0.5f) tv.post(() -> tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, target));
 		});
 		tv.addTextChangedListener(new android.text.TextWatcher() {
+			private String last = String.valueOf(tv.getText());
+
 			@Override public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
 			@Override public void onTextChanged(CharSequence s, int st, int bf, int c) {}
 			@Override public void afterTextChanged(android.text.Editable e) {
-				Object o = tv.getTag(R_SHRINK);
-				if ((o instanceof Float f) && (tv.getTextSize() != f)) tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, f);
+				String now = e.toString();
+				if (now.equals(last)) return; // aynı yazı yeniden verildi: boyut korunur
+				last = now;
+				if (tv.getTextSize() != base) tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base);
 			}
 		});
 	}
