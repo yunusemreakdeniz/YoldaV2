@@ -790,6 +790,37 @@ public class YoldaUiUxTest {
 		assertTrue(fmt(all), all.isEmpty());
 	}
 
+	/**
+	 * Ekran ayarları art arda değişince (görüntü boyutu / yoğunluk değişip geri alınır, uygulama yeniden açılır,
+	 * yazı büyütülür, ekran döner) ana ekran boş kalmamalı. Tam test turunda "geniş yatay" testinin ardından
+	 * büyük yazı ekranı bomboş geliyordu; açılış bekçisi yeniden kursa da boş kalıyordu.
+	 */
+	@Test
+	public void ekranAyarlariDegisinceBosKalmaz() {
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		shell("wm size 1080x2340");
+		shell("wm density 420");
+		waitIdle(3000);
+		shell("wm size reset");
+		shell("wm density reset");
+		shell("settings put system font_scale 1.0");
+		scenario.close();
+		scenario = ActivityScenario.launch(MainActivity.class);
+		waitIdle(3000);
+		shell("settings put system font_scale 1.3");
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		waitIdle(3000);
+		onMain(a -> a.showFragment(R.id.yolda_menu_fragment));
+		waitIdle(800);
+		onMain(a -> a.showFragment(R.id.home_fragment));
+		waitIdle(7000); // açılış bekçisi 2,5 ve 6 sn'de bakar
+		String shape = onMain(YoldaUiUxTest::screenShape);
+		Log.i(TAG, "Ayar değişimi sonrası ekran: " + shape);
+		screenshot("ayar_degisimi_sonrasi");
+		int texts = onMain(a -> shownTexts(a.findViewById(R.id.main_activity)));
+		assertTrue("Ekran ayarları değişince ana ekran boş (" + texts + " yazı) — " + shape, texts >= 5);
+	}
+
 	/** Ekranda gerçekten görünen (boş olmayan) yazı sayısı. */
 	private static int shownTexts(View v) {
 		if ((v == null) || !v.isShown() || (v.getAlpha() < 0.05f)) return 0;

@@ -5466,8 +5466,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				"%.6f,%.6f", g[0], g[1]) : null;
 		String workQ = (work != null) ? work : ((g != null) && !Double.isNaN(g[2])) ? String.format(java.util.Locale.ROOT,
 				"%.6f,%.6f", g[2], g[3]) : null;
-		int rowH = lowFx ? 58 : 54;
 		int room = contentRoomDp(false);
+		// büyük yazıda / alçak ekranda tek satıra bile 54 dp kalmıyordu (6 dp taşıyordu): en az 48 dp'ye iner
+		int rowH = Math.min(lowFx ? 58 : 54, Math.max(48, room));
 		boolean search = !specFooter && (room >= 2 * (rowH + 8) + 54); // şablonda arama altta düğme
 		int fitRows = Math.max(1, (room - (search ? 58 : 0) + 8) / (rowH + 8));
 		LinearLayout col = vbox(ctx);
@@ -6197,7 +6198,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		List<MediaLib.PlayableItem> picks = pickChannels(all);
 		if (picks.isEmpty()) return s;
 		boolean names = true; // ad hep görünür: logosu gelmeyen istasyon / kanal ancak adıyla tanınır
-		int lh = Math.max(32, Math.min(lowFx ? 68 : 60, room - 24));
+		// alçak ekranda büyük yazıyla oda 56 dp'nin altına iniyor: logo 22 dp'ye dek küçülür, hücre taşmaz
+		// (dokunma alanı logo + ad birlikte, yine 46 dp'nin üstünde)
+		int lh = Math.max(22, Math.min(lowFx ? 68 : 60, room - 24));
 		List<View> cells = new ArrayList<>();
 		for (MediaLib.PlayableItem pi : picks) {
 			if (cells.size() >= 4) break;
