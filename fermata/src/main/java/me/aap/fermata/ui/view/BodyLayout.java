@@ -273,6 +273,13 @@ public class BodyLayout extends SplitLayout
 	}
 
 	@Override
+	protected void onOrientationFixed() {
+		me.aap.fermata.ui.fragment.YoldaLog.add("Gövde düzeni yönle uyuşmuyordu (" + (isPortrait() ? "dikey" : "yatay")
+				+ "): yeniden kuruldu");
+		setMode(getMode());
+	}
+
+	@Override
 	public void onActivityEvent(MainActivityDelegate a, long e) {
 		if (handleActivityDestroyEvent(a, e)) {
 			FermataServiceUiBinder b = a.getMediaServiceBinder();
