@@ -389,7 +389,11 @@ public final class YoldaKit {
 			int sp = str.indexOf(' ');
 			String first = (sp > 0) ? str.substring(0, sp) : str;
 			int avail = tv.getWidth() - tv.getTotalPaddingLeft() - tv.getTotalPaddingRight();
-			int want = (tv.getPaint().measureText(first) <= avail) ? View.VISIBLE : View.INVISIBLE;
+			// Tamamı sığmıyorsa en az "ilk sözcük + boşluk + …" sığmalı; yoksa yarım sözcük
+			// ("Sa…", "Salı…") göstermek yerine görünmez olur.
+			android.text.TextPaint p = tv.getPaint();
+			boolean fits = (p.measureText(str) <= avail) || (p.measureText(first + " \u2026") <= avail);
+			int want = fits ? View.VISIBLE : View.INVISIBLE;
 			if (tv.getVisibility() != want) tv.post(() -> {
 				if (tv.getVisibility() != View.GONE) tv.setVisibility(want);
 			});
