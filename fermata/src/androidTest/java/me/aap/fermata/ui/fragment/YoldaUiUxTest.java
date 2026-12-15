@@ -780,8 +780,46 @@ public class YoldaUiUxTest {
 		waitIdle(800);
 		onMain(a -> a.showFragment(R.id.home_fragment));
 		waitIdle(2000);
+		// Boş ekranda denetlenecek yazı olmadığından test geçiyordu (v2-326'dan beri büyük yazıda ekran boştu)
+		String shape = onMain(YoldaUiUxTest::screenShape);
+		Log.i(TAG, "Büyük yazı ekranı: " + shape);
+		screenshot("buyuk_yazi_ana");
+		int texts = onMain(a -> shownTexts(a.findViewById(R.id.main_activity)));
+		assertTrue("Büyük yazıda ana ekran boş (" + texts + " yazı) — " + shape, texts >= 5);
 		List<String> all = new ArrayList<>(deckAllCards("buyuk_yazi"));
 		assertTrue(fmt(all), all.isEmpty());
+	}
+
+	/** Ekranda gerçekten görünen (boş olmayan) yazı sayısı. */
+	private static int shownTexts(View v) {
+		if ((v == null) || !v.isShown() || (v.getAlpha() < 0.05f)) return 0;
+		int n = 0;
+		if ((v instanceof TextView t) && (t.getText().length() > 0) && (t.getWidth() > 0) && (t.getHeight() > 0)) n++;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) n += shownTexts(g.getChildAt(i));
+		return n;
+	}
+
+	/** Boş ekran tanısı: ana parçaların görünürlüğü ve boyutu. */
+	private static String screenShape(MainActivityDelegate a) {
+		StringBuilder b = new StringBuilder();
+		b.append("font ").append(a.getContext().getResources().getConfiguration().fontScale);
+		View root = a.findViewById(R.id.main_activity);
+		b.append(" · kök ").append(sz(root));
+		View rail = a.getYoldaRail();
+		b.append(" · sütun ").append(sz(rail));
+		b.append(" · gövde ").append(sz(a.getBody()));
+		androidx.fragment.app.Fragment f = a.getActiveFragment();
+		b.append(" · sayfa ").append((f == null) ? "yok" : f.getClass().getSimpleName() + (f.isHidden() ? " gizli" : "")
+				+ " " + sz(f.getView()));
+		if (f instanceof YoldaDeckFragment d) b.append(" · boş? ").append(d.looksEmpty()).append(" kart ").append(d.getDeck().size());
+		return b.toString();
+	}
+
+	private static String sz(View v) {
+		if (v == null) return "null";
+		String vis = (v.getVisibility() == View.VISIBLE) ? "" : ((v.getVisibility() == View.GONE) ? " GONE" : " INVIS");
+		String kids = (v instanceof ViewGroup g) ? (" c" + g.getChildCount()) : "";
+		return v.getWidth() + "x" + v.getHeight() + vis + (v.isShown() ? "" : " gizli") + " a" + v.getAlpha() + kids;
 	}
 
 	/** Destedeki her kart sırayla ortaya getirilip denetlenir (her kartın içeriği farklı). */
