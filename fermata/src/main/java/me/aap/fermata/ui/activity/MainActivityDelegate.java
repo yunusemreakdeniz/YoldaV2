@@ -1558,8 +1558,14 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 		View title = tb.findViewById(me.aap.utils.R.id.tool_bar_title);
 		if ((title != null) && (title.getMinimumHeight() < minH)) title.setMinimumHeight(minH);
-		// dar telefonda düğmeler arasında "Playlis…", "Favori…" diye kesiliyordu: sığmazsa küçülür
-		if (title instanceof android.widget.TextView tt) me.aap.fermata.ui.view.YoldaKit.shrinkable(tt);
+		// dar telefonda düğmeler arasında "Playlis…", "Favori…" diye kesiliyordu: başlığın eni sabit (kısıt), Android'in
+		// kendi otomatik boyutu güvenle küçültür (elle küçültme bu ekranlarda yerleşimi boşa çıkarmıyordu)
+		if ((title instanceof android.widget.TextView tt) && (androidx.core.widget.TextViewCompat.getAutoSizeTextType(tt)
+				== androidx.core.widget.TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE)) {
+			int max = Math.max(13, Math.round(tt.getTextSize() / tt.getResources().getDisplayMetrics().scaledDensity));
+			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tt, Math.min(12, max), max, 1,
+					android.util.TypedValue.COMPLEX_UNIT_SP);
+		}
 		int m = toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.VOICE_BOTTOM_DP);
 		// Fermata çubuğunun yüksekliği sabit; içindeki 48dp düğmeler ondan uzun olunca altından taşıyor
 		// (Klasörler, Listeler, Favoriler, TV'de ~20dp ekran dışı): taşma kadar yukarı
