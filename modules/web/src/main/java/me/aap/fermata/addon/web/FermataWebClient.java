@@ -29,6 +29,7 @@ public class FermataWebClient extends WebViewClientCompat {
 
 	@Override
 	public void onPageStarted(WebView view, String url, Bitmap favicon) {
+		AdBlock.blocked.set(0);
 		if (loading != null) {
 			loading.accept(true);
 		} else {
@@ -105,17 +106,45 @@ public class FermataWebClient extends WebViewClientCompat {
 			String pq = path + ((query != null) ? "?" + query : "");
 			for (String p : YT_AD_PATHS) if (pq.startsWith(p)) return true;
 		}
-		return false;
+		return AdBlock.listed(host); // geniş liste (StevenBlack/hosts): kritik adresler hariç
 	}
 
 	@Override
 	public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-		if (isAd(request.getUrl())) {
-			return new WebResourceResponse("text/plain", "utf-8", 204, "No Content",
-					java.util.Collections.emptyMap(), new java.io.ByteArrayInputStream(new byte[0]));
+		// Ana sayfa hiç kesilmez: reklam yönlendirmeli bağlantıya dokununca boş sayfa açılmasın
+		if (!request.isForMainFrame() && isAd(request.getUrl())) {
+			AdBlock.blocked.incrementAndGet();
+			return blockedResponse(request);
 		}
 		return super.shouldInterceptRequest(view, request);
 	}
+
+	/**
+	 * Engellenen isteğin yanıtı: betik yerine zararsız sahte betik (site beklediği betiği bulamayınca donmasın),
+	 * resim yerine 1×1 saydam resim, gerisi boş 204.
+	 */
+	static WebResourceResponse blockedResponse(WebResourceRequest request) {
+		Uri u = request.getUrl();
+		String accept = (request.getRequestHeaders() != null) ? request.getRequestHeaders().get("Accept") : null;
+		java.util.Map<String, String> hdr = java.util.Map.of("Access-Control-Allow-Origin", "*", "Cache-Control", "no-store");
+		switch (AdBlock.kind(u.getEncodedPath(), accept)) {
+			case SCRIPT -> {
+				byte[] js = AdBlock.stub(u.getHost(), u.getEncodedPath()).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+				return new WebResourceResponse("application/javascript", "utf-8", 200, "OK", hdr,
+						new java.io.ByteArrayInputStream(js));
+			}
+			case IMAGE -> {
+				return new WebResourceResponse("image/gif", null, 200, "OK", hdr, new java.io.ByteArrayInputStream(GIF));
+			}
+			default -> {
+				return new WebResourceResponse("text/plain", "utf-8", 204, "No Content", hdr,
+						new java.io.ByteArrayInputStream(new byte[0]));
+			}
+		}
+	}
+
+	/** 1×1 saydam GIF. */
+	private static final byte[] GIF = java.util.Base64.getDecoder().decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
 
 	/**
 	 * Belge başlamadan çalışan betik (YouTube, YouTube Music): oynatıcı yanıtındaki reklam yerleşimleri
@@ -226,6 +255,13 @@ public class FermataWebClient extends WebViewClientCompat {
 
 	@Override
 	public void onPageFinished(WebView view, String url) {
+		int nb = AdBlock.blocked.getAndSet(0);
+		if (enabled && (nb > 0)) { // adres yazılmaz: yalnız site ve sayı
+			try {
+				me.aap.fermata.ui.fragment.YoldaLog.add("Web: " + nb + " reklam/izleyici engellendi (" + Uri.parse(url).getHost() + ")");
+			} catch (Exception ignore) {
+			}
+		}
 		try {
 			String h = Uri.parse(url).getHost();
 			if (enabled && (h != null) && h.endsWith("youtube.com")) view.evaluateJavascript(AD_JS, null);

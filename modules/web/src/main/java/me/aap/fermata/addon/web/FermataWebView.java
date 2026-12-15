@@ -128,6 +128,7 @@ public class FermataWebView extends WebView
 		FermataWebClient.enabled = getContext().getApplicationContext()
 				.getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE)
 				.getBoolean("adblock", true);
+		if (FermataWebClient.enabled) AdBlock.load(getContext()); // geniş liste arka planda (haftada bir tazelenir)
 		// Engelleyici açıkken sayfa dokunulmadan pencere açamaz (kendiliğinden açılan reklam sekmeleri / yönlendirme)
 		s.setJavaScriptCanOpenWindowsAutomatically(!FermataWebClient.enabled);
 		// YouTube sayfaları açılmadan önce reklam ayıklayıcı betik

@@ -56,6 +56,93 @@ public class AdFilterTest {
 		assertFalse(FermataWebClient.isAd(null, "/", null));
 	}
 
+	/** Uygulamayla gelen geniş liste: okunur, büyüktür, kritik adresleri içermez. */
+	private static java.util.Set<String> bundled() throws Exception {
+		java.io.File f = new java.io.File("src/main/res/raw/yolda_adhosts.txt");
+		try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
+				new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
+			return AdBlock.parse(r);
+		}
+	}
+
+	@Test
+	public void genisListeYuklenir() throws Exception {
+		java.util.Set<String> s = bundled();
+		assertTrue("liste çok kısa: " + s.size(), s.size() >= AdBlock.MIN_ENTRIES);
+		assertTrue(s.contains("www.googletagmanager.com"));
+		assertTrue(s.contains("securepubads.g.doubleclick.net"));
+	}
+
+	@Test
+	public void genisListeKritikAdresleriKesmez() throws Exception {
+		AdBlock.setList(bundled());
+		try {
+			assertTrue(FermataWebClient.isAd("www.google-analytics.com", "/collect", null));
+			for (String h : new String[]{"accounts.google.com", "www.google.com", "www.gstatic.com", "fonts.googleapis.com",
+					"i.ytimg.com", "www.youtube.com", "music.youtube.com", "rr1---sn-x.googlevideo.com", "www.recaptcha.net",
+					"tv-trt1.medya.trt.com.tr", "cdnjs.cloudflare.com", "cdn.jsdelivr.net", "www.paypal.com",
+					"www.hurriyet.com.tr", "www.sozcu.com.tr", "www.eczaneler.gen.tr"}) {
+				assertFalse(h + " kesilmemeli", FermataWebClient.isAd(h, "/", null));
+			}
+		} finally {
+			AdBlock.setList(java.util.Collections.emptySet());
+		}
+	}
+
+	@Test
+	public void listedeOlsaKritikAdresKesilmez() {
+		AdBlock.setList(java.util.Set.of("accounts.google.com", "tracker.example.com", "csi.gstatic.com"));
+		try {
+			assertFalse(FermataWebClient.isAd("accounts.google.com", "/", null));
+			assertTrue(FermataWebClient.isAd("tracker.example.com", "/p.gif", null));
+			assertTrue(FermataWebClient.isAd("csi.gstatic.com", "/csi", null)); // gstatic'in yalnız www / fonts'u kritik
+			assertFalse(FermataWebClient.isAd("sub.tracker.example.com", "/", null)); // tam eşleşme
+		} finally {
+			AdBlock.setList(java.util.Collections.emptySet());
+		}
+	}
+
+	@Test
+	public void hostsBicimiOkunur() throws Exception {
+		String txt = "# yorum\n0.0.0.0 ads.example.com\n127.0.0.1 t.example.net # iz\n0.0.0.0 0.0.0.0\n"
+				+ "0.0.0.0 localhost\n192.168.1.1 router.example.com\nplain.example.org\nKÖTÜ alan\n\n";
+		java.util.Set<String> s = AdBlock.parse(new java.io.BufferedReader(new java.io.StringReader(txt)));
+		assertTrue(s.contains("ads.example.com"));
+		assertTrue(s.contains("t.example.net"));
+		assertTrue(s.contains("plain.example.org"));
+		assertFalse(s.contains("router.example.com"));
+		assertFalse(s.contains("localhost"));
+		assertFalse(s.contains("0.0.0.0"));
+		org.junit.Assert.assertEquals(3, s.size());
+	}
+
+	@Test
+	public void engellenenBetikYerineSahteBetik() {
+		org.junit.Assert.assertEquals(AdBlock.Kind.SCRIPT, AdBlock.kind("/tag/js/gpt.js", null));
+		org.junit.Assert.assertEquals(AdBlock.Kind.SCRIPT, AdBlock.kind("/gtag/js", "application/javascript, */*"));
+		org.junit.Assert.assertEquals(AdBlock.Kind.IMAGE, AdBlock.kind("/pixel.GIF", null));
+		org.junit.Assert.assertEquals(AdBlock.Kind.OTHER, AdBlock.kind("/collect", "*/*"));
+		assertTrue(AdBlock.stub("www.googletagmanager.com", "/gtm.js").contains("eventCallback"));
+		assertTrue(AdBlock.stub("www.google-analytics.com", "/analytics.js").contains("hitCallback"));
+		assertTrue(AdBlock.stub("securepubads.g.doubleclick.net", "/tag/js/gpt.js").contains("googletag"));
+		org.junit.Assert.assertEquals("", AdBlock.stub("ads.example.com", "/x.js"));
+	}
+
+	@Test
+	public void sahteBetiklerDengeli() {
+		for (String js : new String[]{AdBlock.GTAG, AdBlock.GA, AdBlock.GPT}) {
+			int par = 0, br = 0;
+			for (char ch : js.toCharArray()) {
+				if (ch == '(') par++;
+				if (ch == ')') par--;
+				if (ch == '{') br++;
+				if (ch == '}') br--;
+			}
+			org.junit.Assert.assertEquals("parantez", 0, par);
+			org.junit.Assert.assertEquals("süslü parantez", 0, br);
+		}
+	}
+
 	@Test
 	public void benzerAdliSunucuKarismaz() {
 		// "notdoubleclick.net" doubleclick.net'in alt alanı değil
