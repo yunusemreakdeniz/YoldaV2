@@ -843,6 +843,7 @@ public class YoldaUiUxTest {
 		b.append(" · sayfa ").append((f == null) ? "yok" : f.getClass().getSimpleName() + (f.isHidden() ? " gizli" : "")
 				+ " " + sz(f.getView()));
 		if (f instanceof YoldaDeckFragment d) b.append(" · boş? ").append(d.looksEmpty()).append(" kart ").append(d.getDeck().size());
+		if ((f != null) && (f.getView() != null)) b.append(" · zincir ").append(MainActivityDelegate.heightChain(f.getView(), root));
 		return b.toString();
 	}
 

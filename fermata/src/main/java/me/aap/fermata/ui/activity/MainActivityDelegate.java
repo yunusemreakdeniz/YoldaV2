@@ -439,6 +439,18 @@ public class MainActivityDelegate extends ActivityDelegate
 			}
 			// ana sayfa kurulmuş ama içi boş (ölçüsüz / kartsız): yeniden kur
 			if ((getActiveFragment() instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d) && d.looksEmpty()) {
+				View dv = d.getView();
+				BodyLayout bd = getBody();
+				if ((dv != null) && (dv.getHeight() == 0) && (bd != null) && (bd.getHeight() > 0)) {
+					// Gövde dolu ama sayfa 0 yükseklikte (ekran ayarları art arda değişince görüldü; yeniden kurmak
+					// düzeltmiyordu): zinciri günlüğe yaz, sıfır yükseklikli kapları yeniden ölçtür
+					me.aap.fermata.ui.fragment.YoldaLog.add("Ana sayfa 0 yükseklikte: " + heightChain(dv, bd));
+					for (View v = dv; v != null; v = (v.getParent() instanceof View pv) ? pv : null) {
+						v.forceLayout();
+						if (v == bd) break;
+					}
+					bd.requestLayout();
+				}
 				d.forceRebuild();
 				fix = ((fix == null) ? "" : fix + ", ") + "ana sayfa boştu";
 			}
@@ -1360,6 +1372,26 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	private int homeGapSeen;
+
+	/** Sayfadan gövdeye kadar kapların sınıfı, boyutu ve yerleşim yüksekliği (boş ekran tanısı). */
+	public static String heightChain(View from, @Nullable View stop) {
+		StringBuilder b = new StringBuilder();
+		for (View v = from; v != null; v = (v.getParent() instanceof View pv) ? pv : null) {
+			android.view.ViewGroup.LayoutParams lp = v.getLayoutParams();
+			String id = "";
+			try {
+				if (v.getId() != View.NO_ID) id = "#" + v.getResources().getResourceEntryName(v.getId());
+			} catch (Throwable ignore) {
+			}
+			b.append(v.getClass().getSimpleName()).append(id).append(' ').append(v.getWidth()).append('x').append(v.getHeight())
+					.append((v.getVisibility() == VISIBLE) ? "" : (v.getVisibility() == GONE) ? " GONE" : " INVIS")
+					.append(" lp=").append((lp == null) ? "?" : (lp.height == -1) ? "M" : (lp.height == -2) ? "W" : String.valueOf(lp.height))
+					.append(((lp instanceof android.widget.LinearLayout.LayoutParams ll) && (ll.weight > 0)) ? (" w" + ll.weight) : "")
+					.append(v.isLayoutRequested() ? " istek" : "").append(" < ");
+			if (v == stop) break;
+		}
+		return b.toString();
+	}
 
 	private static String visName(@Nullable View v) {
 		if (v == null) return "yok";
