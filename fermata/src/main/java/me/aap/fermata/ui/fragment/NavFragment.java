@@ -99,8 +99,21 @@ public class NavFragment extends MainActivityFragment {
 		return root;
 	}
 
+	private Boolean usedNarrow;
+
+	private boolean narrowHeader(Context ctx) {
+		int w = (root != null) ? root.getWidth() : 0;
+		int dp = (w > 0) ? Math.round(w / ctx.getResources().getDisplayMetrics().density) : YoldaStyle.widthDp(ctx);
+		return dp < 520;
+	}
+
 	@Override
 	public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+		// ilk çizimde genişlik henüz bilinmez: yerleşince başlık düzeni değişiyorsa bir kez yeniden çiz
+		root.addOnLayoutChangeListener((v, l, tp, r, b, ol, ot, or, ob) -> {
+			if (((r - l) == (or - ol)) || (usedNarrow == null) || !isAdded() || (getContext() == null)) return;
+			if (narrowHeader(requireContext()) != usedNarrow) root.post(this::render);
+		});
 		ViewGroup.LayoutParams lp = view.getLayoutParams();
 		if (lp != null) {
 			lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -134,7 +147,10 @@ public class NavFragment extends MainActivityFragment {
 		LinearLayout col = YoldaKit.page(root, ctx);
 		boolean wz = waze();
 		// harita uygulaması seçimi başlık satırının sağında (ayrı satırda yer kaplıyordu; kullanıcı isteği, 13 Ara)
-		boolean narrow = YoldaStyle.widthDp(ctx) < 480;
+		// Ekran değil sayfanın kendi genişliği: araçta sol şerit yer kaplar, ekran geniş olsa da
+		// "Google Haritalar" seçicisi başlığı "Navigas…" diye kesiyordu (araç ekran görüntüsü, 15 Ara).
+		boolean narrow = narrowHeader(ctx);
+		usedNarrow = narrow;
 		LinearLayout app = YoldaKit.segmented(ctx, new String[]{narrow ? "Maps" : "Google Haritalar", "Waze"}, wz ? 1 : 0, i -> {
 			prefs().edit().putBoolean("nav_waze", i == 1).apply();
 			render();

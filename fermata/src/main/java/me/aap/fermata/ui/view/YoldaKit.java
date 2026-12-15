@@ -264,6 +264,13 @@ public final class YoldaKit {
 		private final int minCellDp, gapDp;
 		private final java.util.List<View> cells;
 		private int cols = -1;
+		/** Hepsi tek satıra sığıyorsa boş sütun bırakmadan satırı doldurur (az sayıda değer kutusu için). */
+		private boolean fillRow;
+
+		public AutoGrid fillRow() {
+			fillRow = true;
+			return this;
+		}
 
 		public AutoGrid(Context c, int minCellDp, int gapDp, java.util.List<View> cells) {
 			super(c);
@@ -277,6 +284,7 @@ public final class YoldaKit {
 		protected void onMeasure(int ws, int hs) {
 			int w = MeasureSpec.getSize(ws);
 			int n = Math.max(1, (w + dp(getContext(), gapDp)) / dp(getContext(), minCellDp + gapDp));
+			if (fillRow && !cells.isEmpty()) n = Math.min(n, cells.size());
 			if (n != cols) {
 				cols = n;
 				removeAllViews();

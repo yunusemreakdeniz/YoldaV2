@@ -263,6 +263,8 @@ public class YoldaCarSimTest {
 			String notes = onMain(YoldaCarSimTest::layoutNotes);
 			Log.i(TAG, "Araç iç sayfa " + name + ": " + (why.isEmpty() ? "TAMAM" : why) + (notes.isEmpty() ? "" : " · " + notes));
 			if (!why.isEmpty()) fails.add(name + ": " + why);
+			String cut = onMain(YoldaCarSimTest::firstWordCuts);
+			if (!cut.isEmpty()) fails.add(name + ": ilk sözcük bile sığmıyor " + cut);
 		}
 		assertTrue("Araç iç sayfaları: " + fails, fails.isEmpty());
 	}
@@ -598,6 +600,34 @@ public class YoldaCarSimTest {
 	}
 
 	/** Etkin sayfada kesik yazılar (… ile) ve ekranın sağına/altına taşan tıklanabilir öğeler. */
+	/**
+	 * Uzun şarkı adının sonunun "…" olması olağan; ama görünen kısımda tek sözcük bile tam değilse ("Navigas…",
+	 * "Google Ha…") başlık okunmaz. Araç iç sayfalarında bu kusur testi düşürür (UiUx'teki kuralın aynısı).
+	 */
+	private static String firstWordCuts(MainActivityDelegate a) {
+		Fragment f = a.getActiveFragment();
+		View root = (f != null) ? f.getView() : null;
+		if (root == null) return "";
+		List<View> all = new ArrayList<>();
+		collectAll(root, all);
+		StringBuilder b = new StringBuilder();
+		for (View v : all) {
+			if (!v.isShown() || (alpha(v) < 0.2f) || (v instanceof android.widget.EditText)) continue;
+			if (!(v instanceof TextView t) || (t.getLayout() == null)) continue;
+			String s = t.getText().toString();
+			android.text.Layout l = t.getLayout();
+			for (int i = 0; i < l.getLineCount(); i++) {
+				if (l.getEllipsisCount(i) <= 0) continue;
+				int st = l.getLineStart(i), end = Math.min(s.length(), st + l.getEllipsisStart(i));
+				String vis = (end > st) ? s.substring(st, end).trim() : "";
+				if ((vis.indexOf(' ') < 0) && (vis.length() < s.trim().length()))
+					b.append('"').append(vis).append("…\" (").append(s.replace('\n', ' ')).append(") ");
+				break;
+			}
+		}
+		return b.toString().trim();
+	}
+
 	private static String layoutNotes(MainActivityDelegate a) {
 		Fragment f = a.getActiveFragment();
 		View root = (f != null) ? f.getView() : null;
