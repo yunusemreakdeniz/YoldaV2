@@ -774,6 +774,11 @@ public final class YoldaCallScreen extends FrameLayout {
 			info.setOrientation(VERTICAL);
 			info.setPadding(dp(12), 0, dp(6), 0);
 			name = label(ctx, 17, true, INK);
+			name.setSingleLine(false);
+			name.setMaxLines(1);
+			// araç şeridinde numara "0532 123 4…" diye kesiliyordu (numaranın yarısı işe yaramaz): 11-17 sp küçülür
+			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(name, 11, 17, 1,
+					android.util.TypedValue.COMPLEX_UNIT_SP);
 			time = label(ctx, 14, true, 0xCCFFFFFF);
 			time.setFontFeatureSettings("tnum");
 			info.addView(name);
