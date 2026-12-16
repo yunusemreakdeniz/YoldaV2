@@ -255,7 +255,10 @@ public final class YoldaRail extends LinearLayout {
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		mtx.addView(m1);
 		TextView m2 = micSub = text(ctx, "Dokun ya da söyle", 11, false, 0x9EF3D48F);
-		m2.setSingleLine(true);
+		m2.setMaxLines(1);
+		// dar şeritte "Dokun ya da söyl" diye kenarda kesiliyordu: başlık gibi alana göre 9-11 sp küçülür
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(m2, 9, 11, 1,
+				android.util.TypedValue.COMPLEX_UNIT_SP);
 		mtx.addView(m2);
 		mic.addView(mtx, new LayoutParams(0, -2, 1f));
 		addView(mic, new LayoutParams(-1, dp(58)));
