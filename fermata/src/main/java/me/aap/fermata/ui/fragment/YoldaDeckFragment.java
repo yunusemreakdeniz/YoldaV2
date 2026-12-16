@@ -6352,7 +6352,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	private Spec specGuide(Context ctx, YoldaMapsNav.Guide g) {
-		Spec s = new Spec("YOL TARİFİ · GOOGLE MAPS");
+		Spec s = new Spec("GOOGLE MAPS · YOL TARİFİ");
 		int room = room(s); // alt düğme yok: kartın tamamı Maps'i açar
 		s.body = guideBody(ctx, g, room);
 		return s;
