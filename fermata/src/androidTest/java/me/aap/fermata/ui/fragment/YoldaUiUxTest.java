@@ -1051,7 +1051,7 @@ public class YoldaUiUxTest {
 					assertEquals("Yol tarifi başlayınca deste Navigasyon kartına kaymalı", cur[1], cur[0]);
 					String t = onMain(a -> allText(((YoldaDeckFragment) a.getActiveFragment()).cardView(cur[1])));
 					assertTrue("Kartta mesafe ve sokak görünmeli: " + t, t.contains("300") && t.contains("Atatürk Caddesi"));
-					assertTrue("Kartta Maps etiketi görünmeli: " + t, t.contains("GOOGLE MAPS"));
+					assertTrue("Kartta Maps etiketi görünmeli: " + t, t.contains("MAPS")); // dar kartta "GOOGLE" düşer
 					assertTrue("Ana ekranda kart varken şerit olmamalı", !onMain(me.aap.fermata.ui.view.YoldaNavStrip::isShown));
 				} else {
 					assertTrue("Kart görünmüyorsa ana ekranda yol şeridi olmalı", onMain(me.aap.fermata.ui.view.YoldaNavStrip::isShown));

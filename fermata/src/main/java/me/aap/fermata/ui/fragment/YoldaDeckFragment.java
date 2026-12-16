@@ -492,6 +492,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	static String shorterTag(String s) {
 		int i = s.lastIndexOf(" · ");
 		if (i > 0) return s.substring(0, i);
+		if (s.startsWith("GOOGLE ")) return s.substring(7); // dar araç kartında "GOOGLE…" yerine "MAPS"
 		String[] w = s.trim().split(" ");
 		if (w.length < 3) return null;
 		return s.trim().substring(w[0].length() + 1);
