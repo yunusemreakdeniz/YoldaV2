@@ -193,6 +193,11 @@ public final class YoldaRemote extends FrameLayout {
 		return null;
 	}
 
+	/** Telefon kumandası ekranı kaplıyor mu (video kalite düğmesi gibi üst katmanlar o sırada gösterilmez). */
+	public static boolean isShown(MainActivityDelegate p) {
+		return find(p) != null;
+	}
+
 	private static void show(MainActivityDelegate p) {
 		View host = p.findViewById(R.id.main_activity);
 		if (!(host instanceof ConstraintLayout cl)) return;
@@ -201,6 +206,7 @@ public final class YoldaRemote extends FrameLayout {
 		lp.startToStart = lp.endToEnd = lp.topToTop = lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
 		r.setElevation(YoldaKit.dp(p.getContext(), 40));
 		cl.addView(r, lp);
+		me.aap.fermata.ui.view.YoldaQualityPill.update(p); // "HD 480p ▾" kumanda başlığına binmesin
 		YoldaLog.add("Telefon kumandası açıldı (araç ekranı bağlı)");
 	}
 
@@ -209,6 +215,7 @@ public final class YoldaRemote extends FrameLayout {
 		if (r == null) return;
 		r.hideKeyboard();
 		if (r.getParent() instanceof ViewGroup g) g.removeView(r);
+		me.aap.fermata.ui.view.YoldaQualityPill.update(p);
 		YoldaLog.add("Telefon kumandası kapandı" + ((car() == null) ? " (araç ekranı yok)" : " (telefon görünümü)"));
 	}
 
@@ -461,11 +468,11 @@ public final class YoldaRemote extends FrameLayout {
 
 	private String hint() {
 		return switch (tab) {
-			case TAB_VIDEO -> "YouTube'da video ara";
-			case TAB_TV -> "Kanal ya da radyo ara";
+			case TAB_VIDEO -> "Video ara"; // kumanda arama kutusu ~16 harf alıyor; uzun ipuçları kesiliyordu
+			case TAB_TV -> "Kanal, radyo ara";
 			case TAB_NAV -> "Nereye gidelim?";
 			case TAB_FAVS -> "Favorilerde ara";
-			default -> "Şarkı, sanatçı ara";
+			default -> "Şarkı, sanatçı";
 		};
 	}
 

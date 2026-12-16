@@ -44,6 +44,7 @@ public class YoldaQualityPill extends LinearLayout {
 		if (!(host instanceof ConstraintLayout cl)) return;
 		YoldaQualityPill cur = find(cl);
 		boolean want = a.yoldaVideoOnScreen() && !BodyLayout.yoldaInlineCard(a); // kart içi videoda yok (Pano düğmelerine biniyordu)
+		if (want && me.aap.fermata.ui.fragment.YoldaRemote.isShown(a)) want = false; // telefon kumandası açıkken başlığına biniyordu
 		if (want && (cur == null)) {
 			YoldaQualityPill p = new YoldaQualityPill(a);
 			cl.addView(p, p.params(cl));
