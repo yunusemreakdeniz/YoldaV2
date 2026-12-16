@@ -8686,9 +8686,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title, narrowCard ? 14 : 16,
 				Math.max(narrowCard ? 14 : 16, Math.round((narrowCard ? Math.min(22, fz.title()) : fz.title()) * cardTextScale)), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
 		names.addView(title, new LinearLayout.LayoutParams(-1, -2));
-		LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, -2, 1f);
-		nlp.rightMargin = dp(8); // büyük yazıda ad sağdaki › düğmesine değiyordu ("Şarj istasyonları")
-		head.addView(names, nlp);
+		LinearLayout.LayoutParams namesLp = new LinearLayout.LayoutParams(0, -2, 1f);
+		namesLp.rightMargin = dp(8); // büyük yazıda ad sağdaki › düğmesine değiyordu ("Şarj istasyonları")
+		head.addView(names, namesLp);
 		fade.add(names);
 		v.addView(head);
 		if (noble) { // başlığın altında ince vurgu çizgisi: ad bloğunun dışında (simge başlıkla hizalı kalsın)
