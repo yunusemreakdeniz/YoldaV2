@@ -468,10 +468,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			@Override
 			public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
 				android.text.Layout ly = tv.getLayout();
-				if ((ly == null) || (ly.getLineCount() == 0) || (ly.getEllipsisCount(0) == 0)) return;
+				if ((ly == null) || (ly.getLineCount() == 0)) return;
+				if (ly.getEllipsisCount(0) == 0) {
+					if (tv.getVisibility() == View.INVISIBLE) tv.post(() -> tv.setVisibility(View.VISIBLE));
+					return;
+				}
 				String cur = tv.getText().toString();
 				String nx = shorterTag(cur);
-				if ((nx == null) || nx.equals(mine)) return;
+				if (nx == null) { // kısaltacak parça kalmadı ("GOOGLE…"): yarım etiket yerine hiç
+					if (tv.getVisibility() == View.VISIBLE) tv.post(() -> tv.setVisibility(View.INVISIBLE));
+					return;
+				}
+				if (nx.equals(mine)) return;
 				mine = nx;
 				tv.post(() -> {
 					if (cur.equals(tv.getText().toString())) tv.setText(nx);
@@ -8683,7 +8691,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// bütün kartları tek satıra indiriyordu. Dar kartta ad 14 sp'ye dek küçülür
 		title.setMaxLines(1);
 		title.setEllipsize(TextUtils.TruncateAt.END);
-		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title, narrowCard ? 14 : 16,
+		// en küçük 12 sp: araçtaki dar kartta 16 sp ile "Naviga…" diye kalıyordu (sığan kartta boy değişmez)
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title, 12,
 				Math.max(narrowCard ? 14 : 16, Math.round((narrowCard ? Math.min(22, fz.title()) : fz.title()) * cardTextScale)), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
 		names.addView(title, new LinearLayout.LayoutParams(-1, -2));
 		LinearLayout.LayoutParams namesLp = new LinearLayout.LayoutParams(0, -2, 1f);
