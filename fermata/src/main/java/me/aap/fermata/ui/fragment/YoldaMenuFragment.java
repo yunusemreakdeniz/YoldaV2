@@ -145,7 +145,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				v -> a.showFragment(R.id.playlists_fragment)));
 		// Sesli kitap (Mola'dan): telefondaki ses kitabı klasörleri; kaldığı yerden sürer, Şimdi çalıyor'da hız,
 		// 15 / 30 sn sarma ve uyku zamanlayıcısı
-		lib.addView(item(ctx, R.drawable.yi_music, "Sesli kitaplar" /* uzun açıklama dar ekranda "Sesli kitaplar ·" diye kalıyordu; ayrıntı dokununca söylenir */, 0xFFFDE68A, 0xFFB45309, v -> {
+		lib.addView(item(ctx, R.drawable.yi_music, "Sesli kitaplar" /* uzun açıklama dar ekranda "Sesli kitaplar ·" diye kesiliyordu */, 0xFFFDE68A, 0xFFB45309, v -> {
 			YoldaStyle.toast(ctx, "Kitabın klasörünü seç; kaldığın yerden sürer. Hız ve uyku Şimdi çalıyor'da");
 			a.showFragment(R.id.folders_fragment);
 		}));
