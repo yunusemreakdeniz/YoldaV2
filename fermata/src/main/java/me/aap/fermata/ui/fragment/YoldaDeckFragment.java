@@ -456,6 +456,39 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		});
 	}
 
+	/**
+	 * Tek satırlık etiket sığmıyorsa yarım bırakılmaz: " · " ile ayrılmış son parça atılır ("RADAR · PARK · YOLCULUK"
+	 * → "RADAR · PARK" → "RADAR"); tek parça kaldıysa baştaki sözcük atılır ("SIRADAKİ İMSAK 05:49" → "İMSAK 05:49").
+	 * Yazı sonradan değişirse (şablon etiketi) yeniden o yazıdan başlar.
+	 */
+	static void fitSegments(TextView tv) {
+		tv.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+			private String mine;
+
+			@Override
+			public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+				android.text.Layout ly = tv.getLayout();
+				if ((ly == null) || (ly.getLineCount() == 0) || (ly.getEllipsisCount(0) == 0)) return;
+				String cur = tv.getText().toString();
+				String nx = shorterTag(cur);
+				if ((nx == null) || nx.equals(mine)) return;
+				mine = nx;
+				tv.post(() -> {
+					if (cur.equals(tv.getText().toString())) tv.setText(nx);
+				});
+			}
+		});
+	}
+
+	@Nullable
+	static String shorterTag(String s) {
+		int i = s.lastIndexOf(" · ");
+		if (i > 0) return s.substring(0, i);
+		String[] w = s.trim().split(" ");
+		if (w.length < 3) return null;
+		return s.trim().substring(w[0].length() + 1);
+	}
+
 	private FrameLayout.LayoutParams signatureLp() {
 		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
 		lp.rightMargin = dp(22);
@@ -8642,6 +8675,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		tag.setLetterSpacing(narrowCard ? 0.08f : 0.14f);
 		tag.setSingleLine(true); // "DEVAM / ET" diye ikiye bölünmesin
 		tag.setEllipsize(TextUtils.TruncateAt.END);
+		fitSegments(tag); // "RADAR · P…", "SIRADAKİ İMSAK 05…" diye yarım kalmasın
 		tagRow.addView(tag);
 		names.addView(tagRow);
 		TextView title = text(ctx, c.title(), fz.title(), true, 0xFFFFFFFF);
