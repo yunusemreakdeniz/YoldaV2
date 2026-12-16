@@ -99,6 +99,25 @@ public class YoldaUiUxTest {
 	}
 
 	/**
+	 * Anahtar satırı (ör. Park "Kendiliğinden kaydet"): satır, anahtarın 52×30dp ölçüsünü ezmemeli. Ezildiğinde
+	 * anahtar düğme kadar daralıp hilal gibi görünüyordu.
+	 */
+	@Test
+	public void anahtarSatiriOlcusuKorunur() {
+		AtomicReference<String> err = new AtomicReference<>();
+		scenario.onActivity(a -> {
+			float d = a.getResources().getDisplayMetrics().density;
+			android.widget.LinearLayout r = me.aap.fermata.ui.view.YoldaKit.switchRow(a, "Deneme", "alt satır", true, () -> {});
+			r.measure(View.MeasureSpec.makeMeasureSpec(Math.round(400 * d), View.MeasureSpec.EXACTLY),
+					View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+			View sw = r.getChildAt(r.getChildCount() - 1);
+			int w = Math.round(sw.getMeasuredWidth() / d), h = Math.round(sw.getMeasuredHeight() / d);
+			if ((w < 48) || (h < 28)) err.set("anahtar " + w + "x" + h + "dp (beklenen 52x30)");
+		});
+		assertTrue(String.valueOf(err.get()), err.get() == null);
+	}
+
+	/**
 	 * Tasarım "Hey Yolda — sesli arama": dinlerken Hey Yolda düğmesi ve sesli asistan paneli (dinliyor, sonuç).
 	 * Emülatörde mikrofon olmadığı için panel elle kurulur; panel ekrana sığmalı, sonuç satırı görünmeli.
 	 */

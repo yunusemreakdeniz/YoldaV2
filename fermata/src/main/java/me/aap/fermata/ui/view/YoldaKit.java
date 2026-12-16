@@ -540,7 +540,10 @@ public final class YoldaKit {
 		}
 		r.addView(tl, new LinearLayout.LayoutParams(0, -2, 1f));
 		if (right != null) {
-			LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
+			// verilen ölçü korunur: anahtar (52×30dp) wrap_content'e düşünce düğme kadar daralıp hilal gibi görünüyordu
+			ViewGroup.LayoutParams given = right.getLayoutParams();
+			LinearLayout.LayoutParams rp = (given != null) ? new LinearLayout.LayoutParams(given.width, given.height)
+					: new LinearLayout.LayoutParams(-2, -2);
 			rp.leftMargin = dp(c, 10);
 			r.addView(right, rp);
 		}
