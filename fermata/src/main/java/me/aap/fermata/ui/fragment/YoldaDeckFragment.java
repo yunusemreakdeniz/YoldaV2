@@ -2241,11 +2241,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
 		TextView hi = text(ctx, (hr < 5) ? "İyi geceler" : (hr < 12) ? "Günaydın" : (hr < 18) ? "İyi günler" : "İyi akşamlar",
 				22, true, 0xFFFFFFFF);
-		// dar ekranda iki satıra bölünmesin (sabit 30dp yükseklikte maxLines alt satırı yarım çiziyordu), küçülsün
-		hi.setSingleLine(true);
+		// dar ekranda iki satıra bölünmesin (ellipsize olmadan maxLines alt satırı 30dp kutuda yarım çiziyordu), küçülsün
+		hi.setMaxLines(1);
 		hi.setEllipsize(TextUtils.TruncateAt.END);
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(hi, 13, 22, 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP);
+		// en küçük boyda bile sığmazsa "İ…" kalmasın: selamı gizle, tarih tek başına dursun
+		hi.addOnLayoutChangeListener((hv, h1, h2, h3, h4, h5, h6, h7, h8) -> {
+			android.text.Layout lay = hi.getLayout();
+			if ((lay != null) && (lay.getLineCount() > 0) && (lay.getEllipsisCount(0) > 0)
+					&& (hi.getVisibility() == View.VISIBLE)) hi.post(() -> hi.setVisibility(View.GONE));
+		});
 		hello.addView(hi, new LinearLayout.LayoutParams(-1, dp(30)));
 		LinearLayout dl = hrow(ctx);
 		phDate = text(ctx, "", 12, false, 0xFFC5CBD8);
