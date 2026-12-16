@@ -540,7 +540,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		}
 		status.setText(items.isEmpty() ? "Kanal bulunamadı" : editing
 				? "Düzenleme: ★ favori yap · ✕ gizle · + geri getir"
-				: (shown.size() + " yayın · resmi adresler")); // dar ekranda "hepsi res…" kesiliyordu
+				: (shown.size() + (ctx.getResources().getConfiguration().screenWidthDp < 480 ? " yayın" : " yayın · resmi adresler"))); // dar ekranda başlık düğmeleri yer kaplıyor, ek açıklama kesiliyordu
 		grid.removeAllViews();
 		builtSig = gridSig(ctx);
 		fillRecent(ctx, a);
