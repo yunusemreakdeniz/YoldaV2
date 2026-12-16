@@ -540,7 +540,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		}
 		status.setText(items.isEmpty() ? "Kanal bulunamadı" : editing
 				? "Düzenleme: ★ favori yap · ✕ gizle · + geri getir"
-				: (shown.size() + " yayın · hepsi resmi yayın adresleri"));
+				: (shown.size() + " yayın · resmi adresler") // dar ekranda "hepsi res…" kesiliyordu);
 		grid.removeAllViews();
 		builtSig = gridSig(ctx);
 		fillRecent(ctx, a);

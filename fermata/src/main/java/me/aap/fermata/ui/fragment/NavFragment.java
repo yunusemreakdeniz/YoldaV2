@@ -156,7 +156,9 @@ public class NavFragment extends MainActivityFragment {
 			render();
 		});
 		app.setLayoutParams(new LinearLayout.LayoutParams(dp(narrow ? 168 : 280), dp(52)));
-		col.addView(YoldaKit.header(ctx, "Navigasyon", "Yol tarifi " + (wz ? "Waze" : "Google Haritalar") + "'da başlar", app));
+		// dar başlıkta "Yol tarifi Google Haritalar'da baş…" kesiliyordu: kısa biçim
+		col.addView(YoldaKit.header(ctx, "Navigasyon", narrow ? ((wz ? "Waze" : "Google Haritalar") + " ile açılır")
+				: ("Yol tarifi " + (wz ? "Waze" : "Google Haritalar") + "'da başlar"), app));
 
 		// Araçta: harita Android Auto'nun navigasyonunda mı, Yolda'nın içinde mi; tek dokunuşla haritayı aç
 		if (a.isCarActivityNotMirror()) {
@@ -182,7 +184,7 @@ public class NavFragment extends MainActivityFragment {
 		EditText input = a.createEditText(ctx);
 		this.input = input;
 		input.setSingleLine();
-		input.setHint("Nereye gidelim?");
+		input.setHint(narrowHeader(ctx) ? "Nereye?" : "Nereye gidelim?"); // dar ekranda "Nereye gi" kesiliyordu
 		input.setTextSize(19);
 		input.setTextColor(0xFFFFFFFF);
 		input.setHintTextColor(0xB3FFFFFF);
