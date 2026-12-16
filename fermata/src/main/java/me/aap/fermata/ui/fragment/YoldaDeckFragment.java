@@ -8687,7 +8687,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				Math.max(narrowCard ? 14 : 16, Math.round((narrowCard ? Math.min(22, fz.title()) : fz.title()) * cardTextScale)), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
 		names.addView(title, new LinearLayout.LayoutParams(-1, -2));
 		LinearLayout.LayoutParams namesLp = new LinearLayout.LayoutParams(0, -2, 1f);
-		namesLp.rightMargin = dp(8); // büyük yazıda ad sağdaki › düğmesine değiyordu ("Şarj istasyonları")
+		// büyük yazıda ad sağdaki › düğmesine değiyordu ("Şarj istasyonları"); dar kartta boşluk yok, yoksa ilk sözcük
+		// bile sığmıyordu ("Kaldığın…")
+		if (!narrowCard) namesLp.rightMargin = dp(8);
 		head.addView(names, namesLp);
 		fade.add(names);
 		v.addView(head);
