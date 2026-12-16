@@ -2241,7 +2241,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
 		TextView hi = text(ctx, (hr < 5) ? "İyi geceler" : (hr < 12) ? "Günaydın" : (hr < 18) ? "İyi günler" : "İyi akşamlar",
 				22, true, 0xFFFFFFFF);
-		hi.setMaxLines(1); // dar ekranda iki satıra bölünmesin, küçülsün
+		// dar ekranda iki satıra bölünmesin (sabit 30dp yükseklikte maxLines alt satırı yarım çiziyordu), küçülsün
+		hi.setSingleLine(true);
+		hi.setEllipsize(TextUtils.TruncateAt.END);
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(hi, 13, 22, 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		hello.addView(hi, new LinearLayout.LayoutParams(-1, dp(30)));
