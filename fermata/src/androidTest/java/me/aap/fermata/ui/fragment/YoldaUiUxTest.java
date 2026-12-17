@@ -117,6 +117,28 @@ public class YoldaUiUxTest {
 		assertTrue(String.valueOf(err.get()), err.get() == null);
 	}
 
+	/** Uygulama tamamen Yolda: Türkçe ve İngilizce hiçbir metinde eski "Fermata" adı görünmemeli. */
+	@Test
+	public void metinlerdeFermataAdiYok() throws Exception {
+		Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+		List<String> bad = new ArrayList<>();
+		for (String lang : new String[]{"tr", "en"}) {
+			android.content.res.Configuration c = new android.content.res.Configuration(ctx.getResources().getConfiguration());
+			c.setLocale(new java.util.Locale(lang));
+			android.content.res.Resources r = ctx.createConfigurationContext(c).getResources();
+			for (java.lang.reflect.Field f : R.string.class.getFields()) {
+				String v;
+				try {
+					v = r.getString(f.getInt(null));
+				} catch (android.content.res.Resources.NotFoundException e) {
+					continue;
+				}
+				if (v.toLowerCase(java.util.Locale.ROOT).contains("fermata")) bad.add(lang + ":" + f.getName());
+			}
+		}
+		assertTrue("Fermata geçen metinler: " + bad, bad.isEmpty());
+	}
+
 	/**
 	 * Tasarım "Hey Yolda — sesli arama": dinlerken Hey Yolda düğmesi ve sesli asistan paneli (dinliyor, sonuç).
 	 * Emülatörde mikrofon olmadığı için panel elle kurulur; panel ekrana sığmalı, sonuç satırı görünmeli.

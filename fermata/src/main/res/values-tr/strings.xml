@@ -362,12 +362,12 @@
     <string name="media_projection_action_text">Şimdi başlat</string>
 
     <string name="about">Hakkında</string>
-    <string name="about_html"><![CDATA[<H1 align="center">Fermata Media Player</H1>
-        <p>Fermata Media Player is a free, open source audio and video player with a simple and
-        intuitive interface.</p>
-        <p><b>Author:</b> Andrey Pavlenko</p>
-        <p><b>Version:</b> %1$s (%2$d)</p>
-        <p><b>Home page:</b> <a href="%3$s">%3$s</a></p>
+    <string name="about_html"><![CDATA[<H1 align="center">Yolda</H1>
+        <p>Yolda, Android Auto için ücretsiz ve açık kaynak bir yol arkadaşıdır: müzik, radyo,
+        video, navigasyon ve sesli komutlar tek yerde.</p>
+        <p><b>Sürüm:</b> %1$s (%2$d)</p>
+        <p><b>Ana sayfa:</b> <a href="%3$s">%3$s</a></p>
+        <p><small>Andrey Pavlenko\'nun açık kaynak çalışması temel alınmıştır (GPLv3).</small></p>
         ]]></string>
 
     <string name="err_failed_to_play">Oynatılamıyor: %s</string>

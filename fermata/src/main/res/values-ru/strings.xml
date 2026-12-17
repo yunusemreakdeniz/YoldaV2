@@ -358,12 +358,12 @@
     <string name="open_log">Открыть лог файл</string>
     <string name="unlock_phone_and_grant">Разблокируйте телефон и предоставьте запрошенные разрешения.</string>
     <string name="screen_capture_rejected">Запрос на трянсляцию экрана отклонен.</string>
-    <string name="accessibility_dsc">Эта служба используется Fermata Mirror для взаимодействия с экраном телефона.</string>
+    <string name="accessibility_dsc">Эта служба используется Yolda Mirror для взаимодействия с экраном телефона.</string>
     <string name="media_projection_action_text">Начать</string>
 
     <string name="about">О приложении</string>
-    <string name="about_html"><![CDATA[<H1 align="center">Fermata Media Player</H1>
-        <p>Fermata Media Player - это бесплатный, с открытым исходным кодом, аудио и видео плеер
+    <string name="about_html"><![CDATA[<H1 align="center">Yolda</H1>
+        <p>Yolda - это бесплатный, с открытым исходным кодом, аудио и видео плеер
         с простым и интуитивным интерфейсом.</p>
         <p><b>Автор:</b> Андрей Павленко</p>
         <p><b>Версия:</b> %1$s (%2$d)</p>

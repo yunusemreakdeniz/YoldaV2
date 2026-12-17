@@ -335,7 +335,7 @@ public class MainActivity extends SplitCompatActivityBase
 	private static File createTempFile(File dir) {
 		try {
 			if (dir == null) return null;
-			return File.createTempFile("Fermata-", ".apk", dir);
+			return File.createTempFile("Yolda-", ".apk", dir);
 		} catch (Exception ex) {
 			Log.e(ex, "Failed to create a temporary file in the directory ", dir);
 			return null;

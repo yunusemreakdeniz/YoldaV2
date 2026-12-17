@@ -365,12 +365,12 @@
     <string name="open_log">Ouvrir le fichier de log</string>
     <string name="unlock_phone_and_grant">Déverrouillez le téléphone et accordez les autorisations demandées.</string>
     <string name="screen_capture_rejected">Demande de capture d\'écran rejetée.</string>
-    <string name="accessibility_dsc">Le service d\'accessibilité est utilisé par Fermata Mirror pour simuler des événements de toucher à l\'écran.</string>
+    <string name="accessibility_dsc">Le service d\'accessibilité est utilisé par Yolda Mirror pour simuler des événements de toucher à l\'écran.</string>
     <string name="media_projection_action_text">Commencer maintenant</string>
 
     <string name="about">À propos</string>
-    <string name="about_html"><![CDATA[<H1 align="center">Fermata Media Player</H1>
-        <p>Fermata Media Player est un lecteur audio et vidéo gratuit et open source avec une interface simple et
+    <string name="about_html"><![CDATA[<H1 align="center">Yolda</H1>
+        <p>Yolda est un lecteur audio et vidéo gratuit et open source avec une interface simple et
         intuitive.</p>
         <p><b>Auteur :</b> Andrey Pavlenko</p>
         <p><b>Version :</b> %1$s (%2$d)</p>
