@@ -636,6 +636,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	@Nullable
 	private TextView phWeatherCond;
+	/** Uzun tarih biçimi kesildiği için kısa biçim kullanılan tarih yazısı (başlık yeniden kurulunca sıfırlanır). */
+	@androidx.annotation.Nullable
+	private TextView phDateShort;
 	private TextView phNowTitle, phNowTag, phLimit, phRadar, phPark, phClock, phDate, phWeather, phWeatherPlace, phWeatherIcon,
 			phLimitSign;
 	/** Şimdi çalıyor şeridindeki tür simgesi (radyo / TV / müzik / video) ve renkli kutusu. */
@@ -3479,8 +3482,19 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		java.util.Date d = new java.util.Date();
 		phClock.setText(new java.text.SimpleDateFormat("HH:mm", new java.util.Locale("tr")).format(d));
 		if (phDate != null) { // dar telefonda saat ve hava yanında "Pazartesi,…" diye kesiliyordu: kısa biçim
-			String fmt = (YoldaStyle.widthDp(phDate.getContext()) < 360) ? "EEE d MMM" : "EEEE, d MMMM";
-			phDate.setText(new java.text.SimpleDateFormat(fmt, new java.util.Locale("tr")).format(d));
+			java.util.Locale tr = new java.util.Locale("tr");
+			boolean shortFmt = (phDate == phDateShort) || (YoldaStyle.widthDp(phDate.getContext()) < 360);
+			phDate.setText(new java.text.SimpleDateFormat(shortFmt ? "EEE d MMM" : "EEEE, d MMMM", tr).format(d));
+			// yatay kısa panoda uzun biçim "Çarşam…" diye kesiliyordu: kesilirse bu başlık için kısa biçime geç
+			if (!shortFmt) {
+				TextView pd = phDate;
+				pd.post(() -> {
+					android.text.Layout lay = pd.getLayout();
+					if ((lay == null) || (lay.getLineCount() == 0) || (lay.getEllipsisCount(0) <= 0)) return;
+					phDateShort = pd;
+					pd.setText(new java.text.SimpleDateFormat("EEE d MMM", tr).format(d));
+				});
+			}
 		}
 		MainActivityDelegate a = getActivityDelegate();
 		var cb = a.getMediaSessionCallback();
