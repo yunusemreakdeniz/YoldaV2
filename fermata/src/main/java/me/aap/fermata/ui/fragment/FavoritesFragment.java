@@ -31,6 +31,15 @@ public class FavoritesFragment extends MediaLibFragment {
 	}
 
 	@Override
+	public void onViewCreated(@androidx.annotation.NonNull android.view.View view,
+														@androidx.annotation.Nullable android.os.Bundle savedInstanceState) {
+		super.onViewCreated(view, savedInstanceState);
+		// boş favoriler ekranı tamamen boş görünüyordu: ne yapılacağı yazsın
+		if (view instanceof me.aap.fermata.ui.view.MediaItemListView l)
+			l.setEmptyHint(() -> "Henüz favori yok\nÇalarken ★ simgesine dokun ya da \"favorilere ekle\" de");
+	}
+
+	@Override
 	public int getFragmentId() {
 		return R.id.favorites_fragment;
 	}
