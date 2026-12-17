@@ -5806,8 +5806,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			fg = 0xFFFFFFFF;
 		}
 		p.setBackground(g);
+		ImageView ic = null;
 		if (ac.icon() != 0) {
-			ImageView ic = new ImageView(ctx);
+			ic = new ImageView(ctx);
 			ic.setImageResource(ac.icon());
 			ic.setImageTintList(ColorStateList.valueOf(fg));
 			p.addView(ic, new LinearLayout.LayoutParams(dp(lowFx ? 22 : 20), dp(lowFx ? 22 : 20)));
@@ -5816,10 +5817,25 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			TextView t = text(ctx, ac.label(), lowFx ? 17 : 15, true, fg);
 			float fs = ctx.getResources().getConfiguration().fontScale;
 			if (fs > 1.15f) t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, (lowFx ? 17 : 15) * 1.15f / fs);
+			float baseSize = t.getTextSize();
 			YoldaKit.shrinkable(t);
 			t.setIncludeFontPadding(false);
 			t.setPadding((ac.icon() != 0) ? dp(8) : 0, 0, 0, 0);
 			p.addView(t, new LinearLayout.LayoutParams(-2, -2));
+			// dar kartta simge + boşluk yazının yerini yiyip "Devam et"i komşusundan çok küçük bırakıyordu:
+			// yazı küçülmek ya da kesilmek zorunda kalırsa simge gizlenir, yazı özgün boyutuna döner
+			ImageView icon = ic;
+			if (icon != null) t.addOnLayoutChangeListener((tv0, q1, q2, q3, q4, q5, q6, q7, q8) -> {
+				if (icon.getVisibility() != View.VISIBLE) return;
+				android.text.Layout lay = t.getLayout();
+				boolean cut = (lay != null) && (lay.getLineCount() > 0) && (lay.getEllipsisCount(0) > 0);
+				if (!cut && (t.getTextSize() >= baseSize * 0.95f)) return;
+				t.post(() -> {
+					icon.setVisibility(View.GONE);
+					t.setPadding(0, 0, 0, 0);
+					t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, baseSize);
+				});
+			});
 		}
 		p.setClickable(true);
 		p.setContentDescription(ac.desc());
