@@ -241,6 +241,28 @@ public class YoldaPlaybackTest {
 	}
 
 	/**
+	 * Araç günlüğü 18 Ara: Kanal D / Star TV / TV8 "MediaEngineException: " ile açılmadı, nedeni görünmüyordu.
+	 * Yayın açılamazsa adres yoklanıp sonucu günlüğe yazılmalı (emülatörde TRT yurt dışı engeline takılıyor).
+	 */
+	@Test
+	public void acilmayanYayinDenetlenir() {
+		MediaLib.PlayableItem ch = channel("TRT 1");
+		int mark = YoldaLog.read(ctx()).length();
+		onMain(a -> {
+			a.getBody().playItem(ch);
+			return null;
+		});
+		boolean failed = waitFor(25_000, () -> YoldaLog.read(ctx()).substring(Math.min(mark, YoldaLog.read(ctx()).length()))
+				.contains("Oynatma hatası: " + ch.getName()));
+		Assume.assumeTrue("TRT 1 bu ağdan açıldı: denetlenecek hata yok", failed);
+		boolean probed = waitFor(12_000, () -> YoldaLog.read(ctx()).substring(Math.min(mark, YoldaLog.read(ctx()).length()))
+				.contains("Yayın denetimi: " + ch.getName()));
+		String since = YoldaLog.read(ctx()).substring(Math.min(mark, YoldaLog.read(ctx()).length()));
+		Log.i(TAG, "Yayın denetimi günlüğü:\n" + since);
+		assertTrue("Açılamayan yayın denetlenip günlüğe yazılmalı:\n" + since, probed);
+	}
+
+	/**
 	 * Kanallar arasında art arda geçince her kanalda görüntü de gelir (ses gelip görüntü gelmiyordu; TV'yi
 	 * kapatıp açınca geliyordu). Ölçüt boyut değil, yüzeye çizilen kare.
 	 */

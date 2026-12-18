@@ -1519,6 +1519,43 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		return me.aap.fermata.ui.fragment.YoldaMusicPlayer.directFailed(q, m.getIndex(), "akış 3 kez koptu");
 	}
 
+	/**
+	 * Açılamayan yayının adresi kısaca yoklanır, sonucu günlüğe yazılır: VLC hatanın nedenini vermiyor ("Kanal D ·
+	 * VlcEngine · MediaEngineException: " — araç günlüğü 18 Ara). İnternet yok / engel (403) / adres değişmiş (404)
+	 * ayırt edilsin. Adresin tamamı yazılmaz (anahtar içerebilir), yalnız sunucu adı.
+	 */
+	private static void probeStream(@Nullable PlayableItem i) {
+		try {
+			if (i == null) return;
+			android.net.Uri u = i.getLocation();
+			String sch = (u != null) ? u.getScheme() : null;
+			if ((sch == null) || !sch.startsWith("http")) return;
+			String url = u.toString(), host = u.getHost(), name = i.getName();
+			me.aap.utils.app.App.get().getExecutor().submit(() -> {
+				String r;
+				java.net.HttpURLConnection c = null;
+				try {
+					c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+					c.setConnectTimeout(5000);
+					c.setReadTimeout(5000);
+					c.setInstanceFollowRedirects(true);
+					c.setRequestProperty("Range", "bytes=0-0");
+					r = "HTTP " + c.getResponseCode();
+				} catch (java.net.UnknownHostException ex) {
+					r = "sunucu adı çözülemedi (internet yok ya da adres kapandı)";
+				} catch (java.net.SocketTimeoutException ex) {
+					r = "zaman aşımı (5 sn)";
+				} catch (Throwable ex) {
+					r = ex.getClass().getSimpleName();
+				} finally {
+					if (c != null) c.disconnect();
+				}
+				me.aap.fermata.ui.fragment.YoldaLog.add("Yayın denetimi: " + name + " · " + host + " → " + r);
+			});
+		} catch (Throwable ignore) {
+		}
+	}
+
 	@Override
 	public void onEngineError(MediaEngine engine, Throwable ex) {
 		String msg;
@@ -1527,6 +1564,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		yoldaOpenItem = null;
 		me.aap.fermata.ui.fragment.YoldaLog.add("Oynatma hatası: " + ((i != null) ? i.getName() : "?") + " · "
 				+ engine.getClass().getSimpleName() + " · " + ex);
+		probeStream(i);
 
 		if (TextUtils.isEmpty(ex.getLocalizedMessage())) {
 			msg = lib.getContext().getResources().getString(R.string.err_failed_to_play, i);
