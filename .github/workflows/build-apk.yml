@@ -19,7 +19,7 @@ env:
   JAVA_VERSION: '17'
   # Kişisel sürüm: ad ve paket kimliği Fermata'dan ayrı (telefonda Fermata/Mola ile çakışmaz)
   APP_NAME: 'Yolda V2'
-  APP_ID_SFX: '.yoldav2'
+  APP_ID_SFX: ''
 
 jobs:
   build:

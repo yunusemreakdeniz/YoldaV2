@@ -19,7 +19,7 @@ concurrency:
 
 env:
   JAVA_VERSION: '17'
-  GRADLE_ARGS: '-PABI=x86_64 -PAPP_NAME=YoldaV2 -PAPP_ID_SFX=.yoldav2'
+  GRADLE_ARGS: '-PABI=x86_64 -PAPP_NAME=YoldaV2'
 
 jobs:
   # Hızlı: cihaz gerektirmeyen mantık (sesli komut çözümleme, kapak adresi, süre, reklam filtresi)

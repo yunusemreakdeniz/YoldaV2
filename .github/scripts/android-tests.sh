@@ -21,18 +21,18 @@ for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarke
   cp -r fermata/build/reports/androidTests/. "$OUT/$c/" 2>/dev/null || true
   if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then
     echo "!!! $c süre sınırında kesildi: ana iş parçacığı yığını"
-    adb shell "kill -3 \$(pidof me.aap.fermata.auto.yoldav2.debug)" || true
+    adb shell "kill -3 \$(pidof com.yolda.auto.debug)" || true
     sleep 3
     adb shell "cat /data/anr/traces.txt 2>/dev/null; ls /data/anr" > "$OUT/$c/takilma.txt" 2>&1 || true
     adb logcat -d -b main | grep -A40 '"main"' | head -80 >> "$OUT/$c/takilma.txt" || true
     # takılan sınıf sonrakileri bekletmesin: cihazdaki test ve uygulama süreçleri ile Gradle durdurulur
-    adb shell am force-stop me.aap.fermata.auto.yoldav2.debug.test || true
-    adb shell am force-stop me.aap.fermata.auto.yoldav2.debug || true
+    adb shell am force-stop com.yolda.auto.debug.test || true
+    adb shell am force-stop com.yolda.auto.debug || true
     ./gradlew --stop >/dev/null 2>&1 || true
   fi
 done
 # ---- Dayanıklılık: binlerce rastgele dokunuş, kaydırma, tuş; çökme ya da donma (ANR) aranır ----
-PKG=me.aap.fermata.auto.yoldav2.debug
+PKG=com.yolda.auto.debug
 # Tüm eklentiler içinde tek APK (kullanıcıya verilenle aynı yapı); yalnız ana parça eklentisiz çöker
 APK=$(ls fermata/build/outputs/apk_from_bundle/autoDebug/*.apk 2>/dev/null | head -1)
 echo "Dayanıklılık APK: $APK"

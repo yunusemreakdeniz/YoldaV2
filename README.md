@@ -19,7 +19,7 @@ müzik, "Hey Yolda", reklam engelleyici, tanı günlüğü.
 ## Kurulum
 
 Sürümler: Releases → `YoldaV2-N.apk`. Android Auto'da görünmesi için KingInstaller ile kurun.
-Yolda (V1) ile aynı anda kurulabilir (ayrı paket: `…auto.yoldav2`).
+Yolda (V1) ile aynı anda kurulabilir (ayrı paket: `com.yolda.auto`).
 
 ## Lisans ve emekler
 
