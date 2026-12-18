@@ -104,6 +104,22 @@ public final class YoldaGemini {
 	}
 
 	/** Soruyu sor; yanıt ana iş parçacığında {@code out}'a gelir (hata olursa null ve neden {@code err}'e). */
+	/** Ad {@code ms} içinde çözülüyor mu (çözüm ayrı iş parçacığında; takılırsa beklenmez). */
+	static boolean resolves(String host, long ms) {
+		java.util.concurrent.FutureTask<Boolean> t = new java.util.concurrent.FutureTask<>(() -> {
+			java.net.InetAddress.getByName(host);
+			return true;
+		});
+		Thread th = new Thread(t, "Yolda-dns");
+		th.setDaemon(true);
+		th.start();
+		try {
+			return t.get(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
+		} catch (Throwable ex) {
+			return false;
+		}
+	}
+
 	public static void ask(Context ctx, String question, Consumer<String> out, Consumer<String> err) {
 		Context app = ctx.getApplicationContext();
 		String key = prefs(app).getString(KEY, null);
@@ -119,6 +135,10 @@ public final class YoldaGemini {
 		App.get().getExecutor().submit(() -> {
 			String answer = null, problem = null;
 			try {
+				// İnternet yokken ad çözümlemesi ~25 sn takılıyordu (araç günlüğü 18 Ara): 3 sn'de çözülmezse
+				// bağlantı yok sayılır, söz hemen yerel asistana gider
+				if (!resolves("generativelanguage.googleapis.com", 3000))
+					throw new java.net.UnknownHostException("ad 3 sn'de çözülemedi");
 				String place = null; // konum adı (varsa) hava durumundan
 				try {
 					YoldaWeather.Now n = YoldaWeather.cachedNow();

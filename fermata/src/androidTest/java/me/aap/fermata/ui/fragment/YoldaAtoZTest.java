@@ -238,6 +238,28 @@ public class YoldaAtoZTest {
 
 	// ---- sesli kısa komutlar ----
 
+	/**
+	 * Araç günlüğü 18 Ara: "Hangisi?" listesinden kişiye dokunup arama başlayınca dinleme görüşmenin sesini duyup
+	 * "Anlayamadım" dedi, görüşmenin ortasında yeniden dinledi. Arama sürerken yeniden dinlenmemeli.
+	 */
+	@Test
+	public void aramaSurerkenYenidenDinlenmez() {
+		int mark = YoldaLog.read(ctx()).length();
+		long prev = YoldaCalls.callStartedAt;
+		try {
+			YoldaCalls.callStartedAt = android.os.SystemClock.elapsedRealtime();
+			onMain(a -> {
+				YoldaVoice.listenAgain(a);
+				return null;
+			});
+			String since = YoldaLog.read(ctx()).substring(Math.min(mark, YoldaLog.read(ctx()).length()));
+			assertTrue("Arama sürerken yeniden dinlenmemeli:\n" + since,
+					since.contains("arama sürüyor, yeniden dinlenmedi") && !since.contains("yeniden dinleniyor"));
+		} finally {
+			YoldaCalls.callStartedAt = prev;
+		}
+	}
+
 	@Test
 	public void sesliKisaKomutlar() {
 		int t0 = YoldaStyle.index(ctx());

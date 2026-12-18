@@ -1145,6 +1145,15 @@ public final class YoldaVoice {
 	 */
 	public static void listenAgain(MainActivityDelegate a) {
 		Context ctx = a.getContext();
+		// Arama az önce başladı (ör. "Hangisi?" listesinden kişiye dokunuldu): dinleme görüşmenin sesini duyup
+		// "Anlayamadım" diyor, görüşmenin ortasında yeniden dinliyordu (araç günlüğü 18 Ara)
+		long sinceCall = android.os.SystemClock.elapsedRealtime() - YoldaCalls.callStartedAt;
+		if ((YoldaCalls.callStartedAt != 0) && (sinceCall < 90_000)) {
+			retries = 0;
+			YoldaWake.assistantBusy = false;
+			YoldaLog.add("Sesli komut: arama sürüyor, yeniden dinlenmedi");
+			return;
+		}
 		if (retries >= MAX_RETRIES) {
 			retries = 0;
 			YoldaSpeak.say(ctx, "Anlayamadım. Hazır olunca Merhaba Yolda de.");

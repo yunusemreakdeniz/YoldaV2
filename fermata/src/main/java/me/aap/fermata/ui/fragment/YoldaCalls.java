@@ -169,9 +169,13 @@ public final class YoldaCalls {
 	// ---- arama ----
 
 	/** Ara: izin varsa doğrudan, yoksa izni iste; izin verilmezse tuşlanmış numara ekranı. */
+	/** Son aramanın başladığı an (elapsedRealtime; 0: yok): arama sürerken sesli asistan yeniden dinlemesin. */
+	public static volatile long callStartedAt;
+
 	public static void call(MainActivityDelegate a, Contact c) {
 		Context ctx = a.getContext();
 		YoldaLog.add("Arama: " + c.name());
+		callStartedAt = android.os.SystemClock.elapsedRealtime();
 		prefs(ctx).edit().putString("last_name", c.name()).putLong("last_at", System.currentTimeMillis()).apply(); // kartta "Son arama"
 		me.aap.fermata.ui.view.YoldaCallScreen.lastName = c.name(); // arama ekranında ad görünsün
 		me.aap.fermata.ui.view.YoldaCallScreen.lastNumber = c.number();
