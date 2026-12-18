@@ -3968,7 +3968,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		clock.setTypeface(Typeface.DEFAULT_BOLD);
 		clock.setTextColor(t.ink);
 		// çok dar telefonda (<360 dp) hava yanında "Sa…" diye kesiliyordu: kısa biçim ("Sal 15 Ara")
-		TextView date = YoldaStyle.turkishDate(ctx, (YoldaStyle.widthDp(ctx) < 360) ? "EEE d MMM" : "EEEE, d MMMM");
+		TextView date = (YoldaStyle.widthDp(ctx) < 360) ? YoldaStyle.turkishDate(ctx, "EEE d MMM", "d MMM")
+				: YoldaStyle.turkishDate(ctx, "EEEE, d MMMM", "EEE d MMM", "d MMM");
 		date.setTextColor(t.muted);
 		date.setSingleLine(true);
 		date.setEllipsize(TextUtils.TruncateAt.END);

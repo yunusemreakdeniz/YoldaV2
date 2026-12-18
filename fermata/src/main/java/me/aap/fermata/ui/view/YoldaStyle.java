@@ -554,20 +554,43 @@ public final class YoldaStyle {
 	}
 
 	/**
-	 * Türkçe tarih ("Perşembe, 12 Kasım"): telefonun dili ne olursa olsun; dakikada bir yenilenir.
+	 * Kendini güncelleyen Türkçe tarih ("Perşembe, 12 Kasım"), telefonun dili ne olursa olsun. Birden çok biçim verilirse sığan ilk biçim kullanılır (ör. uzun "Cuma,
+	 * 18 Aralık" sığmazsa "Cum 18 Ara", o da sığmazsa "18 Ara"): araç ana ekranında "Cuma,…" diye kesiliyordu.
 	 */
-	public static android.widget.TextView turkishDate(Context ctx, String pattern) {
-		java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(pattern, new java.util.Locale("tr", "TR"));
+	public static android.widget.TextView turkishDate(Context ctx, String... patterns) {
+		java.util.Locale tr = new java.util.Locale("tr", "TR");
 		android.widget.TextView tv = new android.widget.TextView(ctx) {
 			private final Runnable tick = new Runnable() {
 				@Override
 				public void run() {
-					String s = f.format(new java.util.Date());
-					if (!s.isEmpty()) s = Character.toUpperCase(s.charAt(0)) + s.substring(1);
-					setText(s);
+					update();
 					postDelayed(this, 30_000);
 				}
 			};
+
+			private String fmt(String pattern) {
+				String s = new java.text.SimpleDateFormat(pattern, tr).format(new java.util.Date());
+				return s.isEmpty() ? s : (Character.toUpperCase(s.charAt(0)) + s.substring(1));
+			}
+
+			void update() {
+				int avail = getWidth() - getTotalPaddingLeft() - getTotalPaddingRight();
+				String pick = fmt(patterns[0]);
+				if (avail > 0) {
+					for (String p : patterns) {
+						String s = fmt(p);
+						pick = s;
+						if (getPaint().measureText(s) <= avail) break;
+					}
+				}
+				if (!pick.contentEquals(getText())) setText(pick);
+			}
+
+			@Override
+			protected void onSizeChanged(int w, int h, int ow, int oh) {
+				super.onSizeChanged(w, h, ow, oh);
+				if ((patterns.length > 1) && (w != ow)) post(this::update);
+			}
 
 			@Override
 			protected void onAttachedToWindow() {
