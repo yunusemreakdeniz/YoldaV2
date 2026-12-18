@@ -323,6 +323,17 @@ public class YoldaMusicTest {
 			return null;
 		});
 		waitIdle(5000);
+		// Araçtaki gibi: YouTube sayfası ana ekrandaki küçük alana taşınmış olsun (Pano'daki video alanı). Emülatörde
+		// Pano video alanı müzikte kendiliğinden açılmıyor; aynı köprüyle ana ekrandaki bir alana taşınır.
+		boolean moved = onMain(a -> {
+			View root = a.getActiveFragment().getView();
+			if (!(root instanceof ViewGroup g)) return false;
+			android.widget.FrameLayout box = new android.widget.FrameLayout(a.getContext());
+			g.addView(box, new ViewGroup.LayoutParams(320, 180));
+			return me.aap.fermata.ui.view.YoldaTubeInline.show(box);
+		});
+		Assume.assumeTrue("YouTube sayfası küçük alana taşınamadı", moved);
+		waitIdle(3000);
 		int t0 = me.aap.fermata.ui.view.YoldaStyle.index(ctx());
 		int mark = YoldaLog.read(ctx()).length();
 		try {
