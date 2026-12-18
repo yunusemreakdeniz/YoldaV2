@@ -503,12 +503,15 @@ public class YoldaSetupFragment extends MainActivityFragment {
 				"Uygulama bilgisini aç → sağ üstteki ⋮ → “Kısıtlanmış ayarlara izin ver”.",
 				"Uygulama bilgisini aç", v -> YoldaPhonePerms.openAppInfo(ctx), false));
 		boolean cp = (ctx.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-				&& (ctx.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED);
+				&& (ctx.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+				&& (ctx.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED);
 		col.addView(step(ctx, cp ? "✓" : "★", "Arama ve rehber",
 				"Araçta Kişiler kartından ve sesle (\"Annemi ara\") arayabilmek için. Araçtayken bu izin istenemiyor.",
 				cp ? null : "İzni ver", v -> MainActivityDelegate.get(ctx).getAppActivity()
-						.checkPermissions(android.Manifest.permission.CALL_PHONE, android.Manifest.permission.READ_CONTACTS)
+						.checkPermissions(android.Manifest.permission.CALL_PHONE, android.Manifest.permission.READ_CONTACTS,
+								android.Manifest.permission.READ_PHONE_STATE)
 						.onCompletion((r, err) -> {
+							me.aap.fermata.ui.view.YoldaCallScreen.start(MainActivityDelegate.get(ctx)); // arama ekranı dinlemeye başlasın
 							if (isAdded()) render();
 						}), cp));
 		boolean mp = YoldaMedia.hasPermission(ctx);

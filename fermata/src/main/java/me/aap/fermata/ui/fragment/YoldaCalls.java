@@ -175,7 +175,10 @@ public final class YoldaCalls {
 		prefs(ctx).edit().putString("last_name", c.name()).putLong("last_at", System.currentTimeMillis()).apply(); // kartta "Son arama"
 		me.aap.fermata.ui.view.YoldaCallScreen.lastName = c.name(); // arama ekranında ad görünsün
 		me.aap.fermata.ui.view.YoldaCallScreen.lastNumber = c.number();
-		if (ctx.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+		boolean call = ctx.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
+		boolean state = ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
+		if (call && (state || a.isCarActivity())) { // araçta izin istenemez: yine ara
+			me.aap.fermata.ui.view.YoldaCallScreen.start(a);
 			if (place(ctx, c)) return;
 			start(ctx, new Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(c.number()))), c);
 			return;
@@ -184,8 +187,12 @@ public final class YoldaCalls {
 			YoldaVoice.reply(a, "Arama izni yok. Araç dururken telefonda Yolda'yı açıp arama iznini ver");
 			return;
 		}
-		a.getAppActivity().checkPermissions(Manifest.permission.CALL_PHONE).onCompletion((r, err) -> {
+		// Telefon durumu izni de: Yolda'nın arama ekranı aramanın başladığını/bittiğini bununla öğrenir. Önceden hiç
+		// istenmiyordu; arama başlıyor ama arama ekranı açılmıyordu (kullanıcı bildirimi 18 Ara). Aynı izin grubunda
+		// olduğu için arama izni verilmişse Android ayrıca sormadan verir.
+		a.getAppActivity().checkPermissions(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE).onCompletion((r, err) -> {
 			boolean ok = (r != null) && (r.length > 0) && (r[0] == PackageManager.PERMISSION_GRANTED);
+			me.aap.fermata.ui.view.YoldaCallScreen.start(a);
 			if (ok && place(ctx, c)) return;
 			start(ctx, new Intent(ok ? Intent.ACTION_CALL : Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(c.number()))), c);
 		});
