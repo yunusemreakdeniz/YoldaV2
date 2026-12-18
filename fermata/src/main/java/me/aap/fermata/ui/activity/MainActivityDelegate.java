@@ -2163,6 +2163,10 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (cp != null) cp.rebuildYoldaBar();
 		// Sayfalar: gizlileri bırak (açılınca yeni renklerle kurulur), açık olanı yeniden kur.
 		// Web sayfaları (YouTube, tarayıcı) bırakılmaz: içerik yeniden yüklenmesin.
+		// Pano'daki küçük ekrana taşınmış YouTube sayfası önce yerine dönsün. Yoksa YouTube sayfasının görünümünde
+		// web görünümü bulunmuyor, sayfa "web sayfası değil" sanılıp kaldırılıyor; müzik ölü sayfaya ~40 sn yeniden
+		// yüklüyordu (araç günlüğü 18 Ara, tema değişimi; emülatör testi muzikTemaDegisinceSurer)
+		me.aap.fermata.ui.view.YoldaTubeInline.restore();
 		int active = getActiveFragmentId();
 		Fragment activeF = null;
 		var tr = getSupportFragmentManager().beginTransaction();
@@ -2171,6 +2175,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			if (!(f instanceof me.aap.utils.ui.fragment.ActivityFragment af)) continue;
 			View fv = f.getView();
 			if ((fv != null) && hasWebView(fv)) continue;
+			if (af.getFragmentId() == R.id.youtube_fragment) continue; // müzik / video sayfası hiçbir durumda kaldırılmaz
 			if (af.getFragmentId() == active) {
 				activeF = f;
 				continue;
@@ -2183,12 +2188,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		} catch (Exception ex) {
 			Log.e(ex, "Tema: sayfalar yenilenemedi");
 		}
-		if (activeF != null) {
-			// Pano'daki küçük ekrana taşınmış YouTube sayfası önce yerine dönsün: yoksa eski ana sayfayla birlikte
-			// ekrandan kopuyor, müzik sayfayı bulamayıp ~40 sn yeniden yüklüyordu (araç günlüğü 18 Ara, tema değişimi)
-			me.aap.fermata.ui.view.YoldaTubeInline.restore();
-			recreateFragment(activeF);
-		}
+		if (activeF != null) recreateFragment(activeF);
 		if (isCarActivityNotMirror()) { // Android Auto çubukları da yeni temanın renginde
 			try {
 				Object act = getAppActivity();

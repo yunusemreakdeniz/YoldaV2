@@ -70,8 +70,12 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		}
 
 		MainActivityDelegate.getActivityDelegate(view.getContext()).onSuccess(a -> {
-			YoutubeWebView webView = a.findViewById(R.id.ytWebView);
-			VideoView videoView = a.findViewById(R.id.ytVideoView);
+			// Önce bu sayfanın kendi görünümü: etkinlikte aransa Pano'ya taşınıp kalmış eski (ölü) sayfa bulunabiliyordu,
+			// yeni sayfa hiç kurulmadan kalıyor, müzik komutları boş dönüyordu (emülatör testi, 18 Ara)
+			YoutubeWebView ownWeb = view.findViewById(R.id.ytWebView);
+			VideoView ownVideo = view.findViewById(R.id.ytVideoView);
+			YoutubeWebView webView = (ownWeb != null) ? ownWeb : a.findViewById(R.id.ytWebView);
+			VideoView videoView = (ownVideo != null) ? ownVideo : a.findViewById(R.id.ytVideoView);
 			YoutubeWebClient webClient = new YoutubeWebClient();
 			YoutubeChromeClient chromeClient = new YoutubeChromeClient(webView, videoView);
 			webView.init(addon, webClient, chromeClient);
