@@ -310,6 +310,43 @@ public class YoldaMusicTest {
 	}
 
 	/**
+	 * Araç günlüğü 18 Ara: müzik Pano'daki küçük ekrandayken tema iki kez değişince sayfa ekrandan koptu, müzik
+	 * ~40 sn "sayfa yanıt vermiyor" diye yeniden yüklendi. Tema değişince müzik sürmeli, sayfa kopmamalı.
+	 */
+	@Test
+	public void muzikTemaDegisinceSurer() throws Exception {
+		startSong("Tarkan");
+		onMain(a -> a.showFragment(R.id.home_fragment));
+		waitIdle(1500);
+		onMain(a -> {
+			if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.setHomeView("pano");
+			return null;
+		});
+		waitIdle(5000);
+		int t0 = me.aap.fermata.ui.view.YoldaStyle.index(ctx());
+		int mark = YoldaLog.read(ctx()).length();
+		try {
+			for (int i = 0; i < 2; i++) {
+				onMain(a -> YoldaVoice.handle(a, "Tema değiştir"));
+				waitIdle(9000);
+			}
+			boolean back = waitFor(20_000, this::soundActive);
+			String since = YoldaLog.read(ctx()).substring(Math.min(mark, YoldaLog.read(ctx()).length()));
+			logMusic(since);
+			shot("muzik_tema_degisince");
+			assertTrue("Tema değişince sayfa kopmamalı:\n" + since,
+					!since.contains("sayfa yanıt vermiyor") && !since.contains("sayfa kapanmış") && !since.contains("web görünümü yok"));
+			assertTrue("Tema değişince müzik sürmeli:\n" + since, back);
+		} finally {
+			int restore = t0;
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaStyle.setTheme(a.getContext(), restore);
+				return null;
+			});
+		}
+	}
+
+	/**
 	 * Araçtan inip yeniden binme gibi: ekran tamamen kapanır, müzik ekransız sayfa kurmaya çalışmaz (bekler);
 	 * ekran yeniden açılınca kaldığı yerden sürer.
 	 */

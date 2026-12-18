@@ -979,8 +979,11 @@ public final class YoldaMusicPlayer {
 		int sec = (int) Math.max(0, lastT);
 		recoverT = sec;
 		YoldaLog.add("Müzik: " + why + ", şarkı " + sec + ". saniyeden yeniden açılıyor");
-		if (why.contains("ana sayfa")) {
-			homeFailAt = SystemClock.elapsedRealtime();
+		// İlk deneme aynı sayfaya yükler; yine kapanmış / yanıtsızsa sayfa sıfırdan kurulur: aynı ölü görünüme
+		// yüklemek boşa gidiyor, müzik 40 sn'ye yakın gelmiyordu (araç günlüğü 18 Ara)
+		boolean stuck = (reloads >= 2) && (why.contains("yanıt vermiyor") || why.contains("kapanmış"));
+		if (why.contains("ana sayfa") || stuck) {
+			if (why.contains("ana sayfa")) homeFailAt = SystemClock.elapsedRealtime();
 			freshPage(a, watchUrl(tr.id(), sec));
 		} else openPage(a, tr.id(), watchUrl(tr.id(), sec));
 		forceSound(tr.id());

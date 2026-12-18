@@ -2183,7 +2183,12 @@ public class MainActivityDelegate extends ActivityDelegate
 		} catch (Exception ex) {
 			Log.e(ex, "Tema: sayfalar yenilenemedi");
 		}
-		if (activeF != null) recreateFragment(activeF);
+		if (activeF != null) {
+			// Pano'daki küçük ekrana taşınmış YouTube sayfası önce yerine dönsün: yoksa eski ana sayfayla birlikte
+			// ekrandan kopuyor, müzik sayfayı bulamayıp ~40 sn yeniden yüklüyordu (araç günlüğü 18 Ara, tema değişimi)
+			me.aap.fermata.ui.view.YoldaTubeInline.restore();
+			recreateFragment(activeF);
+		}
 		if (isCarActivityNotMirror()) { // Android Auto çubukları da yeni temanın renginde
 			try {
 				Object act = getAppActivity();
