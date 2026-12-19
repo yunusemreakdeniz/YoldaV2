@@ -136,7 +136,10 @@ public class MediaItemListView extends RecyclerView implements PreferenceStore.L
 			}
 		}
 		p.setColor(color);
-		int w = Math.max(1, Math.min(getWidth() - Math.round(48 * d), Math.round(420 * d)));
+		// sağ alttaki yuvarlak geri düğmesi (56 dp + kenar boşluğu) yazının üstüne binmesin: iki yandan 80 dp
+		// bırakılır; dar ekranda yine de en az 200 dp genişlik kalır
+		int w = Math.max(1, Math.max(Math.min(getWidth() - Math.round(48 * d), Math.round(200 * d)),
+				Math.min(getWidth() - Math.round(160 * d), Math.round(420 * d))));
 		android.text.StaticLayout l = android.text.StaticLayout.Builder.obtain(text, 0, text.length(), p, w)
 				.setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setLineSpacing(4 * d, 1f).build();
 		c.save();
