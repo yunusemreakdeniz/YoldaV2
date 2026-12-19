@@ -9833,6 +9833,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int eb = (cardH > 0) && fit().row() ? Math.min(44, fit().btn()) : 56;
 		// dar kart (dikey telefon): 4 × 56 dp + aralar ≈ 266 dp, kartın içi ~216 dp; son düğme kesiliyordu
 		if ((cardW > 0) && (Math.round(cardW / getResources().getDisplayMetrics().density) < 300)) eb = Math.min(eb, 44);
+		// kart genişliği henüz bilinmiyorsa ekran genişliğinden: dört düğme + üç ara kartın içine sığsın (dikeyde
+		// "‹" sol kenarda yarım kalıyordu)
+		float dens = getResources().getDisplayMetrics().density;
+		int wDp = (cardW > 0) ? Math.round(cardW / dens) : (YoldaStyle.widthDp(ctx) - 64);
+		int inner = wDp - 48; // kartın iç boşlukları
+		eb = Math.max(36, Math.min(eb, (inner - 3 * 8) / 4));
 		row.setGravity(Gravity.CENTER);
 		row.addView(roundButton(ctx, R.drawable.yi_left, "Sola taşı", v -> {
 			int j = deck.move(pos, -1);
@@ -9858,8 +9864,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 		});
 		hb.setAlpha(isHome ? 1f : 0.6f);
-		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(eb), dp(eb));
-		hlp.rightMargin = dp((eb < 56) ? 8 : 14);
+		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(eb), dp(eb)); // son düğme: sağ pay yok (ortalama kaymasın)
 		row.addView(hb, hlp);
 		return row;
 	}
