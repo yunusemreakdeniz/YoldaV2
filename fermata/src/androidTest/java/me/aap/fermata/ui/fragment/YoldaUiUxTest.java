@@ -1359,6 +1359,13 @@ public class YoldaUiUxTest {
 		if ((v instanceof android.widget.TextView tv) && !(v instanceof android.widget.EditText) && fullyVisible) {
 			textIssues(tv, out, d, name);
 		}
+		// Düğme kendi satırının (LinearLayout) dışına taşıyor: ortalı satır sığmayınca iki uçtaki düğme yarım görünür
+		// (düzenle kipinde kart altındaki ‹ ve ev düğmesi, 19 Ara)
+		if ((v.isClickable() || v.hasOnClickListeners()) && (v.getParent() instanceof android.widget.LinearLayout pl)
+				&& (pl.getOrientation() == android.widget.LinearLayout.HORIZONTAL) && (pl.getWidth() > 0)
+				&& ((v.getLeft() < -Math.round(2 * d)) || (v.getRight() > pl.getWidth() + Math.round(2 * d)))) {
+			out.add(name + ": düğme satırına sığmıyor, kesik görünüyor — " + desc(v));
+		}
 		// Hızlı başlat düğmesi (daire + altında ad; yan yana kapsül biçimi değil): ad dairenin tam altında olmalı (araçta ad sola kaymıştı, 19 Ara)
 		CharSequence cd = v.getContentDescription();
 		if ((cd != null) && cd.toString().startsWith("Başlat: ") && (v instanceof android.widget.LinearLayout qg)
