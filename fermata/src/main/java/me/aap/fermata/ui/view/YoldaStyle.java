@@ -578,7 +578,10 @@ public final class YoldaStyle {
 				int avail = getWidth() - getTotalPaddingLeft() - getTotalPaddingRight();
 				String pick = fmt(patterns[0]);
 				boolean fits = true;
-				if (avail > 0) {
+				// yerleşmiş ama yeri sıfıra inmiş (yanındaki kutucuk tüm yeri almış) görünüm de "sığmıyor" sayılır;
+				// yoksa genişliği birkaç piksel olan görünüm yalnız "…" gösterir
+				if (isLaidOut() && (getWidth() > 0) && (avail <= 0)) fits = false;
+				else if (avail > 0) {
 					fits = false;
 					for (String p : patterns) {
 						String s = fmt(p);
