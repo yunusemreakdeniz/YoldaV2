@@ -9833,7 +9833,43 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Düzenle kipinde kartın altı: ◀ ▶ sırala, ✕ kaldır. */
 	private View editBar(Context ctx, YoldaDeck.Card c, int pos) {
-		LinearLayout row = hrow(ctx);
+		// Ölçülürken eldeki genişliğe göre düğmeler küçülür: kartın iç genişliği tahminle bulunamıyor (dikey telefonda
+		// sıra ~168 dp'ye sığmalı, 200 dp idi; "‹" solda, ev düğmesi sağda yarım kalıyordu)
+		LinearLayout row = new LinearLayout(ctx) {
+			@Override
+			protected void onMeasure(int ws, int hs) {
+				int n = getChildCount();
+				if ((n > 0) && (MeasureSpec.getMode(ws) != MeasureSpec.UNSPECIFIED)) {
+					int avail = MeasureSpec.getSize(ws) - getPaddingLeft() - getPaddingRight();
+					int maxSz = 0, gaps = 0;
+					for (int i = 0; i < n; i++) {
+						LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) getChildAt(i).getLayoutParams();
+						Object want = getChildAt(i).getTag(R.id.yolda_shrink_base);
+						int w = (want instanceof Integer x) ? x : lp.width;
+						if (!(want instanceof Integer)) getChildAt(i).setTag(R.id.yolda_shrink_base, w);
+						maxSz = Math.max(maxSz, w);
+						gaps += lp.leftMargin + lp.rightMargin;
+					}
+					if (((avail - gaps) / n) < dp(36)) { // çok dar: önce aralar daralır
+						gaps = 0;
+						for (int i = 0; i < n; i++) {
+							LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) getChildAt(i).getLayoutParams();
+							if (lp.leftMargin > 0) lp.leftMargin = dp(4);
+							if (lp.rightMargin > 0) lp.rightMargin = dp(4);
+							gaps += lp.leftMargin + lp.rightMargin;
+						}
+					}
+					int sz = Math.max(dp(36), Math.min(maxSz, (avail - gaps) / n)); // 36 dp: en küçük dokunma alanı
+					for (int i = 0; i < n; i++) {
+						LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) getChildAt(i).getLayoutParams();
+						lp.width = lp.height = sz;
+					}
+				}
+				super.onMeasure(ws, hs);
+			}
+		};
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER_VERTICAL);
 		int eb = (cardH > 0) && fit().row() ? Math.min(44, fit().btn()) : 56;
 		// dar kart (dikey telefon): 4 × 56 dp + aralar ≈ 266 dp, kartın içi ~216 dp; son düğme kesiliyordu
 		if ((cardW > 0) && (Math.round(cardW / getResources().getDisplayMetrics().density) < 300)) eb = Math.min(eb, 44);
