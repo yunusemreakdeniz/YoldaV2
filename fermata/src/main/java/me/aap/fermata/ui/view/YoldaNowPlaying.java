@@ -183,7 +183,29 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	static String metaTitle(@Nullable MediaMetadataCompat md) {
 		if (md == null) return null;
 		String s = md.getString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE);
-		return TextUtils.isEmpty(s) ? md.getString(MediaMetadataCompat.METADATA_KEY_TITLE) : s;
+		return urlName(TextUtils.isEmpty(s) ? md.getString(MediaMetadataCompat.METADATA_KEY_TITLE) : s);
+	}
+
+	/**
+	 * Adı olmayan yayında başlık tam adres oluyordu ("https://test-streams.mux.dev/x36xhzz/x36xhzz.…"): adresin
+	 * son parçası uzantısız gösterilir ("x36xhzz"), o da yoksa sunucu adı. Adres değilse olduğu gibi.
+	 */
+	@Nullable
+	static String urlName(@Nullable String s) {
+		if ((s == null) || !(s.startsWith("http://") || s.startsWith("https://"))) return s;
+		try {
+			android.net.Uri u = android.net.Uri.parse(s);
+			String last = u.getLastPathSegment();
+			if (!TextUtils.isEmpty(last)) {
+				int dot = last.lastIndexOf('.');
+				if (dot > 0) last = last.substring(0, dot);
+				if (!last.isEmpty()) return last;
+			}
+			String host = u.getHost();
+			return TextUtils.isEmpty(host) ? s : host;
+		} catch (Throwable ex) {
+			return s;
+		}
 	}
 
 	@Nullable
@@ -192,7 +214,16 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		for (String k : new String[]{MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE,
 				MediaMetadataCompat.METADATA_KEY_ARTIST, MediaMetadataCompat.METADATA_KEY_ALBUM}) {
 			String s = md.getString(k);
-			if (!TextUtils.isEmpty(s)) return s;
+			if (!TextUtils.isEmpty(s)) { // adres alt yazıda: yalnız sunucu adı ("test-streams.mux.dev")
+				if (s.startsWith("http://") || s.startsWith("https://")) {
+					try {
+						String h = android.net.Uri.parse(s).getHost();
+						if (!TextUtils.isEmpty(h)) return h;
+					} catch (Throwable ignore) {
+					}
+				}
+				return s;
+			}
 		}
 		return null;
 	}
