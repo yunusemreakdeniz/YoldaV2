@@ -575,12 +575,26 @@ public final class YoldaStyle {
 			}
 
 			void update() {
-				int avail = getWidth() - getTotalPaddingLeft() - getTotalPaddingRight();
+				apply(getWidth(), isLaidOut());
+			}
+
+			// Ölçüm sırasında da seçilir: yalnız onSizeChanged'den sonra post edilen güncellemeye kalınca, yer
+			// daraldığı anda bir kare (ve ekran görüntüsü) "19…" kalıyordu.
+			@Override
+			protected void onMeasure(int ws, int hs) {
+				super.onMeasure(ws, hs);
+				if ((patterns.length > 1) && (MeasureSpec.getMode(ws) != MeasureSpec.UNSPECIFIED)
+						&& apply(MeasureSpec.getSize(ws), true)) super.onMeasure(ws, hs);
+			}
+
+			/** @return yazı değiştiyse true */
+			boolean apply(int width, boolean measured) {
+				int avail = width - getTotalPaddingLeft() - getTotalPaddingRight();
 				String pick = fmt(patterns[0]);
 				boolean fits = true;
 				// yerleşmiş ama yeri sıfıra inmiş (yanındaki kutucuk tüm yeri almış) görünüm de "sığmıyor" sayılır;
 				// yoksa genişliği birkaç piksel olan görünüm yalnız "…" gösterir
-				if (isLaidOut() && (getWidth() > 0) && (avail <= 0)) fits = false;
+				if (measured && (width > 0) && (avail <= 0)) fits = false;
 				else if (avail > 0) {
 					fits = false;
 					for (String p : patterns) {
@@ -592,9 +606,11 @@ public final class YoldaStyle {
 						}
 					}
 				}
-				if (!pick.contentEquals(getText())) setText(pick);
+				boolean changed = !pick.contentEquals(getText());
+				if (changed) setText(pick);
 				// en kısa biçim de sığmıyorsa "19…" göstermek yerine görünmez (yeri korunur, düzen oynamaz)
 				if (patterns.length > 1) setVisibility(fits ? VISIBLE : INVISIBLE);
+				return changed;
 			}
 
 			@Override
