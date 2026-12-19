@@ -3985,7 +3985,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			dateLine.setOrientation(LinearLayout.HORIZONTAL);
 			dateLine.setGravity(Gravity.CENTER_VERTICAL);
 			date.setTextSize(12);
-			me.aap.fermata.ui.view.YoldaKit.hideWhenCut(date);
+			// hideWhenCut yok: turkishDate sığmayanı kendisi gizler; ikisi birlikte birbirini eziyordu ("19…" görünür kalıyordu)
 			dateLine.addView(date, new LinearLayout.LayoutParams(0, -2, 1f));
 			clockCol.addView(dateLine, new LinearLayout.LayoutParams(-1, -2));
 			top.addView(clockCol, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -4021,7 +4021,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			date.setTextSize(14);
 			date.setPadding(dp(12), dp(4), 0, 0);
 			// hava, hız ve düğmeler yeri alınca tarih sıfır genişliğe iniyordu (boş "…"): sığmazsa görünmez
-			me.aap.fermata.ui.view.YoldaKit.hideWhenCut(date);
+			// hideWhenCut yok: turkishDate sığmayanı kendisi gizler; ikisi birlikte birbirini eziyordu ("19…" görünür kalıyordu)
 			top.addView(date, new LinearLayout.LayoutParams(0, -2, 1f));
 		}
 		addWeatherChip(ctx, top);
