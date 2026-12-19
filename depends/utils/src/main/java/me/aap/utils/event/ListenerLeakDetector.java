@@ -51,7 +51,7 @@ public class ListenerLeakDetector {
 			Key k = e.getKey();
 			if (test.apply(k.broadcaster, k.listener)) {
 				hasLeaks = true;
-				Log.d(new Throwable(e.getValue()), "Listener " + k.listener
+				Log.w(new Throwable(e.getValue()), "Listener " + k.listener
 						+ " has not been unregistered from " + k.broadcaster);
 			}
 		}

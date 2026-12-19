@@ -113,7 +113,10 @@ public abstract class BrowsableItemBase extends ItemBase implements BrowsableIte
 		}
 	}
 
-	private FutureSupplier<Void> loadMetadata(List<Item> children) {
+	private FutureSupplier<Void> loadMetadata(List<Item> list) {
+		// liste başka iş parçacığında değişebiliyor (ör. favori eklenirken): ConcurrentModificationException
+		// yerine o anki kopyası üzerinde dolaşılır; ArrayList kopyası toArray ile tek seferde alınır
+		List<Item> children = new ArrayList<>(list);
 		String pattern = getChildrenIdPattern();
 
 		if (pattern != null) {
