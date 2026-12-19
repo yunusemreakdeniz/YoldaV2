@@ -1359,6 +1359,19 @@ public class YoldaUiUxTest {
 		if ((v instanceof android.widget.TextView tv) && !(v instanceof android.widget.EditText) && fullyVisible) {
 			textIssues(tv, out, d, name);
 		}
+		// Hızlı başlat düğmesi (daire + altında ad; yan yana kapsül biçimi değil): ad dairenin tam altında olmalı (araçta ad sola kaymıştı, 19 Ara)
+		CharSequence cd = v.getContentDescription();
+		if ((cd != null) && cd.toString().startsWith("Başlat: ") && (v instanceof android.widget.LinearLayout qg)
+				&& (qg.getOrientation() == android.widget.LinearLayout.VERTICAL) && (qg.getChildCount() >= 2)
+				&& (qg.getChildAt(0).getVisibility() == View.VISIBLE) && (qg.getChildAt(1) instanceof android.widget.TextView lb)
+				&& (lb.getVisibility() == View.VISIBLE) && (lb.getLayout() != null)) {
+			Rect dr = rect(qg.getChildAt(0)), lr = rect(lb);
+			android.text.Layout ll = lb.getLayout();
+			float textMid = lr.left + lb.getTotalPaddingLeft() + (ll.getLineLeft(0) + ll.getLineRight(0)) / 2f;
+			if (Math.abs(textMid - dr.exactCenterX()) > 3 * d) {
+				out.add(name + ": ad simgenin altında ortalı değil (" + Math.round((textMid - dr.exactCenterX()) / d) + " dp) — " + desc(lb));
+			}
+		}
 		if (v instanceof ViewGroup g) {
 			for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), clickables, out, d, sw, sh, name);
 		}

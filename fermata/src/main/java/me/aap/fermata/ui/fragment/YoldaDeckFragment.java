@@ -1468,8 +1468,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		qtl.leftMargin = qtl.topMargin = dp(14);
 		art.addView(phQuickTall, qtl);
 		phQuickWide = quickStart(ctx, a, false);
-		FrameLayout.LayoutParams qwl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
-		qwl.leftMargin = qwl.topMargin = dp(10);
+		// yan yana düğmeler boş alanın ortasında (sol üstte sıkışık duruyordu)
+		FrameLayout.LayoutParams qwl = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
 		art.addView(phQuickWide, qwl);
 		phQuickTall.setVisibility(View.GONE);
 		phQuickWide.setVisibility(View.GONE);
@@ -2695,8 +2695,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				dg.setCornerRadius(dp(999));
 				dot.addView(ic, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
 				it.addView(dot, new LinearLayout.LayoutParams(dp(48), dp(48)));
-				tx.setPadding(0, dp(3), 0, 0);
-				it.addView(tx);
+				tx.setPadding(0, dp(4), 0, 0);
+				tx.setGravity(Gravity.CENTER_HORIZONTAL); // ad dairenin tam altında (sola yaslanıyordu, araçta görüldü)
+				it.addView(tx, new LinearLayout.LayoutParams(-1, -2));
 				LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(60), -2);
 				box.addView(it, il);
 			}
@@ -2713,7 +2714,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int vt = (empty && tall) ? View.VISIBLE : View.GONE, vw = (empty && !tall) ? View.VISIBLE : View.GONE;
 		if ((art != null) && (phQuickWide instanceof ViewGroup qg) && (qg.getChildCount() == 3)) {
 			// yan yana üç düğme: sağ üstteki büyüt düğmesine (56 dp) ve kenara yer bırakarak sığdır
-			int itemW = Math.min(dp(60), (art.getWidth() - dp(20)) / 3); // boşken büyüt düğmesi gizli: alanın tamamı
+			// boşken büyüt düğmesi gizli: alanın tamamı; geniş alanda düğmeler biraz büyür (en çok 76 dp sütun, 56 dp daire)
+			int itemW = Math.min(dp(76), (art.getWidth() - dp(20)) / 3);
 			boolean labels = itemW >= dp(52);
 			for (int i = 0; i < 3; i++) {
 				View it = qg.getChildAt(i);
@@ -2726,7 +2728,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				if ((it instanceof ViewGroup ig) && (ig.getChildCount() > 1)) ig.getChildAt(1).setVisibility(labels ? View.VISIBLE : View.GONE);
 				if ((it instanceof ViewGroup ig2) && (ig2.getChildCount() > 0)) {
 					ViewGroup.LayoutParams dl = ig2.getChildAt(0).getLayoutParams();
-					int ds = Math.min(dp(48), w);
+					// 60 dp sütunda 48 dp (eskisi gibi), 76 dp'de 56 dp; alçak alanda adla birlikte sığacak kadar
+					int ds = Math.min(dp(56), Math.max(Math.min(w, dp(44)), w - dp(12)));
+					ds = Math.min(ds, Math.max(dp(36), art.getHeight() - dp(40)));
 					if (dl.width != ds) {
 						dl.width = dl.height = ds;
 						ig2.getChildAt(0).setLayoutParams(dl);
