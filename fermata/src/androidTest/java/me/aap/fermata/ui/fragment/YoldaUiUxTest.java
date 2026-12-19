@@ -1364,12 +1364,17 @@ public class YoldaUiUxTest {
 		if ((cd != null) && cd.toString().startsWith("Başlat: ") && (v instanceof android.widget.LinearLayout qg)
 				&& (qg.getOrientation() == android.widget.LinearLayout.VERTICAL) && (qg.getChildCount() >= 2)
 				&& (qg.getChildAt(0).getVisibility() == View.VISIBLE) && (qg.getChildAt(1) instanceof android.widget.TextView lb)
-				&& (lb.getVisibility() == View.VISIBLE) && (lb.getLayout() != null)) {
+				&& (lb.getVisibility() == View.VISIBLE) && (lb.getWidth() > 0)) {
+			// Tek satırlı TextView yatay kaydırmalı düzen kurar (çok geniş): yazının yeri düzenden değil, kutunun ortası
+			// ve yazı hizasından (ortalı ya da kutuyu dolduruyor) çıkarılır
 			Rect dr = rect(qg.getChildAt(0)), lr = rect(lb);
-			android.text.Layout ll = lb.getLayout();
-			float textMid = lr.left + lb.getTotalPaddingLeft() + (ll.getLineLeft(0) + ll.getLineRight(0)) / 2f;
-			if (Math.abs(textMid - dr.exactCenterX()) > 3 * d) {
-				out.add(name + ": ad simgenin altında ortalı değil (" + Math.round((textMid - dr.exactCenterX()) / d) + " dp) — " + desc(lb));
+			int avail = lr.width() - lb.getTotalPaddingLeft() - lb.getTotalPaddingRight();
+			float tw = lb.getPaint().measureText(String.valueOf(lb.getText()));
+			boolean centered = ((lb.getGravity() & android.view.Gravity.HORIZONTAL_GRAVITY_MASK) == android.view.Gravity.CENTER_HORIZONTAL)
+					|| (tw >= avail - d);
+			float off = lr.exactCenterX() - dr.exactCenterX();
+			if (!centered || (Math.abs(off) > 3 * d)) {
+				out.add(name + ": ad simgenin altında ortalı değil (" + (centered ? (Math.round(off / d) + " dp") : "yazı kutuda sola yaslı") + ") — " + desc(lb));
 			}
 		}
 		if (v instanceof ViewGroup g) {
