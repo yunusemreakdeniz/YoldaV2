@@ -305,6 +305,18 @@ public class YoldaMusicTest {
 		logMusic(since);
 		Log.i(TAG, "PERF müzik ekran yeniden kurulunca sürme: " + ms + " ms (" + before + " → " + after + " sn)");
 		shot("muzik_yeniden_kurulunca");
+		// araçta görüldü: yeniden kurulunca "HD 480p" kalite düğmesi "Şimdi çalıyor" başlığına ve ★ düğmesine biniyordu
+		assertTrue("Şimdi çalıyor açıkken video kalite düğmesi görünmemeli", onMain(a -> {
+			if (!me.aap.fermata.ui.view.YoldaNowPlaying.isShown(a)) return true;
+			android.view.View host = a.findViewById(R.id.main_activity);
+			if (!(host instanceof android.view.ViewGroup g)) return true;
+			for (int i = 0; i < g.getChildCount(); i++) {
+				android.view.View c = g.getChildAt(i);
+				if ((c instanceof me.aap.fermata.ui.view.YoldaQualityPill) && (c.getVisibility() == android.view.View.VISIBLE))
+					return false;
+			}
+			return true;
+		}));
 		assertTrue("Ekran yeniden kurulunca müzik sürmeli", back);
 		assertTrue("Kaldığı yerden sürmeli (önce " + before + ", sonra " + after + ")", (before < 5) || (after >= before - 5));
 	}

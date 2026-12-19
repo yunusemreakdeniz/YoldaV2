@@ -45,6 +45,7 @@ public class YoldaQualityPill extends LinearLayout {
 		YoldaQualityPill cur = find(cl);
 		boolean want = a.yoldaVideoOnScreen() && !BodyLayout.yoldaInlineCard(a); // kart içi videoda yok (Pano düğmelerine biniyordu)
 		if (want && me.aap.fermata.ui.fragment.YoldaRemote.isShown(a)) want = false; // telefon kumandası açıkken başlığına biniyordu
+		if (want && YoldaNowPlaying.isShown(a)) want = false; // "Şimdi çalıyor" açıkken başlığına ve ★ düğmesine biniyordu
 		if (want && (cur == null)) {
 			YoldaQualityPill p = new YoldaQualityPill(a);
 			cl.addView(p, p.params(cl));
