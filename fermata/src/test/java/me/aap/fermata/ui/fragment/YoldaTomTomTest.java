@@ -22,6 +22,18 @@ public class YoldaTomTomTest {
 		assertTrue(u.endsWith("&vehicleType=PassengerCar&measurementSystem=metric"));
 	}
 
+	/** İnternet yokken her dakika denenmez: 1, 2, 4, 8, en çok 10 dk beklenir (araç günlüğü 18 Ara). */
+	@Test
+	public void baglantiHatasindaBekleme() {
+		assertEquals(0, YoldaTomTom.netBackoffMs(0));
+		assertEquals(60_000L, YoldaTomTom.netBackoffMs(1));
+		assertEquals(120_000L, YoldaTomTom.netBackoffMs(2));
+		assertEquals(240_000L, YoldaTomTom.netBackoffMs(3));
+		assertEquals(480_000L, YoldaTomTom.netBackoffMs(4));
+		assertEquals(600_000L, YoldaTomTom.netBackoffMs(5));
+		assertEquals(600_000L, YoldaTomTom.netBackoffMs(50));
+	}
+
 	@Test
 	public void yanit() throws Exception {
 		String js = "{\"route\":[{\"properties\":{\"id\":\"a\",\"speedLimits\":{\"value\":50,\"unit\":\"kmph\",\"type\":\"Maximum\"}}},"

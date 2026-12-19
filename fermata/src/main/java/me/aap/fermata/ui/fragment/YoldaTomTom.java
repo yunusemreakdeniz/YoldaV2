@@ -38,6 +38,17 @@ public final class YoldaTomTom {
 	private static final ArrayDeque<double[]> pts = new ArrayDeque<>();
 	private static volatile int limit;
 	private static volatile long limitAt, lastAskAt, backoffUntil;
+	/** Art arda bağlantı hatası sayısı (başarıda sıfırlanır). */
+	private static volatile int netFails;
+
+	/**
+	 * Bağlantı hatasından sonra bekleme: 1, 2, 4, 8 dk, en çok 10 dk. İnternet yokken her dakika denenip günlük
+	 * yarım saat "TomTom'a ulaşılamadı" ile doluyordu (araç günlüğü 18 Ara).
+	 */
+	static long netBackoffMs(int fails) {
+		if (fails <= 0) return 0;
+		return Math.min(10 * 60_000L, 60_000L << Math.min(fails - 1, 4));
+	}
 	private static volatile double limitLat, limitLon, askLat = Double.NaN, askLon;
 	private static volatile boolean asking;
 	/** Anahtar geçersiz çıktı (403): yeniden girilene kadar sorulmaz. */
@@ -186,6 +197,7 @@ public final class YoldaTomTom {
 			try {
 				int[] code = new int[1];
 				String body = get(url(key.trim(), send), code);
+				netFails = 0;
 				if (code[0] == 200) {
 					int v = parse(body);
 					if (v > 0) {
@@ -207,7 +219,12 @@ public final class YoldaTomTom {
 					YoldaLog.add("TomTom yanıt vermedi (" + code[0] + ")");
 				}
 			} catch (Throwable ex) {
-				YoldaLog.add("TomTom'a ulaşılamadı: " + ex.getClass().getSimpleName());
+				int f = ++netFails;
+				long wait = netBackoffMs(f);
+				backoffUntil = Math.max(backoffUntil, System.currentTimeMillis() + wait);
+				// yalnız ilk hatada ve bekleme uzadıkça yazılır (günlük dolmasın)
+				if ((f == 1) || (wait > netBackoffMs(f - 1)))
+					YoldaLog.add("TomTom'a ulaşılamadı: " + ex.getClass().getSimpleName() + " · " + (wait / 60_000) + " dk sonra yeniden denenecek");
 			} finally {
 				asking = false;
 			}
