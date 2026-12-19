@@ -555,7 +555,8 @@ public final class YoldaStyle {
 
 	/**
 	 * Kendini güncelleyen Türkçe tarih ("Perşembe, 12 Kasım"), telefonun dili ne olursa olsun. Birden çok biçim verilirse sığan ilk biçim kullanılır (ör. uzun "Cuma,
-	 * 18 Aralık" sığmazsa "Cum 18 Ara", o da sığmazsa "18 Ara"): araç ana ekranında "Cuma,…" diye kesiliyordu.
+	 * 18 Aralık" sığmazsa "Cum 18 Ara", o da sığmazsa "18 Ara"; o da sığmazsa görünmez): araç ana ekranında "Cuma,…"
+	 * diye kesiliyordu.
 	 */
 	public static android.widget.TextView turkishDate(Context ctx, String... patterns) {
 		java.util.Locale tr = new java.util.Locale("tr", "TR");
@@ -576,14 +577,21 @@ public final class YoldaStyle {
 			void update() {
 				int avail = getWidth() - getTotalPaddingLeft() - getTotalPaddingRight();
 				String pick = fmt(patterns[0]);
+				boolean fits = true;
 				if (avail > 0) {
+					fits = false;
 					for (String p : patterns) {
 						String s = fmt(p);
 						pick = s;
-						if (getPaint().measureText(s) <= avail) break;
+						if (getPaint().measureText(s) <= avail) {
+							fits = true;
+							break;
+						}
 					}
 				}
 				if (!pick.contentEquals(getText())) setText(pick);
+				// en kısa biçim de sığmıyorsa "19…" göstermek yerine görünmez (yeri korunur, düzen oynamaz)
+				if (patterns.length > 1) setVisibility(fits ? VISIBLE : INVISIBLE);
 			}
 
 			@Override
