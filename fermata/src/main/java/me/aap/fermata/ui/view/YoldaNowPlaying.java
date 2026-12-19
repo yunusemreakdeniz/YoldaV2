@@ -710,7 +710,10 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	protected void onAttachedToWindow() {
 		super.onAttachedToWindow();
 		try {
-			cb().addBroadcastListener(this);
+			MediaSessionCallback c = cb();
+			if ((listening != null) && (listening != c)) listening.removeBroadcastListener(this);
+			c.addBroadcastListener(this);
+			listening = c;
 		} catch (Throwable ignore) {
 		}
 		post(ticker);
@@ -728,9 +731,15 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 			}
 		}
 		ring.setBusy(false);
-		try {
-			cb().removeBroadcastListener(this);
-		} catch (Throwable ignore) {
+		// kaydolunan nesneden çıkılır: ekran kapanırken cb() başka (ya da hiç) dönebiliyordu, görünüm servise
+		// takılı kalıp eski ekranı bellekte tutuyordu (testte yüzlerce sızan çubuk)
+		MediaSessionCallback c = listening;
+		listening = null;
+		if (c != null) {
+			try {
+				c.removeBroadcastListener(this);
+			} catch (Throwable ignore) {
+			}
 		}
 		super.onDetachedFromWindow();
 	}
@@ -1073,6 +1082,9 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	}
 
 	// ---- yardımcılar ----
+
+	@androidx.annotation.Nullable
+	private MediaSessionCallback listening;
 
 	private MediaSessionCallback cb() {
 		return MainActivityDelegate.get(getContext()).getMediaSessionCallback();

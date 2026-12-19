@@ -213,7 +213,10 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 	protected void onAttachedToWindow() {
 		super.onAttachedToWindow();
 		try { // durum değişince hemen güncelle (yalnız yarım saniyelik tura bağlı kalma)
-			cb().addBroadcastListener(this);
+			MediaSessionCallback c = cb();
+			if ((listening != null) && (listening != c)) listening.removeBroadcastListener(this);
+			c.addBroadcastListener(this);
+			listening = c;
 		} catch (Throwable ignore) {
 		}
 		post(ticker);
@@ -223,9 +226,15 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 	protected void onDetachedFromWindow() {
 		removeCallbacks(ticker);
 		ring.setBusy(false);
-		try {
-			cb().removeBroadcastListener(this);
-		} catch (Throwable ignore) {
+		// kaydolunan nesneden çıkılır: ekran kapanırken cb() başka (ya da hiç) dönebiliyordu, görünüm servise
+		// takılı kalıp eski ekranı bellekte tutuyordu (testte yüzlerce sızan çubuk)
+		MediaSessionCallback c = listening;
+		listening = null;
+		if (c != null) {
+			try {
+				c.removeBroadcastListener(this);
+			} catch (Throwable ignore) {
+			}
 		}
 		super.onDetachedFromWindow();
 	}
@@ -530,6 +539,9 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 	}
 
 	// ---- eylemler ----
+
+	@androidx.annotation.Nullable
+	private MediaSessionCallback listening;
 
 	private MediaSessionCallback cb() {
 		return MainActivityDelegate.get(getContext()).getMediaSessionCallback();
