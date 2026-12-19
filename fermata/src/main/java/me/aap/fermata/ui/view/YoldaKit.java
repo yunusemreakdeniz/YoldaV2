@@ -718,11 +718,23 @@ public final class YoldaKit {
 		return l;
 	}
 
+	/**
+	 * Ortalanmış çok satırlı yazıda son sözcük tek başına alt satıra düşmesin ("…kontrol / et."): son iki sözcük
+	 * bölünmez boşlukla bağlanır. Son sözcük uzunsa (12+ harf) dokunulmaz, yoksa satır fazla erken kırılır.
+	 */
+	public static String keepLastWords(String text) {
+		if (text == null) return null;
+		int i = text.lastIndexOf(' ');
+		if ((i <= 0) || (i == text.length() - 1) || (text.length() - i > 13)) return text;
+		if (text.indexOf('\n', i) >= 0) return text;
+		return text.substring(0, i) + '\u00A0' + text.substring(i + 1);
+	}
+
 	/** Boş / yükleniyor durumu: ortalanmış kısa metin ve isteğe bağlı düğme. */
 	public static LinearLayout empty(Context c, String text, @Nullable View action) {
 		LinearLayout l = card(c, 20, 22);
 		l.setGravity(Gravity.CENTER_HORIZONTAL);
-		TextView t = text(c, text, 16, false, theme(c).muted);
+		TextView t = text(c, keepLastWords(text), 16, false, theme(c).muted);
 		t.setGravity(Gravity.CENTER);
 		l.addView(t, new LinearLayout.LayoutParams(-1, -2));
 		if (action != null) {
