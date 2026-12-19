@@ -684,6 +684,9 @@ public final class YoldaKit {
 			boolean on = i == active;
 			TextView t = one(c, items[i], 15, true, on ? PRIMARY_INK : theme(c).ink);
 			t.setGravity(Gravity.CENTER);
+			// seçili hapın kenarı yazıya yapışmasın ("Favori" dar telefonda hapı dolduruyordu); küçülen yazı
+			// (autosize) bu boşluğun içinde ölçülür
+			t.setPadding(dp(c, 6), 0, dp(c, 6), 0);
 			t.setBackground(on ? fill(c, PRIMARY_BG, 12) : null);
 			t.setClickable(true);
 			t.setContentDescription(items[i] + (on ? ", seçili" : ""));
