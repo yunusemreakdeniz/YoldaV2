@@ -1304,7 +1304,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			VideoView v = getVideoView();
 			PlayableItem i = eng.getSource();
 			if (v == null) { // görüntü yüzeyi yok: ekran video göstermiyorsa (bilerek yalnız ses) dokunma
-				me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü yüzeyi yok (" + i.getName() + "): ekran videoyu göstermiyor");
+				// YouTube Music şarkısı zaten görüntüsüz: her şarkıda günlüğe yazılmasın
+				if (!String.valueOf(i.getName()).contains("music.youtube.com"))
+					me.aap.fermata.ui.fragment.YoldaLog.add("Görüntü yüzeyi yok (" + i.getName() + "): ekran videoyu göstermiyor");
 				return;
 			}
 			if (yoldaReattach == 0) {

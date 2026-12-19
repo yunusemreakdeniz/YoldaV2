@@ -51,7 +51,7 @@ public final class YoldaTomTom {
 	}
 	private static volatile double limitLat, limitLon, askLat = Double.NaN, askLon;
 	private static volatile boolean asking;
-	/** Anahtar geçersiz çıktı (403): yeniden girilene kadar sorulmaz. */
+	/** Anahtar geçersiz çıktı (401 / 403): yeniden girilene kadar sorulmaz. */
 	static volatile boolean keyBad;
 
 	private YoldaTomTom() {
@@ -147,7 +147,7 @@ public final class YoldaTomTom {
 
 	/** Başka bir TomTom isteğinin yanıt kodu: 403 anahtarı, 429 kotayı kapatır (hız sınırıyla ortak). */
 	static void onCode(int code) {
-		if (code == 403) keyBad = true;
+		if ((code == 401) || (code == 403)) keyBad = true;
 		else if (code == 429) backoffUntil = System.currentTimeMillis() + BACKOFF_429_MS;
 	}
 
@@ -197,8 +197,8 @@ public final class YoldaTomTom {
 			try {
 				int[] code = new int[1];
 				String body = get(url(key.trim(), send), code);
-				netFails = 0;
 				if (code[0] == 200) {
+					netFails = 0;
 					int v = parse(body);
 					if (v > 0) {
 						limit = v;
@@ -207,16 +207,21 @@ public final class YoldaTomTom {
 						limitLon = lo;
 					}
 					YoldaLog.add("TomTom hız sınırı: " + ((v > 0) ? (v + " km/s") : "bu yolda yok"));
-				} else if (code[0] == 403) {
+				} else if ((code[0] == 401) || (code[0] == 403)) {
+					// 401 de anahtar reddi: araç günlüğünde (19 Ara) 44 dk boyunca yarım dakikada bir "yanıt vermedi (401)"
 					keyBad = true;
-					YoldaLog.add("TomTom anahtarı geçersiz (403)");
+					YoldaLog.add("TomTom anahtarı geçersiz (" + code[0] + "): anahtar yeniden girilene kadar sorulmayacak");
 					me.aap.utils.app.App.get().getHandler().post(() ->
 							YoldaStyle.toast(ctx, "TomTom anahtarı geçersiz: Menü → Ayarlar'dan yeniden gir"));
 				} else if (code[0] == 429) {
 					backoffUntil = System.currentTimeMillis() + BACKOFF_429_MS;
 					YoldaLog.add("TomTom kotası doldu (429): 1 saat sorulmayacak");
-				} else {
-					YoldaLog.add("TomTom yanıt vermedi (" + code[0] + ")");
+				} else { // sunucu hatası (5xx vb.): bağlantı hatası gibi artan bekleme, günlüğe yalnız bekleme uzadıkça
+					int f = ++netFails;
+					long wait = netBackoffMs(f);
+					backoffUntil = Math.max(backoffUntil, System.currentTimeMillis() + wait);
+					if ((f == 1) || (wait > netBackoffMs(f - 1)))
+						YoldaLog.add("TomTom yanıt vermedi (" + code[0] + ") · " + (wait / 60_000) + " dk sonra yeniden denenecek");
 				}
 			} catch (Throwable ex) {
 				int f = ++netFails;

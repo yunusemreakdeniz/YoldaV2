@@ -557,6 +557,8 @@ public class YoutubeWebView extends FermataWebView {
 				checkVideoQuality(want, attempt + 1);
 				return;
 			}
+			// görüntüsüz (YouTube Music'te yalnız ses): ölçülecek kalite yok, günlüğe "oynayan ? (0×0)" yazılmasın
+			if ((h == 0) && (levels.length == 0)) return;
 			int lines = me.aap.fermata.ui.view.YoldaStyle.levelLines(q);
 			if (lines == 0) lines = Math.min(w, h);
 			String exp = me.aap.fermata.ui.view.YoldaStyle.expectedLevel(levels, want);

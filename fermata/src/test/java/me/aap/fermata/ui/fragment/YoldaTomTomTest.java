@@ -74,4 +74,21 @@ public class YoldaTomTomTest {
 		assertFalse(YoldaTomTom.valid(now, now - 60_000, 700)); // 600 m uzaklaşıldı
 		assertFalse(YoldaTomTom.valid(now, 0, 0)); // hiç alınmadı
 	}
+	/** 401 de anahtar reddidir (araç günlüğü 19 Ara: 44 dk yarım dakikada bir "yanıt vermedi (401)"). */
+	@Test
+	public void yetkisizAnahtarKapatilir() {
+		boolean old = YoldaTomTom.keyBad;
+		try {
+			YoldaTomTom.keyBad = false;
+			YoldaTomTom.onCode(500);
+			assertFalse(YoldaTomTom.keyBad);
+			YoldaTomTom.onCode(401);
+			assertTrue(YoldaTomTom.keyBad);
+			YoldaTomTom.keyBad = false;
+			YoldaTomTom.onCode(403);
+			assertTrue(YoldaTomTom.keyBad);
+		} finally {
+			YoldaTomTom.keyBad = old;
+		}
+	}
 }
