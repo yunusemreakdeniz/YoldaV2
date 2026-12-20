@@ -727,7 +727,9 @@ public final class YoldaIdleClock extends View {
 		float navH = nav ? dp(YoldaNavStrip.H_DP + 2 * YoldaNavStrip.GAP_DP) : 0;
 		float hintH = nav ? (navH + dp(12)) : dp(34);
 		boolean narrow = w < dp(520);
-		float small = dp(narrow ? 52 : 60), big = dp(narrow ? 60 : 68), stripH = dp(84);
+		// dar ve uzun alan (dikey telefon): şerit iki katlı, üstte ad, altta düğmeler (tek satırda ad "Gesi Bağla…" kalıyordu)
+		boolean tall = narrow && (h > dp(600));
+		float small = dp(narrow ? 52 : 60), big = dp(narrow ? 60 : 68), stripH = tall ? dp(156) : dp(84);
 		// kadranın altındaki her şeyin yüksekliği (tarih satırı dahil)
 		float below = switch (mode) {
 			case "strip" -> dp(44) + stripH + hintH + dp(10);
@@ -832,11 +834,23 @@ public final class YoldaIdleClock extends View {
 			p.setShader(null);
 			p.setStyle(Paint.Style.FILL);
 			p.setColor(alpha(0xFFFFFFFF, 0.09f * k));
-			cv.drawRoundRect(r, stripH / 2, stripH / 2, p);
+			float srad = tall ? dp(28) : stripH / 2;
+			cv.drawRoundRect(r, srad, srad, p);
 			p.setStyle(Paint.Style.STROKE);
 			p.setStrokeWidth(Math.max(1, dp(1)));
 			p.setColor(alpha(0xFFFFFFFF, 0.12f * k));
-			cv.drawRoundRect(r, stripH / 2, stripH / 2, p);
+			cv.drawRoundRect(r, srad, srad, p);
+			if (tall) {
+				float tl = sl + dp(22), tr = sr - dp(22);
+				line(cv, m.title(), tl, st + dp(30), tr - tl, 18, true, alpha(ink, (m.playing() ? 1f : 0.6f) * k), Paint.Align.LEFT);
+				line(cv, m.sub(), tl, st + dp(52), tr - tl, 13, false, alpha(ink, 0.78f * k), Paint.Align.LEFT);
+				if (m.progress() >= 0) progressBar(cv, tl, st + dp(62), tr, m.progress(), accent, k);
+				buttons(cv, cx, sb - dp(12) - big / 2, small, big, dp(24), m.playing(), ink, accent, k);
+				ty = sb;
+			}
+		}
+		if ("strip".equals(mode) && !tall) {
+			float sw = Math.min(dp(600), w - dp(32)), sl = cx - sw / 2, st = ty + dp(12), sr = sl + sw, sb = st + stripH;
 			float my = (st + sb) / 2, gap = dp(10);
 			float bc = sr - dp(12) - small - gap - big / 2; // oynat düğmesinin ortası
 			buttons(cv, bc, my, small, big, gap, m.playing(), ink, accent, k);
