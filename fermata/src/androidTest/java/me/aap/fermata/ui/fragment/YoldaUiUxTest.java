@@ -532,6 +532,75 @@ public class YoldaUiUxTest {
 		}
 	}
 
+	/**
+	 * Bekleme saatinde müzik düğmeleri: üç düzen (Şerit, Halka, Yan yana) iki araç ölçüsünde. Düğmeler en az 48 dp,
+	 * saatin içinde ve üst üste binmeden; düğmeye basmak saati kapatmaz, oynat / duraklat simgesi değişir.
+	 */
+	@Test
+	public void beklemeSaatiMuzikDuzenleri() {
+		android.content.SharedPreferences p = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
+		List<String> errs = new ArrayList<>();
+		try {
+			p.edit().putInt("idle_clock_min", 1).putString("idle_clock_face", "simple").commit();
+			me.aap.fermata.ui.view.YoldaIdleClock.mediaForTest("Gesi Bağları (Uzun bir şarkı adı denemesi)", "Barış Manço");
+			for (String[] sz : new String[][]{{"800x384", "614x1280", "256"}, {"800x480", "640x1066", "213"}}) {
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				shell("wm size " + sz[1]);
+				shell("wm density " + sz[2]);
+				waitIdle(3000);
+				onMain(a -> {
+					a.showFragment(R.id.home_fragment);
+					return null;
+				});
+				waitIdle(1500);
+				for (String mode : new String[]{"strip", "ring", "side"}) {
+					p.edit().putString("idle_clock_media", mode).commit();
+					me.aap.fermata.ui.view.YoldaIdleClock.mediaForTest("Gesi Bağları (Uzun bir şarkı adı denemesi)", "Barış Manço");
+					me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+					waitIdle(4000);
+					String tag = mode + " " + sz[0] + ": ";
+					if (!onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity)))) {
+						errs.add(tag + "saat açılmadı");
+						continue;
+					}
+					screenshot("bekleme_saati_muzik_" + mode + "_" + sz[0]);
+					float[] b = onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.buttonsForTest(a.findViewById(R.id.main_activity)));
+					if (b == null) {
+						errs.add(tag + "düğmeler çizilmedi");
+						continue;
+					}
+					float d = ctx().getResources().getDisplayMetrics().density;
+					for (int i = 0; i < 3; i++) {
+						float l = b[i * 4], t = b[i * 4 + 1], r = b[i * 4 + 2], bt = b[i * 4 + 3];
+						if ((r - l < 48 * d - 1) || (bt - t < 48 * d - 1)) errs.add(tag + "düğme " + i + " 48 dp'den küçük");
+						if ((l < 0) || (t < 0) || (r > b[12]) || (bt > b[13])) errs.add(tag + "düğme " + i + " saatin dışına taşıyor");
+						if ((i > 0) && (l < b[(i - 1) * 4 + 2])) errs.add(tag + "düğme " + i + " öncekine biniyor");
+					}
+					onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.tapForTest(a.findViewById(R.id.main_activity), 2));
+					onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.tapForTest(a.findViewById(R.id.main_activity), 1));
+					waitIdle(1000);
+					if (!onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity))))
+						errs.add(tag + "düğmeye basınca saat kapandı");
+					List<Integer> acts = me.aap.fermata.ui.view.YoldaIdleClock.actionsForTest();
+					if (!acts.equals(java.util.Arrays.asList(2, 1))) errs.add(tag + "düğmeler çalışmadı: " + acts);
+					if ("strip".equals(mode)) screenshot("bekleme_saati_muzik_duraklatildi_" + sz[0]);
+					// saatin boş yerine dokununca kapanır
+					onMain(a -> {
+						View host = a.findViewById(R.id.main_activity);
+						if (host instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++)
+							if (g.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaIdleClock c) c.performClick();
+						return null;
+					});
+					waitIdle(1000);
+				}
+			}
+			assertTrue("Bekleme saati müzik düzenleri: " + errs, errs.isEmpty());
+		} finally {
+			me.aap.fermata.ui.view.YoldaIdleClock.mediaForTest(null, null);
+			p.edit().putInt("idle_clock_min", 0).putString("idle_clock_face", "classic").remove("idle_clock_media").commit();
+		}
+	}
+
 	@Test
 	public void v5SutunVeAlan() {
 		List<String> all = new ArrayList<>();

@@ -638,6 +638,20 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		});
 		YoldaKit.add(box, YoldaKit.grid(c, 10, classic, sade), 8);
 
+		// müzik çalarken saatte önceki / oynat-duraklat / sonraki: düzen kullanıcının seçimi (tasarım A, B, C)
+		YoldaKit.add(box, YoldaKit.label(c, "Müzik çalarken"), 18);
+		String mm = YoldaIdleClock.mediaMode(c);
+		int ma = 0;
+		for (int i = 0; i < YoldaIdleClock.MEDIA_MODES.length; i++) if (YoldaIdleClock.MEDIA_MODES[i].equals(mm)) ma = i;
+		YoldaKit.add(box, YoldaKit.segmented(c, YoldaIdleClock.MEDIA_NAMES, ma, i -> {
+			YoldaIdleClock.setMediaMode(c, YoldaIdleClock.MEDIA_MODES[i]);
+			redraw.run();
+		}), 8);
+		String[] mdesc = {"Yalnız çalan parçanın adı (sade yüzde)", "Kadranın altında kapak, ad ve düğmeler",
+				"İlerleme kadranın çevresinde, düğmeler altta", "Solda saat, sağda büyük kapak ve düğmeler"};
+		TextView mdv = YoldaKit.text(c, mdesc[ma], 13, false, YoldaKit.theme(c).muted);
+		YoldaKit.add(box, mdv, 6);
+
 		YoldaKit.add(box, YoldaKit.list(c, YoldaKit.switchRow(c, "Gece karart", "Hava kararınca saat loş görünür", night, () -> {
 			YoldaIdleClock.setNightDim(c, !night);
 			redraw.run();

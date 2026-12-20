@@ -187,6 +187,11 @@ public final class YoldaMusicPlayer {
 		return viaWeb && (nowId != null);
 	}
 
+	/** Şarkı YouTube Music sitesinde çalıyor ve duraklatılmamış. */
+	public static boolean webPlaying() {
+		return playingViaYoutube() && !webPaused;
+	}
+
 	/** Sitede çalan şarkının konumu ve süresi (sn); site yolunda değilse ya da henüz okunmadıysa null. */
 	@Nullable
 	public static double[] webProgress() {

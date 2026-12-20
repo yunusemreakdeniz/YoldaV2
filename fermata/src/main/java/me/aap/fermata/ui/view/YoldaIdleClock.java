@@ -3,13 +3,20 @@ package me.aap.fermata.ui.view;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -23,6 +30,7 @@ import java.util.Date;
 import java.util.Locale;
 
 import me.aap.fermata.R;
+import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.YoldaSpeak;
@@ -33,11 +41,17 @@ import me.aap.fermata.ui.fragment.YoldaWeather;
  * Bekleme saati: ana ekranda bir süre (1 / 2 / 5 / 10 dk) dokunulmazsa çalışma alanında analog saat. Sol sütun
  * (v5) yerinde kalır. Yüzler: Klasik (rakamlı, saniye ibreli) ve Sade (rakamsız, çalan bilgisiyle); gece kısık
  * (hava kararınca loş). Araç hareket ederken de açılır. Dokununca, bir sayfa / video / sesli komut açılınca kapanır.
+ * Müzik çalarken (ya da duraklatılmışken) saatte önceki / oynat-duraklat / sonraki düğmeleri; düzen ayarda seçilir:
+ * Şerit (kadranın altında kapak, ad, ilerleme ve düğmeler), Halka (ilerleme kadranın çevresinde), Yan yana (solda
+ * saat, sağda büyük kapak) ya da Yalnız ad (eski davranış). Düğmeler saati kapatmaz; başka yere dokunmak kapatır.
  * Ayar: Menü → Bekleme saati (varsayılan kapalı).
  */
 @SuppressLint("ViewConstructor")
 public final class YoldaIdleClock extends View {
-	static final String PREF = "idle_clock_min", FACE = "idle_clock_face", NIGHT = "idle_clock_night";
+	static final String PREF = "idle_clock_min", FACE = "idle_clock_face", NIGHT = "idle_clock_night", MEDIA = "idle_clock_media";
+	/** Müzik düzenleri: ayar değeri ve görünen ad (sırası ayar penceresindeki sıradır). */
+	public static final String[] MEDIA_MODES = {"off", "strip", "ring", "side"};
+	public static final String[] MEDIA_NAMES = {"Yalnız ad", "Şerit", "Halka", "Yan yana"};
 	static final int[] MINUTES = {0, 1, 2, 5, 10};
 	private final MainActivityDelegate a;
 	private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -94,6 +108,17 @@ public final class YoldaIdleClock extends View {
 
 	public static void setSimpleFace(Context ctx, boolean simple) {
 		prefs(ctx).edit().putString(FACE, simple ? "simple" : "classic").apply();
+	}
+
+	/** Müzik çalarken düzen: off / strip (varsayılan) / ring / side. */
+	public static String mediaMode(Context ctx) {
+		String m = prefs(ctx).getString(MEDIA, "strip");
+		for (String s : MEDIA_MODES) if (s.equals(m)) return m;
+		return "strip";
+	}
+
+	public static void setMediaMode(Context ctx, String mode) {
+		prefs(ctx).edit().putString(MEDIA, mode).apply();
 	}
 
 	public static boolean nightDim(Context ctx) {
@@ -360,12 +385,292 @@ public final class YoldaIdleClock extends View {
 			if ((g.getChildAt(i) instanceof YoldaIdleClock c) && (c.getVisibility() == VISIBLE)) c.keepPageShown();
 	}
 
+	// ---- test kancaları (emülatörde müzik çalmadan düzenleri denemek için) ----
+
+	@Nullable
+	private static volatile String[] testMedia;
+	private static volatile boolean testPlaying;
+	private static final java.util.List<Integer> testActs = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	/** Testler için: çalan varmış gibi göster (null: gerçek oturum). Düğmeler çalana değil test listesine yazar. */
+	public static void mediaForTest(@Nullable String title, @Nullable String sub) {
+		testMedia = (title == null) ? null : new String[]{title, (sub == null) ? "" : sub};
+		testPlaying = true;
+		testActs.clear();
+	}
+
+	/** Testler için: basılan düğmeler (0 önceki, 1 oynat/duraklat, 2 sonraki). */
+	public static java.util.List<Integer> actionsForTest() {
+		return new java.util.ArrayList<>(testActs);
+	}
+
+	@Nullable
+	private static YoldaIdleClock find(@Nullable View host) {
+		if (!(host instanceof android.view.ViewGroup g)) return null;
+		for (int i = 0; i < g.getChildCount(); i++)
+			if ((g.getChildAt(i) instanceof YoldaIdleClock c) && (c.getVisibility() == VISIBLE)) return c;
+		return null;
+	}
+
+	/** Testler için: üç düğmenin yerleri (sol, üst, sağ, alt ×3; px), sonra saatin genişliği ve yüksekliği; düğme yoksa null. */
+	@Nullable
+	public static float[] buttonsForTest(@Nullable View host) {
+		YoldaIdleClock c = find(host);
+		if ((c == null) || c.btn[1].isEmpty()) return null;
+		float[] r = new float[14];
+		for (int i = 0; i < 3; i++) {
+			r[i * 4] = c.btn[i].left;
+			r[i * 4 + 1] = c.btn[i].top;
+			r[i * 4 + 2] = c.btn[i].right;
+			r[i * 4 + 3] = c.btn[i].bottom;
+		}
+		r[12] = c.getWidth();
+		r[13] = c.getHeight();
+		return r;
+	}
+
+	/** Testler için: düğmeye gerçek dokunuş olayıyla bas (aşağı + yukarı). */
+	public static boolean tapForTest(@Nullable View host, int i) {
+		YoldaIdleClock c = find(host);
+		if ((c == null) || c.btn[i].isEmpty()) return false;
+		long t = SystemClock.uptimeMillis();
+		float x = c.btn[i].centerX(), y = c.btn[i].centerY();
+		MotionEvent d = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0);
+		MotionEvent u = MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, x, y, 0);
+		c.dispatchTouchEvent(d);
+		c.dispatchTouchEvent(u);
+		d.recycle();
+		u.recycle();
+		return true;
+	}
+
 	/** Testler için: saat görünüyor mu. */
 	public static boolean isShowing(@Nullable View host) {
 		if (!(host instanceof android.view.ViewGroup g)) return false;
 		for (int i = 0; i < g.getChildCount(); i++)
 			if ((g.getChildAt(i) instanceof YoldaIdleClock c) && (c.getVisibility() == VISIBLE)) return true;
 		return false;
+	}
+
+	// ---- müzik düğmeleri ----
+
+	/** Önceki, oynat/duraklat, sonraki: son çizimdeki yerleri (boş: gösterilmiyor). */
+	private final RectF[] btn = {new RectF(), new RectF(), new RectF()};
+	private int pressed = -1;
+
+	private int hit(float x, float y) {
+		float pad = dp(6);
+		for (int i = 0; i < 3; i++) {
+			RectF b = btn[i];
+			if (!b.isEmpty() && (x >= b.left - pad) && (x <= b.right + pad) && (y >= b.top - pad) && (y <= b.bottom + pad))
+				return i;
+		}
+		return -1;
+	}
+
+	@SuppressLint("ClickableViewAccessibility")
+	@Override
+	public boolean onTouchEvent(MotionEvent e) {
+		switch (e.getActionMasked()) {
+			case MotionEvent.ACTION_DOWN -> {
+				pressed = hit(e.getX(), e.getY());
+				if (pressed >= 0) {
+					invalidate();
+					return true;
+				}
+			}
+			case MotionEvent.ACTION_MOVE -> {
+				if (pressed >= 0) return true;
+			}
+			case MotionEvent.ACTION_UP -> {
+				if (pressed >= 0) {
+					int was = pressed;
+					pressed = -1;
+					invalidate();
+					if (hit(e.getX(), e.getY()) == was) act(was);
+					return true;
+				}
+			}
+			case MotionEvent.ACTION_CANCEL -> {
+				if (pressed >= 0) {
+					pressed = -1;
+					invalidate();
+					return true;
+				}
+			}
+			default -> {
+			}
+		}
+		return super.onTouchEvent(e); // düğme dışı: dokununca saat kapanır
+	}
+
+	private void act(int i) {
+		touched();
+		String[] n = {"önceki", "oynat / duraklat", "sonraki"};
+		me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati düğmesi: " + n[i]);
+		if (testMedia != null) {
+			testActs.add(i);
+			if (i == 1) testPlaying = !testPlaying;
+			invalidate();
+			return;
+		}
+		try {
+			MediaSessionCallback cb = a.getMediaSessionCallback();
+			if (i == 0) cb.onSkipToPrevious();
+			else if (i == 1) YoldaNowPlaying.togglePlay(a);
+			else cb.onSkipToNext();
+		} catch (Throwable ex) {
+			me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati düğmesi çalışmadı: " + ex);
+		}
+		postDelayed(this::invalidate, 300);
+		postDelayed(this::invalidate, 1200);
+	}
+
+	/** Saatte gösterilecek çalan: ad, alt bilgi, çalıyor mu, ilerleme (0–1, bilinmiyorsa -1), kapak. */
+	private record Media(String title, String sub, boolean playing, float progress, @Nullable String art,
+											 @Nullable Bitmap bmp) {
+	}
+
+	/** Çalan ya da duraklatılmış bir şey yoksa null. */
+	@Nullable
+	private Media media() {
+		String[] tm = testMedia;
+		if (tm != null) return new Media(tm[0], tm[1], testPlaying, 0.38f, null, null);
+		try {
+			MediaSessionCallback cb = a.getMediaSessionCallback();
+			MediaLib.PlayableItem pi = a.getCurrentPlayable();
+			YoldaNowPlaying.External ext = YoldaNowPlaying.external(cb);
+			boolean web = me.aap.fermata.ui.fragment.YoldaMusicPlayer.playingViaYoutube();
+			boolean playing = cb.isPlaying() || me.aap.fermata.ui.fragment.YoldaMusicPlayer.webPlaying();
+			if (!playing && !web && ((pi == null) || YoldaNowPlaying.isStopped(cb))) return null;
+			if ((pi == null) && (ext == null)) return null;
+			var md = cb.getYoldaMetadata();
+			String t = YoldaNowPlaying.titleOf(cb);
+			if (TextUtils.isEmpty(t) && (pi != null)) t = pi.getName();
+			String sub = (ext != null) ? ext.track().artist() : YoldaNowPlaying.metaSub(md);
+			float pr = -1;
+			double[] wp = me.aap.fermata.ui.fragment.YoldaMusicPlayer.webProgress();
+			if (wp != null) pr = (float) (wp[0] / wp[1]);
+			else {
+				long dur = YoldaNowPlaying.durationOf(pi);
+				if (dur > 0) pr = Math.min(1f, YoldaNowPlaying.positionOf(cb) / (float) dur);
+			}
+			String art = (ext != null) ? ext.track().thumb() : YoldaNowPlaying.metaArtUri(md);
+			return new Media((t == null) ? "" : t, (sub == null) ? "" : sub, playing, pr, art, YoldaNowPlaying.metaBitmap(md));
+		} catch (Throwable ex) {
+			return null;
+		}
+	}
+
+	@Nullable
+	private Bitmap cover;
+	@Nullable
+	private String coverKey;
+
+	/** Kapak: oturumdaki resim, yoksa adresten bir kez yüklenir. */
+	@Nullable
+	private Bitmap coverOf(Media m) {
+		if (m.bmp() != null) return m.bmp();
+		String u = m.art();
+		if (u == null) return null;
+		if (!u.equals(coverKey)) {
+			coverKey = u;
+			cover = null;
+			try {
+				a.getLib().getBitmap(u, true, true).main().onCompletion((b, err) -> {
+					if (u.equals(coverKey)) {
+						cover = b;
+						invalidate();
+					}
+				});
+			} catch (Throwable ignore) {
+			}
+		}
+		return cover;
+	}
+
+	private final android.util.SparseArray<Drawable> icons = new android.util.SparseArray<>();
+
+	private void icon(Canvas cv, int res, float cx, float cy, float size, int color) {
+		Drawable d = icons.get(res);
+		if (d == null) {
+			d = androidx.core.content.ContextCompat.getDrawable(getContext(), res);
+			if (d == null) return;
+			d = d.mutate();
+			icons.put(res, d);
+		}
+		d.setTint(color);
+		int h = Math.round(size / 2);
+		d.setBounds(Math.round(cx) - h, Math.round(cy) - h, Math.round(cx) + h, Math.round(cy) + h);
+		d.draw(cv);
+	}
+
+	/** Üç yuvarlak düğme yan yana, ortası {@code cx, cy}. */
+	private void buttons(Canvas cv, float cx, float cy, float small, float big, float gap, boolean playing, int ink,
+											 int accent, float k) {
+		float x0 = cx - big / 2 - gap - small, x2 = cx + big / 2 + gap;
+		btn[0].set(x0, cy - small / 2, x0 + small, cy + small / 2);
+		btn[1].set(cx - big / 2, cy - big / 2, cx + big / 2, cy + big / 2);
+		btn[2].set(x2, cy - small / 2, x2 + small, cy + small / 2);
+		p.setShader(null);
+		p.setStyle(Paint.Style.FILL);
+		for (int i = 0; i < 3; i++) {
+			RectF b = btn[i];
+			int bg = (i == 1) ? alpha(accent, (pressed == 1 ? 0.75f : 1f) * k) : alpha(0xFFFFFFFF, pressed == i ? 0.22f : 0.11f);
+			p.setColor(bg);
+			cv.drawCircle(b.centerX(), b.centerY(), b.width() / 2, p);
+		}
+		int res1 = playing ? R.drawable.yi_pause : R.drawable.yi_play;
+		icon(cv, R.drawable.yi_prev, btn[0].centerX(), btn[0].centerY(), small * 0.42f, alpha(ink, k));
+		icon(cv, res1, btn[1].centerX(), btn[1].centerY(), big * 0.42f, alpha(0xFFFFFFFF, k));
+		icon(cv, R.drawable.yi_next, btn[2].centerX(), btn[2].centerY(), small * 0.42f, alpha(ink, k));
+	}
+
+	/** Kapak kutusu: resim yoksa renk geçişli zemin ve nota simgesi. */
+	private void coverBox(Canvas cv, RectF box, float rad, @Nullable Bitmap b, float k) {
+		p.setStyle(Paint.Style.FILL);
+		p.setColor(alpha(0xFFFFFFFF, k));
+		if ((b != null) && !b.isRecycled() && (b.getWidth() > 0) && (b.getHeight() > 0)) {
+			BitmapShader sh = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+			float sc = Math.max(box.width() / b.getWidth(), box.height() / b.getHeight());
+			Matrix m = new Matrix();
+			m.setScale(sc, sc);
+			m.postTranslate(box.centerX() - b.getWidth() * sc / 2, box.centerY() - b.getHeight() * sc / 2);
+			sh.setLocalMatrix(m);
+			p.setShader(sh);
+			cv.drawRoundRect(box, rad, rad, p);
+			p.setShader(null);
+			return;
+		}
+		p.setShader(new LinearGradient(box.left, box.top, box.right, box.bottom, 0xFF7A5566, 0xFF3D2F3A, Shader.TileMode.CLAMP));
+		cv.drawRoundRect(box, rad, rad, p);
+		p.setShader(null);
+		icon(cv, R.drawable.yi_music, box.centerX(), box.centerY(), box.width() * 0.42f, alpha(0xFFFFFFFF, 0.85f * k));
+	}
+
+	private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+
+	/** Sığmazsa "…" ile kısaltılmış tek satır. */
+	private void line(Canvas cv, String s, float x, float y, float maxW, float sizeSp, boolean bold, int color,
+										Paint.Align al) {
+		tp.setTextSize(sp(sizeSp));
+		tp.setTypeface(bold ? Typeface.create(Typeface.DEFAULT, Typeface.BOLD) : Typeface.DEFAULT);
+		tp.setColor(color);
+		tp.setTextAlign(al);
+		CharSequence t = TextUtils.ellipsize(s, tp, Math.max(0, maxW), TextUtils.TruncateAt.END);
+		cv.drawText(t, 0, t.length(), x, y, tp);
+	}
+
+	private void progressBar(Canvas cv, float l, float t, float r, float pr, int accent, float k) {
+		p.setShader(null);
+		p.setStyle(Paint.Style.FILL);
+		RectF b = new RectF(l, t, r, t + dp(4));
+		p.setColor(alpha(0xFFFFFFFF, 0.16f * k));
+		cv.drawRoundRect(b, dp(2), dp(2), p);
+		if (pr <= 0) return;
+		b.right = l + (r - l) * Math.min(1f, pr);
+		p.setColor(alpha(accent, k));
+		cv.drawRoundRect(b, dp(2), dp(2), p);
 	}
 
 	// ---- çizim ----
@@ -398,13 +703,34 @@ public final class YoldaIdleClock extends View {
 			p.setStyle(Paint.Style.FILL);
 		}
 
-		boolean playing = simple && isPlaying();
+		for (RectF bb : btn) bb.setEmpty();
+		String mode = mediaMode(ctx);
+		Media m = "off".equals(mode) ? null : media();
+		if (m == null) mode = "off";
+		// yan yana için geniş alan gerekir (dikey telefonda şerit)
+		if ("side".equals(mode) && (w < dp(600))) mode = "strip";
+		boolean playing = (m == null) && simple && isPlaying();
 		// yol tarifi şeridi altta: "Uyandırmak için dokunun" yerine o durur, kadran şeridin üstünde kalır
 		boolean nav = YoldaNavStrip.atBottom(a);
-		float textBlock = dp(playing ? 118 : 70) + (nav ? dp(YoldaNavStrip.H_DP + 2 * YoldaNavStrip.GAP_DP - 22) : 0);
-		float d = Math.min(w * 0.8f, h - textBlock - dp(28));
-		d = Math.max(dp(120), Math.min(d, dp(420)));
-		float cx = w / 2f, cy = (h - textBlock) / 2f + dp(6), R = d / 2f;
+		float navH = nav ? dp(YoldaNavStrip.H_DP + 2 * YoldaNavStrip.GAP_DP) : 0;
+		float hintH = nav ? (navH + dp(12)) : dp(34);
+		boolean narrow = w < dp(520);
+		float small = dp(narrow ? 52 : 60), big = dp(narrow ? 60 : 68), stripH = dp(84);
+		// kadranın altındaki her şeyin yüksekliği (tarih satırı dahil)
+		float below = switch (mode) {
+			case "strip" -> dp(44) + stripH + hintH + dp(10);
+			case "ring" -> dp(70) + big + hintH + dp(10);
+			case "side" -> 0;
+			default -> dp(36) + hintH + (playing ? dp(48) : 0);
+		};
+		float colW = dp(300), sideGap = dp(28);
+		float areaW = "side".equals(mode) ? (w - colW - sideGap * 3) : w;
+		float areaH = "side".equals(mode) ? (h - navH) : h;
+		float region = "side".equals(mode) ? (areaH - dp(36) - dp(34)) : (h - below);
+		float d = Math.min(areaW * 0.8f, region - dp(28));
+		d = Math.max(dp(m != null ? 80 : 120), Math.min(d, dp(420)));
+		float cx = "side".equals(mode) ? (sideGap + areaW / 2f) : (w / 2f);
+		float cy = region / 2f + dp(6), R = d / 2f;
 
 		// kadran
 		if (!night) {
@@ -417,6 +743,17 @@ public final class YoldaIdleClock extends View {
 		p.setStrokeWidth(dp(1));
 		p.setColor(night ? 0x24B8A9A0 : 0x24FFFFFF);
 		cv.drawCircle(cx, cy, R, p);
+		if ("ring".equals(mode)) { // şarkının ilerlemesi kadranın çevresinde
+			RectF ar = new RectF(cx - R + dp(3), cy - R + dp(3), cx + R - dp(3), cy + R - dp(3));
+			p.setStrokeWidth(dp(5));
+			p.setStrokeCap(Paint.Cap.ROUND);
+			p.setColor(alpha(0xFFFFFFFF, 0.12f * k));
+			cv.drawArc(ar, 0, 360, false, p);
+			if (m.progress() > 0) {
+				p.setColor(alpha(accent, k));
+				cv.drawArc(ar, -90, 360 * Math.min(1f, m.progress()), false, p);
+			}
+		}
 
 		// çizgiler
 		p.setStrokeCap(Paint.Cap.ROUND);
@@ -465,9 +802,74 @@ public final class YoldaIdleClock extends View {
 		p.setTypeface(Typeface.DEFAULT);
 		p.setTextAlign(Paint.Align.CENTER);
 		float ty = cy + R + dp(32);
-		p.setTextSize(sp(15));
-		p.setColor(alpha(ink, 0.72f * k));
-		cv.drawText(dateLine(), cx, ty, p);
+		float textW = ("side".equals(mode) ? areaW : w) - dp(32);
+		if ("ring".equals(mode)) { // ad · sanatçı kadranın altında, sonra tarih
+			String tl = m.sub().isEmpty() ? m.title() : (m.title() + " · " + m.sub());
+			line(cv, tl, cx, ty, textW, 18, true, alpha(ink, (m.playing() ? 0.95f : 0.6f) * k), Paint.Align.CENTER);
+			ty += dp(24);
+			line(cv, dateLine(), cx, ty, textW, 14, false, alpha(ink, 0.72f * k), Paint.Align.CENTER);
+			float by = ty + dp(14) + big / 2;
+			buttons(cv, cx, by, small, big, dp(28), m.playing(), ink, accent, k);
+			ty = by + big / 2; // ipucu düğmelerin altında
+		} else {
+			line(cv, dateLine(), cx, ty, textW, 15, false, alpha(ink, 0.72f * k), Paint.Align.CENTER);
+		}
+		if ("strip".equals(mode)) {
+			float sw = Math.min(dp(600), w - dp(32)), sl = cx - sw / 2, st = ty + dp(12), sr = sl + sw, sb = st + stripH;
+			r.set(sl, st, sr, sb);
+			p.setShader(null);
+			p.setStyle(Paint.Style.FILL);
+			p.setColor(alpha(0xFFFFFFFF, 0.09f * k));
+			cv.drawRoundRect(r, stripH / 2, stripH / 2, p);
+			p.setStyle(Paint.Style.STROKE);
+			p.setStrokeWidth(Math.max(1, dp(1)));
+			p.setColor(alpha(0xFFFFFFFF, 0.12f * k));
+			cv.drawRoundRect(r, stripH / 2, stripH / 2, p);
+			float my = (st + sb) / 2, gap = dp(10);
+			float bc = sr - dp(12) - small - gap - big / 2; // oynat düğmesinin ortası
+			buttons(cv, bc, my, small, big, gap, m.playing(), ink, accent, k);
+			float tl = sl + dp(20);
+			if (!narrow) {
+				float cs = dp(60);
+				RectF cb = new RectF(sl + dp(14), my - cs / 2, sl + dp(14) + cs, my + cs / 2);
+				coverBox(cv, cb, dp(14), coverOf(m), k);
+				tl = cb.right + dp(14);
+			}
+			float tr = btn[0].left - dp(14);
+			line(cv, m.title(), tl, my - dp(8), tr - tl, 18, true, alpha(ink, (m.playing() ? 1f : 0.6f) * k), Paint.Align.LEFT);
+			line(cv, m.sub(), tl, my + dp(14), tr - tl, 13, false, alpha(ink, 0.78f * k), Paint.Align.LEFT);
+			if (m.progress() >= 0) progressBar(cv, tl, my + dp(24), tr, m.progress(), accent, k);
+			ty = sb;
+		}
+		if ("side".equals(mode)) {
+			float colL = w - sideGap - colW, colR = colL + colW;
+			// ayraç
+			p.setShader(null);
+			p.setStyle(Paint.Style.FILL);
+			p.setColor(alpha(0xFFFFFFFF, 0.10f * k));
+			float dl = colL - sideGap / 2;
+			cv.drawRect(dl, dp(60), dl + Math.max(1, dp(1)), areaH - dp(60), p);
+			// kapak + ad + sanatçı + ilerleme + düğmeler, sağ sütunda dikeyde ortalı
+			float rest = dp(12) + dp(26) + dp(22) + dp(14) + dp(4) + dp(18) + big;
+			float cs = Math.min(dp(220), areaH - rest - dp(40));
+			boolean showCover = cs >= dp(72);
+			float total = (showCover ? cs : 0) + rest;
+			float top = Math.max(dp(16), (areaH - total) / 2);
+			float y = top;
+			if (showCover) {
+				float ccx = (colL + colR) / 2;
+				coverBox(cv, new RectF(ccx - cs / 2, y, ccx + cs / 2, y + cs), dp(22), coverOf(m), k);
+				y += cs;
+			}
+			y += dp(12) + dp(22);
+			line(cv, m.title(), colL, y, colW, 20, true, alpha(ink, (m.playing() ? 1f : 0.6f) * k), Paint.Align.LEFT);
+			y += dp(22);
+			line(cv, m.sub(), colL, y, colW, 14, false, alpha(ink, 0.78f * k), Paint.Align.LEFT);
+			y += dp(14);
+			if (m.progress() >= 0) progressBar(cv, colL, y, colR, m.progress(), accent, k);
+			y += dp(4) + dp(18) + big / 2;
+			buttons(cv, (colL + colR) / 2, y, small, big, Math.min(dp(40), (colW - 2 * small - big) / 2), m.playing(), ink, accent, k);
+		}
 		if (playing) {
 			ty += dp(30);
 			p.setTextSize(sp(15));
@@ -478,8 +880,10 @@ public final class YoldaIdleClock extends View {
 		}
 		if (nav) return;
 		ty += dp(30);
+		p.setStyle(Paint.Style.FILL);
+		p.setTextAlign(Paint.Align.CENTER);
 		p.setTextSize(sp(13));
-		String hint = "Uyandırmak için dokunun";
+		String hint = (m != null) ? "Uyandırmak için saate dokunun" : "Uyandırmak için dokunun";
 		float tw = p.measureText(hint);
 		r.set(cx - tw / 2 - dp(16), ty - dp(22), cx + tw / 2 + dp(16), ty + dp(10));
 		p.setColor(night ? 0x14B8A9A0 : 0x10FFFFFF);
