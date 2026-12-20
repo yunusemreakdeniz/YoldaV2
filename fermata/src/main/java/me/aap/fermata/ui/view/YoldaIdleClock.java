@@ -429,6 +429,13 @@ public final class YoldaIdleClock extends View {
 		return r;
 	}
 
+	/** Testler için: son çizilen müzik düzeni (dar alanda yan yana yerine şerit). */
+	@Nullable
+	public static String drawnModeForTest(@Nullable View host) {
+		YoldaIdleClock c = find(host);
+		return (c == null) ? null : c.drawnMode;
+	}
+
 	/** Testler için: düğmeye gerçek dokunuş olayıyla bas (aşağı + yukarı). */
 	public static boolean tapForTest(@Nullable View host, int i) {
 		YoldaIdleClock c = find(host);
@@ -456,6 +463,8 @@ public final class YoldaIdleClock extends View {
 
 	/** Önceki, oynat/duraklat, sonraki: son çizimdeki yerleri (boş: gösterilmiyor). */
 	private final RectF[] btn = {new RectF(), new RectF(), new RectF()};
+	/** Son çizilen düzen (off / strip / ring / side). */
+	private String drawnMode = "off";
 	private int pressed = -1;
 
 	private int hit(float x, float y) {
@@ -621,8 +630,10 @@ public final class YoldaIdleClock extends View {
 			cv.drawCircle(b.centerX(), b.centerY(), b.width() / 2, p);
 		}
 		int res1 = playing ? R.drawable.yi_pause : R.drawable.yi_play;
+		// açık vurguda (beyaz tema) beyaz simge görünmüyordu: zemin açıksa koyu simge
+		int onAccent = (androidx.core.graphics.ColorUtils.calculateLuminance(accent | 0xFF000000) > 0.5) ? 0xFF2A1F28 : 0xFFFFFFFF;
 		icon(cv, R.drawable.yi_prev, btn[0].centerX(), btn[0].centerY(), small * 0.42f, alpha(ink, k));
-		icon(cv, res1, btn[1].centerX(), btn[1].centerY(), big * 0.42f, alpha(0xFFFFFFFF, k));
+		icon(cv, res1, btn[1].centerX(), btn[1].centerY(), big * 0.42f, alpha(onAccent, k));
 		icon(cv, R.drawable.yi_next, btn[2].centerX(), btn[2].centerY(), small * 0.42f, alpha(ink, k));
 	}
 
@@ -707,8 +718,9 @@ public final class YoldaIdleClock extends View {
 		String mode = mediaMode(ctx);
 		Media m = "off".equals(mode) ? null : media();
 		if (m == null) mode = "off";
-		// yan yana için geniş alan gerekir (dikey telefonda şerit)
-		if ("side".equals(mode) && (w < dp(600))) mode = "strip";
+		// yan yana için geniş alan gerekir (dikey telefonda şerit); araçtaki çalışma alanı ~560 dp
+		if ("side".equals(mode) && (w < dp(480))) mode = "strip";
+		drawnMode = mode;
 		boolean playing = (m == null) && simple && isPlaying();
 		// yol tarifi şeridi altta: "Uyandırmak için dokunun" yerine o durur, kadran şeridin üstünde kalır
 		boolean nav = YoldaNavStrip.atBottom(a);
@@ -723,7 +735,7 @@ public final class YoldaIdleClock extends View {
 			case "side" -> 0;
 			default -> dp(36) + hintH + (playing ? dp(48) : 0);
 		};
-		float colW = dp(300), sideGap = dp(28);
+		float sideGap = dp(28), colW = Math.max(dp(220), Math.min(dp(300), w * 0.42f));
 		float areaW = "side".equals(mode) ? (w - colW - sideGap * 3) : w;
 		float areaH = "side".equals(mode) ? (h - navH) : h;
 		float region = "side".equals(mode) ? (areaH - dp(36) - dp(34)) : (h - below);

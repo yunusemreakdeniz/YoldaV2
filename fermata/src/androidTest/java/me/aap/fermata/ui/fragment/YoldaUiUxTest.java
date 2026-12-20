@@ -564,6 +564,8 @@ public class YoldaUiUxTest {
 						continue;
 					}
 					screenshot("bekleme_saati_muzik_" + mode + "_" + sz[0]);
+					String drawn = onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.drawnModeForTest(a.findViewById(R.id.main_activity)));
+					if (!mode.equals(drawn)) errs.add(tag + "seçilen düzen çizilmedi: " + drawn);
 					float[] b = onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.buttonsForTest(a.findViewById(R.id.main_activity)));
 					if (b == null) {
 						errs.add(tag + "düğmeler çizilmedi");
