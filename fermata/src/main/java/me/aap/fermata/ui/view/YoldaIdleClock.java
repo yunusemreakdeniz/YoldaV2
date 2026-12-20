@@ -205,12 +205,27 @@ public final class YoldaIdleClock extends View {
 		BodyLayout b = a.getBody();
 		// kartlar saatin arkasında görünmesin; solunca gizle: video yüzeyi (duraklatılmış TV) saydamlıktan
 		// etkilenmiyor, saatin altında siyah şerit kalıyordu (araç fotoğrafı, 10 Ara)
+		// Pano'daki küçük ekranda YouTube (Music) sayfası varsa gövde yalnız saydamlaşır, gizlenmez: gizli web
+		// görünümünde Android videoyu duraklatıyor, saat her açılışında müzik duruyor, sıradakine de geçmiyordu
+		// (araç günlüğü 20 Ara, v2-351)
+		if ((b != null) && holdsPage(b)) me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati: YouTube sayfası Pano'da, gövde gizlenmedi (müzik sürsün)");
 		if (b != null) b.animate().alpha(0f).setDuration(600).withEndAction(() -> {
-			if (getVisibility() == VISIBLE) b.setVisibility(INVISIBLE);
+			if ((getVisibility() == VISIBLE) && !holdsPage(b)) b.setVisibility(INVISIBLE);
 		}).start();
 		post(this::logCovering);
 		post(this::hideUnder);
 		YoldaNavStrip.sync(a); // yol tarifi varsa şerit alta, yazıların yerine
+	}
+
+	/** {@code v} YouTube'un web görünümünü (Pano'ya taşınmış olsa da) içeriyor mu (ya da kendisi mi). */
+	static boolean holdsPage(@Nullable View v) {
+		if (v == null) return false;
+		View p = YoldaTubeInline.page();
+		while (p != null) {
+			if (p == v) return true;
+			p = (p.getParent() instanceof View pv) ? pv : null;
+		}
+		return false;
 	}
 
 	/** Saat açılırken gizlenen, saatin altında kalan görünümler (kapanınca geri açılır). */
@@ -233,6 +248,7 @@ public final class YoldaIdleClock extends View {
 				View c = g.getChildAt(i);
 				if ((c == b) || (c.getVisibility() != VISIBLE) || (c.getZ() > getZ()) || (c.getWidth() == 0)) continue;
 				if (c.getWidth() >= g.getWidth()) continue; // tam ekran katmanlar (dokunuş gözcüsü vb.)
+				if (holdsPage(c)) continue; // YouTube sayfası gizlenirse müzik durur
 				if (!c.getGlobalVisibleRect(o) || !android.graphics.Rect.intersects(mine, o)) continue;
 				c.setVisibility(INVISIBLE);
 				hiddenUnder.add(c);

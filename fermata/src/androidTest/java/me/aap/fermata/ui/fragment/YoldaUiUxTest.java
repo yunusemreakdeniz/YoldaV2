@@ -418,6 +418,8 @@ public class YoldaUiUxTest {
 		shell("wm density 213");
 		waitIdle(3000);
 		android.content.SharedPreferences p = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
+		android.webkit.WebView[] page = new android.webkit.WebView[1];
+		me.aap.fermata.ui.view.YoldaTubeInline.Host hostWas = me.aap.fermata.ui.view.YoldaTubeInline.host;
 		try {
 			onMain(a -> {
 				a.showFragment(R.id.home_fragment);
@@ -448,7 +450,45 @@ public class YoldaUiUxTest {
 			waitIdle(1500);
 			assertTrue("Dokununca bekleme saati kapanmalı",
 					!onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity))));
+			// Pano'daki küçük ekranda YouTube Music sayfası varken saat açılınca sayfa gizlenmemeli: gizli web
+			// görünümünde Android videoyu duraklatıyor, müzik duruyordu (araç günlüğü 20 Ara)
+			onMain(a -> {
+				View root = (a.getActiveFragment() != null) ? a.getActiveFragment().getView() : null;
+				if (root instanceof ViewGroup g) {
+					page[0] = new android.webkit.WebView(a.getContext());
+					g.addView(page[0], new ViewGroup.LayoutParams(40, 40));
+				}
+				return null;
+			});
+			assertTrue("Ana sayfaya deneme sayfası eklenebilmeli", page[0] != null);
+			me.aap.fermata.ui.view.YoldaTubeInline.host = new me.aap.fermata.ui.view.YoldaTubeInline.Host() {
+				@Override
+				public boolean moveTo(ViewGroup target) {
+					return false;
+				}
+
+				@Override
+				public void restore() {
+				}
+
+				@Override
+				public View page() {
+					return page[0];
+				}
+			};
+			me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+			waitIdle(4000);
+			assertTrue("Saat yeniden gelmeli",
+					onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity))));
+			assertTrue("Saat açıkken Pano'daki YouTube sayfası görünür kalmalı (yoksa müzik durur)",
+					onMain(a -> page[0].isShown()));
 		} finally {
+			me.aap.fermata.ui.view.YoldaTubeInline.host = hostWas;
+			onMain(a -> {
+				if ((page[0] != null) && (page[0].getParent() instanceof ViewGroup g)) g.removeView(page[0]);
+				if (page[0] != null) page[0].destroy();
+				return null;
+			});
 			p.edit().putInt("idle_clock_min", 0).putString("idle_clock_face", "classic").commit();
 		}
 	}

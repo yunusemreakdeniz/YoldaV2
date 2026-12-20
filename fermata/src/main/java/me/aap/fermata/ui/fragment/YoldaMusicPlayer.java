@@ -847,6 +847,9 @@ public final class YoldaMusicPlayer {
 			advance();
 			return;
 		}
+		// duraklatılmışken geçen süre takılma sayılmaz: önceden uzun bir duraklamadan sonra ▶'ye basılınca şarkı
+		// hemen "25 sn ilerlemedi" diye baştan yeniden açılıyordu (araç günlüğü 20 Ara)
+		if (paused) lastMoveAt = now;
 		// Çalması gerekirken 25 sn ilerlemiyor (ağ koptu, sayfa takıldı): kaldığı yerden yeniden yükle
 		if (!paused && settled && (now - lastMoveAt > 25_000)) recover("25 sn ilerlemedi");
 	}
