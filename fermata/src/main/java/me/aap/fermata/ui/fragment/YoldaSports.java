@@ -30,8 +30,17 @@ public final class YoldaSports {
 		}
 
 		public String line() {
-			return played() ? (home + " " + hs + "-" + as + " " + away) : (home + " - " + away + " · " + date.substring(Math.min(5, date.length()))
-					.replace('-', '.') + (time.isEmpty() ? "" : (" " + time)));
+			return played() ? (home + " " + hs + "-" + as + " " + away) : (home + " - " + away + " · " + day(date) + (time.isEmpty() ? "" : (" " + time)));
+		}
+
+		/** yyyy-MM-dd → "20 Ara" (ay.gün "12.20" okunurken karışıyordu). */
+		public static String day(String d) {
+			try {
+				java.util.Date dt = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).parse(d);
+				return (dt == null) ? d : new java.text.SimpleDateFormat("d MMM", new java.util.Locale("tr")).format(dt);
+			} catch (Exception ex) {
+				return d;
+			}
 		}
 
 		boolean has(String team) {

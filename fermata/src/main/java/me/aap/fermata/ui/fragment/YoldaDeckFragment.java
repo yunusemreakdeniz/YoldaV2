@@ -4648,9 +4648,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void showSports(Context ctx) {
 		List<YoldaSports.Match>[] ms = YoldaSports.matches(ctx, false);
 		List<Row> rows = new ArrayList<>();
-		for (YoldaSports.Match m : ms[1]) rows.add(new Row(m.home() + " - " + m.away(), "Sıradaki · " + m.date() + (m.time().isEmpty() ? "" : (" " + m.time())),
+		for (YoldaSports.Match m : ms[1]) rows.add(new Row(m.home() + " - " + m.away(), "Sıradaki · " + YoldaSports.Match.day(m.date()) + (m.time().isEmpty() ? "" : (" " + m.time())),
 				null, R.drawable.yi_star_border, () -> YoldaSpeak.sayAlways(ctx, m.line())));
-		for (YoldaSports.Match m : ms[0]) rows.add(new Row(m.line(), "Sonuç · " + m.date(), null, R.drawable.yi_star,
+		for (YoldaSports.Match m : ms[0]) rows.add(new Row(m.line(), "Sonuç · " + YoldaSports.Match.day(m.date()), null, R.drawable.yi_star,
 				() -> YoldaSpeak.sayAlways(ctx, m.line())));
 		if (rows.isEmpty()) YoldaStyle.toast(ctx, "Sonuçlar henüz alınamadı");
 		else showPicker("Süper Lig", rows, null);

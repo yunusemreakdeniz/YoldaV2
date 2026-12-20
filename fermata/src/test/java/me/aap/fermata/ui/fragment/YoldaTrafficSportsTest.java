@@ -26,7 +26,7 @@ public class YoldaTrafficSportsTest {
 				+ "\"intHomeScore\":null,\"intAwayScore\":null,\"dateEvent\":\"2026-11-22\",\"strTime\":\"20:00:00\"}]}";
 		List<YoldaSports.Match> l = YoldaSports.parse(js);
 		assertEquals("Galatasaray 2-1 Fenerbahçe", l.get(0).line());
-		assertEquals("Beşiktaş - Trabzonspor · 11.22 20:00", l.get(1).line());
+		assertEquals("Beşiktaş - Trabzonspor · 22 Kas 20:00", l.get(1).line());
 		assertTrue(l.get(0).has("fenerbahce"));
 		assertTrue(!l.get(1).has("galatasaray"));
 	}
@@ -55,6 +55,6 @@ public class YoldaTrafficSportsTest {
 		assertEquals("19:00", past.get(0).time()); // UTC 16:00 → İstanbul 19:00
 		assertEquals(1, next.size());
 		assertTrue(!next.get(0).played()); // süren maçın skoru yazılmaz
-		assertEquals("Besiktas - Trabzonspor · 12.14 20:00", next.get(0).line());
+		assertEquals("Besiktas - Trabzonspor · 14 Ara 20:00", next.get(0).line());
 	}
 }
