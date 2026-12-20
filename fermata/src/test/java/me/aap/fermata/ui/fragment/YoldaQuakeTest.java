@@ -33,6 +33,13 @@ public class YoldaQuakeTest {
 	}
 
 	@Test
+	public void bosYanitHataDegil() throws Exception {
+		// servis yakında deprem yokken 204 ve boş gövde döner
+		assertTrue(YoldaQuake.parse("", 41.01, 28.98).isEmpty());
+		assertTrue(YoldaQuake.parse("  \n", 41.01, 28.98).isEmpty());
+	}
+
+	@Test
 	public void zamanVeMetin() throws Exception {
 		long t = YoldaQuake.time("2026-11-20T10:00:00Z");
 		assertEquals(t, YoldaQuake.time("2026-11-20T10:00:00.123Z"));

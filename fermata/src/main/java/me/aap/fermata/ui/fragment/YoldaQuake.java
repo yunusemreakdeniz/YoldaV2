@@ -111,8 +111,11 @@ public final class YoldaQuake {
 
 	/** EMSC GeoJSON → depremler (en yeni önce), uzaklık bulunduğun yere göre; 300 km dışı atılır. */
 	static List<Quake> parse(String json, double la, double lo) throws Exception {
-		JSONArray fs = new JSONObject(json).optJSONArray("features");
 		List<Quake> out = new ArrayList<>();
+		// Yakında deprem yoksa servis boş yanıt veriyor (HTTP 204): önceden JSONException sanılıp dakikada bir
+		// yeniden soruluyor, günlük "Deprem listesi alınamadı" satırlarıyla doluyordu (araç günlüğü 20 Ara)
+		if ((json == null) || json.trim().isEmpty()) return out;
+		JSONArray fs = new JSONObject(json).optJSONArray("features");
 		if (fs == null) return out;
 		for (int i = 0; i < fs.length(); i++) {
 			JSONObject p = fs.getJSONObject(i).optJSONObject("properties");
