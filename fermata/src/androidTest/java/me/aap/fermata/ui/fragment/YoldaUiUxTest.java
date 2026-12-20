@@ -543,8 +543,11 @@ public class YoldaUiUxTest {
 		try {
 			p.edit().putInt("idle_clock_min", 1).putString("idle_clock_face", "simple").commit();
 			me.aap.fermata.ui.view.YoldaIdleClock.mediaForTest("Gesi Bağları (Uzun bir şarkı adı denemesi)", "Barış Manço");
-			for (String[] sz : new String[][]{{"800x384", "614x1280", "256"}, {"800x480", "640x1066", "213"}}) {
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			// son satır dikey telefon: dar alanda kapaksız şerit, küçük düğmeler; yan yana yerine şerit
+			for (String[] sz : new String[][]{{"800x384", "614x1280", "256"}, {"800x480", "640x1066", "213"}, {"dikey", "640x1280", "280"}}) {
+				boolean portrait = "dikey".equals(sz[0]);
+				scenario.onActivity(a -> a.setRequestedOrientation(portrait ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+						: ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				shell("wm size " + sz[1]);
 				shell("wm density " + sz[2]);
 				waitIdle(3000);
@@ -565,7 +568,8 @@ public class YoldaUiUxTest {
 					}
 					screenshot("bekleme_saati_muzik_" + mode + "_" + sz[0]);
 					String drawn = onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.drawnModeForTest(a.findViewById(R.id.main_activity)));
-					if (!mode.equals(drawn)) errs.add(tag + "seçilen düzen çizilmedi: " + drawn);
+					String want = (portrait && "side".equals(mode)) ? "strip" : mode;
+					if (!want.equals(drawn)) errs.add(tag + "beklenen düzen çizilmedi: " + drawn);
 					float[] b = onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.buttonsForTest(a.findViewById(R.id.main_activity)));
 					if (b == null) {
 						errs.add(tag + "düğmeler çizilmedi");
