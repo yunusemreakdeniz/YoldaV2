@@ -22,6 +22,19 @@ public class YoldaMapsNavTest {
 	}
 
 	@Test
+	public void darBoslukluMesafe() {
+		// yeni Android sayı ile birim arasına dar bölünmez boşluk (U+202F) ya da ince boşluk koyabiliyor
+		YoldaMapsNav.Parsed p = YoldaMapsNav.parse("250\u202Fm", "\u2068Atatürk Blv.\u2069 yönünde sola dönün", null, null);
+		assertNotNull(p);
+		assertEquals("250 m", p.dist());
+		assertEquals(250, p.meters());
+		assertEquals("Atatürk Blv. yönünde sola dönün", p.street());
+		YoldaMapsNav.Parsed q = YoldaMapsNav.parse("Sağa dönün", "1,2\u2009km", null, null);
+		assertNotNull(q);
+		assertEquals(1200, q.meters());
+	}
+
+	@Test
 	public void mesafeYazida() {
 		YoldaMapsNav.Parsed p = YoldaMapsNav.parse("Kennedy Caddesi'ne sola dönün", "1,4 km", "9 dk · varış 14:32", null);
 		assertNotNull(p);

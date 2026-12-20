@@ -170,19 +170,28 @@ public final class YoldaMapsNav {
 	}
 
 	static void onPosted(Context ctx, StatusBarNotification sbn) {
-		if (!isGuidance(sbn)) return;
 		Notification n = sbn.getNotification();
 		Bundle ex = n.extras;
 		CharSequence title = ex.getCharSequence(Notification.EXTRA_TITLE);
 		CharSequence text = ex.getCharSequence(Notification.EXTRA_TEXT);
 		CharSequence sub = ex.getCharSequence(Notification.EXTRA_SUB_TEXT);
 		CharSequence big = ex.getCharSequence(Notification.EXTRA_BIG_TEXT);
+		if (!isGuidance(sbn)) {
+			// tanı: Maps'ten gelen ama yol tarifi sayılmayan bildirim (kullanıcı: "izinler açık ama gelmiyor", 20 Ara)
+			diag("Maps bildirimi yol tarifi sayılmadı (tür " + n.category + ", sürekli "
+					+ ((n.flags & Notification.FLAG_ONGOING_EVENT) != 0) + ")", "g|" + n.category + "|" + n.flags);
+			return;
+		}
 		if (isArrivalText(title) || isArrivalText(text)) {
 			arrive();
 			return;
 		}
 		Parsed p = parse(title, text, sub, big);
-		if (p == null) return; // "rota hesaplanıyor" gibi: önceki dönüş kalır
+		if (p == null) { // "rota hesaplanıyor" gibi: önceki dönüş kalır
+			diag("Maps yol tarifi okunamadı: başlık «" + cut(title) + "» · yazı «" + cut(text) + "» · alt «" + cut(sub)
+					+ "»", "p|" + shape(title) + "|" + shape(text));
+			return;
+		}
 		PendingIntent exit = null;
 		if (n.actions != null) for (Notification.Action a : n.actions) {
 			if ((a.title != null) && isExitText(a.title.toString())) exit = a.actionIntent;
@@ -244,6 +253,29 @@ public final class YoldaMapsNav {
 		} catch (Throwable ex) {
 			return null;
 		}
+	}
+
+	/** Tanı satırları: aynı tür bir kez, en çok 30 sn'de bir. */
+	private static final java.util.Set<String> diagSeen = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+	private static long diagAt;
+
+	private static void diag(String msg, String key) {
+		long now = System.currentTimeMillis();
+		if ((now - diagAt < 30_000) || !diagSeen.add(key)) return;
+		if (diagSeen.size() > 50) diagSeen.clear();
+		diagAt = now;
+		YoldaLog.add("Yol tarifi: " + msg);
+	}
+
+	private static String cut(@Nullable CharSequence c) {
+		String s = clean(c);
+		return (s.length() > 60) ? (s.substring(0, 60) + "…") : s;
+	}
+
+	/** Yazının biçimi (rakamlar # ile): aynı biçimdeki bildirimler bir kez yazılsın. */
+	private static String shape(@Nullable CharSequence c) {
+		String s = cut(c).replaceAll("\\d", "#");
+		return (s.length() > 20) ? s.substring(0, 20) : s;
 	}
 
 	// ---- ayrıştırma (birim testli) ----
@@ -370,8 +402,11 @@ public final class YoldaMapsNav {
 	}
 
 	private static String clean(@Nullable CharSequence c) {
-		return (c == null) ? "" : c.toString().replace(' ', ' ').replaceAll("[\\u200E\\u200F\\u2068\\u2069]", "")
-				.replaceAll("\\s+", " ").trim();
+		// tüm boşluk türleri (dar bölünmez boşluk U+202F dahil: yeni Android sayı ile birim arasına koyabiliyor, önceden
+		// mesafe okunamaz, yol tarifi görünmezdi) tek boşluğa; yön işaretleri atılır
+		return (c == null) ? "" : c.toString().replaceAll("[\\p{Zs}\\t\\r\\n]+", " ")
+				.replaceAll("[\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\u061C\\uFEFF]", "")
+				.replaceAll(" +", " ").trim();
 	}
 
 	private static String trimSep(String s) {
