@@ -45,6 +45,9 @@ public final class YoldaMusicPlayer {
 	private static volatile boolean viaWeb;
 	private static volatile String nowId;
 	private static volatile long startAt;
+	/** "ses ... sn'de geldi" ölçümünün başı: şarkı açılışı ya da yeniden açılış (önceden araç yeniden bağlanınca
+	 * şarkının ilk açılışından sayılıyor, "ses 2360 sn'de geldi" yazıyordu, araç günlüğü 20 Ara). */
+	private static volatile long soundFrom;
 	private static boolean advanced;
 	private static int seq;
 	private static long directBrokenAt;
@@ -341,6 +344,7 @@ public final class YoldaMusicPlayer {
 		viaWeb = web;
 		nowId = tr.id();
 		startAt = SystemClock.elapsedRealtime();
+		soundFrom = startAt;
 		hookSkip();
 		stopTicker();
 		if (!web) YoldaNowPlaying.setExternal(null);
@@ -467,6 +471,7 @@ public final class YoldaMusicPlayer {
 		viaWeb = true;
 		nowId = tr.id();
 		startAt = SystemClock.elapsedRealtime();
+		soundFrom = startAt;
 		List<YtMusic.Track> q = queue;
 		if (q != null) YoldaNowPlaying.setExternal(new YoldaNowPlaying.External(tr, q, index));
 		YoldaNowPlaying.clearExpected();
@@ -677,7 +682,7 @@ public final class YoldaMusicPlayer {
 		// sesli çalmaya başladıysa bir daha dokunma: kullanıcı duraklatınca şarkı yeniden başlamasın
 		if ((r != null) && r.contains("sesli-caliyor") && !done[0]) {
 			done[0] = true;
-			YoldaLog.add("Müzik: ses " + ((SystemClock.elapsedRealtime() - startAt) / 100 / 10f) + " sn'de geldi"
+			YoldaLog.add("Müzik: ses " + ((SystemClock.elapsedRealtime() - soundFrom) / 100 / 10f) + " sn'de geldi"
 					+ (adShown ? " (reklam)" : ""));
 		}
 	}
@@ -982,6 +987,7 @@ public final class YoldaMusicPlayer {
 		int sec = (int) Math.max(0, lastT);
 		recoverT = sec;
 		YoldaLog.add("Müzik: " + why + ", şarkı " + sec + ". saniyeden yeniden açılıyor");
+		soundFrom = SystemClock.elapsedRealtime();
 		// İlk deneme aynı sayfaya yükler; yine kapanmış / yanıtsızsa sayfa sıfırdan kurulur: aynı ölü görünüme
 		// yüklemek boşa gidiyor, müzik 40 sn'ye yakın gelmiyordu (araç günlüğü 18 Ara)
 		boolean stuck = (reloads >= 2) && (why.contains("yanıt vermiyor") || why.contains("kapanmış"));

@@ -450,8 +450,13 @@ public class YoldaUiUxTest {
 			waitIdle(1500);
 			assertTrue("Dokununca bekleme saati kapanmalı",
 					!onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity))));
-			// Pano'daki küçük ekranda YouTube Music sayfası varken saat açılınca sayfa gizlenmemeli: gizli web
-			// görünümünde Android videoyu duraklatıyor, müzik duruyordu (araç günlüğü 20 Ara)
+			// Pano'daki küçük ekranda YouTube Music sayfası saatin altında gizli kalmamalı: gizli web görünümünde
+			// Android videoyu duraklatıyor, müzik duruyordu. Araçta saat önce açılıyor, sayfa birkaç saniye sonra
+			// Pano'ya geliyor (araç günlüğü 20 Ara, v2-352): saat açıkken sonradan gelen sayfa da görünür olmalı.
+			me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+			waitIdle(4000);
+			assertTrue("Saat yeniden gelmeli",
+					onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity))));
 			onMain(a -> {
 				View root = (a.getActiveFragment() != null) ? a.getActiveFragment().getView() : null;
 				if (root instanceof ViewGroup g) {
@@ -476,11 +481,10 @@ public class YoldaUiUxTest {
 					return page[0];
 				}
 			};
-			me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
-			waitIdle(4000);
-			assertTrue("Saat yeniden gelmeli",
+			waitIdle(2500);
+			assertTrue("Sayfa gelince saat açık kalmalı",
 					onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity))));
-			assertTrue("Saat açıkken Pano'daki YouTube sayfası görünür kalmalı (yoksa müzik durur)",
+			assertTrue("Saat açıkken sonradan gelen YouTube sayfası görünür olmalı (yoksa müzik durur)",
 					onMain(a -> page[0].isShown()));
 		} finally {
 			me.aap.fermata.ui.view.YoldaTubeInline.host = hostWas;

@@ -174,7 +174,10 @@ public final class YoldaIdleClock extends View {
 			if (why != null) {
 				me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati kapandı: " + why);
 				hide();
-			} else invalidate();
+			} else {
+				keepPageShown();
+				invalidate();
+			}
 			return;
 		}
 		// açılırken: konuşma sürüyorsa bekle (kapatmaz; yalnız açılmayı erteler)
@@ -215,6 +218,32 @@ public final class YoldaIdleClock extends View {
 		post(this::logCovering);
 		post(this::hideUnder);
 		YoldaNavStrip.sync(a); // yol tarifi varsa şerit alta, yazıların yerine
+	}
+
+	/**
+	 * Saat açıkken YouTube sayfası Pano'daki küçük ekrana sonradan taşınırsa (araç bağlanınca saat önce açılıyor,
+	 * sayfa birkaç saniye sonra geliyor) gizli gövdenin içinde kalıyordu: Android videoyu duraklatıyor, müzik her
+	 * şarkıda duruyordu (araç günlüğü 20 Ara, v2-352). Saat açıkken her turda bakılır; sayfayı içeren görünüm
+	 * yeniden görünür yapılır (gövde saydam kalır, saat yine üstte).
+	 */
+	void keepPageShown() {
+		try {
+			BodyLayout b = a.getBody();
+			boolean fixed = false;
+			if ((b != null) && (b.getVisibility() != VISIBLE) && holdsPage(b)) {
+				b.setVisibility(VISIBLE);
+				fixed = true;
+			}
+			for (View c : hiddenUnder) {
+				if ((c.getVisibility() == INVISIBLE) && holdsPage(c)) {
+					c.setVisibility(VISIBLE);
+					fixed = true;
+				}
+			}
+			if (fixed) me.aap.fermata.ui.fragment.YoldaLog.add(
+					"Bekleme saati: YouTube sayfası sonradan Pano'ya geldi, görünür yapıldı (müzik sürsün)");
+		} catch (Throwable ignore) {
+		}
 	}
 
 	/** {@code v} YouTube'un web görünümünü (Pano'ya taşınmış olsa da) içeriyor mu (ya da kendisi mi). */
@@ -322,6 +351,13 @@ public final class YoldaIdleClock extends View {
 			setVisibility(GONE);
 			YoldaNavStrip.sync(a); // şerit yeniden başlığa / üste
 		}).start();
+	}
+
+	/** YouTube sayfası Pano'daki küçük ekrana taşındı: saat açıksa sayfa gizli kalmasın (bkz. {@link #keepPageShown}). */
+	public static void pageMoved(@Nullable View host) {
+		if (!(host instanceof android.view.ViewGroup g)) return;
+		for (int i = 0; i < g.getChildCount(); i++)
+			if ((g.getChildAt(i) instanceof YoldaIdleClock c) && (c.getVisibility() == VISIBLE)) c.keepPageShown();
 	}
 
 	/** Testler için: saat görünüyor mu. */
