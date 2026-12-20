@@ -411,6 +411,31 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		return true;
 	}
 
+	/** Testler için: "Sıradaki" alanını örnek şarkılarla doldurur (açık değilse bir şey yapmaz). */
+	public static void fillQueueForTest(MainActivityDelegate a) {
+		View host = a.findViewById(R.id.main_activity);
+		YoldaNowPlaying v = (host instanceof ViewGroup g) ? find(g) : null;
+		if (v == null) return;
+		List<YtMusic.Track> q = new java.util.ArrayList<>();
+		q.add(new YtMusic.Track("https://music.youtube.com/watch?v=a", "Ayrılmam", "Serdar Ortaç", null, 224));
+		q.add(new YtMusic.Track("https://music.youtube.com/watch?v=b", "Yeniden de Sevebiliriz", "Ayna", null, 250));
+		q.add(new YtMusic.Track("https://music.youtube.com/watch?v=c", "Eskisi Gibi Değilim", "Arya Music Lab", null, 200));
+		v.fillQueue(a, q, 0, true);
+	}
+
+	/** Testler için: {sıradaki ilk kartın alt kenarı, ekranın alt kenarı} (ekran px); alan yoksa null. */
+	@Nullable
+	public static int[] queueBottomForTest(MainActivityDelegate a) {
+		View host = a.findViewById(R.id.main_activity);
+		YoldaNowPlaying v = (host instanceof ViewGroup g) ? find(g) : null;
+		if ((v == null) || (v.queueBox.getVisibility() != VISIBLE) || (v.queueRow.getChildCount() == 0)) return null;
+		int[] c = new int[2], s = new int[2];
+		View card = v.queueRow.getChildAt(0);
+		card.getLocationOnScreen(c);
+		v.getLocationOnScreen(s);
+		return new int[]{c[1] + card.getHeight(), s[1] + v.getHeight()};
+	}
+
 	public static boolean isShown(MainActivityDelegate a) {
 		View host = a.findViewById(R.id.main_activity);
 		return (host instanceof ViewGroup g) && (find(g) != null);
@@ -448,6 +473,8 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	private final LinearLayout info;
 	private final LinearLayout queueBox;
 	private final LinearLayout queueRow;
+	/** Alçak ekran (araç): denetimler ve aralıklar sıkı. */
+	private boolean compact;
 	private final Runnable ticker = this::tick;
 	private String itemKey;
 	private final long shownAt = SystemClock.elapsedRealtime();
@@ -690,16 +717,28 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 			ops.setVisibility(GONE);
 			// uzun şarkı adı iki satıra inince "Sıradaki" öneriler alttan taşıp görünmüyordu
 			title.setMaxLines(1);
+			// araçta (800x384) "Sıradaki" kartlarının altı yine kesiliyordu (araç fotoğrafı, 20 Ara): denetim satırı
+			// ve aralıklar sıkılaştırılır; dokunma alanları 56 dp ve üstü kalır
+			ctl.setPadding(0, dp(2), 0, 0);
+			pfl.width = pfl.height = dp(80);
+			pf.setLayoutParams(pfl);
+			play.setLayoutParams(new LayoutParams(dp(72), dp(72), Gravity.CENTER));
+			play.setPadding(dp(21), dp(21), dp(21), dp(21));
+			for (View b : new View[]{prev, next}) b.setLayoutParams(new LinearLayout.LayoutParams(dp(56), dp(56)));
+			subRow.setPadding(0, dp(2), 0, dp(4));
+			tlp.topMargin = 0;
+			times.setLayoutParams(tlp);
+			compact = true;
 		}
 
 		// Sıradakiler (Yolda Müzik listesi)
 		queueBox = new LinearLayout(ctx);
 		queueBox.setOrientation(LinearLayout.VERTICAL);
-		queueBox.setPadding(0, dp(14), 0, 0);
+		queueBox.setPadding(0, dp(compact ? 6 : 14), 0, 0);
 		queueBox.setVisibility(GONE);
 		TextView qt = text(ctx, "SIRADAKİ", 12 * ts, true, t.muted);
 		qt.setLetterSpacing(0.14f);
-		qt.setPadding(dp(4), 0, 0, dp(8));
+		qt.setPadding(dp(4), 0, 0, dp(compact ? 4 : 8));
 		queueBox.addView(qt);
 		HorizontalScrollView hs = new HorizontalScrollView(ctx);
 		hs.setHorizontalScrollBarEnabled(false);

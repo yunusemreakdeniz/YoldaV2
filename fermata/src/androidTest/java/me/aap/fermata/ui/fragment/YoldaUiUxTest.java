@@ -272,6 +272,41 @@ public class YoldaUiUxTest {
 	}
 
 	/**
+	 * Araç ekranı 800×384 dp'de "Şimdi çalıyor": "Sıradaki" kartlarının altı kesiliyordu (araç fotoğrafı, 20 Ara).
+	 * Kartlar ekranın içinde bitmeli.
+	 */
+	@Test
+	public void simdiCaliyorSiradakiAractaSigar() {
+		try {
+			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			shell("wm size 614x1280"); // doğal (dikey) yön; 256 dpi ile 384×800 dp
+			shell("wm density 256");
+			waitIdle(3000);
+			onMain(a -> {
+				a.showFragment(R.id.home_fragment);
+				me.aap.fermata.ui.view.YoldaNowPlaying.show(a);
+				return null;
+			});
+			waitIdle(1500);
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaNowPlaying.fillQueueForTest(a);
+				return null;
+			});
+			waitIdle(1500);
+			screenshot("simdi_caliyor_arac_siradaki");
+			int[] b = onMain(me.aap.fermata.ui.view.YoldaNowPlaying::queueBottomForTest);
+			assertTrue("Sıradaki alanı görünmeli", b != null);
+			assertTrue("Sıradaki kartı ekranın altından taşmamalı: kart altı " + b[0] + " px, ekran altı " + b[1] + " px",
+					b[0] <= b[1]);
+		} finally {
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaNowPlaying.hide(a);
+				return null;
+			});
+		}
+	}
+
+	/**
 	 * v3 tasarımı araç ölçülerinde: 800×480 ve 800×400 dp'de dört görünüm (Deste, Pano, Izgara, Panel); her biri
 	 * denetlenir (taşma, kesik, küçük dokunma alanı) ve ekran görüntüsü tasarımla karşılaştırmak için kaydedilir.
 	 */
