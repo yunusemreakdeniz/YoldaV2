@@ -2741,6 +2741,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (phResize != null) phResize.setVisibility(empty ? View.GONE : View.VISIBLE); // çalan yokken büyütecek bir şey yok
 		if (phQuickTall.getVisibility() != vt) phQuickTall.setVisibility(vt);
 		if (phQuickWide.getVisibility() != vw) phQuickWide.setVisibility(vw);
+		// yan yana düğmeler alanın ortasında: sağ alttaki imza son düğmenin adının ("YouTube") üstüne biniyordu.
+		// Düğmeler görünürken imza saklanır (GONE = imza başka yerde, ona dokunulmaz)
+		if (art instanceof ViewGroup ag) {
+			View sig = ag.findViewWithTag("yolda_signature");
+			if ((sig != null) && (sig.getVisibility() != View.GONE)) {
+				int sv = (vw == View.VISIBLE) ? View.INVISIBLE : View.VISIBLE;
+				if (sig.getVisibility() != sv) sig.setVisibility(sv);
+			}
+		}
 	}
 
 	/** Yatay Pano oynatıcısının önceki / sonraki düğmesi: hafif cam halka. */
@@ -3567,8 +3576,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					: live ? ((vid ? "TV" : "Radyo") + " · canlı yayın") : playing ? "Şimdi çalıyor" : "Kaldığın yer");
 			phNowTag.setTextColor(0xFFC5CBD8);
 			int cv = any ? View.VISIBLE : View.GONE;
-			// videonun üstündeki şeritte canlı yayında önceki / sonraki yer tutmaz, simge yok (ada yer kalsın)
-			int skip = live ? (panoBuiltWithVideo ? View.GONE : View.INVISIBLE) : cv;
+			// canlı yayında önceki / sonraki yer tutmaz (ada yer kalsın): görünmez ama yer tutan iki düğme dar alanda
+			// kanal adını "TRT…" diye kesiyordu
+			int skip = live ? View.GONE : cv;
 			if (phPrev != null) phPrev.setVisibility(skip);
 			if (phNext != null) phNext.setVisibility(skip);
 			if (phNowPlate != null) phNowPlate.setVisibility(panoBuiltWithVideo ? View.GONE : cv);
