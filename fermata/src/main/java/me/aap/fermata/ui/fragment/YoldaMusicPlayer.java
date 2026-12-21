@@ -59,6 +59,8 @@ public final class YoldaMusicPlayer {
 	private static double lastT = -1;
 	private static long lastMoveAt;
 	private static int noWebTicks;
+	/** Duraklatılmış şarkının sayfası öldü: oynat'a basılınca kaldığı yerden açılır (kendiliğinden çalmaz). */
+	private static volatile boolean pausedHold;
 	/** Son kurtarmanın açtığı saniye. */
 	private static double recoverT;
 	private static int reloads;
@@ -249,7 +251,8 @@ public final class YoldaMusicPlayer {
 				+ "if(v.paused||" + playOnly + "){v.muted=false;v.play();return 'oynat';}v.pause();return 'duraklat';})()";
 		w.evaluateJavascript(js, r -> {
 			YoldaLog.add("Müzik (YouTube Music): " + r + " düğmesi");
-			if ((r == null) || r.equals("null")) recover("sayfa yanıt vermiyor");
+			if (pausedHold && ((r == null) || r.equals("null") || r.contains("video-yok"))) recover("oynat isteği, sayfa yeniden kurulmuş");
+			else if ((r == null) || r.equals("null")) recover("sayfa yanıt vermiyor");
 		});
 	}
 
@@ -334,6 +337,7 @@ public final class YoldaMusicPlayer {
 		lastT = -1;
 		lastMoveAt = SystemClock.elapsedRealtime();
 		noWebTicks = 0;
+		pausedHold = false;
 		reloads = 0;
 		homeTicks = 0;
 		nullTicks = 0;
@@ -981,6 +985,19 @@ public final class YoldaMusicPlayer {
 			return;
 		}
 		parked = null;
+		// Kullanıcı duraklatmıştı, sonra sayfa bellek için kapandı / ekran yeniden kuruldu: kurtarma şarkıyı sesli
+		// açıyordu, duraklatılan müzik kendiliğinden çalıyordu (araç günlüğü 21 Ara 18:31). Oynat'ı bekler.
+		boolean ask = why.startsWith("oynat isteği");
+		if (!ask && webPaused && tr.id().equals(webId) && (webAt > startAt)
+				&& (why.contains("kapanmış") || why.contains("yanıt vermiyor") || why.contains("yeniden kuruldu"))) {
+			if (!pausedHold) {
+				pausedHold = true;
+				YoldaLog.add("Müzik: " + why + "; şarkı duraklatılmıştı, oynat'a basınca "
+						+ (int) Math.max(0, lastT) + ". saniyeden sürecek");
+			}
+			return;
+		}
+		pausedHold = false;
 		if (reloads >= 3) {
 			if (reloads++ == 3) YoldaLog.add("Müzik: sayfa toparlanamadı (" + why + "), sıradaki deneniyor");
 			lastMoveAt = SystemClock.elapsedRealtime();
