@@ -715,6 +715,9 @@ public class MainActivityDelegate extends ActivityDelegate
 			boolean leaks = ListenerLeakDetector.hasLeaks((b, l) -> {
 				if (l instanceof ExportedItem.ListenerWrapper)
 					l = ((ExportedItem.ListenerWrapper) l).getListener();
+				// pencereye hâlâ bağlı görünüm (oynatıcı çubuğu vb.) onDetachedFromWindow'da kendini siler: denetim
+				// onDestroy'da, pencere sökülmeden önce çalışıyor; her kapanışta sahte "sızıntı" yazıyordu
+				if ((l instanceof android.view.View) && ((android.view.View) l).isAttachedToWindow()) return false;
 				if (l instanceof Key.PrefsListener) return false;
 				if (l instanceof FermataAddon) return false;
 				if (l instanceof AtvInterface) return false;
