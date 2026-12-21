@@ -403,6 +403,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		if (body != null) body.setVisibility(VISIBLE);
 		v.animate().alpha(0f).translationY(v.dp(48)).setDuration(180).withEndAction(() -> {
 			g.removeView(v);
+			YoldaIdleClock.overlayClosed(a); // bekleme saati açıksa gövde gizli kalsın (siyah şerit)
 			a.applyYoldaRail(); // sayfa çubuğu geri
 			YoldaQualityPill.update(a); // video hâlâ ekrandaysa kalite düğmesi geri gelir
 		}).start();

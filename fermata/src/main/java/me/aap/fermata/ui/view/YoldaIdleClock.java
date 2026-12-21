@@ -201,6 +201,7 @@ public final class YoldaIdleClock extends View {
 				hide();
 			} else {
 				keepPageShown();
+				keepBodyHidden();
 				invalidate();
 			}
 			return;
@@ -280,6 +281,31 @@ public final class YoldaIdleClock extends View {
 			p = (p.getParent() instanceof View pv) ? pv : null;
 		}
 		return false;
+	}
+
+	/**
+	 * Saat açıkken gövdeyi başkası görünür yaptıysa yeniden gizler: büyük oynatıcı kapanırken gövdeyi görünür yapıyor,
+	 * içindeki video yüzeyi saydamlıktan etkilenmediği için saatin altında siyah şerit kalıyordu (araç fotoğrafı,
+	 * 21 Ara). YouTube sayfası gövdedeyse dokunulmaz (müzik sürsün).
+	 */
+	void keepBodyHidden() {
+		try {
+			BodyLayout b = a.getBody();
+			if ((getVisibility() != VISIBLE) || (b == null) || (b.getVisibility() != VISIBLE) || holdsPage(b)) return;
+			if (b.getAlpha() > 0.05f) return; // saat açılırken solma sürüyor / gövde gerçekten görünüyor
+			b.setVisibility(INVISIBLE);
+			me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati: gövde yeniden görünür olmuştu, gizlendi (siyah şerit kalmasın)");
+		} catch (Throwable ignore) {
+		}
+	}
+
+	/** Büyük oynatıcı gibi üstteki bir katman kapandı: saat açıksa altını yeniden toparlar. */
+	public static void overlayClosed(MainActivityDelegate a) {
+		try {
+			YoldaIdleClock c = find(a.findViewById(R.id.main_activity));
+			if (c != null) c.keepBodyHidden();
+		} catch (Throwable ignore) {
+		}
 	}
 
 	/** Saat açılırken gizlenen, saatin altında kalan görünümler (kapanınca geri açılır). */

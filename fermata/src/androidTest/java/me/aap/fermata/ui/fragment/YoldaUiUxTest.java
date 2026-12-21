@@ -590,6 +590,22 @@ public class YoldaUiUxTest {
 					List<Integer> acts = me.aap.fermata.ui.view.YoldaIdleClock.actionsForTest();
 					if (!acts.equals(java.util.Arrays.asList(2, 1))) errs.add(tag + "düğmeler çalışmadı: " + acts);
 					if ("strip".equals(mode)) screenshot("bekleme_saati_muzik_duraklatildi_" + sz[0]);
+					if ("ring".equals(mode) && !portrait) {
+						// araç fotoğrafı 21 Ara: saat açıkken büyük oynatıcı açılıp kapanınca gövde görünür kalıyor,
+						// içindeki video yüzeyi saatin altında siyah şerit bırakıyordu
+						onMain(a -> {
+							me.aap.fermata.ui.view.YoldaNowPlaying.show(a);
+							return null;
+						});
+						waitIdle(1200);
+						onMain(a -> me.aap.fermata.ui.view.YoldaNowPlaying.hide(a));
+						waitIdle(1500);
+						if (!onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity))))
+							errs.add(tag + "büyük oynatıcı kapanınca saat kapandı");
+						else if (onMain(a -> a.getBody().getVisibility() == View.VISIBLE))
+							errs.add(tag + "büyük oynatıcı kapanınca gövde saatin altında görünür kaldı (siyah şerit)");
+						screenshot("bekleme_saati_oynatici_kapandi_" + sz[0]);
+					}
 					// saatin boş yerine dokununca kapanır
 					onMain(a -> {
 						View host = a.findViewById(R.id.main_activity);
