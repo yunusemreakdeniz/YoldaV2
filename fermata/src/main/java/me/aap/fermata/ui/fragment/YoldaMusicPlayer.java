@@ -61,6 +61,16 @@ public final class YoldaMusicPlayer {
 	private static int noWebTicks;
 	/** Duraklatılmış şarkının sayfası öldü: oynat'a basılınca kaldığı yerden açılır (kendiliğinden çalmaz). */
 	private static volatile boolean pausedHold;
+	/**
+	 * Kullanıcı duraklattı (düğme, kumanda, araç); oynat'la kalkar. Sayfanın "duraklatılmış" durumu tek başına
+	 * yetmez: ekran yeniden kurulurken Android sayfayı kendisi duraklatıyor, müzik sürmüyordu (emülatör testi).
+	 */
+	private static volatile boolean userPaused;
+
+	/** Oynatıcı duraklatıldı (MediaSessionCallback.onPause): sitede çalan şarkı için kullanıcı isteği sayılır. */
+	public static void notePause() {
+		if (playingViaYoutube()) userPaused = true;
+	}
 	/** Son kurtarmanın açtığı saniye. */
 	private static double recoverT;
 	private static int reloads;
@@ -251,6 +261,10 @@ public final class YoldaMusicPlayer {
 				+ "if(v.paused||" + playOnly + "){v.muted=false;v.play();return 'oynat';}v.pause();return 'duraklat';})()";
 		w.evaluateJavascript(js, r -> {
 			YoldaLog.add("Müzik (YouTube Music): " + r + " düğmesi");
+			if (r != null) {
+				if (r.contains("duraklat")) userPaused = true;
+				else if (r.contains("oynat")) userPaused = false;
+			}
 			if (pausedHold && ((r == null) || r.equals("null") || r.contains("video-yok"))) recover("oynat isteği, sayfa yeniden kurulmuş");
 			else if ((r == null) || r.equals("null")) recover("sayfa yanıt vermiyor");
 		});
@@ -338,6 +352,7 @@ public final class YoldaMusicPlayer {
 		lastMoveAt = SystemClock.elapsedRealtime();
 		noWebTicks = 0;
 		pausedHold = false;
+		userPaused = false;
 		reloads = 0;
 		homeTicks = 0;
 		nullTicks = 0;
@@ -988,7 +1003,7 @@ public final class YoldaMusicPlayer {
 		// Kullanıcı duraklatmıştı, sonra sayfa bellek için kapandı / ekran yeniden kuruldu: kurtarma şarkıyı sesli
 		// açıyordu, duraklatılan müzik kendiliğinden çalıyordu (araç günlüğü 21 Ara 18:31). Oynat'ı bekler.
 		boolean ask = why.startsWith("oynat isteği");
-		if (!ask && webPaused && tr.id().equals(webId) && (webAt > startAt)
+		if (!ask && userPaused && webPaused && tr.id().equals(webId) && (webAt > startAt)
 				&& (why.contains("kapanmış") || why.contains("yanıt vermiyor") || why.contains("yeniden kuruldu"))) {
 			if (!pausedHold) {
 				pausedHold = true;
@@ -998,6 +1013,7 @@ public final class YoldaMusicPlayer {
 			return;
 		}
 		pausedHold = false;
+		if (ask) userPaused = false; // oynat'a basıldı
 		if (reloads >= 3) {
 			if (reloads++ == 3) YoldaLog.add("Müzik: sayfa toparlanamadı (" + why + "), sıradaki deneniyor");
 			lastMoveAt = SystemClock.elapsedRealtime();

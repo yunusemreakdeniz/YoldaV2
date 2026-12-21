@@ -726,6 +726,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		// tanı: "video bir anda duraklıyor" — kim duraklattı (Menü → Tanı günlüğü)
 		if (isPlaying()) me.aap.fermata.ui.fragment.YoldaLog.add("Oynatma duraklatıldı: " + pauseCaller()
 				+ " · " + eng.getClass().getSimpleName());
+		me.aap.fermata.ui.fragment.YoldaMusicPlayer.notePause(); // sitede çalan şarkı: sayfa ölürse kendiliğinden çalmasın
 		eng.pause();
 		eng.getPosition().and(eng.getSpeed()).main().onSuccess(h -> {
 			if (eng != getEngine()) return;
