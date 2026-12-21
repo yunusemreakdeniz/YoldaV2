@@ -196,6 +196,12 @@ public class YoldaPlaybackTest {
 		// Eski oynatıcı hemen susturulur; ses çıkışının bırakılması arka planda biraz sürebilir
 		boolean silent = waitFor(20_000, () -> playing(am) == 0);
 		Log.i(TAG, "Kapatınca çalan ses akışı: " + playing(am));
+		if (!silent) { // tanı: kalan akış kimin (yayın, motor, oturum durumu, uygulama günlüğü)
+			for (android.media.AudioPlaybackConfiguration c : am.getActivePlaybackConfigurations()) Log.i(TAG, "KALAN SES AKIŞI " + c);
+			Log.i(TAG, "KALAN oynatıcı: " + onMain(a -> a.getMediaSessionCallback().isPlaying() + " · "
+					+ a.getCurrentPlayable() + " · " + a.getMediaSessionCallback().getEngine()));
+			for (String l : YoldaLog.read(ctx()).split("\n")) Log.i(TAG, "KALAN GÜNLÜK " + l);
+		}
 		assertTrue("Kapatınca ses tamamen kesilmeli (" + playing(am) + " akış)", silent);
 	}
 
