@@ -122,7 +122,9 @@ public class TripFragment extends MainActivityFragment {
 					YoldaStyle.toast(ctx, on ? YoldaRadar.stopTripByHand(ctx) : YoldaRadar.startTripByHand(ctx));
 					render();
 				});
-		col.addView(YoldaKit.header(ctx, "Yolculuk özeti", monthLine(ctx), toggle));
+		// boşken açıklama aşağıdaki kutuda: başlıkta aynı cümle ikinci kez yazılmasın
+		String ml = YoldaRadar.tripItems(ctx).isEmpty() ? "Henüz yolculuk yok" : monthLine(ctx);
+		col.addView(YoldaKit.header(ctx, "Yolculuk özeti", ml, toggle));
 		if (on) YoldaKit.add(col, YoldaKit.note(ctx, R.drawable.yi_car, YoldaKit.GOOD,
 				String.format(new Locale("tr"), "Yolculuk sürüyor · %.1f km", YoldaRadar.tripMeters() / 1000f)), 12);
 		else if (!car) YoldaKit.add(col, YoldaKit.text(ctx, "Android Auto'ya bağlanınca yolculuk kendiliğinden başlar ve biter.", 13,

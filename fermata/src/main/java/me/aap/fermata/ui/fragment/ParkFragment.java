@@ -159,7 +159,7 @@ public class ParkFragment extends MainActivityFragment {
 			}
 			YoldaKit.add(cs[0], YoldaKit.list(ctx, timer), 12);
 		} else {
-			cs[0].addView(YoldaKit.empty(ctx, "Aracın yeri henüz kayıtlı değil. Park edince aşağıdaki düğmeye dokun ya da "
+			cs[0].addView(YoldaKit.empty(ctx, "Aracın yeri henüz kayıtlı değil. Park edince “Buraya park ettim”e dokun ya da "
 					+ "kendiliğinden kaydetmeyi aç.", null));
 		}
 
