@@ -174,8 +174,9 @@ public class WeatherFragment extends MainActivityFragment {
 		TextView temp = YoldaKit.one(ctx, d.temp() + "°", 60, false, t.ink);
 		temp.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
 		bt.addView(temp);
-		TextView cond = YoldaKit.text(ctx, YoldaWeather.text(d.code()) + " · hissedilen " + d.feels() + "°", 16, true, t.ink);
-		cond.setMaxLines(2); // dar kartta "Kapalı · hissedilen…" kesilmesin
+		// durum ve hissedilen ayrı satırda: dar telefonda "Çisenti · hissedilen" üç satıra bölünüp değer kesiliyordu
+		TextView cond = YoldaKit.text(ctx, YoldaWeather.text(d.code()) + "\nhissedilen " + d.feels() + "°", 16, true, t.ink);
+		cond.setMaxLines(3);
 		bt.addView(cond);
 		LinearLayout.LayoutParams btl = new LinearLayout.LayoutParams(0, -2, 1f);
 		btl.leftMargin = dp(14);
@@ -293,6 +294,7 @@ public class WeatherFragment extends MainActivityFragment {
 		b.setPadding(dp(10), dp(10), dp(10), dp(10));
 		b.addView(YoldaKit.label(ctx, k));
 		TextView vv = YoldaKit.one(ctx, v, 16, true, t.ink);
+		YoldaKit.shrinkable(vv); // dar telefonda "10 km…" diye kesiliyordu: önce küçülsün
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
 		lp.topMargin = dp(4);
 		b.addView(vv, lp);
