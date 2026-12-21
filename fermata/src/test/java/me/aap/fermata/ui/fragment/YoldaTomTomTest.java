@@ -1,5 +1,6 @@
 package me.aap.fermata.ui.fragment;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -90,5 +91,27 @@ public class YoldaTomTomTest {
 		} finally {
 			YoldaTomTom.keyBad = old;
 		}
+	}
+
+	/**
+	 * Harita ile TomTom çelişince (araç günlüğü 21 Ara 20:51: TomTom 82 derken haritada 50 yazılı yola geçildi,
+	 * bir dakika "102 / 50" diye yanlış bip): emin olunana dek bip yok, TomTom bu yol için yanıtlayınca o geçerli.
+	 */
+	@Test
+	public void haritaIleTomTomCelisince() {
+		// haritada yazılı değil: TomTom varsa o (eskisi gibi)
+		assertArrayEquals(new int[]{82, 0, 0}, YoldaTomTom.resolve(50, true, 82, -1));
+		assertArrayEquals(new int[]{50, 1, 0}, YoldaTomTom.resolve(50, true, 0, -1));
+		assertArrayEquals(new int[]{70, 0, 0}, YoldaTomTom.resolve(0, false, 70, -1));
+		assertArrayEquals(new int[]{0, 0, 0}, YoldaTomTom.resolve(0, false, 0, -1));
+		// yazılı ve uyuşuyor / TomTom yok: harita
+		assertArrayEquals(new int[]{50, 0, 0}, YoldaTomTom.resolve(50, false, 50, -1));
+		assertArrayEquals(new int[]{50, 0, 0}, YoldaTomTom.resolve(50, false, 0, -1));
+		// yazılı, eldeki TomTom önceki yol için ve farklı: tahmin sayılır (bip yok), yeniden sorulur
+		assertArrayEquals(new int[]{50, 1, 1}, YoldaTomTom.resolve(50, false, 82, -1));
+		// TomTom bu yol için yanıtladı: çelişirse TomTom, "sınır yok" derse harita
+		assertArrayEquals(new int[]{82, 0, 0}, YoldaTomTom.resolve(50, false, 82, 82));
+		assertArrayEquals(new int[]{50, 0, 0}, YoldaTomTom.resolve(50, false, 82, 0));
+		assertArrayEquals(new int[]{30, 0, 0}, YoldaTomTom.resolve(50, false, 30, 30));
 	}
 }

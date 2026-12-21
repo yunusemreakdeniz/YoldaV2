@@ -38,6 +38,43 @@ public final class YoldaTomTom {
 	private static final ArrayDeque<double[]> pts = new ArrayDeque<>();
 	private static volatile int limit;
 	private static volatile long limitAt, lastAskAt, backoffUntil;
+	/** Son yanıt (sınır yoksa da): zamanı (duvar saati), değeri (0: bu yolda yok) ve sorulan nokta. */
+	private static volatile long answerAt;
+	private static volatile int answerVal;
+	private static volatile double answerLat = Double.NaN, answerLon = Double.NaN;
+	/** Harita ile TomTom çelişiyor: elde geçerli bir sınır olsa da bu yol için yeniden sorulur. */
+	static volatile boolean recheck;
+
+	/**
+	 * Bulunulan yol için TomTom'un yanıtı: yol {@code roadSince}'ten (duvar saati) sonra sorulup yanıtlandıysa ve
+	 * sorulan noktaya yakınsa değeri (0: bu yolda sınır yok), yoksa -1 (bu yol için bilinmiyor).
+	 */
+	public static int answerFor(long roadSince, double la, double lo) {
+		long at = answerAt;
+		if ((at == 0) || (at <= roadSince) || !valid(System.currentTimeMillis(), at, YoldaRadarCore.dist(answerLat, answerLon, la, lo))) return -1;
+		return answerVal;
+	}
+
+	/**
+	 * Hız sınırının dayanağı (araç günlüğü 21 Ara 20:51: TomTom 82 derken haritada yazılı 50'li yola geçildi,
+	 * bir dakika boyunca "102 / 50" diye yanlış bip çaldı). Döner: {sınır, tahmin mi (1/0), TomTom'a yeniden sor (1/0)}.
+	 *
+	 * @param osm      haritadaki sınır (0: yok)
+	 * @param osmEst   haritadaki sınır yol türünden tahmin mi
+	 * @param ttCur    elde geçerli TomTom sınırı (0: yok; başka yol için sorulmuş olabilir)
+	 * @param ttRoad   bu yol için TomTom yanıtı: -1 bilinmiyor, 0 sınır yok, &gt;0 sınır
+	 */
+	static int[] resolve(int osm, boolean osmEst, int ttCur, int ttRoad) {
+		if ((osm == 0) || osmEst) { // haritada yazılı değil: varsa TomTom (eskisi gibi)
+			if (ttCur > 0) return new int[]{ttCur, 0, 0};
+			return new int[]{osm, (osm > 0) ? 1 : 0, 0};
+		}
+		if (ttRoad > 0) return new int[]{ttRoad, 0, 0}; // TomTom bu yol için yanıtladı: çelişirse o geçerli
+		if (ttRoad == 0) return new int[]{osm, 0, 0}; // TomTom'da bu yolda sınır yok: harita
+		// bu yol için TomTom bilinmiyor; elde başka değer varsa çelişki: emin olunana dek bip yok, yeniden sorulur
+		if ((ttCur > 0) && (ttCur != osm)) return new int[]{osm, 1, 1};
+		return new int[]{osm, 0, 0};
+	}
 	/** Art arda bağlantı hatası sayısı (başarıda sıfırlanır). */
 	private static volatile int netFails;
 
@@ -182,7 +219,7 @@ public final class YoldaTomTom {
 		if ((key == null) || key.trim().isEmpty()) return cur;
 		double moved = Double.isNaN(askLat) ? Double.NaN : YoldaRadarCore.dist(askLat, askLon, la, lo);
 		SharedPreferences p = prefs(ctx);
-		if ((cur > 0) || !shouldAsk(now, lastAskAt, moved, countToday(p, false), backoffUntil)) return cur;
+		if (((cur > 0) && !recheck) || !shouldAsk(now, lastAskAt, moved, countToday(p, false), backoffUntil)) return cur;
 		java.util.List<double[]> send;
 		synchronized (pts) {
 			if (pts.size() < 2) return cur; // TomTom en az iki nokta ister
@@ -200,6 +237,11 @@ public final class YoldaTomTom {
 				if (code[0] == 200) {
 					netFails = 0;
 					int v = parse(body);
+					answerVal = Math.max(0, v);
+					answerLat = la;
+					answerLon = lo;
+					answerAt = System.currentTimeMillis();
+					recheck = false;
 					if (v > 0) {
 						limit = v;
 						limitAt = System.currentTimeMillis();

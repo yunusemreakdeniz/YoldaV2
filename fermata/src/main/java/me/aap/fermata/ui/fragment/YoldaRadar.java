@@ -95,6 +95,10 @@ public final class YoldaRadar {
 	public static volatile Road road;
 	public static volatile int limit;
 	private static int ttLogged;
+	/** Bulunulan yolun eşleştiği an (duvar saati): TomTom yanıtı bu yol için mi. */
+	private static long roadSince;
+	/** Harita / TomTom çelişkisi günlüğe bir kez (değişince). */
+	private static String conflictLogged;
 	public static volatile boolean limitEstimated;
 	public static volatile Ahead ahead;
 	/** Testler için: son verilen uyarı cümlesi. */
@@ -417,22 +421,33 @@ public final class YoldaRadar {
 			double h = ((speedKmh >= 0) && (speedKmh < 8)) ? -1 : hd;
 			r = roadLock.update(SystemClock.elapsedRealtime(), la, lo, h, new ArrayList<>(roads.values()));
 		}
-		if ((r != null) && ((road == null) || (road.id() != r.id()))) // yol değişti: sınırın dayanağı tanı günlüğüne
+		if ((r != null) && ((road == null) || (road.id() != r.id()))) { // yol değişti: sınırın dayanağı tanı günlüğüne
 			YoldaLog.add(YoldaRadarCore.limitLog(r.highway(), r.limit(), r.estimated(), inSettlement));
-		road = r;
-		if (r != null) {
-			limit = r.limit();
-			limitEstimated = r.estimated();
-		} else {
-			limit = 0;
+			roadSince = System.currentTimeMillis();
 		}
-		// OSM'de sınır yazılı değilse (yok ya da tahmin): kullanıcının TomTom anahtarı varsa TomTom'un sınırı
-		int tt = YoldaTomTom.onPosition(ctx, la, lo, hd, (r == null) || r.estimated() || (r.limit() == 0));
-		if ((tt > 0) && ((r == null) || r.estimated() || (r.limit() == 0))) {
+		road = r;
+		int osm = (r != null) ? r.limit() : 0;
+		boolean osmEst = (r == null) || r.estimated();
+		boolean written = (osm > 0) && !osmEst;
+		// OSM'de sınır yazılı değilse (yok ya da tahmin) ya da haritayla çelişiyorsa: kullanıcının TomTom anahtarı
+		// varsa TomTom'un sınırı (bkz. YoldaTomTom.resolve)
+		int tt = YoldaTomTom.onPosition(ctx, la, lo, hd, !written || YoldaTomTom.recheck);
+		int ttRoad = written ? YoldaTomTom.answerFor(roadSince, la, lo) : -1;
+		int[] res = YoldaTomTom.resolve(osm, osmEst, tt, ttRoad);
+		limit = res[0];
+		limitEstimated = (res[1] == 1);
+		YoldaTomTom.recheck = (res[2] == 1);
+		if (written && (tt > 0) && (tt != osm)) {
+			String c = osm + "/" + tt + "/" + ttRoad;
+			if (!c.equals(conflictLogged)) {
+				conflictLogged = c;
+				YoldaLog.add("Hız sınırı çelişkisi: haritada " + osm + ", TomTom " + ((ttRoad > 0) ? ttRoad : tt)
+						+ ((ttRoad > 0) ? " (bu yol için) → TomTom" : " (önceki yol) → emin olunana dek uyarı yok, TomTom'a soruluyor"));
+			}
+		}
+		if ((tt > 0) && (limit == tt) && !limitEstimated) {
 			if (tt != ttLogged) YoldaLog.add("Hız sınırı " + tt + " · TomTom"); // yalnız değişince (her konumda yazıyordu)
 			ttLogged = tt;
-			limit = tt;
-			limitEstimated = false;
 		}
 		if (tt <= 0) ttLogged = 0;
 		if ((r == null) || needFetch(la, lo)) fetchRoads(la, lo);
