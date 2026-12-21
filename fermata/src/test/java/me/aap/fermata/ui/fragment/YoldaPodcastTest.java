@@ -23,7 +23,7 @@ public class YoldaPodcastTest {
 		assertEquals(2, e.size());
 		assertEquals("Bölüm 2 & final", e.get(0).title());
 		assertEquals("https://f/2.mp3", e.get(0).audio());
-		assertEquals("Tue, 18 Nov 2026", e.get(0).date());
+		assertEquals("18 Kas 2026", e.get(0).date()); // İngilizce RSS tarihi Türkçe gösterilir
 		assertEquals(3723, e.get(0).durSec());
 		assertEquals("1 sa 2 dk", YoldaPodcast.durText(3723));
 		assertEquals("45 dk", YoldaPodcast.durText(2710));

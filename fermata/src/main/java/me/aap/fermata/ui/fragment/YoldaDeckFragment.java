@@ -11329,12 +11329,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					List<YoldaSports.Match>[] ms = YoldaSports.matches(ctx, false);
 					if (!ms[0].isEmpty()) {
 						YoldaSports.Match m = ms[0].get(0);
-						return new Glance(m.hs() + "–" + m.as(), cut(m.home() + " - " + m.away(), 26), "Son maç · " + m.date(), muted);
+						return new Glance(m.hs() + "–" + m.as(), cut(m.home() + " - " + m.away(), 26), "Son maç · " + YoldaSports.Match.day(m.date()), muted);
 					}
 					if (!ms[1].isEmpty()) {
 						YoldaSports.Match m = ms[1].get(0);
-						return new Glance(m.time().isEmpty() ? m.date() : m.time(), cut(m.home() + " - " + m.away(), 26),
-								"Sıradaki · " + m.date(), muted);
+						return new Glance(m.time().isEmpty() ? YoldaSports.Match.day(m.date()) : m.time(), cut(m.home() + " - " + m.away(), 26),
+								"Sıradaki · " + YoldaSports.Match.day(m.date()), muted);
 					}
 					return null;
 				}

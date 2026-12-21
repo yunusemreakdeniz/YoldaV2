@@ -65,11 +65,25 @@ public final class YoldaPodcast {
 			Matcher d = DATE.matcher(it);
 			Matcher du = DUR.matcher(it);
 			String date = d.find() ? d.group(1).trim() : "";
-			if (date.length() > 16) date = date.substring(0, 16); // "Tue, 18 Nov 2026"
+			date = trDate(date); // "Tue, 18 Nov 2026 07:00:00 GMT" → "18 Kas 2026"
 			out.add(new Episode(t.find() ? YoldaInfo.unescape(t.group(1)).trim() : "Bölüm", YoldaInfo.unescape(e.group(1)), date,
 					du.find() ? duration(du.group(1).trim()) : 0));
 		}
 		return out;
+	}
+
+	/** RSS tarihi (İngilizce, "Tue, 18 Nov 2026 …") → "18 Kas 2026"; okunamazsa ilk 16 harfi. */
+	static String trDate(String d) {
+		String s = d.trim();
+		int comma = s.indexOf(',');
+		String body = (comma >= 0) ? s.substring(comma + 1).trim() : s;
+		try {
+			java.text.SimpleDateFormat in = new java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.ENGLISH);
+			java.util.Date dt = in.parse(body, new java.text.ParsePosition(0));
+			if (dt != null) return new java.text.SimpleDateFormat("d MMM yyyy", new java.util.Locale("tr")).format(dt);
+		} catch (Exception ignore) {
+		}
+		return (s.length() > 16) ? s.substring(0, 16) : s;
 	}
 
 	/** "1:02:03" / "45:10" / "2710" → saniye. */
