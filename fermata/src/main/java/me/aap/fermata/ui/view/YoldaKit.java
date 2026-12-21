@@ -529,7 +529,11 @@ public final class YoldaKit {
 			r.addView(it, ip);
 		}
 		LinearLayout tl = vbox(c);
-		tl.addView(one(c, title, 16, true, theme(c).ink));
+		// dar telefonda ad tek satıra sığmıyordu ("Radar ve sürüş yardımcıl…"): gerekirse iki satır
+		TextView tt = text(c, title, 16, true, theme(c).ink);
+		tt.setMaxLines(2);
+		tt.setEllipsize(TextUtils.TruncateAt.END);
+		tl.addView(tt);
 		if ((sub != null) && !sub.isEmpty()) {
 			TextView s = text(c, sub, 13, false, theme(c).muted);
 			s.setMaxLines(2);

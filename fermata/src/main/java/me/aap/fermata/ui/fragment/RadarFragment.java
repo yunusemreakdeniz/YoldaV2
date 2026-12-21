@@ -176,6 +176,7 @@ public class RadarFragment extends MainActivityFragment {
 		liveSpeed.setLetterSpacing(-0.03f);
 		sp.addView(liveSpeed);
 		liveUnit = YoldaKit.one(ctx, speedUnit(ctx), 16, true, t.muted);
+		YoldaKit.shrinkable(liveUnit); // dar telefonda "GPS bekleniy…" diye kesiliyordu
 		LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(-2, -2);
 		ul.leftMargin = dp(6);
 		ul.bottomMargin = dp(8);
