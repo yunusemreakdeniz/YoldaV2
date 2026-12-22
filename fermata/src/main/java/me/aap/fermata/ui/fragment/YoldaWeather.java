@@ -477,6 +477,33 @@ public final class YoldaWeather {
 		return "Gök gürültülü";
 	}
 
+	/**
+	 * Şu anki hava simgesi: gece açık / az bulutluda güneş yerine ay (gece 02:27'de "☀️ Açık" görünüyordu).
+	 * Konum bilinmiyorsa gündüz simgesi.
+	 */
+	public static String emojiNow(int code) {
+		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
+		if ((code <= 2) && !Double.isNaN(la) && !Double.isNaN(lo) && isNight(System.currentTimeMillis(), la, lo))
+			return (code <= 1) ? "🌙" : "☁️";
+		return emoji(code);
+	}
+
+	/** Güneş ufkun altında mı (yaklaşık güneş yüksekliği, -0,833° kırılma payıyla). */
+	static boolean isNight(long utcMs, double lat, double lon) {
+		double d = utcMs / 86_400_000.0 + 2440587.5 - 2451545.0; // J2000'den bu yana gün
+		double g = Math.toRadians((357.529 + 0.98560028 * d) % 360);
+		double q = (280.459 + 0.98564736 * d) % 360;
+		double l = Math.toRadians(q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g));
+		double e = Math.toRadians(23.439 - 0.00000036 * d);
+		double ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l));
+		double dec = Math.asin(Math.sin(e) * Math.sin(l));
+		double gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+		double ha = Math.toRadians(gmst * 15 + lon) - ra;
+		double p = Math.toRadians(lat);
+		double alt = Math.asin(Math.sin(p) * Math.sin(dec) + Math.cos(p) * Math.cos(dec) * Math.cos(ha));
+		return Math.toDegrees(alt) < -0.833;
+	}
+
 	public static String emoji(int code) {
 		if (code == 0) return "☀️";
 		if (code <= 2) return "⛅";

@@ -1035,7 +1035,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			weather = wn;
 			YoldaStyle.invalidateBackdrop();
 			if (phWeather != null) phWeather.setText(wn.temp() + "°");
-			if (phWeatherIcon != null) phWeatherIcon.setText(YoldaWeather.emoji(wn.code()));
+			if (phWeatherIcon != null) phWeatherIcon.setText(YoldaWeather.emojiNow(wn.code()));
 			if (phWeatherPlace != null) phWeatherPlace.setText(wn.place());
 			if (phWeatherCond != null) phWeatherCond.setText(shortCond(wn.code()));
 		});
@@ -2278,7 +2278,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		wp.setClickable(true);
 		wp.setContentDescription("Hava durumu");
 		wp.setOnClickListener(v -> a.showFragment(R.id.yolda_weather_fragment));
-		phWeatherIcon = text(ctx, (weather != null) ? YoldaWeather.emoji(weather.code()) : "☁", 18, false, 0xFFFFC857);
+		phWeatherIcon = text(ctx, (weather != null) ? YoldaWeather.emojiNow(weather.code()) : "☁", 18, false, 0xFFFFC857);
 		wp.addView(phWeatherIcon);
 		phWeather = text(ctx, (weather != null) ? (weather.temp() + "°") : "—", 16, true, 0xFFFFFFFF);
 		phWeather.setPadding(dp(6), 0, 0, 0);
@@ -2464,7 +2464,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout wl = hrow(ctx);
 		wl.setGravity(Gravity.CENTER_VERTICAL);
 		wl.setPadding(0, dp(3), 0, 0);
-		phWeatherIcon = text(ctx, (weather != null) ? YoldaWeather.emoji(weather.code()) : "", 13, false, t.muted);
+		phWeatherIcon = text(ctx, (weather != null) ? YoldaWeather.emojiNow(weather.code()) : "", 13, false, t.muted);
 		wl.addView(phWeatherIcon);
 		phWeather = text(ctx, (weather != null) ? (" " + weather.temp() + "°") : "", 13, false, t.muted);
 		wl.addView(phWeather);
@@ -5492,7 +5492,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		top.addView(big);
 		LinearLayout side = vbox(ctx);
 		side.setPadding(dp(14), 0, 0, dp(4));
-		TextView cond = text(ctx, YoldaWeather.emoji(w.code()) + "  " + YoldaWeather.text(w.code()), lowFx ? 18 : 16, true, 0xFFFFFFFF);
+		TextView cond = text(ctx, YoldaWeather.emojiNow(w.code()) + "  " + YoldaWeather.text(w.code()), lowFx ? 18 : 16, true, 0xFFFFFFFF);
 		YoldaKit.shrinkable(cond);
 		side.addView(cond);
 		int[] hl = hiLo(w);
@@ -6780,7 +6780,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			l2 = "Rotada " + show.place() + " " + YoldaRouteWeather.hhmm(show.etaMs()) + " · " + YoldaRouteWeather.cond(show.code(), show.temp());
 			l2c = (ws != null) ? 0xFFFDBA74 : 0xFF7DD3FC;
 		}
-		View main = bigBody(ctx, emojiBox(ctx, YoldaWeather.emoji(w.code())), w.temp() + "°", 0xFFFFFFFF,
+		View main = bigBody(ctx, emojiBox(ctx, YoldaWeather.emojiNow(w.code())), w.temp() + "°", 0xFFFFFFFF,
 				YoldaWeather.text(w.code()) + " · En yüksek " + hl[0] + "° · En düşük " + hl[1] + "°", l2, l2c,
 				box ? (room - 100) : room);
 		if (!box) {
@@ -8161,7 +8161,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			c.setVisibility(View.GONE);
 			return;
 		}
-		c.setText(YoldaWeather.emoji(weather.code()) + " " + weather.temp() + "°");
+		c.setText(YoldaWeather.emojiNow(weather.code()) + " " + weather.temp() + "°");
 		c.setContentDescription("Hava: " + weather.temp() + " derece, " + YoldaWeather.text(weather.code()) + ". Ayrıntı için dokun");
 		c.setVisibility(View.VISIBLE);
 	}

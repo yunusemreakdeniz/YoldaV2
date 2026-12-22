@@ -169,7 +169,7 @@ public class WeatherFragment extends MainActivityFragment {
 		// Şimdi: büyük sıcaklık, durum, en yüksek / en düşük; altında üç değer kutusu ve UV / hava kalitesi rozetleri
 		LinearLayout now = YoldaKit.card(ctx, 18, 24);
 		LinearLayout top = YoldaKit.hbox(ctx);
-		top.addView(YoldaKit.text(ctx, YoldaWeather.emoji(d.code()), 52, false, t.ink));
+		top.addView(YoldaKit.text(ctx, YoldaWeather.emojiNow(d.code()), 52, false, t.ink));
 		LinearLayout bt = YoldaKit.vbox(ctx);
 		TextView temp = YoldaKit.one(ctx, d.temp() + "°", 60, false, t.ink);
 		temp.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
