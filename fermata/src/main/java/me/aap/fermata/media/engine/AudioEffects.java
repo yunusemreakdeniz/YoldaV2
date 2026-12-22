@@ -27,6 +27,15 @@ public class AudioEffects {
 	private final Virtualizer virtualizer;
 	private final BassBoost bassBoost;
 	private final LoudnessEnhancer loudnessEnhancer;
+	private final int session;
+	private boolean released;
+	/**
+	 * Oturum başına canlı efektler. VLC motorları aynı ses oturumunu paylaşıyor: hızlı kanal geçişinde yeni motorun
+	 * efektleri kontrolü alırken eskisi bırakılıyordu; Android'in bırakılmakta olan efekte gönderdiği "kontrol değişti"
+	 * geri çağrısı süreci yerel olarak düşürüyordu (JNI: invalid global reference, libaudioeffect_jni effectCallback;
+	 * emülatör testi 22 Ara). Yeni efektler kurulmadan önce aynı oturumun eskileri bırakılır.
+	 */
+	private static final java.util.Map<Integer, AudioEffects> live = new java.util.HashMap<>();
 
 	/**
 	 * Desteklenen efektler. Ses sunucusu o an çökmüş / yeniden başlıyorsa queryEffects() null döner: eskiden sınıf
@@ -58,11 +67,33 @@ public class AudioEffects {
 	}
 
 	private AudioEffects(int priority, int audioSessionId) {
-		equalizer = supported(EQUALIZER) ? new Equalizer(priority, audioSessionId) : null;
-		virtualizer = SDK_INT < VANILLA_ICE_CREAM && supported(VIRTUALIZER) ?
-				new Virtualizer(priority, audioSessionId) : null;
-		bassBoost = supported(BASS_BOOST) ? new BassBoost(priority, audioSessionId) : null;
-		loudnessEnhancer = supported(LOUDNESS_ENHANCER) ? new LoudnessEnhancer(audioSessionId) : null;
+		session = audioSessionId;
+		// biri kurulamazsa öncekiler bırakılır: bırakılmadan çöpe giden efekt yerelde geri çağrı almaya devam ediyordu
+		Equalizer eq = null;
+		Virtualizer vi = null;
+		BassBoost bb = null;
+		try {
+			eq = supported(EQUALIZER) ? new Equalizer(priority, audioSessionId) : null;
+			vi = SDK_INT < VANILLA_ICE_CREAM && supported(VIRTUALIZER) ? new Virtualizer(priority, audioSessionId) : null;
+			bb = supported(BASS_BOOST) ? new BassBoost(priority, audioSessionId) : null;
+			loudnessEnhancer = supported(LOUDNESS_ENHANCER) ? new LoudnessEnhancer(audioSessionId) : null;
+		} catch (RuntimeException ex) {
+			quietRelease(eq);
+			quietRelease(vi);
+			quietRelease(bb);
+			throw ex;
+		}
+		equalizer = eq;
+		virtualizer = vi;
+		bassBoost = bb;
+	}
+
+	private static void quietRelease(@Nullable AudioEffect e) {
+		if (e == null) return;
+		try {
+			e.release();
+		} catch (Throwable ignore) {
+		}
 	}
 
 	private static boolean supported(byte type) {
@@ -72,16 +103,20 @@ public class AudioEffects {
 	@Nullable
 	public static AudioEffects create(int priority, int audioSessionId) {
 		if (supported() == 0) return null;
+		synchronized (live) {
+			AudioEffects old = live.remove(audioSessionId);
+			if (old != null) old.release();
+		}
 
 		try {
-			return new AudioEffects(priority, audioSessionId);
+			return register(new AudioEffects(priority, audioSessionId));
 		} catch (Exception ex) {
 			// Sometimes it fails with RuntimeException: AudioEffect: set/get parameter error
 			Log.w("Failed to create AudioEffects - retrying...");
 
 			try {
 				Thread.sleep(300);
-				return new AudioEffects(priority, audioSessionId);
+				return register(new AudioEffects(priority, audioSessionId));
 			} catch (Exception ex1) {
 				Log.e(ex1, "Failed to create AudioEffects");
 				return null;
@@ -109,10 +144,23 @@ public class AudioEffects {
 		return loudnessEnhancer;
 	}
 
+	private static AudioEffects register(AudioEffects e) {
+		synchronized (live) {
+			live.put(e.session, e);
+		}
+		return e;
+	}
+
+	/** Birden çok kez çağrılabilir; biri hata verse de diğerleri bırakılır. */
 	public void release() {
-		if (equalizer != null) equalizer.release();
-		if (virtualizer != null) virtualizer.release();
-		if (bassBoost != null) bassBoost.release();
-		if (loudnessEnhancer != null) loudnessEnhancer.release();
+		synchronized (live) {
+			if (released) return;
+			released = true;
+			if (live.get(session) == this) live.remove(session);
+		}
+		quietRelease(equalizer);
+		quietRelease(virtualizer);
+		quietRelease(bassBoost);
+		quietRelease(loudnessEnhancer);
 	}
 }

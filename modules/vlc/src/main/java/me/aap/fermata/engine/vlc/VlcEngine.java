@@ -521,10 +521,13 @@ public class VlcEngine extends MediaEngineBase
 
 	@Override
 	public void close() {
-		stop();
-		super.close();
-		player.release();
-		if (effects != null) effects.release();
+		try {
+			stop();
+			super.close();
+			player.release();
+		} finally { // oynatıcı bırakılırken hata olsa da efektler bırakılsın (bırakılmayan efekt yerelde çöküyordu)
+			if (effects != null) effects.release();
+		}
 	}
 
 	@Override
