@@ -510,7 +510,7 @@ public final class YoldaRail extends LinearLayout {
 		String d = new SimpleDateFormat("EEEE, d MMMM", new Locale("tr")).format(now);
 		date.setText(d.isEmpty() ? d : (Character.toUpperCase(d.charAt(0)) + d.substring(1)));
 		YoldaWeather.Now w = YoldaWeather.cachedNow();
-		wx.setText((w == null) ? "" : (YoldaWeather.emoji(w.code()) + " " + w.temp() + "° · " + shortCond(w.code())));
+		wx.setText((w == null) ? "" : (YoldaWeather.emojiNow(w.code()) + " " + w.temp() + "° · " + shortCond(w.code())));
 		wx.setVisibility((w == null) ? GONE : VISIBLE);
 	}
 
