@@ -483,6 +483,11 @@ public final class YoldaWeather {
 	 */
 	public static String emojiNow(int code) {
 		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
+		double[] wl = cachedLl; // konum henüz yoksa havanın alındığı yer (açılışta ☀️ kalmasın)
+		if ((Double.isNaN(la) || Double.isNaN(lo)) && (wl != null) && (wl.length >= 2)) {
+			la = wl[0];
+			lo = wl[1];
+		}
 		if ((code <= 2) && !Double.isNaN(la) && !Double.isNaN(lo) && isNight(System.currentTimeMillis(), la, lo))
 			return (code <= 1) ? "🌙" : "☁️";
 		return emoji(code);
