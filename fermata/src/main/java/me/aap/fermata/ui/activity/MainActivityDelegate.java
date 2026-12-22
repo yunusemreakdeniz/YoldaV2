@@ -1346,8 +1346,13 @@ public class MainActivityDelegate extends ActivityDelegate
 			int bodyGap = (main.getHeight() - main.getPaddingBottom()) - body.getBottom();
 			// dikeyde alttaki sayfa çubuğu (gezinme) gerçek bir öğe: boşluk sayılmaz (her açılışta yanlış uyarı veriyordu)
 			View nb = findViewById(R.id.nav_bar);
+			// cam kapsül kipinde çubuğun üst/alt kenar payı da (alt 14 dp) onun yeridir: 64 + 14 = 78 dp her dikey açılışta
+			// boşluk sanılıp düzen boşuna yeniden kuruluyordu
+			int nbm = 0;
+			if ((nb != null) && (nb.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams nlp))
+				nbm = nlp.topMargin + nlp.bottomMargin;
 			if ((nb != null) && (nb.getVisibility() == VISIBLE) && (nb.getHeight() > 0) && (nb.getTop() >= body.getBottom() - slack)
-					&& (Math.abs(gap - nb.getHeight()) <= slack)) {
+					&& (Math.abs(gap - nb.getHeight() - nbm) <= slack)) {
 				homeGapSeen = gap;
 				return false;
 			}
