@@ -480,7 +480,7 @@ public class PreferenceView extends ConstraintLayout {
 						int id = (o.valuesMap == null) ? i : o.valuesMap[i];
 						map.put(res.getString(o.values[i]), id);
 					}
-				} else {
+				} else if (o.stringValues != null) {
 					for (int i = 0; i < o.stringValues.length; i++) {
 						if (!o.valuesFilter.apply(i)) continue;
 						int id = (o.valuesMap == null) ? i : o.valuesMap[i];
@@ -516,12 +516,16 @@ public class PreferenceView extends ConstraintLayout {
 		int value = o.store.getIntPref(o.pref);
 		int idx = (o.valuesMap == null) ? value : CollectionUtils.indexOf(o.valuesMap, value);
 
-		if (idx != -1) {
+		// Liste boş olabilir (ör. TTS dilleri henüz gelmemiş): dizi dışına taşmasın, çökmesin.
+		int n = (o.values != null) ? o.values.length : ((o.stringValues != null) ? o.stringValues.length : 0);
+		if ((idx >= 0) && (idx < n)) {
 			if (o.values != null) {
 				text.get().setText(res.getString(resId, res.getString(o.values[idx])));
 			} else {
 				text.get().setText(res.getString(resId, o.stringValues[idx]));
 			}
+		} else if (n == 0) {
+			text.get().setText(res.getString(resId, "—"));
 		}
 	}
 
