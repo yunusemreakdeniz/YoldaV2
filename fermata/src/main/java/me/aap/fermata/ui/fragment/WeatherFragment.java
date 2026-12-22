@@ -223,7 +223,7 @@ public class WeatherFragment extends MainActivityFragment {
 				c.setGravity(Gravity.CENTER_HORIZONTAL);
 				c.setMinimumWidth(dp(62));
 				c.addView(YoldaKit.one(ctx, h.time(), 13, false, t.muted));
-				TextView ic = YoldaKit.text(ctx, YoldaWeather.emoji(h.code()), 22, false, t.ink);
+				TextView ic = YoldaKit.text(ctx, YoldaWeather.emojiAt(h.code(), h.time(), d.sunrise(), d.sunset()), 22, false, t.ink);
 				LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-2, -2);
 				il.topMargin = dp(4);
 				c.addView(ic, il);

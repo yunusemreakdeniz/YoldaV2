@@ -1,5 +1,6 @@
 package me.aap.fermata.ui.fragment;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -32,5 +33,16 @@ public class YoldaWeatherNightTest {
 	public void ekvator() {
 		assertFalse(YoldaWeather.isNight(t("2026-03-20T12:00:00Z"), 0, 0));
 		assertTrue(YoldaWeather.isNight(t("2026-03-20T00:00:00Z"), 0, 0));
+	}
+
+	@Test
+	public void saatlikTahminGeceAySimgesi() {
+		String sun = YoldaWeather.emoji(0);
+		assertEquals("🌙", YoldaWeather.emojiAt(0, "21:00", "08:12", "17:35"));
+		assertEquals("🌙", YoldaWeather.emojiAt(1, "03:00", "08:12", "17:35"));
+		assertEquals("☁️", YoldaWeather.emojiAt(2, "17:35", "08:12", "17:35"));
+		assertEquals(sun, YoldaWeather.emojiAt(0, "12:00", "08:12", "17:35"));
+		assertEquals(sun, YoldaWeather.emojiAt(0, "21:00", "", ""));
+		assertEquals(YoldaWeather.emoji(61), YoldaWeather.emojiAt(61, "23:00", "08:12", "17:35"));
 	}
 }

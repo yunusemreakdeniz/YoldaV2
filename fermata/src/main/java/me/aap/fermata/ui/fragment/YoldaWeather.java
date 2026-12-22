@@ -488,6 +488,21 @@ public final class YoldaWeather {
 		return emoji(code);
 	}
 
+	/**
+	 * Saatlik tahmin simgesi: saat ("21:00") gün doğumundan önce ya da batımından sonraysa açık / az bulutluda ay.
+	 * Doğuş/batış bilinmiyorsa gündüz simgesi. Gece yarısını aşan saatler bugünün doğuş/batışıyla yaklaşık değerlendirilir.
+	 */
+	public static String emojiAt(int code, String time, String rise, String set) {
+		if ((code <= 2) && isHm(time) && isHm(rise) && isHm(set) && ((time.compareTo(rise) < 0) || (time.compareTo(set) >= 0)))
+			return (code <= 1) ? "🌙" : "☁️";
+		return emoji(code);
+	}
+
+	private static boolean isHm(String s) {
+		return (s != null) && (s.length() >= 5) && Character.isDigit(s.charAt(0)) && Character.isDigit(s.charAt(1)) && (s.charAt(2) == ':')
+				&& Character.isDigit(s.charAt(3)) && Character.isDigit(s.charAt(4));
+	}
+
 	/** Güneş ufkun altında mı (yaklaşık güneş yüksekliği, -0,833° kırılma payıyla). */
 	static boolean isNight(long utcMs, double lat, double lon) {
 		double d = utcMs / 86_400_000.0 + 2440587.5 - 2451545.0; // J2000'den bu yana gün
