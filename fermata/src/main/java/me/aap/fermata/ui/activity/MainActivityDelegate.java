@@ -1344,22 +1344,38 @@ public class MainActivityDelegate extends ActivityDelegate
 			View tb = findViewById(R.id.tool_bar);
 			ControlPanelView cp = getControlPanel();
 			int bodyGap = (main.getHeight() - main.getPaddingBottom()) - body.getBottom();
-			// dikeyde alttaki sayfa çubuğu (gezinme) gerçek bir öğe: boşluk sayılmaz (her açılışta yanlış uyarı veriyordu)
-			View nb = findViewById(R.id.nav_bar);
-			// cam kapsül kipinde çubuğun üst/alt kenar payı da (alt 14 dp) onun yeridir: 64 + 14 = 78 dp her dikey açılışta
-			// boşluk sanılıp düzen boşuna yeniden kuruluyordu
-			int nbm = 0;
-			if ((nb != null) && (nb.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams nlp))
-				nbm = nlp.topMargin + nlp.bottomMargin;
-			if ((nb != null) && (nb.getVisibility() == VISIBLE) && (nb.getHeight() > 0) && (nb.getTop() >= body.getBottom() - slack)
-					&& (Math.abs(gap - nb.getHeight() - nbm) <= slack)) {
+			// gövdenin altında gerçek, görünür bir öğe varsa (dikeyde sayfa çubuğu / cam kapsül, payıyla) o yer boşluk değil.
+			// Yalnız çubuk yüksekliği sayılıyordu: kapsülün 14 dp alt payıyla 78 dp her dikey açılışta "boşluk" sanılıp
+			// düzen boşuna yeniden kuruluyordu (testte koşu başına ~190 kez, araç günlüğünde de)
+			StringBuilder below = new StringBuilder();
+			int mainBottom = main.getHeight() - (isCarActivity() ? 0 : main.getPaddingBottom());
+			int occTop = mainBottom;
+			if (main instanceof android.view.ViewGroup mg) {
+				for (int i = 0; i < mg.getChildCount(); i++) {
+					View ch = mg.getChildAt(i);
+					if ((ch == body) || (ch == tb) || (ch.getVisibility() != VISIBLE) || (ch.getHeight() <= 0)) continue; // ana ekranda araç çubuğu olmamalı
+					if (ch instanceof me.aap.utils.ui.menu.OverlayMenuView) continue; // açılır menüler yer kaplamaz
+					if (ch.getTop() < body.getBottom() - slack) continue;
+					int tm = (ch.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams ml) ? ml.topMargin : 0;
+					occTop = Math.min(occTop, ch.getTop() - tm);
+					String nm;
+					try {
+						nm = (ch.getId() == View.NO_ID) ? ch.getClass().getSimpleName() : getContext().getResources().getResourceEntryName(ch.getId());
+					} catch (Throwable ex) {
+						nm = ch.getClass().getSimpleName();
+					}
+					below.append(below.length() == 0 ? "" : ", ").append(nm).append(' ').append(ch.getHeight()).append("px");
+				}
+			}
+			if ((occTop < mainBottom) && (gap - (mainBottom - occTop) <= slack)) {
 				homeGapSeen = gap;
 				return false;
 			}
 			float dn = getContext().getResources().getDisplayMetrics().density;
 			String why = "kök alt pay " + Math.round(main.getPaddingBottom() / dn) + " dp, gövde boşluğu "
 					+ Math.round(bodyGap / dn) + " dp, gövde alt pay " + Math.round(body.getPaddingBottom() / dn)
-					+ " dp, araç çubuğu " + visName(tb) + ", oynatıcı " + visName(cp) + (isCarActivity() ? ", araç" : "");
+					+ " dp, araç çubuğu " + visName(tb) + ", oynatıcı " + visName(cp) + (isCarActivity() ? ", araç" : "")
+					+ ((below.length() > 0) ? ", altta: " + below : "");
 			if ((tb != null) && (tb.getVisibility() != GONE)) tb.setVisibility(GONE); // ana ekranın araç çubuğu yok
 			if ((cp != null) && (cp.getVisibility() == View.INVISIBLE)) cp.setVisibility(GONE); // görünmez ama yer kaplıyor
 			// araçta alttaki çubuk uygulama alanının dışında: kökte alt pay kalmışsa (videodan dönüşte) sıfırla

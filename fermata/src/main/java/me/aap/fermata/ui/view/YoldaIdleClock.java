@@ -721,7 +721,9 @@ public final class YoldaIdleClock extends View {
 		boolean simple = simpleFace(ctx);
 		float k = night ? 0.62f : 1f; // gece: her şey loş
 		int ink = night ? 0xFFB8A9A0 : 0xFFF5F2F6;
-		int accent = night ? 0xFFC0463F : YoldaStyle.signal(ctx); // temanın vurgusu (önceden sabit altın / mavi)
+		// temanın vurgusu; gece loş kipte de tema rengi (önceden sabit kırmızı #C0463F), göz almasın diye biraz koyu
+		int accent = night ? androidx.core.graphics.ColorUtils.blendARGB(YoldaStyle.signal(ctx), 0xFF000000, 0.25f)
+				: YoldaStyle.signal(ctx);
 
 		// zemin: koyu kutu yok; arkadaki kartlar gizlenir, temanın zemini görünür. v5'te çalışma alanının ince cam
 		// çerçevesi. Gece de karartma yok (araçta sağ alan simsiyah görünüyordu); loşluğu yalnız saatin kendisi verir
