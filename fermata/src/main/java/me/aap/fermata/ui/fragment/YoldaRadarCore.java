@@ -384,6 +384,14 @@ public final class YoldaRadarCore {
 		return best;
 	}
 
+	/** Konumun yola en kısa uzaklığı (m). */
+	public static double roadDist(Road r, double lat, double lon) {
+		double best = Double.MAX_VALUE;
+		double[] p = r.pts();
+		for (int i = 0; i + 3 < p.length; i += 2) best = Math.min(best, distToSeg(lat, lon, p[i], p[i + 1], p[i + 2], p[i + 3]));
+		return best;
+	}
+
 	/** Yolun konuma uyumu (küçük iyi): uzaklık + doğrultu farkı; 25 m'den uzaksa MAX_VALUE. */
 	public static double roadScore(Road r, double lat, double lon, double heading) {
 		double best = Double.MAX_VALUE;
@@ -412,6 +420,8 @@ public final class YoldaRadarCore {
 	public static final class RoadLock {
 		static final double MARGIN = 8;
 		public static final long HOLD_MS = 8000;
+		/** Yoldan bu kadar uzaktaysa tutulmaz (anlık GPS sapması değil, sıçrama). */
+		public static final double JUMP_M = 150;
 		private Road cur, pending;
 		private int hits;
 		private long lostAt;
@@ -422,6 +432,13 @@ public final class YoldaRadarCore {
 			if (best == null) {
 				pending = null;
 				if (cur == null) return null;
+				// konum yoldan çok uzağa sıçradı (GPS sıçraması / tünel çıkışı / taklit konum): eski yolun sınırı
+				// 8 sn boyunca kalıyordu (testte 9000 km öteden 88 sınırı radar göstergesinde göründü)
+				if (roadDist(cur, lat, lon) > JUMP_M) {
+					cur = null;
+					lostAt = 0;
+					return null;
+				}
 				if (lostAt == 0) lostAt = now;
 				if (now - lostAt <= HOLD_MS) return cur;
 				cur = null;

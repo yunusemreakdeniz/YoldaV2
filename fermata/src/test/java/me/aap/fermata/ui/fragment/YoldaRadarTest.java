@@ -183,6 +183,10 @@ public class YoldaRadarTest {
 		assertEquals(2, lock.update(5000, latAt(100), far, 0, roads).id());
 		assertEquals(2, lock.update(5000 + YoldaRadarCore.RoadLock.HOLD_MS, latAt(100), far, 0, roads).id());
 		assertNull(lock.update(6000 + YoldaRadarCore.RoadLock.HOLD_MS, latAt(100), far, 0, roads));
+		// konum yoldan çok uzağa sıçradı: eski yol (ve sınırı) hemen bırakılır, 8 sn tutulmaz
+		YoldaRadarCore.RoadLock l3 = new YoldaRadarCore.RoadLock();
+		assertEquals(1, l3.update(0, latAt(0), LON0, 0, roads).id());
+		assertNull(l3.update(1000, LAT0 + 1, LON0 + 1, 0, roads));
 		// dönüş: eski yol artık uymuyor → yeni yola hemen geçer
 		double dLon = 300 / (Math.cos(Math.toRadians(LAT0)) * 111_195d);
 		Road street = new Road(3, "residential", 50, true, false, new double[]{latAt(300), LON0 - dLon, latAt(300), LON0 + dLon});
