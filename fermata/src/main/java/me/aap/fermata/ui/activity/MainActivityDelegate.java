@@ -1335,6 +1335,9 @@ public class MainActivityDelegate extends ActivityDelegate
 			int gap = (mloc[1] + main.getHeight() - (isCarActivity() ? 0 : main.getPaddingBottom()))
 					- (loc[1] + content.getHeight());
 			int slack = toIntPx(getContext(), 8);
+			// çerçeveli çalışma alanında gövdenin alt payı tasarımdır (araçta 12 dp cam çerçeve, dikeyde Merhaba Yolda
+			// çubuğunun yeri): boşluk sayılmaz (araçta her açılışta "12 dp boşluk" deyip düzeni boşuna kuruyordu)
+			if (body.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams blp) gap -= blp.bottomMargin;
 			if (gap <= slack) {
 				homeGapSeen = 0;
 				return false;
