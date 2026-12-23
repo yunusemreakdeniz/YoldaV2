@@ -50,6 +50,9 @@ public class PharmacyFragment extends MainActivityFragment {
 	private List<Pharmacy> shown = new ArrayList<>();
 	@Nullable
 	private double[] myLoc;
+	/** Uzaklık gösterilsin mi: konum seçilen ilin çok dışındaysa ("en yakını 10812 km") yazılmaz. */
+	private boolean showDist = true;
+	static final double FAR_KM = 300;
 
 	@Override
 	public int getFragmentId() {
@@ -248,16 +251,19 @@ public class PharmacyFragment extends MainActivityFragment {
 			return;
 		}
 		String near = "";
+		showDist = true;
 		if ((myLoc != null) && l.get(0).hasLocation()) {
-			near = " · en yakını " + YoldaPharmacy.fmtKm(YoldaPharmacy.km(myLoc[0], myLoc[1], l.get(0).lat(), l.get(0).lon()));
+			double km = YoldaPharmacy.km(myLoc[0], myLoc[1], l.get(0).lat(), l.get(0).lon());
+			showDist = km <= FAR_KM;
+			near = showDist ? (" · en yakını " + YoldaPharmacy.fmtKm(km)) : " · bulunduğun yer bu ilden uzak";
 		} else if (myLoc == null) {
 			near = " · uzaklık için konum izni gerekli";
 		}
 		status.setText(l.size() + " nöbetçi eczane" + near);
-		if ((offset == 0) && (myLoc != null)) YoldaPharmacy.rememberNearest(ctx, l); // kart ve telefon karosu için
+		if ((offset == 0) && (myLoc != null) && showDist) YoldaPharmacy.rememberNearest(ctx, l); // kart ve telefon karosu için
 		// En yakın (ya da ilk) eczane büyük kartta; kalanlar mesafeli satırlar
 		LinearLayout[] cs = YoldaKit.columns(listBox, 1.1f, 1f);
-		cs[0].addView(card(ctx, l.get(0), (myLoc != null) && l.get(0).hasLocation()));
+		cs[0].addView(card(ctx, l.get(0), (myLoc != null) && showDist && l.get(0).hasLocation()));
 		if (l.size() > 1) {
 			List<View> rows = new ArrayList<>();
 			for (int i = 1; i < l.size(); i++) rows.add(rowOf(ctx, l.get(i)));
@@ -269,7 +275,7 @@ public class PharmacyFragment extends MainActivityFragment {
 	private View rowOf(Context ctx, Pharmacy p) {
 		String sub = !p.district().isEmpty() ? p.district() : p.address();
 		// uzaklık alt satırda: ad dar satırda düğmelerle sıkışıp "Merve E…" diye kesiliyordu
-		if ((myLoc != null) && p.hasLocation())
+		if ((myLoc != null) && showDist && p.hasLocation())
 			sub = YoldaPharmacy.fmtKm(YoldaPharmacy.km(myLoc[0], myLoc[1], p.lat(), p.lon())) + " · " + sub;
 		LinearLayout right = hrow(ctx);
 		if (!p.phone().isEmpty()) {
@@ -287,7 +293,7 @@ public class PharmacyFragment extends MainActivityFragment {
 		c.setContentDescription(p.name());
 		LinearLayout lab = hrow(ctx);
 		lab.addView(YoldaKit.label(ctx, nearest ? "En yakın" : "Nöbetçi", 0xFFFCA5A5), new LinearLayout.LayoutParams(0, -2, 1f));
-		if ((myLoc != null) && p.hasLocation()) {
+		if ((myLoc != null) && showDist && p.hasLocation()) {
 			TextView km = text(ctx, YoldaPharmacy.fmtKm(YoldaPharmacy.km(myLoc[0], myLoc[1], p.lat(), p.lon())), 15, true,
 					YoldaStyle.ON_ACCENT);
 			km.setSingleLine(true);
