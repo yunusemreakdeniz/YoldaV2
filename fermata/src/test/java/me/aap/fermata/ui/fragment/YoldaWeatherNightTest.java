@@ -23,6 +23,15 @@ public class YoldaWeatherNightTest {
 		assertTrue(YoldaWeather.isNight(t("2026-06-21T18:30:00Z"), 39.93, 32.85)); // yaz 21:30
 	}
 
+	/** Saatlik liste geçen saatten başlamasın: 15:00 UTC = 07:00 Mendocino, ilk kutu 06:00 görünüyordu. */
+	@Test
+	public void saatlikListeGecenSaatiAtlar() throws Exception {
+		org.json.JSONArray ts = new org.json.JSONArray("[\"2026-12-23T06:00\",\"2026-12-23T07:00\",\"2026-12-23T08:00\"]");
+		assertEquals(1, YoldaWeather.firstCurrentHour(ts, -8 * 3600, t("2026-12-23T15:10:00Z")));
+		assertEquals(0, YoldaWeather.firstCurrentHour(ts, -8 * 3600, t("2026-12-23T14:59:00Z"))); // 06:59: 06:00 şimdiki saat
+		assertEquals(0, YoldaWeather.firstCurrentHour(ts, -8 * 3600, t("2026-12-25T15:00:00Z"))); // hepsi geçmiş: olduğu gibi
+	}
+
 	@Test
 	public void mendocino() { // testteki konum: 02:27 UTC = 18:27 yerel, güneş batmış
 		assertTrue(YoldaWeather.isNight(t("2026-12-22T02:27:00Z"), 39.3, -123.4));

@@ -422,6 +422,20 @@ public final class YoldaWeather {
 		return p;
 	}
 
+	/**
+	 * Saatlik listede konumun şimdiki saatinin ("2026-12-23T07:00") sırası; öncesi geçmiştir. Hepsi geçmişse (eski önbellek,
+	 * sabit test verisi) 0: liste olduğu gibi gösterilir.
+	 */
+	static int firstCurrentHour(JSONArray times, int utcOffsetSec, long nowMs) {
+		java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.ROOT);
+		f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+		String cur = f.format(new java.util.Date(nowMs + utcOffsetSec * 1000L));
+		for (int i = 0; i < times.length(); i++) {
+			if (times.optString(i, "").compareTo(cur) >= 0) return i;
+		}
+		return 0;
+	}
+
 	static Detail parseDetail(String json, String place) throws Exception {
 		JSONObject o = new JSONObject(json);
 		JSONObject cur = o.getJSONObject("current");
@@ -430,7 +444,9 @@ public final class YoldaWeather {
 		if (h != null) {
 			JSONArray t = h.getJSONArray("time"), te = h.getJSONArray("temperature_2m"), wc = h.getJSONArray("weather_code");
 			JSONArray pp = h.optJSONArray("precipitation_probability");
-			for (int i = 0; i < t.length(); i++) {
+			// liste geçen saatten başlayabiliyor (araç ekranında 07:00'de ilk kutu 06:00): konumun saatine göre geçmiş saatler atılır
+			int from = firstCurrentHour(t, o.optInt("utc_offset_seconds", 0), System.currentTimeMillis());
+			for (int i = from; i < t.length(); i++) {
 				String time = t.getString(i);
 				int k = time.indexOf('T');
 				hours.add(new HourD((k >= 0) ? time.substring(k + 1) : time, (int) Math.round(te.getDouble(i)), wc.getInt(i),
