@@ -113,6 +113,7 @@ public class YoldaDriveService extends Service {
 	/** Dakikada bir: araç yok, Yolda kapalı ve uzun süre hareket yoksa kapan. */
 	private void tick() {
 		if (!running) return;
+		YoldaMemWatch.check(); // bellek yüksekse günlüğe dağılımıyla (telefonda 560 MB'ta kapatılmıştı)
 		boolean idle = SystemClock.elapsedRealtime() - YoldaRadar.lastMoveAt > IDLE_STOP;
 		if (!YoldaRadar.isEnabled(this) || !YoldaRadar.feature(this, "bg")
 				|| (!YoldaCar.isConnected() && !YoldaRadar.hasUi() && idle)) {
