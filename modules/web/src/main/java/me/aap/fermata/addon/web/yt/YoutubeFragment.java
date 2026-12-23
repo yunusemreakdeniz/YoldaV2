@@ -136,6 +136,11 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	}
 
 	@Override
+	protected boolean releaseWebOnDestroy() {
+		return false;
+	}
+
+	@Override
 	public void onDestroyView() {
 		// bu sayfanın görüntü köprüsü artık geçersiz: eski (ölü) web görünümü kullanılmasın
 		if (me.aap.fermata.ui.view.YoldaTubeInline.host == tubeHost) me.aap.fermata.ui.view.YoldaTubeInline.host = null;

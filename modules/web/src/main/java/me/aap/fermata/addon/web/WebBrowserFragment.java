@@ -102,7 +102,26 @@ public class WebBrowserFragment extends MainActivityFragment
 	@Override
 	public void onDestroyView() {
 		MainActivityDelegate.getActivityDelegate(requireContext()).onSuccess(this::unregisterListeners);
+		if (releaseWebOnDestroy()) {
+			// kapanan tarayıcı sayfasının web görünümü yok edilir: hiç destroy() edilmiyordu, yerel bellekte kalıyordu
+			View root = getView();
+			FermataWebView w = (root != null) ? root.findViewById(R.id.browserWebView) : null;
+			if (w != null) {
+				try {
+					w.stopLoading();
+					if (w.getParent() instanceof ViewGroup g) g.removeView(w);
+					w.destroy();
+				} catch (Throwable ex) {
+					me.aap.utils.log.Log.e(ex, "Tarayıcı görünümü bırakılamadı");
+				}
+			}
+		}
 		super.onDestroyView();
+	}
+
+	/** Sayfa kapanınca web görünümü burada yok edilsin mi (YouTube sayfası kendisi karar verir: çalıyorsa sürer). */
+	protected boolean releaseWebOnDestroy() {
+		return true;
 	}
 
 	@Override
