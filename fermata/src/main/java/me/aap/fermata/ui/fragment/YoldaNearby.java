@@ -72,15 +72,16 @@ public final class YoldaNearby {
 
 	public static List<Spot> roadworks(double la, double lo, int radius, int n) throws Exception {
 		String q = roadworksQuery(la, lo, radius);
-		Exception last = null;
+		StringBuilder why = new StringBuilder(); // her sunucunun sonucu: araç logunda hangisinin neden düştüğü görünsün
 		for (String s : OVERPASS) {
 			try {
 				return parseRoadworks(YoldaInfo.get(s + "?data=" + URLEncoder.encode(q, "UTF-8")), la, lo, n);
 			} catch (Exception ex) {
-				last = ex;
+				if (why.length() > 0) why.append(" · ");
+				why.append(java.net.URI.create(s).getHost()).append(": ").append(brief(ex));
 			}
 		}
-		throw (last != null) ? last : new IllegalStateException("Overpass yok");
+		throw new java.io.IOException(why.length() > 0 ? why.toString() : "Overpass yok");
 	}
 
 	static List<Spot> parseRoadworks(String json, double la, double lo, int n) throws Exception {
@@ -162,18 +163,29 @@ public final class YoldaNearby {
 		return String.join(" · ", p);
 	}
 
+	/** Kısa hata: "HTTP 504", "SocketTimeoutException"… (adres tekrar yazılmaz). */
+	static String brief(Throwable ex) {
+		String m = ex.getMessage();
+		if (m != null) {
+			java.util.regex.Matcher h = java.util.regex.Pattern.compile("HTTP \\d{3}").matcher(m);
+			if (h.find()) return h.group();
+		}
+		return ex.getClass().getSimpleName();
+	}
+
 	/** Yakındaki otoparklar / şarj istasyonları (arka planda çağır). */
 	public static List<Spot> find(double la, double lo, boolean charger, int radius, int n) throws Exception {
 		String q = charger ? chargerQuery(la, lo, radius) : parkingQuery(la, lo, radius);
-		Exception last = null;
+		StringBuilder why = new StringBuilder(); // her sunucunun sonucu: araç logunda hangisinin neden düştüğü görünsün
 		for (String s : OVERPASS) {
 			try {
 				return parse(YoldaInfo.get(s + "?data=" + URLEncoder.encode(q, "UTF-8")), la, lo, charger, n);
 			} catch (Exception ex) {
-				last = ex;
+				if (why.length() > 0) why.append(" · ");
+				why.append(java.net.URI.create(s).getHost()).append(": ").append(brief(ex));
 			}
 		}
-		throw (last != null) ? last : new IllegalStateException("Overpass yok");
+		throw new java.io.IOException(why.length() > 0 ? why.toString() : "Overpass yok");
 	}
 
 	/** Yer adını koordinata çevir (Photon; bulunduğun yere yakın olan önce). Bulunamazsa null. */
