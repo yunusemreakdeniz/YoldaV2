@@ -15,8 +15,10 @@ import java.util.Locale;
  * adı Photon ile koordinata çevrilir ("Gideceğin yerdeki otoparklar"). Ayrıştırma saf (testlerle denetlenir).
  */
 public final class YoldaNearby {
+	// radardaki yedeklerin aynısı: testte iki sunucu birden 504 verdi, şarj istasyonları "Alınamadı" kaldı (23 Ara)
 	private static final String[] OVERPASS = {"https://overpass-api.de/api/interpreter",
-			"https://overpass.kumi.systems/api/interpreter"};
+			"https://overpass.kumi.systems/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+			"https://overpass.private.coffee/api/interpreter"};
 
 	/**
 	 * Bir yer: ad, konum, uzaklık (m), bilgi satırı (otopark: ücretli / ücretsiz, kapasite, katlı; şarj: priz
