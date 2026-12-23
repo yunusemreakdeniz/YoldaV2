@@ -115,12 +115,34 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		}
 	}
 
+	/**
+	 * Bu sayfanın kendi web görünümü, çalan motor onu kullanmıyorsa ve hâlâ bu sayfanın içindeyse (Pano'daki küçük
+	 * ekrana taşınmamışsa) yok edilir. Çalan görünüm bırakılmaz: müzik sürsün; motor değişince o da bırakılır.
+	 */
+	private void releaseOwnWeb(MainActivityDelegate a) {
+		try {
+			View root = getView();
+			YoutubeWebView w = (root != null) ? root.findViewById(R.id.ytWebView) : null;
+			if (w == null) return;
+			MediaEngine eng = a.getMediaSessionCallback().getEngine();
+			if ((eng instanceof YoutubeMediaEngine ye) && (ye.getWebView() == w)) {
+				w.yoldaOrphan = true;
+				return;
+			}
+			w.yoldaDestroy("sayfa kapandı");
+		} catch (Throwable ex) {
+			me.aap.utils.log.Log.e(ex, "YouTube sayfa görünümü bırakılamadı");
+		}
+	}
+
 	@Override
 	public void onDestroyView() {
 		// bu sayfanın görüntü köprüsü artık geçersiz: eski (ölü) web görünümü kullanılmasın
 		if (me.aap.fermata.ui.view.YoldaTubeInline.host == tubeHost) me.aap.fermata.ui.view.YoldaTubeInline.host = null;
 		tubeHost = null;
-		unregisterListeners(MainActivityDelegate.get(requireContext()));
+		MainActivityDelegate a = MainActivityDelegate.get(requireContext());
+		unregisterListeners(a);
+		releaseOwnWeb(a);
 		super.onDestroyView();
 	}
 

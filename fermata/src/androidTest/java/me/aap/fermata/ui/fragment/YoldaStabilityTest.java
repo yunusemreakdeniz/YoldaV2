@@ -276,6 +276,40 @@ public class YoldaStabilityTest {
 		finish("Bellek turdan tura büyümemeli (2. tur " + first + " MB, 6. tur " + last + " MB)", last - first < 60);
 	}
 
+	/**
+	 * YouTube sayfası art arda yeniden kurulunca (müzik kurtarma, araç bağlanması, ekran yeniden kurulumu) eski web
+	 * görünümleri yok edilmeli. Hiç destroy() edilmiyorlardı: telefonda uygulama 560 MB'ta "bellek yetmedi" ile
+	 * kapatıldı (araç günlüğü 22 Ara 23:38).
+	 */
+	@Test
+	public void youtubeSayfasiYenidenKuruluncaBellekSizmaz() {
+		onMain(a -> a.showFragment(R.id.youtube_fragment));
+		waitIdle(4000);
+		long first = 0;
+		long last = 0;
+		for (int round = 0; round < 8; round++) {
+			onMain(a -> {
+				for (Fragment fr : a.getSupportFragmentManager().getFragments()) {
+					if ((fr instanceof me.aap.utils.ui.fragment.ActivityFragment af) && (af.getFragmentId() == R.id.youtube_fragment)
+							&& (fr.getView() != null)) {
+						a.recreateFragment(fr);
+						break;
+					}
+				}
+				return null;
+			});
+			waitIdle(3000);
+			long used = usedMb();
+			Log.i(TAG, "PERF youtube sayfası bellek tur " + (round + 1) + ": " + used + " MB (Java " + javaMb() + " MB)");
+			if (round == 1) first = used;
+			last = used;
+		}
+		onMain(a -> a.showFragment(R.id.home_fragment));
+		YoldaLog.add("PERF youtube sayfası bellek: 2. tur " + first + " MB → 8. tur " + last + " MB");
+		finish("YouTube sayfası yeniden kurulunca bellek büyümemeli (2. tur " + first + " MB, 8. tur " + last + " MB)",
+				last - first < 80);
+	}
+
 	/** Art arda hızlı dokunuş: kanallar arasında 150 ms'de bir geçiş, sayfalar arasında 80 ms'de bir. */
 	@Test
 	public void hizliArtArdaGecis() {

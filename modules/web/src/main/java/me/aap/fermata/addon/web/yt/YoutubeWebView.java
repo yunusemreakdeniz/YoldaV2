@@ -39,6 +39,33 @@ import me.aap.utils.pref.PreferenceStore;
  * @author Andrey Pavlenko
  */
 public class YoutubeWebView extends FermataWebView {
+	private boolean yoldaDestroyed;
+	/** Sayfası kapandı ama o an çalıyordu: motor değişince bırakılacak. */
+	boolean yoldaOrphan;
+
+	/**
+	 * Sayfası kapanan web görünümünü yok eder (bir kez). Hiç destroy() edilmiyordu: müzik kurtarma / araç bağlanması /
+	 * ekran yeniden kurulumu her seferinde yeni görünüm açıyor, eskileri yerel bellekte kalıyordu; telefonda uygulama
+	 * 560 MB'ta "bellek yetmedi" ile kapatıldı (araç günlüğü 22 Ara 23:38).
+	 */
+	public void yoldaDestroy(String why) {
+		if (yoldaDestroyed) return;
+		yoldaDestroyed = true;
+		try {
+			stopLoading();
+			loadUrl("about:blank");
+			if (getParent() instanceof android.view.ViewGroup g) g.removeView(this);
+			destroy();
+			me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: eski sayfa görünümü bırakıldı (" + why + ")");
+		} catch (Throwable ex) {
+			Log.e(ex, "Web görünümü bırakılamadı");
+		}
+	}
+
+	public boolean yoldaIsDestroyed() {
+		return yoldaDestroyed;
+	}
+
 	private static final String CLEAR_HIGHEST_VIDEO_QUALITY_JS =
 			"function clearFermataQ() {\n" +
 					"  if (!window.__fermataQ) return;\n" +

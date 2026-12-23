@@ -213,6 +213,11 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 
 	@Override
 	public void close() {
+		// motor değişti: görünümü artık hiçbir sayfada değilse (sayfası kapanmış, çalarken bırakılmamıştı) yok edilir
+		if (!web.yoldaOrphan) return;
+		web.post(() -> {
+			if (!web.isAttachedToWindow()) web.yoldaDestroy("motor değişti");
+		});
 	}
 
 	@Override
