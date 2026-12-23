@@ -310,6 +310,44 @@ public class YoldaStabilityTest {
 				last - first < 80);
 	}
 
+	/**
+	 * Uzun sürüşte kanal kanal gezmek: her geçişte eski oynatıcı ve ses efektleri bırakılmalı. Dayanıklılık koşusunda
+	 * hızlı kanal geçişinde yerel bellek 155 → 232 MB çıktı (23 Ara); turdan tura büyüyorsa sızıntıdır.
+	 */
+	@Test
+	public void kanalDegistikceBellekSizmaz() {
+		List<MediaLib.PlayableItem> chs = new ArrayList<>();
+		for (String n : new String[]{"TRT 1", "Show TV", "Kanal D", "TRT Haber"}) {
+			MediaLib.PlayableItem c = channel(n);
+			if (c != null) chs.add(c);
+		}
+		org.junit.Assume.assumeTrue("Kanal listesi yok", chs.size() >= 2);
+		long first = 0;
+		long last = 0;
+		for (int round = 0; round < 6; round++) {
+			for (MediaLib.PlayableItem c : chs) {
+				onMain(a -> {
+					a.getBody().playItem(c);
+					return null;
+				});
+				sleep(2500);
+			}
+			waitIdle(1500);
+			long used = usedMb();
+			Log.i(TAG, "PERF kanal geçişi bellek tur " + (round + 1) + ": " + used + " MB (Java " + javaMb() + " MB)");
+			if (round == 1) first = used;
+			last = used;
+		}
+		onMain(a -> {
+			me.aap.fermata.media.service.MediaSessionCallback cb = a.getMediaSessionCallback();
+			if (cb != null) cb.onStop();
+			return null;
+		});
+		YoldaLog.add("PERF kanal geçişi bellek: 2. tur " + first + " MB → 6. tur " + last + " MB");
+		finish("Kanal geçişlerinde bellek turdan tura büyümemeli (2. tur " + first + " MB, 6. tur " + last + " MB)",
+				last - first < 80);
+	}
+
 	/** Art arda hızlı dokunuş: kanallar arasında 150 ms'de bir geçiş, sayfalar arasında 80 ms'de bir. */
 	@Test
 	public void hizliArtArdaGecis() {
