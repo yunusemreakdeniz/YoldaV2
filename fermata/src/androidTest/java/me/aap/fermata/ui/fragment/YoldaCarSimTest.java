@@ -655,10 +655,32 @@ public class YoldaCarSimTest {
 				v.getLocationOnScreen(xy);
 				if ((xy[0] + v.getWidth() > dm.widthPixels + 2) && (r.width() < v.getWidth() * 0.6f) && (out++ < 4))
 					b.append("taşan ").append(v.getClass().getSimpleName()).append(' ').append(v.getContentDescription()).append(' ');
+				// kabı tarafından yatayda kırpılan düğme (ör. notlarda "＋ Ekle" sağ kenarda yarım); kayan şeritler hariç
+				int clip = v.getWidth() - r.width();
+				if ((xy[0] + v.getWidth() <= dm.widthPixels + 2) && (clip > 4 * dm.density) && (r.width() > v.getWidth() * 0.3f)
+						&& !inHorizontalScroller(v) && (out++ < 4)) {
+					View par = (View) v.getParent();
+					int[] pxy = new int[2];
+					par.getLocationOnScreen(pxy);
+					b.append("kırpık ").append(v.getClass().getSimpleName()).append(' ').append(v.getContentDescription())
+							.append(" (").append(Math.round(clip / dm.density)).append(" dp; düğme x ")
+							.append(Math.round(xy[0] / dm.density)).append('+').append(Math.round(v.getWidth() / dm.density))
+							.append(", kabı x ").append(Math.round(pxy[0] / dm.density)).append('+')
+							.append(Math.round(par.getWidth() / dm.density)).append(") ");
+				}
 			}
 		}
 		if (cut > 6) b.append("(+").append(cut - 6).append(" kesik)");
 		return b.toString().trim();
+	}
+
+	private static boolean inHorizontalScroller(View v) {
+		for (android.view.ViewParent p = v.getParent(); p instanceof View pv; p = pv.getParent()) {
+			if (pv instanceof android.widget.HorizontalScrollView) return true;
+			if ((pv instanceof androidx.recyclerview.widget.RecyclerView rv) && (rv.getLayoutManager() != null)
+					&& rv.getLayoutManager().canScrollHorizontally()) return true;
+		}
+		return false;
 	}
 
 	private static void collectAll(View v, List<View> out) {
