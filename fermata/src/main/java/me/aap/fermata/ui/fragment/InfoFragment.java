@@ -100,9 +100,12 @@ public class InfoFragment extends MainActivityFragment {
 		rates = YoldaInfo.rates(app, false);
 		prayers = YoldaInfo.prayers(app, false);
 		news = YoldaInfo.news(app, false);
+		if (loading) {
+			render();
+			return;
+		}
+		loading = true; // ilk çizimden önce: önbellek boşken yüklenirken "Veri alınamadı" görünüyordu
 		render();
-		if (loading) return;
-		loading = true;
 		me.aap.utils.app.App.get().execute(() -> {
 			if (force) app.getSharedPreferences("yolda_info", Context.MODE_PRIVATE).edit()
 					.remove("fx_at").remove("news_at").remove("pr_day").apply();
