@@ -129,7 +129,9 @@ public class NearbyFragment extends MainActivityFragment {
 		me.aap.utils.app.App.get().execute(job).onCompletion((l, err) -> me.aap.utils.app.App.get().getHandler().post(() -> {
 			loading = false;
 			if (!isAdded()) return;
-			if (err != null) {
+			if (err != null) { // sebep günlüğe: araç logunda hangi sunucunun / neden düştüğü görünsün
+				me.aap.fermata.ui.fragment.YoldaLog.add((works ? "Yol çalışmaları" : charger ? "Şarj istasyonları" : "Otoparklar")
+						+ " alınamadı: " + err.getClass().getSimpleName() + ((err.getMessage() != null) ? (" · " + err.getMessage()) : ""));
 				status = "Alınamadı (internet ya da harita sunucusu); Yenile ile tekrar dene.";
 				spots = new ArrayList<>();
 			} else if (l == null) {
