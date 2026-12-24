@@ -41,4 +41,14 @@ public class YoldaPlaceSuggestTest {
 		assertEquals("12 km", YoldaPlaceSuggest.distance(12_400));
 		assertEquals("2,5 km", YoldaPlaceSuggest.distance(2_500));
 	}
+
+	/** Photon'a bağlanılamazsa (zaman aşımı vb.) yedeğe geçilir; sunucu hatası (HTTP) bağlantı hatası sayılmaz. */
+	@Test
+	public void photonBaglantiHatasiYedegeGecer() {
+		org.junit.Assert.assertTrue(YoldaPlaceSuggest.isConnectFailure(new java.net.SocketTimeoutException("connect timed out")));
+		org.junit.Assert.assertTrue(YoldaPlaceSuggest.isConnectFailure(new java.net.ConnectException()));
+		org.junit.Assert.assertTrue(YoldaPlaceSuggest.isConnectFailure(new java.net.UnknownHostException()));
+		org.junit.Assert.assertFalse(YoldaPlaceSuggest.isConnectFailure(new java.io.FileNotFoundException("https://photon.komoot.io/api/")));
+		org.junit.Assert.assertFalse(YoldaPlaceSuggest.photonDown());
+	}
 }

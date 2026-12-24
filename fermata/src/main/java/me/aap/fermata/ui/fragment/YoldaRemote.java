@@ -980,7 +980,15 @@ public final class YoldaRemote extends FrameLayout {
 		renderPlaces(q, loc, null, q.length() >= 3);
 		if (q.length() < 3) return;
 		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
-		me.aap.utils.function.CheckedSupplier<List<YoldaPlaceSuggest.Suggestion>, Throwable> job = () -> YoldaPlaceSuggest.fetch(q, la, lo);
+		me.aap.utils.function.CheckedSupplier<List<YoldaPlaceSuggest.Suggestion>, Throwable> job = () -> {
+			List<YoldaPlaceSuggest.Suggestion> l = null;
+			try {
+				l = YoldaPlaceSuggest.fetch(q, la, lo);
+			} catch (Throwable ex) {
+				Log.d(ex, "Kumanda: yer önerileri alınamadı (Photon)");
+			}
+			return ((l == null) || l.isEmpty()) ? YoldaPlaceSuggest.geocoderSuggest(c, q, la, lo) : l; // yedek: telefonun adres araması
+		};
 		App.get().execute(job).main().onCompletion((l, err) -> {
 			if ((my != seq) || !isAttachedToWindow()) return;
 			if (err != null) Log.d(err, "Kumanda: yer önerileri alınamadı");

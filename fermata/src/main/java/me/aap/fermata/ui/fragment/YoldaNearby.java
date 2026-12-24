@@ -188,12 +188,18 @@ public final class YoldaNearby {
 		throw new java.io.IOException(why.length() > 0 ? why.toString() : "Overpass yok");
 	}
 
-	/** Yer adını koordinata çevir (Photon; bulunduğun yere yakın olan önce). Bulunamazsa null. */
+	/** Yer adını koordinata çevir (Photon; ulaşılamaz ya da boşsa telefonun adres araması). Bulunamazsa null. */
 	@Nullable
 	public static double[] geocode(String place, double la, double lo) throws Exception {
 		String u = "https://photon.komoot.io/api/?q=" + URLEncoder.encode(place, "UTF-8") + "&limit=1"
 				+ (Double.isNaN(la) ? "" : String.format(Locale.ROOT, "&lat=%.4f&lon=%.4f", la, lo));
-		return firstCoord(YoldaInfo.get(u));
+		try {
+			double[] r = firstCoord(YoldaPlaceSuggest.photonGet(u, 8000, 12000));
+			if (r != null) return r;
+		} catch (Exception ex) {
+			if (!YoldaPlaceSuggest.isConnectFailure(ex) && !YoldaPlaceSuggest.photonDown()) throw ex;
+		}
+		return YoldaPlaceSuggest.geocoderCoord(me.aap.utils.app.App.get(), place, la, lo); // yedek: telefonun adres araması
 	}
 
 	@Nullable

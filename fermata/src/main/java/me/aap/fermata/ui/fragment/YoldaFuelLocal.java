@@ -134,8 +134,14 @@ public final class YoldaFuelLocal {
 		boolean moved = YoldaRadarCore.dist(la, lo, p.getFloat("local_lat", 0), p.getFloat("local_lon", 0)) > 20_000;
 		if (!force && !moved && (System.currentTimeMillis() - p.getLong("local_at", 0) < 6 * 3600_000L)) return cached(ctx);
 		try {
-			String[] where = parseReverse(YoldaInfo.get(String.format(Locale.ROOT,
-					"https://photon.komoot.io/reverse?lat=%.5f&lon=%.5f&lang=default", la, lo)));
+			String[] where;
+			try {
+				where = parseReverse(YoldaPlaceSuggest.photonGet(String.format(Locale.ROOT,
+						"https://photon.komoot.io/reverse?lat=%.5f&lon=%.5f&lang=default", la, lo), 8000, 12000));
+			} catch (Exception ex) {
+				if (!YoldaPlaceSuggest.isConnectFailure(ex) && !YoldaPlaceSuggest.photonDown()) throw ex;
+				where = YoldaPlaceSuggest.geocoderReverse(ctx, la, lo); // yedek: telefonun adres araması
+			}
 			int code = (where != null) ? plate(where[0]) : 0;
 			if (code == 0) return cached(ctx);
 			String js = YoldaInfo.get("https://api.opet.com.tr/api/fuelprices/prices?ProvinceCode=" + code);

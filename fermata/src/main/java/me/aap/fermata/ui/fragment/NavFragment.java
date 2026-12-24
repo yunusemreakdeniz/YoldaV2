@@ -322,7 +322,7 @@ public class NavFragment extends MainActivityFragment {
 				} catch (Throwable ex) {
 					Log.d(ex, "Yer önerileri alınamadı (Photon)");
 				}
-				if ((l == null) || l.isEmpty()) l = geocoderSuggest(app, q, la, lo); // yedek: telefonun adres araması
+				if ((l == null) || l.isEmpty()) l = YoldaPlaceSuggest.geocoderSuggest(app, q, la, lo); // yedek: telefonun adres araması
 				return l;
 			};
 			me.aap.utils.app.App.get().execute(job).onCompletion((l, err) -> h.post(() -> {
@@ -346,33 +346,6 @@ public class NavFragment extends MainActivityFragment {
 		st.setPadding(dp(12), dp(10), dp(12), dp(10));
 		box.addView(st);
 		box.setVisibility(View.VISIBLE);
-	}
-
-	/** Yedek öneriler: Android'in adres araması (Photon yanıt vermezse ya da boşsa). */
-	private static List<YoldaPlaceSuggest.Suggestion> geocoderSuggest(Context ctx, String q, double la, double lo) {
-		List<YoldaPlaceSuggest.Suggestion> out = new ArrayList<>();
-		try {
-			if (!android.location.Geocoder.isPresent()) return out;
-			android.location.Geocoder g = new android.location.Geocoder(ctx, new java.util.Locale("tr", "TR"));
-			@SuppressWarnings("deprecation")
-			List<android.location.Address> as = YoldaPlaceSuggest.inTurkey(la, lo) || Double.isNaN(la)
-					? g.getFromLocationName(q, 5, 35.7, 25.6, 42.2, 44.9) : g.getFromLocationName(q, 5);
-			if (as == null) return out;
-			for (android.location.Address ad : as) {
-				String title = (ad.getFeatureName() != null) ? ad.getFeatureName() : ad.getAddressLine(0);
-				if (title == null) continue;
-				List<String> parts = new ArrayList<>();
-				for (String s : new String[]{ad.getThoroughfare(), ad.getSubLocality(), ad.getLocality(), ad.getAdminArea()})
-					if ((s != null) && !s.equals(title) && !parts.contains(s)) parts.add(s);
-				String sub = String.join(", ", parts);
-				int m = (!Double.isNaN(la) && ad.hasLatitude()) ? (int) YoldaRadarCore.dist(la, lo, ad.getLatitude(), ad.getLongitude()) : -1;
-				String dest = (ad.getAddressLine(0) != null) ? ad.getAddressLine(0) : (sub.isEmpty() ? title : (title + ", " + sub));
-				out.add(new YoldaPlaceSuggest.Suggestion(title, sub, dest, m));
-			}
-		} catch (Throwable ex) {
-			Log.d(ex, "Adres araması başarısız");
-		}
-		return out;
 	}
 
 	private void showSuggestions(Context ctx, List<YoldaPlaceSuggest.Suggestion> loc,

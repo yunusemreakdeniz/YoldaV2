@@ -55,18 +55,102 @@ public final class YoldaPlaceSuggest {
 		return near;
 	}
 
-	public static List<Suggestion> fetch(String q, double lat, double lon) throws Exception {
-		HttpURLConnection c = (HttpURLConnection) new URL(url(q, lat, lon)).openConnection();
-		c.setConnectTimeout(6000);
-		c.setReadTimeout(8000);
-		c.setRequestProperty("User-Agent", "YoldaV2/2 (Android)");
+	/** Photon bağlantı kuramazsa (zaman aşımı, ulaşılamıyor) 10 dk doğrudan yedeğe geçilir: her tuşta 6-8 sn beklenmesin.
+	 * (24 Ara: photon.komoot.io Türkiye'den bağlantı zaman aşımına düşüyordu.) */
+	private static volatile long downUntil;
+
+	static boolean photonDown() {
+		return System.currentTimeMillis() < downUntil;
+	}
+
+	static boolean isConnectFailure(Throwable ex) {
+		return (ex instanceof java.net.SocketTimeoutException) || (ex instanceof java.net.ConnectException)
+				|| (ex instanceof java.net.UnknownHostException) || (ex instanceof java.net.NoRouteToHostException)
+				|| (ex instanceof javax.net.ssl.SSLException);
+	}
+
+	/** Photon isteği (uygulama kimliğiyle); bağlantı kurulamazsa bir süre "kapalı" sayılır. */
+	static String photonGet(String url, int connectMs, int readMs) throws Exception {
+		if (photonDown()) throw new java.io.IOException("Photon şu an ulaşılamıyor");
+		HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+		c.setConnectTimeout(connectMs);
+		c.setReadTimeout(readMs);
+		c.setRequestProperty("User-Agent", YoldaInfo.APP_UA);
 		try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 			byte[] b = new byte[8192];
 			for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
-			return nearFirst(parse(out.toString(StandardCharsets.UTF_8.name()), lat, lon));
+			return out.toString(StandardCharsets.UTF_8.name());
+		} catch (Exception ex) {
+			if (isConnectFailure(ex)) {
+				downUntil = System.currentTimeMillis() + 10 * 60_000L;
+				me.aap.fermata.ui.fragment.YoldaLog.add("Photon ulaşılamıyor (" + ex.getClass().getSimpleName() + "): 10 dk telefonun adres araması kullanılacak");
+			}
+			throw ex;
 		} finally {
 			c.disconnect();
 		}
+	}
+
+	/** Yedek: Android adres aramasıyla yer adı → koordinat (bulunduğun yerin ±1° çevresi önce, sonra Türkiye). */
+	@Nullable
+	@SuppressWarnings("deprecation")
+	static double[] geocoderCoord(android.content.Context ctx, String q, double la, double lo) {
+		try {
+			if (!android.location.Geocoder.isPresent()) return null;
+			android.location.Geocoder g = new android.location.Geocoder(ctx, new Locale("tr", "TR"));
+			List<android.location.Address> l = null;
+			if (!Double.isNaN(la)) l = g.getFromLocationName(q, 1, la - 1, lo - 1, la + 1, lo + 1);
+			if ((l == null) || l.isEmpty()) l = g.getFromLocationName(q + ", Türkiye", 1);
+			if ((l != null) && !l.isEmpty() && l.get(0).hasLatitude()) return new double[]{l.get(0).getLatitude(), l.get(0).getLongitude()};
+		} catch (Throwable ignore) {
+		}
+		return null;
+	}
+
+	/** Yedek: Android adres aramasıyla koordinat → {il, ilçe}; bulunamazsa null. */
+	@Nullable
+	@SuppressWarnings("deprecation")
+	static String[] geocoderReverse(android.content.Context ctx, double la, double lo) {
+		try {
+			if (!android.location.Geocoder.isPresent()) return null;
+			List<android.location.Address> l = new android.location.Geocoder(ctx, new Locale("tr", "TR")).getFromLocation(la, lo, 1);
+			if ((l == null) || l.isEmpty() || (l.get(0).getAdminArea() == null)) return null;
+			String ilce = l.get(0).getSubAdminArea();
+			return new String[]{l.get(0).getAdminArea(), (ilce == null) ? "" : ilce};
+		} catch (Throwable ignore) {
+		}
+		return null;
+	}
+
+	public static List<Suggestion> fetch(String q, double lat, double lon) throws Exception {
+		return nearFirst(parse(photonGet(url(q, lat, lon), 6000, 8000), lat, lon));
+	}
+
+	/** Yedek öneriler: Android'in adres araması (Photon yanıt vermezse ya da boşsa). */
+	public static List<Suggestion> geocoderSuggest(android.content.Context ctx, String q, double la, double lo) {
+		List<Suggestion> out = new ArrayList<>();
+		try {
+			if (!android.location.Geocoder.isPresent()) return out;
+			android.location.Geocoder g = new android.location.Geocoder(ctx, new java.util.Locale("tr", "TR"));
+			@SuppressWarnings("deprecation")
+			List<android.location.Address> as = inTurkey(la, lo) || Double.isNaN(la)
+					? g.getFromLocationName(q, 5, 35.7, 25.6, 42.2, 44.9) : g.getFromLocationName(q, 5);
+			if (as == null) return out;
+			for (android.location.Address ad : as) {
+				String title = (ad.getFeatureName() != null) ? ad.getFeatureName() : ad.getAddressLine(0);
+				if (title == null) continue;
+				List<String> parts = new ArrayList<>();
+				for (String s : new String[]{ad.getThoroughfare(), ad.getSubLocality(), ad.getLocality(), ad.getAdminArea()})
+					if ((s != null) && !s.equals(title) && !parts.contains(s)) parts.add(s);
+				String sub = String.join(", ", parts);
+				int m = (!Double.isNaN(la) && ad.hasLatitude()) ? (int) YoldaRadarCore.dist(la, lo, ad.getLatitude(), ad.getLongitude()) : -1;
+				String dest = (ad.getAddressLine(0) != null) ? ad.getAddressLine(0) : (sub.isEmpty() ? title : (title + ", " + sub));
+				out.add(new Suggestion(title, sub, dest, m));
+			}
+		} catch (Throwable ex) {
+			me.aap.utils.log.Log.d(ex, "Adres araması başarısız");
+		}
+		return out;
 	}
 
 	/** Photon GeoJSON yanıtını önerilere çevir (aynı başlık + alt satır bir kez). */
