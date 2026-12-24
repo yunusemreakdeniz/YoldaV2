@@ -91,7 +91,10 @@ public final class YoldaLens {
 			softShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
 		}
 		version++;
-		each((pane, v) -> v.invalidate());
+		each((pane, v) -> {
+			pane.seen = version;
+			v.invalidate();
+		});
 	}
 
 	void draw(Canvas c, Rect bounds) {
@@ -188,8 +191,8 @@ public final class YoldaLens {
 			if ((v == null) || !v.isAttachedToWindow() || (p.owner != this)) {
 				if ((p != null) && (p.owner == this)) p.owner = null; // yeniden çizilince kaydolur
 				panes.remove(i);
-			} else if (v.isShown()) {
-				e.run(p, v);
+			} else {
+				e.run(p, v); // gizliler de: yoksa göründüğünde eski rengi gösteriyordu
 			}
 		}
 	}
@@ -213,7 +216,11 @@ public final class YoldaLens {
 		}
 		lastMove = now;
 		each((p, v) -> {
-			if (p.locate(v)) v.invalidate();
+			if (!v.isShown()) return;
+			if (p.locate(v) || (p.seen != version)) {
+				p.seen = version;
+				v.invalidate();
+			}
 		});
 	}
 
@@ -257,6 +264,8 @@ public final class YoldaLens {
 		private float scale = 1f;
 		private int alpha = 255;
 		private boolean fade;
+		/** Çizildiği (ya da çizilmesi istenen) zemin sürümü. */
+		private int seen;
 		@Nullable
 		private YoldaLens owner;
 		@Nullable
@@ -317,7 +326,10 @@ public final class YoldaLens {
 			float r = radius(shape, b);
 			View v = view();
 			YoldaLens l = lens(v);
-			if (l != null) locate(v);
+			if (l != null) {
+				locate(v);
+				seen = l.version;
+			}
 			p.setAlpha(alpha);
 			if (fade) {
 				if (l != null) drawFade(c, l, b);

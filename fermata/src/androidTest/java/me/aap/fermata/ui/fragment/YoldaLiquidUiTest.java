@@ -97,6 +97,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 					View b = findDesc(a.findViewById(R.id.main_activity), "Hız sınırı ve radar");
 					assertNotNull("Hız göstergesi yok", b);
 					assertNotNull("Hız göstergesi camda değil", b.getBackground());
+					assertNotNull("Dört kısayol da sığmalı", findDesc(a.findViewById(R.id.main_activity), "Otopark"));
 					StringBuilder cut = new StringBuilder();
 					cutText(b, cut);
 					assertEquals("Hız göstergesinde kesik yazı", "", cut.toString());

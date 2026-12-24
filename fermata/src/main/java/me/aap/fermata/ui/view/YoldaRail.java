@@ -307,6 +307,7 @@ public final class YoldaRail extends LinearLayout {
 	private void styleMini() {
 		Context ctx = getContext();
 		miniBg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(YoldaStyle.signal(ctx), 0.35f));
+		miniBg.setCornerRadius(dp(YoldaGlass.liquid(ctx) ? 24 : 16));
 		YoldaGlass.paint(mini, miniBg);
 		miniPlay.setImageTintList(ColorStateList.valueOf(YoldaGlass.primaryInk(ctx, 0xFF24151F)));
 		GradientDrawable pg = new GradientDrawable();
@@ -398,6 +399,11 @@ public final class YoldaRail extends LinearLayout {
 		super.onDetachedFromWindow();
 	}
 
+	/** Liquid'de sütundaki her düğme tam oval (Merhaba Yolda ve hız göstergesiyle bir bütün); Klasik'te eski köşe. */
+	private float round(Context ctx, int classicDp) {
+		return dp(YoldaGlass.liquid(ctx) ? 999 : classicDp);
+	}
+
 	/** Sayfa değişti / ölçü değişti: menü öğelerini (Geri, Ana sayfa, kısayollar) yeniden kur. */
 	public void refresh() {
 		int id = a.getActiveFragmentId();
@@ -406,7 +412,7 @@ public final class YoldaRail extends LinearLayout {
 		int avail = Math.round(menu.getHeight() / getResources().getDisplayMetrics().density);
 		if (avail <= 0) avail = 160; // henüz ölçülmedi: yerleşimden sonra yeniden kurulur
 		int rows = Math.min(4, (avail + 8) / 54); // satır 46 + aralık 8
-		int key = (home ? 1000 : 0) + rows * 10 + (a.isYoldaAreaFull() ? 1 : 0);
+		int key = YoldaGlass.style(getContext()).hashCode() * 31 + (home ? 1000 : 0) + rows * 10 + (a.isYoldaAreaFull() ? 1 : 0);
 		if (key == menuKey) return;
 		menuKey = key;
 		menu.removeAllViews();
@@ -447,7 +453,7 @@ public final class YoldaRail extends LinearLayout {
 			String nm = (String) b[i][0];
 			FrameLayout f = new FrameLayout(ctx);
 			GradientDrawable rb = new GradientDrawable();
-			rb.setCornerRadius(dp(14));
+			rb.setCornerRadius(round(ctx, 14));
 			rb.setColor(0x14FFFFFF);
 			rb.setStroke(Math.max(1, dp(1)), 0x17FFFFFF);
 			YoldaGlass.paint(f, rb);
@@ -478,7 +484,7 @@ public final class YoldaRail extends LinearLayout {
 		r.setGravity(Gravity.CENTER_VERTICAL);
 		r.setPadding(dp(7), 0, dp(12), 0);
 		GradientDrawable rb = new GradientDrawable();
-		rb.setCornerRadius(dp(14));
+		rb.setCornerRadius(round(ctx, 14));
 		rb.setColor(0x14FFFFFF);
 		rb.setStroke(Math.max(1, dp(1)), 0x17FFFFFF);
 		YoldaGlass.paint(r, rb);
@@ -491,7 +497,7 @@ public final class YoldaRail extends LinearLayout {
 		});
 		FrameLayout ib = new FrameLayout(ctx);
 		GradientDrawable ig = new GradientDrawable();
-		ig.setCornerRadius(dp(9));
+		ig.setCornerRadius(round(ctx, 9));
 		ig.setColor(YoldaStyle.alpha(col, 0.16f));
 		ig.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(col, 0.30f));
 		YoldaGlass.paintSoft(ib, ig);
@@ -556,19 +562,19 @@ public final class YoldaRail extends LinearLayout {
 		hr.setVisibility(liquid ? GONE : VISIBLE);
 		if (liquid) {
 			GradientDrawable g = new GradientDrawable();
-			g.setCornerRadius(dp(26));
+			g.setCornerRadius(dp(999));
 			g.setColor((state == 2) ? 0xB8C82024 : (state == 1) ? 0xA8C45C14 : 0x14FFFFFF);
 			YoldaGlass.paint(speedBox, g);
 		} else {
 			speedBox.setBackground(null);
 		}
-		int v = liquid ? dp(shortRail ? 3 : 6) : 0;
+		int v = liquid ? dp(3) : 0;
 		speedBox.setPadding(liquid ? dp(7) : 0, v, liquid ? dp(10) : 0, v);
 		int size = dp(liquid ? 46 : 52);
 		if (sign.getLayoutParams().width != size) sign.setLayoutParams(new LayoutParams(size, size));
 		((View) speed.getParent()).setPadding(dp(liquid ? 9 : 12), 0, 0, 0);
 		LayoutParams l = (LayoutParams) speedBox.getLayoutParams();
-		l.topMargin = liquid ? dp(shortRail ? 6 : 10) : 0;
+		l.topMargin = liquid ? dp(shortRail ? 6 : 8) : 0;
 		speedBox.setLayoutParams(l);
 	}
 
@@ -576,6 +582,7 @@ public final class YoldaRail extends LinearLayout {
 	public void showSpeed(int spd, int lim, boolean estimated, int radar) {
 		Context ctx = getContext();
 		sign.setText((lim > 0) ? String.valueOf(lim) : "—");
+		sign.setTextSize(TypedValue.COMPLEX_UNIT_SP, (YoldaGlass.liquid(ctx) && (lim >= 100)) ? 16 : 20); // cam içinde levha biraz küçük
 		boolean fix = spd >= 0;
 		speed.setText(fix ? String.valueOf(spd) : "—");
 		boolean over = (lim > 0) && fix && YoldaRadarCore.overSpeed(spd, lim) && !estimated;
