@@ -728,6 +728,8 @@ public final class YoldaKit {
 	 */
 	public static String keepLastWords(String text) {
 		if (text == null) return null;
+		// sayı ile birimi aynı satırda tut ("1 km'den" iki satıra bölünüyordu)
+		text = text.replaceAll("(\\d) (km|m|sn|dk|sa|saat|MB|GB|L|TL|₺)(?=[\\s'’.,;:!?)]|$)", "$1\u00A0$2");
 		int i = text.lastIndexOf(' ');
 		if ((i <= 0) || (i == text.length() - 1) || (text.length() - i > 13)) return text;
 		if (text.indexOf('\n', i) >= 0) return text;

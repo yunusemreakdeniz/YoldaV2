@@ -42,7 +42,7 @@ public class TripFragment extends MainActivityFragment {
 	/** Bu ayın özeti: "Bu ay 12 yolculuk · 486 km · 9 sa 20 dk" (yoksa kısa açıklama). */
 	public static String monthLine(Context ctx) {
 		List<YoldaRadar.TripItem> l = YoldaRadar.tripItems(ctx);
-		if (l.isEmpty()) return "Henüz yolculuk yok · araçla 1 km'den uzun yolculuklar burada";
+		if (l.isEmpty()) return "Henüz yolculuk yok · araçla 1\u00A0km'den uzun yolculuklar burada";
 		java.util.Calendar c = java.util.Calendar.getInstance();
 		int m = c.get(java.util.Calendar.MONTH), y = c.get(java.util.Calendar.YEAR);
 		int n = 0, meters = 0;
