@@ -290,7 +290,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Sayfa noktaları kendiliğinden gizlenir: kaydırınca / dokununca görünür, 2,5 sn sonra solar (yer tutar). */
 	private final Runnable hideDots = () -> {
-		if ((dots != null) && !editing && (deckSide == null)) dots.animate().alpha(0f).setDuration(450).start();
+		if ((dots != null) && !editing && (this.deckSide == null)) dots.animate().alpha(0f).setDuration(450).start();
 	};
 
 	private void showDots() {
@@ -4660,7 +4660,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					}
 				}
 			}).onSuccess(v -> me.aap.utils.app.App.get().getHandler().post(() -> {
-				if (isAdded()) refreshCard(YoldaDeck.TRAFFIC);
+				if (!isAdded()) return;
+				refreshCard(YoldaDeck.TRAFFIC);
+				refreshCard(YoldaDeck.NAV); // süre gelince Yol kartı da dolar
 			}));
 		}
 		YoldaTraffic.Eta e = (h != null) ? trafficEta.get(h) : null;
@@ -6056,6 +6058,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Yol kartı (Ev / İş süresi biliniyorsa): dakika, varış saati, yol çizgisi, km ve trafik, "Yola çık". */
 	@Nullable
 	private Spec heroNav(Context ctx, MainActivityDelegate a) {
+		trafficLine(); // süre bayatsa arka planda tazelenir
 		String hd = trafficDest(ctx, "nav_home"), wd = trafficDest(ctx, "nav_work");
 		YoldaTraffic.Eta he = (hd != null) ? trafficEta.get(hd) : null, we = (wd != null) ? trafficEta.get(wd) : null;
 		int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);

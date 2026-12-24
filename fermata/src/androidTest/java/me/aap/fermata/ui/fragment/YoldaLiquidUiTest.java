@@ -125,7 +125,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		java.lang.reflect.Method pm = MusicFragment.class.getDeclaredMethod("prefs", android.content.Context.class);
 		pm.setAccessible(true);
 		android.content.SharedPreferences mp = (android.content.SharedPreferences) pm.invoke(null, ctx());
-		android.content.SharedPreferences np = ctx().getSharedPreferences("yolda", 0);
+		android.content.SharedPreferences np = mp;
 		String oldRecent = mp.getString("ytm_recent", null), oldHome = np.getString("nav_home", null);
 		java.lang.reflect.Field ef = YoldaDeckFragment.class.getDeclaredField("trafficEta");
 		ef.setAccessible(true);
