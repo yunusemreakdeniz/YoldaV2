@@ -5,6 +5,7 @@ set -u
 OUT=test-sonuclari
 mkdir -p "$OUT"
 code=0
+LIMIT=25; [ -n "${CLASSES:-}" ] && LIMIT=50
 adb logcat -c || true
 adb logcat -v time -s YoldaTest:I YoldaUiUx:I YoldaClick:I AndroidRuntime:E YoldaV2:W Yolda:I chromium:E cr_AwContents:W DEBUG:F libc:F > "$OUT/canli-gunluk.txt" 2>&1 &
 LOGPID=$!
@@ -12,7 +13,8 @@ ALL="YoldaCarSimTest YoldaRemoteTest YoldaWakeTest YoldaFunctionalTest YoldaAtoZ
 for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarken hızlı)
   echo "=== $c başlıyor $(date -u +%H:%M:%S)"
   # -k: TERM ile kapanmazsa 30 sn sonra KILL (Gradle bazen TERM'i yutup takılı kalıyordu)
-  timeout -k 30s 25m ./gradlew fermata:connectedAutoDebugAndroidTest $GRADLE_ARGS \
+  # Tek tek istenen sınıflar (ör. YoldaLiquidUiTest) uzun olabilir; tam koşuda sınıf başına 25 dk
+  timeout -k 30s ${LIMIT}m ./gradlew fermata:connectedAutoDebugAndroidTest $GRADLE_ARGS \
     -Pandroid.testInstrumentationRunnerArguments.class=me.aap.fermata.ui.fragment.$c
   rc=$?
   echo "=== $c bitti: çıkış $rc $(date -u +%H:%M:%S)"

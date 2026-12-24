@@ -432,7 +432,7 @@ public final class YoldaKit {
 	private static Drawable kindBg(Context c, Kind k) {
 		return switch (k) {
 			case PRIMARY -> primaryFill(c, 999);
-			case ACCENT -> YoldaGlass.wrap(c, (GradientDrawable) fill(c, accent(c), 999));
+			case ACCENT -> YoldaGlass.wrap(c, (GradientDrawable) fill(c, YoldaGlass.primary(c, accent(c)), 999));
 			case DANGER -> {
 				GradientDrawable g = (GradientDrawable) fill(c, 0x24F87171, 999);
 				g.setStroke(Math.max(1, dp(c, 1)), 0x8CF87171);
@@ -446,7 +446,7 @@ public final class YoldaKit {
 		if (k == Kind.PRIMARY) return primaryInk(c);
 		if (k == Kind.ACCENT) {
 			boolean light = androidx.core.graphics.ColorUtils.calculateLuminance(accent(c)) > 0.45;
-			return light ? 0xFF2A1220 : 0xFFFFFFFF;
+			return YoldaGlass.primaryInk(c, light ? 0xFF2A1220 : 0xFFFFFFFF);
 		}
 		return theme(c).ink;
 	}

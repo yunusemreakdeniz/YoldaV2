@@ -384,6 +384,11 @@ public class YoldaCarSimTest {
 			Log.i(TAG, "PERF " + view + " boşta: ana iş parçacığı %" + busy + " (" + tot[0] + " ms / " + tot[1] + " ileti), süreç CPU %" + (cpu * 100 / Math.max(1, wall)));
 			for (int i = 0; i < Math.min(8, top.size()); i++)
 				Log.i(TAG, "PERF " + view + "   " + top.get(i).getValue()[0] + " ms · " + top.get(i).getValue()[1] + "× · " + top.get(i).getKey());
+			android.os.Debug.MemoryInfo mi = new android.os.Debug.MemoryInfo();
+			android.os.Debug.getMemoryInfo(mi);
+			Log.i(TAG, "PERF " + shotPrefix + view + " bellek: toplam " + (mi.getTotalPss() / 1024) + " MB, grafik "
+					+ mi.getMemoryStat("summary.graphics") + " KB, yerel " + mi.getMemoryStat("summary.native-heap") + " KB, java "
+					+ mi.getMemoryStat("summary.java-heap") + " KB");
 			if (busy > 25) fails.add(view + " boşta ana iş parçacığı %" + busy);
 
 			// kaydırma: takılan kareler
@@ -795,7 +800,11 @@ public class YoldaCarSimTest {
 		return ref.get();
 	}
 
-	private static void shot(String name) {
+	/** Görüntü adının önü (aynı testleri Liquid görünümde koşan sınıf). */
+	static String shotPrefix = "";
+
+	private static void shot(String name0) {
+		String name = shotPrefix + name0;
 		shell("mkdir -p " + SHOT_DIR);
 		shell("screencap -p " + SHOT_DIR + "/" + name + ".png");
 	}
@@ -815,7 +824,7 @@ public class YoldaCarSimTest {
 		return InstrumentationRegistry.getInstrumentation().getUiAutomation();
 	}
 
-	private static Context ctx() {
+	static Context ctx() {
 		return InstrumentationRegistry.getInstrumentation().getTargetContext();
 	}
 

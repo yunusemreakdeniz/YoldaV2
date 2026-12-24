@@ -284,15 +284,15 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		chips.removeAllViews();
 		for (String[] c : CATS) {
 			boolean sel = c[0].equals(chip);
-			TextView v = text(ctx, c[0], 15, true, sel ? 0xFF0B0E2A : t.ink);
+			TextView v = text(ctx, c[0], 15, true, sel ? me.aap.fermata.ui.view.YoldaGlass.primaryInk(ctx, 0xFF0B0E2A) : t.ink);
 			v.setPadding(dp(15), dp(8), dp(15), dp(8));
 			v.setMinHeight(dp(getActivityDelegate().isCarActivity() ? 52 : 44));
 			v.setGravity(Gravity.CENTER);
 			if (sel) {
 				GradientDrawable w = new GradientDrawable();
-				w.setColor(0xF2FFFFFF);
+				w.setColor(me.aap.fermata.ui.view.YoldaGlass.primary(ctx, 0xF2FFFFFF));
 				w.setCornerRadius(dp(999)); // tasarım: hap biçimli çip
-				v.setBackground(w);
+				me.aap.fermata.ui.view.YoldaGlass.paint(v, w);
 			} else {
 				v.setBackground(YoldaStyle.glass(ctx, t, 999));
 			}

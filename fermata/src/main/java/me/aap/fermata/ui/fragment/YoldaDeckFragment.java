@@ -1339,7 +1339,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaGlass.paint(now, nb);
 		FrameLayout art = new FrameLayout(ctx);
 		GradientDrawable ag = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-				new int[]{YoldaStyle.alpha(t.accent | 0xFF000000, 0.34f), YoldaStyle.alpha(nk.deep(), 0.9f)});
+				new int[]{YoldaStyle.alpha(YoldaGlass.primary(ctx, t.accent | 0xFF000000), 0.34f), YoldaStyle.alpha(nk.deep(), 0.9f)});
 		ag.setCornerRadius(dp(16));
 		YoldaGlass.paintSoft(art, ag);
 		art.setClickable(true);
@@ -2130,10 +2130,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return kp().accent();
 	}
 
+	/** Sayfa kapanırken gelen gecikmiş kart yenilemesi de çökmesin: ekran yoksa uygulama bağlamı. */
+	private Context safeCtx() {
+		Context c = getContext();
+		return (c != null) ? c : me.aap.fermata.FermataApplication.get();
+	}
+
 	/** Panel kart renkleri seçili temadan (tema değişince yeniden kurulur). */
 	private YoldaKokpitPalette kp() {
-		Context kc = getContext();
-		boolean liquid = (kc != null) && YoldaGlass.liquid(kc);
+		boolean liquid = YoldaGlass.liquid(safeCtx());
 		if ((kpCache == null) || (kpTheme != t) || (kpLiquid != liquid)) {
 			kpTheme = t;
 			kpLiquid = liquid;
@@ -2165,7 +2170,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		g.setCornerRadius(dp(radiusDp));
 		if (hero) g.setColor(k.deep());
 		g.setStroke(Math.max(1, dp(1)), hero ? YoldaStyle.alpha(accent, 0.45f) : k.line());
-		return YoldaGlass.wrap(requireContext(), g);
+		return YoldaGlass.wrap(safeCtx(), g);
 	}
 
 	/** Kokpit yuvarlak düğme: koyu daire; ana düğme vurgu renginde dolu. */
@@ -3005,7 +3010,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		g.setCornerRadius(dp(999));
 		g.setColor(0x47000000); // koyu yarı saydam: açık (bulutlu / gündüz) zeminde de yazı okunur
 		g.setStroke(Math.max(1, dp(1)), 0x1FFFFFFF);
-		return YoldaGlass.wrap(requireContext(), g);
+		return YoldaGlass.wrap(safeCtx(), g);
 	}
 
 	/** Açık zeminde okunsun: yazıya hafif gölge. */
@@ -5321,7 +5326,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(radiusDp));
 		g.setColor(0x14FFFFFF);
-		return YoldaGlass.wrapSoft(requireContext(), g);
+		return YoldaGlass.wrapSoft(safeCtx(), g);
 	}
 
 	private static LinearLayout.LayoutParams topLp(int w, int h, int top) {
@@ -11200,6 +11205,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		TextView b = text(ctx, "", fit().big(), true, 0xFFFFFFFF);
 		b.setText(big);
+		b.setSingleLine(true); // "1 sa 27 dk" dar kartta bölünüp "dk" alta düşmesin
+		b.setEllipsize(TextUtils.TruncateAt.END);
 		box.addView(b);
 		LinearLayout side = new LinearLayout(ctx);
 		side.setOrientation(LinearLayout.VERTICAL);

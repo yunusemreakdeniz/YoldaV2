@@ -658,6 +658,7 @@ public final class YoldaIdleClock extends View {
 		btn[2].set(x2, cy - small / 2, x2 + small, cy + small / 2);
 		p.setShader(null);
 		p.setStyle(Paint.Style.FILL);
+		accent = YoldaGlass.primary(getContext(), accent);
 		for (int i = 0; i < 3; i++) {
 			RectF b = btn[i];
 			int bg = (i == 1) ? alpha(accent, (pressed == 1 ? 0.75f : 1f) * k) : alpha(0xFFFFFFFF, pressed == i ? 0.22f : 0.11f);

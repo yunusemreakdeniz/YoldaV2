@@ -58,7 +58,7 @@ jobs:
   # Uygulama emülatörde gerçekten açılır: ekranlar, sesli komutlar, oynatıcı, döndürme, müzik araması
   fonksiyonel:
     runs-on: ubuntu-latest
-    timeout-minutes: 95
+    timeout-minutes: 120
     steps:
       - name: Disk boşalt (emülatöre yer kalsın)
         run: |

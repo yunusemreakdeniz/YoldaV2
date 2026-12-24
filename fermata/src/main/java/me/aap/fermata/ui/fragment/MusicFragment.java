@@ -295,17 +295,17 @@ public class MusicFragment extends MainActivityFragment {
 		for (String[] m : MOODS) all.add(m[0]);
 		for (String g : all) {
 			boolean sel = g.equals(chip);
-			TextView c = text(ctx, g, 15, true, sel ? 0xFF0B0E2A : t.ink);
+			TextView c = text(ctx, g, 15, true, sel ? me.aap.fermata.ui.view.YoldaGlass.primaryInk(ctx, 0xFF0B0E2A) : t.ink);
 			c.setPadding(dp(16), dp(9), dp(16), dp(9));
 			c.setMinHeight(dp(getActivityDelegate().isCarActivity() ? 52 : 44));
 			c.setGravity(Gravity.CENTER);
 			if (sel) { // YouTube Music'teki gibi seçili çip beyaz
 				GradientDrawable w = new GradientDrawable();
-				w.setColor(0xF2FFFFFF);
-				w.setCornerRadius(dp(10));
-				c.setBackground(w);
+				w.setColor(me.aap.fermata.ui.view.YoldaGlass.primary(ctx, 0xF2FFFFFF));
+				w.setCornerRadius(dp(me.aap.fermata.ui.view.YoldaGlass.pick(ctx, 10, 999)));
+				me.aap.fermata.ui.view.YoldaGlass.paint(c, w);
 			} else {
-				c.setBackground(YoldaStyle.glass(ctx, t, 10));
+				c.setBackground(YoldaStyle.glass(ctx, t, me.aap.fermata.ui.view.YoldaGlass.pick(ctx, 10, 999)));
 			}
 			c.setClickable(true);
 			c.setOnClickListener(v -> selectChip(g));

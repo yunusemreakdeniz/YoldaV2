@@ -516,7 +516,8 @@ public final class YoldaStyle {
 	 * Açık / kapalı anahtarı: yuvarlak iz ve beyaz düğme; açıkken iz temanın vurgu renginde ve düğme sağda,
 	 * kapalıyken soluk cam ve düğme solda. Yazı yok (yanındaki satır söyler); erişilebilirlik için açıklamalı.
 	 */
-	public static View toggleSwitch(Context ctx, boolean on, int accent) {
+	public static View toggleSwitch(Context ctx, boolean on, int accent0) {
+		int accent = YoldaGlass.primary(ctx, accent0);
 		float d = ctx.getResources().getDisplayMetrics().density;
 		android.widget.FrameLayout track = new android.widget.FrameLayout(ctx);
 		android.graphics.drawable.GradientDrawable tg = new android.graphics.drawable.GradientDrawable();
