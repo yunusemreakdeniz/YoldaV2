@@ -15,14 +15,31 @@ for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarke
   # -k: TERM ile kapanmazsa 30 sn sonra KILL (Gradle bazen TERM'i yutup takılı kalıyordu)
   # Tek tek istenen sınıflar (ör. YoldaLiquidUiTest) uzun olabilir; tam koşuda sınıf başına 25 dk
   timeout -k 30s ${LIMIT}m ./gradlew fermata:connectedAutoDebugAndroidTest $GRADLE_ARGS \
-    -Pandroid.testInstrumentationRunnerArguments.class=me.aap.fermata.ui.fragment.$c
-  rc=$?
+    -Pandroid.testInstrumentationRunnerArguments.class=me.aap.fermata.ui.fragment.$c &
+  gp=$!
+  # Uygulama çökerse test süreci de ölür; Gradle bunu bazen fark etmeyip süre sınırına dek bekliyordu ve çökme
+  # "süre doldu" gibi görünüyordu. Çökmeden 90 sn sonra sınıf hâlâ sürüyorsa kesilir ve çökme yazılır.
+  own() { grep -c "Process: com.yolda.auto" "$OUT/canli-gunluk.txt" || true; }
+  base=$(own); seen=0; crashed=0
+  while kill -0 $gp 2>/dev/null; do
+    sleep 10
+    if [ "$(own)" -gt "$base" ]; then
+      seen=$((seen + 1))
+      if [ $seen -ge 9 ]; then kill $gp 2>/dev/null; break; fi
+    fi
+  done
+  wait $gp; rc=$?
+  if [ "$(own)" -gt "$base" ]; then
+    crashed=1; [ $rc -eq 0 ] && rc=1
+    echo "!!! $c sırasında Yolda ÇÖKTÜ:"
+    grep -A25 "Process: com.yolda.auto" "$OUT/canli-gunluk.txt" | tail -60 | tee -a "$OUT/cokmeler.txt"
+  fi
   echo "=== $c bitti: çıkış $rc $(date -u +%H:%M:%S)"
   [ $rc -ne 0 ] && code=1
   mkdir -p "$OUT/$c"
   cp -r fermata/build/reports/androidTests/. "$OUT/$c/" 2>/dev/null || true
-  if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then
-    echo "!!! $c süre sınırında kesildi: ana iş parçacığı yığını"
+  if [ $rc -eq 124 ] || [ $rc -eq 137 ] || [ $rc -eq 143 ] || [ $crashed -eq 1 ]; then
+    [ $crashed -eq 0 ] && echo "!!! $c süre sınırında kesildi: ana iş parçacığı yığını"
     adb shell "kill -3 \$(pidof com.yolda.auto.debug)" || true
     sleep 3
     adb shell "cat /data/anr/traces.txt 2>/dev/null; ls /data/anr" > "$OUT/$c/takilma.txt" 2>&1 || true

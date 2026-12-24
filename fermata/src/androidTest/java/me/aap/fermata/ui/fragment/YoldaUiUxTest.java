@@ -118,6 +118,29 @@ public class YoldaUiUxTest {
 		assertTrue(String.valueOf(err.get()), err.get() == null);
 	}
 
+	/** Ekran yeniden kurulurken gelen tema değişikliği kapanmış ekranı yenilemeye kalkmaz (uygulama çöküyordu). */
+	@Test
+	public void temaDegisimiKapananEkraniCokertmez() {
+		String before = me.aap.fermata.ui.view.YoldaGlass.style(ctx());
+		MainActivityDelegate old = onMain(a -> a); // elde tutulur: dinleyicisi bellekten silinmesin
+		try {
+			scenario.recreate();
+			waitIdle(1500);
+			for (String s : new String[]{"liquid", "lens", "classic"}) {
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), s);
+				waitIdle(700);
+			}
+			onMain(a -> { // eski ekran için doğrudan çağrı da zararsız
+				old.yoldaAutoThemeTick();
+				assertTrue("Ekran yeniden kurulmadı", a != old);
+				return null;
+			});
+		} finally {
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), before);
+			waitIdle(700);
+		}
+	}
+
 	/** Uygulama tamamen Yolda: Türkçe ve İngilizce hiçbir metinde eski "Fermata" adı görünmemeli. */
 	@Test
 	public void metinlerdeFermataAdiYok() throws Exception {

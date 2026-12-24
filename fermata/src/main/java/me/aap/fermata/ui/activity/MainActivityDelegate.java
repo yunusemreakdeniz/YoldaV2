@@ -678,6 +678,9 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	@Override
 	public void onActivityDestroy() {
+		yoldaDestroyed = true;
+		if (themeListener != null) getContext().getApplicationContext().getSharedPreferences(
+				me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(themeListener);
 		super.onActivityDestroy();
 		me.aap.fermata.ui.fragment.YoldaWake.forget(this);
 		me.aap.fermata.ui.view.YoldaNavStrip.uninstall(this);
@@ -2164,7 +2167,11 @@ public class MainActivityDelegate extends ActivityDelegate
 	private String appliedCardColors;
 	private String appliedGlass;
 
+	/** Ekran kapandı (döndürme, araçtan ayrılma): sıraya girmiş tema yenilemesi eski ekranı kurmaya kalkıp uygulamayı kapatıyordu. */
+	private boolean yoldaDestroyed;
+
 	private void yoldaRefreshThemeIfChanged() {
+		if (yoldaDestroyed) return;
 		int i = me.aap.fermata.ui.view.YoldaStyle.index(getContext());
 		String cc = me.aap.fermata.ui.view.YoldaCardColors.mode(getContext());
 		boolean ccChanged = (appliedCardColors != null) && !appliedCardColors.equals(cc);
