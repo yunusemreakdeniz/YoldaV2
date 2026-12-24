@@ -348,6 +348,85 @@ public class YoldaStabilityTest {
 				last - first < 80);
 	}
 
+	/**
+	 * Uzun listelerde gezmek: yüzlerce kapak / logo yüklenir. Görsel önbelleği yumuşak başvuruluydu; piksel verisi yerel
+	 * bellekte durduğu, Java belleği dolmadığı için hiç bırakılmıyor, yerel bellek sürüş boyunca büyüyordu (araç günlüğü
+	 * 23 Ara: 568 → 706 MB). ~150 MB'lık görsel yüklenir; bırakıldıktan sonra bellekte en çok 60 MB kalmalı.
+	 */
+	@Test
+	public void kapaklarBellekteBirikmez() throws Exception {
+		java.io.File f = new java.io.File(ctx().getCacheDir(), "bellek_kapak.png");
+		android.graphics.Bitmap src = android.graphics.Bitmap.createBitmap(600, 600, android.graphics.Bitmap.Config.ARGB_8888);
+		src.eraseColor(0xFF884422);
+		try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+			src.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+		}
+		src.recycle();
+		MediaLib lib = onMain(MainActivityDelegate::getLib);
+		String base = android.net.Uri.fromFile(f).toString();
+		android.graphics.Bitmap one = lib.getBitmap(base + "?i=ilk", true, true).get(20, java.util.concurrent.TimeUnit.SECONDS);
+		org.junit.Assert.assertNotNull("Görsel yüklenmeli", one);
+		int each = one.getAllocationByteCount();
+		one = null;
+		int n = Math.min(2500, (150 << 20) / each);
+		long before = nativeMb();
+		long run = System.nanoTime();
+		for (int i = 0; i < n; i++) {
+			org.junit.Assert.assertNotNull(lib.getBitmap(base + "?i=" + run + "_" + i, true, true).get(20, java.util.concurrent.TimeUnit.SECONDS));
+		}
+		long kept = nativeMb() - before;
+		YoldaLog.add("PERF kapak önbelleği: " + n + " görsel × " + (each >> 10) + " KB, yerel bellekte kalan " + kept + " MB");
+		finish("Kapaklar bellekte birikmemeli: " + n + " görselden kalan " + kept + " MB (en çok 60)", kept <= 60);
+	}
+
+	/**
+	 * Müzik çalarken YouTube sayfası küçük ekrana (Pano / bekleme saati) taşınır. Sayfa o sırada kapanınca web görünümü
+	 * kendi ağacında aranıp bulunamıyor, yok edilmeden bellekte kalıyordu.
+	 */
+	@Test
+	public void kucukEkrandakiYoutubeSayfasiBirakilir() {
+		onMain(a -> a.showFragment(R.id.youtube_fragment));
+		waitIdle(4000);
+		onMain(a -> a.showFragment(R.id.home_fragment));
+		waitIdle(1000);
+		List<View> pages = new ArrayList<>();
+		android.widget.FrameLayout box = onMain(a -> {
+			android.widget.FrameLayout b = new android.widget.FrameLayout(a.getContext());
+			((android.app.Activity) a.getContext()).addContentView(b, new android.view.ViewGroup.LayoutParams(300, 200));
+			return b;
+		});
+		for (int i = 0; i < 3; i++) {
+			boolean moved = Boolean.TRUE.equals(onMain(a -> {
+				var h = me.aap.fermata.ui.view.YoldaTubeInline.host;
+				if ((h == null) || !me.aap.fermata.ui.view.YoldaTubeInline.show(box)) return false;
+				pages.add(h.page());
+				for (Fragment fr : a.getSupportFragmentManager().getFragments()) {
+					if ((fr instanceof me.aap.utils.ui.fragment.ActivityFragment af) && (af.getFragmentId() == R.id.youtube_fragment)) {
+						a.recreateFragment(fr);
+						break;
+					}
+				}
+				return true;
+			}));
+			assertTrue("YouTube sayfası küçük alana taşınabilmeli (tur " + i + ")", moved);
+			waitIdle(1000);
+			onMain(a -> a.showFragment(R.id.youtube_fragment));
+			waitIdle(3000);
+			onMain(a -> a.showFragment(R.id.home_fragment));
+			waitIdle(500);
+		}
+		int alive = 0;
+		for (View v : pages) {
+			try {
+				if (!Boolean.TRUE.equals(v.getClass().getMethod("yoldaIsDestroyed").invoke(v))) alive++;
+			} catch (Exception ex) {
+				throw new AssertionError(ex);
+			}
+		}
+		YoldaLog.add("PERF küçük ekrandaki YouTube: " + pages.size() + " kapanan sayfadan bellekte kalan " + alive);
+		finish("Kapanan YouTube sayfaları yok edilmeli: " + pages.size() + " sayfadan " + alive + " tanesi kaldı", alive == 0);
+	}
+
 	/** Art arda hızlı dokunuş: kanallar arasında 150 ms'de bir geçiş, sayfalar arasında 80 ms'de bir. */
 	@Test
 	public void hizliArtArdaGecis() {
@@ -459,6 +538,16 @@ public class YoldaStabilityTest {
 		Runtime.getRuntime().gc();
 		android.os.Debug.getMemoryInfo(mi);
 		return mi.getTotalPss() / 1024;
+	}
+
+	/** Yerel yığında ayrılmış bellek (bitmap pikselleri burada); çöp toplandıktan sonra. */
+	private static long nativeMb() {
+		for (int i = 0; i < 3; i++) {
+			Runtime.getRuntime().gc();
+			System.runFinalization();
+			sleep(400);
+		}
+		return android.os.Debug.getNativeHeapAllocatedSize() >> 20;
 	}
 
 	private static long javaMb() {
