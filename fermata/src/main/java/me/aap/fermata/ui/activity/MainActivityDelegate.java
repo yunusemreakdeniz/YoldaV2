@@ -2255,18 +2255,9 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Nullable
 	private View yoldaStageView;
 
-	/** Çalışma alanının ince cam çerçevesi; mercekli görünümde yok (cam üstüne cam kalabalık yapıyordu, tasarım 24 Ara). */
+	/** Çalışma alanının çerçevesi yok: cam üstüne cam kalabalık yapıyordu (tasarım 24 Ara, bütün görünümler). */
 	private static void paintStage(View b) {
-		if (me.aap.fermata.ui.view.YoldaGlass.lens(b.getContext())) {
-			b.setBackground(null);
-			return;
-		}
-		float d = b.getResources().getDisplayMetrics().density;
-		android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-				android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x0CFFFFFF, 0x05FFFFFF});
-		g.setCornerRadius(24 * d);
-		g.setStroke(Math.max(1, Math.round(d)), 0x16FFFFFF);
-		me.aap.fermata.ui.view.YoldaGlass.paint(b, g);
+		b.setBackground(null);
 	}
 
 	@Nullable

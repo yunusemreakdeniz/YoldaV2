@@ -144,13 +144,16 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 			mp.edit().putString("ytm_recent", "[{\"u\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\",\"t\":\"Yaz Rüzgârı\",\"a\":\"Deneme Grubu\",\"d\":231},"
 					+ "{\"u\":\"https://www.youtube.com/watch?v=aaaaaaaaaaa\",\"t\":\"Yol Şarkısı\",\"a\":\"İkinci Grup\",\"d\":180}]").commit();
 			np.edit().putString("nav_home", "Deneme Mahallesi").commit();
+			java.lang.reflect.Field af = YoldaDeckFragment.class.getDeclaredField("trafficAskedAt");
+			af.setAccessible(true);
+			af.setLong(null, System.currentTimeMillis()); // gerçek süre sorgusu denemeyi ezmesin
 			eta.put("Deneme Mahallesi", new YoldaTraffic.Eta(32, 18.4, 6, true));
-			for (String size : new String[]{"640x1066", "1080x2400"}) {
-				boolean car = size.startsWith("640");
+			for (String size : new String[]{"640x1066", "640x1280"}) {
+				boolean car = size.equals("640x1066");
 				scenario.onActivity(a -> a.setRequestedOrientation(car ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 						: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 				shell("wm size " + size);
-				shell("wm density " + (car ? 213 : 420));
+				shell("wm density " + (car ? 213 : 256));
 				waitIdle(2500);
 				for (String st : new String[]{YoldaGlass.LENS, YoldaGlass.LIQUID, YoldaGlass.CLASSIC}) {
 					YoldaGlass.setStyle(ctx(), st);

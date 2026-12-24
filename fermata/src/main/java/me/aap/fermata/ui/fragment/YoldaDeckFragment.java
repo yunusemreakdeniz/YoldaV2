@@ -4580,7 +4580,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (list != null) {
 			ViewGroup.LayoutParams lp = list.getLayoutParams();
 			if (lp instanceof LinearLayout.LayoutParams llp) {
-				llp.topMargin = dp(sh ? 2 : 10);
+				llp.topMargin = dp(sh ? 6 : 10);
 				list.setLayoutParams(llp);
 			}
 		}
@@ -6083,12 +6083,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout mr = hrow(ctx);
 		mr.setGravity(Gravity.BOTTOM);
 		int bs = (wide && (room >= 210)) ? 78 : 58;
-		TextView m = text(ctx, String.valueOf(e.minutes()), bs, true, 0xFFFFFFFF);
+		boolean hours = e.minutes() >= 60; // "1:35 saat"
+		TextView m = text(ctx, hours ? String.format(java.util.Locale.ROOT, "%d:%02d", e.minutes() / 60, e.minutes() % 60)
+				: String.valueOf(e.minutes()), bs, true, 0xFFFFFFFF);
 		m.setIncludeFontPadding(false);
 		m.setLetterSpacing(-0.04f);
 		m.setSingleLine(true);
 		mr.addView(m);
-		TextView u = text(ctx, wide ? "dakika" : "dk", wide ? 24 : 20, true, 0xFFFFFFFF);
+		TextView u = text(ctx, hours ? (wide ? "saat" : "sa") : wide ? "dakika" : "dk", wide ? 24 : 20, true, 0xFFFFFFFF);
 		u.setIncludeFontPadding(false);
 		u.setSingleLine(true);
 		u.setPadding(dp(10), 0, 0, dp(bs * 0.14f));
@@ -6145,7 +6147,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			pl.setEllipsize(TextUtils.TruncateAt.END);
 			l.addView(pl);
 		}
-		TextView big = text(ctx, w.temp() + "°", (top >= 176) ? 92 : (top >= 150) ? 72 : 54, false, 0xFFFFFFFF);
+		TextView big = text(ctx, w.temp() + "°", (top >= 162) ? 92 : (top >= 142) ? 72 : 54, false, 0xFFFFFFFF);
 		big.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
 		big.setIncludeFontPadding(false);
 		big.setSingleLine(true);
@@ -9252,7 +9254,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		});
 		addCardEditButton(ctx, c, f);
 		addCardRemoveButton(ctx, c, pos, f);
-		addCardWatermark(ctx, lk, noble, accent, f);
 
 		Fit fz = fit();
 		LinearLayout v = new LinearLayout(ctx);
@@ -9292,7 +9293,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		names.setOrientation(LinearLayout.VERTICAL);
 		names.setPadding(dp(14), 0, dp(8), 0);
 		// çok dar telefonda (<360 dp) simge kutusu ile › arasında ad "Kaldığın …" diye kesiliyordu: süs olan kutu
-		// gizlenir, yer ada kalır (kartın rengi ve filigranı türünü zaten gösterir)
+		// gizlenir, yer ada kalır (kartın rengi türünü zaten gösterir)
 		if (!fz.row() && (YoldaStyle.widthDp(ctx) < 360)) {
 			chip.setVisibility(View.GONE);
 			names.setPadding(0, 0, dp(8), 0);
@@ -9580,19 +9581,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			rm.setTranslationZ(dp(20)); // içeriğin üstünde çizilir ve dokunuşu önce alır
 			f.addView(rm, rl);
 		}
-	}
-
-	/** Kartın arkasındaki soluk simge: sağ üstte, kartın içinde tam; alçak kartta gizli. */
-	private void addCardWatermark(Context ctx, Look lk, boolean noble, int accent, FrameLayout f) {
-		ImageView mark = new ImageView(ctx);
-		mark.setImageResource(lk.icon);
-		if (lk.tint) mark.setImageTintList(ColorStateList.valueOf(accent));
-		mark.setAlpha(noble ? 0.05f : 0.10f);
-		int ms = Math.round(Math.min(cardH * 0.46f, Math.max(cardW, 1) * 0.28f));
-		FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(ms, ms, Gravity.END | Gravity.TOP);
-		mlp.rightMargin = mlp.topMargin = dp(16);
-		f.addView(mark, mlp);
-		if (fit().row()) mark.setVisibility(View.GONE); // alçak kartta "Aç"ın arkasına düşüyordu
 	}
 
 	/**
