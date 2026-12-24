@@ -577,6 +577,56 @@ public class YoldaStabilityTest {
 		finish("Gizli YouTube sayfası bırakılmalı", !hidden);
 	}
 
+	/** Ekran kapanınca ses modeli bellekten bırakılır, açılınca yeniden yüklenip dinler (birkaç kez, çökmeden). */
+	@Test
+	public void sesModeliEkranKapanincaBirakilir() {
+		org.junit.Assume.assumeTrue("APK'da ses modeli yok", YoldaWake.hasBundledModel(ctx()));
+		android.content.SharedPreferences prefs =
+				ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
+		long delay = YoldaWake.FREE_MODEL_MS;
+		try {
+			prefs.edit().putBoolean("wake_enabled", true).commit();
+			YoldaWake.FREE_MODEL_MS = 1500;
+			onMain(a -> {
+				YoldaWake.resumed(a);
+				return null;
+			});
+			for (int i = 0; i < 4; i++) {
+				assertTrue("Ses modeli yüklenmeli (tur " + i + ")", waitModel(true, 90_000));
+				waitIdle(1500);
+				long loaded = nativeMb();
+				scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+				assertTrue("Ekran kapanınca ses modeli bırakılmalı (tur " + i + ")", waitModel(false, 20_000));
+				YoldaLog.add("PERF ses modeli: yerel bellek " + loaded + " → " + nativeMb() + " MB");
+				scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+			}
+			assertTrue("Ekran açılınca model yeniden yüklenmeli", waitModel(true, 60_000));
+			// kısa süreli geçiş: süre dolmadan dönülürse model yerinde kalır
+			YoldaWake.FREE_MODEL_MS = 5000;
+			scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+			sleep(1000);
+			scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+			sleep(6000);
+			finish("Kısa geçişte model bırakılmamalı", YoldaWake.modelLoaded());
+		} finally {
+			YoldaWake.FREE_MODEL_MS = delay;
+			prefs.edit().putBoolean("wake_enabled", false).commit();
+			onMain(a -> {
+				YoldaWake.stop();
+				return null;
+			});
+		}
+	}
+
+	private static boolean waitModel(boolean loaded, long ms) {
+		long end = SystemClock.elapsedRealtime() + ms;
+		while (SystemClock.elapsedRealtime() < end) {
+			if (YoldaWake.modelLoaded() == loaded) return true;
+			sleep(250);
+		}
+		return false;
+	}
+
 	private static long nativeMb() {
 		for (int i = 0; i < 3; i++) {
 			Runtime.getRuntime().gc();
