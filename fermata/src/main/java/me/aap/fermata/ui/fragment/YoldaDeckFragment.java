@@ -4092,7 +4092,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			deckSide.addView(date, new LinearLayout.LayoutParams(-1, -2));
 			deckSide.setClickable(false);
 		} else {
-			top.addView(clock);
+			LinearLayout.LayoutParams ckl = new LinearLayout.LayoutParams(-2, -2);
+			ckl.rightMargin = dp(8); // tarih gizlenince saat hız levhasına yapışıyordu
+			top.addView(clock, ckl);
 			date.setTextSize(14);
 			date.setPadding(dp(12), dp(4), 0, 0);
 			// hava, hız ve düğmeler yeri alınca tarih sıfır genişliğe iniyordu (boş "…"): sığmazsa görünmez
@@ -4101,7 +4103,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		addWeatherChip(ctx, top);
 		LinearLayout sp = addSpeedPill(ctx, top);
-		int hg = narrowHeader ? dp(6) : dp(10); // dar ekranda düğme aralığı daralır: tema düğmesi de sığsın
+		int hg = (narrowHeader || (YoldaStyle.widthDp(ctx) < 700)) ? dp(6) : dp(10); // dar ekranda düğme aralığı daralır: tema düğmesi de sığsın
 		addNowPlayingPill(ctx, car, top, hg);
 		addHeaderButtons(ctx, top, hg);
 		groupHeaderButtons(ctx, top); // Görünüm · Tema · Ayarlar · Düzenle tek kapsülde
@@ -4192,7 +4194,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		sp.addView(deckSign, new LinearLayout.LayoutParams(dp(ss), dp(ss)));
 		LinearLayout sc = new LinearLayout(ctx); // anlık hız büyük, altında radar / sınır
 		sc.setOrientation(LinearLayout.VERTICAL);
-		sc.setPadding(dp(10), 0, 0, 0);
+		sc.setPadding(dp(6), 0, 0, 0);
 		deckSpeed = text(ctx, "", 21, true, t.ink);
 		deckSpeed.setSingleLine(true);
 		deckSpeed.setIncludeFontPadding(false);

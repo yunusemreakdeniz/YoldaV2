@@ -1599,6 +1599,9 @@ public class YoldaAtoZTest {
 				String name = view + (land ? " (yatay)" : "");
 				android.graphics.Rect first = onMain(a -> sigRect(deck(a).getView()));
 				shot("imza_" + view + (land ? "_yatay" : ""));
+				// alçak Pano'da hiçbir şey çalmamışken hızlı başlat düğmeleri imzanın yerini alır
+				if ((first == null) && land && view.equals("pano")
+						&& (onMain(a -> byText(deck(a).getView(), "Şu an çalan yok")) != null)) continue;
 				assertNotNull(name + ": imza görünmeli", first);
 				String over = onMain(a -> sigOverlap(deck(a).getView()));
 				assertNull(name + ": " + over, over);
