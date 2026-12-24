@@ -792,7 +792,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		railBuilt = false;
 		railShortcuts = 0;
 		View v = dashBuilt ? dashHome(ctx) : (panoWideBuilt || gridBuilt) ? panoWide(ctx) : phoneHomeBuild(ctx);
-		showVoiceOrb(!(panoWideBuilt || gridBuilt || dashBuilt)); // üst şeritte mikrofon var: yüzen düğme "Ses"in üstüne biniyordu
+		showVoiceOrb(!(panoWideBuilt || gridBuilt || dashBuilt)); // üst şeritte mikrofon var: yüzen düğme düğmelerin üstüne biniyordu
 		me.aap.fermata.ui.view.YoldaJank.took("Telefon görünümü", t0, 0);
 		return v;
 	}
@@ -1399,22 +1399,22 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		rootRow.addView(right, new LinearLayout.LayoutParams(0, -1, gridBuilt ? 1f : (1f - nw)));
 		if (rail) { // v3: sol sütun; kısayolların hepsi sütuna sığdıysa alttaki şerit yok
 			View w = railWrap(ctx, a, gridBuilt ? "Izgara" : "Pano", outer);
-			if (YoldaStyle.v5 && a.isYoldaRailVisible()) { // Ev, İş, Benzin, Park sol sütunda: şeritte kitaplık
+			if (YoldaStyle.v5 && a.isYoldaRailVisible()) { // Ev, İş, Benzin, Park sol sütunda: şeritte Favoriler, Kişiler, YouTube Müzik, TV
 				dropBarChips(bar, java.util.Arrays.asList("Ev", "İş", "Benzinlik", "Otopark"));
-				bar.addView(barChip(ctx, "Klasörler", R.drawable.yi_list, 0xFF60A5FA, v -> a.showFragment(R.id.folders_fragment)), barLp(true));
-				bar.addView(barChip(ctx, "Listeler", R.drawable.yi_music, 0xFFF472B6, v -> a.showFragment(R.id.playlists_fragment)), barLp(true));
 				outer.addView(bar, ql);
-			} else if (railShortcuts < 4) { // şeritte yalnız sol sütuna sığmayan kısayollar (+ Ses, Favoriler): tekrar ve kesik ad yok
+			} else if (railShortcuts < 4) { // şeritte yalnız sol sütuna sığmayan kısayollar: tekrar ve kesik ad yok
 				dropBarChips(bar, java.util.Arrays.asList("Ev", "İş", "Benzinlik", "Otopark").subList(0, railShortcuts));
-				outer.addView(bar, ql);
+				outer.addView(barScroll(ctx, bar), ql);
 			}
 			updatePhoneLive();
 			return w;
 		}
 		// v5 sol sütunda Ev / İş / Benzinlik / Otopark zaten var: şeritte tekrarı altı düğmeyi sıkıştırıp adları
 		// "S…", "B…" diye kesiyordu
-		if (YoldaStyle.v5 && a.isYoldaRailVisible()) dropBarChips(bar, java.util.Arrays.asList("Ev", "İş", "Benzinlik", "Otopark"));
-		outer.addView(bar, ql);
+		if (YoldaStyle.v5 && a.isYoldaRailVisible()) {
+			dropBarChips(bar, java.util.Arrays.asList("Ev", "İş", "Benzinlik", "Otopark"));
+			outer.addView(bar, ql);
+		} else outer.addView(barScroll(ctx, bar), ql);
 		updatePhoneLive();
 		return outer;
 	}
@@ -1548,20 +1548,41 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return nr;
 	}
 
-	/** Pano alt şeridindeki Ses (ekolayzer) ve Favoriler düğmeleri. */
-	private void addPanoPlayerChips(Context ctx, MainActivityDelegate a, LinearLayout bar) {
-		LinearLayout acts = bar;
-		// alt şerit: hepsi aynı biçim (renkli yuvarlak simge + ad); "Aç" yok: video alanına dokunmak açıyor
-		String[][] an = {{"Ses", "eq"}, {"Favoriler", "fav"}};
-		int[] ai = {R.drawable.equalizer, R.drawable.yi_star};
-		int[] ac = {0xFFC084FC, YoldaStyle.signal(ctx)}; // Favoriler temanın vurgusunda
-		for (int i = 0; i < an.length; i++) {
-			String k = an[i][1];
-			acts.addView(barChip(ctx, an[i][0], ai[i], ac[i], v -> {
-				if ("eq".equals(k)) a.showFragment(R.id.yolda_eq_fragment);
-				else showFavorites();
-			}), barLp(i > 0));
+	/** Alt şeridin (Pano, Izgara) ve Panel çiplerinin dört düğmesi (kullanıcı isteği 25 Ara): ad, simge, renk, genişlik payı. */
+	private static final Object[][] QUICK = {{"Favoriler", R.drawable.yi_star, 0xFFFBBF24, 1.05f},
+			{"Kişiler", R.drawable.yi_person, 0xFF4ADE80, 0.95f},
+			{"YouTube Müzik", R.drawable.yi_brand_ytmusic, 0xFFFF4D4D, 1.45f}, {"TV", R.drawable.yi_tv, 0xFF60A5FA, 0.7f}};
+
+	private void openQuick(MainActivityDelegate a, String name) {
+		switch (name) {
+			case "Favoriler" -> showFavorites();
+			case "Kişiler" -> a.showFragment(R.id.yolda_contacts_fragment);
+			case "TV" -> ChannelsFragment.openSegment(a, false);
+			default -> a.showFragment(R.id.yolda_music);
 		}
+	}
+
+	private void addPanoPlayerChips(Context ctx, MainActivityDelegate a, LinearLayout bar) {
+		for (Object[] q : QUICK) {
+			String nm = (String) q[0];
+			LinearLayout.LayoutParams lp = barLp(bar.getChildCount() > 0);
+			lp.weight = (float) q[3]; // uzun ada geniş yer
+			bar.addView(barChip(ctx, nm, (int) q[1], (int) q[2], v -> openQuick(a, nm)), lp);
+		}
+	}
+
+	/** Sol sütun yokken şeritte yol kısayolları da var: sığmayan düğmeler yana kayar, adlar kesilmez. */
+	private View barScroll(Context ctx, LinearLayout bar) {
+		for (int i = 0; i < bar.getChildCount(); i++) {
+			LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) bar.getChildAt(i).getLayoutParams();
+			lp.width = -2;
+			bar.getChildAt(i).setMinimumWidth(dp(84));
+		}
+		HorizontalScrollView sc = new HorizontalScrollView(ctx);
+		sc.setHorizontalScrollBarEnabled(false);
+		sc.setFillViewport(true);
+		sc.addView(bar, new FrameLayout.LayoutParams(-2, -2));
+		return sc;
 	}
 
 	/** Video alanını büyüt / küçült düğmesi (Küçük → Orta → Büyük; kartlar 3 → 2 → 1 sütun). */
@@ -1746,15 +1767,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaGlass.paintSoft(dot, dg);
 		ImageView ic = new ImageView(ctx);
 		ic.setImageResource(icon);
-		ic.setImageTintList(ColorStateList.valueOf(YoldaKokpitPalette.blend(color | 0xFF000000, 0xFFFFFFFF, 0.3f)));
-		dot.addView(ic, new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER));
+		boolean brand = icon == R.drawable.yi_brand_ytmusic; // kendi renginde
+		if (!brand) ic.setImageTintList(ColorStateList.valueOf(YoldaKokpitPalette.blend(color | 0xFF000000, 0xFFFFFFFF, 0.3f)));
+		dot.addView(ic, new FrameLayout.LayoutParams(dp(brand ? 20 : 16), dp(brand ? 20 : 16), Gravity.CENTER));
 		boolean narrow = YoldaStyle.widthDp(ctx) < 760; // dar yatay ekranda sıkı: "Favoriler", "Benzinlik" kesilmesin
 		b.setPadding(dp(narrow ? 4 : 6), 0, dp(narrow ? 4 : 8), 0);
 		b.addView(dot, new LinearLayout.LayoutParams(dp(narrow ? 24 : 30), dp(narrow ? 24 : 30)));
 		TextView bt = text(ctx, name, narrow ? 13 : 15, true, 0xFFFFFFFF);
 		bt.setPadding(dp(narrow ? 5 : 8), 0, 0, 0);
-		bt.setSingleLine(true);
-		bt.setEllipsize(TextUtils.TruncateAt.END);
+		YoldaKit.shrinkable(bt);
 		b.addView(bt);
 		return b;
 	}
@@ -1769,7 +1790,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 * Panel — Mola 4.8.5'teki "Kokpit" ana ekranının diliyle: kömür siyahı düz zemin, koyu "kuyu" yüzeyler, ince gri
 	 * çerçeve, altın vurgu (tema deseni Gümüş / Buz / Kırmızı ise onun rengi). Üstte başlık şeridi; büyük Şimdi
 	 * çalıyor kartı (yatayda solda canlı video önizlemesi, kapak ya da simge; tür etiketi, ad, yuvarlak oynatıcı
-	 * düğmeleri, sağda son açılanlar); altında Son açılanlar / Favoriler / Klasörler / Listeler çipleri ve
+	 * düğmeleri, sağda son açılanlar); altında Son açılanlar / Kişiler / YouTube Müzik / TV çipleri ve
 	 * 120 dp'lik kutular (sol üstte simge, sağ üstte altın etiket, altta ad + açıklama).
 	 */
 	private View dashHome(Context ctx) {
@@ -2059,33 +2080,24 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		} else art.post(() -> placeInlineVideo(null));
 	}
 
-	/** Panel çipleri (yatay kayar): Son açılanlar, Favoriler, Klasörler, Listeler. */
+	/** Panel çipleri (yatay kayar): Favoriler, Kişiler, YouTube Müzik, TV. */
 	private void addDashChips(Context ctx, MainActivityDelegate a, int accent, LinearLayout col) {
 		HorizontalScrollView chs = new HorizontalScrollView(ctx);
 		chs.setHorizontalScrollBarEnabled(false);
 		LinearLayout chips = hrow(ctx);
-		Object[][] cd = {{"Son açılanlar", R.drawable.yi_history}, {"Favoriler", R.drawable.yi_star},
-				{"Klasörler", R.drawable.yi_list}, {"Listeler", R.drawable.yi_music}};
-		for (int i = 0; i < cd.length; i++) {
-			String nm = (String) cd[i][0];
+		for (int i = 0; i < QUICK.length; i++) {
+			String nm = (String) QUICK[i][0];
 			LinearLayout ch = hrow(ctx);
 			ch.setGravity(Gravity.CENTER_VERTICAL);
 			ch.setPadding(dp(14), 0, dp(18), 0);
 			ch.setBackground(kWell(999, false, accent));
 			ch.setClickable(true);
 			ch.setContentDescription(nm);
-			ch.setOnClickListener(v -> {
-				switch (nm) {
-					case "Son açılanlar" -> a.showFragment(R.id.yolda_history_fragment);
-					case "Favoriler" -> showFavorites();
-					case "Klasörler" -> a.showFragment(R.id.folders_fragment);
-					default -> a.showFragment(R.id.playlists_fragment);
-				}
-			});
+			ch.setOnClickListener(v -> openQuick(a, nm));
 			pressEffect(ch);
 			ImageView ic = new ImageView(ctx);
-			ic.setImageResource((int) cd[i][1]);
-			ic.setImageTintList(ColorStateList.valueOf(accent));
+			ic.setImageResource((int) QUICK[i][1]);
+			if ((int) QUICK[i][1] != R.drawable.yi_brand_ytmusic) ic.setImageTintList(ColorStateList.valueOf(accent));
 			ch.addView(ic, new LinearLayout.LayoutParams(dp(20), dp(20)));
 			TextView tx = text(ctx, nm, 15, true, K_TEXT);
 			tx.setPadding(dp(8), 0, 0, 0);

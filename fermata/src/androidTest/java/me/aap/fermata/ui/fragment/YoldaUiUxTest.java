@@ -702,6 +702,11 @@ public class YoldaUiUxTest {
 				waitIdle(2500);
 				boolean edit = onMain(a -> hasDesc(a.getActiveFragment().getView(), "Kartları düzenle"));
 				if (!edit) all.add("v5 " + view + ": Düzenle düğmesi yok");
+				// alt şerit (Panel'de çipler): Favoriler, Kişiler, YouTube Müzik, TV; Ses ve Klasörler yok (kullanıcı isteği)
+				for (String q : new String[]{"Favoriler", "Kişiler", "YouTube Müzik", "TV"})
+					if (!onMain(a -> hasDesc(a.getActiveFragment().getView(), q))) all.add("v5 " + view + ": şeritte yok: " + q);
+				for (String q : new String[]{"Ses", "Klasörler", "Listeler"})
+					if (onMain(a -> hasDesc(a.getActiveFragment().getView(), q))) all.add("v5 " + view + ": şeritte olmamalı: " + q);
 				all.addAll(audit("v5_" + view));
 			}
 			setView("deck");
