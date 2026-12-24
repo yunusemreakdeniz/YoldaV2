@@ -324,6 +324,35 @@ public class YoldaCarSimTest {
 			});
 			waitIdle(1500);
 			shot("arac_kart_yolculuk_puan");
+			// yalnız ortadaki kart görünür (tazelenince komşu kart arkada ince şerit olarak kalıyordu)
+			String side = onMain(x -> {
+				View k = ((YoldaDeckFragment) x.getActiveFragment()).cardView(pos);
+				View item = k;
+				while ((item != null) && !(item.getParent() instanceof androidx.recyclerview.widget.RecyclerView))
+					item = (item.getParent() instanceof View p) ? p : null;
+				if (item == null) return "kart yok";
+				android.view.ViewGroup rv = (android.view.ViewGroup) item.getParent();
+				StringBuilder b = new StringBuilder();
+				for (int i = 0; i < rv.getChildCount(); i++) {
+					View c = rv.getChildAt(i);
+					if ((c != item) && (c.getAlpha() > 0.05f)) b.append(i).append(": ").append(c.getAlpha()).append("; ");
+				}
+				return b.toString();
+			});
+			assertEquals("Komşu kart görünmemeli", "", side);
+			// sütun kendi kendine kaymaz: saatin kutusu yazısı kadar olmalı
+			String rail = onMain(x -> {
+				View r = x.getYoldaRail();
+				if ((r == null) || !r.isShown()) return "";
+				View box = findView(r, "Hız sınırı ve radar");
+				int before = box.getTop();
+				forceAll(r);
+				r.measure(View.MeasureSpec.makeMeasureSpec(r.getWidth(), View.MeasureSpec.EXACTLY),
+						View.MeasureSpec.makeMeasureSpec(r.getHeight(), View.MeasureSpec.EXACTLY));
+				r.layout(r.getLeft(), r.getTop(), r.getRight(), r.getBottom());
+				return (Math.abs(box.getTop() - before) <= 1) ? "" : ("hız kutusu " + before + " → " + box.getTop());
+			});
+			assertEquals("Sütun yeniden yerleşince kaymamalı", "", rail);
 			String found = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "Sürüş puanı"));
 			Log.i(TAG, "Yolculuk kartı puan: " + found);
 			assertTrue("Yolculuklar kartında sürüş puanı görünmeli", found != null);
@@ -836,5 +865,19 @@ public class YoldaCarSimTest {
 		} catch (InterruptedException ignore) {
 		}
 		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+	}
+
+	private static void forceAll(View v) {
+		v.forceLayout();
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) forceAll(g.getChildAt(i));
+	}
+
+	private static View findView(View v, String desc) {
+		if ((v.getContentDescription() != null) && desc.contentEquals(v.getContentDescription())) return v;
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			View f = findView(g.getChildAt(i), desc);
+			if (f != null) return f;
+		}
+		return null;
 	}
 }

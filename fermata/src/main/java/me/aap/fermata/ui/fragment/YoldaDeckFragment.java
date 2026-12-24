@@ -4392,6 +4392,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				}
 			}
 		});
+		// ekleme / kayma canlandırması bitince görünümün saydamlığını 1 yapıyor: gizli komşu kart ortadakinin arkasından
+		// ince şerit olarak görünüyordu; canlandırma bitince saydamlık yeniden hesaplanır
+		list.setItemAnimator(new androidx.recyclerview.widget.DefaultItemAnimator() {
+			@Override
+			public void onAnimationFinished(@NonNull RecyclerView.ViewHolder vh) {
+				super.onAnimationFinished(vh);
+				if (list == null) return;
+				list.removeCallbacks(attachTransform);
+				list.post(attachTransform);
+			}
+		});
 		if (list.getItemAnimator() instanceof androidx.recyclerview.widget.SimpleItemAnimator sa)
 			sa.setSupportsChangeAnimations(false); // kart güncellenince soluklaşıp yeniden belirmesin (titreme)
 		snap = new PagerSnapHelper();
@@ -6258,7 +6269,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void growCell(View cell, int hdp) {
 		if ((hdp < 64) || !bigCard()) return;
 		if (cell instanceof TextView t) {
-			t.setTextSize(20 * YoldaStyle.textScale(cell.getContext()));
+			// uzun hazır cevap ("Trafikteyim, biraz gecikeceğim") iki satıra sığsın
+			t.setTextSize(((t.length() > 14) ? 16 : 20) * YoldaStyle.textScale(cell.getContext()));
 			return;
 		}
 		if (!(cell instanceof LinearLayout l)) return;
@@ -6457,6 +6469,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			t.setText(l1);
 			t.setMaxLines((!xl && (room >= used + 80)) ? 2 : 1);
 			t.setEllipsize(TextUtils.TruncateAt.END);
+			if (xl) YoldaKit.shrinkable(t);
 			col.addView(t, topLp(-1, -2, dp(8)));
 			used += xl ? 40 : (room >= used + 80) ? 52 : 30;
 		}
@@ -7232,7 +7245,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		boolean ring = (dw.score() >= 0) && (room >= 96);
 		boolean pills = ring && (room >= 170);
 		View km = bigBody(ctx, null, spanUnits(String.format(tr, "%.0f km", wk.meters() / 1000f)), 0xFFFFFFFF,
-				YoldaCardStats.elapsed(wk.ms()) + " · " + wk.count() + " yolculuk",
+				((ring && !wideCard()) ? "" : (YoldaCardStats.elapsed(wk.ms()) + " · ")) + wk.count() + " yolculuk", // dar kartta halka yanında süre sığmıyor
 				(todayM > 0) ? String.format(tr, "Bugün %.0f km", todayM / 1000f) : ("ort. " + YoldaCardStats.avgKmh(wk) + " km/s"),
 				0xFFA5B4FC, pills ? (room - 56) : room);
 		if (!ring) {
@@ -7782,14 +7795,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout sc = hrow(ctx);
 		sc.setGravity(Gravity.CENTER_VERTICAL);
 		TextView h = teamText(ctx, m.home(), Gravity.END | Gravity.CENTER_VERTICAL);
-		sc.addView(h, new LinearLayout.LayoutParams(0, dp((bigCard() && (room >= 140)) ? 72 : 44), 1f));
+		sc.addView(h, new LinearLayout.LayoutParams(0, dp((wideCard() && (room >= 140)) ? 72 : 44), 1f));
 		TextView mid = text(ctx, played ? (m.hs() + " – " + m.as()) : (m.time().isEmpty() ? "–" : m.time()),
-				(bigCard() && (room >= 140)) ? 58 : (room >= 110) ? (lowFx ? 34 : 32) : 26, true, 0xFFFFFFFF);
+				(wideCard() && (room >= 140)) ? 58 : (room >= 110) ? (lowFx ? 34 : 32) : 26, true, 0xFFFFFFFF);
 		mid.setPadding(dp(10), 0, dp(10), 0);
 		mid.setIncludeFontPadding(false);
 		sc.addView(mid);
 		TextView aw = teamText(ctx, m.away(), Gravity.START | Gravity.CENTER_VERTICAL);
-		sc.addView(aw, new LinearLayout.LayoutParams(0, dp((bigCard() && (room >= 140)) ? 72 : 44), 1f));
+		sc.addView(aw, new LinearLayout.LayoutParams(0, dp((wideCard() && (room >= 140)) ? 72 : 44), 1f));
 		col.addView(sc);
 		YoldaSports.Match other = played ? ((ms[0].size() > 1) ? ms[0].get(1) : (!ms[1].isEmpty() ? ms[1].get(0) : null))
 				: ((ms[1].size() > 1) ? ms[1].get(1) : null);
@@ -7808,11 +7821,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Takım adı: iki satıra dek, sığmazsa küçülür (kelime ortasından bölünmesin). */
 	private TextView teamText(Context ctx, String name, int gravity) {
-		TextView t = text(ctx, name, bigCard() ? 23 : lowFx ? 17 : 15, true, 0xFFFFFFFF);
+		TextView t = text(ctx, name, wideCard() ? 23 : lowFx ? 17 : 15, true, 0xFFFFFFFF);
 		t.setGravity(gravity);
 		t.setMaxLines(2);
 		t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
-		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(t, 10, bigCard() ? 23 : lowFx ? 17 : 15, 1,
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(t, 10, wideCard() ? 23 : lowFx ? 17 : 15, 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		return t;
 	}

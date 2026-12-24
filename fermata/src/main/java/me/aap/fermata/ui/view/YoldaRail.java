@@ -340,8 +340,11 @@ public final class YoldaRail extends LinearLayout {
 		float d = getResources().getDisplayMetrics().density;
 		if (w > 0) { // dar sütun (araç): saat ve imza yan yana sığsın
 			boolean narrow = (w - getPaddingLeft()) / d < 176;
-			clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, narrow ? 38 : 44);
-			sig.setTextSize(TypedValue.COMPLEX_UNIT_SP, narrow ? 15 : 18);
+			// yerleşim sırasında istenen yeni yerleşim yutuluyordu: sütun bir sonraki dakikada 8 dp yukarı kayıyordu
+			post(() -> {
+				clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, narrow ? 38 : 44);
+				sig.setTextSize(TypedValue.COMPLEX_UNIT_SP, narrow ? 15 : 18);
+			});
 		}
 		boolean s = (h > 0) && (h / d < 440);
 		if (s == shortRail) return;
