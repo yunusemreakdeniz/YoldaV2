@@ -436,12 +436,23 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if ((v != null) && (v != best) && Boolean.TRUE.equals(v.getTag(R.id.yolda_signature_card))) {
 				v.setForeground(null);
 				v.setTag(R.id.yolda_signature_card, null);
+				signedSub(v, false);
 			}
 		}
 		if (!Boolean.TRUE.equals(best.getTag(R.id.yolda_signature_card))) {
 			best.setForeground(new YoldaSignatureDrawable(ctx, dp(10)));
 			best.setTag(R.id.yolda_signature_card, Boolean.TRUE);
 		}
+		signedSub(best, true);
+	}
+
+	/** İmzayı taşıyan kartın alt yazısına sağdan yer bırakılır: dar (dikey) kartta imza "95 kanal · HD"nin üstüne biniyordu. */
+	private static void signedSub(View card, boolean signed) {
+		if (!(card instanceof LinearLayout l) || (l.getChildCount() < 4) || !(l.getChildAt(3) instanceof TextView t)) return;
+		int pad = 0;
+		if (signed && (card.getForeground() instanceof YoldaSignatureDrawable s))
+			pad = Math.max(0, s.widthFor(card.getHeight()) - card.getPaddingRight() + Math.round(4 * t.getResources().getDisplayMetrics().density));
+		if (t.getPaddingRight() != pad) t.setPadding(t.getPaddingLeft(), t.getPaddingTop(), pad, t.getPaddingBottom());
 	}
 
 	/** Başlık / oynatıcı içine konan küçük imza. */
@@ -6203,19 +6214,21 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int n = Math.min(wide ? 6 : 4, w.hours().size() - 1);
 		int hh = (n >= 3) ? Math.max(92, Math.min(138, Math.round(room * 0.42f))) : 0;
 		int top = room - ((hh > 0) ? (hh + 14) : 0);
+		// büyük yazı ayarında satırlar da büyür: uyarı satırı alttaki saatlerin üstünde yarım kesiliyordu
+		int fit = Math.round(top / Math.max(1f, getResources().getConfiguration().fontScale * YoldaStyle.textScale(ctx)));
 		int[] hl = hiLo(w);
 		String al = YoldaWeather.driveAlert(w);
 		LinearLayout col = vbox(ctx);
 		LinearLayout tr = hrow(ctx);
 		LinearLayout l = vbox(ctx);
 		l.setGravity(Gravity.CENTER_VERTICAL);
-		if (!w.place().isEmpty()) {
+		if (!w.place().isEmpty() && (fit >= 116)) {
 			TextView pl = text(ctx, w.place(), 17, false, 0xE6FFFFFF);
 			pl.setSingleLine(true);
 			pl.setEllipsize(TextUtils.TruncateAt.END);
 			l.addView(pl);
 		}
-		TextView big = text(ctx, w.temp() + "°", (top >= 162) ? 92 : (top >= 142) ? 72 : 54, false, 0xFFFFFFFF);
+		TextView big = text(ctx, w.temp() + "°", (fit >= 162) ? 92 : (fit >= 142) ? 72 : (fit >= 92) ? 54 : 40, false, 0xFFFFFFFF);
 		big.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
 		big.setIncludeFontPadding(false);
 		big.setSingleLine(true);

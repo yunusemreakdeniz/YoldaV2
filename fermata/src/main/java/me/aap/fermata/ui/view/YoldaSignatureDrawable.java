@@ -24,11 +24,21 @@ public final class YoldaSignatureDrawable extends android.graphics.drawable.Draw
 		p.setTextAlign(android.graphics.Paint.Align.RIGHT);
 	}
 
+	/** Verilen boydaki kartta imzanın sağ kenardan kapladığı en (boşluğu dahil). */
+	public int widthFor(int height) {
+		p.setTextSize(size(height));
+		return Math.round(p.measureText("Akdeniz")) + pad;
+	}
+
+	private static float size(int height) {
+		return Math.max(height * 0.24f, 14f * 2); // kart boyuna göre, okunur
+	}
+
 	@Override
 	public void draw(@NonNull android.graphics.Canvas c) {
 		android.graphics.Rect b = getBounds();
 		if (b.isEmpty()) return;
-		p.setTextSize(Math.max(b.height() * 0.24f, 14f * 2)); // kart boyuna göre, okunur
+		p.setTextSize(size(b.height()));
 		float w = p.measureText("Akdeniz");
 		float x = b.right - pad, y = b.bottom - pad - p.descent();
 		int save = c.save();
