@@ -93,4 +93,19 @@ public class YoldaInfoTest {
 		assertEquals(YoldaIntents.Kind.NEWS, YoldaIntents.parse("haberleri oku").kind());
 		assertEquals(YoldaIntents.Kind.NEWS, YoldaIntents.parse("son dakika").kind());
 	}
+
+	/** TCMB'nin göndermediği ara sertifika okunuyor, doğru sertifika ve süresi geçmemiş. */
+	@Test
+	public void tcmbAraSertifikasi() throws Exception {
+		java.security.cert.X509Certificate c = (java.security.cert.X509Certificate) java.security.cert.CertificateFactory.getInstance("X.509")
+				.generateCertificate(new java.io.ByteArrayInputStream(YoldaInfo.GEOTRUST_EV_RSA_CA_G2.getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
+		org.junit.Assert.assertTrue(c.getSubjectX500Principal().getName().contains("GeoTrust EV RSA CA G2"));
+		org.junit.Assert.assertTrue(c.getIssuerX500Principal().getName().contains("DigiCert Global Root G2"));
+		c.checkValidity();
+		byte[] fp = java.security.MessageDigest.getInstance("SHA-256").digest(c.getEncoded());
+		StringBuilder h = new StringBuilder();
+		for (byte b : fp) h.append(String.format("%02X", b));
+		org.junit.Assert.assertEquals("2D140F20B8A96E2B4D2F1CC5ACA5E5A1E7DC56A7491E510906960F38D2D21AEF", h.toString());
+		org.junit.Assert.assertNotNull(YoldaInfo.tcmbSsl());
+	}
 }

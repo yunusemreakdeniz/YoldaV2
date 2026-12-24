@@ -190,12 +190,81 @@ public final class YoldaInfo {
 	/** overpass-api.de "Mozilla" ile başlayan (tarayıcı gibi görünen) kimliklere HTTP 406 veriyor. */
 	static final String APP_UA = "Yolda/2 (Android)";
 
+	/**
+	 * TCMB sunucusu ara sertifikayı göndermiyor (24 Ara'dan beri "unable to get local issuer certificate"); tarayıcılar
+	 * onu kendisi indiriyor, Android indirmiyor. DigiCert'in herkese açık GeoTrust EV RSA CA G2 ara sertifikası (DigiCert
+	 * Global Root G2 imzalı, 2 Tem 2030'a kadar) yalnız TCMB isteği sertifika hatası verince güvenilir sayılır.
+	 * SHA-256: 2D:14:0F:20:B8:A9:6E:2B:4D:2F:1C:C5:AC:A5:E5:A1:E7:DC:56:A7:49:1E:51:09:06:96:0F:38:D2:D2:1A:EF
+	 */
+	static final String GEOTRUST_EV_RSA_CA_G2 = ""
+			+ "-----BEGIN CERTIFICATE-----\n"
+			+ "MIIFPDCCBCSgAwIBAgIQDWASYsinchpuqwNh5WGVgDANBgkqhkiG9w0BAQsFADBh\n"
+			+ "MQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3\n"
+			+ "d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBH\n"
+			+ "MjAeFw0yMDA3MDIxMjQyNTdaFw0zMDA3MDIxMjQyNTdaMEQxCzAJBgNVBAYTAlVT\n"
+			+ "MRUwEwYDVQQKEwxEaWdpQ2VydCBJbmMxHjAcBgNVBAMTFUdlb1RydXN0IEVWIFJT\n"
+			+ "QSBDQSBHMjCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBANDSvFMMGIOI\n"
+			+ "D2N+rpyaGTPfyItp3atCyimRJCPtAakU984EB19Zugrb82ui0iy0zLKMDrOuN+Ku\n"
+			+ "H6jF4F4ZCoHjN7tFdMtSsCUAbrpFVO/5BLY+VTIg7YUN5LwRHUb2QVSGwKyIeYS+\n"
+			+ "SqPV8mzTMkG9GnWjG1IQT0F1+Xu7+uAGRFVnIdYCSBgl7iG4qOWZjcPKnW+3OJRO\n"
+			+ "dZtwGE39E7WoasoW8Nvpu5FFp2WIsvY6B/0whr3w+xKeBYb2WNKI1ZXvk4y+AmUa\n"
+			+ "BdRTY0HPBZ4+6Ipcq2Rl+QLQXQuGXH95YujYNYpbnV7ASU5/dVmqVPY0LHnp2sNK\n"
+			+ "IN65/n+DbcsCAwEAAaOCAgswggIHMB0GA1UdDgQWBBQo0s/uCYR13bWytb881aDG\n"
+			+ "c4hdHzAfBgNVHSMEGDAWgBROIlQgGJXm427mD/r6uRLtBhePOTAOBgNVHQ8BAf8E\n"
+			+ "BAMCAYYwHQYDVR0lBBYwFAYIKwYBBQUHAwEGCCsGAQUFBwMCMBIGA1UdEwEB/wQI\n"
+			+ "MAYBAf8CAQAwNAYIKwYBBQUHAQEEKDAmMCQGCCsGAQUFBzABhhhodHRwOi8vb2Nz\n"
+			+ "cC5kaWdpY2VydC5jb20wewYDVR0fBHQwcjA3oDWgM4YxaHR0cDovL2NybDMuZGln\n"
+			+ "aWNlcnQuY29tL0RpZ2lDZXJ0R2xvYmFsUm9vdEcyLmNybDA3oDWgM4YxaHR0cDov\n"
+			+ "L2NybDQuZGlnaWNlcnQuY29tL0RpZ2lDZXJ0R2xvYmFsUm9vdEcyLmNybDCBzgYD\n"
+			+ "VR0gBIHGMIHDMIHABgRVHSAAMIG3MCgGCCsGAQUFBwIBFhxodHRwczovL3d3dy5k\n"
+			+ "aWdpY2VydC5jb20vQ1BTMIGKBggrBgEFBQcCAjB+DHxBbnkgdXNlIG9mIHRoaXMg\n"
+			+ "Q2VydGlmaWNhdGUgY29uc3RpdHV0ZXMgYWNjZXB0YW5jZSBvZiB0aGUgUmVseWlu\n"
+			+ "ZyBQYXJ0eSBBZ3JlZW1lbnQgbG9jYXRlZCBhdCBodHRwczovL3d3dy5kaWdpY2Vy\n"
+			+ "dC5jb20vcnBhLXVhMA0GCSqGSIb3DQEBCwUAA4IBAQBVbQs8KD6qRnOf/dtOHNAy\n"
+			+ "ieoRcA1Zk3lGMLwqNfuLpTb9gDQFpvxGN/3X7i0mAEtRhN/r9fDv8oiVLn6gfpm0\n"
+			+ "UUN47vFJCzf5dqkV/N7LkMTqlhDA0Ve/GBJ3A2E5yFT7TgAGN4wJ9cCZrKbqKHVU\n"
+			+ "RatwJ+T58jmhbvtEM7t2ucB7u+Dmu4KoOTEx8LR8+qn8OyLh1VLq75vzDTsnhTN5\n"
+			+ "3AgPdMVFk6F8sjT2P2xbvAb0kAlyAtldAtpGvBzXhacmRs7rTqz/oTDwYZLkrm+q\n"
+			+ "EltdmGwUOWvFPjwucH6tS+gQgiUYiNJqijzI1jr8TZ01VGOSTW7rRUKgkN5WJqDA\n"
+			+ "-----END CERTIFICATE-----\n";
+
+	private static volatile javax.net.ssl.SSLSocketFactory tcmbSsl;
+
+	static javax.net.ssl.SSLSocketFactory tcmbSsl() throws Exception {
+		javax.net.ssl.SSLSocketFactory f = tcmbSsl;
+		if (f != null) return f;
+		java.security.cert.Certificate ca = java.security.cert.CertificateFactory.getInstance("X.509")
+				.generateCertificate(new java.io.ByteArrayInputStream(GEOTRUST_EV_RSA_CA_G2.getBytes(StandardCharsets.US_ASCII)));
+		java.security.KeyStore ks = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType());
+		ks.load(null, null);
+		ks.setCertificateEntry("geotrust-ev-rsa-ca-g2", ca);
+		javax.net.ssl.TrustManagerFactory tmf = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+		tmf.init(ks);
+		javax.net.ssl.SSLContext c = javax.net.ssl.SSLContext.getInstance("TLS");
+		c.init(null, tmf.getTrustManagers(), null);
+		return tcmbSsl = c.getSocketFactory();
+	}
+
+	/** TCMB isteği: önce sistemin güvendikleriyle; sertifika hatasında eksik ara sertifikayla yeniden. */
+	static String getTcmb(String url) throws Exception {
+		try {
+			return get(url);
+		} catch (javax.net.ssl.SSLException ex) {
+			return get(url, UA, tcmbSsl());
+		}
+	}
+
 	static String get(String url) throws Exception {
 		return get(url, UA);
 	}
 
 	static String get(String url, String ua) throws Exception {
+		return get(url, ua, null);
+	}
+
+	static String get(String url, String ua, @androidx.annotation.Nullable javax.net.ssl.SSLSocketFactory ssl) throws Exception {
 		HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+		if ((ssl != null) && (c instanceof javax.net.ssl.HttpsURLConnection h)) h.setSSLSocketFactory(ssl);
 		c.setConnectTimeout(8000);
 		c.setReadTimeout(12000);
 		c.setRequestProperty("User-Agent", ua);
@@ -227,7 +296,7 @@ public final class YoldaInfo {
 		if (refresh && !fresh(ctx, "fx", 30 * 60_000L)) {
 			boolean ok = false;
 			try {
-				store(ctx, "fx_tcmb", get("https://www.tcmb.gov.tr/kurlar/today.xml"));
+				store(ctx, "fx_tcmb", getTcmb("https://www.tcmb.gov.tr/kurlar/today.xml"));
 				ok = true;
 			} catch (Throwable ex) {
 				YoldaLog.add("Döviz kurları alınamadı: " + ex.getClass().getSimpleName() + " (yedek: Truncgil)");
