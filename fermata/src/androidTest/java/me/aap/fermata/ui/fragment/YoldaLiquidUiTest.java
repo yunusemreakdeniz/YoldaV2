@@ -208,6 +208,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 	}
 
 	private static void cutText(View v, StringBuilder out) {
+		if ((v != null) && (v.getVisibility() != View.VISIBLE)) return;
 		if ((v instanceof android.widget.TextView t) && (t.getLayout() != null) && (t.getLayout().getLineCount() > 0)
 				&& ((t.getLayout().getEllipsisCount(0) > 0) || (t.getPaint().measureText(t.getText().toString())
 				> t.getWidth() - t.getTotalPaddingLeft() - t.getTotalPaddingRight() + 1))) out.append(t.getText()).append("; ");
