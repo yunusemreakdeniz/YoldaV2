@@ -651,8 +651,8 @@ public final class YoldaStyle {
 	public static View bottomScrim(Context ctx, Theme t) {
 		View v = new View(ctx);
 		int c = t.bg1 | 0xFF000000;
-		v.setBackground(new android.graphics.drawable.GradientDrawable(
-				android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+		v.setBackground(YoldaGlass.lens(ctx) ? YoldaLens.fade(ctx.getResources().getDisplayMetrics().density)
+				: new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
 				new int[]{c & 0x00FFFFFF, (c & 0x00FFFFFF) | 0xCC000000, c}));
 		v.setClickable(false);
 		v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);

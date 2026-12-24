@@ -256,6 +256,7 @@ public final class YoldaLens {
 		private final int[] loc = new int[2], at = new int[2];
 		private float scale = 1f;
 		private int alpha = 255;
+		private boolean fade;
 		@Nullable
 		private YoldaLens owner;
 		@Nullable
@@ -318,6 +319,10 @@ public final class YoldaLens {
 			YoldaLens l = lens(v);
 			if (l != null) locate(v);
 			p.setAlpha(alpha);
+			if (fade) {
+				if (l != null) drawFade(c, l, b);
+				return;
+			}
 			if ((l != null) && canBend(c) && Agsl.refract(l, this, b, r)) {
 				c.drawRect(b, p);
 				p.setShader(null);
@@ -342,6 +347,21 @@ public final class YoldaLens {
 			p.setColor(0xFF000000);
 		}
 
+		private void drawFade(Canvas c, YoldaLens l, Rect b) {
+			Matrix m = new Matrix();
+			m.setScale(l.outW / l.w, l.outH / l.h);
+			m.postTranslate(-loc[0], -loc[1]);
+			float k = 1 / Math.max(0.01f, scale);
+			m.postScale(k, k);
+			BitmapShader s = new BitmapShader(l.img, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+			s.setLocalMatrix(m);
+			android.graphics.LinearGradient g = new android.graphics.LinearGradient(0, b.top, 0, b.bottom,
+					new int[]{0x00FFFFFF, 0xCCFFFFFF, 0xFFFFFFFF}, new float[]{0f, 0.45f, 0.8f}, Shader.TileMode.CLAMP);
+			p.setShader(new android.graphics.ComposeShader(s, g, android.graphics.PorterDuff.Mode.DST_IN));
+			c.drawRect(b, p);
+			p.setShader(null);
+		}
+
 		@Override
 		public void setAlpha(int a) {
 			if (alpha == a) return;
@@ -362,6 +382,16 @@ public final class YoldaLens {
 		public int getOpacity() {
 			return PixelFormat.TRANSLUCENT;
 		}
+	}
+
+	/**
+	 * Alttaki arama kutusunun arkası: zeminin kendisi, yukarı doğru saydamlaşır. İçerik kutunun altında kaybolur ama
+	 * düz renkli bir blok görünmez (Klasik'te koyu zeminde sezilmiyordu, ışık kıvrımlarında kutu gibi duruyordu).
+	 */
+	static Drawable fade(float density) {
+		Pane p = new Pane(new GradientDrawable(), density, true, 0);
+		p.fade = true;
+		return p;
 	}
 
 	/** Kalın cam kenarı: ışığın geldiği yöne bakan kenar parlar, karşısı hafif döner. */
