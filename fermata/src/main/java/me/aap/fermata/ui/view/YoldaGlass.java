@@ -33,7 +33,7 @@ public final class YoldaGlass {
 	public static final String PREF = "glass_style";
 	public static final String CLASSIC = "classic", LIQUID = "liquid", LENS = "lens";
 	/** Liquid'de deste kartının köşesi (dp); Klasik'te 26. */
-	public static final int CARD_RADIUS = 32;
+	public static final int CARD_RADIUS = 40;
 	/** Beyaz yazının okunması için en düşük kontrast (WCAG AA 4,5). */
 	static final double MIN_CONTRAST = 4.6;
 
@@ -67,6 +67,8 @@ public final class YoldaGlass {
 	/** Elle çizilen yüzeye Liquid'de ışıklı kenar ekler; yüzeyin rengi sonradan değişse de çalışır. */
 	public static Drawable wrap(Context ctx, GradientDrawable g) {
 		if (!liquid(ctx)) return g;
+		int main = primary(ctx, 0);
+		if ((main != 0) && (g.getColor() != null) && (g.getColor().getDefaultColor() == main)) return accent(ctx, g, main);
 		if (lens(ctx)) {
 			float d = density(ctx);
 			android.content.res.ColorStateList c = g.getColor();
@@ -79,7 +81,69 @@ public final class YoldaGlass {
 
 	/** Elle çizilen yüzeyi görünüme koyar: Klasik'te olduğu gibi, Liquid'de ışıklı kenarla. */
 	public static void paint(View v, GradientDrawable g) {
-		v.setBackground(wrap(v.getContext(), g));
+		show(v, wrap(v.getContext(), g));
+	}
+
+	/** Ana düğme: Liquid'de {@code color} (kartın kendi rengi) açıktan koyuya, altına kendi ışığını düşürür. */
+	public static void paintMain(View v, GradientDrawable g, int color) {
+		show(v, liquid(v.getContext()) ? accent(v.getContext(), g, readable(color)) : g);
+	}
+
+	private static Drawable accent(Context ctx, GradientDrawable g, int c) {
+		float d = density(ctx);
+		g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+		g.setColors(new int[]{YoldaKokpitPalette.blend(c, 0xFFFFFFFF, 0.12f), c, YoldaKokpitPalette.blend(c, 0xFF000000, 0.16f)});
+		return new Layers(new Light(g, c), g, lens(ctx) ? new YoldaLens.Edge(g, d) : new Rim(g, d, 1f));
+	}
+
+	private static void show(View v, Drawable b) {
+		v.setBackground(b);
+		if (!(b instanceof Layers l) || !(l.getDrawable(0) instanceof Light)) return;
+		openParents(v);
+		v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+			@Override
+			public void onViewAttachedToWindow(@NonNull View x) {
+				openParents(x);
+			}
+
+			@Override
+			public void onViewDetachedFromWindow(@NonNull View x) {
+			}
+		});
+	}
+
+	/** Düğmenin ışığı kendi satırında düz bir çizgiyle kesilmesin (kart ve kaydırılan alan yine keser). */
+	private static void openParents(View v) {
+		android.view.ViewParent p = v.getParent();
+		for (int i = 0; (i < 3) && (p instanceof android.view.ViewGroup g); i++, p = g.getParent()) {
+			if (g.getClipToOutline() || (g instanceof android.widget.ScrollView) || (g instanceof android.widget.HorizontalScrollView)
+					|| (g instanceof androidx.recyclerview.widget.RecyclerView)) return;
+			g.setClipChildren(false);
+			g.setClipToPadding(false);
+		}
+	}
+
+	/** Kartın altındaki yumuşak gölge ve kartın renginden sızan ışık (deste listesi kartlardan önce çizer). */
+	public static void under(Canvas c, RectF b, int color, float strength, float d) {
+		if (strength <= 0.02f) return;
+		float cx = b.centerX(), rx = b.width() * 0.46f, ry = 44 * d;
+		Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+		p.setShader(new android.graphics.RadialGradient(0, 0, 1f, new int[]{YoldaStyle.alpha(color, 0.55f * strength),
+				YoldaStyle.alpha(color, 0.20f * strength), YoldaStyle.alpha(color, 0f)}, new float[]{0f, .55f, 1f}, Shader.TileMode.CLAMP));
+		c.save();
+		c.translate(cx, b.bottom - 8 * d);
+		c.scale(rx, ry);
+		c.drawCircle(0, 0, 1f, p);
+		c.restore();
+		float r = CARD_RADIUS * d;
+		Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
+		s.setStyle(Paint.Style.STROKE);
+		for (int i = 1; i <= 6; i++) { // bulanıklık hesaplamadan, dışa doğru solan halkalar
+			s.setStrokeWidth(2.2f * d);
+			s.setColor(Color.argb(Math.round(46 * strength * (7 - i) / 6f), 0, 0, 0));
+			float o = i * 2f * d;
+			c.drawRoundRect(b.left - o, b.top - o * .4f, b.right + o, b.bottom + o * 1.5f, r + o, r + o, s);
+		}
 	}
 
 	/** {@link #paint}, küçük simge kutuları için (hafif kenar). */
@@ -230,6 +294,46 @@ public final class YoldaGlass {
 			rim.setBounds(Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom));
 			rim.setAlpha(Math.round(255 * Math.min(1f, strength)));
 			rim.draw(c);
+		}
+	}
+
+	/** Ana düğmenin altına düşen kendi ışığı: düğmenin sınırının dışına taşar, yumuşak söner. */
+	private static final class Light extends Drawable {
+		private final GradientDrawable shape;
+		private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final int color;
+
+		Light(GradientDrawable shape, int c) {
+			this.shape = shape;
+			color = YoldaKokpitPalette.blend(c, 0xFFFFFFFF, 0.10f);
+			p.setShader(new android.graphics.RadialGradient(0, 0, 1f, new int[]{YoldaStyle.alpha(color, 0.75f), YoldaStyle.alpha(color, 0.42f),
+					YoldaStyle.alpha(color, 0.12f), YoldaStyle.alpha(color, 0f)}, new float[]{0f, .5f, .8f, 1f}, Shader.TileMode.CLAMP));
+		}
+
+		@Override
+		public void draw(@NonNull Canvas c) {
+			Rect b = getBounds();
+			if (b.isEmpty()) return;
+			float h = Math.min(b.width(), b.height());
+			c.save();
+			c.translate(b.exactCenterX(), b.bottom - h * 0.12f);
+			c.scale(b.width() / 2f * ((shape.getShape() == GradientDrawable.OVAL) ? 0.95f : 0.90f), h * 0.46f);
+			c.drawCircle(0, 0, 1f, p);
+			c.restore();
+		}
+
+		@Override
+		public void setAlpha(int a) {
+			p.setAlpha(a);
+		}
+
+		@Override
+		public void setColorFilter(@Nullable ColorFilter cf) {
+		}
+
+		@Override
+		public int getOpacity() {
+			return PixelFormat.TRANSLUCENT;
 		}
 	}
 

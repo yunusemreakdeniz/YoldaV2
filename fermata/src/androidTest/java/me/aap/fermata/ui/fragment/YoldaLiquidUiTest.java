@@ -107,7 +107,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 			YoldaGlass.setStyle(ctx(), YoldaGlass.CLASSIC);
 			onMain(a -> {
 				a.getYoldaRail().applyTheme();
-				assertEquals("Klasik'te kart olmamalı", null, findDesc(a.findViewById(R.id.main_activity), "Hız sınırı ve radar").getBackground());
+				assertNotNull("Klasik'te de hız kutusu kart", findDesc(a.findViewById(R.id.main_activity), "Hız sınırı ve radar").getBackground());
 				return null;
 			});
 		} finally {
@@ -119,11 +119,102 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		}
 	}
 
+	/** Dolu kartlar (müzik, yol, hava): bilgi varken başlıksız büyük düzen; araçta ve telefonda, üç görünümde. */
+	@Test
+	public void doluKartlar() throws Exception {
+		java.lang.reflect.Method pm = MusicFragment.class.getDeclaredMethod("prefs", android.content.Context.class);
+		pm.setAccessible(true);
+		android.content.SharedPreferences mp = (android.content.SharedPreferences) pm.invoke(null, ctx());
+		android.content.SharedPreferences np = ctx().getSharedPreferences("yolda", 0);
+		String oldRecent = mp.getString("ytm_recent", null), oldHome = np.getString("nav_home", null);
+		java.lang.reflect.Field ef = YoldaDeckFragment.class.getDeclaredField("trafficEta");
+		ef.setAccessible(true);
+		@SuppressWarnings("unchecked") java.util.Map<String, YoldaTraffic.Eta> eta = (java.util.Map<String, YoldaTraffic.Eta>) ef.get(null);
+		java.lang.reflect.Field wf = YoldaWeather.class.getDeclaredField("cached"), wa = YoldaWeather.class.getDeclaredField("cachedAt");
+		wf.setAccessible(true);
+		wa.setAccessible(true);
+		Object oldW = wf.get(null);
+		java.util.List<String> all = new java.util.ArrayList<>();
+		try {
+			java.util.List<YoldaWeather.Hour> hs = new java.util.ArrayList<>();
+			int[] codes = {1, 2, 3, 61, 95, 0, 1};
+			for (int i = 0; i < codes.length; i++) hs.add(new YoldaWeather.Hour((14 + i) + ":00", 24 - i, codes[i], 10, 10000, 0));
+			wf.set(null, new YoldaWeather.Now(24, 1, 8, "Kadıköy", hs));
+			wa.setLong(null, System.currentTimeMillis());
+			mp.edit().putString("ytm_recent", "[{\"u\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\",\"t\":\"Yaz Rüzgârı\",\"a\":\"Deneme Grubu\",\"d\":231},"
+					+ "{\"u\":\"https://www.youtube.com/watch?v=aaaaaaaaaaa\",\"t\":\"Yol Şarkısı\",\"a\":\"İkinci Grup\",\"d\":180}]").commit();
+			np.edit().putString("nav_home", "Deneme Mahallesi").commit();
+			eta.put("Deneme Mahallesi", new YoldaTraffic.Eta(32, 18.4, 6, true));
+			for (String size : new String[]{"640x1066", "1080x2400"}) {
+				boolean car = size.startsWith("640");
+				scenario.onActivity(a -> a.setRequestedOrientation(car ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+						: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+				shell("wm size " + size);
+				shell("wm density " + (car ? 213 : 420));
+				waitIdle(2500);
+				for (String st : new String[]{YoldaGlass.LENS, YoldaGlass.LIQUID, YoldaGlass.CLASSIC}) {
+					YoldaGlass.setStyle(ctx(), st);
+					onMain(a -> {
+						a.showFragment(R.id.yolda_channels_fragment);
+						return null;
+					});
+					waitIdle(800);
+					onMain(a -> {
+						a.showFragment(R.id.home_fragment);
+						return null;
+					});
+					waitIdle(1500);
+					for (String c : new String[]{YoldaDeck.MUSIC, YoldaDeck.NAV, YoldaDeck.WEATHER, YoldaDeck.RADAR}) {
+						int at = onMain(a -> {
+							YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
+							int i = d.getDeck().indexOf(c);
+							if (i >= 0) d.scrollToCard(i);
+							return i;
+						});
+						if (at < 0) continue;
+						waitIdle(1200);
+						String name = "dolu_" + (car ? "arac_" : "telefon_") + st + "_" + c;
+						screenshot(name);
+						String err = onMain(a -> {
+							View k = ((YoldaDeckFragment) a.getActiveFragment()).cardView(at);
+							if (k == null) return "kart yok";
+							if (c.equals(YoldaDeck.WEATHER) && (findDesc(k, "Hava durumunu sesli söyle") == null)) return "hava kartı dolu değil";
+							if (c.equals(YoldaDeck.MUSIC) && (findDesc(k, "Çal") == null) && (findDesc(k, "Duraklat") == null))
+								return "müzik kartında çal düğmesi yok";
+							if (c.equals(YoldaDeck.NAV) && !hasText(k, "32")) return "yol kartında süre yok";
+							StringBuilder cut = new StringBuilder();
+							cutText(k, cut);
+							return cut.toString();
+						});
+						if (!err.isEmpty()) all.add(name + ": " + err);
+					}
+				}
+			}
+		} finally {
+			wf.set(null, oldW);
+			mp.edit().putString("ytm_recent", oldRecent).commit();
+			np.edit().putString("nav_home", oldHome).commit();
+			eta.remove("Deneme Mahallesi");
+			YoldaGlass.setStyle(ctx(), style());
+			scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+			shell("wm size reset");
+			shell("wm density reset");
+			waitIdle(1500);
+		}
+		assertTrue(all.toString(), all.isEmpty());
+	}
+
 	private static void cutText(View v, StringBuilder out) {
 		if ((v instanceof android.widget.TextView t) && (t.getLayout() != null) && (t.getLayout().getLineCount() > 0)
 				&& ((t.getLayout().getEllipsisCount(0) > 0) || (t.getPaint().measureText(t.getText().toString())
 				> t.getWidth() - t.getTotalPaddingLeft() - t.getTotalPaddingRight() + 1))) out.append(t.getText()).append("; ");
 		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) cutText(g.getChildAt(i), out);
+	}
+
+	private static boolean hasText(View v, String s) {
+		if ((v instanceof android.widget.TextView t) && s.contentEquals(t.getText())) return true;
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i), s)) return true;
+		return false;
 	}
 
 	private static View findPicker(View v) {

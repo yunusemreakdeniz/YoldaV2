@@ -681,7 +681,7 @@ public class YoldaUiUxTest {
 				return err.toString();
 			});
 			if (!geo.isEmpty()) all.add("v5 deste: " + geo);
-			// destede komşu kartlar kenardan görünür
+			// yatayda tek geniş kart: komşular görünmez (tasarım "Mercekli Liquid 2")
 			float side = onMain(a -> {
 				if (!(a.getActiveFragment() instanceof YoldaDeckFragment d)) return 0f;
 				androidx.recyclerview.widget.RecyclerView rv = findRv(d.getView());
@@ -695,7 +695,7 @@ public class YoldaUiUxTest {
 				}
 				return best;
 			});
-			if (side < 0.2f) all.add("v5 deste: komşu kartlar görünmüyor (saydamlık " + side + ")");
+			if (side > 0.05f) all.add("v5 deste: komşu kart görünüyor (saydamlık " + side + ")");
 			all.addAll(audit("v5_deste"));
 			for (String view : new String[]{"pano", "grid", "dash"}) {
 				setView(view);
@@ -841,8 +841,8 @@ public class YoldaUiUxTest {
 			return (card == null) ? new int[]{0, 1, 0, 0} : new int[]{card.getWidth(), rv.getWidth(), card.getTop(), rv.getHeight()};
 		});
 		android.util.Log.i(TAG, "Yatay kart: " + cw[0] + "/" + cw[1] + " px genişlik, üstten " + cw[2] + " px");
-		// v5'te (sabit sütun) kart biraz küçük: komşu kartlar kenarlardan görünür
-		float minW = me.aap.fermata.ui.view.YoldaStyle.v5 ? 0.6f : 0.7f;
+		// yatayda tek kart alanı doldurur
+		float minW = 0.7f;
 		assertTrue("Yatayda kart listenin en az %" + Math.round(minW * 100) + "'i genişliğinde olmalı: " + cw[0] + "/" + cw[1], cw[0] >= cw[1] * minW);
 		assertTrue("Yatayda kart üstte olmalı: " + cw[2], cw[2] <= Math.round(8 * ctx().getResources().getDisplayMetrics().density));
 		onMain(a -> {

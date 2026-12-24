@@ -497,6 +497,19 @@ public final class YoldaWeather {
 	 * Şu anki hava simgesi: gece açık / az bulutluda güneş yerine ay (gece 02:27'de "☀️ Açık" görünüyordu).
 	 * Konum bilinmiyorsa gündüz simgesi.
 	 */
+	/** Şu an (konumda, yoksa havanın alındığı yerde) gece mi; yer bilinmiyorsa saate göre. */
+	public static boolean nightNow() {
+		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
+		double[] wl = cachedLl;
+		if ((Double.isNaN(la) || Double.isNaN(lo)) && (wl != null) && (wl.length >= 2)) {
+			la = wl[0];
+			lo = wl[1];
+		}
+		if (!Double.isNaN(la) && !Double.isNaN(lo)) return isNight(System.currentTimeMillis(), la, lo);
+		int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+		return (h < 7) || (h >= 19);
+	}
+
 	public static String emojiNow(int code) {
 		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
 		double[] wl = cachedLl; // konum henüz yoksa havanın alındığı yer (açılışta ☀️ kalmasın)

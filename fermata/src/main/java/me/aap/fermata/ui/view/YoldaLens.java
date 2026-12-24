@@ -136,6 +136,17 @@ public final class YoldaLens {
 		}
 		p.setColor(0xFFFFFFFF);
 		cv.drawBitmap(masks[3], 0, 0, p);
+		// derinlik: kenarlar koyulaşır, göz ortadaki karta gider
+		p.setColor(0xFF000000);
+		p.setShader(new RadialGradient(0, 0, 1f, new int[]{0x00000000, 0x00000000, 0x4D000000, 0x8C000000},
+				new float[]{0f, .55f, .85f, 1f}, Shader.TileMode.CLAMP));
+		p.setDither(true);
+		cv.save();
+		cv.translate(w * .55f, h * .46f);
+		cv.scale(w * .82f, h * .86f);
+		cv.drawRect(-1, -1, 1, 1, p);
+		cv.restore();
+		p.setShader(null);
 	}
 
 	/** Kıvrımların maskeleri: üst kenarı keskin, altı yumuşak ışık şeritleri. Boyut değişmedikçe bir kez hesaplanır. */
@@ -154,7 +165,7 @@ public final class YoldaLens {
 					float d = y / (float) h - yy, f = amp * (float) Math.exp(-d * d * ((d < 0) ? 5200 : 48));
 					int i = y * w + x;
 					m[i] = 1 - (1 - m[i]) * (1 - f);
-					float hi = f * .34f * ((d < 0) ? 1f : (float) Math.exp(-d * d * 900));
+					float hi = f * .46f * ((d < 0) ? 1f : (float) Math.exp(-d * d * 1500));
 					a[3][i] = 1 - (1 - a[3][i]) * (1 - hi);
 				}
 			}
@@ -549,7 +560,7 @@ public final class YoldaLens {
 				  float2 n = normalAt(fc);
 				  float al = clamp(0.5 - sd, 0.0, 1.0);
 				  float v = clamp(1.0 + sd / z, 0.0, 1.0);
-				  float cover = al * mix(smoothstep(0.0, 0.30, v), 1.0, fill);
+				  float cover = al * mix(mix(0.50, 1.0, smoothstep(0.0, 0.9, v)), 1.0, fill);
 				  if (cover <= 0.0) { return half4(0.0); }
 				  float bend = p * (1.0 - sqrt(max(0.0, 1.0 - v * v)));
 				  float2 q = fc - off;
