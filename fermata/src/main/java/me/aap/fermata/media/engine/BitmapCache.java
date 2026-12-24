@@ -43,7 +43,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.ref.ReferenceQueue;
-import java.lang.ref.SoftReference;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -81,6 +80,26 @@ public class BitmapCache {
 	private final String imageCacheUri;
 	private final SharedPreferences prefs;
 	private final Map<String, Ref> cache = new HashMap<>();
+	/**
+	 * Son kullanılan görseller (bayt sınırlı). Önceden yalnız yumuşak başvuru vardı: pikseller yerel bellekte durur,
+	 * Android yumuşak başvuruları ancak Java belleği dolunca bırakır; Java 40-60 MB'ta kaldığı için yüzlerce kapak
+	 * hiç bırakılmıyordu (araç günlüğü 23 Ara: yerel bellek sürüş boyunca büyüdü). Ekrandaki görsel zaten görünümünce
+	 * tutulur; buradan düşen görsel diskten hemen yeniden açılır.
+	 */
+	static final int MAX_BYTES = 32 << 20;
+	private final android.util.LruCache<String, Held> recent = new android.util.LruCache<>(MAX_BYTES) {
+		@Override
+		protected int sizeOf(String key, Held h) {
+			return h.bytes;
+		}
+	};
+
+	/** Boyut eklenirken saklanır: görsel sonradan geri dönüştürülse bile önbelleğin toplamı şaşmaz (şaşarsa çöker). */
+	private record Held(Bitmap bm, int bytes) {
+		Held(Bitmap bm) {
+			this(bm, Math.max(1, bm.getAllocationByteCount()));
+		}
+	}
 	private final ReferenceQueue<Bitmap> refQueue = new ReferenceQueue<>();
 	private final PromiseQueue queue = new PromiseQueue(App.get().getExecutor());
 	private final Map<String, String> invalidBitmapUris = new ConcurrentHashMap<>();
@@ -154,8 +173,10 @@ public class BitmapCache {
 
 			if (r != null) {
 				Bitmap bm = r.get();
-				if (bm != null) return bm;
-				else cache.remove(uri);
+				if (bm != null) {
+					if (recent.get(uri) == null) recent.put(uri, new Held(bm));
+					return bm;
+				} else cache.remove(uri);
 			}
 
 			return null;
@@ -341,6 +362,7 @@ public class BitmapCache {
 				cache.put(uri, ref);
 			}
 
+			recent.put(uri, new Held(bm));
 			return bm;
 		}
 	}
@@ -445,13 +467,26 @@ public class BitmapCache {
 		return new File(path);
 	}
 
+	/** Bellek azaldı: ekranda olmayan görselleri bırak (ekrandakiler görünümlerinde kalır). */
+	public void trim() {
+		synchronized (cache) {
+			recent.evictAll();
+			clearRefs();
+		}
+	}
+
+	/** Önbelleğin tuttuğu görseller (MB), günlük için. */
+	public int heldMb() {
+		return recent.size() >> 20;
+	}
+
 	private void clearRefs() {
 		for (Ref r = (Ref) refQueue.poll(); r != null; r = (Ref) refQueue.poll()) {
 			CollectionUtils.remove(cache, r.key, r);
 		}
 	}
 
-	private static final class Ref extends SoftReference<Bitmap> {
+	private static final class Ref extends java.lang.ref.WeakReference<Bitmap> {
 		final Object key;
 
 		public Ref(String key, Bitmap value, ReferenceQueue<Bitmap> q) {

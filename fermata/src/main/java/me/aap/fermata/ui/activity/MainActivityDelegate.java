@@ -696,7 +696,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 		if (memCallbacks != null) {
 			try {
-				getContext().unregisterComponentCallbacks(memCallbacks);
+				App.get().unregisterComponentCallbacks(memCallbacks);
 			} catch (Throwable ignore) {
 			}
 			memCallbacks = null;
@@ -1742,6 +1742,10 @@ public class MainActivityDelegate extends ActivityDelegate
 			ytPlaying = (eng != null) && eng.getClass().getName().contains("Youtube");
 		} catch (Throwable ignore) {
 		}
+		// Yolda Müzik şarkıyı bu sayfada çalıyor / duraklatmış olabilir: sayfa bırakılırsa müzik kesilir
+		ytPlaying |= me.aap.fermata.ui.fragment.YoldaMusicPlayer.playingViaYoutube();
+		me.aap.fermata.FermataApplication.get().getBitmapCache().trim();
+		if (getSupportFragmentManager().isDestroyed()) return;
 		var tr = getSupportFragmentManager().beginTransaction();
 		int n = 0;
 		for (Fragment f : new ArrayList<>(getSupportFragmentManager().getFragments())) {
@@ -3663,7 +3667,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (isCarActivity()) App.get().getHandler().postDelayed(this::yoldaCarDiag, 3000);
 		a.setContentView(getLayout());
 		if (me.aap.fermata.ui.view.YoldaStyle.DECK) toolbarToBottom(a);
-		getContext().registerComponentCallbacks(memCallbacks = new android.content.ComponentCallbacks2() {
+		// uygulamaya kaydedilir: yeni Android'de ekrana kaydedilen dinleyici, bellek bekçisinin boşaltma çağrısını almıyor
+		App.get().registerComponentCallbacks(memCallbacks = new android.content.ComponentCallbacks2() {
 			@Override
 			public void onTrimMemory(int level) {
 				if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {

@@ -56,7 +56,7 @@ public final class YoldaWake {
 
 	/** Model yükleme / mikrofon açma tek bir arka plan iş parçacığında, sırayla (iki dinleyici açılmasın). */
 	private static final java.util.concurrent.ExecutorService EXEC = java.util.concurrent.Executors.newSingleThreadExecutor();
-	private static Model model;
+	private static volatile Model model;
 	/** Tek tanıyıcı, her dinlemede sıfırlanıp yeniden kullanılır (önceden her seferinde yenisi açılıp bellek sızıyordu). */
 	private static Recognizer recognizer;
 	/** Her başlat/durdur isteğinde artar: araya durdurma girdiyse geç biten başlatma çöpe atılır. */
@@ -106,6 +106,37 @@ public final class YoldaWake {
 		stopService();
 		YoldaWakeService.stop(ctx);
 		if (was) YoldaLog.add("Merhaba Yolda: uygulama ekranda değil, mikrofon kapatıldı"); // zaten kapalıysa yazma
+		App.get().getHandler().removeCallbacks(freeModel);
+		App.get().getHandler().postDelayed(freeModel, FREE_MODEL_MS);
+	}
+
+	/** Ekran kapandıktan ne kadar sonra ses modeli bırakılır (kısa süreli geçişte yeniden yüklenmesin). */
+	static volatile long FREE_MODEL_MS = 60_000L;
+
+	/**
+	 * Dinleme kapalıyken de ses modeli yerel bellekte kalıyordu: arka plandaki uygulama ne kadar büyükse Android onu o
+	 * kadar erken kapatır. Ekran açılınca model yeniden yüklenir (arka planda).
+	 */
+	private static final Runnable freeModel = () -> {
+		if (allowed() || (service != null) || starting) return;
+		// başlatma / durdurma ile aynı sıralı iş parçacığı: bu iş koşarken dinleyen bir tanıyıcı olamaz
+		EXEC.submit(() -> {
+			if (model == null) return;
+			try {
+				if (recognizer != null) recognizer.close();
+				model.close();
+			} catch (Throwable ex) {
+				Log.e(ex, "Ses modeli bırakılamadı");
+			}
+			recognizer = null;
+			model = null;
+			YoldaLog.add("Merhaba Yolda: ses modeli bellekten bırakıldı (ekran kapalı)");
+		});
+	};
+
+	/** Ses modeli bellekte mi (test için). */
+	static boolean modelLoaded() {
+		return model != null;
 	}
 	private static boolean paused;
 	private static boolean downloading;

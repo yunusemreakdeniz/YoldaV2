@@ -541,6 +541,42 @@ public class YoldaStabilityTest {
 	}
 
 	/** Yerel yığında ayrılmış bellek (bitmap pikselleri burada); çöp toplandıktan sonra. */
+	/** Bellek bekçisi eşiği aşınca gerçekten boşaltmalı: gizli web sayfası ve görseller bırakılır, ekrandaki sayfa kalır. */
+	@Test
+	public void bellekBekcisiBosaltir() throws Exception {
+		onMain(a -> a.showFragment(R.id.youtube_fragment));
+		waitIdle(4000);
+		onMain(a -> a.showFragment(R.id.home_fragment));
+		waitIdle(1000);
+		java.io.File f = new java.io.File(ctx().getCacheDir(), "bellek_bekci.png");
+		android.graphics.Bitmap src = android.graphics.Bitmap.createBitmap(600, 600, android.graphics.Bitmap.Config.ARGB_8888);
+		try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+			src.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+		}
+		MediaLib lib = onMain(MainActivityDelegate::getLib);
+		String base = android.net.Uri.fromFile(f).toString();
+		for (int i = 0; i < 20; i++) {
+			lib.getBitmap(base + "?b=" + System.nanoTime(), true, true).get(20, java.util.concurrent.TimeUnit.SECONDS);
+		}
+		var cache = me.aap.fermata.FermataApplication.get().getBitmapCache();
+		assertTrue("Önbellek dolu olmalı", cache.heldMb() > 0);
+		YoldaMemWatch.relieve(500);
+		sleep(1500);
+		int held = cache.heldMb();
+		boolean hidden = Boolean.TRUE.equals(onMain(a -> {
+			for (Fragment fr : a.getSupportFragmentManager().getFragments()) {
+				if ((fr instanceof me.aap.utils.ui.fragment.ActivityFragment af) && (af.getFragmentId() == R.id.youtube_fragment)) return true;
+			}
+			return false;
+		}));
+		sleep(9000);
+		String log = YoldaLog.read(ctx());
+		assertTrue("Ekrandaki sayfa kalmalı", Boolean.TRUE.equals(onMain(a -> a.getActiveFragmentId() == R.id.home_fragment)));
+		assertTrue("Sonuç günlüğe yazılmalı: " + log, log.contains("Bellek boşaltıldı: 500 → "));
+		assertTrue("Görseller bırakılmalı, kalan " + held + " MB", held <= 5);
+		finish("Gizli YouTube sayfası bırakılmalı", !hidden);
+	}
+
 	private static long nativeMb() {
 		for (int i = 0; i < 3; i++) {
 			Runtime.getRuntime().gc();

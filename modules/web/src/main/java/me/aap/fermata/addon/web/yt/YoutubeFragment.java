@@ -116,19 +116,22 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	}
 
 	/**
-	 * Bu sayfanın kendi web görünümü, çalan motor onu kullanmıyorsa ve hâlâ bu sayfanın içindeyse (Pano'daki küçük
-	 * ekrana taşınmamışsa) yok edilir. Çalan görünüm bırakılmaz: müzik sürsün; motor değişince o da bırakılır.
+	 * Bu sayfanın kendi web görünümü (küçük ekrana taşınmış olsa da), çalan motor onu kullanmıyorsa yok edilir. Çalan
+	 * görünüm bırakılmaz: müzik sürsün; motor değişince o da bırakılır.
 	 */
-	private void releaseOwnWeb(MainActivityDelegate a) {
+	private void releaseOwnWeb(MainActivityDelegate a, @Nullable TubeHost host) {
 		try {
 			View root = getView();
 			YoutubeWebView w = (root != null) ? root.findViewById(R.id.ytWebView) : null;
+			// küçük ekrana (Pano / bekleme saati) taşınmışsa sayfanın ağacında yok: önceden bulunamayıp hiç bırakılmıyordu
+			if ((w == null) && (host != null) && (host.web instanceof YoutubeWebView yw)) w = yw;
 			if (w == null) return;
 			MediaEngine eng = a.getMediaSessionCallback().getEngine();
 			if ((eng instanceof YoutubeMediaEngine ye) && (ye.getWebView() == w)) {
 				w.yoldaOrphan = true;
 				return;
 			}
+			if (host != null) host.restore();
 			w.yoldaDestroy("sayfa kapandı");
 		} catch (Throwable ex) {
 			me.aap.utils.log.Log.e(ex, "YouTube sayfa görünümü bırakılamadı");
@@ -144,10 +147,11 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	public void onDestroyView() {
 		// bu sayfanın görüntü köprüsü artık geçersiz: eski (ölü) web görünümü kullanılmasın
 		if (me.aap.fermata.ui.view.YoldaTubeInline.host == tubeHost) me.aap.fermata.ui.view.YoldaTubeInline.host = null;
+		TubeHost host = tubeHost;
 		tubeHost = null;
 		MainActivityDelegate a = MainActivityDelegate.get(requireContext());
 		unregisterListeners(a);
-		releaseOwnWeb(a);
+		releaseOwnWeb(a, host);
 		super.onDestroyView();
 	}
 

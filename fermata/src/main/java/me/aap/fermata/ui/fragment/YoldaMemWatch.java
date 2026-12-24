@@ -9,6 +9,7 @@ import me.aap.utils.app.App;
  * Bellek eşiği günlüğü: toplam (PSS) 300 MB'ı ve sonra her 100 MB'ı geçince dağılımıyla bir satır yazar.
  * Telefonda uygulama 560 MB'ta "bellek yetmedi" ile kapatıldı (araç günlüğü 22 Ara 23:38) ama neyin büyüdüğü
  * görünmüyordu; testlerde ~190 MB'ta kararlı. Ölçüm pahalı (yüzlerce ms): arka planda, en sık 2 dk'da bir.
+ * {@link #RELIEF_MB} aşılırsa bellek boşaltılır (görseller, gizli web sayfaları, web motorunun önbellekleri).
  */
 public final class YoldaMemWatch {
 	static final int FIRST_MB = 300;
@@ -17,6 +18,20 @@ public final class YoldaMemWatch {
 	private static volatile long lastAt;
 	private static volatile boolean busy;
 	private static int nextMb = FIRST_MB;
+	/** Bu toplamı geçince boşaltılır: telefonda uygulama 560 MB'ta kapatılmıştı. */
+	static final int RELIEF_MB = 420;
+	private static final long RELIEF_EVERY_MS = 10 * 60_000L;
+	/** Son boşaltma işe yaramadıysa (az yer açıldıysa) bu kadar beklenir: boşuna tekrarlanmasın. */
+	private static final long RELIEF_IDLE_MS = 30 * 60_000L;
+	private static final int RELIEF_MIN_GAIN = 20;
+	private static volatile long reliefAt;
+	private static volatile int reliefGain = RELIEF_MIN_GAIN;
+
+	/** Boşaltma zamanı mı ({@code since}: son boşaltmadan beri geçen ms, hiç yapılmadıysa -1). */
+	static boolean reliefDue(int totalMb, long since, int lastGain) {
+		if (totalMb < RELIEF_MB) return false;
+		return (since < 0) || (since >= ((lastGain >= RELIEF_MIN_GAIN) ? RELIEF_EVERY_MS : RELIEF_IDLE_MS));
+	}
 
 	private YoldaMemWatch() {
 	}
@@ -44,15 +59,47 @@ public final class YoldaMemWatch {
 			Debug.MemoryInfo mi = new Debug.MemoryInfo();
 			Debug.getMemoryInfo(mi);
 			int total = mi.getTotalPss() / 1024;
-			if (total < nextMb) return;
-			nextMb = nextThreshold(total);
-			YoldaLog.add("Bellek yüksek: " + total + " MB (Java " + mb(mi, "summary.java-heap") + ", yerel "
-					+ mb(mi, "summary.native-heap") + ", grafik " + mb(mi, "summary.graphics") + ", kod " + mb(mi, "summary.code")
-					+ ")" + (YoldaMusicPlayer.playingViaYoutube() ? " · web müzik çalıyor" : ""));
+			if (total >= nextMb) {
+				nextMb = nextThreshold(total);
+				log(total, mi);
+			}
+			long now = SystemClock.elapsedRealtime();
+			if (!reliefDue(total, (reliefAt == 0) ? -1 : (now - reliefAt), reliefGain)) return;
+			reliefAt = now;
+			relieve(total);
 		} catch (Throwable ignore) {
 		} finally {
 			busy = false;
 		}
+	}
+
+	/**
+	 * Sistem uyarısı beklenmez: o çoğu zaman uygulama kapatılmadan hemen önce geliyor ya da hiç gelmiyor. Aynı yol
+	 * kullanılır (onTrimMemory): açık ekranlar gizli sayfalarını ve görselleri, web motoru kendi önbelleklerini bırakır.
+	 */
+	static void relieve(int before) {
+		App.get().getHandler().post(() -> {
+			App.get().onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);
+			App.get().getHandler().postDelayed(() -> App.get().getExecutor().submit(() -> {
+				Runtime.getRuntime().gc();
+				SystemClock.sleep(1500);
+				Debug.MemoryInfo mi = new Debug.MemoryInfo();
+				Debug.getMemoryInfo(mi);
+				int after = mi.getTotalPss() / 1024;
+				reliefGain = before - after;
+				nextMb = nextThreshold(after);
+				YoldaLog.add("Bellek boşaltıldı: " + before + " → " + after + " MB");
+			}), 5000);
+		});
+	}
+
+	private static void log(int total, Debug.MemoryInfo mi) {
+		YoldaLog.add("Bellek yüksek: " + total + " MB (Java " + mb(mi, "summary.java-heap") + ", yerel "
+				+ mb(mi, "summary.native-heap") + ", grafik " + mb(mi, "summary.graphics") + ", kod " + mb(mi, "summary.code")
+				+ ", diğer " + mb(mi, "summary.private-other") + ", sistem " + mb(mi, "summary.system")
+				+ ") · görsel " + me.aap.fermata.FermataApplication.get().getBitmapCache().heldMb() + " MB"
+				+ (YoldaWake.modelLoaded() ? " · ses modeli" : "")
+				+ (YoldaMusicPlayer.playingViaYoutube() ? " · web müzik çalıyor" : ""));
 	}
 
 	private static String mb(Debug.MemoryInfo mi, String key) {
