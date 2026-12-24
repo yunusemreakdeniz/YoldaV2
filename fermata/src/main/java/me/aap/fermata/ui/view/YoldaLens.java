@@ -56,7 +56,11 @@ public final class YoldaLens {
 	private int version;
 	private int k0, k1, k2, k3;
 	private final Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
-	private final List<WeakReference<Pane>> panes = new ArrayList<>();
+	/**
+	 * Çizilmiş bütün camlar. Ortak liste: tema yenilenince zemin yeni bir mercekle değişir; liste merceğe özelken eski
+	 * camlar yenisinden haberdar olmuyor, düğmeler eski temanın renginde kalıyordu.
+	 */
+	private static final List<WeakReference<Pane>> panes = new ArrayList<>();
 
 	/** Zemini (gerekiyorsa) bu renklerle yeniden kurar. */
 	void compose(float width, float height, int base, int c1, int c2, int c3) {
@@ -188,13 +192,26 @@ public final class YoldaLens {
 		for (int i = panes.size() - 1; i >= 0; i--) {
 			Pane p = panes.get(i).get();
 			View v = (p == null) ? null : p.view();
-			if ((v == null) || !v.isAttachedToWindow() || (p.owner != this)) {
-				if ((p != null) && (p.owner == this)) p.owner = null; // yeniden çizilince kaydolur
+			if ((v == null) || !v.isAttachedToWindow()) {
+				if (p != null) p.listed = false; // yeniden çizilince kaydolur
 				panes.remove(i);
-			} else {
+			} else if (p.lens(v) == this) {
 				e.run(p, v); // gizliler de: yoksa göründüğünde eski rengi gösteriyordu
 			}
 		}
+	}
+
+	/** Testler için: ekranda olup eski zemini gösteren cam sayısı. */
+	public static int stale() {
+		int n = 0;
+		for (WeakReference<Pane> r : new ArrayList<>(panes)) {
+			Pane p = r.get();
+			View v = (p == null) ? null : p.view();
+			if ((v == null) || !v.isShown()) continue;
+			YoldaLens was = p.owner, l = p.lens(v);
+			if ((l != null) && ((was != l) || (p.seen != l.version))) n++;
+		}
+		return n;
 	}
 
 	private long lastMove;
@@ -265,7 +282,8 @@ public final class YoldaLens {
 		private int alpha = 255;
 		private boolean fade;
 		/** Çizildiği (ya da çizilmesi istenen) zemin sürümü. */
-		private int seen;
+		private int seen = -1;
+		private boolean listed;
 		@Nullable
 		private YoldaLens owner;
 		@Nullable
@@ -314,7 +332,11 @@ public final class YoldaLens {
 			if ((l == null) || (l.img == null)) return null;
 			if (owner != l) {
 				owner = l;
-				l.panes.add(new WeakReference<>(this));
+				seen = -1;
+			}
+			if (!listed) {
+				listed = true;
+				panes.add(new WeakReference<>(this));
 			}
 			return l;
 		}

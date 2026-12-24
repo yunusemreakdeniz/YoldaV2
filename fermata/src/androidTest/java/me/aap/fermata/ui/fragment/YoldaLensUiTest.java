@@ -25,4 +25,17 @@ public class YoldaLensUiTest extends YoldaLiquidUiTest {
 		waitIdle(2500);
 		org.junit.Assert.assertTrue("Mercek çizilemedi", me.aap.fermata.ui.view.YoldaLens.supported());
 	}
+
+	/** Zemin yeni bir mercekle değişince (tema yenilemesi) ekrandaki camlar da yeni zemini gösterir. */
+	@org.junit.Test
+	public void camlarYeniZeminiGosterir() {
+		onMain(a -> a.showFragment(me.aap.fermata.R.id.home_fragment));
+		waitIdle(2000);
+		onMain(a -> {
+			me.aap.fermata.ui.view.YoldaStyle.refreshBackdrop(a.getContext());
+			return null;
+		});
+		waitIdle(2000);
+		org.junit.Assert.assertEquals("Eski zeminde kalan cam", 0, (int) onMain(a -> me.aap.fermata.ui.view.YoldaLens.stale()));
+	}
 }
