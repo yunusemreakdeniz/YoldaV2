@@ -54,6 +54,8 @@ public final class YoldaRail extends LinearLayout {
 	private final TextView micSub;
 	private final FrameLayout micDot;
 	private final TextView sig;
+	private final LinearLayout speedBox;
+	private String speedKey = "";
 	private boolean shortRail;
 	private final Runnable radarListener = this::updateSpeed;
 	private final Runnable tick = new Runnable() {
@@ -128,7 +130,7 @@ public final class YoldaRail extends LinearLayout {
 		addView(hr, hl);
 
 		// hız: levha (sınır) 52, anlık hız 30, altında radar / sınır
-		LinearLayout sp = new LinearLayout(ctx);
+		LinearLayout sp = speedBox = new LinearLayout(ctx);
 		sp.setGravity(Gravity.CENTER_VERTICAL);
 		sp.setClickable(true);
 		sp.setContentDescription("Hız sınırı ve radar"); // kabuktaki "Hız ve radar" göstergesiyle karışmasın
@@ -150,8 +152,7 @@ public final class YoldaRail extends LinearLayout {
 		speed.setIncludeFontPadding(false);
 		sc.addView(speed);
 		speedSub = text(ctx, "", 12, false, t.muted);
-		speedSub.setSingleLine(true);
-		speedSub.setEllipsize(TextUtils.TruncateAt.END);
+		YoldaKit.shrinkable(speedSub); // dar sütunda ("Sınır 110 · aşıyor") kesilmesin
 		speedSub.setPadding(0, dp(4), 0, 0);
 		sc.addView(speedSub);
 		sp.addView(sc, new LayoutParams(0, -2, 1f));
@@ -297,6 +298,8 @@ public final class YoldaRail extends LinearLayout {
 	public void applyTheme() {
 		styleMic();
 		styleMini();
+		speedKey = "";
+		updateSpeed();
 		refresh();
 	}
 
@@ -370,6 +373,7 @@ public final class YoldaRail extends LinearLayout {
 			pl.width = pl.height = dp(s ? 34 : 40);
 			miniPlay.setLayoutParams(pl);
 			miniSub.setVisibility(s ? GONE : VISIBLE);
+			updateSpeed();
 			if (mini.getLayoutParams() instanceof LayoutParams mpl) {
 				mpl.bottomMargin = dp(s ? 6 : 10);
 				mini.setLayoutParams(mpl);
@@ -534,17 +538,54 @@ public final class YoldaRail extends LinearLayout {
 	}
 
 	private void updateSpeed() {
-		Context ctx = getContext();
-		int lim = YoldaRadar.limit;
-		sign.setText((lim > 0) ? String.valueOf(lim) : "—");
-		boolean fix = YoldaRadar.hasFix() && (YoldaRadar.speed >= 0);
-		speed.setText(fix ? String.valueOf(YoldaRadar.speed) : "—");
-		boolean over = (lim > 0) && fix && YoldaRadarCore.overSpeed(YoldaRadar.speed, lim) && !YoldaRadar.limitEstimated;
-		speed.setTextColor(over ? 0xFFFF6B6B : YoldaStyle.current(ctx).ink);
 		YoldaRadarCore.Ahead ah = YoldaRadar.ahead;
-		speedSub.setTextColor((ah != null) ? 0xFFFDBA74 : YoldaStyle.current(ctx).muted);
-		speedSub.setText(!YoldaRadar.isEnabled(ctx) ? "Radar kapalı" : (ah != null) ? ("Radar " + RadarFragment.meters(ah.meters()))
-				: (lim > 0) ? ("km/s · Sınır " + lim + (YoldaRadar.limitEstimated ? " ~" : "")) : "km/s"); // sınır yoksa levha "–" gösteriyor; uzun yazı dar sütunda kesiliyordu
+		showSpeed(YoldaRadar.hasFix() ? YoldaRadar.speed : -1, YoldaRadar.limit, YoldaRadar.limitEstimated,
+				(ah != null) ? ah.meters() : -1);
+	}
+
+	/**
+	 * Hız göstergesinin yüzeyi (tasarım 24 Ara). Liquid: levha ve hız tek camda, radar yakınken turuncu, aşımda kırmızı.
+	 * Klasik: eskisi gibi kartsız, üstünde ince çizgi. Yalnız durum değişince yeniden kurulur (her konumda değil).
+	 */
+	private void styleSpeed(int state) {
+		Context ctx = getContext();
+		String key = YoldaGlass.style(ctx) + YoldaStyle.current(ctx).name + state + shortRail;
+		if (key.equals(speedKey)) return;
+		speedKey = key;
+		boolean liquid = YoldaGlass.liquid(ctx);
+		hr.setVisibility(liquid ? GONE : VISIBLE);
+		if (liquid) {
+			GradientDrawable g = new GradientDrawable();
+			g.setCornerRadius(dp(26));
+			g.setColor((state == 2) ? 0xB8C82024 : (state == 1) ? 0xA8C45C14 : 0x14FFFFFF);
+			YoldaGlass.paint(speedBox, g);
+		} else {
+			speedBox.setBackground(null);
+		}
+		int v = liquid ? dp(shortRail ? 3 : 6) : 0;
+		speedBox.setPadding(liquid ? dp(7) : 0, v, liquid ? dp(10) : 0, v);
+		int size = dp(liquid ? 46 : 52);
+		if (sign.getLayoutParams().width != size) sign.setLayoutParams(new LayoutParams(size, size));
+		((View) speed.getParent()).setPadding(dp(liquid ? 9 : 12), 0, 0, 0);
+		LayoutParams l = (LayoutParams) speedBox.getLayoutParams();
+		l.topMargin = liquid ? dp(shortRail ? 6 : 10) : 0;
+		speedBox.setLayoutParams(l);
+	}
+
+	/** Göstergeyi verilen değerlerle yazar ({@code spd} &lt; 0: konum yok, {@code radar} &lt; 0: önde radar yok). Testler de kullanır. */
+	public void showSpeed(int spd, int lim, boolean estimated, int radar) {
+		Context ctx = getContext();
+		sign.setText((lim > 0) ? String.valueOf(lim) : "—");
+		boolean fix = spd >= 0;
+		speed.setText(fix ? String.valueOf(spd) : "—");
+		boolean over = (lim > 0) && fix && YoldaRadarCore.overSpeed(spd, lim) && !estimated;
+		boolean liquid = YoldaGlass.liquid(ctx);
+		styleSpeed(over ? 2 : (radar >= 0) ? 1 : 0);
+		speed.setTextColor((over && !liquid) ? 0xFFFF6B6B : YoldaStyle.current(ctx).ink);
+		speedSub.setTextColor(liquid ? 0xF2FFFFFF : (radar >= 0) ? 0xFFFDBA74 : YoldaStyle.current(ctx).muted);
+		speedSub.setText(!YoldaRadar.isEnabled(ctx) ? "Radar kapalı" : (radar >= 0) ? ("Radar " + RadarFragment.meters(radar))
+				: (over && liquid) ? ("Sınır " + lim + " · aşıyor")
+				: (lim > 0) ? ("km/s · Sınır " + lim + (estimated ? " ~" : "")) : "km/s"); // sınır yoksa levha "–" gösteriyor; uzun yazı dar sütunda kesiliyordu
 	}
 
 	/** Mini oynatıcı: çalan bir şey var ve görüntü alanda değil (yalnız ses / müzik / radyo). */

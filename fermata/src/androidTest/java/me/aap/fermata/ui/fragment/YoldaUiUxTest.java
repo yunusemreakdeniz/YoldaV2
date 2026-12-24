@@ -63,7 +63,7 @@ public class YoldaUiUxTest {
 			// Ayarlardan açılan Fermata sayfaları (araçta alt çubuk kesik görünüyordu)
 			R.id.folders_fragment, R.id.playlists_fragment, R.id.favorites_fragment};
 
-	private ActivityScenario<MainActivity> scenario;
+	ActivityScenario<MainActivity> scenario;
 	private final List<String> report = new ArrayList<>();
 
 	/** Takılan test tüm işi kilitlemesin: süre aşılırsa yalnız o test başarısız olur. */
@@ -1750,7 +1750,7 @@ public class YoldaUiUxTest {
 		return ref.get();
 	}
 
-	private static void shell(String cmd) {
+	static void shell(String cmd) {
 		try (ParcelFileDescriptor pfd = ui().executeShellCommand(cmd);
 				 FileInputStream in = new FileInputStream(pfd.getFileDescriptor())) {
 			byte[] buf = new byte[1024];

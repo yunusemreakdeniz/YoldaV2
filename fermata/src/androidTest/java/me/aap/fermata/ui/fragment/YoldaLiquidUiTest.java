@@ -73,6 +73,58 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		onMain(a -> YoldaThemePicker.hide(a));
 	}
 
+	/** Soldaki hız göstergesi cam yüzeyde: normal, radar yakın, aşım; yazı kesilmez, Klasik'te kart yok. */
+	@Test
+	public void hizGostergesiCamda() {
+		try {
+			scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			shell("wm size 640x1066"); // araç: 800×480 dp (yatay)
+			shell("wm density 213");
+			waitIdle(2500);
+			onMain(a -> a.showFragment(R.id.home_fragment));
+			waitIdle(1500);
+			int[][] st = {{84, 110, -1}, {84, 110, 640}, {127, 110, -1}};
+			String[] ad = {"normal", "radar", "asim"};
+			for (int i = 0; i < st.length; i++) {
+				int[] v = st[i];
+				onMain(a -> {
+					a.getYoldaRail().showSpeed(v[0], v[1], false, v[2]);
+					return null;
+				});
+				waitIdle(500);
+				screenshot("hiz_" + ad[i]);
+				onMain(a -> {
+					View b = findDesc(a.findViewById(R.id.main_activity), "Hız sınırı ve radar");
+					assertNotNull("Hız göstergesi yok", b);
+					assertNotNull("Hız göstergesi camda değil", b.getBackground());
+					StringBuilder cut = new StringBuilder();
+					cutText(b, cut);
+					assertEquals("Hız göstergesinde kesik yazı", "", cut.toString());
+					return null;
+				});
+			}
+			YoldaGlass.setStyle(ctx(), YoldaGlass.CLASSIC);
+			onMain(a -> {
+				a.getYoldaRail().applyTheme();
+				assertEquals("Klasik'te kart olmamalı", null, findDesc(a.findViewById(R.id.main_activity), "Hız sınırı ve radar").getBackground());
+				return null;
+			});
+		} finally {
+			YoldaGlass.setStyle(ctx(), style());
+			scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+			shell("wm size reset");
+			shell("wm density reset");
+			waitIdle(1500);
+		}
+	}
+
+	private static void cutText(View v, StringBuilder out) {
+		if ((v instanceof android.widget.TextView t) && (t.getLayout() != null) && (t.getLayout().getLineCount() > 0)
+				&& ((t.getLayout().getEllipsisCount(0) > 0) || (t.getPaint().measureText(t.getText().toString())
+				> t.getWidth() - t.getTotalPaddingLeft() - t.getTotalPaddingRight() + 1))) out.append(t.getText()).append("; ");
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) cutText(g.getChildAt(i), out);
+	}
+
 	private static View findPicker(View v) {
 		if ((v == null) || (v instanceof YoldaThemePicker)) return v;
 		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
