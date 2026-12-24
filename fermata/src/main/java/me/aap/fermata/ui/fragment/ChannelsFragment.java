@@ -380,7 +380,7 @@ public class ChannelsFragment extends MainActivityFragment {
 			if (radio && !ALL.equals(g) && !FAV.equals(g)) continue;
 			boolean on = g.equals(group);
 			// tasarım: seçili çip açık dolgulu, koyu yazı; diğerleri cam
-			TextView c = text(ctx, g, 15, true, on ? YoldaStyle.ON_ACCENT : 0xFFFFFFFF);
+			TextView c = text(ctx, g, 15, true, on ? YoldaStyle.onAccent(ctx) : 0xFFFFFFFF);
 			c.setPadding(dp(18), dp(10), dp(18), dp(10));
 			c.setMinHeight(dp(44));
 			c.setGravity(Gravity.CENTER);
@@ -657,7 +657,7 @@ public class ChannelsFragment extends MainActivityFragment {
 			GradientDrawable ob = new GradientDrawable();
 			ob.setColor(0xE60A0D18);
 			ob.setCornerRadius(dp(999));
-			on.setBackground(ob);
+			me.aap.fermata.ui.view.YoldaGlass.paintSoft(on, ob);
 			FrameLayout.LayoutParams olp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
 			olp.setMargins(dp(8), 0, 0, dp(8));
 			plate.addView(on, olp);
@@ -731,7 +731,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		GradientDrawable bg = new GradientDrawable();
 		bg.setShape(GradientDrawable.OVAL);
 		bg.setColor(0xE61C1A2B);
-		b.setBackground(bg);
+		me.aap.fermata.ui.view.YoldaGlass.paint(b, bg);
 		b.setClickable(true);
 		b.setOnClickListener(click);
 		ImageView iv = new ImageView(ctx);

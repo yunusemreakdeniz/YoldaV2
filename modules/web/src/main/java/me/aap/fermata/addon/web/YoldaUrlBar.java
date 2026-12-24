@@ -51,7 +51,7 @@ public final class YoldaUrlBar extends FrameLayout {
 		GradientDrawable g = new GradientDrawable();
 		g.setShape(GradientDrawable.OVAL);
 		g.setColor(0x26FFFFFF);
-		b.setBackground(g);
+		me.aap.fermata.ui.view.YoldaGlass.paint(b, g);
 		b.setClickable(true);
 		b.setOnClickListener(v -> {
 			YoldaStyle.haptic(v);
@@ -138,7 +138,7 @@ public final class YoldaUrlBar extends FrameLayout {
 		GradientDrawable rb = new GradientDrawable();
 		rb.setShape(GradientDrawable.OVAL);
 		rb.setColor(0x26FFFFFF);
-		reload.setBackground(rb);
+		me.aap.fermata.ui.view.YoldaGlass.paint(reload, rb);
 		reload.setOnClickListener(v -> web.reload());
 		idle.addView(reload, new LinearLayout.LayoutParams(dp(44), dp(44)));
 		// Sesle ara / adres söyle: araçta klavye çoğu zaman kapalı

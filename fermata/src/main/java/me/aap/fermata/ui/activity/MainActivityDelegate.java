@@ -2162,13 +2162,17 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	/** Uygulanan kart renkleri kipi (değişince ekranlar yeniden boyanır). */
 	private String appliedCardColors;
+	private Boolean appliedLiquid;
 
 	private void yoldaRefreshThemeIfChanged() {
 		int i = me.aap.fermata.ui.view.YoldaStyle.index(getContext());
 		String cc = me.aap.fermata.ui.view.YoldaCardColors.mode(getContext());
 		boolean ccChanged = (appliedCardColors != null) && !appliedCardColors.equals(cc);
 		appliedCardColors = cc;
-		if ((i == appliedTheme) && !ccChanged) return;
+		boolean liquid = me.aap.fermata.ui.view.YoldaGlass.liquid(getContext()); // cam görünümü de aynı yoldan yenilenir
+		boolean glassChanged = (appliedLiquid != null) && (appliedLiquid != liquid);
+		appliedLiquid = liquid;
+		if ((i == appliedTheme) && !ccChanged && !glassChanged) return;
 		boolean first = appliedTheme < 0;
 		appliedTheme = i;
 		if (!first) yoldaRefreshTheme();
@@ -2668,7 +2672,7 @@ public class MainActivityDelegate extends ActivityDelegate
 					android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x0CFFFFFF, 0x05FFFFFF});
 			g.setCornerRadius(toIntPx(ctx, 24));
 			g.setStroke(Math.max(1, toIntPx(ctx, 1)), 0x16FFFFFF);
-			b.setBackground(g);
+			me.aap.fermata.ui.view.YoldaGlass.paint(b, g);
 			yoldaStageBg = true;
 		} else if (!stage && yoldaStageBg) {
 			b.setBackground(yoldaBodyBg);
@@ -2867,6 +2871,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			}
 			appliedTheme = me.aap.fermata.ui.view.YoldaStyle.index(ctx);
 			appliedCardColors = me.aap.fermata.ui.view.YoldaCardColors.mode(ctx);
+			appliedLiquid = me.aap.fermata.ui.view.YoldaGlass.liquid(ctx);
 			themeTickOn = true;
 			App.get().getHandler().postDelayed(autoThemeTick, 5_000);
 		}
@@ -2931,14 +2936,14 @@ public class MainActivityDelegate extends ActivityDelegate
 		b.setText("⏹  Okumayı durdur");
 		b.setTextSize(isCarActivity() ? 18 : 16);
 		b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-		b.setTextColor(0xFF111827);
+		b.setTextColor(me.aap.fermata.ui.view.YoldaGlass.primaryInk(ctx, 0xFF111827));
 		b.setGravity(Gravity.CENTER);
 		b.setIncludeFontPadding(false);
 		b.setPadding(Math.round(24 * d), 0, Math.round(24 * d), 0);
 		android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
 		g.setCornerRadius(999 * d);
-		g.setColor(0xFFFFF4D6);
-		b.setBackground(g);
+		g.setColor(me.aap.fermata.ui.view.YoldaGlass.primary(ctx, 0xFFFFF4D6));
+		me.aap.fermata.ui.view.YoldaGlass.paint(b, g);
 		b.setElevation(40 * d);
 		b.setClickable(true);
 		b.setContentDescription("Okumayı durdur");

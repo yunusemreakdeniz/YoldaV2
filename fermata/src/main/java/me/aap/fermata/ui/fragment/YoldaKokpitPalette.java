@@ -5,7 +5,7 @@ package me.aap.fermata.ui.fragment;
  * yüzey. Canlı temalarda kart hafif renk geçişli, yumuşakta yarı tonlu, asil (koyu cam) temalarda nötr. Kartlar her
  * temada koyu kalır: beyaz yazı okunur (karşıtlık en az 7:1).
  */
-record YoldaKokpitPalette(int accent, int well, int wellEnd, int deep, int line) {
+public record YoldaKokpitPalette(int accent, int well, int wellEnd, int deep, int line) {
 	static final int GOLD = 0xFFD6B46A;
 	static final int WELL = 0xFF1F2126, DEEP = 0xFF131518, LINE = 0xFF2A2D33;
 	/** Stil: YoldaStyle.CARDS_VIVID / CARDS_SOFT / CARDS_NOBLE. */
@@ -47,7 +47,7 @@ record YoldaKokpitPalette(int accent, int well, int wellEnd, int deep, int line)
 		return c | 0xFF000000;
 	}
 
-	static int blend(int a, int b, float t) {
+	public static int blend(int a, int b, float t) {
 		int r = Math.round(((a >> 16) & 0xFF) * (1 - t) + ((b >> 16) & 0xFF) * t);
 		int g = Math.round(((a >> 8) & 0xFF) * (1 - t) + ((b >> 8) & 0xFF) * t);
 		int bl = Math.round((a & 0xFF) * (1 - t) + (b & 0xFF) * t);
@@ -75,7 +75,7 @@ record YoldaKokpitPalette(int accent, int well, int wellEnd, int deep, int line)
 		return 0.2126 * lin((c >> 16) & 0xFF) + 0.7152 * lin((c >> 8) & 0xFF) + 0.0722 * lin(c & 0xFF);
 	}
 
-	static double contrast(int a, int b) {
+	public static double contrast(int a, int b) {
 		double la = luminance(a), lb = luminance(b);
 		return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 	}

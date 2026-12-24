@@ -287,7 +287,7 @@ public class HomeFragment extends MainActivityFragment {
 		GradientDrawable c = new GradientDrawable();
 		c.setShape(GradientDrawable.OVAL);
 		c.setColor(color);
-		ic.setBackground(c);
+		me.aap.fermata.ui.view.YoldaGlass.paintSoft(ic, c);
 		ImageView iv = new ImageView(ctx);
 		iv.setImageResource(icon);
 		iv.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
@@ -353,7 +353,7 @@ public class HomeFragment extends MainActivityFragment {
 		play.setOnClickListener(v -> resumePlayback(a));
 		ImageView pi = new ImageView(ctx);
 		pi.setImageResource(R.drawable.yi_play);
-		pi.setImageTintList(ColorStateList.valueOf(YoldaStyle.ON_ACCENT));
+		pi.setImageTintList(ColorStateList.valueOf(YoldaStyle.onAccent(ctx)));
 		play.addView(pi, new FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER));
 		FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(dp(76), dp(76), Gravity.BOTTOM | Gravity.END);
 		plp.setMargins(0, 0, dp(18), dp(18));

@@ -267,7 +267,7 @@ public class NavFragment extends MainActivityFragment {
 		sbg.setCornerRadius(dp(24));
 		sbg.setColor((t.base & 0x00FFFFFF) | 0xF5000000);
 		sbg.setStroke(Math.max(1, dp(1)), 0x4DFFFFFF);
-		box.setBackground(sbg);
+		me.aap.fermata.ui.view.YoldaGlass.paint(box, sbg);
 		box.setVisibility(View.GONE);
 		sugBox = box;
 		if (YoldaStyle.DECK) {
@@ -482,7 +482,7 @@ public class NavFragment extends MainActivityFragment {
 		c.setPadding(dp(18), dp(11), dp(18), dp(11));
 		c.setBackground(on ? YoldaStyle.accentFill(ctx, 999) : YoldaStyle.glass(ctx, t, 999)); // tasarım: seçili açık dolgu
 		if (on) {
-			c.setTextColor(YoldaStyle.ON_ACCENT);
+			c.setTextColor(YoldaStyle.onAccent(ctx));
 			c.setShadowLayer(0, 0, 0, 0);
 		}
 		c.setClickable(true);

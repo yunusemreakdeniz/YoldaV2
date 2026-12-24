@@ -295,7 +295,7 @@ public class PharmacyFragment extends MainActivityFragment {
 		lab.addView(YoldaKit.label(ctx, nearest ? "En yakın" : "Nöbetçi", 0xFFFCA5A5), new LinearLayout.LayoutParams(0, -2, 1f));
 		if ((myLoc != null) && showDist && p.hasLocation()) {
 			TextView km = text(ctx, YoldaPharmacy.fmtKm(YoldaPharmacy.km(myLoc[0], myLoc[1], p.lat(), p.lon())), 15, true,
-					YoldaStyle.ON_ACCENT);
+					YoldaStyle.onAccent(ctx));
 			km.setSingleLine(true);
 			km.setGravity(Gravity.CENTER);
 			km.setPadding(dp(12), dp(3), dp(12), dp(3));
@@ -311,7 +311,7 @@ public class PharmacyFragment extends MainActivityFragment {
 		ic.setPadding(dp(8), dp(8), dp(8), dp(8));
 		GradientDrawable ib = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFEF4444, 0xFFB91C1C});
 		ib.setCornerRadius(dp(12));
-		ic.setBackground(ib);
+		me.aap.fermata.ui.view.YoldaGlass.paintSoft(ic, ib);
 		top.addView(ic, sq(36));
 		LinearLayout names = new LinearLayout(ctx);
 		names.setOrientation(LinearLayout.VERTICAL);
@@ -437,7 +437,7 @@ public class PharmacyFragment extends MainActivityFragment {
 		pb.setCornerRadius(dp(26));
 		pb.setColor(YoldaStyle.alpha(t.bg1 | 0xFF000000, 0.97f));
 		pb.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
-		panel.setBackground(pb);
+		me.aap.fermata.ui.view.YoldaGlass.paint(panel, pb);
 		panel.setPadding(dp(18), dp(16), dp(10), dp(12));
 		int w = Math.min(dp(560), root.getWidth() - dp(32));
 		FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams((w > 0) ? w : -1, -1, Gravity.CENTER);
@@ -727,7 +727,7 @@ public class PharmacyFragment extends MainActivityFragment {
 	}
 
 	private TextView chip(Context ctx, String s, boolean on, View.OnClickListener click) {
-		TextView c = text(ctx, s, 15, true, on ? YoldaStyle.ON_ACCENT : t.ink);
+		TextView c = text(ctx, s, 15, true, on ? YoldaStyle.onAccent(ctx) : t.ink);
 		c.setSingleLine(true);
 		c.setGravity(Gravity.CENTER);
 		c.setPadding(dp(16), 0, dp(16), 0);
@@ -744,14 +744,14 @@ public class PharmacyFragment extends MainActivityFragment {
 	}
 
 	private TextView button(Context ctx, @DrawableRes int icon, String s, boolean primary, View.OnClickListener click) {
-		TextView b = text(ctx, s, 16, true, primary ? YoldaStyle.ON_ACCENT : t.ink);
+		TextView b = text(ctx, s, 16, true, primary ? YoldaStyle.onAccent(ctx) : t.ink);
 		b.setSingleLine(true);
 		b.setGravity(Gravity.CENTER);
 		b.setBackground(primary ? YoldaStyle.accentFill(ctx, 999) : YoldaStyle.glass(ctx, t, 999));
 		android.graphics.drawable.Drawable d = ctx.getDrawable(icon);
 		if (d != null) {
 			d = d.mutate();
-			d.setTint(primary ? YoldaStyle.ON_ACCENT : t.ink);
+			d.setTint(primary ? YoldaStyle.onAccent(ctx) : t.ink);
 			d.setBounds(0, 0, dp(20), dp(20));
 			b.setCompoundDrawablesRelative(d, null, null, null);
 			b.setCompoundDrawablePadding(dp(8));

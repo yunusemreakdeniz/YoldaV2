@@ -134,7 +134,7 @@ public final class YoldaKit {
 		g.setCornerRadius(dp(c, 22));
 		g.setColor((color & 0x00FFFFFF) | 0x24000000);
 		g.setStroke(Math.max(1, dp(c, 1)), (color & 0x00FFFFFF) | 0x80000000);
-		l.setBackground(g);
+		YoldaGlass.paint(l, g);
 		l.setPadding(dp(c, padDp), dp(c, padDp), dp(c, padDp), dp(c, padDp));
 		return l;
 	}
@@ -151,7 +151,7 @@ public final class YoldaKit {
 		g.setCornerRadius(dp(c, 18));
 		g.setColor((a & 0x00FFFFFF) | 0x1F000000);
 		g.setStroke(dp(c, 2), a);
-		v.setBackground(g);
+		YoldaGlass.paint(v, g);
 	}
 
 	/** Kaydırılan sayfa: kenar boşlukları tutarlı, altta oynatıcıya yer. */
@@ -420,21 +420,30 @@ public final class YoldaKit {
 		return g;
 	}
 
+	/** Ana düğme / seçili çip dolgusu: Klasik'te açık renk, Liquid'de temanın canlı rengi. */
+	private static Drawable primaryFill(Context c, float radiusDp) {
+		return YoldaGlass.wrap(c, (GradientDrawable) fill(c, YoldaGlass.primary(c, PRIMARY_BG), radiusDp));
+	}
+
+	private static int primaryInk(Context c) {
+		return YoldaGlass.primaryInk(c, PRIMARY_INK);
+	}
+
 	private static Drawable kindBg(Context c, Kind k) {
 		return switch (k) {
-			case PRIMARY -> fill(c, PRIMARY_BG, 999);
-			case ACCENT -> fill(c, accent(c), 999);
+			case PRIMARY -> primaryFill(c, 999);
+			case ACCENT -> YoldaGlass.wrap(c, (GradientDrawable) fill(c, accent(c), 999));
 			case DANGER -> {
 				GradientDrawable g = (GradientDrawable) fill(c, 0x24F87171, 999);
 				g.setStroke(Math.max(1, dp(c, 1)), 0x8CF87171);
-				yield g;
+				yield YoldaGlass.wrap(c, g);
 			}
 			default -> YoldaStyle.glass(c, theme(c), 999);
 		};
 	}
 
 	private static int kindInk(Context c, Kind k) {
-		if (k == Kind.PRIMARY) return PRIMARY_INK;
+		if (k == Kind.PRIMARY) return primaryInk(c);
 		if (k == Kind.ACCENT) {
 			boolean light = androidx.core.graphics.ColorUtils.calculateLuminance(accent(c)) > 0.45;
 			return light ? 0xFF2A1220 : 0xFFFFFFFF;
@@ -660,10 +669,10 @@ public final class YoldaKit {
 		for (int i = 0; i < items.length; i++) {
 			int k = i;
 			boolean on = i == active;
-			TextView t = one(c, items[i], 15, true, on ? PRIMARY_INK : theme(c).ink);
+			TextView t = one(c, items[i], 15, true, on ? primaryInk(c) : theme(c).ink);
 			t.setGravity(Gravity.CENTER);
 			t.setPadding(dp(c, 18), 0, dp(c, 18), 0);
-			t.setBackground(on ? fill(c, PRIMARY_BG, 999) : YoldaStyle.glass(c, theme(c), 999));
+			t.setBackground(on ? primaryFill(c, 999) : YoldaStyle.glass(c, theme(c), 999));
 			t.setClickable(true);
 			t.setContentDescription(items[i] + (on ? ", seçili" : ""));
 			t.setOnClickListener(v -> {
@@ -686,12 +695,12 @@ public final class YoldaKit {
 		for (int i = 0; i < items.length; i++) {
 			int k = i;
 			boolean on = i == active;
-			TextView t = one(c, items[i], 15, true, on ? PRIMARY_INK : theme(c).ink);
+			TextView t = one(c, items[i], 15, true, on ? primaryInk(c) : theme(c).ink);
 			t.setGravity(Gravity.CENTER);
 			// seçili hapın kenarı yazıya yapışmasın ("Favori" dar telefonda hapı dolduruyordu); küçülen yazı
 			// (autosize) bu boşluğun içinde ölçülür
 			t.setPadding(dp(c, 6), 0, dp(c, 6), 0);
-			t.setBackground(on ? fill(c, PRIMARY_BG, 12) : null);
+			t.setBackground(on ? primaryFill(c, 12) : null);
 			t.setClickable(true);
 			t.setContentDescription(items[i] + (on ? ", seçili" : ""));
 			t.setOnClickListener(v -> {

@@ -166,11 +166,11 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		// Düğmeler (her biri en az 44dp dokunma alanı)
 		if (!compact) row.addView(button(ctx, R.drawable.yi_prev, "Önceki", v -> cb().onSkipToPrevious()), btnLp(52));
 		play = button(ctx, R.drawable.yi_pause, "Oynat / duraklat", v -> togglePlay());
-		play.setColorFilter(0xFF0B0E2A);
+		play.setColorFilter(YoldaGlass.primaryInk(ctx, 0xFF0B0E2A));
 		GradientDrawable pc = new GradientDrawable();
 		pc.setShape(GradientDrawable.OVAL);
-		pc.setColor(0xFFFFFFFF);
-		play.setBackground(pc);
+		pc.setColor(YoldaGlass.primary(ctx, 0xFFFFFFFF));
+		YoldaGlass.paint(play, pc);
 		play.setPadding(dp(13), dp(13), dp(13), dp(13));
 		// bağlanırken / tamponlarken oynat düğmesinin çevresinde dönen halka
 		FrameLayout pf = new FrameLayout(ctx);

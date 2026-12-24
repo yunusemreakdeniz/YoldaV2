@@ -114,7 +114,7 @@ public final class YoldaSwipe {
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(999 * d);
 		g.setColor(0xB3000000);
-		t.setBackground(g);
+		YoldaGlass.paint(t, g);
 		t.setElevation(20 * d);
 		ViewGroup.LayoutParams lp = (host instanceof FrameLayout)
 				? new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER) : new ViewGroup.LayoutParams(-2, -2);

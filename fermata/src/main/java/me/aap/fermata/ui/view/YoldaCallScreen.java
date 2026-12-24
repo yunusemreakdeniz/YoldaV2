@@ -410,7 +410,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		av.setClipChildren(false);
 		for (int i = 0; i < 2; i++) { // gelen aramada avatarın çevresinden yayılan halka
 			View r = new View(ctx);
-			r.setBackground(fill(0, (accent & 0x00FFFFFF) | 0x99000000, 999, 2));
+			r.setBackground(ringShape((accent & 0x00FFFFFF) | 0x99000000));
 			r.setVisibility(INVISIBLE);
 			r.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 			av.addView(r, new LayoutParams(-1, -1));
@@ -421,7 +421,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		ag.setShape(GradientDrawable.OVAL);
 		ag.setStroke(dp(3), (accent & 0x00FFFFFF) | 0x59000000);
 		FrameLayout circle = new FrameLayout(ctx);
-		circle.setBackground(ag);
+		YoldaGlass.paintSoft(circle, ag);
 		avatar = text(ctx, "", wide ? 48 : 40, true, INK);
 		avatar.setGravity(Gravity.CENTER);
 		circle.addView(avatar, new LayoutParams(-1, -1));
@@ -480,16 +480,25 @@ public final class YoldaCallScreen extends FrameLayout {
 	}
 
 	/** Dolgu / çerçeve: köşe yarıçapı dp (999: hap / daire). */
-	private GradientDrawable fill(int color, int stroke, int radiusDp) {
+	private android.graphics.drawable.Drawable fill(int color, int stroke, int radiusDp) {
 		return fill(color, stroke, radiusDp, 1);
 	}
 
-	private GradientDrawable fill(int color, int stroke, int radiusDp, int strokeDp) {
+	private android.graphics.drawable.Drawable fill(int color, int stroke, int radiusDp, int strokeDp) {
 		GradientDrawable g = new GradientDrawable();
 		if (radiusDp >= 999) g.setShape(GradientDrawable.OVAL);
 		else g.setCornerRadius(dp(radiusDp));
 		g.setColor(color);
 		if (stroke != 0) g.setStroke(Math.max(1, dp(strokeDp)), stroke);
+		return (radiusDp < 10) ? g : YoldaGlass.wrap(getContext(), g); // ince çubuk düz kalır
+	}
+
+	/** Yalnız çerçeve: gelen arama halkası. */
+	private GradientDrawable ringShape(int color) {
+		GradientDrawable g = new GradientDrawable();
+		g.setShape(GradientDrawable.OVAL);
+		g.setColor(0);
+		g.setStroke(Math.max(1, dp(2)), color);
 		return g;
 	}
 
@@ -747,7 +756,7 @@ public final class YoldaCallScreen extends FrameLayout {
 					androidx.core.graphics.ColorUtils.blendARGB(base, 0xFFFFFFFF, 0.06f) & 0xF2FFFFFF});
 			g.setCornerRadius(dp(999));
 			g.setStroke(Math.max(1, dp(1)), 0x804ADE80);
-			setBackground(g);
+			YoldaGlass.paint(this, g);
 			setClipChildren(false);
 			// solda atan yeşil telefon: arama sürüyor
 			FrameLayout ph = new FrameLayout(ctx);
@@ -860,7 +869,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			GradientDrawable g = new GradientDrawable();
 			g.setShape(GradientDrawable.OVAL);
 			g.setColor(bg);
-			b.setBackground(g);
+			YoldaGlass.paint(b, g);
 			b.setContentDescription(label);
 			b.setClickable(true);
 			b.setFocusable(true);
@@ -919,7 +928,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(999));
 		g.setColor(GHOST);
-		t.setBackground(g);
+		YoldaGlass.paint(t, g);
 		t.setClickable(true);
 		t.setFocusable(true);
 		t.setOnClickListener(v -> {

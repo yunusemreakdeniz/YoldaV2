@@ -70,7 +70,7 @@ public final class YoldaThemePicker extends FrameLayout {
 		bg.setColor(0xF2141821);
 		bg.setCornerRadius(dp(28));
 		bg.setStroke(dp(1), 0x33FFFFFF);
-		panel.setBackground(bg);
+		YoldaGlass.paint(panel, bg);
 		LayoutParams plp = new LayoutParams(Math.min(dp(720), Math.round(getResources().getDisplayMetrics().widthPixels * 0.94f)),
 				-1, Gravity.CENTER);
 		plp.topMargin = plp.bottomMargin = dp(24);
@@ -115,6 +115,18 @@ public final class YoldaThemePicker extends FrameLayout {
 		}), ml);
 		col.addView(mode);
 
+		// Cam görünümü: temadan ayrı seçim, bütün temalarda geçerli (tasarım onayı 24 Ara)
+		boolean liquid = YoldaGlass.liquid(ctx);
+		col.addView(section(ctx, "Cam görünümü"));
+		LinearLayout gr = new LinearLayout(ctx);
+		gr.setPadding(0, dp(8), 0, dp(4));
+		gr.addView(glassOption(ctx, "Klasik", "koyu, sade kartlar", false, !liquid), new LinearLayout.LayoutParams(0, dp(112), 1f));
+		LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(0, dp(112), 1f);
+		gl.leftMargin = dp(10);
+		gr.addView(glassOption(ctx, "Liquid", "ışıklı, renkli cam", true, liquid), gl);
+		col.addView(gr);
+		col.addView(note(ctx, "Bütün temalarda geçerli; rengi seçtiğin temadan alır."));
+
 		// Hava efekti: Otomatik (havaya göre), Kapalı ya da her zaman seçilen efekt
 		col.addView(section(ctx, "Hava efekti"));
 		String fx = YoldaSky.mode;
@@ -153,6 +165,62 @@ public final class YoldaThemePicker extends FrameLayout {
 			col.addView(section(ctx, "🌙 Gece teması"));
 			grid(ctx, YoldaStyle.nightTheme(ctx), i -> YoldaStyle.setNightTheme(ctx, i));
 		}
+	}
+
+	/** Cam görünümü seçeneği: temanın ışıkları üstünde küçük bir kart ve düğmeyle önizleme. */
+	private View glassOption(Context ctx, String name, String hint, boolean liquid, boolean sel) {
+		YoldaStyle.Theme t = YoldaStyle.current(ctx);
+		FrameLayout f = new FrameLayout(ctx);
+		GradientDrawable base = new GradientDrawable();
+		base.setColor(t.base | 0xFF000000);
+		base.setCornerRadius(dp(18));
+		float k = liquid ? 0.95f : 0.45f;
+		GradientDrawable glow = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+				new int[]{YoldaStyle.alpha(YoldaGlass.light(t.blobs[0]), k), YoldaStyle.alpha(t.base, 0f),
+						YoldaStyle.alpha(YoldaGlass.light(t.blobs[2]), k)});
+		glow.setCornerRadius(dp(18));
+		GradientDrawable edge = new GradientDrawable();
+		edge.setCornerRadius(dp(18));
+		edge.setColor(0);
+		edge.setStroke(dp(sel ? 3 : 1), sel ? 0xFFFFFFFF : 0x33FFFFFF);
+		f.setBackground(new LayerDrawable(new android.graphics.drawable.Drawable[]{base, glow, edge}));
+		f.setClickable(true);
+		f.setContentDescription("Cam görünümü: " + name + (sel ? " (seçili)" : ""));
+		f.setOnClickListener(v -> {
+			if (YoldaGlass.liquid(ctx) == liquid) return;
+			YoldaGlass.setLiquid(ctx, liquid);
+			YoldaStyle.haptic(this);
+			render();
+		});
+		LinearLayout card = new LinearLayout(ctx);
+		card.setGravity(Gravity.CENTER_VERTICAL);
+		card.setPadding(dp(8), 0, dp(8), 0);
+		card.setBackground(YoldaGlass.sample(ctx, t, 14, false, liquid));
+		View icon = new View(ctx);
+		icon.setBackground(YoldaGlass.sample(ctx, t, 8, false, liquid));
+		card.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
+		card.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
+		View go = new View(ctx);
+		go.setBackground(YoldaGlass.sample(ctx, t, 999, true, liquid));
+		card.addView(go, new LinearLayout.LayoutParams(dp(44), dp(22)));
+		FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-1, dp(42), Gravity.TOP);
+		cl.leftMargin = cl.rightMargin = cl.topMargin = dp(12);
+		f.addView(card, cl);
+		LinearLayout tx = new LinearLayout(ctx);
+		tx.setOrientation(LinearLayout.VERTICAL);
+		TextView n = text(ctx, (sel ? "✓ " : "") + name, 16, true, 0xFFFFFFFF);
+		n.setShadowLayer(dp(3), 0, dp(1), 0x80000000);
+		tx.addView(n);
+		TextView h = text(ctx, hint, 12, false, 0xE6FFFFFF);
+		h.setSingleLine(true);
+		h.setEllipsize(android.text.TextUtils.TruncateAt.END);
+		h.setShadowLayer(dp(3), 0, dp(1), 0x80000000);
+		tx.addView(h);
+		FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+		tl.leftMargin = tl.rightMargin = dp(12);
+		tl.bottomMargin = dp(8);
+		f.addView(tx, tl);
+		return f;
 	}
 
 	/** Kart renkleri: temaya göre, renk skalası (kartlar sırayla renk değiştirir) ya da tek renk. */
@@ -316,12 +384,12 @@ public final class YoldaThemePicker extends FrameLayout {
 	}
 
 	private TextView seg(Context ctx, String label, boolean on, Runnable click) {
-		TextView b = text(ctx, label, 15, true, on ? 0xFF111111 : 0xFFFFFFFF);
+		TextView b = text(ctx, label, 15, true, on ? YoldaGlass.primaryInk(ctx, 0xFF111111) : 0xFFFFFFFF);
 		b.setGravity(Gravity.CENTER);
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(999));
-		g.setColor(on ? 0xFFFFFFFF : 0x22FFFFFF);
-		b.setBackground(g);
+		g.setColor(on ? YoldaGlass.primary(ctx, 0xFFFFFFFF) : 0x22FFFFFF);
+		YoldaGlass.paint(b, g);
 		b.setClickable(true);
 		b.setOnClickListener(v -> click.run());
 		return b;

@@ -44,7 +44,7 @@ public final class YoldaChannelRail extends FrameLayout {
 		bg.setCornerRadius(dp(22));
 		bg.setColor(0xE6101218);
 		bg.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
-		setBackground(bg);
+		YoldaGlass.paint(this, bg);
 		setClipToOutline(true);
 		setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
 		scroll = new ScrollView(ctx);
@@ -241,7 +241,7 @@ public final class YoldaChannelRail extends FrameLayout {
 			g.setCornerRadius(dp(14));
 			g.setColor(on ? 0x33FFFFFF : 0x0FFFFFFF);
 			if (on) g.setStroke(dp(2), 0xE6FFFFFF);
-			r.setBackground(g);
+			YoldaGlass.paintSoft(r, g);
 			if (on) sel = r;
 		}
 		View s = sel;

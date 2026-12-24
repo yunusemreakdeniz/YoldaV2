@@ -86,7 +86,7 @@ public class VoiceGlowView extends FrameLayout {
 		dark.setColor((mix(t.base, 0xFF1E121A) & 0x00FFFFFF) | 0xF7000000); // arkadaki düğme yazıları içinden görünmesin
 		dark.setCornerRadius(28 * d);
 		dark.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
-		pill.setBackground(dark);
+		YoldaGlass.paint(pill, dark);
 		pill.setElevation(8 * d);
 
 		// Üst satır: durum noktası + DİNLİYORUM + ses çubukları + kapat
@@ -120,7 +120,7 @@ public class VoiceGlowView extends FrameLayout {
 		cb.setShape(GradientDrawable.OVAL);
 		cb.setColor(0x0FFFFFFF);
 		cb.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
-		close.setBackground(cb);
+		YoldaGlass.paint(close, cb);
 		close.setContentDescription("Sesli asistanı kapat");
 		close.setOnClickListener(v -> {
 			if (onCancel != null) onCancel.run();
@@ -184,7 +184,7 @@ public class VoiceGlowView extends FrameLayout {
 				g.setCornerRadius(999 * d);
 				g.setColor(0x0FFFFFFF);
 				g.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
-				c.setBackground(g);
+				YoldaGlass.paint(c, g);
 				c.setContentDescription("Söyle: " + s);
 				c.setOnClickListener(v -> {
 					if (onSuggestion != null) onSuggestion.accept(s);

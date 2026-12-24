@@ -595,7 +595,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		float r = dp(28);
 		bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
 		bg.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
-		box.setBackground(bg);
+		me.aap.fermata.ui.view.YoldaGlass.paint(box, bg);
 		box.setPadding(dp(20), dp(10), dp(20), dp(20));
 		ScrollView sv = new ScrollView(c);
 		sv.addView(box);

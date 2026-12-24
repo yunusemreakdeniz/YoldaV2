@@ -30,6 +30,7 @@ public class YoldaDock extends View {
 	private boolean shown;
 	@Nullable
 	private Drawable glass;
+	private boolean glassLiquid;
 	private int glassTheme = -1, glassW = -1;
 
 	public YoldaDock(Context ctx) {
@@ -123,8 +124,9 @@ public class YoldaDock extends View {
 		if (!shown || cur.isEmpty()) return;
 		float r = cur.width() / 2f;
 		int ti = YoldaStyle.index(getContext());
-		if ((glass == null) || (ti != glassTheme) || (Math.round(cur.width()) != glassW)) {
+		if ((glass == null) || (ti != glassTheme) || (glassLiquid != YoldaGlass.liquid(getContext())) || (Math.round(cur.width()) != glassW)) {
 			glassTheme = ti;
+			glassLiquid = YoldaGlass.liquid(getContext());
 			glassW = Math.round(cur.width());
 			glass = YoldaStyle.glass(getContext(), YoldaStyle.current(getContext()), cur.width() / 2f / d);
 		}

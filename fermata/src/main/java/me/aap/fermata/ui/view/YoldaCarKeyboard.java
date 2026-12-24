@@ -91,7 +91,7 @@ public final class YoldaCarKeyboard {
 		bg.setColor(0xF2131518);
 		bg.setStroke(Math.max(1, dp(ctx, 1)), 0xFF2A2D33);
 		bg.setCornerRadii(new float[]{dp(ctx, 22), dp(ctx, 22), dp(ctx, 22), dp(ctx, 22), 0, 0, 0, 0});
-		panel.setBackground(bg);
+		YoldaGlass.paint(panel, bg);
 		panel.setContentDescription("Araç klavyesi");
 		panel.setTag(a);
 		build(panel);
@@ -195,7 +195,7 @@ public final class YoldaCarKeyboard {
 		g.setCornerRadius(dp(ctx, 10));
 		g.setColor(0xFF1F2126);
 		g.setStroke(Math.max(1, dp(ctx, 1)), 0xFF2A2D33);
-		t.setBackground(g);
+		YoldaGlass.paintSoft(t, g);
 		t.setContentDescription(desc);
 		t.setClickable(true);
 		t.setOnClickListener(v -> {

@@ -97,7 +97,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 				new int[]{0xF2B71C1C, 0xF27F0000});
 		bg.setCornerRadius(dp(30));
 		bg.setStroke(dp(2), 0x66FFFFFF);
-		card.setBackground(bg);
+		YoldaGlass.paint(card, bg);
 		card.setElevation(dp(12));
 
 		FrameLayout top = new FrameLayout(ctx);
@@ -128,7 +128,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		GradientDrawable xb = new GradientDrawable();
 		xb.setShape(GradientDrawable.OVAL);
 		xb.setColor(0x33FFFFFF);
-		x.setBackground(xb);
+		YoldaGlass.paint(x, xb);
 		x.setContentDescription("Uyarıyı kapat");
 		x.setOnClickListener(v -> dismiss());
 		FrameLayout.LayoutParams xl = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.END);

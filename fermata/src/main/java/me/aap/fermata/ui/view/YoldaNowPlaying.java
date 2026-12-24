@@ -668,11 +668,11 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		ring = new BusyRing(ctx);
 		pf.addView(ring, new LayoutParams(-1, -1));
 		play = iconButton(ctx, R.drawable.yi_pause, "Oynat / duraklat");
-		play.setColorFilter(YoldaStyle.ON_ACCENT);
+		play.setColorFilter(YoldaStyle.onAccent(ctx));
 		GradientDrawable pc = new GradientDrawable();
 		pc.setShape(GradientDrawable.OVAL);
-		pc.setColor(0xFFFFFFFF);
-		play.setBackground(pc);
+		pc.setColor(YoldaGlass.primary(ctx, 0xFFFFFFFF));
+		YoldaGlass.paint(play, pc);
 		play.setPadding(dp(24), dp(24), dp(24), dp(24));
 		play.setOnClickListener(v -> {
 			YoldaStyle.haptic(v);

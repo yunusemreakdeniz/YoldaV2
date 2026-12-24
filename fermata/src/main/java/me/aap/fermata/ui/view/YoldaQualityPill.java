@@ -133,7 +133,7 @@ public class YoldaQualityPill extends LinearLayout {
 		b.setText(s);
 		b.setTextSize(a.isCarActivity() ? 17 : 14);
 		b.setTypeface(Typeface.DEFAULT_BOLD);
-		b.setTextColor(sel ? 0xFF111827 : 0xFFFFFFFF);
+		b.setTextColor(sel ? YoldaGlass.primaryInk(ctx, 0xFF111827) : 0xFFFFFFFF);
 		b.setIncludeFontPadding(false);
 		b.setGravity(Gravity.CENTER);
 		b.setPadding(dp(16), 0, dp(16), 0);
@@ -141,8 +141,8 @@ public class YoldaQualityPill extends LinearLayout {
 		if (sel) {
 			GradientDrawable g = new GradientDrawable();
 			g.setCornerRadius(dp(999));
-			g.setColor(0xFFFFF4D6);
-			b.setBackground(g);
+			g.setColor(YoldaGlass.primary(ctx, 0xFFFFF4D6));
+			YoldaGlass.paint(b, g);
 		} else { // diğer video düğmeleriyle aynı cam (liquid)
 			b.setBackground(YoldaStyle.glass(ctx, YoldaStyle.current(ctx), 999));
 		}

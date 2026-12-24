@@ -179,7 +179,6 @@ public final class YoldaRail extends LinearLayout {
 		mg.setCornerRadius(dp(16));
 		mg.setColor(0x22FFFFFF);
 		mg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(YoldaStyle.signal(ctx), 0.35f));
-		mini.setBackground(mg);
 		miniBg = mg;
 		mini.setClickable(true);
 		mini.setContentDescription("Çalan");
@@ -208,13 +207,9 @@ public final class YoldaRail extends LinearLayout {
 		mini.addView(mt, ml);
 		miniPlay = new ImageView(ctx);
 		miniPlay.setImageResource(R.drawable.yi_pause);
-		miniPlay.setImageTintList(ColorStateList.valueOf(0xFF24151F));
 		int pp = dp(9);
 		miniPlay.setPadding(pp, pp, pp, pp);
-		GradientDrawable pg = new GradientDrawable();
-		pg.setShape(GradientDrawable.OVAL);
-		pg.setColor(0xFFF5F2F6);
-		miniPlay.setBackground(pg);
+		styleMini();
 		miniPlay.setContentDescription("Oynat / duraklat");
 		miniPlay.setOnClickListener(v -> {
 			YoldaStyle.haptic(v);
@@ -287,10 +282,10 @@ public final class YoldaRail extends LinearLayout {
 			GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
 					YoldaAiGlow.colors(YoldaStyle.current(getContext())));
 			g.setShape(GradientDrawable.OVAL);
-			micDot.setBackground(g);
+			YoldaGlass.paintSoft(micDot, g);
 			micIcon.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
 		} else if (micDotIdle != null) {
-			micDot.setBackground(micDotIdle);
+			YoldaGlass.paintSoft(micDot, micDotIdle);
 			micIcon.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(getContext())));
 		}
 	}
@@ -301,7 +296,20 @@ public final class YoldaRail extends LinearLayout {
 	/** Tema değişti: Merhaba Yolda ve kısayollar temanın vurgu renginde (önceden sabit altın kalıyordu). */
 	public void applyTheme() {
 		styleMic();
+		styleMini();
 		refresh();
+	}
+
+	/** Mini oynatıcı kutusu ve düğmesi (tema / cam görünümü değişince de). */
+	private void styleMini() {
+		Context ctx = getContext();
+		miniBg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(YoldaStyle.signal(ctx), 0.35f));
+		YoldaGlass.paint(mini, miniBg);
+		miniPlay.setImageTintList(ColorStateList.valueOf(YoldaGlass.primaryInk(ctx, 0xFF24151F)));
+		GradientDrawable pg = new GradientDrawable();
+		pg.setShape(GradientDrawable.OVAL);
+		pg.setColor(YoldaGlass.primary(ctx, 0xFFF5F2F6));
+		YoldaGlass.paint(miniPlay, pg);
 	}
 
 	private void styleMic() {
@@ -311,12 +319,12 @@ public final class YoldaRail extends LinearLayout {
 				new int[]{YoldaStyle.alpha(s, 0.20f), YoldaStyle.alpha(s, 0.07f)});
 		bg.setCornerRadius(dp(999));
 		bg.setStroke(Math.max(1, dp(1.5f)), YoldaStyle.alpha(s, 0.75f));
-		mic.setBackground(bg);
+		YoldaGlass.paint(mic, bg);
 		GradientDrawable dg = new GradientDrawable();
 		dg.setShape(GradientDrawable.OVAL);
 		dg.setColors(YoldaStyle.signalDot(ctx));
 		dg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(s, 0.5f));
-		micDot.setBackground(dg);
+		YoldaGlass.paintSoft(micDot, dg);
 		micDotIdle = dg;
 		micIcon.setImageTintList(ColorStateList.valueOf(s));
 		micTitle.setTextColor(s);
@@ -438,7 +446,7 @@ public final class YoldaRail extends LinearLayout {
 			rb.setCornerRadius(dp(14));
 			rb.setColor(0x14FFFFFF);
 			rb.setStroke(Math.max(1, dp(1)), 0x17FFFFFF);
-			f.setBackground(rb);
+			YoldaGlass.paint(f, rb);
 			f.setClickable(true);
 			f.setFocusable(true);
 			f.setContentDescription(nm);
@@ -469,7 +477,7 @@ public final class YoldaRail extends LinearLayout {
 		rb.setCornerRadius(dp(14));
 		rb.setColor(0x14FFFFFF);
 		rb.setStroke(Math.max(1, dp(1)), 0x17FFFFFF);
-		r.setBackground(rb);
+		YoldaGlass.paint(r, rb);
 		r.setClickable(true);
 		r.setFocusable(true);
 		r.setContentDescription(name);
@@ -482,7 +490,7 @@ public final class YoldaRail extends LinearLayout {
 		ig.setCornerRadius(dp(9));
 		ig.setColor(YoldaStyle.alpha(col, 0.16f));
 		ig.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(col, 0.30f));
-		ib.setBackground(ig);
+		YoldaGlass.paintSoft(ib, ig);
 		ImageView ii = new ImageView(ctx);
 		ii.setImageResource(icon);
 		ii.setImageTintList(ColorStateList.valueOf(col));

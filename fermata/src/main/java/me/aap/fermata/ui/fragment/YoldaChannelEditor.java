@@ -76,7 +76,7 @@ public final class YoldaChannelEditor {
 		bg.setCornerRadius(dp(d, 24));
 		bg.setColor((t.base & 0x00FFFFFF) | 0xF7000000); // opak: satırlar okunsun
 		bg.setStroke(Math.max(1, dp(d, 1)), 0x4DFFFFFF);
-		panel.setBackground(bg);
+		me.aap.fermata.ui.view.YoldaGlass.paint(panel, bg);
 		panel.setClickable(true);
 		FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(-1, -1);
 		int m = dp(d, 16);

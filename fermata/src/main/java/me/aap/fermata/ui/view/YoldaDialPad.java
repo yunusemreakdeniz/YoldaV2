@@ -279,7 +279,7 @@ public final class YoldaDialPad extends FrameLayout {
 		GradientDrawable ig = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
 				new int[]{YoldaStyle.alpha(accent, 0.55f), YoldaStyle.alpha(accent, 0.15f)});
 		ig.setShape(GradientDrawable.OVAL);
-		initial.setBackground(ig);
+		YoldaGlass.paintSoft(initial, ig);
 		initial.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 		whoRow.addView(initial, new LinearLayout.LayoutParams(dp(34), dp(34)));
 		who = text(ctx, "", 17, true, 0xD9FFFFFF);
@@ -473,12 +473,12 @@ public final class YoldaDialPad extends FrameLayout {
 	}
 
 	/** Buzlu cam zemin: hafif dolgu, ince açık kenar. */
-	private GradientDrawable glass(int radiusDp) {
+	private android.graphics.drawable.Drawable glass(int radiusDp) {
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(radiusDp));
 		g.setColor(KEY);
 		g.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
-		return g;
+		return YoldaGlass.wrap(getContext(), g);
 	}
 
 	/**
@@ -620,11 +620,11 @@ public final class YoldaDialPad extends FrameLayout {
 		return super.onKeyDown(code, e);
 	}
 
-	private GradientDrawable pillBg(int color) {
+	private android.graphics.drawable.Drawable pillBg(int color) {
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(999));
 		g.setColor(color);
-		return g;
+		return YoldaGlass.wrap(getContext(), g);
 	}
 
 	private TextView text(Context ctx, String s, float size, boolean bold, int color) {

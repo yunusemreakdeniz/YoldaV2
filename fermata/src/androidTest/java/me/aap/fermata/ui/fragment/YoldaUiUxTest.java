@@ -777,7 +777,7 @@ public class YoldaUiUxTest {
 	}
 
 	@androidx.annotation.Nullable
-	private static View findDesc(View v, String d) {
+	static View findDesc(View v, String d) {
 		if (v == null) return null;
 		if (v.isShown() && (v.getContentDescription() != null) && d.contentEquals(v.getContentDescription())) return v;
 		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
@@ -1688,7 +1688,13 @@ public class YoldaUiUxTest {
 
 	// ---- ekran görüntüsü ve rapor ----
 
-	private void screenshot(String name) {
+	/** Ekran görüntüsü adının önü (aynı denetimleri başka görünümde koşan sınıf kendi adını verir). */
+	String shotPrefix() {
+		return "";
+	}
+
+	void screenshot(String name0) {
+		String name = shotPrefix() + name0;
 		// Kabuk ile doğrudan /data/local/tmp'ye: test bitince uygulama kaldırılsa da CI dosyaları alır
 		shell("mkdir -p " + SHOT_DIR);
 		shell("screencap -p " + SHOT_DIR + "/" + name + ".png");
@@ -1710,7 +1716,7 @@ public class YoldaUiUxTest {
 		} catch (Exception ignore) {
 		}
 		shell("mkdir -p " + SHOT_DIR);
-		shell("cp " + new File(outDir(), "rapor.txt").getAbsolutePath() + " " + SHOT_DIR + "/rapor.txt");
+		shell("cp " + new File(outDir(), "rapor.txt").getAbsolutePath() + " " + SHOT_DIR + "/" + shotPrefix() + "rapor.txt");
 		for (String s : report) Log.i(TAG, "RAPOR " + s);
 	}
 
@@ -1725,11 +1731,11 @@ public class YoldaUiUxTest {
 
 	// ---- yardımcılar ----
 
-	private interface Fn<T> {
+	interface Fn<T> {
 		T apply(MainActivityDelegate a);
 	}
 
-	private <T> T onMain(Fn<T> fn) {
+	<T> T onMain(Fn<T> fn) {
 		AtomicReference<T> ref = new AtomicReference<>();
 		AtomicReference<RuntimeException> fail = new AtomicReference<>();
 		scenario.onActivity(act -> {
@@ -1758,11 +1764,11 @@ public class YoldaUiUxTest {
 		return InstrumentationRegistry.getInstrumentation().getUiAutomation();
 	}
 
-	private static Context ctx() {
+	static Context ctx() {
 		return InstrumentationRegistry.getInstrumentation().getTargetContext();
 	}
 
-	private static void waitIdle(long ms) {
+	static void waitIdle(long ms) {
 		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
 		try {
 			Thread.sleep(ms);

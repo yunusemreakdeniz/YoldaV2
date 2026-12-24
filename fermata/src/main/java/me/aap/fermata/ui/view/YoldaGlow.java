@@ -27,10 +27,18 @@ public final class YoldaGlow extends Drawable {
 	private long start = SystemClock.uptimeMillis();
 	private boolean drift = true;
 
-	public YoldaGlow(YoldaStyle.Theme t) {
+	/** Liquid cam: ışıklar daha canlı (cam ancak arkasında renk varsa cam gibi durur). */
+	private final boolean liquid;
+
+	public YoldaGlow(YoldaStyle.Theme t, boolean liquid) {
+		this.liquid = liquid;
 		base = t.base | 0xFF000000;
-		c1 = t1 = t.blobs[0];
-		c2 = t2 = t.blobs[2];
+		c1 = t1 = lit(t.blobs[0]);
+		c2 = t2 = lit(t.blobs[2]);
+	}
+
+	private int lit(int c) {
+		return liquid ? YoldaGlass.light(c) : c;
 	}
 
 	/** Etkinliğin kökündeki ışıltı (yoksa null). */
@@ -41,6 +49,8 @@ public final class YoldaGlow extends Drawable {
 
 	public void setColors(int a, int b) {
 		YoldaStyle.glowTint = a;
+		a = lit(a);
+		b = lit(b);
 		if ((a == t1) && (b == t2)) return;
 		t1 = a;
 		t2 = b;
@@ -111,11 +121,11 @@ public final class YoldaGlow extends Drawable {
 		float s = anim ? ((now - start) / 1000f) : 0f;
 		float r = Math.max(w, h) * 0.62f;
 		blob(c, c1, bd.left + w * (0.25f + 0.08f * (float) Math.sin(s * 0.21)),
-				bd.top + h * (0.30f + 0.10f * (float) Math.cos(s * 0.17)), r, 0x99);
+				bd.top + h * (0.30f + 0.10f * (float) Math.cos(s * 0.17)), r, liquid ? 0xD0 : 0x99);
 		blob(c, c2, bd.left + w * (0.78f + 0.07f * (float) Math.cos(s * 0.19)),
-				bd.top + h * (0.72f + 0.09f * (float) Math.sin(s * 0.23)), r, 0x88);
+				bd.top + h * (0.72f + 0.09f * (float) Math.sin(s * 0.23)), r, liquid ? 0xC0 : 0x88);
 		blob(c, towards(c1, 0xFFFFFFFF, 0.25f), bd.left + w * (0.55f + 0.12f * (float) Math.sin(s * 0.13)),
-				bd.top + h * 0.10f, r * 0.55f, 0x33);
+				bd.top + h * 0.10f, r * 0.55f, liquid ? 0x44 : 0x33);
 		int scene = YoldaSky.current();
 		YoldaSky.draw(c, sky, bd, scene, s); // hava durumuna göre sahne (yağmur, kar, güneş, yıldız)
 		boolean settling = motion && ((c1 != t1) || (c2 != t2));

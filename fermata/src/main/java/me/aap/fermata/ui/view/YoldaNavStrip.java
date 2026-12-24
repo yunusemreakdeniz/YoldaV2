@@ -281,7 +281,7 @@ public final class YoldaNavStrip extends LinearLayout {
 				androidx.core.graphics.ColorUtils.blendARGB(th.base | 0xFF000000, 0xFFFFFFFF, 0.06f) & 0xF2FFFFFF});
 		g.setCornerRadius(dp(20));
 		g.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
-		setBackground(g);
+		YoldaGlass.paint(this, g);
 		setClickable(true);
 		setFocusable(true);
 		setOnClickListener(v -> {
@@ -296,7 +296,7 @@ public final class YoldaNavStrip extends LinearLayout {
 		GradientDrawable ab = new GradientDrawable();
 		ab.setCornerRadius(dp(14));
 		ab.setColor(YoldaStyle.alpha(th.accent, 0.28f));
-		arrow.setBackground(ab);
+		YoldaGlass.paintSoft(arrow, ab);
 		arrow.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 		addView(arrow, new LayoutParams(dp(big), dp(big)));
 		dist = label(ctx, inSlot ? 21 : 24, 0xFFFFFFFF);

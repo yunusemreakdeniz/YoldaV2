@@ -48,6 +48,7 @@ import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaNowPlaying;
 import me.aap.fermata.ui.view.YoldaScoreRing;
 import me.aap.fermata.ui.view.YoldaSignatureDrawable;
+import me.aap.fermata.ui.view.YoldaGlass;
 import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.utils.log.Log;
 import me.aap.utils.ui.UiUtils;
@@ -1096,9 +1097,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private android.graphics.drawable.Drawable phoneSurface(Context ctx, int radius) {
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(radius));
-		g.setColor((mix(t.base | 0xFF000000, 0xFFFFFFFF, 0.07f) & 0x00FFFFFF) | 0xE6000000);
-		g.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
-		return g;
+		boolean liquid = YoldaGlass.liquid(ctx);
+		g.setColor((mix(t.base | 0xFF000000, 0xFFFFFFFF, 0.07f) & 0x00FFFFFF) | (liquid ? 0x80000000 : 0xE6000000));
+		if (!liquid) g.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
+		return YoldaGlass.wrap(ctx, g);
 	}
 
 	private TextView statBox(Context ctx, LinearLayout parent, String label, View.OnClickListener click, boolean gap) {
@@ -1188,7 +1190,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		FrameLayout chip = new FrameLayout(ctx);
 		GradientDrawable cb = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{lk.c1, lk.c2});
 		cb.setCornerRadius(dp(10));
-		chip.setBackground(cb);
+		YoldaGlass.paintSoft(chip, cb);
 		ImageView ic = new ImageView(ctx);
 		ic.setImageResource(lk.icon);
 		ic.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
@@ -1334,12 +1336,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				new int[]{nk.well(), nk.wellEnd()});
 		nb.setCornerRadius(dp(24));
 		nb.setStroke(Math.max(1, dp(1)), nk.line());
-		now.setBackground(nb);
+		YoldaGlass.paint(now, nb);
 		FrameLayout art = new FrameLayout(ctx);
 		GradientDrawable ag = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
 				new int[]{YoldaStyle.alpha(t.accent | 0xFF000000, 0.34f), YoldaStyle.alpha(nk.deep(), 0.9f)});
 		ag.setCornerRadius(dp(16));
-		art.setBackground(ag);
+		YoldaGlass.paintSoft(art, ag);
 		art.setClickable(true);
 		art.setOnClickListener(v -> { // çalan yoksa kartta yazan son yayını aç (müzik çalar ekranı değil)
 			if (!playShownLast(a)) YoldaNowPlaying.open(a);
@@ -1526,9 +1528,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		});
 		GradientDrawable pb = new GradientDrawable();
 		pb.setShape(GradientDrawable.OVAL);
-		pb.setColor(0xFFF6F1F4); // ana eylem: açık dolgu, koyu simge
-		phPlay.setBackground(pb);
-		phPlay.setImageTintList(ColorStateList.valueOf(0xFF2A1C33));
+		pb.setColor(YoldaGlass.primary(ctx, 0xFFF6F1F4)); // ana eylem: açık dolgu, koyu simge
+		YoldaGlass.paint(phPlay, pb);
+		phPlay.setImageTintList(ColorStateList.valueOf(YoldaGlass.primaryInk(ctx, 0xFF2A1C33)));
 		phPlay.setPadding(dp(14), dp(14), dp(14), dp(14));
 		LinearLayout.LayoutParams ppl = new LinearLayout.LayoutParams(dp(52), dp(52));
 		ppl.leftMargin = ppl.rightMargin = dp(6);
@@ -1561,7 +1563,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		GradientDrawable rsb = new GradientDrawable();
 		rsb.setShape(GradientDrawable.OVAL);
 		rsb.setColor(0x55000000);
-		rs.setBackground(rsb);
+		YoldaGlass.paint(rs, rsb);
 		rs.setContentDescription((size == 2) ? "Video alanını küçült" : "Video alanını büyüt");
 		rs.setOnClickListener(v -> {
 			prefs(ctx).edit().putInt(PREF_PANO_SIZE, (size + 1) % PANO_NOW.length).apply();
@@ -1598,7 +1600,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			GradientDrawable cxb = new GradientDrawable();
 			cxb.setShape(GradientDrawable.OVAL);
 			cxb.setColor(0x55000000);
-			cx.setBackground(cxb);
+			YoldaGlass.paint(cx, cxb);
 			FrameLayout.LayoutParams cxl = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.START);
 			cxl.topMargin = cxl.leftMargin = dp(8);
 			art.addView(cx, cxl);
@@ -1733,7 +1735,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// kartlarla aynı dil: dolgulu parlak daire yerine hafif renkli halka, simge açık tonda
 		dg.setColor(YoldaStyle.alpha(color, 0.20f));
 		dg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(color, 0.45f));
-		dot.setBackground(dg);
+		YoldaGlass.paintSoft(dot, dg);
 		ImageView ic = new ImageView(ctx);
 		ic.setImageResource(icon);
 		ic.setImageTintList(ColorStateList.valueOf(YoldaKokpitPalette.blend(color | 0xFF000000, 0xFFFFFFFF, 0.3f)));
@@ -1803,7 +1805,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				new int[]{YoldaStyle.alpha(YoldaKokpitPalette.blend(0xFF0E1014, accent, 0.10f), 0.72f), kp().deep()}); // boşken de bilinçli çerçeve; yarı saydam (zeminle uyumlu)
 		ag.setCornerRadius(dp(16));
 		ag.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(accent, 0.22f));
-		art.setBackground(ag);
+		YoldaGlass.paintSoft(art, ag);
 		art.setClipToOutline(true);
 		art.setOutlineProvider(new android.view.ViewOutlineProvider() {
 			@Override
@@ -2003,7 +2005,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				kg.setCornerRadius(dp(9));
 				kg.setColor(YoldaStyle.alpha(kc, 0.20f));
 				kg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(kc, 0.40f));
-				kb.setBackground(kg);
+				YoldaGlass.paintSoft(kb, kg);
 				ImageView ki = new ImageView(ctx);
 				ki.setImageResource(kindIcon(e.kind()));
 				ki.setImageTintList(ColorStateList.valueOf(YoldaKokpitPalette.blend(kc | 0xFF000000, 0xFFFFFFFF, 0.28f)));
@@ -2130,13 +2132,21 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Panel kart renkleri seçili temadan (tema değişince yeniden kurulur). */
 	private YoldaKokpitPalette kp() {
-		if ((kpCache == null) || (kpTheme != t)) {
+		Context kc = getContext();
+		boolean liquid = (kc != null) && YoldaGlass.liquid(kc);
+		if ((kpCache == null) || (kpTheme != t) || (kpLiquid != liquid)) {
 			kpTheme = t;
+			kpLiquid = liquid;
 			YoldaKokpitPalette p = (t == null) ? YoldaKokpitPalette.of(K_GOLD, new int[0], YoldaKokpitPalette.NOBLE)
 					: YoldaKokpitPalette.of(t.accent, t.blobs, t.cards);
 			// Yüzeyler nötr koyu cam (yarı saydam): zemin (tema + hava efekti) kartların arkasından görünür. Temanın
 			// ışık renginden üretilen opak yüzeyler zeminle çatışıyordu (mavi gökyüzünde bordo kartlar). Renk yalnız vurguda.
 			kpCache = new YoldaKokpitPalette(p.accent(), 0xB8181A20, 0xB8121419, 0xC70E1014, 0x2EFFFFFF);
+			if (liquid && (t != null)) { // Liquid: daha saydam, temanın koyu tonunda; kenarı ışık verir
+				int b = t.base | 0xFF000000;
+				kpCache = new YoldaKokpitPalette(p.accent(), YoldaStyle.alpha(mix(b, 0xFFFFFFFF, 0.06f), 0.50f),
+						YoldaStyle.alpha(b, 0.44f), YoldaStyle.alpha(b, 0.60f), 0x00FFFFFF);
+			}
 		}
 		return kpCache;
 	}
@@ -2145,30 +2155,31 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private YoldaKokpitPalette kpCache;
 	@Nullable
 	private Object kpTheme;
+	private boolean kpLiquid;
 
 	/** Kokpit kuyusu: temanın renginde koyu yüzey (canlı temada hafif geçiş), ince çerçeve (öne çıkan kart vurguda). */
-	private GradientDrawable kWell(int radiusDp, boolean hero, int accent) {
+	private android.graphics.drawable.Drawable kWell(int radiusDp, boolean hero, int accent) {
 		YoldaKokpitPalette k = kp();
 		GradientDrawable g = hero ? new GradientDrawable() : new GradientDrawable(GradientDrawable.Orientation.TL_BR,
 				new int[]{k.well(), k.wellEnd()});
 		g.setCornerRadius(dp(radiusDp));
 		if (hero) g.setColor(k.deep());
 		g.setStroke(Math.max(1, dp(1)), hero ? YoldaStyle.alpha(accent, 0.45f) : k.line());
-		return g;
+		return YoldaGlass.wrap(requireContext(), g);
 	}
 
 	/** Kokpit yuvarlak düğme: koyu daire; ana düğme vurgu renginde dolu. */
 	private ImageView kRound(Context ctx, @DrawableRes int icon, String desc, boolean main, int accent, View.OnClickListener click) {
 		ImageView b = new ImageView(ctx);
 		b.setImageResource(icon);
-		b.setImageTintList(ColorStateList.valueOf(main ? K_BG : K_TEXT));
+		b.setImageTintList(ColorStateList.valueOf(main ? YoldaGlass.primaryInk(ctx, K_BG) : K_TEXT));
 		int p = dp(main ? 15 : 13);
 		b.setPadding(p, p, p, p);
 		GradientDrawable g = new GradientDrawable();
 		g.setShape(GradientDrawable.OVAL);
-		g.setColor(main ? accent : kp().well());
+		g.setColor(main ? YoldaGlass.primary(ctx, accent) : kp().well());
 		if (!main) g.setStroke(Math.max(1, dp(1)), kp().line());
-		b.setBackground(g);
+		YoldaGlass.paint(b, g);
 		b.setContentDescription(desc);
 		b.setClickable(true);
 		b.setOnClickListener(v -> {
@@ -2352,7 +2363,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		mg.setShape(GradientDrawable.OVAL);
 		mg.setColor(0x33000000);
 		mg.setStroke(dp(2), YoldaStyle.signal(ctx));
-		mic.setBackground(mg);
+		YoldaGlass.paint(mic, mg);
 		mic.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(ctx)));
 		LinearLayout.LayoutParams mb = new LinearLayout.LayoutParams(dp(52), dp(52));
 		mb.leftMargin = dp(narrowRight ? 4 : 8);
@@ -2383,7 +2394,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			rb.setCornerRadius(dp(14));
 			rb.setColor(0x14FFFFFF);
 			rb.setStroke(Math.max(1, dp(1)), 0x17FFFFFF);
-			r.setBackground(rb);
+			YoldaGlass.paint(r, rb);
 			r.setClickable(true);
 			r.setContentDescription(nm);
 			r.setOnClickListener(v -> {
@@ -2401,7 +2412,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			ig.setCornerRadius(dp(9));
 			ig.setColor(YoldaStyle.alpha(col, 0.16f));
 			ig.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(col, 0.30f));
-			ib.setBackground(ig);
+			YoldaGlass.paintSoft(ib, ig);
 			ImageView ii = new ImageView(ctx);
 			ii.setImageResource((int) q[i][1]);
 			ii.setImageTintList(ColorStateList.valueOf(col));
@@ -2518,7 +2529,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		mg.setShape(GradientDrawable.OVAL);
 		mg.setColor(0x33000000);
 		mg.setStroke(dp(2), YoldaStyle.signal(ctx));
-		mic.setBackground(mg);
+		YoldaGlass.paint(mic, mg);
 		mic.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(ctx)));
 		mr.addView(mic, new LinearLayout.LayoutParams(dp(52), dp(52)));
 		TextView sig = inlineSignature(ctx, 24);
@@ -2661,7 +2672,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			dg.setCornerRadius(dp(10));
 			dg.setColor(YoldaStyle.alpha(color, 0.20f));
 			dg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(color, 0.42f));
-			dot.setBackground(dg);
+			YoldaGlass.paintSoft(dot, dg);
 			ImageView ic = new ImageView(ctx);
 			ic.setImageResource(icon);
 			if (!YoldaDeck.YOUTUBE.equals(type))
@@ -2759,7 +2770,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		g.setShape(GradientDrawable.OVAL);
 		g.setColor(0x14FFFFFF);
 		g.setStroke(Math.max(1, dp(1)), 0x1FFFFFFF);
-		b.setBackground(g);
+		YoldaGlass.paint(b, g);
 		b.setPadding(dp(14), dp(14), dp(14), dp(14));
 		return b;
 	}
@@ -2828,7 +2839,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Açık dolgulu, tam yazılı ana düğme (Devam et ile aynı biçim). */
 	private TextView primaryPill(Context ctx, String label, String desc, View.OnClickListener click) {
-		TextView go = text(ctx, label, lowFx ? 18 : 16, true, 0xFF3A1A2C);
+		TextView go = text(ctx, label, lowFx ? 18 : 16, true, YoldaGlass.primaryInk(ctx, 0xFF3A1A2C));
 		go.setGravity(Gravity.CENTER);
 		go.setSingleLine(true);
 		go.setEllipsize(TextUtils.TruncateAt.END);
@@ -2839,8 +2850,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (fs > 1.15f) go.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, (lowFx ? 18 : 16) * 1.15f / fs);
 		GradientDrawable gg = new GradientDrawable();
 		gg.setCornerRadius(dp(999));
-		gg.setColor(0xFFF6F1F4);
-		go.setBackground(gg);
+		gg.setColor(YoldaGlass.primary(ctx, 0xFFF6F1F4));
+		YoldaGlass.paint(go, gg);
 		go.setClickable(true);
 		go.setContentDescription(desc);
 		go.setOnClickListener(v -> {
@@ -2880,7 +2891,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		bg.setCornerRadius(dp(18));
 		bg.setColor(0x29000000);
 		bg.setStroke(Math.max(1, dp(1)), 0x14FFFFFF);
-		box.setBackground(bg);
+		YoldaGlass.paint(box, bg);
 		if (e == null) return box;
 		LinearLayout r = hrow(ctx);
 		r.setGravity(Gravity.CENTER_VERTICAL);
@@ -2890,7 +2901,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		kg.setCornerRadius(dp(12));
 		kg.setColor(YoldaStyle.alpha(kc, 0.20f));
 		kg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(kc, 0.42f));
-		kb.setBackground(kg);
+		YoldaGlass.paintSoft(kb, kg);
 		ImageView ki = new ImageView(ctx);
 		ki.setImageResource(kindIcon(e.kind()));
 		ki.setImageTintList(ColorStateList.valueOf(YoldaKokpitPalette.blend(kc | 0xFF000000, 0xFFFFFFFF, 0.28f)));
@@ -2942,13 +2953,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout row = hrow(ctx);
 		row.setGravity(Gravity.CENTER_VERTICAL);
 		int ch = Math.max(dp(48), (cardH > 0) ? dp(fit().chipH()) : dp(52));
-		TextView go = text(ctx, "▶  Devam et", lowFx ? 18 : 16, true, 0xFF3A1A2C);
+		TextView go = text(ctx, "▶  Devam et", lowFx ? 18 : 16, true, YoldaGlass.primaryInk(ctx, 0xFF3A1A2C));
 		go.setGravity(Gravity.CENTER);
 		go.setSingleLine(true);
 		GradientDrawable gg = new GradientDrawable();
 		gg.setCornerRadius(dp(999));
-		gg.setColor(0xFFF6F1F4);
-		go.setBackground(gg);
+		gg.setColor(YoldaGlass.primary(ctx, 0xFFF6F1F4));
+		YoldaGlass.paint(go, gg);
 		go.setClickable(true);
 		go.setContentDescription("Devam et: " + e.name());
 		go.setOnClickListener(v -> {
@@ -2989,12 +3000,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Pano başlık şeridindeki hap zemini: yarı saydam, çerçevesiz (camlı kabuk değil). */
-	private GradientDrawable headPill() {
+	private android.graphics.drawable.Drawable headPill() {
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(999));
 		g.setColor(0x47000000); // koyu yarı saydam: açık (bulutlu / gündüz) zeminde de yazı okunur
 		g.setStroke(Math.max(1, dp(1)), 0x1FFFFFFF);
-		return g;
+		return YoldaGlass.wrap(requireContext(), g);
 	}
 
 	/** Açık zeminde okunsun: yazıya hafif gölge. */
@@ -3055,7 +3066,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				new int[]{k.well(), k.wellEnd()});
 		bg.setCornerRadius(dp(20));
 		bg.setStroke(Math.max(1, dp(1)), k.line());
-		f.setBackground(bg);
+		YoldaGlass.paint(f, bg);
 		f.setClickable(true);
 		f.setContentDescription(c.title());
 		f.setOnClickListener(v -> open(c));
@@ -3073,7 +3084,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		cb.setCornerRadius(dp(13));
 		cb.setColor(YoldaStyle.alpha(lk.c1, 0.18f));
 		cb.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(lk.c1, 0.38f));
-		box.setBackground(cb);
+		YoldaGlass.paintSoft(box, cb);
 		ImageView ic = new ImageView(ctx);
 		ic.setImageResource(lk.icon);
 		if (lk.tint()) ic.setImageTintList(ColorStateList.valueOf(tone)); // marka simgesi (YouTube) kendi renginde
@@ -3136,7 +3147,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		FrameLayout box = new FrameLayout(ctx);
 		GradientDrawable cb = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{lk.c1, lk.c2});
 		cb.setCornerRadius(dp(16));
-		box.setBackground(cb);
+		YoldaGlass.paintSoft(box, cb);
 		ImageView ic = new ImageView(ctx);
 		ic.setImageResource(lk.icon);
 		ic.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
@@ -3221,9 +3232,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		});
 		GradientDrawable pb = new GradientDrawable();
 		pb.setShape(GradientDrawable.OVAL);
-		pb.setColor(t.accent | 0xFF000000);
-		phPlay.setBackground(pb);
-		phPlay.setImageTintList(ColorStateList.valueOf(0xFF0B1020));
+		pb.setColor(YoldaGlass.primary(ctx, t.accent | 0xFF000000));
+		YoldaGlass.paint(phPlay, pb);
+		phPlay.setImageTintList(ColorStateList.valueOf(YoldaGlass.primaryInk(ctx, 0xFF0B1020)));
 		ctl.addView(phPlay, bl);
 		ctl.addView(roundButton(ctx, R.drawable.yi_next, "Sonraki", v -> a.getMediaSessionCallback().onSkipToNext()), bl);
 		ctl.addView(roundButton(ctx, R.drawable.yi_list, "Şimdi çalıyor", v -> YoldaNowPlaying.open(a)), bl);
@@ -3599,7 +3610,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				GradientDrawable kg = new GradientDrawable();
 				kg.setCornerRadius(dp(16));
 				kg.setColor(kp().well());
-				phNowPlate.setBackground(kg);
+				YoldaGlass.paintSoft(phNowPlate, kg);
 			}
 		} else if ((phNowPlate != null) && (phNowIcon != null)) {
 			int pc = live ? (vid ? 0xFF3B82F6 : 0xFFF59E0B) : (vid ? 0xFFEF4444 : 0xFFA855F7);
@@ -3615,7 +3626,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				phNowIcon.setImageTintList(ColorStateList.valueOf((live && !vid) ? 0xFF1A1206 : 0xFFFFFFFF));
 				pg.setColor(pc);
 			}
-			phNowPlate.setBackground(pg);
+			YoldaGlass.paintSoft(phNowPlate, pg);
 		}
 		if (phPlay != null) phPlay.setImageResource(playing ? R.drawable.yi_pause : R.drawable.yi_play);
 		if (phProgress != null) { // Panel: ilerleme (canlıda / süre bilinmiyorsa boş)
@@ -4689,7 +4700,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		GradientDrawable bg = new GradientDrawable();
 		bg.setCornerRadius(dp(14));
 		bg.setColor(0x33FFFFFF);
-		f.setBackground(bg);
+		YoldaGlass.paint(f, bg);
 		f.setClipToOutline(true);
 		ImageView iv = new ImageView(ctx);
 		iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -5306,11 +5317,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Kart içi yumuşak yüzey (satır, saat kutusu). */
-	private GradientDrawable softBg(int radiusDp) {
+	private android.graphics.drawable.Drawable softBg(int radiusDp) {
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(radiusDp));
 		g.setColor(0x14FFFFFF);
-		return g;
+		return YoldaGlass.wrapSoft(requireContext(), g);
 	}
 
 	private static LinearLayout.LayoutParams topLp(int w, int h, int top) {
@@ -5321,14 +5332,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Yuvarlak ▶ düğmesi: ana (açık dolgu) ya da ikincil (yarı saydam). */
 	private TextView playDot(Context ctx, boolean main, int sizeDp, String desc, View.OnClickListener click) {
-		TextView b = text(ctx, "▶", Math.max(12, Math.round(sizeDp * 0.32f)), true, main ? 0xFF1D1522 : 0xFFFFFFFF);
+		TextView b = text(ctx, "▶", Math.max(12, Math.round(sizeDp * 0.32f)), true, main ? YoldaGlass.primaryInk(ctx, 0xFF1D1522) : 0xFFFFFFFF);
 		b.setGravity(Gravity.CENTER);
 		b.setIncludeFontPadding(false);
 		b.setPadding(dp(3), 0, 0, 0);
 		GradientDrawable g = new GradientDrawable();
 		g.setShape(GradientDrawable.OVAL);
-		g.setColor(main ? 0xFFF5F2F6 : 0x1FFFFFFF);
-		b.setBackground(g);
+		g.setColor(main ? YoldaGlass.primary(ctx, 0xFFF5F2F6) : 0x1FFFFFFF);
+		YoldaGlass.paint(b, g);
 		b.setClickable(true);
 		b.setContentDescription(desc);
 		b.setOnClickListener(v -> {
@@ -5581,7 +5592,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			sg.setCornerRadius(dp(999));
 			sg.setColor(0x14FFFFFF);
 			sg.setStroke(Math.max(1, dp(1)), 0x24FFFFFF);
-			s.setBackground(sg);
+			YoldaGlass.paint(s, sg);
 			ImageView si = new ImageView(ctx);
 			si.setImageResource(R.drawable.yi_search);
 			si.setImageTintList(ColorStateList.valueOf(0xB3FFFFFF));
@@ -5835,14 +5846,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		g.setCornerRadius(dp(999));
 		int fg;
 		if (ac.main()) {
-			g.setColor(0xFFF6F1F4);
-			fg = 0xFF3A1A2C;
+			g.setColor(YoldaGlass.primary(ctx, 0xFFF6F1F4));
+			fg = YoldaGlass.primaryInk(ctx, 0xFF3A1A2C);
 		} else {
 			g.setColor(0x14FFFFFF);
 			g.setStroke(Math.max(1, dp(1)), 0x38FFFFFF);
 			fg = 0xFFFFFFFF;
 		}
-		p.setBackground(g);
+		YoldaGlass.paint(p, g);
 		ImageView ic = null;
 		if (ac.icon() != 0) {
 			ic = new ImageView(ctx);
@@ -6004,7 +6015,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			GradientDrawable bg = new GradientDrawable();
 			bg.setCornerRadius(dp(11));
 			bg.setColor(YoldaStyle.alpha(color, 0.20f));
-			box.setBackground(bg);
+			YoldaGlass.paintSoft(box, bg);
 			ImageView iv = new ImageView(ctx);
 			iv.setImageResource(iconRes);
 			iv.setImageTintList(ColorStateList.valueOf(YoldaKokpitPalette.blend(color | 0xFF000000, 0xFFFFFFFF, 0.3f)));
@@ -6056,19 +6067,19 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Izgara hücresi: ortalı yazılı düğme (hazır cevap, ses ayarı); seçili olan açık dolgulu. */
 	private View chipCell(Context ctx, String label, boolean selected, View.OnClickListener click) {
-		TextView t = text(ctx, label, lowFx ? 16 : 14, true, selected ? 0xFF3A1A2C : 0xFFFFFFFF);
+		TextView t = text(ctx, label, lowFx ? 16 : 14, true, selected ? YoldaGlass.primaryInk(ctx, 0xFF3A1A2C) : 0xFFFFFFFF);
 		t.setGravity(Gravity.CENTER);
 		t.setMaxLines(2);
 		t.setEllipsize(TextUtils.TruncateAt.END);
 		t.setPadding(dp(10), 0, dp(10), 0);
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(16));
-		if (selected) g.setColor(0xFFF6F1F4);
+		if (selected) g.setColor(YoldaGlass.primary(ctx, 0xFFF6F1F4));
 		else {
 			g.setColor(0x14FFFFFF);
 			g.setStroke(Math.max(1, dp(1)), 0x24FFFFFF);
 		}
-		t.setBackground(g);
+		YoldaGlass.paint(t, g);
 		t.setClickable(true);
 		t.setContentDescription(label + (selected ? ", seçili" : ""));
 		t.setOnClickListener(x -> {
@@ -6112,7 +6123,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		GradientDrawable bg = new GradientDrawable();
 		bg.setCornerRadius(dp(16));
 		bg.setColor(YoldaStyle.alpha(color, 0.20f));
-		box.setBackground(bg);
+		YoldaGlass.paintSoft(box, bg);
 		ImageView iv = new ImageView(ctx);
 		iv.setImageResource(icon);
 		iv.setImageTintList(ColorStateList.valueOf(YoldaKokpitPalette.blend(color | 0xFF000000, 0xFFFFFFFF, 0.25f)));
@@ -6440,7 +6451,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			bg.setCornerRadius(dp(20));
 			bg.setColor(YoldaStyle.alpha(accent, 0.18f));
 			bg.setStroke(dp(2), accent);
-			col.setBackground(bg);
+			YoldaGlass.paint(col, bg);
 		}
 		boolean showEta = (g.eta() != null) && (inner >= 120);
 		boolean showBar = near && (inner >= 110);
@@ -6466,7 +6477,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		GradientDrawable ab = new GradientDrawable();
 		ab.setCornerRadius(dp(Math.max(14, box / 5)));
 		ab.setColor(near ? accent : YoldaStyle.alpha(accent, 0.24f));
-		arrow.setBackground(ab);
+		YoldaGlass.paintSoft(arrow, ab);
 		arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 		row.addView(arrow, new LinearLayout.LayoutParams(dp(box), dp(box)));
 		LinearLayout info = vbox(ctx);
@@ -6816,7 +6827,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		g.setCornerRadius(dp(18));
 		g.setColor((ac & 0x00FFFFFF) | 0x1F000000);
 		g.setStroke(Math.max(1, dp(1)), (ac & 0x00FFFFFF) | 0x59000000);
-		b.setBackground(g);
+		YoldaGlass.paint(b, g);
 		b.setPadding(dp(14), dp(10), dp(14), dp(10));
 		TextView l = text(ctx, up("Rotada · " + rw.to() + " · " + YoldaDriveCore.duration(rw.durationMs())), lowFx ? 13 : 12, true, ac);
 		l.setLetterSpacing(0.08f);
@@ -7368,7 +7379,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		sg.setCornerRadius(dp(999));
 		sg.setColor(0x14FFFFFF);
 		sg.setStroke(Math.max(1, dp(1)), 0x24FFFFFF);
-		p.setBackground(sg);
+		YoldaGlass.paint(p, sg);
 		ImageView si = new ImageView(ctx);
 		si.setImageResource(R.drawable.yi_search);
 		si.setImageTintList(ColorStateList.valueOf(0xB3FFFFFF));
@@ -7559,7 +7570,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		g.setShape(GradientDrawable.OVAL);
 		g.setColor((c == null) ? 0x33FFFFFF : YoldaStyle.avatar(ctx, c.name())); // temanın tonlarında
 		g.setStroke(Math.max(1, dp(2)), 0x66FFFFFF);
-		circle.setBackground(g);
+		YoldaGlass.paintSoft(circle, g);
 		circle.setClipToOutline(true);
 		circle.setOutlineProvider(new android.view.ViewOutlineProvider() {
 			@Override
@@ -7655,7 +7666,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		g.setShape(GradientDrawable.OVAL);
 		g.setColor(0x33FFFFFF);
 		g.setStroke(Math.max(1, dp(1)), 0x55FFFFFF);
-		b.setBackground(g);
+		YoldaGlass.paint(b, g);
 		b.setContentDescription(desc);
 		b.setClickable(true);
 		b.setFocusable(true);
@@ -8043,7 +8054,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					: new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{lk.c1(), lk.c2()});
 			g.setCornerRadius(dp(9));
 			if (noble) g.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(YoldaStyle.nobleAccent(lk.c1()), 0.6f));
-			m.setBackground(g);
+			YoldaGlass.paintSoft(m, g);
 			m.setContentDescription(c.title());
 			ImageView ic = new ImageView(ctx);
 			ic.setImageResource(lk.icon());
@@ -8703,7 +8714,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		cb.setCornerRadius(dp(16));
 		cb.setColor(noble ? YoldaStyle.alpha(accent, 0.16f) : (lk.tint ? YoldaStyle.alpha(lk.c1, 0.16f) : 0xF2FFFFFF));
 		if (!noble && lk.tint) cb.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(lk.c1, 0.32f)); // v3: kartın renginde kutu
-		chip.setBackground(cb);
+		YoldaGlass.paintSoft(chip, cb);
 		ImageView ic = new ImageView(ctx);
 		ic.setImageResource(lk.icon);
 		if (lk.tint) ic.setImageTintList(ColorStateList.valueOf(noble ? accent
@@ -8928,6 +8939,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Kartın zemini: koyu cam, kartın renginde köşe ışıltısı, parlaklık ve ince kenar; yuvarlak köşeli kırpma. */
 	private void applyCardBackground(Look lk, boolean noble, int accent, FrameLayout f) {
+		if (YoldaGlass.liquid(f.getContext())) { // Liquid: kartın rengi camdan süzülür, kenarı ışık alır
+			f.setBackground(YoldaGlass.card(f.getContext(), t.base, lk.c1, lk.c2, noble));
+			cardOutline(f, YoldaGlass.CARD_RADIUS);
+			return;
+		}
 		GradientDrawable bg = noble
 				? new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF1B1E28, 0xFF13151C})
 				: new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{
@@ -8946,11 +8962,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		rim.setCornerRadius(dp(26));
 		rim.setStroke(Math.max(1, dp(1)), noble ? YoldaStyle.alpha(accent, 0.30f) : 0x1FFFFFFF);
 		f.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{bg, glowC, sheen, rim}));
+		cardOutline(f, 26);
+	}
+
+	private void cardOutline(FrameLayout f, int radiusDp) {
 		f.setClipToOutline(true);
 		f.setOutlineProvider(new android.view.ViewOutlineProvider() {
 			@Override
 			public void getOutline(View v, android.graphics.Outline o) {
-				o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(26));
+				o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(radiusDp));
 			}
 		});
 	}
@@ -9116,7 +9136,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			ob.setColor(0x33FFFFFF);
 			ob.setStroke(Math.max(1, dp(1)), 0x66FFFFFF);
 		}
-		openBtn.setBackground(ob);
+		YoldaGlass.paint(openBtn, ob);
 		openBtn.setContentDescription("Aç: " + c.title());
 		openBtn.setOnClickListener(x -> open(c));
 		return openBtn;
@@ -9417,9 +9437,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if ((due >= 0) && (YoldaCarCare.daysLeft(due, now) <= 7)) {
 				GradientDrawable wb = new GradientDrawable();
 				wb.setCornerRadius(dp(999));
-				wb.setColor(0xFFFFF4D6);
-				ch.setBackground(wb);
-				ch.setTextColor(0xFF111827);
+				wb.setColor(YoldaGlass.primary(ctx, 0xFFFFF4D6));
+				YoldaGlass.paint(ch, wb);
+				ch.setTextColor(YoldaGlass.primaryInk(ctx, 0xFF111827));
 			}
 			row.addView(ch, chipLp());
 		}
@@ -9556,9 +9576,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if ((nx != null) && p.name().equals(nx.name())) {
 				GradientDrawable sb = new GradientDrawable();
 				sb.setCornerRadius(dp(999));
-				sb.setColor(0xFFFFF4D6);
-				ch.setBackground(sb);
-				ch.setTextColor(0xFF111827);
+				sb.setColor(YoldaGlass.primary(ctx, 0xFFFFF4D6));
+				YoldaGlass.paint(ch, sb);
+				ch.setTextColor(YoldaGlass.primaryInk(ctx, 0xFF111827));
 			}
 			row.addView(ch, chipLp());
 		}
@@ -9600,9 +9620,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (n.equals(cur)) {
 				GradientDrawable sb = new GradientDrawable();
 				sb.setCornerRadius(dp(999));
-				sb.setColor(0xFFFFF4D6);
-				ch.setBackground(sb);
-				ch.setTextColor(0xFF111827);
+				sb.setColor(YoldaGlass.primary(ctx, 0xFFFFF4D6));
+				YoldaGlass.paint(ch, sb);
+				ch.setTextColor(YoldaGlass.primaryInk(ctx, 0xFF111827));
 			}
 			ch.setContentDescription("Ses ayarı " + n + (n.equals(cur) ? ", seçili" : ""));
 			row.addView(ch, chipLp());
@@ -10520,9 +10540,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				boolean on = (sel[slot] == null) ? (lb.equals("Tümü") || lb.equals("Her şehir")) : lb.equals(sel[slot]);
 				GradientDrawable b = new GradientDrawable();
 				b.setCornerRadius(dp(999));
-				b.setColor(on ? 0xFFFFF4D6 : 0x33FFFFFF);
-				c.setBackground(b);
-				c.setTextColor(on ? 0xFF111827 : t.ink);
+				b.setColor(on ? YoldaGlass.primary(ctx, 0xFFFFF4D6) : 0x33FFFFFF);
+				YoldaGlass.paint(c, b);
+				c.setTextColor(on ? YoldaGlass.primaryInk(ctx, 0xFF111827) : t.ink);
 			}
 		};
 		LinearLayout g = hrow(ctx);
@@ -10687,7 +10707,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		GradientDrawable pb = new GradientDrawable();
 		pb.setCornerRadius(dp(12));
 		pb.setColor(pic ? 0xF2FFFFFF : ((acc & 0x00FFFFFF) | 0x2E000000));
-		plate.setBackground(pb);
+		YoldaGlass.paintSoft(plate, pb);
 		ImageView ic = new ImageView(ctx);
 		ic.setImageResource(r.icon());
 		ic.setImageTintList(ColorStateList.valueOf(pic ? 0x55000000 : acc));
@@ -10756,9 +10776,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		TextView add = chipBtn(ctx, "Ekle", v -> ok.run());
 		GradientDrawable ab = new GradientDrawable();
 		ab.setCornerRadius(dp(999));
-		ab.setColor(0xFFFFF4D6);
-		add.setBackground(ab);
-		add.setTextColor(0xFF111827);
+		ab.setColor(YoldaGlass.primary(ctx, 0xFFFFF4D6));
+		YoldaGlass.paint(add, ab);
+		add.setTextColor(YoldaGlass.primaryInk(ctx, 0xFF111827));
 		btns.addView(add, chipLp());
 		box.addView(btns, new LinearLayout.LayoutParams(-1, -2));
 		box.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -10802,7 +10822,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				new int[]{androidx.core.graphics.ColorUtils.blendARGB(t.base | 0xFF000000, t.hero1 | 0xFF000000, 0.35f), t.base | 0xFF000000});
 		pbg.setCornerRadius(dp(28));
 		pbg.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
-		panel.setBackground(pbg);
+		YoldaGlass.paint(panel, pbg);
 		panel.setClickable(true);
 		LinearLayout box = new LinearLayout(ctx);
 		box.setOrientation(LinearLayout.VERTICAL);
@@ -11399,7 +11419,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		g.setCornerRadius(dp(999));
 		g.setColor(0x33FFFFFF);
 		g.setStroke(Math.max(1, dp(1)), 0x55FFFFFF);
-		c.setBackground(g);
+		YoldaGlass.paint(c, g);
 		c.setClickable(true);
 		c.setOnClickListener(click);
 		pressEffect(c);

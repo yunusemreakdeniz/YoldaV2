@@ -106,10 +106,10 @@ public final class YoldaPageBar extends LinearLayout {
 			int[] gc = YoldaAiGlow.colors(YoldaStyle.current(getContext()));
 			GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, gc);
 			g.setShape(GradientDrawable.OVAL);
-			wideDot.setBackground(g);
+			YoldaGlass.paintSoft(wideDot, g);
 			wideIcon.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
 		} else if (dotIdle != null) {
-			wideDot.setBackground(dotIdle);
+			YoldaGlass.paintSoft(wideDot, dotIdle);
 			wideIcon.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(getContext())));
 		}
 	}
@@ -123,19 +123,19 @@ public final class YoldaPageBar extends LinearLayout {
 		mg.setShape(GradientDrawable.OVAL);
 		mg.setColors(YoldaStyle.signalDot(ctx));
 		mg.setStroke(Math.max(1, dp(1.5f)), YoldaStyle.alpha(s, 0.75f));
-		mic.setBackground(mg);
+		YoldaGlass.paint(mic, mg);
 		((ImageView) mic.getChildAt(0)).setImageTintList(ColorStateList.valueOf(s));
 		int[] d = YoldaStyle.signalDot(ctx);
 		GradientDrawable wb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
 				new int[]{YoldaStyle.alpha(d[1], 0.55f), YoldaStyle.alpha(d[1], 0.33f)});
 		wb.setCornerRadius(dp(999));
 		wb.setStroke(Math.max(1, dp(1.5f)), YoldaStyle.alpha(s, 0.75f));
-		wide.setBackground(wb);
+		YoldaGlass.paint(wide, wb);
 		GradientDrawable dg = new GradientDrawable();
 		dg.setShape(GradientDrawable.OVAL);
 		dg.setColors(d);
 		dg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(s, 0.5f));
-		wideDot.setBackground(dg);
+		YoldaGlass.paintSoft(wideDot, dg);
 		dotIdle = dg;
 		wideIcon.setImageTintList(ColorStateList.valueOf(s));
 		wideText.setTextColor(s);

@@ -166,7 +166,7 @@ public class ContactsFragment extends MainActivityFragment {
 		GradientDrawable ab = new GradientDrawable();
 		ab.setShape(GradientDrawable.OVAL);
 		ab.setColor(YoldaStyle.avatar(ctx, c.name())); // temanın tonlarında
-		av.setBackground(ab);
+		me.aap.fermata.ui.view.YoldaGlass.paintSoft(av, ab);
 		av.setLayoutParams(new LinearLayout.LayoutParams(YoldaKit.dp(ctx, sizeDp), YoldaKit.dp(ctx, sizeDp)));
 		av.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 		return av;

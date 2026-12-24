@@ -640,6 +640,15 @@ public final class YoldaIdleClock extends View {
 		d.draw(cv);
 	}
 
+	/** Liquid görünümde düğme ve şeridin ışıklı kenarı (boyut değişmedikçe yeniden kurulmaz). */
+	private final YoldaGlass.Edge[] edges = new YoldaGlass.Edge[5];
+
+	private void glassEdge(Canvas cv, int slot, RectF b, float rad, float k) {
+		if (!YoldaGlass.liquid(getContext())) return;
+		if (edges[slot] == null) edges[slot] = new YoldaGlass.Edge(getContext());
+		edges[slot].draw(cv, b, rad, k);
+	}
+
 	/** Üç yuvarlak düğme yan yana, ortası {@code cx, cy}. */
 	private void buttons(Canvas cv, float cx, float cy, float small, float big, float gap, boolean playing, int ink,
 											 int accent, float k) {
@@ -654,6 +663,7 @@ public final class YoldaIdleClock extends View {
 			int bg = (i == 1) ? alpha(accent, (pressed == 1 ? 0.75f : 1f) * k) : alpha(0xFFFFFFFF, pressed == i ? 0.22f : 0.11f);
 			p.setColor(bg);
 			cv.drawCircle(b.centerX(), b.centerY(), b.width() / 2, p);
+			glassEdge(cv, i, b, b.width() / 2, k);
 		}
 		int res1 = playing ? R.drawable.yi_pause : R.drawable.yi_play;
 		// açık vurguda (beyaz tema) beyaz simge görünmüyordu: zemin açıksa koyu simge
@@ -868,6 +878,7 @@ public final class YoldaIdleClock extends View {
 			p.setStrokeWidth(Math.max(1, dp(1)));
 			p.setColor(alpha(0xFFFFFFFF, 0.12f * k));
 			cv.drawRoundRect(r, srad, srad, p);
+			glassEdge(cv, 3, r, srad, k);
 			if (tall) {
 				float tl = sl + dp(22), tr = sr - dp(22);
 				line(cv, m.title(), tl, st + dp(30), tr - tl, 18, true, alpha(ink, (m.playing() ? 1f : 0.6f) * k), Paint.Align.LEFT);
@@ -942,6 +953,7 @@ public final class YoldaIdleClock extends View {
 		r.set(cx - tw / 2 - dp(16), ty - dp(22), cx + tw / 2 + dp(16), ty + dp(10));
 		p.setColor(night ? 0x14B8A9A0 : 0x10FFFFFF);
 		cv.drawRoundRect(r, dp(17), dp(17), p);
+		glassEdge(cv, 4, r, dp(16), 0.7f * k);
 		p.setColor(alpha(ink, 0.78f * k));
 		cv.drawText(hint, cx, ty, p);
 	}

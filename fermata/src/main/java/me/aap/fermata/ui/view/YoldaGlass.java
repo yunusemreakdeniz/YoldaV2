@@ -1,0 +1,305 @@
+package me.aap.fermata.ui.view;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import me.aap.fermata.ui.fragment.YoldaKokpitPalette;
+
+/**
+ * Cam görünümü: Klasik (koyu, sade kartlar) ya da Liquid (renkler camdan süzülür, kenarlar ışık alır). Temadan ayrı
+ * bir seçimdir, renkleri seçili temadan alır (tasarım onayı 24 Ara, A · Dengeli cam).
+ * <p>
+ * Klasik seçiliyken buradaki bütün yöntemler verileni aynen döndürür: çizim değişmez, ek bellek yok. Liquid'de
+ * bulanıklık hesaplanmaz: arkadaki zemin zaten yumuşak ışıklardan oluşuyor, yarı saydam yüzey aynı görüntüyü veriyor.
+ * Böylece ne bitmap tutulur ne de her karede bulanıklaştırma yapılır (araçta akıcı kalsın).
+ */
+public final class YoldaGlass {
+	public static final String PREF = "glass_style";
+	public static final String CLASSIC = "classic", LIQUID = "liquid";
+	/** Liquid'de deste kartının köşesi (dp); Klasik'te 26. */
+	public static final int CARD_RADIUS = 32;
+	/** Beyaz yazının okunması için en düşük kontrast (WCAG AA 4,5). */
+	static final double MIN_CONTRAST = 4.6;
+
+	private YoldaGlass() {
+	}
+
+	public static boolean liquid(Context ctx) {
+		return LIQUID.equals(YoldaStyle.prefs(ctx).getString(PREF, CLASSIC));
+	}
+
+	public static void setLiquid(Context ctx, boolean on) {
+		YoldaStyle.prefs(ctx).edit().putString(PREF, on ? LIQUID : CLASSIC).apply();
+	}
+
+	/** Elle çizilen yüzeye Liquid'de ışıklı kenar ekler; yüzeyin rengi sonradan değişse de çalışır. */
+	public static Drawable wrap(Context ctx, GradientDrawable g) {
+		return liquid(ctx) ? new Layers(g, new Rim(g, density(ctx), 1f)) : g;
+	}
+
+	/** Elle çizilen yüzeyi görünüme koyar: Klasik'te olduğu gibi, Liquid'de ışıklı kenarla. */
+	public static void paint(View v, GradientDrawable g) {
+		v.setBackground(wrap(v.getContext(), g));
+	}
+
+	/** {@link #paint}, küçük simge kutuları için (hafif kenar). */
+	public static void paintSoft(View v, GradientDrawable g) {
+		v.setBackground(wrapSoft(v.getContext(), g));
+	}
+
+	/** {@link #wrap(Context, GradientDrawable)}, Liquid'de köşe yarıçapı da değişir (999: hap). */
+	public static Drawable wrap(Context ctx, GradientDrawable g, int liquidRadiusDp) {
+		if (!liquid(ctx)) return g;
+		g.setCornerRadius(liquidRadiusDp * density(ctx));
+		return wrap(ctx, g);
+	}
+
+	/** Küçük simge kutusu: kenar ışığı daha hafif (kart içinde kalabalık durmasın). */
+	public static Drawable wrapSoft(Context ctx, GradientDrawable g) {
+		return liquid(ctx) ? new Layers(g, new Rim(g, density(ctx), 0.6f)) : g;
+	}
+
+	/** Liquid ise {@code l}, Klasik ise {@code c}. */
+	public static int pick(Context ctx, int c, int l) {
+		return liquid(ctx) ? l : c;
+	}
+
+	// ---- ana düğme ----
+
+	/** Ana düğmenin dolgusu: Klasik'te verilen açık renk, Liquid'de temanın canlı rengi (soluk temada yine açık). */
+	public static int primary(Context ctx, int classic) {
+		return liquid(ctx) ? primaryOf(YoldaStyle.current(ctx).blobs, classic) : classic;
+	}
+
+	/** Ana düğmenin yazı / simge rengi. */
+	public static int primaryInk(Context ctx, int classic) {
+		if (!liquid(ctx)) return classic;
+		return (primaryOf(YoldaStyle.current(ctx).blobs, 0) == 0) ? classic : 0xFFFFFFFF;
+	}
+
+	/** Işıkların en canlısı, üstünde beyaz yazı okunacak kadar koyultulmuş; hepsi soluksa {@code fallback}. */
+	static int primaryOf(int[] blobs, int fallback) {
+		int best = 0;
+		float top = 0.45f;
+		for (int i = 0; i < Math.min(3, blobs.length); i++) {
+			int r = (blobs[i] >> 16) & 0xFF, g = (blobs[i] >> 8) & 0xFF, b = blobs[i] & 0xFF;
+			int max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
+			float vivid = (max == 0) ? 0 : ((max - min) / (float) max * Math.min(1f, max / 255f * 1.6f)); // doygun ve koyu değil
+			if (vivid > top) {
+				top = vivid;
+				best = blobs[i] | 0xFF000000;
+			}
+		}
+		return (best == 0) ? fallback : readable(best);
+	}
+
+	/** Rengi, üstünde beyaz yazı okunana kadar koyultur (ton korunur). */
+	static int readable(int color) {
+		int c = color | 0xFF000000;
+		for (int i = 0; (i < 40) && (YoldaKokpitPalette.contrast(0xFFFFFFFF, c) < MIN_CONTRAST); i++) {
+			c = YoldaKokpitPalette.blend(c, 0xFF000000, 0.05f);
+		}
+		return c;
+	}
+
+	// ---- yüzeyler ----
+
+	/** Zemindeki ışık: parlak temalarda (Buz mavisi) üstündeki beyaz yazı kaybolmasın. */
+	static int light(int color) {
+		int c = color | 0xFF000000;
+		for (int i = 0; (i < 40) && (YoldaKokpitPalette.contrast(0xFFFFFFFF, c) < 5); i++) {
+			c = YoldaKokpitPalette.blend(c, 0xFF000000, 0.05f);
+		}
+		return c;
+	}
+
+	/** Yarı saydam cam: temanın koyu tonu + sol üstten sağ alta beyaz dolgu + kenar ışığı. */
+	static Drawable surface(Context ctx, YoldaStyle.Theme t, float radiusDp, int c1, int c2, int c3) {
+		float d = density(ctx);
+		GradientDrawable tint = new GradientDrawable();
+		tint.setColor(YoldaStyle.alpha(t.base, (radiusDp >= 100) ? 0.26f : 0.40f));
+		tint.setCornerRadius(radiusDp * d);
+		GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2, c3});
+		fill.setCornerRadius(radiusDp * d);
+		return new Layers(tint, fill, new Rim(fill, d, 1f));
+	}
+
+	/**
+	 * Deste kartı: kartın renginde camdan süzülen ışık. Yığında kartlar üst üste durduğu için neredeyse opak (arkadaki
+	 * kartın yazısı görünmesin); koyuluk, soluk yazı da okunacak kadar.
+	 */
+	public static Drawable card(Context ctx, int base, int c1, int c2, boolean calm) {
+		float d = density(ctx), r = CARD_RADIUS * d;
+		GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, cardColors(base, c1, c2, calm));
+		g.setCornerRadius(r);
+		return new Layers(g, new Rim(g, d, 1f));
+	}
+
+	static int[] cardColors(int base, int c1, int c2, boolean calm) {
+		int b = base | 0xFF000000;
+		float k = calm ? 0.45f : 1f;
+		int a1 = deep(YoldaKokpitPalette.blend(b, c1 | 0xFF000000, 0.52f * k));
+		int a2 = deep(YoldaKokpitPalette.blend(b, c1 | 0xFF000000, 0.16f * k));
+		int a3 = deep(YoldaKokpitPalette.blend(b, c2 | 0xFF000000, 0.40f * k));
+		return new int[]{YoldaStyle.alpha(a1, 0.95f), YoldaStyle.alpha(a2, 0.95f), YoldaStyle.alpha(a3, 0.95f)};
+	}
+
+	/** %70 beyaz yazının da okunacağı koyuluk. */
+	private static int deep(int c) {
+		for (int i = 0; (i < 40) && (YoldaKokpitPalette.contrast(0xFFFFFFFF, c) < 8.4); i++) {
+			c = YoldaKokpitPalette.blend(c, 0xFF000000, 0.05f);
+		}
+		return c;
+	}
+
+	/** Temalar ekranındaki önizleme parçası (seçili görünümden bağımsız çizilir). */
+	static Drawable sample(Context ctx, YoldaStyle.Theme t, int radiusDp, boolean main, boolean liquid) {
+		float d = density(ctx);
+		GradientDrawable g = new GradientDrawable();
+		g.setCornerRadius(radiusDp * d);
+		if (main) g.setColor(liquid ? primaryOf(t.blobs, 0xFFF6F1F4) : 0xFFF6F1F4);
+		else g.setColor(liquid ? YoldaStyle.alpha(t.base, 0.40f) : 0xE6181A20);
+		if (liquid) return new Layers(g, new Rim(g, d, 1f));
+		if (!main) g.setStroke(Math.max(1, Math.round(d)), 0x2EFFFFFF);
+		return g;
+	}
+
+	private static float density(Context ctx) {
+		return ctx.getResources().getDisplayMetrics().density;
+	}
+
+	/** Tuvale elle çizilen yüzey için kenar ışığı (bekleme saati). */
+	static final class Edge {
+		private final GradientDrawable shape = new GradientDrawable();
+		private final Rim rim;
+
+		Edge(Context ctx) {
+			rim = new Rim(shape, density(ctx), 1f);
+		}
+
+		void draw(Canvas c, RectF b, float radius, float strength) {
+			shape.setCornerRadius(radius);
+			rim.setBounds(Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom));
+			rim.setAlpha(Math.round(255 * Math.min(1f, strength)));
+			rim.draw(c);
+		}
+	}
+
+	/** Gölge ve kırpma ilk katmanın biçimini kullanır. */
+	private static final class Layers extends LayerDrawable {
+		Layers(Drawable... l) {
+			super(l);
+		}
+
+		@Override
+		public void getOutline(@NonNull Outline o) {
+			getDrawable(0).getOutline(o);
+		}
+	}
+
+	/**
+	 * Camın kenarı: ışık sol üstten vurur (parlak), ortada söner, sağ altta hafifçe geri döner; içte ince ikinci çizgi
+	 * camın kalınlığını verir, üst yarıda yumuşak yansıma. Biçimi sardığı yüzeyden her çizimde okunur.
+	 */
+	static final class Rim extends Drawable {
+		private final GradientDrawable shape;
+		private final float d, k;
+		private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG), inner = new Paint(Paint.ANTI_ALIAS_FLAG),
+				sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final RectF r = new RectF();
+		private int alpha = 255;
+
+		Rim(GradientDrawable shape, float density, float strength) {
+			this.shape = shape;
+			d = density;
+			k = strength;
+			edge.setStyle(Paint.Style.STROKE);
+			edge.setStrokeWidth(Math.max(1f, 1.3f * d));
+			inner.setStyle(Paint.Style.STROKE);
+			inner.setStrokeWidth(Math.max(1f, d));
+		}
+
+		private int white(float a) {
+			return Color.argb(Math.round(255 * a * k), 255, 255, 255);
+		}
+
+		@Override
+		protected void onBoundsChange(@NonNull Rect b) {
+			if (b.isEmpty()) return;
+			edge.setShader(new LinearGradient(b.left, b.top, b.right, b.bottom,
+					new int[]{white(0.72f), white(0.20f), white(0.12f), white(0.46f)},
+					new float[]{0f, 0.38f, 0.66f, 1f}, Shader.TileMode.CLAMP));
+			inner.setShader(new LinearGradient(0, b.top, 0, b.bottom,
+					new int[]{white(0.20f), white(0.03f), white(0.09f)}, null, Shader.TileMode.CLAMP));
+			sheen.setShader(new LinearGradient(0, b.top, 0, b.top + b.height() * 0.45f, white(0.13f), white(0f),
+					Shader.TileMode.CLAMP));
+		}
+
+		private float radius(float w, float h) {
+			float half = Math.min(w, h) / 2;
+			return (shape.getShape() == GradientDrawable.OVAL) ? half : Math.min(half, shape.getCornerRadius());
+		}
+
+		@Override
+		public void draw(@NonNull Canvas c) {
+			Rect b = getBounds();
+			if (b.isEmpty() || (alpha == 0)) return;
+			float[] cr = null;
+			try {
+				cr = shape.getCornerRadii(); // köşeleri ayrı yuvarlatılmış yüzey (alttan açılan panel) düz çizilir
+			} catch (Throwable ignore) { // eski Android: köşe dizisi yokken hata veriyor
+			}
+			if (cr != null) return;
+			r.set(b);
+			float rad = radius(r.width(), r.height());
+			c.drawRoundRect(r, rad, rad, sheen);
+			float s = edge.getStrokeWidth() / 2;
+			r.inset(s, s);
+			c.drawRoundRect(r, Math.max(0, rad - s), Math.max(0, rad - s), edge);
+			float in = s + inner.getStrokeWidth() / 2;
+			r.inset(in, in);
+			if ((r.width() > 0) && (r.height() > 0))
+				c.drawRoundRect(r, Math.max(0, rad - s - in), Math.max(0, rad - s - in), inner);
+		}
+
+		@Override
+		public void setAlpha(int a) {
+			if (alpha == a) return;
+			alpha = a;
+			edge.setAlpha(a);
+			inner.setAlpha(a);
+			sheen.setAlpha(a);
+			invalidateSelf();
+		}
+
+		@Override
+		public int getAlpha() {
+			return alpha;
+		}
+
+		@Override
+		public void setColorFilter(@Nullable ColorFilter cf) {
+		}
+
+		@Override
+		public int getOpacity() {
+			return PixelFormat.TRANSLUCENT;
+		}
+	}
+}

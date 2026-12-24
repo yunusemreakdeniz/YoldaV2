@@ -387,13 +387,13 @@ public class YoldaSetupFragment extends MainActivityFragment {
 		g.setCornerRadius(dp(18));
 		g.setColor((state == 2) ? 0x1A6EE7B7 : (state == 1) ? 0x14FFFFFF : 0x0FFFFFFF);
 		if (state == 1) g.setStroke(dp(2) * 3 / 4, 0x8CF6F1F4);
-		r.setBackground(g);
+		me.aap.fermata.ui.view.YoldaGlass.paint(r, g);
 		TextView b = text(ctx, badge, 14, true);
 		b.setGravity(Gravity.CENTER);
 		android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
 		bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
 		bg.setColor((state == 2) ? 0xFF6EE7B7 : (state == 1) ? 0xFFF6F1F4 : 0x1FFFFFFF);
-		b.setBackground(bg);
+		me.aap.fermata.ui.view.YoldaGlass.paintSoft(b, bg);
 		b.setShadowLayer(0, 0, 0, 0);
 		if (state >= 1) b.setTextColor((state == 2) ? 0xFF0F2E22 : 0xFF3A1A2C);
 		r.addView(b, new LinearLayout.LayoutParams(dp(30), dp(30)));
@@ -455,9 +455,9 @@ public class YoldaSetupFragment extends MainActivityFragment {
 		if (b instanceof TextView tv) {
 			android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
 			g.setCornerRadius(dp(999));
-			g.setColor(0xFFF6F1F4);
-			tv.setBackground(g);
-			tv.setTextColor(0xFF3A1A2C);
+			g.setColor(me.aap.fermata.ui.view.YoldaGlass.primary(ctx, 0xFFF6F1F4));
+			me.aap.fermata.ui.view.YoldaGlass.paint(tv, g);
+			tv.setTextColor(me.aap.fermata.ui.view.YoldaGlass.primaryInk(ctx, 0xFF3A1A2C));
 			tv.setShadowLayer(0, 0, 0, 0);
 			tv.setTextSize(me.aap.fermata.ui.view.YoldaStyle.type(18) * me.aap.fermata.ui.view.YoldaStyle.textScale(ctx));
 		}

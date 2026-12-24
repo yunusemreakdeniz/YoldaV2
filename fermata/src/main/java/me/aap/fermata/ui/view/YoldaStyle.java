@@ -167,7 +167,8 @@ public final class YoldaStyle {
 	public static final String PREF_AUTO = "theme_auto", PREF_DAY = "theme_day", PREF_NIGHT = "theme_night";
 	/** Tema seçimini etkileyen ayarlar (değişince ekranlar yenilenir). */
 	public static final java.util.Set<String> THEME_KEYS = java.util.Collections.unmodifiableSet(
-			new java.util.HashSet<>(java.util.Arrays.asList("theme", "car_theme", PREF_AUTO, PREF_DAY, PREF_NIGHT, "card_colors")));
+			new java.util.HashSet<>(java.util.Arrays.asList("theme", "car_theme", PREF_AUTO, PREF_DAY, PREF_NIGHT, "card_colors",
+					YoldaGlass.PREF)));
 	public static final int DEFAULT_DAY = 1, DEFAULT_NIGHT = 5; // Gece mavi / Asil
 	/** Araç gece kipi (farlar / araç ışık algılayıcısı): araç ekranı açıkken o belirler. */
 	private static volatile boolean carNight;
@@ -468,9 +469,14 @@ public final class YoldaStyle {
 	/** Birincil düğme: açık vurgu dolgu (#F5F7FF), üzerindeki ikon koyu (#0A0D18). */
 	public static Drawable accentFill(Context ctx, float radiusDp) {
 		GradientDrawable g = new GradientDrawable();
-		g.setColor(ACCENT);
+		g.setColor(YoldaGlass.primary(ctx, ACCENT));
 		g.setCornerRadius(dp(ctx, radiusDp));
-		return g;
+		return YoldaGlass.wrap(ctx, g);
+	}
+
+	/** {@link #accentFill} üstündeki yazı / simge rengi (Liquid'de dolgu renkli, yazı beyaz). */
+	public static int onAccent(Context ctx) {
+		return YoldaGlass.primaryInk(ctx, ON_ACCENT);
 	}
 
 	public static final int ACCENT = 0xFFF5F7FF;
@@ -517,7 +523,7 @@ public final class YoldaStyle {
 		tg.setCornerRadius(999 * d);
 		tg.setColor(on ? accent : 0x26FFFFFF);
 		tg.setStroke(Math.max(1, Math.round(d)), on ? 0x40FFFFFF : 0x59FFFFFF);
-		track.setBackground(tg);
+		YoldaGlass.paintSoft(track, tg);
 		View knob = new View(ctx);
 		android.graphics.drawable.GradientDrawable kg = new android.graphics.drawable.GradientDrawable();
 		kg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
@@ -703,7 +709,7 @@ public final class YoldaStyle {
 			g.setCornerRadius(999 * d);
 			g.setColor(0xE6181B24);
 			g.setStroke(Math.max(1, Math.round(d)), 0x33FFFFFF);
-			t.setBackground(g);
+			YoldaGlass.paint(t, g);
 			t.setElevation(60 * d);
 			androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
 					new androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(-2, -2);
@@ -854,6 +860,10 @@ public final class YoldaStyle {
 		GradientDrawable rim = new GradientDrawable();
 		rim.setCornerRadius(r);
 		rim.setStroke(Math.max(1, Math.round(dp(ctx, focused ? 2 : 1))), focused ? (ACCENT & 0x00FFFFFF) | 0xE6000000 : 0x8CFFFFFF);
+		if (YoldaGlass.liquid(ctx)) {
+			if (!focused) rim.setStroke(0, 0);
+			return new LayerDrawable(new Drawable[]{base, tone, YoldaGlass.wrap(ctx, rim)});
+		}
 		LayerDrawable l = new LayerDrawable(new Drawable[]{base, tone, sheen, rim});
 		l.setLayerInset(2, 0, 0, 0, Math.round(dp(ctx, 22)));
 		return l;
@@ -877,6 +887,7 @@ public final class YoldaStyle {
 	}
 
 	private static Drawable glass(Context ctx, float radiusDp, int c1, int c2, int c3, int edge) {
+		if (YoldaGlass.liquid(ctx)) return YoldaGlass.surface(ctx, current(ctx), radius(radiusDp), c1, c2, c3);
 		float r = dp(ctx, radius(radiusDp));
 		GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2, c3});
 		fill.setCornerRadius(r);
@@ -900,6 +911,7 @@ public final class YoldaStyle {
 		GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
 				new int[]{0x4DFFFFFF, 0x00FFFFFF, 0x00FFFFFF});
 		sheen.setCornerRadius(r);
+		if (YoldaGlass.liquid(ctx)) return YoldaGlass.wrap(ctx, body);
 		return new LayerDrawable(new Drawable[]{body, sheen});
 	}
 
@@ -935,7 +947,11 @@ public final class YoldaStyle {
 		backdropHosts.add(new WeakReference<>(root));
 		YoldaSky.load(root.getContext());
 		// V2: kart renginde ışıltılı zemin tüm ekranda (kenar payları dahil)
-		root.setBackground(DECK ? new YoldaGlow(current(root.getContext())) : new BackdropDrawable(current(root.getContext())));
+		root.setBackground(DECK ? glow(root.getContext()) : new BackdropDrawable(current(root.getContext())));
+	}
+
+	private static YoldaGlow glow(Context ctx) {
+		return new YoldaGlow(current(ctx), YoldaGlass.liquid(ctx));
 	}
 
 	/** Tema değişince ortak zemini yenile (önceden yalnız en son açılan ekranınki yenileniyordu). */
@@ -948,7 +964,7 @@ public final class YoldaStyle {
 			// taşınınca Pano / Izgara / Panel'de tema değişse de arka plan eski renkte kalıyordu (deste kendi
 			// kart rengini zaten yeniden verir)
 			Theme th = current(v.getContext());
-			v.setBackground(DECK ? new YoldaGlow(th) : new BackdropDrawable(th));
+			v.setBackground(DECK ? glow(v.getContext()) : new BackdropDrawable(th));
 		}
 	}
 
@@ -1149,7 +1165,7 @@ public final class YoldaStyle {
 		android.graphics.drawable.GradientDrawable solid = new android.graphics.drawable.GradientDrawable();
 		solid.setColor((t.base & 0x00FFFFFF) | 0xF2000000);
 		solid.setCornerRadius(28 * d);
-		solid.setStroke(Math.max(1, Math.round(d)), 0x40FFFFFF);
+		if (!YoldaGlass.liquid(ctx)) solid.setStroke(Math.max(1, Math.round(d)), 0x40FFFFFF);
 		return new android.graphics.drawable.LayerDrawable(new Drawable[]{solid, glass(ctx, t, 28)});
 	}
 
