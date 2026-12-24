@@ -107,6 +107,23 @@ public final class YoldaInfo {
 		return out;
 	}
 
+	/**
+	 * Truncgil today.json → USD, EUR, GBP: TCMB alınamayınca yedek (24 Ara: tcmb.gov.tr sertifika zinciri bozuldu,
+	 * telefonlar SSLHandshakeException veriyordu; döviz sayfasında yalnız altın kalıyordu).
+	 */
+	static List<Rate> parseTruncgilFx(String json) throws Exception {
+		JSONObject o = new JSONObject(json);
+		List<Rate> out = new ArrayList<>();
+		String[][] want = {{"USD", "Dolar"}, {"EUR", "Euro"}, {"GBP", "Sterlin"}};
+		for (String[] w : want) {
+			JSONObject g = o.optJSONObject(w[0]);
+			if (g == null) continue;
+			double b = trNum(g.optString("Alış", g.optString("Alis", ""))), s = trNum(g.optString("Satış", g.optString("Satis", "")));
+			if (!Double.isNaN(s) && (s > 0)) out.add(new Rate(w[0], w[1], b, s));
+		}
+		return out;
+	}
+
 	/** Aladhan yanıtı → İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı. */
 	static List<Prayer> parsePrayer(String json) throws Exception {
 		JSONObject t = new JSONObject(json).getJSONObject("data").getJSONObject("timings");
@@ -200,11 +217,14 @@ public final class YoldaInfo {
 	/** Kurlar ve altın (önbellek 30 dk). Arka planda çağır. */
 	public static List<Rate> rates(Context ctx, boolean refresh) {
 		if (refresh && !fresh(ctx, "fx", 30 * 60_000L)) {
+			boolean ok = false;
 			try {
 				store(ctx, "fx_tcmb", get("https://www.tcmb.gov.tr/kurlar/today.xml"));
+				ok = true;
 			} catch (Throwable ex) {
-				YoldaLog.add("Döviz kurları alınamadı: " + ex.getClass().getSimpleName());
+				YoldaLog.add("Döviz kurları alınamadı: " + ex.getClass().getSimpleName() + " (yedek: Truncgil)");
 			}
+			prefs(ctx).edit().putBoolean("fx_tcmb_ok", ok).apply();
 			try {
 				store(ctx, "fx_gold", get("https://finans.truncgil.com/today.json"));
 			} catch (Throwable ex) {
@@ -212,13 +232,24 @@ public final class YoldaInfo {
 			}
 			prefs(ctx).edit().putLong("fx_at", System.currentTimeMillis()).apply();
 		}
-		List<Rate> out = new ArrayList<>(parseTcmb(prefs(ctx).getString("fx_tcmb", "")));
+		List<Rate> out = fxFromTcmb(ctx) ? new ArrayList<>(parseTcmb(prefs(ctx).getString("fx_tcmb", ""))) : new ArrayList<>();
+		String g = prefs(ctx).getString("fx_gold", null);
+		if (out.isEmpty() && (g != null)) { // TCMB yok ya da son yenilemede alınamadı: dövizler Truncgil'den
+			try {
+				out.addAll(parseTruncgilFx(g));
+			} catch (Throwable ignore) {
+			}
+		}
 		try {
-			String g = prefs(ctx).getString("fx_gold", null);
 			if (g != null) out.addAll(parseGold(g));
 		} catch (Throwable ignore) {
 		}
 		return out;
+	}
+
+	/** Dövizler TCMB'den mi (son yenilemede alındıysa ve kayıt varsa); değilse Truncgil. */
+	public static boolean fxFromTcmb(Context ctx) {
+		return prefs(ctx).getBoolean("fx_tcmb_ok", true) && !parseTcmb(prefs(ctx).getString("fx_tcmb", "")).isEmpty();
 	}
 
 	/** Bugünün namaz vakitleri (gün ve yer değişince yenilenir). Arka planda çağır. */

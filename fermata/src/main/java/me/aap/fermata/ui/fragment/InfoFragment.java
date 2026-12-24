@@ -133,7 +133,7 @@ public class InfoFragment extends MainActivityFragment {
 		String src = switch (mode) {
 			case PRAYER -> "Aladhan · Diyanet hesap yöntemi, bulunduğun yere göre";
 			case NEWS -> "TRT Haber son dakika · Anadolu Ajansı";
-			default -> "TCMB günlük kurları (döviz satış) · Truncgil (altın)";
+			default -> YoldaInfo.fxFromTcmb(ctx) ? "TCMB günlük kurları (döviz satış) · Truncgil (altın)" : "Truncgil (döviz ve altın, satış)";
 		};
 		col.addView(YoldaKit.header(ctx, title(mode), loading ? "Yenileniyor…" : src,
 				YoldaKit.round(ctx, R.drawable.yi_refresh, "Yenile", YoldaKit.Kind.GHOST, 52, v -> load(true))));

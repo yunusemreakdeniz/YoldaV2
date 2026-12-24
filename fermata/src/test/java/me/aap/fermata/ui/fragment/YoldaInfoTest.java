@@ -39,6 +39,21 @@ public class YoldaInfoTest {
 		assertEquals("34,55 ₺", YoldaInfo.money(34.5469));
 	}
 
+	/** TCMB alınamayınca dövizler Truncgil'den (24 Ara: tcmb.gov.tr sertifika zinciri bozuldu). */
+	@Test
+	public void truncgilDovizYedegi() throws Exception {
+		String js = "{\"Update_Date\":\"2026-12-24 04:45:02\",\"USD\":{\"Alış\":\"51,6117\",\"Tür\":\"Döviz\",\"Satış\":\"51,6461\"},"
+				+ "\"EUR\":{\"Alış\":\"55,1472\",\"Satış\":\"55,2064\"},\"GBP\":{\"Alış\":\"65,9520\",\"Satış\":\"66,0283\"},"
+				+ "\"gram-altin\":{\"Alış\":\"6.009,13\",\"Satış\":\"6.010,16\"}}";
+		List<YoldaInfo.Rate> l = YoldaInfo.parseTruncgilFx(js);
+		assertEquals(3, l.size());
+		assertEquals("USD", l.get(0).code());
+		assertEquals("Dolar", l.get(0).name());
+		assertEquals(51.6461, l.get(0).sell(), 1e-9);
+		assertEquals("Sterlin", l.get(2).name());
+		assertEquals(1, YoldaInfo.parseGold(js).size()); // altın ayrı okunur, dövizle karışmaz
+	}
+
 	@Test
 	public void namazVakitleri() throws Exception {
 		String js = "{\"data\":{\"timings\":{\"Fajr\":\"05:58\",\"Sunrise\":\"07:28\",\"Dhuhr\":\"12:30\",\"Asr\":\"15:03\","
