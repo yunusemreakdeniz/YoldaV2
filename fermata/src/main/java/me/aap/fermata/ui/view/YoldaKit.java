@@ -394,8 +394,7 @@ public final class YoldaKit {
 			if ((s == null) || (tv.getVisibility() == View.GONE)) return;
 			String str = s.toString().trim();
 			if (str.isEmpty()) return;
-			int sp = str.indexOf(' ');
-			String first = (sp > 0) ? str.substring(0, sp) : str;
+			String first = firstWord(str);
 			int avail = tv.getWidth() - tv.getTotalPaddingLeft() - tv.getTotalPaddingRight();
 			// Tamamı sığmıyorsa en az "ilk sözcük + boşluk + …" sığmalı; yoksa yarım sözcük
 			// ("Sa…", "Salı…") göstermek yerine görünmez olur.
@@ -406,6 +405,14 @@ public final class YoldaKit {
 				if (tv.getVisibility() != View.GONE) tv.setVisibility(want);
 			});
 		});
+	}
+
+	/** İlk okunur sözcüğe kadar olan bölüm: "⚠ Kuvvetli yağış" → "⚠ Kuvvetli" (yalnız simge sığınca "⚠…" kalıyordu). */
+	public static String firstWord(String s) {
+		int i = 0;
+		while ((i < s.length()) && !Character.isLetterOrDigit(s.charAt(i))) i++;
+		int sp = s.indexOf(' ', i);
+		return ((sp > 0) && (i < s.length())) ? s.substring(0, sp) : s;
 	}
 
 	/** shrinkable'ın özgün yazı boyutu için etiket anahtarı (uygulamaya özgü kimlik). */

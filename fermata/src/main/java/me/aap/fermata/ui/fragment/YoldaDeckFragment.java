@@ -2788,6 +2788,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (art instanceof ViewGroup ag) {
 			View sig = ag.findViewWithTag("yolda_signature");
 			if ((sig != null) && (sig.getVisibility() != View.GONE)) {
+				// alçak alanda (yatay telefon) imza sağ üstteki büyütme düğmesine biniyordu: sola geçer
+				int side = Gravity.BOTTOM | ((art.getHeight() < dp(112)) ? Gravity.START : Gravity.END);
+				if ((sig.getLayoutParams() instanceof FrameLayout.LayoutParams fl) && (fl.gravity != side)) {
+					fl.gravity = side;
+					fl.leftMargin = dp(12);
+					sig.setLayoutParams(fl);
+				}
 				int sv = (vw == View.VISIBLE) ? View.INVISIBLE : View.VISIBLE;
 				if (sig.getVisibility() != sv) sig.setVisibility(sv);
 			}

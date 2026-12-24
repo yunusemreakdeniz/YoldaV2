@@ -16,4 +16,11 @@ public class YoldaKitTextTest {
 		assertEquals("2 kmlik yol", YoldaKit.keepLastWords("2 kmlik yol").replace('\u00A0', ' ')); // birim değil
 		assertEquals("Kat 3 merdiven", YoldaKit.keepLastWords("Kat 3 merdiven").replace('\u00A0', ' '));
 	}
+
+	@org.junit.Test
+	public void ilkOkunurSozcuk() {
+		org.junit.Assert.assertEquals("⚠ Kuvvetli", me.aap.fermata.ui.view.YoldaKit.firstWord("⚠ Kuvvetli yağış · 21:00'de"));
+		org.junit.Assert.assertEquals("Sağanak", me.aap.fermata.ui.view.YoldaKit.firstWord("Sağanak yağış"));
+		org.junit.Assert.assertEquals("⚠", me.aap.fermata.ui.view.YoldaKit.firstWord("⚠"));
+	}
 }
