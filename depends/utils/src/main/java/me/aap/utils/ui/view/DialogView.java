@@ -91,6 +91,7 @@ public class DialogView extends FrameLayout implements DialogInterface {
 
 	public static abstract class Builder implements DialogBuilder {
 		private final DialogView dialog;
+		private boolean buttonsOnTop;
 
 		public Builder(Context context) {
 			TypedArray ta = context.obtainStyledAttributes(new int[]{R.attr.materialAlertDialogTheme});
@@ -241,7 +242,22 @@ public class DialogView extends FrameLayout implements DialogInterface {
 			return this;
 		}
 
+		@Override
+		public DialogBuilder setButtonsOnTop() {
+			buttonsOnTop = true;
+			return this;
+		}
+
 		public DialogView build(Runnable dismiss) {
+			if (buttonsOnTop) { // düğme çubuğu başlığın hemen altına, metnin üstüne
+				View bp = dialog.findViewById(R.id.buttonPanel);
+				View cp = dialog.findViewById(R.id.contentPanel);
+				if ((bp != null) && (cp != null) && (bp.getParent() == cp.getParent()) && (bp.getParent() instanceof ViewGroup)) {
+					ViewGroup g = (ViewGroup) bp.getParent();
+					g.removeView(bp);
+					g.addView(bp, g.indexOfChild(cp));
+				}
+			}
 			// Düğmesiz / başlıksız pencerede ara boşluklar bu düzende olmayabilir (null): çökme yerine atla
 			View content = dialog.findViewById(R.id.contentPanel);
 			if ((content != null) && (content.getVisibility() == VISIBLE)) {

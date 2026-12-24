@@ -57,6 +57,9 @@ public final class YoldaMusicPlayer {
 
 	// site yolunda izleme durumu
 	private static double lastT = -1;
+	/** Şarkının çalarken görülen son sağlam konumu (sn): sayfa ana sayfaya dönerken bir an 0 bildirince kurtarma
+	 * şarkıyı baştan açıyordu (araç günlüğü 23 Ara 23:38 "ana sayfada, şarkı 0. saniyeden"). */
+	private static double goodT = -1;
 	private static long lastMoveAt;
 	private static int noWebTicks;
 	/** Duraklatılmış şarkının sayfası öldü: oynat'a basılınca kaldığı yerden açılır (kendiliğinden çalmaz). */
@@ -148,7 +151,7 @@ public final class YoldaMusicPlayer {
 	private static void park(String why) {
 		if (parked != null) return;
 		parked = why;
-		YoldaLog.add("Müzik: ekran yok (" + why + "), şarkı " + Math.max(0, (int) lastT) + ". saniyede bekliyor; "
+		YoldaLog.add("Müzik: ekran yok (" + why + "), şarkı " + resumeSec(lastT, goodT) + ". saniyede bekliyor; "
 				+ (hostWasCar ? "araç bağlanınca" : "ekran açılınca") + " sürecek");
 		status("Beklemede · ekran açılınca sürecek", false);
 	}
@@ -349,6 +352,7 @@ public final class YoldaMusicPlayer {
 		index = idx;
 		advanced = false;
 		lastT = -1;
+		goodT = -1;
 		lastMoveAt = SystemClock.elapsedRealtime();
 		noWebTicks = 0;
 		pausedHold = false;
@@ -868,6 +872,7 @@ public final class YoldaMusicPlayer {
 		if (t >= 0 && Math.abs(t - lastT) > 0.2) {
 			lastT = t;
 			lastMoveAt = now;
+			if ((t >= 1) && !paused) goodT = t;
 			// kurtarmadan sonra şarkı düzgün ilerliyor: sayaç sıfırlanır (önceden uzun bir şarkıda birkaç ekran
 			// değişimi, sorunsuz çalan şarkıyı "toparlanamadı" diye atlatabiliyordu)
 			if ((reloads > 0) && (t > recoverT + 20)) reloads = 0;
@@ -972,6 +977,15 @@ public final class YoldaMusicPlayer {
 	private static boolean adShown;
 	private static long adAt;
 
+	/**
+	 * Kurtarmada şarkının açılacağı saniye. Son okunan konum birden başa düştüyse (sayfa ana sayfaya dönerken /
+	 * yeniden kurulurken 0 bildirir) çalarken görülen son sağlam konum kullanılır.
+	 */
+	static int resumeSec(double last, double good) {
+		if ((good >= 1) && (last < 5) && (good - last > 10)) return (int) good;
+		return (int) Math.max(0, last);
+	}
+
 	/** Şarkı bitti mi (reklamın sonu şarkının sonu sayılmaz). */
 	static boolean songEnded(boolean ad, boolean ended, double t, double d) {
 		if (ad) return false;
@@ -1008,7 +1022,7 @@ public final class YoldaMusicPlayer {
 			if (!pausedHold) {
 				pausedHold = true;
 				YoldaLog.add("Müzik: " + why + "; şarkı duraklatılmıştı, oynat'a basınca "
-						+ (int) Math.max(0, lastT) + ". saniyeden sürecek");
+						+ resumeSec(lastT, goodT) + ". saniyeden sürecek");
 			}
 			return;
 		}
@@ -1022,7 +1036,7 @@ public final class YoldaMusicPlayer {
 		}
 		reloads++;
 		lastMoveAt = SystemClock.elapsedRealtime();
-		int sec = (int) Math.max(0, lastT);
+		int sec = resumeSec(lastT, goodT);
 		recoverT = sec;
 		YoldaLog.add("Müzik: " + why + ", şarkı " + sec + ". saniyeden yeniden açılıyor");
 		soundFrom = SystemClock.elapsedRealtime();

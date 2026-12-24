@@ -478,6 +478,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		a.createDialogBuilder(ctx)
 				.setTitle("Tanı günlüğü")
 				.setMessage(text)
+				.setButtonsOnTop() // uzun günlükte Kopyala en altta kalıyordu
 				.setPositiveButton("Kopyala", (d, w) -> {
 					android.content.ClipboardManager cm =
 							(android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);

@@ -414,4 +414,15 @@ public class YoldaLogicTest {
 	private static YtMusic.Track track(String url) {
 		return new YtMusic.Track(url, "t", "a", null, 0);
 	}
+
+	/** Araç günlüğü 23 Ara 23:38: sayfa ana sayfaya dönerken konum 0 göründü, şarkı baştan açıldı. */
+	@Test
+	public void muzikKurtarmaKaldigiYerdenAcar() {
+		assertEquals(182, YoldaMusicPlayer.resumeSec(0, 182.4)); // konum başa düştü: son sağlam konum
+		assertEquals(182, YoldaMusicPlayer.resumeSec(-1, 182.4));
+		assertEquals(95, YoldaMusicPlayer.resumeSec(95.2, 95.2)); // normal
+		assertEquals(0, YoldaMusicPlayer.resumeSec(-1, -1)); // yeni şarkı
+		assertEquals(3, YoldaMusicPlayer.resumeSec(3, 8)); // gerçekten başlarda
+		assertEquals(40, YoldaMusicPlayer.resumeSec(40, 182)); // geri sarıldı: okunan konum
+	}
 }

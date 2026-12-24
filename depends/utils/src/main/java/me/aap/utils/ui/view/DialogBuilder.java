@@ -88,6 +88,11 @@ public interface DialogBuilder {
 
 	DialogBuilder setView(View view);
 
+	/** Düğmeler metnin üstünde (uzun, kayan metinde aşağı inmeden görünsün). Desteklemeyen pencerede etkisiz. */
+	default DialogBuilder setButtonsOnTop() {
+		return this;
+	}
+
 	void show();
 
 	static DialogBuilder create(OverlayMenu menu) {

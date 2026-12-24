@@ -2617,6 +2617,37 @@ public class YoldaAtoZTest {
 		return v;
 	}
 
+	/** Tanı günlüğünde Kopyala düğmesi metnin üstünde: uzun günlükte aşağı kaydırmadan görünür (kullanıcı isteği 24 Ara). */
+	@Test
+	public void taniGunluguKopyalaUstte() {
+		for (int i = 0; i < 120; i++) YoldaLog.add("Deneme satırı " + i + ": tanı günlüğü uzun olsun");
+		onMain(a -> a.showFragment(R.id.yolda_menu_fragment));
+		waitIdle(1500);
+		View item = onMain(a -> clickableOf(byText(a.getActiveFragment().getView(), "Tanı günlüğü")));
+		assertNotNull("Tanı günlüğü satırı olmalı", item);
+		onMain(a -> item.performClick());
+		waitIdle(1500);
+		int[] y = onMain(a -> {
+			View root = ((android.app.Activity) a.getContext()).getWindow().getDecorView().getRootView();
+			View copy = byText(root, "Kopyala");
+			View msg = root.findViewById(android.R.id.message);
+			if ((copy == null) || (msg == null)) return null;
+			int[] c = new int[2], m = new int[2];
+			copy.getLocationOnScreen(c);
+			msg.getLocationOnScreen(m);
+			android.graphics.Rect r = new android.graphics.Rect();
+			boolean shown = copy.getGlobalVisibleRect(r) && (r.height() >= copy.getHeight() - 2);
+			return new int[]{c[1], m[1], shown ? 1 : 0};
+		});
+		shot("tani_gunlugu");
+		onMain(a -> { a.getContextMenu().hide(); return null; });
+		waitIdle(800);
+		assertNotNull("Tanı günlüğü penceresi Kopyala düğmesiyle açılmalı", y);
+		Log.i(TAG, "Tanı günlüğü: Kopyala y=" + y[0] + " metin y=" + y[1] + " tam görünür " + y[2]);
+		assertTrue("Kopyala düğmesi metnin üstünde olmalı", y[0] < y[1]);
+		assertEquals("Kopyala düğmesi kaydırmadan tam görünmeli", 1, y[2]);
+	}
+
 	/** Üstteki ayarlar düğmesi ayarlar (menü) ekranını açar. */
 	@Test
 	public void ayarlarDugmesiUstte() {
