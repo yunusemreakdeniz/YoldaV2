@@ -257,7 +257,7 @@ public final class YoldaQuake {
 					}
 				}
 			} catch (Throwable ex) {
-				YoldaLog.add("Deprem listesi alınamadı: " + ex.getClass().getSimpleName());
+				YoldaLog.add("Deprem listesi alınamadı: " + ex.getClass().getSimpleName() + ((ex.getMessage() == null) ? "" : " · " + ex.getMessage().replaceAll("https?://\\S+", "").trim()));
 				lastAt = System.currentTimeMillis() - CACHE_MS + 60_000L; // hata: 1 dk sonra yeniden dene
 			} finally {
 				asking = false;

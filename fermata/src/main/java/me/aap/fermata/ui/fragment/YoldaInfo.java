@@ -186,11 +186,19 @@ public final class YoldaInfo {
 		return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 	}
 
+	static final String UA = "Mozilla/5.0 (Linux; Android 14) YoldaV2/2";
+	/** overpass-api.de "Mozilla" ile başlayan (tarayıcı gibi görünen) kimliklere HTTP 406 veriyor. */
+	static final String APP_UA = "Yolda/2 (Android)";
+
 	static String get(String url) throws Exception {
+		return get(url, UA);
+	}
+
+	static String get(String url, String ua) throws Exception {
 		HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
 		c.setConnectTimeout(8000);
 		c.setReadTimeout(12000);
-		c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) YoldaV2/2");
+		c.setRequestProperty("User-Agent", ua);
 		c.setInstanceFollowRedirects(true);
 		int code = c.getResponseCode();
 		if (code >= 400) { // günlükte nedeni görünsün (önceden yalnız FileNotFoundException yazıyordu)

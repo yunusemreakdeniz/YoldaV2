@@ -12,4 +12,11 @@ public class YoldaNearbyErrorTest {
 		assertEquals("SocketTimeoutException", YoldaNearby.brief(new java.net.SocketTimeoutException("timeout")));
 		assertEquals("IOException", YoldaNearby.brief(new java.io.IOException()));
 	}
+
+	/** overpass-api.de tarayıcı gibi görünen kimliklere HTTP 406 veriyor (24 Ara): Overpass istekleri uygulama kimliğiyle gitmeli. */
+	@Test
+	public void overpassKimligiTarayiciDegil() {
+		org.junit.Assert.assertFalse(YoldaInfo.APP_UA.startsWith("Mozilla"));
+		org.junit.Assert.assertTrue(YoldaInfo.APP_UA.startsWith("Yolda/"));
+	}
 }

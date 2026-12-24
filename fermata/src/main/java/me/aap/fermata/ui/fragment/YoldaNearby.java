@@ -75,7 +75,7 @@ public final class YoldaNearby {
 		StringBuilder why = new StringBuilder(); // her sunucunun sonucu: araç logunda hangisinin neden düştüğü görünsün
 		for (String s : OVERPASS) {
 			try {
-				return parseRoadworks(YoldaInfo.get(s + "?data=" + URLEncoder.encode(q, "UTF-8")), la, lo, n);
+				return parseRoadworks(YoldaInfo.get(s + "?data=" + URLEncoder.encode(q, "UTF-8"), YoldaInfo.APP_UA), la, lo, n);
 			} catch (Exception ex) {
 				if (why.length() > 0) why.append(" · ");
 				why.append(java.net.URI.create(s).getHost()).append(": ").append(brief(ex));
@@ -179,7 +179,7 @@ public final class YoldaNearby {
 		StringBuilder why = new StringBuilder(); // her sunucunun sonucu: araç logunda hangisinin neden düştüğü görünsün
 		for (String s : OVERPASS) {
 			try {
-				return parse(YoldaInfo.get(s + "?data=" + URLEncoder.encode(q, "UTF-8")), la, lo, charger, n);
+				return parse(YoldaInfo.get(s + "?data=" + URLEncoder.encode(q, "UTF-8"), YoldaInfo.APP_UA), la, lo, charger, n);
 			} catch (Exception ex) {
 				if (why.length() > 0) why.append(" · ");
 				why.append(java.net.URI.create(s).getHost()).append(": ").append(brief(ex));
