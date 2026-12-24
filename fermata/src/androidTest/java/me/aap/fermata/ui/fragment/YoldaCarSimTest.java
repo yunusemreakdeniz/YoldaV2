@@ -56,7 +56,8 @@ public class YoldaCarSimTest {
 	public void start() throws Exception {
 		MainActivityDelegate.skipSetupThisRun = true;
 		String pkg = ctx().getPackageName();
-		for (String p : new String[]{"android.permission.READ_EXTERNAL_STORAGE", "android.permission.RECORD_AUDIO",
+		for (String p : new String[]{"android.permission.READ_EXTERNAL_STORAGE", "android.permission.READ_MEDIA_AUDIO",
+				"android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_IMAGES", "android.permission.RECORD_AUDIO",
 				"android.permission.POST_NOTIFICATIONS", "android.permission.ACCESS_FINE_LOCATION"}) {
 			try {
 				ui().grantRuntimePermission(pkg, p);

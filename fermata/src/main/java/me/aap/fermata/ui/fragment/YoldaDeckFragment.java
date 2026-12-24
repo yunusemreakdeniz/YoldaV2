@@ -4043,7 +4043,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			TextView tt = text(ctx, "Kartlar", 20, true, t.ink);
 			tt.setSingleLine(true);
 			ttl.addView(tt);
-			TextView ts = text(ctx, deck.size() + " kart · kaydır", 12, false, t.muted);
+			TextView ts = text(ctx, deck.size() + " kart · kaydır", 12, false, YoldaGlass.liquid(ctx) ? 0xE6FFFFFF : t.muted);
 			ts.setSingleLine(true);
 			ttl.addView(ts);
 			legible(tt);

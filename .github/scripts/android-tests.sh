@@ -5,7 +5,7 @@ set -u
 OUT=test-sonuclari
 mkdir -p "$OUT"
 code=0
-LIMIT=25; [ -n "${CLASSES:-}" ] && LIMIT=50
+LIMIT=25; [ -n "${CLASSES:-}" ] && LIMIT=80
 adb logcat -c || true
 adb logcat -v time -s YoldaTest:I YoldaUiUx:I YoldaClick:I AndroidRuntime:E YoldaV2:W Yolda:I chromium:E cr_AwContents:W DEBUG:F libc:F > "$OUT/canli-gunluk.txt" 2>&1 &
 LOGPID=$!

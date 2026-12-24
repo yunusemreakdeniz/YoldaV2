@@ -53,6 +53,12 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		});
 		waitIdle(1500);
 		screenshot("secici_liquid");
+		StringBuilder cut = new StringBuilder();
+		onMain(a -> {
+			cutChips(findPicker(a.findViewById(R.id.main_activity)), cut);
+			return null;
+		});
+		assertEquals("Temalar: sığmayan düğme yazısı", "", cut.toString());
 		tap("Cam görünümü: Klasik");
 		assertFalse("Klasik seçilmedi", YoldaGlass.liquid(ctx()));
 		screenshot("secici_klasik");
@@ -65,6 +71,27 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		screenshot("secici_mercekli");
 		assertEquals("Mercekli kart zemini", 3, cardLayers());
 		onMain(a -> YoldaThemePicker.hide(a));
+	}
+
+	private static View findPicker(View v) {
+		if ((v == null) || (v instanceof YoldaThemePicker)) return v;
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			View f = findPicker(g.getChildAt(i));
+			if (f != null) return f;
+		}
+		return null;
+	}
+
+	/** Ortalı düğme yazısı üç nokta olmadan da kesilebilir ("Havaya g", "Otomati"): gerçek genişliğe bakılır. */
+	private static void cutChips(View v, StringBuilder out) {
+		if (v == null) return;
+		if ((v instanceof android.widget.TextView t) && t.isClickable() && t.isShown() && (t.getLayout() != null)
+				&& (t.getLayout().getLineCount() > 0)) {
+			float need = t.getPaint().measureText(t.getText().toString());
+			int have = t.getWidth() - t.getTotalPaddingLeft() - t.getTotalPaddingRight();
+			if ((t.getLayout().getLineCount() == 1) && (need > have + 1)) out.append(t.getText()).append("; ");
+		}
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) cutChips(g.getChildAt(i), out);
 	}
 
 	private void tap(String desc) {

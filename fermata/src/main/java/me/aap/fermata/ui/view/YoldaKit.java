@@ -180,7 +180,7 @@ public final class YoldaKit {
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		tl.addView(tv, new LinearLayout.LayoutParams(-1, -2));
 		if ((sub != null) && !sub.isEmpty()) {
-			TextView sv = text(c, sub, 14, false, theme(c).muted);
+			TextView sv = text(c, sub, 14, false, YoldaGlass.liquid(c) ? 0xE6FFFFFF : theme(c).muted);
 			sv.setMaxLines(2); // uzun durum satırı ("Alınamadı (internet …") iki satıra iner
 			sv.setEllipsize(TextUtils.TruncateAt.END);
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);

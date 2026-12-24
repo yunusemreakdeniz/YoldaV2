@@ -149,6 +149,7 @@ public final class YoldaGlow extends Drawable {
 				bd.top + h * 0.10f, r * 0.55f, liquid ? 0x44 : 0x33);
 		int scene = YoldaSky.current();
 		YoldaSky.draw(c, sky, bd, scene, s); // hava durumuna göre sahne (yağmur, kar, güneş, yıldız)
+		if (liquid && (scene != YoldaSky.NONE)) shade(c, bd);
 		boolean settling = motion && ((c1 != t1) || (c2 != t2));
 		if (settling) { // renk geçişi: en çok ~30 kare (her vsync'te tam ekran yeniden çizim kaydırmayı yoruyordu)
 			unscheduleSelf(tick);
@@ -181,9 +182,28 @@ public final class YoldaGlow extends Drawable {
 		int scene = YoldaSky.current();
 		boolean anim = drift && motion && (scene != YoldaSky.NONE);
 		YoldaSky.draw(c, sky, bd, scene, anim ? ((now - start) / 1000f) : 0f);
+		if (scene != YoldaSky.NONE) shade(c, bd);
 		unscheduleSelf(tick);
 		if ((c1 != t1) || (c2 != t2)) scheduleSelf(tick, now + gap);
 		else if (anim) scheduleSelf(tick, now + Math.max(holding(now) ? Math.max(50, minFrameMs) : minFrameMs, YoldaSky.frameMs(scene)));
+	}
+
+	private android.graphics.LinearGradient shade;
+	private final Paint shadeP = new Paint();
+	private int shadeH, shadeTop;
+
+	/** Liquid zemini parlak: bulut / kar üst kenarda başlıkların alt satırını okunmaz yapıyordu, orada hafif koyultulur. */
+	private void shade(Canvas c, Rect bd) {
+		int h = Math.round(bd.height() * 0.45f);
+		if ((shade == null) || (h != shadeH) || (bd.top != shadeTop)) {
+			shadeH = h;
+			shadeTop = bd.top;
+			shade = new android.graphics.LinearGradient(0, bd.top, 0, bd.top + h, new int[]{YoldaStyle.alpha(base, 0.50f),
+					YoldaStyle.alpha(base, 0.42f), YoldaStyle.alpha(base, 0f)}, new float[]{0f, 0.5f, 1f},
+					android.graphics.Shader.TileMode.CLAMP);
+			shadeP.setShader(shade);
+		}
+		c.drawRect(bd.left, bd.top, bd.right, bd.top + h, shadeP);
 	}
 
 	private static int far(int a, int b) {

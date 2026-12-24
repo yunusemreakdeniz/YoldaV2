@@ -434,7 +434,7 @@ public final class YoldaThemePicker extends FrameLayout {
 		TextView b = text(ctx, label, 15, true, on ? YoldaGlass.primaryInk(ctx, 0xFF111111) : 0xFFFFFFFF);
 		b.setGravity(Gravity.CENTER);
 		// dar telefonda "Havaya göre" iki satıra bölünüp kesiliyor, "Yıldızlı gece" kenara yapışıyordu: tek satır, sığana dek küçülür
-		b.setSingleLine(true);
+		YoldaKit.shrinkable(b); // setSingleLine olmaz: Android otomatik boyutu o durumda çalıştırmıyor ("Havaya g…")
 		b.setPadding(dp(8), 0, dp(8), 0);
 		b.setAutoSizeTextTypeUniformWithConfiguration(10, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
 		GradientDrawable g = new GradientDrawable();
