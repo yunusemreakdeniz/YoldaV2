@@ -116,16 +116,25 @@ public final class YoldaThemePicker extends FrameLayout {
 		col.addView(mode);
 
 		// Cam görünümü: temadan ayrı seçim, bütün temalarda geçerli (tasarım onayı 24 Ara)
-		boolean liquid = YoldaGlass.liquid(ctx);
+		String glass = YoldaGlass.style(ctx);
 		col.addView(section(ctx, "Cam görünümü"));
-		LinearLayout gr = new LinearLayout(ctx);
-		gr.setPadding(0, dp(8), 0, dp(4));
-		gr.addView(glassOption(ctx, "Klasik", "koyu, sade kartlar", false, !liquid), new LinearLayout.LayoutParams(0, dp(112), 1f));
-		LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(0, dp(112), 1f);
-		gl.leftMargin = dp(10);
-		gr.addView(glassOption(ctx, "Liquid", "ışıklı, renkli cam", true, liquid), gl);
-		col.addView(gr);
-		col.addView(note(ctx, "Bütün temalarda geçerli; rengi seçtiğin temadan alır."));
+		boolean one = getResources().getDisplayMetrics().widthPixels > dp(560); // üçü yan yana; dar telefonda üçüncü altta
+		String[][] looks = {{YoldaGlass.CLASSIC, "Klasik", "koyu, sade kartlar"}, {YoldaGlass.LIQUID, "Liquid", "ışıklı, renkli cam"},
+				{YoldaGlass.LENS, "Mercekli Liquid", "kenarında ışığı büken cam"}};
+		LinearLayout gr = null;
+		for (int i = 0; i < looks.length; i++) {
+			if ((i == 0) || (!one && (i == 2))) {
+				gr = new LinearLayout(ctx);
+				gr.setPadding(0, dp(8), 0, dp(2));
+				col.addView(gr);
+			}
+			LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(0, dp(112), 1f);
+			if (gr.getChildCount() > 0) gl.leftMargin = dp(10);
+			gr.addView(glassOption(ctx, looks[i][1], looks[i][2], looks[i][0], looks[i][0].equals(glass)), gl);
+		}
+		col.addView(note(ctx, (YoldaGlass.LENS.equals(glass) && !YoldaLens.supported())
+				? "Bütün temalarda geçerli. Işığın bükülmesi Android 13 ister; bu telefonda saydam kart ve kalın kenar görünür."
+				: "Bütün temalarda geçerli; rengi seçtiğin temadan alır."));
 
 		// Hava efekti: Otomatik (havaya göre), Kapalı ya da her zaman seçilen efekt
 		col.addView(section(ctx, "Hava efekti"));
@@ -167,8 +176,45 @@ public final class YoldaThemePicker extends FrameLayout {
 		}
 	}
 
+	/** Mercekli görünümün kıvrımlı zemini, seçenek kutusunun köşesinde kırpılmış. */
+	private android.graphics.drawable.Drawable lensPreview(YoldaStyle.Theme t) {
+		android.graphics.Bitmap b = YoldaLens.preview(t, 240, 112);
+		return new android.graphics.drawable.Drawable() {
+			private final android.graphics.Paint p = new android.graphics.Paint(3); // yumuşak kenar + süzgeç
+
+			@Override
+			protected void onBoundsChange(android.graphics.Rect r) {
+				android.graphics.BitmapShader s = new android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP,
+						android.graphics.Shader.TileMode.CLAMP);
+				android.graphics.Matrix m = new android.graphics.Matrix();
+				m.setScale(r.width() / 240f, r.height() / 112f);
+				s.setLocalMatrix(m);
+				p.setShader(s);
+			}
+
+			@Override
+			public void draw(android.graphics.Canvas c) {
+				c.drawRoundRect(new android.graphics.RectF(getBounds()), dp(18), dp(18), p);
+			}
+
+			@Override
+			public void setAlpha(int a) {
+			}
+
+			@Override
+			public void setColorFilter(android.graphics.ColorFilter f) {
+			}
+
+			@Override
+			public int getOpacity() {
+				return android.graphics.PixelFormat.TRANSLUCENT;
+			}
+		};
+	}
+
 	/** Cam görünümü seçeneği: temanın ışıkları üstünde küçük bir kart ve düğmeyle önizleme. */
-	private View glassOption(Context ctx, String name, String hint, boolean liquid, boolean sel) {
+	private View glassOption(Context ctx, String name, String hint, String style, boolean sel) {
+		boolean liquid = !YoldaGlass.CLASSIC.equals(style), lens = YoldaGlass.LENS.equals(style);
 		YoldaStyle.Theme t = YoldaStyle.current(ctx);
 		FrameLayout f = new FrameLayout(ctx);
 		GradientDrawable base = new GradientDrawable();
@@ -183,12 +229,13 @@ public final class YoldaThemePicker extends FrameLayout {
 		edge.setCornerRadius(dp(18));
 		edge.setColor(0);
 		edge.setStroke(dp(sel ? 3 : 1), sel ? 0xFFFFFFFF : 0x33FFFFFF);
-		f.setBackground(new LayerDrawable(new android.graphics.drawable.Drawable[]{base, glow, edge}));
+		f.setBackground(new LayerDrawable(new android.graphics.drawable.Drawable[]{lens ? lensPreview(t) : base,
+				lens ? new GradientDrawable() : glow, edge}));
 		f.setClickable(true);
 		f.setContentDescription("Cam görünümü: " + name + (sel ? " (seçili)" : ""));
 		f.setOnClickListener(v -> {
-			if (YoldaGlass.liquid(ctx) == liquid) return;
-			YoldaGlass.setLiquid(ctx, liquid);
+			if (YoldaGlass.style(ctx).equals(style)) return;
+			YoldaGlass.setStyle(ctx, style);
 			YoldaStyle.haptic(this);
 			render();
 		});

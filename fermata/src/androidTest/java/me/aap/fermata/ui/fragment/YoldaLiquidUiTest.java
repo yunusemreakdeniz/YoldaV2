@@ -23,7 +23,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 	@Before
 	@Override
 	public void start() {
-		YoldaGlass.setLiquid(ctx(), true);
+		YoldaGlass.setStyle(ctx(), style());
 		super.start();
 	}
 
@@ -32,6 +32,10 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 	public void stop() {
 		YoldaGlass.setLiquid(ctx(), false);
 		super.stop();
+	}
+
+	String style() {
+		return YoldaGlass.LIQUID;
 	}
 
 	@Override
@@ -56,6 +60,10 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		tap("Cam görünümü: Liquid");
 		assertTrue("Liquid seçilmedi", YoldaGlass.liquid(ctx()));
 		assertEquals("Liquid kart zemini", 2, cardLayers());
+		tap("Cam görünümü: Mercekli Liquid");
+		assertTrue("Mercekli seçilmedi", YoldaGlass.lens(ctx()));
+		screenshot("secici_mercekli");
+		assertEquals("Mercekli kart zemini", 3, cardLayers());
 		onMain(a -> YoldaThemePicker.hide(a));
 	}
 

@@ -31,7 +31,7 @@ import me.aap.fermata.ui.fragment.YoldaKokpitPalette;
  */
 public final class YoldaGlass {
 	public static final String PREF = "glass_style";
-	public static final String CLASSIC = "classic", LIQUID = "liquid";
+	public static final String CLASSIC = "classic", LIQUID = "liquid", LENS = "lens";
 	/** Liquid'de deste kartının köşesi (dp); Klasik'te 26. */
 	public static final int CARD_RADIUS = 32;
 	/** Beyaz yazının okunması için en düşük kontrast (WCAG AA 4,5). */
@@ -40,8 +40,24 @@ public final class YoldaGlass {
 	private YoldaGlass() {
 	}
 
+	/** Seçili görünüm: {@link #CLASSIC}, {@link #LIQUID} ya da {@link #LENS}. */
+	public static String style(Context ctx) {
+		String s = YoldaStyle.prefs(ctx).getString(PREF, CLASSIC);
+		return (LIQUID.equals(s) || LENS.equals(s)) ? s : CLASSIC;
+	}
+
+	/** İki Liquid görünümünden biri mi (renkler ve ana düğmeler ortak). */
 	public static boolean liquid(Context ctx) {
-		return LIQUID.equals(YoldaStyle.prefs(ctx).getString(PREF, CLASSIC));
+		return !CLASSIC.equals(style(ctx));
+	}
+
+	/** Mercekli Liquid: kenarda ışığı büken cam ({@link YoldaLens}). */
+	public static boolean lens(Context ctx) {
+		return LENS.equals(style(ctx));
+	}
+
+	public static void setStyle(Context ctx, String style) {
+		YoldaStyle.prefs(ctx).edit().putString(PREF, style).apply();
 	}
 
 	public static void setLiquid(Context ctx, boolean on) {
@@ -50,7 +66,15 @@ public final class YoldaGlass {
 
 	/** Elle çizilen yüzeye Liquid'de ışıklı kenar ekler; yüzeyin rengi sonradan değişse de çalışır. */
 	public static Drawable wrap(Context ctx, GradientDrawable g) {
-		return liquid(ctx) ? new Layers(g, new Rim(g, density(ctx), 1f)) : g;
+		if (!liquid(ctx)) return g;
+		if (lens(ctx)) {
+			float d = density(ctx);
+			android.content.res.ColorStateList c = g.getColor();
+			boolean solid = (c != null) && (Color.alpha(c.getDefaultColor()) > 0xC0); // dolu düğme: arkası görünmez
+			return solid ? new Layers(g, new YoldaLens.Edge(g, d))
+					: new Layers(new YoldaLens.Pane(g, d, false, 0), g, new YoldaLens.Edge(g, d));
+		}
+		return new Layers(g, new Rim(g, density(ctx), 1f));
 	}
 
 	/** Elle çizilen yüzeyi görünüme koyar: Klasik'te olduğu gibi, Liquid'de ışıklı kenarla. */
@@ -132,11 +156,13 @@ public final class YoldaGlass {
 	/** Yarı saydam cam: temanın koyu tonu + sol üstten sağ alta beyaz dolgu + kenar ışığı. */
 	static Drawable surface(Context ctx, YoldaStyle.Theme t, float radiusDp, int c1, int c2, int c3) {
 		float d = density(ctx);
+		boolean lens = lens(ctx);
 		GradientDrawable tint = new GradientDrawable();
-		tint.setColor(YoldaStyle.alpha(t.base, (radiusDp >= 100) ? 0.26f : 0.40f));
+		tint.setColor(YoldaStyle.alpha(t.base, lens ? ((radiusDp >= 100) ? 0.16f : 0.30f) : (radiusDp >= 100) ? 0.26f : 0.40f));
 		tint.setCornerRadius(radiusDp * d);
 		GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2, c3});
 		fill.setCornerRadius(radiusDp * d);
+		if (lens) return new Layers(new YoldaLens.Pane(fill, d, false, 0), tint, fill, new YoldaLens.Edge(fill, d));
 		return new Layers(tint, fill, new Rim(fill, d, 1f));
 	}
 
@@ -146,6 +172,12 @@ public final class YoldaGlass {
 	 */
 	public static Drawable card(Context ctx, int base, int c1, int c2, boolean calm) {
 		float d = density(ctx), r = CARD_RADIUS * d;
+		if (lens(ctx)) { // kartın içinden (bulanık) zemin geçer, kenarında bükülür
+			GradientDrawable s = new GradientDrawable();
+			s.setCornerRadius(r);
+			int tint = deep(YoldaKokpitPalette.blend(base | 0xFF000000, c1 | 0xFF000000, calm ? 0.06f : 0.14f));
+			return new Layers(new YoldaLens.Pane(s, d, true, tint), s, new YoldaLens.Edge(s, d));
+		}
 		GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, cardColors(base, c1, c2, calm));
 		g.setCornerRadius(r);
 		return new Layers(g, new Rim(g, d, 1f));
@@ -201,7 +233,7 @@ public final class YoldaGlass {
 		}
 	}
 
-	/** Gölge ve kırpma ilk katmanın biçimini kullanır. */
+	/** Gölge ve kırpma ilk düz yüzeyin biçimini kullanır. */
 	private static final class Layers extends LayerDrawable {
 		Layers(Drawable... l) {
 			super(l);
@@ -209,7 +241,11 @@ public final class YoldaGlass {
 
 		@Override
 		public void getOutline(@NonNull Outline o) {
-			getDrawable(0).getOutline(o);
+			for (int i = 0; i < getNumberOfLayers(); i++) {
+				if (!(getDrawable(i) instanceof GradientDrawable g)) continue;
+				g.getOutline(o);
+				return;
+			}
 		}
 	}
 
@@ -226,17 +262,21 @@ public final class YoldaGlass {
 		private int alpha = 255;
 
 		Rim(GradientDrawable shape, float density, float strength) {
+			this(shape, density, strength, 1.3f);
+		}
+
+		Rim(GradientDrawable shape, float density, float strength, float widthDp) {
 			this.shape = shape;
 			d = density;
 			k = strength;
 			edge.setStyle(Paint.Style.STROKE);
-			edge.setStrokeWidth(Math.max(1f, 1.3f * d));
+			edge.setStrokeWidth(Math.max(1f, widthDp * d));
 			inner.setStyle(Paint.Style.STROKE);
 			inner.setStrokeWidth(Math.max(1f, d));
 		}
 
 		private int white(float a) {
-			return Color.argb(Math.round(255 * a * k), 255, 255, 255);
+			return Color.argb(Math.min(255, Math.round(255 * a * k)), 255, 255, 255);
 		}
 
 		@Override

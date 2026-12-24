@@ -1098,7 +1098,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(radius));
 		boolean liquid = YoldaGlass.liquid(ctx);
-		g.setColor((mix(t.base | 0xFF000000, 0xFFFFFFFF, 0.07f) & 0x00FFFFFF) | (liquid ? 0x80000000 : 0xE6000000));
+		g.setColor((mix(t.base | 0xFF000000, 0xFFFFFFFF, 0.07f) & 0x00FFFFFF) | (YoldaGlass.lens(ctx) ? 0x57000000 : liquid ? 0x80000000 : 0xE6000000));
 		if (!liquid) g.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
 		return YoldaGlass.wrap(ctx, g);
 	}
@@ -2138,10 +2138,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Panel kart renkleri seçili temadan (tema değişince yeniden kurulur). */
 	private YoldaKokpitPalette kp() {
-		boolean liquid = YoldaGlass.liquid(safeCtx());
-		if ((kpCache == null) || (kpTheme != t) || (kpLiquid != liquid)) {
+		String gs = YoldaGlass.style(safeCtx());
+		boolean liquid = !YoldaGlass.CLASSIC.equals(gs), lens = YoldaGlass.LENS.equals(gs);
+		if ((kpCache == null) || (kpTheme != t) || !gs.equals(kpLiquid)) {
 			kpTheme = t;
-			kpLiquid = liquid;
+			kpLiquid = gs;
 			YoldaKokpitPalette p = (t == null) ? YoldaKokpitPalette.of(K_GOLD, new int[0], YoldaKokpitPalette.NOBLE)
 					: YoldaKokpitPalette.of(t.accent, t.blobs, t.cards);
 			// Yüzeyler nötr koyu cam (yarı saydam): zemin (tema + hava efekti) kartların arkasından görünür. Temanın
@@ -2149,8 +2150,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			kpCache = new YoldaKokpitPalette(p.accent(), 0xB8181A20, 0xB8121419, 0xC70E1014, 0x2EFFFFFF);
 			if (liquid && (t != null)) { // Liquid: daha saydam, temanın koyu tonunda; kenarı ışık verir
 				int b = t.base | 0xFF000000;
-				kpCache = new YoldaKokpitPalette(p.accent(), YoldaStyle.alpha(mix(b, 0xFFFFFFFF, 0.06f), 0.50f),
-						YoldaStyle.alpha(b, 0.44f), YoldaStyle.alpha(b, 0.60f), 0x00FFFFFF);
+				kpCache = new YoldaKokpitPalette(p.accent(), YoldaStyle.alpha(mix(b, 0xFFFFFFFF, 0.06f), lens ? 0.34f : 0.50f),
+						YoldaStyle.alpha(b, lens ? 0.40f : 0.44f), YoldaStyle.alpha(b, lens ? 0.50f : 0.60f), 0x00FFFFFF);
 			}
 		}
 		return kpCache;
@@ -2160,7 +2161,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private YoldaKokpitPalette kpCache;
 	@Nullable
 	private Object kpTheme;
-	private boolean kpLiquid;
+	private String kpLiquid;
 
 	/** Kokpit kuyusu: temanın renginde koyu yüzey (canlı temada hafif geçiş), ince çerçeve (öne çıkan kart vurguda). */
 	private android.graphics.drawable.Drawable kWell(int radiusDp, boolean hero, int accent) {

@@ -12,6 +12,10 @@ on:
         description: 'Yalnız bu cihaz test sınıfları (boşlukla; boş: hepsi), ör. YoldaAtoZTest'
         required: false
         default: ''
+      api:
+        description: 'Emülatör Android API düzeyi (mercekli cam 33+ ister)'
+        required: false
+        default: '31'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.classes }}
@@ -114,7 +118,7 @@ jobs:
         env:
           NO_GS: true
         with:
-          api-level: 31
+          api-level: ${{ github.event.inputs.api || '31' }}
           target: google_apis
           arch: x86_64
           ram-size: 4096M

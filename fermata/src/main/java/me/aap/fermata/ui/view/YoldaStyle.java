@@ -949,10 +949,24 @@ public final class YoldaStyle {
 		YoldaSky.load(root.getContext());
 		// V2: kart renginde ışıltılı zemin tüm ekranda (kenar payları dahil)
 		root.setBackground(DECK ? glow(root.getContext()) : new BackdropDrawable(current(root.getContext())));
+		YoldaLens.watch(root);
 	}
 
 	private static YoldaGlow glow(Context ctx) {
-		return new YoldaGlow(current(ctx), YoldaGlass.liquid(ctx));
+		return new YoldaGlow(current(ctx), YoldaGlass.liquid(ctx), YoldaGlass.lens(ctx));
+	}
+
+	/** Görünümün arkasındaki ortak zeminin kökü: aynı pencere, yoksa (açılan pencere) aynı ekran. */
+	static synchronized View backdropFor(View v) {
+		View same = null;
+		for (WeakReference<View> r : backdropHosts) {
+			View h = r.get();
+			if ((h == null) || !h.isAttachedToWindow()) continue;
+			if (h.getRootView() == v.getRootView()) return h;
+			if ((h.getDisplay() != null) && (v.getDisplay() != null)
+					&& (h.getDisplay().getDisplayId() == v.getDisplay().getDisplayId())) same = h;
+		}
+		return same;
 	}
 
 	/** Tema değişince ortak zemini yenile (önceden yalnız en son açılan ekranınki yenileniyordu). */

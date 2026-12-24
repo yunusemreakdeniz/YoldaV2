@@ -30,15 +30,32 @@ public final class YoldaGlow extends Drawable {
 	/** Liquid cam: ışıklar daha canlı (cam ancak arkasında renk varsa cam gibi durur). */
 	private final boolean liquid;
 
-	public YoldaGlow(YoldaStyle.Theme t, boolean liquid) {
+	/** Mercekli görünümde zemin görüntüsü (yoksa null). */
+	@Nullable
+	private final YoldaLens lens;
+	private final int c3;
+	private long composedAt;
+
+	@Nullable
+	YoldaLens lens() {
+		return lens;
+	}
+
+	int minFrameMs() {
+		return minFrameMs;
+	}
+
+	public YoldaGlow(YoldaStyle.Theme t, boolean liquid, boolean lensOn) {
 		this.liquid = liquid;
+		lens = lensOn ? new YoldaLens() : null;
+		c3 = lensOn ? YoldaLens.light(t.blobs[1]) : 0;
 		base = t.base | 0xFF000000;
 		c1 = t1 = lit(t.blobs[0]);
 		c2 = t2 = lit(t.blobs[2]);
 	}
 
 	private int lit(int c) {
-		return liquid ? YoldaGlass.light(c) : c;
+		return (lens != null) ? YoldaLens.light(c) : liquid ? YoldaGlass.light(c) : c;
 	}
 
 	/** Etkinliğin kökündeki ışıltı (yoksa null). */
@@ -109,6 +126,10 @@ public final class YoldaGlow extends Drawable {
 		Rect bd = getBounds();
 		float w = bd.width(), h = bd.height();
 		if ((w <= 0) || (h <= 0)) return;
+		if (lens != null) {
+			drawLens(c, bd);
+			return;
+		}
 		c.drawColor(base);
 		boolean motion = motionOn();
 		boolean anim = drift && motion;
@@ -139,6 +160,35 @@ public final class YoldaGlow extends Drawable {
 			unscheduleSelf(tick);
 			scheduleSelf(tick, SystemClock.uptimeMillis() + Math.max(minFrameMs, YoldaSky.frameMs(scene)));
 		}
+	}
+
+	/**
+	 * Mercekli zemin: ışık kıvrımları durağan (camların gösterdiğiyle hep aynı kalsın), yalnız kartın rengine geçer ve
+	 * hava sahnesi oynar. Renk geçişinde görüntü seyrek yenilenir (her yenileme camları da yeniler).
+	 */
+	private void drawLens(Canvas c, Rect bd) {
+		long now = SystemClock.uptimeMillis();
+		boolean motion = motionOn();
+		int gap = Math.max(80, 2 * minFrameMs);
+		if (((c1 != t1) || (c2 != t2)) && (now - composedAt >= gap)) {
+			boolean near = !motion || (far(c1, t1) + far(c2, t2) < 24);
+			c1 = near ? t1 : towards(c1, t1, 0.45f);
+			c2 = near ? t2 : towards(c2, t2, 0.45f);
+			composedAt = now;
+		}
+		lens.compose(bd.width(), bd.height(), base, c1, c2, c3);
+		lens.draw(c, bd);
+		int scene = YoldaSky.current();
+		boolean anim = drift && motion && (scene != YoldaSky.NONE);
+		YoldaSky.draw(c, sky, bd, scene, anim ? ((now - start) / 1000f) : 0f);
+		unscheduleSelf(tick);
+		if ((c1 != t1) || (c2 != t2)) scheduleSelf(tick, now + gap);
+		else if (anim) scheduleSelf(tick, now + Math.max(holding(now) ? Math.max(50, minFrameMs) : minFrameMs, YoldaSky.frameMs(scene)));
+	}
+
+	private static int far(int a, int b) {
+		return Math.abs(((a >> 16) & 0xFF) - ((b >> 16) & 0xFF)) + Math.abs(((a >> 8) & 0xFF) - ((b >> 8) & 0xFF))
+				+ Math.abs((a & 0xFF) - (b & 0xFF));
 	}
 
 	private void blob(Canvas c, int color, float x, float y, float r, int alpha) {

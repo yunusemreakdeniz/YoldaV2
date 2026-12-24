@@ -2162,16 +2162,16 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	/** Uygulanan kart renkleri kipi (değişince ekranlar yeniden boyanır). */
 	private String appliedCardColors;
-	private Boolean appliedLiquid;
+	private String appliedGlass;
 
 	private void yoldaRefreshThemeIfChanged() {
 		int i = me.aap.fermata.ui.view.YoldaStyle.index(getContext());
 		String cc = me.aap.fermata.ui.view.YoldaCardColors.mode(getContext());
 		boolean ccChanged = (appliedCardColors != null) && !appliedCardColors.equals(cc);
 		appliedCardColors = cc;
-		boolean liquid = me.aap.fermata.ui.view.YoldaGlass.liquid(getContext()); // cam görünümü de aynı yoldan yenilenir
-		boolean glassChanged = (appliedLiquid != null) && (appliedLiquid != liquid);
-		appliedLiquid = liquid;
+		String glass = me.aap.fermata.ui.view.YoldaGlass.style(getContext()); // cam görünümü de aynı yoldan yenilenir
+		boolean glassChanged = (appliedGlass != null) && !appliedGlass.equals(glass);
+		appliedGlass = glass;
 		if ((i == appliedTheme) && !ccChanged && !glassChanged) return;
 		boolean first = appliedTheme < 0;
 		appliedTheme = i;
@@ -2182,6 +2182,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		Context ctx = getContext();
 		appliedTheme = me.aap.fermata.ui.view.YoldaStyle.index(ctx);
 		me.aap.fermata.ui.view.YoldaStyle.refreshBackdrop(ctx);
+		if (yoldaStageBg && (yoldaStageView != null)) paintStage(yoldaStageView);
 		try {
 			if (navBar instanceof me.aap.fermata.ui.view.FermataNavBarView nb) nb.applyYoldaPill();
 		} catch (Throwable ignore) {
@@ -2244,6 +2245,23 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Nullable
 	private AppCompatImageView yoldaFullBtn;
 	private boolean yoldaStageBg;
+	@Nullable
+	private View yoldaStageView;
+
+	/** Çalışma alanının ince cam çerçevesi; mercekli görünümde yok (cam üstüne cam kalabalık yapıyordu, tasarım 24 Ara). */
+	private static void paintStage(View b) {
+		if (me.aap.fermata.ui.view.YoldaGlass.lens(b.getContext())) {
+			b.setBackground(null);
+			return;
+		}
+		float d = b.getResources().getDisplayMetrics().density;
+		android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+				android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x0CFFFFFF, 0x05FFFFFF});
+		g.setCornerRadius(24 * d);
+		g.setStroke(Math.max(1, Math.round(d)), 0x16FFFFFF);
+		me.aap.fermata.ui.view.YoldaGlass.paint(b, g);
+	}
+
 	@Nullable
 	private android.graphics.drawable.Drawable yoldaBodyBg;
 
@@ -2668,11 +2686,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		boolean stage = show || areaFull;
 		if (stage && !yoldaStageBg) {
 			yoldaBodyBg = b.getBackground();
-			android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-					android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x0CFFFFFF, 0x05FFFFFF});
-			g.setCornerRadius(toIntPx(ctx, 24));
-			g.setStroke(Math.max(1, toIntPx(ctx, 1)), 0x16FFFFFF);
-			me.aap.fermata.ui.view.YoldaGlass.paint(b, g);
+			yoldaStageView = b;
+			paintStage(b);
 			yoldaStageBg = true;
 		} else if (!stage && yoldaStageBg) {
 			b.setBackground(yoldaBodyBg);
@@ -2871,7 +2886,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			}
 			appliedTheme = me.aap.fermata.ui.view.YoldaStyle.index(ctx);
 			appliedCardColors = me.aap.fermata.ui.view.YoldaCardColors.mode(ctx);
-			appliedLiquid = me.aap.fermata.ui.view.YoldaGlass.liquid(ctx);
+			appliedGlass = me.aap.fermata.ui.view.YoldaGlass.style(ctx);
 			themeTickOn = true;
 			App.get().getHandler().postDelayed(autoThemeTick, 5_000);
 		}
