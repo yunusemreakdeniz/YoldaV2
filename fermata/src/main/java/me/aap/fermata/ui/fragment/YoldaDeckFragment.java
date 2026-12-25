@@ -4579,8 +4579,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// Yatayda kartlar geniş (yanlarda komşu kartların ucu görünür kalır)
 		// Araçta da telefonun yatay görünümüyle aynı ölçüler (araç ekranı yatay telefon gibi)
 		int nw = Math.min(Math.round(w * (wide ? 0.74f : 0.8f)), dp(wide ? 820 : 620));
-		if (soloDeck()) // yan kartlar gizli: kart alanı doldurur (sağa sıkışık kalmasın); sol sütun yoksa mikrofona yer
-			nw = Math.min(w - dp(floatMic() ? 98 : 20), dp(860));
+		if (soloDeck()) // yan kartlar gizli: kart alanı doldurur (sağa sıkışık kalmasın)
+			nw = Math.min(w - dp(20), dp(860));
 		int nh = Math.min(h - dp(18), wide ? dp(460) : dp(620)); // altta kartın gölgesine pay
 		if (YoldaStyle.v5 && !soloDeck()) { // v5: kart biraz küçük, sağda ve solda komşu kartlar az görünür
 			// dar çalışma alanında (araç, <560 dp) kart alanın çoğu: %68'de başlık kesiliyordu ("DEVAM…", "Kaldığın y…")
@@ -4604,12 +4604,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		cardW = nw;
 		cardH = nh;
 		int pad = (w - cardW) / 2;
-		int padL = pad, padR = pad;
-		if (soloDeck() && floatMic()) { // yüzen mikrofon solda: kart onun sağından başlar (üstüne binmesin)
-			padL = dp(84);
-			padR = Math.max(0, w - cardW - padL);
-		}
-		list.setPadding(padL, 0, padR, 0);
+		// sayfa aynı ölçüyle yeniden kurulunca kart boyu değişmemiş sayılıyor, liste ilk yerleşimdeki (boşluksuz) yerinde
+		// kalıyordu: kart kenar boşluğu kadar solda ve soluk duruyordu
+		boolean padded = (list.getPaddingLeft() != pad) || (list.getPaddingRight() != pad);
+		int keep = padded ? centerPosition() : -1;
+		list.setPadding(pad, 0, pad, 0);
+		if (!changed && padded && (keep >= 0)) scrollToCard(keep);
 		if (changed) {
 			adapter.notifyDataSetChanged();
 			int hc = homeCardIndex();
@@ -8482,10 +8482,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			c.setScaleX(s);
 			c.setScaleY(s);
 			c.setTranslationX(-d * cardW * 0.30f); // komşular merkeze çekilip ortadakinin arkasında kalır
-			// yatay / araç: yan kartlar tamamen söner (koyu temada içi boş levha ve kenar çizgisi gibi duruyordu);
+			// yan kartlar tamamen söner (içi boş levha ve kenar çizgisi gibi duruyordu; dikey telefonda da);
 			// kaydırırken yumuşakça belirir, yerlerini sayfa noktaları gösterir
-			boolean solo = soloDeck();
-			c.setAlpha(solo ? Math.max(0f, 1f - ad * 1.8f) : (1f - 0.45f * Math.min(ad, 1f)));
+			c.setAlpha(Math.max(0f, 1f - ad * 1.8f));
 			c.setRotationY(-Math.max(-1f, Math.min(1f, d)) * 6f);
 			c.setCameraDistance(cardW * 12f);
 			if (!lowFx) c.setTranslationZ(dp(12) * (1f - Math.min(ad, 1f)));
@@ -8497,11 +8496,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		list.invalidate();
 		updateGlow();
-	}
-
-	/** Sol sütun yok: mikrofon kartın solunda yüzüyor, ona yer ayrılır. */
-	private boolean floatMic() {
-		return (deckSide == null) && !(YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible());
 	}
 
 	/** Yatay / araç Destesi: tek kart (yan kartlar gizli, kart geniş). */

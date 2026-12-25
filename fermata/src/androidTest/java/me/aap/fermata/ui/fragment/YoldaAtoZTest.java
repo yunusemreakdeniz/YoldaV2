@@ -1633,6 +1633,24 @@ public class YoldaAtoZTest {
 				waitIdle(2500);
 				android.graphics.Rect again = onMain(a -> sigRect(deck(a).getView()));
 				assertEquals(name + ": imza yeniden kurulunca aynı yerde kalmalı", first, again);
+				if (!"deck".equals(view)) continue;
+				// aynı ölçüyle yeniden kurulan destede kart kenar boşluğu kadar solda ve soluk kalıyordu
+				onMain(a -> call(deck(a), "forceRebuild"));
+				waitIdle(2500);
+				shot("deste_yeniden_kuruldu" + (land ? "_yatay" : ""));
+				String off = onMain(a -> {
+					androidx.recyclerview.widget.RecyclerView rv = (androidx.recyclerview.widget.RecyclerView) field(deck(a), "list");
+					StringBuilder b = new StringBuilder();
+					boolean centered = false;
+					for (int i = 0; i < rv.getChildCount(); i++) {
+						View c = rv.getChildAt(i);
+						int d = Math.abs((c.getLeft() + c.getRight()) / 2 - rv.getWidth() / 2);
+						if (d <= 4) centered = c.getAlpha() > 0.98f;
+						else if (c.getAlpha() > 0.05f) b.append("yan kart görünüyor ").append(c.getAlpha()).append(" (").append(d).append(" px); ");
+					}
+					return b + (centered ? "" : "ortada tam görünen kart yok");
+				});
+				assertEquals(name + ": yeniden kurulan deste", "", off);
 			}
 		} finally {
 			scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));

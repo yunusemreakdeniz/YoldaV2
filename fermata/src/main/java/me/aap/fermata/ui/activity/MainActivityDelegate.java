@@ -1620,6 +1620,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 		View title = tb.findViewById(me.aap.utils.R.id.tool_bar_title);
 		if ((title != null) && (title.getMinimumHeight() < minH)) title.setMinimumHeight(minH);
+		if (title instanceof android.widget.TextView tt) // kutu 48dp olunca yazı üstte kalıyor, düğmelerle hizasız duruyordu
+			tt.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
 		// dar telefonda düğmeler arasında "Playlis…", "Favori…" diye kesiliyordu: başlığın eni sabit (kısıt), Android'in
 		// kendi otomatik boyutu güvenle küçültür (elle küçültme bu ekranlarda yerleşimi boşa çıkarmıyordu)
 		if ((title instanceof android.widget.TextView tt) && (androidx.core.widget.TextViewCompat.getAutoSizeTextType(tt)
