@@ -69,7 +69,9 @@ public final class YoldaArt {
 		if (test) return;
 		try {
 			MediaSessionCallback cb = a.getMediaSessionCallback();
+			boolean was = playing;
 			playing = cb.isPlaying() || me.aap.fermata.ui.fragment.YoldaMusicPlayer.webPlaying();
+			if (was != playing) YoldaStyle.invalidateBackdrop(); // zemindeki dalgalar başlasın / yatışsın
 			MediaLib.PlayableItem pi = a.getCurrentPlayable();
 			if ((!playing && YoldaNowPlaying.isStopped(cb)) || ((pi != null) && pi.isStream())) {
 				set(null, null);

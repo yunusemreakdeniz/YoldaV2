@@ -31,7 +31,7 @@ import me.aap.fermata.ui.fragment.YoldaKokpitPalette;
  */
 public final class YoldaGlass {
 	public static final String PREF = "glass_style";
-	public static final String CLASSIC = "classic", LIQUID = "liquid", LENS = "lens";
+	public static final String CLASSIC = "classic", LIQUID = "liquid", LENS = "lens", METAL = "metal";
 	/** Liquid'de deste kartının köşesi (dp); Klasik'te 26. */
 	public static final int CARD_RADIUS = 40;
 	/** Beyaz yazının okunması için en düşük kontrast (WCAG AA 4,5). */
@@ -40,20 +40,44 @@ public final class YoldaGlass {
 	private YoldaGlass() {
 	}
 
-	/** Seçili görünüm: {@link #CLASSIC}, {@link #LIQUID} ya da {@link #LENS}. */
+	/** Seçili görünüm: {@link #CLASSIC}, {@link #LIQUID}, {@link #LENS} ya da {@link #METAL}. */
 	public static String style(Context ctx) {
 		String s = YoldaStyle.prefs(ctx).getString(PREF, CLASSIC);
-		return (LIQUID.equals(s) || LENS.equals(s)) ? s : CLASSIC;
+		return (LIQUID.equals(s) || LENS.equals(s) || METAL.equals(s)) ? s : CLASSIC;
 	}
 
-	/** İki Liquid görünümünden biri mi (renkler ve ana düğmeler ortak). */
+	/** Görünümü değiştiren bütün seçimler tek anahtarda: değişince yüzeyler yeniden kurulur. */
+	public static String look(Context ctx) {
+		String s = style(ctx);
+		if (METAL.equals(s)) s += YoldaMetal.toneIndex(ctx) + YoldaMetal.kind(ctx) + '/' + YoldaMetal.waves(ctx);
+		return s + '/' + YoldaMetal.gauge(ctx);
+	}
+
+	/** Liquid görünümlerinden biri mi (renkler ve ana düğmeler ortak). */
 	public static boolean liquid(Context ctx) {
 		return !CLASSIC.equals(style(ctx));
 	}
 
-	/** Mercekli Liquid: kenarda ışığı büken cam ({@link YoldaLens}). */
+	/** Zemini tek görüntü olan ve camları ondan örnek alan görünüm ({@link YoldaLens}): Mercekli ve Liquid Metal. */
 	public static boolean lens(Context ctx) {
-		return LENS.equals(style(ctx));
+		String s = style(ctx);
+		return LENS.equals(s) || (METAL.equals(s) && !YoldaMetal.FLAT.equals(YoldaMetal.kind(ctx)));
+	}
+
+	/** Kenarda ışık bükülsün mü. */
+	static boolean bend(Context ctx) {
+		String s = style(ctx);
+		return LENS.equals(s) || (METAL.equals(s) && YoldaMetal.LENS.equals(YoldaMetal.kind(ctx)));
+	}
+
+	/** Kenar ışığının rengi: beyaz; Liquid Metal'de metalin parlak tonu. */
+	static int rim(Context ctx) {
+		return YoldaMetal.on(ctx) ? YoldaKokpitPalette.blend(YoldaMetal.tone(ctx).hi(), 0xFFFFFFFF, 0.2f) : 0xFFFFFFFF;
+	}
+
+	/** Yüzeyin kenarı: bükülen camda kalın, ötekilerde ince. */
+	private static Drawable edge(Context ctx, GradientDrawable g) {
+		return bend(ctx) ? new YoldaLens.Edge(g, density(ctx), rim(ctx)) : new Rim(g, density(ctx), 1f, 1.3f, rim(ctx));
 	}
 
 	public static void setStyle(Context ctx, String style) {
@@ -73,10 +97,9 @@ public final class YoldaGlass {
 			float d = density(ctx);
 			android.content.res.ColorStateList c = g.getColor();
 			boolean solid = (c != null) && (Color.alpha(c.getDefaultColor()) > 0xC0); // dolu düğme: arkası görünmez
-			return solid ? new Layers(g, new YoldaLens.Edge(g, d))
-					: new Layers(new YoldaLens.Pane(g, d, false, 0), g, new YoldaLens.Edge(g, d));
+			return solid ? new Layers(g, edge(ctx, g)) : new Layers(new YoldaLens.Pane(g, d, false, 0), g, edge(ctx, g));
 		}
-		return new Layers(g, new Rim(g, density(ctx), 1f));
+		return new Layers(g, edge(ctx, g));
 	}
 
 	/** Elle çizilen yüzeyi görünüme koyar: Klasik'te olduğu gibi, Liquid'de ışıklı kenarla. */
@@ -90,10 +113,15 @@ public final class YoldaGlass {
 	}
 
 	private static Drawable accent(Context ctx, GradientDrawable g, int c) {
-		float d = density(ctx);
+		if (YoldaMetal.on(ctx)) { // metal düğme: ışık sol üstten, gövde tonun kendisi
+			YoldaMetal.Tone t = YoldaMetal.tone(ctx);
+			g.setOrientation(GradientDrawable.Orientation.TL_BR);
+			g.setColors(new int[]{t.hi(), t.m(), YoldaKokpitPalette.blend(t.m(), t.lo(), 0.5f)});
+			return new Layers(new Light(g, t.lo()), g, edge(ctx, g));
+		}
 		g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
 		g.setColors(new int[]{YoldaKokpitPalette.blend(c, 0xFFFFFFFF, 0.12f), c, YoldaKokpitPalette.blend(c, 0xFF000000, 0.16f)});
-		return new Layers(new Light(g, c), g, lens(ctx) ? new YoldaLens.Edge(g, d) : new Rim(g, d, 1f));
+		return new Layers(new Light(g, c), g, edge(ctx, g));
 	}
 
 	private static void show(View v, Drawable b) {
@@ -154,7 +182,7 @@ public final class YoldaGlass {
 			g.setStroke(Math.max(1, Math.round(density(ctx))), 0x2EFFFFFF);
 			return g;
 		}
-		return lens(ctx) ? new YoldaLens.Edge(g, density(ctx)) : new Rim(g, density(ctx), 1f);
+		return edge(ctx, g);
 	}
 
 	/** {@link #paint}, küçük simge kutuları için (hafif kenar). */
@@ -171,7 +199,7 @@ public final class YoldaGlass {
 
 	/** Küçük simge kutusu: kenar ışığı daha hafif (kart içinde kalabalık durmasın). */
 	public static Drawable wrapSoft(Context ctx, GradientDrawable g) {
-		return liquid(ctx) ? new Layers(g, new Rim(g, density(ctx), 0.6f)) : g;
+		return liquid(ctx) ? new Layers(g, new Rim(g, density(ctx), 0.6f, 1.3f, rim(ctx))) : g;
 	}
 
 	/** Liquid ise {@code l}, Klasik ise {@code c}. */
@@ -183,12 +211,14 @@ public final class YoldaGlass {
 
 	/** Ana düğmenin dolgusu: Klasik'te verilen açık renk, Liquid'de temanın canlı rengi (soluk temada yine açık). */
 	public static int primary(Context ctx, int classic) {
+		if (YoldaMetal.on(ctx)) return YoldaMetal.tone(ctx).m();
 		return liquid(ctx) ? primaryOf(YoldaStyle.current(ctx).blobs, classic) : classic;
 	}
 
 	/** Ana düğmenin yazı / simge rengi. */
 	public static int primaryInk(Context ctx, int classic) {
 		if (!liquid(ctx)) return classic;
+		if (YoldaMetal.on(ctx)) return YoldaMetal.tone(ctx).ink();
 		return (primaryOf(YoldaStyle.current(ctx).blobs, 0) == 0) ? classic : 0xFFFFFFFF;
 	}
 
@@ -233,12 +263,12 @@ public final class YoldaGlass {
 		float d = density(ctx);
 		boolean lens = lens(ctx);
 		GradientDrawable tint = new GradientDrawable();
-		tint.setColor(YoldaStyle.alpha(t.base, lens ? ((radiusDp >= 100) ? 0.16f : 0.30f) : (radiusDp >= 100) ? 0.26f : 0.40f));
+		tint.setColor(YoldaStyle.alpha(t.base, YoldaMetal.flat(ctx) ? 0.94f : lens ? ((radiusDp >= 100) ? 0.16f : 0.30f) : (radiusDp >= 100) ? 0.26f : 0.40f));
 		tint.setCornerRadius(radiusDp * d);
 		GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2, c3});
 		fill.setCornerRadius(radiusDp * d);
-		if (lens) return new Layers(new YoldaLens.Pane(fill, d, false, 0), tint, fill, new YoldaLens.Edge(fill, d));
-		return new Layers(tint, fill, new Rim(fill, d, 1f));
+		if (lens) return new Layers(new YoldaLens.Pane(fill, d, false, 0), tint, fill, edge(ctx, fill));
+		return new Layers(tint, fill, edge(ctx, fill));
 	}
 
 	/**
@@ -251,11 +281,16 @@ public final class YoldaGlass {
 			GradientDrawable s = new GradientDrawable();
 			s.setCornerRadius(r);
 			int tint = deep(YoldaKokpitPalette.blend(base | 0xFF000000, c1 | 0xFF000000, calm ? 0.06f : 0.14f));
-			return new Layers(new YoldaLens.Pane(s, d, true, tint), s, new YoldaLens.Edge(s, d));
+			if (YoldaMetal.on(ctx)) { // camın üstünde sol üstten süzülen metal parıltısı
+				YoldaMetal.Tone m = YoldaMetal.tone(ctx);
+				s.setOrientation(GradientDrawable.Orientation.TL_BR);
+				s.setColors(new int[]{YoldaStyle.alpha(m.hi(), 0.13f), YoldaStyle.alpha(m.m(), 0.02f), YoldaStyle.alpha(m.lo(), 0.10f)});
+			}
+			return new Layers(new YoldaLens.Pane(s, d, true, tint), s, edge(ctx, s));
 		}
 		GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, cardColors(base, c1, c2, calm));
 		g.setCornerRadius(r);
-		return new Layers(g, new Rim(g, d, 1f));
+		return new Layers(g, edge(ctx, g));
 	}
 
 	static int[] cardColors(int base, int c1, int c2, boolean calm) {
@@ -297,7 +332,7 @@ public final class YoldaGlass {
 		private final Rim rim;
 
 		Edge(Context ctx) {
-			rim = new Rim(shape, density(ctx), 1f);
+			rim = new Rim(shape, density(ctx), 1f, 1.3f, rim(ctx));
 		}
 
 		void draw(Canvas c, RectF b, float radius, float strength) {
@@ -374,14 +409,16 @@ public final class YoldaGlass {
 		private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG), inner = new Paint(Paint.ANTI_ALIAS_FLAG),
 				sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final RectF r = new RectF();
+		private final int color;
 		private int alpha = 255;
 
 		Rim(GradientDrawable shape, float density, float strength) {
-			this(shape, density, strength, 1.3f);
+			this(shape, density, strength, 1.3f, 0xFFFFFFFF);
 		}
 
-		Rim(GradientDrawable shape, float density, float strength, float widthDp) {
+		Rim(GradientDrawable shape, float density, float strength, float widthDp, int color) {
 			this.shape = shape;
+			this.color = color;
 			d = density;
 			k = strength;
 			edge.setStyle(Paint.Style.STROKE);
@@ -391,7 +428,7 @@ public final class YoldaGlass {
 		}
 
 		private int white(float a) {
-			return Color.argb(Math.min(255, Math.round(255 * a * k)), 255, 255, 255);
+			return (Math.min(255, Math.round(255 * a * k)) << 24) | (color & 0xFFFFFF);
 		}
 
 		@Override

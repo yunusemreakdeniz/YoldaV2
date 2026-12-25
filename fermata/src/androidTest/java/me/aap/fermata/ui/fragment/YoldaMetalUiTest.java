@@ -1,0 +1,287 @@
+package me.aap.fermata.ui.fragment;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ScrollView;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import me.aap.fermata.R;
+import me.aap.fermata.ui.view.YoldaArt;
+import me.aap.fermata.ui.view.YoldaGauge;
+import me.aap.fermata.ui.view.YoldaGlass;
+import me.aap.fermata.ui.view.YoldaGlow;
+import me.aap.fermata.ui.view.YoldaMetal;
+import me.aap.fermata.ui.view.YoldaMetalArt;
+import me.aap.fermata.ui.view.YoldaRecord;
+import me.aap.fermata.ui.view.YoldaStyle;
+import me.aap.fermata.ui.view.YoldaThemePicker;
+
+/**
+ * Liquid Metal: bütün ekran denetimleri bu görünümde; ayrıca ton, cam, dalga ve gösterge seçimi, dönen plak, sese bağlı
+ * dalgalar ve her kartın kendi çizimi. {@code gh workflow run tests.yml -f classes=YoldaMetalUiTest}.
+ */
+public class YoldaMetalUiTest extends YoldaLiquidUiTest {
+	@Before
+	@Override
+	public void start() {
+		clean();
+		super.start();
+	}
+
+	@After
+	@Override
+	public void stop() {
+		clean();
+		super.stop();
+	}
+
+	private static void clean() {
+		ctx().getSharedPreferences(YoldaStyle.PREFS, 0).edit().remove(YoldaMetal.PREF_TONE).remove(YoldaMetal.PREF_KIND)
+				.remove(YoldaMetal.PREF_WAVES).remove(YoldaMetal.PREF_GAUGE).commit();
+	}
+
+	@Override
+	String style() {
+		return YoldaGlass.METAL;
+	}
+
+	@Override
+	String shotPrefix() {
+		return "metal_";
+	}
+
+	@Override
+	String[] looks() {
+		return new String[]{YoldaGlass.METAL};
+	}
+
+	/** Temalar: Liquid Metal, dört ton, üç cam, üç dalga, beş gösterge; hepsi seçilir, hiçbir yazı kesilmez. */
+	@Test
+	@Override
+	public void temalardanSecilir() {
+		YoldaGlass.setStyle(ctx(), YoldaGlass.LIQUID);
+		onMain(a -> {
+			a.showFragment(R.id.home_fragment);
+			YoldaThemePicker.show(a);
+			return null;
+		});
+		waitIdle(1500);
+		tap("Cam görünümü: Liquid Metal");
+		assertTrue("Liquid Metal seçilmedi", YoldaMetal.on(ctx()));
+		StringBuilder cut = new StringBuilder();
+		onMain(a -> {
+			cutChips(findPicker(a.findViewById(R.id.main_activity)), cut);
+			return null;
+		});
+		assertEquals("Temalar: sığmayan düğme yazısı", "", cut.toString());
+		for (int y = 0; y < 3; y++) {
+			int to = y;
+			onMain(a -> {
+				ScrollView sv = scroller(findPicker(a.findViewById(R.id.main_activity)));
+				sv.scrollTo(0, Math.round(to * sv.getHeight() * 0.85f));
+				return null;
+			});
+			waitIdle(700);
+			screenshot("secici_" + y);
+		}
+		for (int i = YoldaMetal.TONES.length - 1; i >= 0; i--) {
+			if (i == YoldaMetal.toneIndex(ctx())) continue;
+			tap("Metal tonu: " + YoldaMetal.TONES[i].name());
+			assertEquals(i, YoldaMetal.toneIndex(ctx()));
+			assertEquals("Metal " + YoldaMetal.TONES[i].name(), YoldaStyle.current(ctx()).name);
+		}
+		tap("Metalin camı: Mercekli");
+		assertEquals(YoldaMetal.LENS, YoldaMetal.kind(ctx()));
+		tap("Metalin camı: Düz metal");
+		assertFalse("Düz metalde zemin camdan geçmez", YoldaGlass.lens(ctx()));
+		tap("Dalgalar: Kapalı");
+		assertEquals(YoldaMetal.OFF, YoldaMetal.waves(ctx()));
+		for (String[] g : YoldaMetal.GAUGES) {
+			if (g[0].equals(YoldaMetal.gauge(ctx()))) continue;
+			tap("Hız göstergesi: " + g[1]);
+			assertEquals(g[0], YoldaMetal.gauge(ctx()));
+		}
+		tap("Cam görünümü: Klasik");
+		assertFalse("Klasik'e dönülmedi", YoldaGlass.liquid(ctx()));
+		assertEquals("Gösterge seçimi görünümden bağımsız", YoldaMetal.PLAIN, YoldaMetal.gauge(ctx()));
+		onMain(a -> YoldaThemePicker.hide(a));
+	}
+
+	private static ScrollView scroller(View v) {
+		if (v instanceof ScrollView s) return s;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			ScrollView s = scroller(g.getChildAt(i));
+			if (s != null) return s;
+		}
+		return null;
+	}
+
+	/** Dört gösterge araç sütununda: boşta, sınır altında, üç haneli, tam sınırda, radar yakın, aşım, sınırsız. */
+	@Test
+	public void gostergeler() {
+		carScreen();
+		try {
+			onMain(a -> a.showFragment(R.id.home_fragment));
+			waitIdle(1500);
+			int[][] st = {{-1, 0, -1}, {47, 82, -1}, {110, 110, -1}, {74, 90, 1250}, {127, 110, -1}, {63, 0, -1}};
+			String[] ad = {"bos", "47_82", "110_110", "radar", "asim", "sinirsiz"};
+			List<String> bad = new ArrayList<>();
+			for (String[] g : YoldaMetal.GAUGES) {
+				YoldaMetal.setGauge(ctx(), g[0]);
+				waitIdle(1800);
+				for (int i = 0; i < st.length; i++) {
+					int[] v = st[i];
+					onMain(a -> {
+						a.getYoldaRail().showSpeed(v[0], v[1], false, v[2]);
+						return null;
+					});
+					waitIdle(900);
+					String name = "gosterge_" + g[0] + "_" + ad[i];
+					screenshot(name);
+					onMain(a -> {
+						YoldaGauge x = a.getYoldaRail().gauge();
+						if (YoldaMetal.PLAIN.equals(g[0])) assertNull("Sade'de eski düzen", x);
+						else {
+							assertNotNull(name + ": gösterge yok", x);
+							if (!x.fits()) bad.add(name);
+						}
+						return null;
+					});
+				}
+			}
+			assertTrue("Göstergede sıkışan yazı: " + bad, bad.isEmpty());
+		} finally {
+			resetScreen();
+		}
+	}
+
+	private void carScreen() {
+		scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		shell("wm size 640x1066"); // araç: 800×480 dp (yatay)
+		shell("wm density 213");
+		waitIdle(2500);
+	}
+
+	private void resetScreen() {
+		scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+		shell("wm size reset");
+		shell("wm density reset");
+		waitIdle(1500);
+	}
+
+	/** Müzik çalarken plak döner ve dalgalar akar; radar uyarısında dalga durur, müzik durunca plak da durur. */
+	@Test
+	@Override
+	public void kapakVeIsik() {
+		Bitmap bm = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888);
+		Canvas cv = new Canvas(bm);
+		cv.drawColor(0xFF1E3A8A);
+		android.graphics.Paint p = new android.graphics.Paint();
+		p.setColor(0xFFF59E0B);
+		cv.drawCircle(110, 120, 80, p);
+		String[] was = {null};
+		List<String> errs = new ArrayList<>();
+		carScreen();
+		try {
+			for (String[] w : YoldaMetal.KINDS) {
+				YoldaMetal.setKind(ctx(), w[0]);
+				for (String view : new String[]{"pano", "dash", "grid", "deck"}) {
+					onMain(a -> {
+						a.showFragment(R.id.home_fragment);
+						YoldaArt.forTest(bm, true);
+						return null;
+					});
+					waitIdle(800);
+					onMain(a -> {
+						YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
+						if (was[0] == null) was[0] = "deck";
+						d.setHomeView(view);
+						return null;
+					});
+					waitIdle(2500);
+					screenshot("plak_" + w[0] + "_" + view);
+					String s = onMain(a -> {
+						YoldaRecord r = record(a.findViewById(R.id.main_activity));
+						if (!YoldaGlow.of(a.findViewById(R.id.main_activity)).flowing()) return "dalga akmıyor";
+						if (view.equals("pano") || view.equals("dash")) return (r == null) ? "plak yok" : r.spinning() ? "" : "plak dönmüyor";
+						return "";
+					});
+					if (!s.isEmpty()) errs.add(w[0] + "/" + view + ": " + s);
+				}
+			}
+			onMain(a -> {
+				((YoldaDeckFragment) a.getActiveFragment()).setHomeView("pano");
+				return null;
+			});
+			waitIdle(1500);
+			onMain(a -> {
+				YoldaArt.forTest(bm, false);
+				return null;
+			});
+			waitIdle(6000);
+			boolean stop = onMain(a -> {
+				YoldaRecord r = record(a.findViewById(R.id.main_activity));
+				return (r == null) || !r.spinning();
+			});
+			if (!stop) errs.add("müzik durdu, plak dönüyor");
+		} finally {
+			onMain(a -> {
+				YoldaArt.forTest(null, false);
+				if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.setHomeView("deck");
+				return null;
+			});
+			resetScreen();
+		}
+		assertTrue(errs.toString(), errs.isEmpty());
+	}
+
+	private static YoldaRecord record(View v) {
+		if ((v instanceof YoldaRecord r) && r.isShown()) return r;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			YoldaRecord r = record(g.getChildAt(i));
+			if (r != null) return r;
+		}
+		return null;
+	}
+
+	/** Eklenebilen bütün kart türlerinin kendi çizimi var ve boş değil. */
+	@Test
+	public void herKartinCizimi() throws Exception {
+		List<String> none = new ArrayList<>();
+		int n = 0;
+		for (java.lang.reflect.Field f : YoldaDeck.class.getDeclaredFields()) {
+			if ((f.getType() != String.class) || !java.lang.reflect.Modifier.isPublic(f.getModifiers())
+					|| !java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+			String type = (String) f.get(null);
+			n++;
+			if (!YoldaMetalArt.has(type)) {
+				none.add(type);
+				continue;
+			}
+			android.graphics.drawable.Drawable d = YoldaMetalArt.of(ctx(), type);
+			Bitmap b = Bitmap.createBitmap(124, 106, Bitmap.Config.ARGB_8888);
+			d.setBounds(0, 0, 124, 106);
+			d.draw(new Canvas(b));
+			int full = 0;
+			for (int x = 0; x < 124; x += 2) for (int y = 0; y < 106; y += 2) if (Color.alpha(b.getPixel(x, y)) > 40) full++;
+			if (full < 300) none.add(type + " (boş: " + full + ")");
+		}
+		assertTrue("Kart türleri okunamadı", n >= 35);
+		assertTrue("Çizimi eksik kart: " + none, none.isEmpty());
+	}
+}

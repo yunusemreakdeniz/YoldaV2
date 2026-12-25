@@ -124,9 +124,9 @@ public class YoldaDock extends View {
 		if (!shown || cur.isEmpty()) return;
 		float r = cur.width() / 2f;
 		int ti = YoldaStyle.index(getContext());
-		if ((glass == null) || (ti != glassTheme) || !YoldaGlass.style(getContext()).equals(glassStyle) || (Math.round(cur.width()) != glassW)) {
+		if ((glass == null) || (ti != glassTheme) || !YoldaGlass.look(getContext()).equals(glassStyle) || (Math.round(cur.width()) != glassW)) {
 			glassTheme = ti;
-			glassStyle = YoldaGlass.style(getContext());
+			glassStyle = YoldaGlass.look(getContext());
 			glassW = Math.round(cur.width());
 			glass = YoldaStyle.glass(getContext(), YoldaStyle.current(getContext()), cur.width() / 2f / d);
 		}

@@ -46,6 +46,22 @@ public final class YoldaLens {
 	private static final float[][] RIBBONS = {{.30f, .16f, 1.5f, .4f, .62f, 0}, {.58f, .15f, 1.25f, 2.2f, .58f, 1},
 			{.84f, .12f, 1.8f, 4.1f, .45f, 2}, {.44f, .20f, 1.1f, 5.2f, .40f, 2}};
 
+	/** Kenarda ışık bükülsün mü (Liquid Metal'in sade camında yalnız bulanık zemin geçer). */
+	private final boolean bend;
+	/** Liquid Metal'in tonu ve zemininde akan dalgalar (yoksa null). */
+	@Nullable
+	private final YoldaMetal.Tone metal;
+	@Nullable
+	private final YoldaWaves waves;
+	private Bitmap still, half;
+	private final Bitmap[] softs = new Bitmap[3];
+
+	YoldaLens(boolean bend, @Nullable YoldaMetal.Tone metal, @Nullable YoldaWaves waves) {
+		this.bend = bend;
+		this.metal = metal;
+		this.waves = waves;
+	}
+
 	private int w, h;
 	private float outW, outH;
 	private final Bitmap[] masks = new Bitmap[4]; // üç renk + parlak sırt
@@ -73,7 +89,8 @@ public final class YoldaLens {
 			w = nw;
 			h = nh;
 			buildMasks(masks, w, h);
-			pool[0] = pool[1] = pool[2] = null;
+			pool[0] = pool[1] = pool[2] = softs[0] = softs[1] = softs[2] = null;
+			still = half = null;
 		}
 		outW = width;
 		outH = height;
@@ -81,13 +98,43 @@ public final class YoldaLens {
 		k1 = c1;
 		k2 = c2;
 		k3 = c3;
-		next = (next + 1) % pool.length;
-		if (pool[next] == null) pool[next] = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-		img = pool[next];
-		paint(img, masks, base, c1, c2, c3);
+		if (waves != null) {
+			if (still == null) still = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+			paint(still, masks, base, c1, c2, c3, bend ? 0.8f : 0.5f);
+			flow();
+			return;
+		}
+		img = take(pool, w, h);
+		paint(img, masks, base, c1, c2, c3, (metal == null) ? 1f : bend ? 0.8f : 0.5f);
+		publish();
+	}
+
+	/** Zemini dalgaların şimdiki haliyle yeniler (camlar da yenilenir). */
+	void flow() {
+		if ((waves == null) || (still == null)) return;
+		img = take(pool, w, h);
+		Canvas cv = new Canvas(img);
+		cv.drawBitmap(still, 0, 0, null);
+		waves.draw(cv, w, h, 2.75f * w / outW, true);
+		publish();
+	}
+
+	private Bitmap take(Bitmap[] from, int bw, int bh) {
+		if (from == pool) next = (next + 1) % pool.length;
+		if (from[next] == null) from[next] = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+		return from[next];
+	}
+
+	private static void shrink(Bitmap from, Bitmap to) {
+		new Canvas(to).drawBitmap(from, null, new Rect(0, 0, to.getWidth(), to.getHeight()), new Paint(Paint.FILTER_BITMAP_FLAG));
+	}
+
+	private void publish() {
 		// iki adımda küçült: her adımda komşular ortalanır, sonuç yumuşak
-		Bitmap half = Bitmap.createScaledBitmap(img, Math.max(2, w / 3), Math.max(2, h / 3), true);
-		soft = Bitmap.createScaledBitmap(half, Math.max(2, w / SOFT), Math.max(2, h / SOFT), true);
+		if (half == null) half = Bitmap.createBitmap(Math.max(2, w / 3), Math.max(2, h / 3), Bitmap.Config.ARGB_8888);
+		shrink(img, half);
+		soft = take(softs, Math.max(2, w / SOFT), Math.max(2, h / SOFT));
+		shrink(half, soft);
 		imgShader = new BitmapShader(img, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
 		softShader = new BitmapShader(soft, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
 		if (Build.VERSION.SDK_INT >= 33) {
@@ -110,11 +157,21 @@ public final class YoldaLens {
 		Bitmap[] m = new Bitmap[4];
 		buildMasks(m, w, h);
 		Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-		paint(b, m, t.base | 0xFF000000, light(t.blobs[0]), light(t.blobs[2]), light(t.blobs[1]));
+		paint(b, m, t.base | 0xFF000000, light(t.blobs[0]), light(t.blobs[2]), light(t.blobs[1]), 1f);
 		return b;
 	}
 
-	private static void paint(Bitmap to, Bitmap[] masks, int base, int c1, int c2, int c3) {
+	/** Liquid Metal'in küçük önizlemesi: tonun ışığı ve dalgaları. */
+	static Bitmap previewMetal(YoldaMetal.Tone t, YoldaStyle.Theme th, int w, int h) {
+		Bitmap[] m = new Bitmap[4];
+		buildMasks(m, w, h);
+		Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+		paint(b, m, th.base, th.blobs[0], th.blobs[1], th.blobs[2], 0.6f);
+		new YoldaWaves(t, 1f).draw(new Canvas(b), w, h, 1.6f, false);
+		return b;
+	}
+
+	private static void paint(Bitmap to, Bitmap[] masks, int base, int c1, int c2, int c3, float ribbon) {
 		int w = to.getWidth(), h = to.getHeight();
 		int[] c = {c1, c3, c2};
 		Canvas cv = new Canvas(to);
@@ -131,10 +188,10 @@ public final class YoldaLens {
 		}
 		p.setShader(null);
 		for (int i = 0; i < 3; i++) {
-			p.setColor(c[i] | 0xFF000000);
+			p.setColor(YoldaStyle.alpha(c[i], ribbon));
 			cv.drawBitmap(masks[i], 0, 0, p);
 		}
-		p.setColor(0xFFFFFFFF);
+		p.setColor(YoldaStyle.alpha(0xFFFFFFFF, ribbon * ribbon));
 		cv.drawBitmap(masks[3], 0, 0, p);
 		// derinlik: kenarlar koyulaşır, göz ortadaki karta gider
 		p.setColor(0xFF000000);
@@ -368,7 +425,7 @@ public final class YoldaLens {
 				if (l != null) drawFade(c, l, b);
 				return;
 			}
-			if ((l != null) && canBend(c) && Agsl.refract(l, this, b, r)) {
+			if ((l != null) && l.bend && canBend(c) && Agsl.refract(l, this, b, r)) {
 				c.drawRect(b, p);
 				p.setShader(null);
 				return;
@@ -387,7 +444,7 @@ public final class YoldaLens {
 				c.drawRoundRect(rf, r, r, p);
 				p.setShader(null);
 			}
-			p.setColor(YoldaStyle.alpha(tint, ((l != null) ? 0.52f : 0.96f) * alpha / 255f));
+			p.setColor(YoldaStyle.alpha(tint, ((l == null) ? 0.96f : (l.metal != null) ? 0.64f : 0.52f) * alpha / 255f));
 			c.drawRoundRect(rf, r, r, p);
 			p.setColor(0xFF000000);
 		}
@@ -446,10 +503,13 @@ public final class YoldaLens {
 		private final YoldaGlass.Rim plain;
 		private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-		Edge(GradientDrawable shape, float density) {
+		private final int color;
+
+		Edge(GradientDrawable shape, float density, int color) {
 			this.shape = shape;
+			this.color = color;
 			d = density;
-			plain = new YoldaGlass.Rim(shape, density, 1.2f, 2f);
+			plain = new YoldaGlass.Rim(shape, density, 1.2f, 2f, color);
 		}
 
 		@Override
@@ -461,7 +521,7 @@ public final class YoldaLens {
 		public void draw(@NonNull Canvas c) {
 			Rect b = getBounds();
 			if (b.isEmpty() || rounded(shape)) return;
-			if (canBend(c) && Agsl.edge(p, b, radius(shape, b), d)) {
+			if (canBend(c) && Agsl.edge(p, b, radius(shape, b), d, color)) {
 				p.setAlpha(plain.getAlpha());
 				c.drawRect(b, p);
 				p.setShader(null);
@@ -579,7 +639,7 @@ public final class YoldaLens {
 				  return half4(half3(col * cover), half(cover));
 				}
 				""";
-		private static final String EDGE = "uniform float d;\n" + SHAPE + """
+		private static final String EDGE = "uniform float d;\nuniform float3 rim;\n" + SHAPE + """
 				half4 main(float2 fc) {
 				  float sd = distAt(fc);
 				  float al = clamp(0.5 - sd, 0.0, 1.0);
@@ -589,7 +649,7 @@ public final class YoldaLens {
 				  float a = exp(-t * t) * sp * 0.95 + v * v * v * sp * 0.26
 				    + 0.05 * (1.0 - smoothstep(0.0, size.y * 0.5, fc.y - off.y));
 				  a = clamp(a, 0.0, 1.0) * al;
-				  return half4(half(a));
+				  return half4(half3(rim * a), half(a));
 				}
 				""";
 		private static RuntimeShader refract, edge;
@@ -630,11 +690,12 @@ public final class YoldaLens {
 			}
 		}
 
-		static boolean edge(Paint p, Rect b, float r, float d) {
+		static boolean edge(Paint p, Rect b, float r, float d, int rim) {
 			try {
 				if (edge == null) edge = new RuntimeShader(EDGE);
 				set(edge, b, r, 19 * d);
 				edge.setFloatUniform("d", d);
+				edge.setFloatUniform("rim", Color.red(rim) / 255f, Color.green(rim) / 255f, Color.blue(rim) / 255f);
 				p.setShader(edge);
 				return true;
 			} catch (Throwable ex) {

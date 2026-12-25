@@ -168,7 +168,7 @@ public final class YoldaStyle {
 	/** Tema seçimini etkileyen ayarlar (değişince ekranlar yenilenir). */
 	public static final java.util.Set<String> THEME_KEYS = java.util.Collections.unmodifiableSet(
 			new java.util.HashSet<>(java.util.Arrays.asList("theme", "car_theme", PREF_AUTO, PREF_DAY, PREF_NIGHT, "card_colors",
-					YoldaGlass.PREF)));
+					YoldaGlass.PREF, YoldaMetal.PREF_TONE, YoldaMetal.PREF_KIND, YoldaMetal.PREF_WAVES, YoldaMetal.PREF_GAUGE)));
 	public static final int DEFAULT_DAY = 1, DEFAULT_NIGHT = 5; // Gece mavi / Asil
 	/** Araç gece kipi (farlar / araç ışık algılayıcısı): araç ekranı açıkken o belirler. */
 	private static volatile boolean carNight;
@@ -278,7 +278,7 @@ public final class YoldaStyle {
 	}
 
 	public static Theme current(Context ctx) {
-		return THEMES[index(ctx)];
+		return YoldaMetal.on(ctx) ? YoldaMetal.theme(ctx) : THEMES[index(ctx)];
 	}
 
 	/** Sıradaki tema. Otomatikteyse şu anki dilimin (gündüz / gece) teması değişir. */
@@ -413,6 +413,7 @@ public final class YoldaStyle {
 
 	/** Adıyla tema seç ("okyanus", "gece mavi"); bulunamazsa -1, bulunursa sırası. */
 	public static int setByName(Context ctx, String spoken) {
+		if (YoldaMetal.setByName(ctx, spoken)) return index(ctx);
 		java.util.Locale tr = new java.util.Locale("tr");
 		String q = spoken.toLowerCase(tr).trim();
 		int best = -1;
@@ -425,6 +426,8 @@ public final class YoldaStyle {
 			if ((best < 0) && (n.startsWith(q) || q.startsWith(n))) best = i;
 		}
 		if (best < 0) return -1;
+		if (YoldaMetal.on(ctx)) // renk teması istendi: metalden aynı ailenin camına dönülür
+			YoldaGlass.setStyle(ctx, YoldaMetal.LENS.equals(YoldaMetal.kind(ctx)) ? YoldaGlass.LENS : YoldaGlass.LIQUID);
 		if (isAuto(ctx)) {
 			if (isNight(ctx)) setNightTheme(ctx, best);
 			else setDayTheme(ctx, best);
@@ -435,6 +438,10 @@ public final class YoldaStyle {
 	}
 
 	public static void next(Context ctx) {
+		if (YoldaMetal.on(ctx)) {
+			YoldaMetal.setTone(ctx, YoldaMetal.toneIndex(ctx) + 1);
+			return;
+		}
 		int n = Math.floorMod(index(ctx) + 1, THEMES.length);
 		if (isAuto(ctx)) {
 			if (isNight(ctx)) setNightTheme(ctx, n);
@@ -446,6 +453,7 @@ public final class YoldaStyle {
 
 	/** Tema adı ve otomatikse hangi dilimde olduğu: "Asil (gece, otomatik)". */
 	public static String label(Context ctx) {
+		if (YoldaMetal.on(ctx)) return YoldaMetal.label(ctx);
 		String n = current(ctx).name;
 		return isAuto(ctx) ? (n + " · otomatik " + (isNight(ctx) ? "gece" : "gündüz")) : n;
 	}
@@ -974,6 +982,7 @@ public final class YoldaStyle {
 	}
 
 	private static YoldaGlow glow(Context ctx) {
+		if (YoldaMetal.on(ctx)) return new YoldaGlow(current(ctx), YoldaMetal.tone(ctx), YoldaMetal.waveGain(ctx), YoldaGlass.bend(ctx));
 		return new YoldaGlow(current(ctx), YoldaGlass.liquid(ctx), YoldaGlass.lens(ctx));
 	}
 

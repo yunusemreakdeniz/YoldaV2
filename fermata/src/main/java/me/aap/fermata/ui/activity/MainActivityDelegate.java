@@ -2202,7 +2202,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		String cc = me.aap.fermata.ui.view.YoldaCardColors.mode(getContext());
 		boolean ccChanged = (appliedCardColors != null) && !appliedCardColors.equals(cc);
 		appliedCardColors = cc;
-		String glass = me.aap.fermata.ui.view.YoldaGlass.style(getContext()); // cam görünümü de aynı yoldan yenilenir
+		String glass = me.aap.fermata.ui.view.YoldaGlass.look(getContext()); // cam görünümü de aynı yoldan yenilenir
 		boolean glassChanged = (appliedGlass != null) && !appliedGlass.equals(glass);
 		appliedGlass = glass;
 		if ((i == appliedTheme) && !ccChanged && !glassChanged) return;
@@ -2915,7 +2915,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			}
 			appliedTheme = me.aap.fermata.ui.view.YoldaStyle.index(ctx);
 			appliedCardColors = me.aap.fermata.ui.view.YoldaCardColors.mode(ctx);
-			appliedGlass = me.aap.fermata.ui.view.YoldaGlass.style(ctx);
+			appliedGlass = me.aap.fermata.ui.view.YoldaGlass.look(ctx);
 			themeTickOn = true;
 			App.get().getHandler().postDelayed(autoThemeTick, 5_000);
 		}
@@ -3552,6 +3552,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		if ((navBar != null) && (navBar.getVisibility() != View.GONE)) navBar.setVisibility(View.GONE);
 		boolean full = videoMode || barsHidden;
 		updateSplitButton();
+		me.aap.fermata.ui.view.YoldaGlow glow = me.aap.fermata.ui.view.YoldaGlow.of(findViewById(R.id.main_activity));
+		if (glow != null) glow.setPaused(full); // tam ekran görüntünün arkasında dalga çizilmesin
 		int vv = (full || np || voiceOrbHidden) ? View.GONE : View.VISIBLE;
 		if ((voiceButton != null) && (voiceButton.getVisibility() != vv)) voiceButton.setVisibility(vv);
 		int bv = (full || np || (getActiveFragmentId() == R.id.home_fragment)) ? View.GONE : View.VISIBLE;

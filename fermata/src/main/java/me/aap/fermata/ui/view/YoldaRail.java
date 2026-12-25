@@ -408,7 +408,7 @@ public final class YoldaRail extends LinearLayout {
 		int avail = Math.round(menu.getHeight() / getResources().getDisplayMetrics().density);
 		if (avail <= 0) avail = 160; // henüz ölçülmedi: yerleşimden sonra yeniden kurulur
 		Context ctx = getContext();
-		int key = (YoldaGlass.style(ctx) + YoldaStyle.current(ctx).name).hashCode() * 31 + (home ? 10_000 : 0) + avail * 2
+		int key = (YoldaGlass.look(ctx) + YoldaStyle.current(ctx).name).hashCode() * 31 + (home ? 10_000 : 0) + avail * 2
 				+ (a.isYoldaAreaFull() ? 1 : 0);
 		if (key == menuKey) return;
 		menuKey = key;
@@ -474,7 +474,7 @@ public final class YoldaRail extends LinearLayout {
 		});
 		ImageView ii = new ImageView(ctx);
 		ii.setImageResource(x.icon());
-		ii.setImageTintList(ColorStateList.valueOf(liquid ? 0xFFFFFFFF : YoldaStyle.signal(ctx)));
+		ii.setImageTintList(ColorStateList.valueOf((liquid && !YoldaMetal.on(ctx)) ? 0xFFFFFFFF : YoldaStyle.signal(ctx)));
 		int is = dp(tall ? 26 : iconOnly ? 22 : side ? 17 : 19);
 		r.addView(ii, new LayoutParams(is, is));
 		if (iconOnly) return r;
@@ -520,15 +520,38 @@ public final class YoldaRail extends LinearLayout {
 	 */
 	private void styleSpeed(int state) {
 		Context ctx = getContext();
-		String key = YoldaGlass.style(ctx) + YoldaStyle.current(ctx).name + state + shortRail;
+		String key = YoldaGlass.look(ctx) + YoldaStyle.current(ctx).name + state + shortRail;
 		if (key.equals(speedKey)) return;
 		speedKey = key;
+		pickGauge(ctx);
 		boolean liquid = YoldaGlass.liquid(ctx);
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(liquid ? 34 : 24));
-		g.setColor((state == 2) ? 0xB8C82024 : (state == 1) ? 0xA8C45C14 : liquid ? 0x1FFFFFFF : 0xA6181A20);
+		if (gauge != null) g.setColor((state == 2) ? 0x52C82024 : (state == 1) ? 0x40C45C14 : liquid ? 0x14FFFFFF : 0xA6181A20); // durumu ışık söyler
+		else g.setColor((state == 2) ? 0xB8C82024 : (state == 1) ? 0xA8C45C14 : liquid ? 0x1FFFFFFF : 0xA6181A20);
 		if (!liquid) g.setStroke(Math.max(1, dp(1)), 0x24FFFFFF);
 		YoldaGlass.paint(speedBox, g);
+	}
+
+	/** Hız ile sınırı tek gövdede gösteren biçim (Temalar); "Sade"de null. */
+	@Nullable
+	private YoldaGauge gauge;
+
+	private void pickGauge(Context ctx) {
+		String want = YoldaMetal.gauge(ctx);
+		boolean plain = YoldaMetal.PLAIN.equals(want);
+		if (plain ? (gauge == null) : ((gauge != null) && gauge.style().equals(want) && gauge.lit(ctx))) return;
+		if (gauge != null) speedBox.removeView(gauge);
+		gauge = plain ? null : new YoldaGauge(ctx, want, YoldaGlass.liquid(ctx) ? 34 : 24);
+		for (int i = 0; i < speedBox.getChildCount(); i++) speedBox.getChildAt(i).setVisibility(plain ? VISIBLE : GONE);
+		speedBox.setPadding(plain ? dp(18) : 0, 0, plain ? dp(12) : 0, 0);
+		if (gauge != null) speedBox.addView(gauge, new LayoutParams(0, -1, 1f));
+	}
+
+	/** Testler için: gösterge (Sade'de null). */
+	@Nullable
+	public YoldaGauge gauge() {
+		return gauge;
 	}
 
 	/** Göstergeyi verilen değerlerle yazar ({@code spd} &lt; 0: konum yok, {@code radar} &lt; 0: önde radar yok). Testler de kullanır. */
@@ -544,6 +567,7 @@ public final class YoldaRail extends LinearLayout {
 		speedSub.setTextColor((state > 0) ? 0xFFFFFFFF : YoldaStyle.current(ctx).muted);
 		speedSub.setText(!YoldaRadar.isEnabled(ctx) ? "Radar kapalı" : (radar >= 0) ? ("Radar " + RadarFragment.meters(radar))
 				: over ? "Hız aşımı" : ((lim > 0) && estimated) ? "km/s · tahmin" : "km/s");
+		if (gauge != null) gauge.set(spd, lim, estimated, over, radar >= 0, speedSub.getText().toString());
 	}
 
 	/** Mini oynatıcı: çalan bir şey var ve görüntü alanda değil (yalnız ses / müzik / radyo). */

@@ -119,6 +119,11 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		}
 	}
 
+	/** {@link #doluKartlar}'ın dolaşacağı görünümler. */
+	String[] looks() {
+		return new String[]{YoldaGlass.LENS, YoldaGlass.LIQUID, YoldaGlass.CLASSIC};
+	}
+
 	/** Dolu kartlar (müzik, yol, hava): bilgi varken başlıksız büyük düzen; araçta ve telefonda, üç görünümde. */
 	@Test
 	public void doluKartlar() throws Exception {
@@ -155,7 +160,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 				shell("wm size " + size);
 				shell("wm density " + (car ? 213 : 256));
 				waitIdle(2500);
-				for (String st : new String[]{YoldaGlass.LENS, YoldaGlass.LIQUID, YoldaGlass.CLASSIC}) {
+				for (String st : looks()) {
 					YoldaGlass.setStyle(ctx(), st);
 					onMain(a -> {
 						a.showFragment(R.id.yolda_channels_fragment);
@@ -221,7 +226,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		return false;
 	}
 
-	private static View findPicker(View v) {
+	static View findPicker(View v) {
 		if ((v == null) || (v instanceof YoldaThemePicker)) return v;
 		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
 			View f = findPicker(g.getChildAt(i));
@@ -231,7 +236,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 	}
 
 	/** Ortalı düğme yazısı üç nokta olmadan da kesilebilir ("Havaya g", "Otomati"): gerçek genişliğe bakılır. */
-	private static void cutChips(View v, StringBuilder out) {
+	static void cutChips(View v, StringBuilder out) {
 		if (v == null) return;
 		if ((v instanceof android.widget.TextView t) && t.isClickable() && t.isShown() && (t.getLayout() != null)
 				&& (t.getLayout().getLineCount() > 0)) {
@@ -242,7 +247,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) cutChips(g.getChildAt(i), out);
 	}
 
-	private void tap(String desc) {
+	void tap(String desc) {
 		onMain(a -> {
 			View v = findDesc(a.findViewById(R.id.main_activity), desc);
 			assertNotNull(desc + " yok", v);

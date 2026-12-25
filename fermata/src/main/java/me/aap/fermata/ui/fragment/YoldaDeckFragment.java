@@ -44,6 +44,10 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.YoldaChipScroll;
 import me.aap.fermata.ui.view.YoldaFlowRow;
 import me.aap.fermata.ui.view.YoldaGlow;
+import me.aap.fermata.ui.view.YoldaGauge;
+import me.aap.fermata.ui.view.YoldaMetal;
+import me.aap.fermata.ui.view.YoldaMetalArt;
+import me.aap.fermata.ui.view.YoldaRecord;
 import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaNowPlaying;
 import me.aap.fermata.ui.view.YoldaScoreRing;
@@ -1031,6 +1035,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams ltl = new LinearLayout.LayoutParams(0, -2, 1f);
 		ltl.leftMargin = dp(8);
 		lbox.addView(ltx, ltl);
+		if (YoldaStyle.widthDp(ctx) >= 380) gaugeInto(ctx, lbox, 52, phLimitSign, ltx);
 		phRadar = statBox(ctx, drive, "Radar", v -> a.showFragment(R.id.yolda_radar_fragment), true);
 		phPark = statBox(ctx, drive, "🅿 Aracım", v -> YoldaRadar.walkToPark(ctx), true);
 		if (lbox.getLayoutParams() instanceof LinearLayout.LayoutParams hl) hl.weight = 1.5f; // hız kutusu geniş: "Sınır" kesilmesin
@@ -1260,6 +1265,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ic.setImageResource(lk.icon);
 		ic.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
 		chip.addView(ic, new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER)); // kutunun %70'i
+		artChip(ctx, c, chip, ic, 40);
 		head.addView(chip, new LinearLayout.LayoutParams(dp(40), dp(40)));
 		Glance gl = glance(ctx, c.type());
 		if (gl != null) { // tek bakış: simge küçük, değer büyük, altında renkli kısa not
@@ -1518,6 +1524,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 		});
 		art.addView(phArtCover, new FrameLayout.LayoutParams(-1, -1));
+		addRecord(ctx, art);
 		phArtCoverKey = null;
 		// YouTube görüntüsü (web oynatıcısı) buraya taşınır; üstündeki saydam katman dokununca tam ekran açar
 		phTubeBox = new FrameLayout(ctx);
@@ -1826,6 +1833,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Pano alt şerit düğmesi: renkli yuvarlak simge + ad, hepsi aynı biçimde. */
 	private View barChip(Context ctx, String name, @DrawableRes int icon, int color, View.OnClickListener click) {
 		LinearLayout b = hrow(ctx);
+		if (YoldaMetal.on(ctx)) color = YoldaMetal.tone(ctx).m();
 		b.setGravity(Gravity.CENTER);
 		b.setPadding(dp(6), 0, dp(8), 0);
 		b.setBackground(headPill());
@@ -2014,6 +2022,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phArtCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
 		phArtCover.setVisibility(View.GONE);
 		art.addView(phArtCover, new FrameLayout.LayoutParams(-1, -1));
+		phRecord = null;
+		if (wide) addRecord(ctx, art);
 		phArtCoverKey = null;
 		phTubeBox = new FrameLayout(ctx);
 		phTubeBox.setVisibility(View.GONE);
@@ -2223,8 +2233,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Panel kart renkleri seçili temadan (tema değişince yeniden kurulur). */
 	private YoldaKokpitPalette kp() {
-		String gs = YoldaGlass.style(safeCtx());
-		boolean liquid = !YoldaGlass.CLASSIC.equals(gs), lens = YoldaGlass.LENS.equals(gs);
+		String gs = YoldaGlass.look(safeCtx());
+		boolean liquid = YoldaGlass.liquid(safeCtx()), lens = YoldaGlass.lens(safeCtx());
 		if ((kpCache == null) || (kpTheme != t) || !gs.equals(kpLiquid)) {
 			kpTheme = t;
 			kpLiquid = gs;
@@ -2237,6 +2247,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				int b = t.base | 0xFF000000;
 				kpCache = new YoldaKokpitPalette(p.accent(), YoldaStyle.alpha(mix(b, 0xFFFFFFFF, 0.06f), lens ? 0.34f : 0.50f),
 						YoldaStyle.alpha(b, lens ? 0.40f : 0.44f), YoldaStyle.alpha(b, lens ? 0.50f : 0.60f), 0x00FFFFFF);
+				if (YoldaMetal.on(safeCtx())) { // metal: sol üst ışığın geldiği yer, sağ alt gölge; düz metalde arkası görünmez
+					YoldaMetal.Tone m = YoldaMetal.tone(safeCtx());
+					float k = lens ? 1f : 2.1f;
+					kpCache = new YoldaKokpitPalette(m.m(), YoldaStyle.alpha(mix(b, m.lo(), lens ? 0.30f : 0.42f), 0.46f * k),
+							YoldaStyle.alpha(b, 0.45f * k), YoldaStyle.alpha(b, Math.min(1f, 0.58f * k)), 0x00FFFFFF);
+				}
 			}
 		}
 		return kpCache;
@@ -2302,6 +2318,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.setClickable(true);
 		f.setContentDescription(c.title());
 		dressTile(f, c, YoldaGlass.liquid(ctx) ? 28 : 20);
+		boolean metal = YoldaMetal.on(ctx);
+		if (metal) YoldaMetalArt.behind(f, c.type());
 		f.setOnLongClickListener(v -> {
 			showPhoneCardsEditor(ctx);
 			return true;
@@ -2311,7 +2329,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ic.setImageResource(lk.icon);
 		if (lk.tint()) ic.setImageTintList(ColorStateList.valueOf(accent)); // marka simgesi (YouTube) kendi renginde
 		f.addView(ic, new FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP | Gravity.START));
-		String tg = tagText(lk.tag, c.title());
+		if (metal) ic.setVisibility(View.INVISIBLE);
+		String tg = metal ? "" : tagText(lk.tag, c.title());
 		if (!tg.isEmpty()) {
 			TextView tag = text(ctx, tg, 11, true, accent);
 			tag.setLetterSpacing(0.08f);
@@ -2427,6 +2446,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phLimit.setSingleLine(true);
 		spt.addView(phLimit);
 		spd.addView(spt);
+		if ((dm.widthPixels / dm.density) >= 480) gaugeInto(ctx, spd, 50, phLimitSign, spt);
 
 		head.addView(spd, new LinearLayout.LayoutParams(-2, dp(52)));
 		phClock = text(ctx, "", narrowRight ? 28 : 34, true, 0xFFFFFFFF);
@@ -2614,6 +2634,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phLimit.setPadding(0, dp(4), 0, 0);
 		sc.addView(phLimit);
 		sp.addView(sc);
+		gaugeInto(ctx, sp, 84, phLimitSign, sc);
 		side.addView(sp);
 		for (TextView tv : new TextView[]{phClock, phDate, phWeather, phWeatherCond, phRadar, phLimit}) legible(tv);
 		railShortcuts = addRailShortcuts(ctx, side, false);
@@ -3221,6 +3242,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		});
 	}
 
+	/** Liquid Metal: simge kutusu kalkar, yerine kartın kendi çizimi gelir. */
+	private void artChip(Context ctx, YoldaDeck.Card c, FrameLayout box, ImageView ic, int sizeDp) {
+		android.graphics.drawable.Drawable d = YoldaMetalArt.of(ctx, c.type());
+		if (d == null) return;
+		box.setBackground(null);
+		ic.setImageTintList(null);
+		ic.setScaleType(ImageView.ScaleType.FIT_XY); // çizim kendi oranını korur
+		ic.setImageDrawable(d);
+		ViewGroup.LayoutParams l = ic.getLayoutParams();
+		l.width = l.height = dp(sizeDp);
+	}
+
 	private View panoCard(Context ctx, YoldaDeck.Card c) {
 		Look lk = look(c);
 		YoldaKokpitPalette k = kp();
@@ -3235,6 +3268,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.setClickable(true);
 		f.setContentDescription(c.title());
 		dressTile(f, c, YoldaGlass.liquid(ctx) ? 28 : 22);
+		boolean metal = YoldaMetal.on(ctx);
+		if (metal) YoldaMetalArt.behind(f, c.type());
 		f.setOnLongClickListener(v -> {
 			showPhoneCardsEditor(ctx);
 			return true;
@@ -3250,7 +3285,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (lk.tint()) ic.setImageTintList(ColorStateList.valueOf(tone)); // marka simgesi (YouTube) kendi renginde
 		box.addView(ic, new FrameLayout.LayoutParams(dp(34), dp(34), Gravity.START | Gravity.CENTER_VERTICAL));
 		head.addView(box, new LinearLayout.LayoutParams(dp(42), dp(42)));
-		String tg = tagText(lk.tag, c.title());
+		if (metal) box.setVisibility(View.INVISIBLE); // yerinde büyük çizim
+		String tg = metal ? "" : tagText(lk.tag, c.title());
 		if (!tg.isEmpty()) {
 			TextView tag = text(ctx, tg, 10, true, YoldaStyle.alpha(K_SUB, 0.85f)); // renk yalnız simge kutusunda: etiketler tek tonda
 			if (YoldaDeck.TV.equals(c.type())) tag.setText(liveTag()); // TV: kırmızı noktalı "● CANLI"
@@ -3315,6 +3351,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ic.setImageResource(lk.icon);
 		ic.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
 		box.addView(ic, new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
+		artChip(ctx, c, box, ic, 48);
 		f.addView(box, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		LinearLayout tx = new LinearLayout(ctx);
 		tx.setOrientation(LinearLayout.VERTICAL);
@@ -3693,6 +3730,35 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return ((u == null) || u.isEmpty()) ? null : MusicFragment.bigThumb(u);
 	}
 
+	/** Liquid Metal: oynatıcı alanında dönen plak (Pano, Panel). */
+	@Nullable
+	private YoldaRecord phRecord;
+
+	private void addRecord(Context ctx, FrameLayout art) {
+		phRecord = null;
+		if (!YoldaMetal.on(ctx)) return;
+		phRecord = new YoldaRecord(ctx, getActivityDelegate().isCarActivity());
+		phRecord.setVisibility(View.GONE);
+		art.addView(phRecord, new FrameLayout.LayoutParams(-1, -1));
+	}
+
+	/** Şarkı ve radyoda plak görünür; videoda ve çalan yokken gizli. */
+	private void updateRecord(YoldaRecord rec, boolean any, boolean vid) {
+		boolean on = any && !vid && !panoBuiltWithVideo && ((phTubeBox == null) || (phTubeBox.getVisibility() != View.VISIBLE));
+		if (on) {
+			rec.set(YoldaArt.current());
+			if (phArtCover != null) phArtCover.setVisibility(View.GONE);
+		}
+		if (dashBuilt && (phNowPlate != null) && ((phTubeBox == null) || (phTubeBox.getVisibility() != View.VISIBLE)))
+			phNowPlate.setVisibility(on ? View.GONE : View.VISIBLE);
+		int vis = on ? View.VISIBLE : View.GONE;
+		if (rec.getVisibility() != vis) rec.setVisibility(vis);
+		if (panoWideBuilt && !dashBuilt && (phArt != null)) {
+			android.graphics.drawable.Drawable want = on ? null : phArtBg;
+			if (phArt.getBackground() != want) phArt.setBackground(want);
+		}
+	}
+
 	private void updatePhoneLive() {
 		Context ctx = getContext();
 		if ((ctx == null) || (phClock == null)) return;
@@ -3796,7 +3862,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				loadItemIcon(phArtCover, null, pi);
 			}
 		}
-		if (panoWideBuilt && !gridBuilt && !panoBuiltWithVideo && (phArt != null)) { // kapak bütün kartta: içerideki kutu kalkar
+		if (phRecord != null) updateRecord(phRecord, (title != null) || (YoldaArt.current() != null), vid);
+		else if (panoWideBuilt && !gridBuilt && !panoBuiltWithVideo && (phArt != null)) { // kapak bütün kartta: içerideki kutu kalkar
 			boolean full = (YoldaArt.current() != null);
 			boolean song = (songArt(cb, pi, live, vid) != null);
 			if (full && song && (phArtCover != null)) phArtCover.setVisibility(View.GONE);
@@ -3835,7 +3902,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				YoldaGlass.paintSoft(phNowPlate, kg);
 			}
 		} else if ((phNowPlate != null) && (phNowIcon != null)) {
-			int pc = live ? (vid ? 0xFF3B82F6 : 0xFFF59E0B) : (vid ? 0xFFEF4444 : 0xFFA855F7);
+			int pc = YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).lo() : live ? (vid ? 0xFF3B82F6 : 0xFFF59E0B) : (vid ? 0xFFEF4444 : 0xFFA855F7);
 			phNowIcon.setImageResource(live ? (vid ? R.drawable.yi_tv : R.drawable.yi_live)
 					: (vid ? R.drawable.yi_youtube : R.drawable.yi_music));
 			GradientDrawable pg = new GradientDrawable();
@@ -3857,6 +3924,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phProgress.setProgress(f);
 			if (!dashBuilt) phProgress.setVisibility((dur > 0) ? View.VISIBLE : View.GONE);
 		}
+		feedGauges();
 		if (phLimitSign != null) phLimitSign.setText((YoldaRadar.limit > 0) ? String.valueOf(YoldaRadar.limit) : "—");
 		if (phLimit != null) phLimit.setText((YoldaRadar.limit > 0) ? ("km/s" + (YoldaRadar.limitEstimated ? " ~" : ""))
 				: (YoldaRadar.isEnabled(ctx) ? "Yok" : "Kapalı")); // sayı levhada; dar kutuda kısa yazı
@@ -4394,6 +4462,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		sp.addView(sc);
 		legible(deckSpeed);
 		legible(deckRadar);
+		gaugeInto(ctx, sp, ((deckSide != null) && (deckClockRow == null)) ? 84 : 52, deckSign, sc);
 		if (inDate) {
 			sp.setOnClickListener(null); // küçük: dokunma alanı 48dp altı olmasın, tüm saat bloğu dokunulur
 			sp.setClickable(false);
@@ -6240,9 +6309,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaCover[] back = {null};
 		String[] shown = {null};
 		heroArt = null;
+		YoldaRecord disc = YoldaMetal.on(ctx) ? new YoldaRecord(ctx, a.isCarActivity()) : null; // metal: kapak plağın ortasında
 		java.util.function.Consumer<YoldaArt.Art> show = art -> {
 			heroArt = art;
-			note.setVisibility((art == null) ? View.VISIBLE : View.INVISIBLE);
+			if (disc != null) {
+				disc.set(art);
+				note.setVisibility(View.GONE);
+			} else note.setVisibility((art == null) ? View.VISIBLE : View.INVISIBLE);
 			if (back[0] != null) back[0].set(art);
 			if (list != null) updateGlow();
 		};
@@ -6270,6 +6343,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			src.setText((at >= 0) ? "Şimdi çalıyor" : (tr != null) ? "Son çalan" : "YouTube Music");
 			play.setImageResource(on ? R.drawable.yi_pause : R.drawable.yi_play);
 			play.setContentDescription(on ? "Duraklat" : "Çal");
+			if (disc != null) disc.setLive(on);
 			long dur = (tr == null) ? 0 : tr.durationSec() * 1000L, pos = (at >= 0) ? YoldaNowPlaying.positionOf(cb) : 0;
 			times.setVisibility((tr == null) ? View.INVISIBLE : View.VISIBLE);
 			track.setProgress((dur > 0) ? Math.min(1f, pos / (float) dur) : 0f);
@@ -6306,6 +6380,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			top.setClickable(true);
 			top.setContentDescription("Müzik sayfası");
 			top.setOnClickListener(v -> a.showFragment(R.id.yolda_music));
+			if ((disc != null) && !wide) top.addView(disc, new FrameLayout.LayoutParams(-1, -1));
 		}
 		col.addView(top, new LinearLayout.LayoutParams(-1, 0, 1f));
 		col.addView(src);
@@ -6329,6 +6404,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		s.hero = true;
 		s.body = col;
 		int pad = fit().pad();
+		if (disc != null) {
+			if (wide) { // geniş kart: yazılar ve düğmeler solda, plak sağda
+				LinearLayout two = hrow(ctx);
+				two.setClipChildren(false);
+				two.setGravity(Gravity.CENTER_VERTICAL);
+				two.addView(col, new LinearLayout.LayoutParams(0, -1, 1f));
+				int side = Math.min(dp(room), Math.round(cardW * 0.44f));
+				two.addView(disc, new LinearLayout.LayoutParams(side, side));
+				s.body = two;
+			}
+			return s;
+		}
 		s.dress = f -> {
 			back[0] = YoldaCover.on(f, YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26, YoldaCover.HERO)
 					.textFrom((pad + free - 6) / (float) (room + 2 * pad));
@@ -7495,6 +7582,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	int coversForTest() {
 		int n = ((heroArt != null) && !phoneBuilt) ? 1 : 0;
 		for (YoldaCover c : covers) if (c.shown()) n++;
+		if ((phRecord != null) && phRecord.isShown() && (YoldaArt.current() != null)) n++;
 		return n;
 	}
 
@@ -7505,6 +7593,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private YoldaCover coverOn(View v, int radiusDp, int kind) {
 		YoldaCover c = YoldaCover.on(v, radiusDp, kind);
+		if (YoldaMetal.on(v.getContext())) return c; // metalde kapak kartı doldurmaz, plağın ortasında döner
 		c.set(YoldaArt.current());
 		covers.add(c);
 		return c;
@@ -7516,6 +7605,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			me.aap.fermata.ui.view.YoldaMotion.from(v);
 			open(c);
 		});
+		if (YoldaMetal.on(f.getContext())) return; // zemin metal kalır, resmi kendi çizimi
 		if (YoldaDeck.WEATHER.equals(c.type()) && (weather != null))
 			YoldaSkyCard.on(f, weather.code(), YoldaWeather.nightNow(), radiusDp, false, skyCalm());
 		else if (YoldaDeck.MUSIC.equals(c.type())) coverOn(f, radiusDp, YoldaCover.ROW).still();
@@ -9214,8 +9304,30 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 	}
 
+	/** Üst satır ve başlıklardaki küçük hız göstergeleri (Temalar'da "Sade" dışındaki biçimler). */
+	private final java.util.Set<YoldaGauge> gauges = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+	/** Levha ve yazının yerine seçilen gösterge; "Sade"de dokunmaz. */
+	private void gaugeInto(Context ctx, LinearLayout box, int hDp, View... instead) {
+		String g = YoldaMetal.gauge(ctx);
+		if (YoldaMetal.PLAIN.equals(g)) return;
+		for (View v : instead) v.setVisibility(View.GONE);
+		YoldaGauge v = new YoldaGauge(ctx, g, hDp * 0.32f);
+		box.addView(v, new LinearLayout.LayoutParams(dp(hDp * 182 / 96), dp(hDp)));
+		gauges.add(v);
+		feedGauges();
+	}
+
+	private void feedGauges() {
+		for (YoldaGauge g : gauges) {
+			int spd = YoldaRadar.hasFix() ? YoldaRadar.speed : -1;
+			g.set(spd, YoldaRadar.limit, YoldaRadar.limitEstimated, (spd >= 0) && YoldaRadar.over(), YoldaRadar.ahead != null, "km/s");
+		}
+	}
+
 	/** Deste üst satırındaki hız hapı: levha sınırı, yanında anlık hız; radar kapalıysa gizli. */
 	private void updateDeckSpeed() {
+		feedGauges();
 		Context ctx = getContext();
 		if ((ctx == null) || (deckSign == null) || (deckSpeed == null) || (deckSpeedBox == null)) return;
 		if (deckSpeedDropped) {
@@ -9462,6 +9574,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private Look look(YoldaDeck.Card c) {
 		Look lk = baseLook(c);
 		int[] cc = customColors(c.key());
+		if ((cc == null) && (getContext() != null) && YoldaMetal.on(getContext())) { // bütün kartlar aynı metalden
+			YoldaMetal.Tone m = YoldaMetal.tone(getContext());
+			return new Look(mix(m.lo(), m.m(), 0.45f), mix(m.lo(), m.deep(), 0.35f), lk.icon(), lk.tint(), lk.tag(), lk.sub());
+		}
 		if ((cc == null) && (deck != null) && (getContext() != null)) { // tema seçicideki "Kart renkleri": skala ya da tek renk
 			java.util.List<YoldaDeck.Card> all = deck.cards();
 			int n = 0, pos = 0;
@@ -9680,6 +9796,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		List<View> fade = new ArrayList<>(); // ortadan uzaklaştıkça solan yazılar (yan kartta kesik yazı görünmesin)
 		f.setTag(R.id.yolda_peek_fade, fade);
 		applyCardBackground(lk, noble, accent, f);
+		if (wideCard()) YoldaMetalArt.engrave(f, c.type());
 		f.setElevation(lowFx ? 0 : dp(10));
 		f.setClickable(true);
 		f.setContentDescription(c.title());
@@ -9732,6 +9849,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (narrowCard) chipDp = Math.min(chipDp, 48);
 		int icn = Math.round(chipDp * (lk.tint ? 0.72f : 0.66f));
 		chip.addView(ic, new FrameLayout.LayoutParams(dp(icn), dp(icn), Gravity.CENTER));
+		artChip(ctx, c, chip, ic, chipDp);
 		head.addView(chip, new LinearLayout.LayoutParams(dp(chipDp), dp(chipDp)));
 		LinearLayout names = new LinearLayout(ctx);
 		names.setOrientation(LinearLayout.VERTICAL);

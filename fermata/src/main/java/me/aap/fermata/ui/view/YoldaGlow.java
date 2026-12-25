@@ -45,9 +45,30 @@ public final class YoldaGlow extends Drawable {
 		return minFrameMs;
 	}
 
+	/** Liquid Metal: renk tondan gelir (kapak ve kart rengi karışmaz), arkada sese bağlı dalgalar akar. */
+	@Nullable
+	private final YoldaMetal.Tone metal;
+	@Nullable
+	private final YoldaWaves waves;
+
+	/** Seçili Liquid Metal tonunun zemini. */
+	YoldaGlow(YoldaStyle.Theme t, YoldaMetal.Tone metal, float waveGain, boolean bend) {
+		liquid = true;
+		this.metal = metal;
+		waves = (waveGain > 0) ? new YoldaWaves(metal, waveGain) : null;
+		lens = new YoldaLens(bend, metal, waves);
+		base = t.base | 0xFF000000;
+		c1 = t1 = first1 = t.blobs[0];
+		c2 = t2 = first2 = t.blobs[1];
+		c3 = t.blobs[2];
+		YoldaStyle.glowTint = metal.lo();
+	}
+
 	public YoldaGlow(YoldaStyle.Theme t, boolean liquid, boolean lensOn) {
 		this.liquid = liquid;
-		lens = lensOn ? new YoldaLens() : null;
+		metal = null;
+		waves = null;
+		lens = lensOn ? new YoldaLens(true, null, null) : null;
 		c3 = lensOn ? YoldaLens.light(t.blobs[1]) : 0;
 		base = t.base | 0xFF000000;
 		c1 = t1 = first1 = lit(t.blobs[0]);
@@ -96,7 +117,13 @@ public final class YoldaGlow extends Drawable {
 
 	private void apply() {
 		if (alert != 0) aim(alert, YoldaStyle.alpha(alert, 1f));
-		else if (clock1 != 0) aim(clock1, clock2);
+		else if (metal != null) {
+			YoldaStyle.glowTint = metal.lo();
+			if ((t1 == first1) && (t2 == first2)) return;
+			t1 = first1;
+			t2 = first2;
+			invalidateSelf();
+		} else if (clock1 != 0) aim(clock1, clock2);
 		else if (cover1 != 0) aim(cover1, cover2);
 		else if (card1 != 0) aim(card1, card2);
 		else {
@@ -221,6 +248,14 @@ public final class YoldaGlow extends Drawable {
 			composedAt = now;
 		}
 		lens.compose(bd.width(), bd.height(), base, c1, c2, c3);
+		if (waves != null) {
+			drawWaves(c, bd, now, motion);
+			if ((c1 != t1) || (c2 != t2)) {
+				unscheduleSelf(tick);
+				scheduleSelf(tick, now + gap);
+			}
+			return;
+		}
 		lens.draw(c, bd);
 		int scene = YoldaSky.current();
 		boolean anim = drift && motion && (scene != YoldaSky.NONE);
@@ -229,6 +264,49 @@ public final class YoldaGlow extends Drawable {
 		unscheduleSelf(tick);
 		if ((c1 != t1) || (c2 != t2)) scheduleSelf(tick, now + gap);
 		else if (anim) scheduleSelf(tick, now + Math.max(holding(now) ? Math.max(50, minFrameMs) : minFrameMs, YoldaSky.frameMs(scene)));
+	}
+
+	private long steppedAt, flowedAt;
+	private boolean paused;
+
+	/** Zemin görünmüyor (tam ekran görüntü): dalgalar boşuna çizilmesin. */
+	public void setPaused(boolean p) {
+		if (paused == p) return;
+		paused = p;
+		if (!p) invalidateSelf();
+	}
+
+	/** Dalgalar akıyor mu (testler). */
+	public boolean flowing() {
+		return (waves != null) && (SystemClock.uptimeMillis() - steppedAt < 400);
+	}
+
+	/**
+	 * Dalgalar: çalan sesle kabarır, ses yokken telefonda yavaşça süzülür, araçta durur. Camların gördüğü görüntü
+	 * çizgilerden seyrek yenilenir. Kaydırırken, radar uyarısında ve animasyonlar kapalıyken kare harcanmaz.
+	 */
+	private void drawWaves(Canvas c, Rect bd, long now, boolean motion) {
+		boolean car = minFrameMs > 0, go = motion && drift && !paused && (alert == 0), hold = holding(now);
+		boolean live = go && YoldaArt.playing(), more = false;
+		int gap = live ? (car ? 50 : 33) : 125;
+		if (go && !hold) {
+			if (now - steppedAt >= gap - 6) {
+				more = waves.step(now, live, !car);
+				if (more) steppedAt = now;
+				if (more && (now - flowedAt >= (car ? 150 : live ? 66 : 125))) {
+					flowedAt = now;
+					lens.flow();
+				}
+			} else more = true;
+		} else waves.rest(now);
+		lens.draw(c, bd);
+		c.save();
+		c.translate(bd.left, bd.top);
+		waves.draw(c, bd.width(), bd.height(), android.content.res.Resources.getSystem().getDisplayMetrics().density, false);
+		c.restore();
+		unscheduleSelf(tick);
+		if (more) scheduleSelf(tick, Math.max(now + 8, steppedAt + gap));
+		else if (go && hold) scheduleSelf(tick, holdUntil + 20);
 	}
 
 	private android.graphics.LinearGradient shade;

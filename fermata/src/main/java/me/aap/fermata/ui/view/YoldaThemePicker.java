@@ -113,14 +113,16 @@ public final class YoldaThemePicker extends FrameLayout {
 			YoldaStyle.setAuto(ctx, true);
 			render();
 		}), ml);
-		col.addView(mode);
+		boolean metal = YoldaMetal.on(ctx);
+		if (!metal) col.addView(mode); // metalde renk tondan gelir
 
 		// Cam görünümü: temadan ayrı seçim, bütün temalarda geçerli (tasarım onayı 24 Ara)
 		String glass = YoldaGlass.style(ctx);
 		col.addView(section(ctx, "Cam görünümü"));
-		boolean one = getResources().getDisplayMetrics().widthPixels > dp(560); // üçü yan yana; dar telefonda üçüncü altta
+		boolean one = getResources().getDisplayMetrics().widthPixels > dp(760); // dördü yan yana; dar ekranda ikişer
 		String[][] looks = {{YoldaGlass.CLASSIC, "Klasik", "koyu, sade kartlar"}, {YoldaGlass.LIQUID, "Liquid", "ışıklı, renkli cam"},
-				{YoldaGlass.LENS, "Mercekli Liquid", "kenarında ışığı büken cam"}};
+				{YoldaGlass.LENS, "Mercekli Liquid", "kenarında ışığı büken cam"},
+				{YoldaGlass.METAL, "Liquid Metal", "metal ışık, sesle dalgalanır"}};
 		LinearLayout gr = null;
 		for (int i = 0; i < looks.length; i++) {
 			if ((i == 0) || (!one && (i == 2))) {
@@ -132,9 +134,12 @@ public final class YoldaThemePicker extends FrameLayout {
 			if (gr.getChildCount() > 0) gl.leftMargin = dp(10);
 			gr.addView(glassOption(ctx, looks[i][1], looks[i][2], looks[i][0], looks[i][0].equals(glass)), gl);
 		}
-		col.addView(note(ctx, (YoldaGlass.LENS.equals(glass) && !YoldaLens.supported())
+		if (metal) metalOptions(ctx);
+		else col.addView(note(ctx, (YoldaGlass.LENS.equals(glass) && !YoldaLens.supported())
 				? "Bütün temalarda geçerli. Işığın bükülmesi Android 13 ister; bu telefonda saydam kart ve kalın kenar görünür."
 				: "Bütün temalarda geçerli; rengi seçtiğin temadan alır."));
+
+		gauges(ctx);
 
 		// Hava efekti: Otomatik (havaya göre), Kapalı ya da her zaman seçilen efekt
 		col.addView(section(ctx, "Hava efekti"));
@@ -160,6 +165,10 @@ public final class YoldaThemePicker extends FrameLayout {
 				: ("off".equals(fx) ? "Kapalı: yalnız tema ışıltısı." : ("season".equals(fx) ? ("Mevsime göre: şu an " + YoldaSky.label(YoldaSky.current()) + ".")
 						: (YoldaSky.modeLabel(fx) + ": hava ne olursa olsun her zaman; gece güneş yerine yıldızlı gök.")))));
 
+		if (metal) {
+			col.addView(note(ctx, "Hava efekti Liquid Metal'de dalgalar kapalıyken görünür. Renk temaları öteki cam görünümlerinde seçilir."));
+			return;
+		}
 		cardColors(ctx);
 
 		if (!auto) {
@@ -178,7 +187,10 @@ public final class YoldaThemePicker extends FrameLayout {
 
 	/** Mercekli görünümün kıvrımlı zemini, seçenek kutusunun köşesinde kırpılmış. */
 	private android.graphics.drawable.Drawable lensPreview(YoldaStyle.Theme t) {
-		android.graphics.Bitmap b = YoldaLens.preview(t, 240, 112);
+		return picture(YoldaLens.preview(t, 240, 112));
+	}
+
+	private android.graphics.drawable.Drawable picture(android.graphics.Bitmap b) {
 		return new android.graphics.drawable.Drawable() {
 			private final android.graphics.Paint p = new android.graphics.Paint(3); // yumuşak kenar + süzgeç
 
@@ -214,8 +226,9 @@ public final class YoldaThemePicker extends FrameLayout {
 
 	/** Cam görünümü seçeneği: temanın ışıkları üstünde küçük bir kart ve düğmeyle önizleme. */
 	private View glassOption(Context ctx, String name, String hint, String style, boolean sel) {
-		boolean liquid = !YoldaGlass.CLASSIC.equals(style), lens = YoldaGlass.LENS.equals(style);
-		YoldaStyle.Theme t = YoldaStyle.current(ctx);
+		boolean liquid = !YoldaGlass.CLASSIC.equals(style), lens = YoldaGlass.LENS.equals(style), metal = YoldaGlass.METAL.equals(style);
+		// her seçenek kendi rengiyle: metalde seçili ton, ötekilerde seçili tema
+		YoldaStyle.Theme t = metal ? YoldaMetal.theme(ctx) : YoldaStyle.THEMES[YoldaStyle.index(ctx)];
 		FrameLayout f = new FrameLayout(ctx);
 		GradientDrawable base = new GradientDrawable();
 		base.setColor(t.base | 0xFF000000);
@@ -229,8 +242,9 @@ public final class YoldaThemePicker extends FrameLayout {
 		edge.setCornerRadius(dp(18));
 		edge.setColor(0);
 		edge.setStroke(dp(sel ? 3 : 1), sel ? 0xFFFFFFFF : 0x33FFFFFF);
-		f.setBackground(new LayerDrawable(new android.graphics.drawable.Drawable[]{lens ? lensPreview(t) : base,
-				lens ? new GradientDrawable() : glow, edge}));
+		f.setBackground(new LayerDrawable(new android.graphics.drawable.Drawable[]{
+				metal ? picture(YoldaLens.previewMetal(YoldaMetal.tone(ctx), t, 240, 112)) : lens ? lensPreview(t) : base,
+				(lens || metal) ? new GradientDrawable() : glow, edge}));
 		f.setClickable(true);
 		f.setContentDescription("Cam görünümü: " + name + (sel ? " (seçili)" : ""));
 		f.setOnClickListener(v -> {
@@ -248,7 +262,8 @@ public final class YoldaThemePicker extends FrameLayout {
 		card.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
 		card.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
 		View go = new View(ctx);
-		go.setBackground(YoldaGlass.sample(ctx, t, 999, true, liquid));
+		go.setBackground(metal ? toneFill(YoldaMetal.tone(ctx), 999) : YoldaGlass.sample(ctx, t, 999, true, liquid));
+		if (metal) icon.setBackground(YoldaMetalArt.sample(YoldaMetal.tone(ctx)));
 		card.addView(go, new LinearLayout.LayoutParams(dp(44), dp(22)));
 		FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-1, dp(42), Gravity.TOP);
 		cl.leftMargin = cl.rightMargin = cl.topMargin = dp(12);
@@ -268,6 +283,136 @@ public final class YoldaThemePicker extends FrameLayout {
 		tl.bottomMargin = dp(8);
 		f.addView(tx, tl);
 		return f;
+	}
+
+	private GradientDrawable toneFill(YoldaMetal.Tone t, int radiusDp) {
+		GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{t.hi(), t.m(), t.lo()});
+		g.setCornerRadius(dp(radiusDp));
+		return g;
+	}
+
+	/** Liquid Metal'in seçenekleri: ton, cam, dalgalar. */
+	private void metalOptions(Context ctx) {
+		col.addView(section(ctx, "Metal tonu"));
+		int sel = YoldaMetal.toneIndex(ctx), per = (getResources().getDisplayMetrics().widthPixels > dp(560)) ? 4 : 2;
+		LinearLayout row = null;
+		for (int i = 0; i < YoldaMetal.TONES.length; i++) {
+			if (i % per == 0) {
+				row = new LinearLayout(ctx);
+				row.setPadding(0, dp(4), 0, dp(4));
+				col.addView(row);
+			}
+			YoldaMetal.Tone t = YoldaMetal.TONES[i];
+			boolean on = i == sel;
+			TextView b = text(ctx, (on ? "✓ " : "") + t.name(), 16, true, t.ink());
+			b.setGravity(Gravity.CENTER);
+			GradientDrawable g = toneFill(t, 16);
+			if (on) g.setStroke(dp(3), 0xFFFFFFFF);
+			b.setBackground(g);
+			b.setClickable(true);
+			b.setContentDescription("Metal tonu: " + t.name() + (on ? " (seçili)" : ""));
+			int idx = i;
+			b.setOnClickListener(v -> {
+				YoldaMetal.setTone(ctx, idx);
+				YoldaStyle.haptic(this);
+				render();
+			});
+			LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(60), 1f);
+			if (i % per != 0) l.leftMargin = dp(8);
+			row.addView(b, l);
+		}
+		col.addView(section(ctx, "Metalin camı"));
+		String kind = YoldaMetal.kind(ctx);
+		segRow(ctx, YoldaMetal.KINDS, kind, "Metalin camı", k -> YoldaMetal.setKind(ctx, k));
+		col.addView(note(ctx, YoldaMetal.FLAT.equals(kind) ? "Kartlar dolu metal; dalgalar kartların arasından görünür."
+				: !YoldaMetal.LENS.equals(kind) ? "Dalgalar kartların arkasından yumuşak geçer."
+				: YoldaLens.supported() ? "Dalgalar kartların kenarında bükülür."
+				: "Işığın bükülmesi Android 13 ister; bu telefonda saydam kart ve kalın kenar görünür."));
+		col.addView(section(ctx, "Dalgalar"));
+		segRow(ctx, YoldaMetal.WAVES, YoldaMetal.waves(ctx), "Dalgalar", w -> YoldaMetal.setWaves(ctx, w));
+		col.addView(note(ctx, "Çalan sese göre kabarır. Radar uyarısında ve tam ekran görüntüde durur."));
+	}
+
+	/** Eşit genişlikte seçenek satırı. */
+	private void segRow(Context ctx, String[][] all, String sel, String what, java.util.function.Consumer<String> pick) {
+		LinearLayout r = new LinearLayout(ctx);
+		r.setPadding(0, dp(8), 0, dp(2));
+		for (int i = 0; i < all.length; i++) {
+			String k = all[i][0];
+			boolean on = k.equals(sel);
+			TextView b = seg(ctx, all[i][1], on, () -> {
+				pick.accept(k);
+				YoldaStyle.haptic(this);
+				render();
+			});
+			b.setContentDescription(what + ": " + all[i][1] + (on ? " (seçili)" : ""));
+			LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(48), 1f);
+			if (i > 0) l.leftMargin = dp(8);
+			r.addView(b, l);
+		}
+		col.addView(r);
+	}
+
+	/** Hız göstergesinin biçimi: her seçenek kendisi, 72 km/s ve 82 sınırıyla. */
+	private void gauges(Context ctx) {
+		col.addView(section(ctx, "Hız göstergesi"));
+		String sel = YoldaMetal.gauge(ctx);
+		int sw = getResources().getDisplayMetrics().widthPixels, per = (sw > dp(760)) ? 5 : (sw > dp(560)) ? 3 : 2;
+		LinearLayout row = null;
+		int n = YoldaMetal.GAUGES.length;
+		for (int i = 0; i < (n + per - 1) / per * per; i++) {
+			if (i % per == 0) {
+				row = new LinearLayout(ctx);
+				row.setPadding(0, dp(8), 0, dp(2));
+				col.addView(row);
+			}
+			LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(124), 1f);
+			if (i % per != 0) l.leftMargin = dp(8);
+			if (i >= n) {
+				row.addView(new View(ctx), l);
+				continue;
+			}
+			String k = YoldaMetal.GAUGES[i][0], name = YoldaMetal.GAUGES[i][1];
+			boolean on = k.equals(sel);
+			LinearLayout b = new LinearLayout(ctx);
+			b.setOrientation(LinearLayout.VERTICAL);
+			b.setGravity(Gravity.CENTER);
+			b.setPadding(dp(8), dp(8), dp(8), dp(6));
+			GradientDrawable g = new GradientDrawable();
+			g.setCornerRadius(dp(18));
+			g.setColor(0x1AFFFFFF);
+			g.setStroke(dp(on ? 3 : 1), on ? 0xFFFFFFFF : 0x33FFFFFF);
+			b.setBackground(g);
+			b.setClickable(true);
+			b.setContentDescription("Hız göstergesi: " + name + (on ? " (seçili)" : ""));
+			b.setOnClickListener(v -> {
+				YoldaMetal.setGauge(ctx, k);
+				YoldaStyle.haptic(this);
+				render();
+			});
+			if (YoldaMetal.PLAIN.equals(k)) {
+				LinearLayout pl = new LinearLayout(ctx);
+				pl.setGravity(Gravity.CENTER);
+				pl.addView(text(ctx, "72", 32, true, 0xFFFFFFFF));
+				TextView s = text(ctx, "82", 16, true, 0xFF15131A);
+				s.setGravity(Gravity.CENTER);
+				GradientDrawable sg = new GradientDrawable();
+				sg.setShape(GradientDrawable.OVAL);
+				sg.setColor(0xFFFFFFFF);
+				sg.setStroke(dp(4), 0xFFE53935);
+				s.setBackground(sg);
+				LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(42), dp(42));
+				sl.leftMargin = dp(12);
+				pl.addView(s, sl);
+				b.addView(pl, new LinearLayout.LayoutParams(-1, 0, 1f));
+			} else b.addView(new YoldaGauge(ctx, k, 24).preview(72, 82), new LinearLayout.LayoutParams(dp(136), 0, 1f));
+			TextView nm = text(ctx, (on ? "✓ " : "") + name, 15, true, 0xFFFFFFFF);
+			nm.setGravity(Gravity.CENTER);
+			nm.setPadding(0, dp(4), 0, 0);
+			b.addView(nm, new LinearLayout.LayoutParams(-1, -2));
+			row.addView(b, l);
+		}
+		col.addView(note(ctx, "Işık hızınla ilerler, tam sınırda tabelaya değer; sınırı aşınca kırmızıya döner. Bütün görünümlerde geçerli."));
 	}
 
 	/** Kart renkleri: temaya göre, renk skalası (kartlar sırayla renk değiştirir) ya da tek renk. */
