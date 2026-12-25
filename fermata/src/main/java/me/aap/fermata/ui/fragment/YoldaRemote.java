@@ -517,8 +517,8 @@ public final class YoldaRemote extends FrameLayout {
 			Log.w("Kumanda: çalan okunamadı: ", ex);
 		}
 		if (title == null) {
-			title = "Araçta bir şey çalmıyor";
-			sub = "Aşağıdan şarkı, video ya da kanal seç";
+			title = "Çalan yok"; // dar telefonda "Araçta bir şey…" diye kesiliyordu
+			sub = "Aşağıdan bir şey seç";
 		}
 		if (!title.contentEquals(nowTitle.getText())) nowTitle.setText(title);
 		if (!sub.contentEquals(nowSub.getText())) nowSub.setText(sub);

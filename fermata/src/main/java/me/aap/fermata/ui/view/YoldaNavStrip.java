@@ -311,6 +311,9 @@ public final class YoldaNavStrip extends LinearLayout {
 		sub = label(ctx, inSlot ? 12 : 13, 0xCCFFFFFF);
 		sub.setFontFeatureSettings("tnum");
 		info.addView(street);
+		info.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+			if ((r - l) != (or - ol)) post(this::fitStreet);
+		});
 		info.addView(sub);
 		addView(info, new LayoutParams(0, -2, 1f));
 		radar = label(ctx, 14, 0xFF431407);
@@ -384,6 +387,33 @@ public final class YoldaNavStrip extends LinearLayout {
 			radar.setText("Radar " + YoldaDriveCore.distText(ah.meters()));
 			radar.setVisibility(VISIBLE);
 		} else radar.setVisibility(GONE);
+		fitStreet();
+	}
+
+	/** Tarif tek satıra sığmıyorsa iki satır ("Atatürk Caddesi'ne sa…" diye kesiliyor, dönüş yönü okunmuyordu). */
+	private void fitStreet() {
+		View info = (View) street.getParent();
+		int w = info.getWidth() - info.getPaddingLeft() - info.getPaddingRight();
+		if (w <= 0) return; // ölçülünce yeniden bakılır
+		float px = getResources().getDisplayMetrics().scaledDensity;
+		float one = inSlot ? 15 : 17;
+		android.text.TextPaint p = new android.text.TextPaint(street.getPaint());
+		p.setTextSize(one * px);
+		boolean two = p.measureText(street.getText().toString()) > w;
+		if (two == (street.getMaxLines() == 2)) return;
+		street.setSingleLine(!two);
+		street.setMaxLines(two ? 2 : 1);
+		street.setEllipsize(TextUtils.TruncateAt.END);
+		street.setTextSize(two ? (inSlot ? 13 : 15) : one);
+	}
+
+	/** Test: tarif kesik mi. */
+	public static boolean streetCutForTest(MainActivityDelegate a) {
+		YoldaNavStrip s = find(a);
+		if ((s == null) || (s.street.getLayout() == null)) return false;
+		android.text.Layout l = s.street.getLayout();
+		for (int i = 0; i < l.getLineCount(); i++) if (l.getEllipsisCount(i) > 0) return true;
+		return (l.getHeight() > s.street.getHeight()) || (((View) s.street.getParent()).getHeight() > s.getHeight());
 	}
 
 	private TextView label(Context ctx, float size, int color) {

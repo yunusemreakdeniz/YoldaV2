@@ -1338,6 +1338,7 @@ public class YoldaUiUxTest {
 						Math.round(me.aap.fermata.ui.view.YoldaNavStrip.H_DP * a.getContext().getResources().getDisplayMetrics().density)});
 				assertTrue("Şerit sayfayı örtmemeli, aşağı itmeli: üst pay " + pad[0] + " < " + pad[1], pad[0] >= pad[1]);
 				issues.addAll(audit("yol_" + mode + "_3_serit"));
+				assertTrue("Şeritte tarif kesik (" + mode + ")", !onMain(me.aap.fermata.ui.view.YoldaNavStrip::streetCutForTest));
 				onMain(a -> { // yeni adım, sonra yol tarifi bırakıldı: şerit kalkar, pay geri gelir
 					YoldaMapsNav.simulate("Kennedy Caddesi'ne sola dönün", "1,4 km", "9 dk · varış 14:32");
 					return null;

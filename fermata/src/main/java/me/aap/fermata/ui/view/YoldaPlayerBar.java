@@ -90,11 +90,12 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		} catch (Throwable ignore) {
 		}
 		boolean compact = YoldaStyle.compact(ctx) || car;
+		boolean slim = !car && (getResources().getConfiguration().screenWidthDp < 380); // dar telefonda ada yer kalsın ("H…")
 
 		LinearLayout row = new LinearLayout(ctx);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
-		row.setPadding(dp(10), dp(6), dp(14), dp(12)); // altta ilerleme çizgisine yer
+		row.setPadding(dp(slim ? 8 : 10), dp(6), dp(slim ? 6 : 14), dp(12)); // altta ilerleme çizgisine yer
 		addView(row, new LayoutParams(-1, -1));
 
 		// Kapak
@@ -120,12 +121,12 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		art.addView(cover, new LayoutParams(-1, -1));
 		art.setOnClickListener(v -> openCurrent());
 		art.setElevation(dp(4));
-		row.addView(art, new LinearLayout.LayoutParams(dp(compact ? 52 : 58), dp(compact ? 52 : 58)));
+		row.addView(art, new LinearLayout.LayoutParams(dp(slim ? 42 : compact ? 52 : 58), dp(slim ? 42 : compact ? 52 : 58)));
 
 		// Ad + alt bilgi
 		LinearLayout txt = new LinearLayout(ctx);
 		txt.setOrientation(LinearLayout.VERTICAL);
-		txt.setPadding(dp(12), 0, dp(6), 0);
+		txt.setPadding(dp(slim ? 8 : 12), 0, dp(slim ? 2 : 6), 0);
 		txt.setGravity(Gravity.CENTER_VERTICAL);
 		txt.setOnClickListener(v -> openCurrent());
 		title = new TextView(ctx);
@@ -176,12 +177,11 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		FrameLayout pf = new FrameLayout(ctx);
 		ring = new YoldaNowPlaying.BusyRing(ctx);
 		pf.addView(ring, new LayoutParams(-1, -1));
-		pf.addView(play, new LayoutParams(dp(54), dp(54), Gravity.CENTER));
-		LinearLayout.LayoutParams plp = btnLp(64);
-		plp.leftMargin = dp(2);
-		plp.rightMargin = dp(2);
+		pf.addView(play, new LayoutParams(dp(slim ? 48 : 54), dp(slim ? 48 : 54), Gravity.CENTER));
+		LinearLayout.LayoutParams plp = btnLp(slim ? 56 : 64);
+		plp.leftMargin = plp.rightMargin = dp(slim ? 0 : 2);
 		row.addView(pf, plp);
-		row.addView(button(ctx, R.drawable.yi_next, "Sonraki", v -> cb().onSkipToNext()), btnLp(52));
+		row.addView(button(ctx, R.drawable.yi_next, "Sonraki", v -> cb().onSkipToNext()), btnLp(slim ? 48 : 52));
 		if (!compact) row.addView(button(ctx, R.drawable.more, "Diğer", v -> clickOriginal(R.id.control_menu_button)),
 				btnLp(40));
 		row.addView(button(ctx, R.drawable.yi_close, "Kapat", v -> {
