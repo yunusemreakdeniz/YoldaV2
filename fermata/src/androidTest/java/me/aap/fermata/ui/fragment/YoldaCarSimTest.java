@@ -217,6 +217,39 @@ public class YoldaCarSimTest {
 		assertTrue(fails.toString(), fails.length() == 0);
 	}
 
+	/** Deste'de düzenlerken kart taşımak ya da ekranın yeniden kurulması düzenleme kipini kapatmamalı. */
+	@Test
+	public void destedeDuzenlemeSurer() {
+		setCarView("deck");
+		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		waitIdle(5000);
+		onMain(a -> {
+			((YoldaDeckFragment) a.getActiveFragment()).startEditing();
+			return null;
+		});
+		waitIdle(1000);
+		for (int i = 0; i < 2; i++) {
+			assertTrue("Sağa taşı düğmesi yok", onMain(a -> {
+				View b = descStart(a.getActiveFragment().getView(), "Sağa taşı");
+				return (b != null) && b.performClick();
+			}));
+			waitIdle(1200);
+			assertTrue((i + 1) + ". taşımada düzenleme kapandı", onMain(a -> ((YoldaDeckFragment) a.getActiveFragment()).hasInner()));
+		}
+		onMain(a -> {
+			((YoldaDeckFragment) a.getActiveFragment()).forceRebuild();
+			return null;
+		});
+		waitIdle(2500);
+		assertTrue("Yeniden kurulumda düzenleme kapandı", onMain(a -> ((YoldaDeckFragment) a.getActiveFragment()).hasInner()));
+		shot("duzenle_acik_deck");
+		onMain(a -> {
+			((YoldaDeckFragment) a.getActiveFragment()).stopEditing();
+			return null;
+		});
+	}
+
 	/** Düzenleme penceresinde görünen satırlar, ekrandaki sırayla (pencere kapalıysa boş). */
 	private String rows() {
 		return onMain(a -> {

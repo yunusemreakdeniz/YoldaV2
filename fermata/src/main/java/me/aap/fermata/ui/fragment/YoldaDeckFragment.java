@@ -3546,12 +3546,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			builtH = h;
 			if (phoneBuilt) rebuildPhone();
 			else {
-				try {
-					getParentFragmentManager().beginTransaction().detach(this).commitNow();
-					getParentFragmentManager().beginTransaction().attach(this).commitNow();
-				} catch (Throwable ex) {
-					YoldaLog.add("Kartlar yeniden kurulamadı: " + ex);
-				}
+				reattach("Kartlar yeniden kurulamadı: ");
 			}
 			return;
 		}
@@ -3587,12 +3582,21 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Görünümü baştan kur. */
 	public void forceRebuild() {
+		reattach("Ana sayfa yeniden kurulamadı: ");
+	}
+
+	/** Sayfayı baştan kur; Deste'de kart düzenleniyorsa düzenleme kipi kapanmasın. */
+	private void reattach(String fail) {
+		boolean was = editing;
 		try {
 			getParentFragmentManager().beginTransaction().detach(this).commitNow();
 			getParentFragmentManager().beginTransaction().attach(this).commitNow();
 		} catch (Throwable ex) {
-			YoldaLog.add("Ana sayfa yeniden kurulamadı: " + ex);
+			YoldaLog.add(fail + ex);
 		}
+		if (was && !phoneBuilt && (root != null)) root.post(() -> {
+			if (isAdded() && !phoneBuilt && !editing) setEditing(true);
+		});
 	}
 
 	public void v5Changed() {
@@ -3630,12 +3634,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!isAdded() || isHidden() || !viewStale()) return;
 		YoldaLog.add("Görünüm yeniden kuruldu (" + why + ")");
 		if ((phoneMode() != phoneBuilt) || !phoneBuilt) {
-			try { // görünüm türü (Deste ↔ diğerleri) ya da Destenin yönü değişti: sayfa yeniden kurulur
-				getParentFragmentManager().beginTransaction().detach(this).commitNow();
-				getParentFragmentManager().beginTransaction().attach(this).commitNow();
-			} catch (Throwable ex) {
-				YoldaLog.add("Görünüm değiştirilemedi: " + ex);
-			}
+			reattach("Görünüm değiştirilemedi: "); // görünüm türü (Deste ↔ diğerleri) ya da Destenin yönü değişti
 		} else {
 			rebuildPhone();
 		}
