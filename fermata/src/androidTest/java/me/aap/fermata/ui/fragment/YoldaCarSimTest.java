@@ -189,6 +189,8 @@ public class YoldaCarSimTest {
 				}
 			}
 			String moved = rows();
+			if (moved.split("\\|").length > 1 && !before.split("\\|")[0].equals(moved.split("\\|")[1]))
+				fails.append(view).append(": taşırken liste kaydı (").append(before).append(" → ").append(moved).append("); ");
 			if (moved.equals(before)) fails.append(view).append(": ▼ sırayı değiştirmedi; ");
 			int[] p = onMain(a -> {
 				View g = descStart(a.getActiveFragment().getView(), "Sürükle: ");

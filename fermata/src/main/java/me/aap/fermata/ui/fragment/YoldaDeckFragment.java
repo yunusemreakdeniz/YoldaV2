@@ -3490,7 +3490,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Telefon görünümü: kartları sırala / kaldır (sürükle, ▲ ▼, ✕); araçtaki desteye dokunmaz. */
 	private void showPhoneCardsEditor(Context ctx) {
 		List<YoldaDeck.Card> work = new ArrayList<>(phoneCards(ctx));
-		orderEditor(ctx, "Telefon kartlarını düzenle", "yalnız telefonda bu sırayla · araçtaki sıra ayrı · ✕ telefonda gizler", work,
+		orderEditor(ctx, "Kartları düzenle", "Pano, Izgara ve Panel bu sırayı kullanır · Deste ayrı", work,
 				YoldaDeck.Card::title, l -> {
 					List<String> order = new ArrayList<>();
 					for (YoldaDeck.Card c : l) order.add(c.key());
@@ -5090,7 +5090,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private void editPodcasts(Context ctx) {
 		List<YoldaPodcast.Show> work = new ArrayList<>(YoldaPodcast.subscriptions(ctx));
-		orderEditor(ctx, "Podcast abonelikleri", "kartta bu sırayla · 🗑 abonelikten çık", work, YoldaPodcast.Show::name, l -> {
+		orderEditor(ctx, "Podcast abonelikleri", "kartta bu sırayla · ✕ abonelikten çıkarır", work, YoldaPodcast.Show::name, l -> {
 			YoldaPodcast.saveSubscriptions(ctx, new ArrayList<>(l));
 			refreshCard(YoldaDeck.PODCAST);
 		}, x -> true);
@@ -5158,7 +5158,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private void showQuickMsgEditor(Context ctx) {
 		List<String> work = new ArrayList<>(YoldaQuickMsg.presets(ctx));
-		orderEditor(ctx, "Hazır cevaplar", "kartta bu sırayla · 🗑 siler", work, x -> x, l -> {
+		orderEditor(ctx, "Hazır cevaplar", "kartta bu sırayla", work, x -> x, l -> {
 			YoldaQuickMsg.savePresets(ctx, new ArrayList<>(l));
 			refreshCard(YoldaDeck.QUICKMSG);
 		}, x -> true);
@@ -5386,7 +5386,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		FrameLayout panel = openOverlay(ctx, title);
 		LinearLayout box = (LinearLayout) panel.getChildAt(0);
 		TextView hint = text(ctx, "≡ tutup sürükle ya da ▲ ▼ ile taşı"
-				+ ((canDelete != null) ? " · 🗑 kaldırır" : "") + " · " + hintTail, 14, false, t.muted);
+				+ ((canDelete != null) ? " · ✕ kaldırır" : "") + " · " + hintTail, 14, false, t.muted);
 		hint.setPadding(dp(4), dp(4), 0, dp(6));
 		box.addView(hint);
 		RecyclerView rv = new RecyclerView(ctx);
@@ -5445,6 +5445,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					if (idx <= 0) return;
 					YoldaChannelOrder.move(work, idx, -1);
 					save.accept(work);
+					keepScroll(rv);
 					notifyItemMoved(idx, idx - 1);
 					notifyItemRangeChanged(idx - 1, 2);
 				});
@@ -5455,6 +5456,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					if ((idx < 0) || (idx >= work.size() - 1)) return;
 					YoldaChannelOrder.move(work, idx, 1);
 					save.accept(work);
+					keepScroll(rv);
 					notifyItemMoved(idx, idx + 1);
 					notifyItemRangeChanged(idx, 2);
 				});
@@ -5526,6 +5528,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 		});
 		th[0].attachToRecyclerView(rv);
+	}
+
+	/** Satır taşınırken liste yerinde kalsın (en üstteki satır taşınınca liste onunla kayıyor, ilk satırlar kayboluyordu). */
+	private static void keepScroll(RecyclerView rv) {
+		if (!(rv.getLayoutManager() instanceof LinearLayoutManager lm)) return;
+		int first = lm.findFirstVisibleItemPosition();
+		View v = (first < 0) ? null : lm.findViewByPosition(first);
+		if (v != null) lm.scrollToPositionWithOffset(first, lm.getDecoratedTop(v) - rv.getPaddingTop());
 	}
 
 	/** Kartın içeriği + sağında düzenle (✎) düğmesi. */
