@@ -6538,7 +6538,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			case YoldaDeck.YOUTUBE -> specYoutube(ctx, a);
 			case YoldaDeck.MUSIC -> {
 				int hr = heroRoom(false);
-				yield (hr >= (wideCard() ? 168 : 286)) ? heroMusic(ctx, a, hr) : specMusic(ctx, a);
+				yield (hr >= (wideCard() ? 168 : 212)) ? heroMusic(ctx, a, hr) : specMusic(ctx, a);
 			}
 			case YoldaDeck.PODCAST -> specPodcast(ctx, a);
 			case YoldaDeck.MEDIA -> specMedia(ctx, a, c);
