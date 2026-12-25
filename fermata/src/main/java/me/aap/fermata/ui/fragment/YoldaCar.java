@@ -24,6 +24,7 @@ public final class YoldaCar {
 	private static volatile boolean connected;
 	private static volatile boolean known;
 	private static AsyncQueryHandler query;
+	private static Runnable firstConnected;
 
 	private YoldaCar() {
 	}
@@ -34,6 +35,12 @@ public final class YoldaCar {
 
 	public static void addListener(Consumer<Boolean> l) {
 		listeners.add(l);
+	}
+
+	/** Süreç, araç zaten bağlıyken başladıysa (ilk okuma değişiklik sayılmaz) haber verir. */
+	static void onFirstConnected(Runnable r) {
+		firstConnected = r;
+		if (known && connected) r.run();
 	}
 
 	public static void init(Context ctx) {
@@ -80,6 +87,7 @@ public final class YoldaCar {
 		boolean first = !known;
 		known = true;
 		connected = now;
+		if (first && now && (firstConnected != null)) firstConnected.run();
 		if (first || (was == now)) return; // ilk okuma değişiklik sayılmaz
 		YoldaLog.add("Araç bağlantısı: " + (now ? "bağlandı" : "kesildi"));
 		for (Consumer<Boolean> l : listeners) {

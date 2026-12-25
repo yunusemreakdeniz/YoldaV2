@@ -514,6 +514,15 @@ public class YoldaSetupFragment extends MainActivityFragment {
 							me.aap.fermata.ui.view.YoldaCallScreen.start(MainActivityDelegate.get(ctx)); // arama ekranı dinlemeye başlasın
 							if (isAdded()) render();
 						}), cp));
+		if (me.aap.fermata.BuildConfig.AUTO) {
+			boolean bt = YoldaCarOpen.hasPermission(ctx);
+			col.addView(step(ctx, bt ? "✓" : "★", "Araçta kendisi açılsın (yakındaki cihazlar)",
+					"Arabaya bağlanınca Yolda araç ekranına kendisi gelir ve son dinlediğin sürer; uygulama kapalı olsa da. "
+							+ "İzin yalnız arabanın Bluetooth'unu fark etmek için. Menü → Araçta kendisi açılsın ile kapatılır.",
+					bt ? null : "İzni ver", v -> YoldaCarOpen.askPermission(MainActivityDelegate.get(ctx), () -> {
+						if (isAdded()) render();
+					}), bt));
+		}
 		boolean mp = YoldaMedia.hasPermission(ctx);
 		col.addView(step(ctx, mp ? "✓" : "★", "Videolar ve fotoğraflar",
 				"Medya kartında telefondaki son videolar (Yolda'da oynar) ve fotoğraflar (yalnız telefonda). Yalnız okunur.",

@@ -130,13 +130,25 @@
                 android:resource="@xml/filepaths" />
         </provider>
 
-        <!-- Auto start MediaService when connected to bluetooth (AA?) -->
+        <!-- Arabanın Bluetooth'u bağlanınca uygulama kapalı olsa da hazırlanır. Haberi sistemin Bluetooth süreci
+             gönderir: exported olmazsa hiç ulaşmaz. -->
         <receiver
-            android:name="me.aap.fermata.auto.MediaServiceStarter"
-            android:exported="false">
+            android:name="me.aap.fermata.auto.YoldaCarNear"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
             </intent-filter>
         </receiver>
+
+        <service
+            android:name="me.aap.fermata.auto.YoldaCarWait"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <provider
+            android:name="me.aap.fermata.auto.YoldaCarStart"
+            android:authorities="${applicationId}.arac"
+            android:exported="false" />
     </application>
 </manifest>

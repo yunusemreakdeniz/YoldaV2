@@ -1,10 +1,8 @@
 package me.aap.fermata.engine.exoplayer;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
 import androidx.media3.common.C;
-import androidx.media3.common.Format;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.ForwardingAudioSink;
@@ -28,9 +26,9 @@ final class LevelAudioSink extends ForwardingAudioSink {
 	}
 
 	@Override
-	public void configure(@NonNull Format f, int bufferSize, @Nullable int[] outputChannels) throws ConfigurationException {
-		pcm16 = f.pcmEncoding == C.ENCODING_PCM_16BIT;
-		super.configure(f, bufferSize, outputChannels);
+	public void configure(@NonNull AudioSinkConfig config) throws ConfigurationException {
+		pcm16 = config.format.pcmEncoding == C.ENCODING_PCM_16BIT;
+		super.configure(config);
 	}
 
 	@Override

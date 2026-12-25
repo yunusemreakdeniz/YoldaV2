@@ -10841,6 +10841,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			prefs(ctx).edit().putBoolean("car_autoplay", !auto).apply();
 			adapter.notifyDataSetChanged();
 		}), chipLp());
+		if (me.aap.fermata.BuildConfig.AUTO) {
+			row.addView(chipBtn(ctx, YoldaCarOpen.label(ctx),
+					v -> YoldaCarOpen.toggle(a, () -> refreshCard(YoldaDeck.SETTINGS))), chipLp());
+		}
 		boolean ads = prefs(ctx).getBoolean("adblock", true);
 		row.addView(chipBtn(ctx, "Reklam engel: " + (ads ? "Açık" : "Kapalı"), v -> {
 			prefs(ctx).edit().putBoolean("adblock", !ads).apply();

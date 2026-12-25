@@ -95,6 +95,7 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 	public void onCreate(Bundle savedInstanceState) {
 		MainActivityDelegate.setTheme(this, true);
 		super.onCreate(savedInstanceState);
+		me.aap.fermata.ui.fragment.YoldaCarOpen.onShown();
 		initCarActivity(this);
 		FermataMediaServiceConnection s = service;
 

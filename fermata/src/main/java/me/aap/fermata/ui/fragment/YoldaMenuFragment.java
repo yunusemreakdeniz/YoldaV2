@@ -198,6 +198,10 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		set.addView(item(ctx, R.drawable.yi_car, "Direksiyon tuşları · önceki, sonraki, oynat", 0xFFFED7AA, 0xFFEA580C,
 				v -> showKeys(ctx)));
 		addPlaybackSettings(ctx, a, set);
+		if (me.aap.fermata.BuildConfig.AUTO) {
+			set.addView(item(ctx, R.drawable.yi_car, YoldaCarOpen.label(ctx), 0xFFBBF7D0, 0xFF16A34A,
+					v -> YoldaCarOpen.toggle(a, this::render)));
+		}
 		// Temalar: renk örnekleriyle seçim; tek tema ya da gündüz / gece otomatik (araçta farlara, telefonda gün batımına göre)
 		boolean autoTheme = YoldaStyle.isAuto(ctx);
 		String tl = autoTheme ? ("Tema: ☀ " + YoldaStyle.THEMES[YoldaStyle.dayTheme(ctx)].name + " / 🌙 "
