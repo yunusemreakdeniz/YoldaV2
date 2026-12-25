@@ -337,7 +337,11 @@ public final class YoldaGauge extends View {
 		float k = Math.min(1f, nw / Math.max(1f, tx.measureText(t)));
 		tx.setTextSize(nh * k);
 		c.drawText(t, nx, ny + nh * k * .355f, tx);
-		float ss = YoldaMetal.FRAME.equals(style) ? 13.5f : 13f, max = nw + (YoldaMetal.FRAME.equals(style) ? 6 : 8);
+		String sub = this.sub;
+		if (nw <= 62) { // yuvarlak gösterge: altı dar, kısa yazılır ("Radar 1,3 km" çemberin dışına taşıyordu)
+			sub = over ? "Aşım" : radar ? sub.replace("Radar ", "") : sub.endsWith("tahmin") ? "tahmin" : "km/s";
+		}
+		float ss = YoldaMetal.FRAME.equals(style) ? 13.5f : 13f, max = (nw <= 62) ? 50 : (nw + (YoldaMetal.FRAME.equals(style) ? 6 : 8));
 		tx.setTextSize(ss);
 		float k2 = Math.min(1f, max / Math.max(1f, tx.measureText(sub)));
 		tx.setTextSize(ss * k2);

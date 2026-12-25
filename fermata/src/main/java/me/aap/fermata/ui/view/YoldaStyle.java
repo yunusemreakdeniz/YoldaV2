@@ -947,6 +947,11 @@ public final class YoldaStyle {
 	/** Uygulama simgesi zemini (iOS gibi yuvarlatılmış kare): renk geçişi + üst parlama + ince kenar. */
 	public static Drawable appIcon(Context ctx, int c1, int c2, float radiusDp) {
 		float r = dp(ctx, radiusDp);
+		if (YoldaMetal.on(ctx) && (c1 != 0xFFFFFFFF)) { // bütün simge kutuları aynı metalden (beyaz marka kutusu kalır)
+			YoldaMetal.Tone m = YoldaMetal.tone(ctx);
+			c1 = m.lo();
+			c2 = m.deep();
+		}
 		GradientDrawable body = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2});
 		body.setCornerRadius(r);
 		GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,

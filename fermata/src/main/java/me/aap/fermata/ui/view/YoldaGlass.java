@@ -146,6 +146,9 @@ public final class YoldaGlass {
 		for (int i = 0; (i < 3) && (p instanceof android.view.ViewGroup g); i++, p = g.getParent()) {
 			if (g.getClipToOutline() || (g instanceof android.widget.ScrollView) || (g instanceof android.widget.HorizontalScrollView)
 					|| (g instanceof androidx.recyclerview.widget.RecyclerView)) return;
+			// kaydırılan alanla kardeş (altta sabit düğme): kesme kalkarsa kayan satırlar düğmenin arkasından görünür
+			for (int j = 0; j < g.getChildCount(); j++)
+				if ((g.getChildAt(j) instanceof android.widget.ScrollView) || (g.getChildAt(j) instanceof androidx.recyclerview.widget.RecyclerView)) return;
 			g.setClipChildren(false);
 			g.setClipToPadding(false);
 		}

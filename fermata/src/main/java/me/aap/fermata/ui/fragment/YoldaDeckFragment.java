@@ -2776,7 +2776,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				{"YouTube", R.drawable.yi_brand_youtube, 0xFFFF4D4D, YoldaDeck.YOUTUBE}};
 		for (int n = 0; n < qs.length; n++) {
 			String name = (String) qs[n][0];
-			int icon = (int) qs[n][1], color = (int) qs[n][2];
+			int icon = (int) qs[n][1], color = YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).m() : (int) qs[n][2];
 			String type = (String) qs[n][3];
 			View.OnClickListener go = v -> {
 				YoldaStyle.haptic(v);
@@ -2836,7 +2836,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Çalan yokken hızlı başlat: alan yüksekliğine göre dikey ya da yatay biçim; çalan varsa gizli. */
 	private void updateQuickStart() {
 		if (!isAdded() || (phQuickTall == null) || (phQuickWide == null)) return;
-		boolean empty = (phNowTitle != null) && (NOTHING.contentEquals(phNowTitle.getText()) || NOTHING_SHORT.contentEquals(phNowTitle.getText()));
+		boolean empty = (phNowTitle != null) && (NOTHING.contentEquals(phNowTitle.getText()) || NOTHING_SHORT.contentEquals(phNowTitle.getText()))
+				&& ((phRecord == null) || (phRecord.getVisibility() != View.VISIBLE)); // plak varken düğmeler üstüne binmesin
 		View art = (View) phQuickTall.getParent();
 		boolean tall = (art != null) && (art.getHeight() >= dp(208));
 		int vt = (empty && tall) ? View.VISIBLE : View.GONE, vw = (empty && !tall) ? View.VISIBLE : View.GONE;
@@ -4609,8 +4610,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			sg.setCornerRadius(dp(30));
 			sg.setColor(YoldaGlass.liquid(ctx) ? 0x1FFFFFFF : 0xA6181A20);
 			if (!YoldaGlass.liquid(ctx)) sg.setStroke(Math.max(1, dp(1)), 0x24FFFFFF);
-			YoldaGlass.paint(sp, sg);
-			sp.setPadding(dp(8), 0, dp(18), 0);
+			boolean plain = YoldaMetal.PLAIN.equals(YoldaMetal.gauge(ctx));
+			if (plain) YoldaGlass.paint(sp, sg);
+			sp.setPadding(plain ? dp(8) : 0, 0, plain ? dp(18) : 0, 0); // göstergenin kendi çerçevesi var
 			deckSpeed.setTextSize(26);
 			sr.addView(sp, new LinearLayout.LayoutParams(-2, dp(60)));
 			sr.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
@@ -5699,6 +5701,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int h = Math.round(cardH / r.getDisplayMetrics().density) - fitSlackDp;
 		int head = Math.max(fz.chip() + 8, Math.round((12 * 1.35f + fz.title() * 1.22f) * fs));
 		bottomRow = bottomRow || specFooter; // şablonda alt düğme satırı
+		if (noble()) head += 9; // vurgu çizgisi (sayılmıyordu: alçak kartta yol adı yarım kesiliyordu)
 		return h - 2 * fz.pad() - head - 12 - (bottomRow ? (Math.max(48, fz.chipH()) + 12) : 0);
 	}
 

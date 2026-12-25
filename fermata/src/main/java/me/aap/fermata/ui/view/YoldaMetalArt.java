@@ -159,10 +159,6 @@ public final class YoldaMetalArt extends Drawable {
 		float d = ctx.getResources().getDisplayMetrics().density;
 		v.setBackground(new Behind(base, art, d));
 		v.setPadding(l, t, r, b);
-		v.addOnLayoutChangeListener((x, x1, y1, x2, y2, o1, o2, o3, o4) -> {
-			int w = x2 - x1, h = y2 - y1, want = r + (Behind.side(w, h, d) ? Math.round(Behind.width(w, h, d)) : 0);
-			if ((w > 0) && (x.getPaddingRight() != want)) x.post(() -> x.setPadding(l, t, want, b));
-		});
 	}
 
 	/** Geniş deste kartının sağ altında, metale işlenmiş gibi silik büyük çizim. */
@@ -194,20 +190,17 @@ public final class YoldaMetalArt extends Drawable {
 			this.d = d;
 		}
 
-		/** Yazıların üstünde çizime yer kalmıyor. */
-		static boolean side(int w, int h, float d) {
-			return (h - 66 * d) * W / H < 54 * d;
-		}
-
+		/** Çizim yazıların üstünde kalan yerde: alçak kartta küçülür, yazının genişliğini daraltmaz. */
 		static float width(int w, int h, float d) {
-			return side(w, h, d) ? Math.min(w * 0.34f, (h - 20 * d) * W / H) : Math.min(w * 0.72f, (h - 66 * d) * W / H);
+			float text = (h < 96 * d) ? 44 : (h < 120 * d) ? 58 : 66; // çok alçak kartta alt yazı yok
+			return Math.min(w * 0.72f, Math.max(26 * d, h - text * d) * W / H);
 		}
 
 		@Override
 		protected void onBoundsChange(@NonNull Rect b) {
 			super.onBoundsChange(b);
 			float w = width(b.width(), b.height(), d), h = w * H / W, x = b.right - 10 * d - w;
-			float y = side(b.width(), b.height(), d) ? (b.exactCenterY() - h / 2) : (b.top + 10 * d);
+			float y = b.top + ((b.height() < 120 * d) ? 8 : 10) * d;
 			getDrawable(1).setBounds(Math.round(x), Math.round(y), Math.round(x + w), Math.round(y + h));
 		}
 

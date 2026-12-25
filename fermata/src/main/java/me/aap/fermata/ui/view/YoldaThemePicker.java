@@ -67,7 +67,7 @@ public final class YoldaThemePicker extends FrameLayout {
 		panel.setClickable(true);
 		panel.setPadding(dp(20), dp(16), dp(20), dp(16));
 		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(0xF2141821);
+		bg.setColor(YoldaMetal.on(ctx) ? (0xF2000000 | (YoldaKokpitPalette.blend(YoldaMetal.tone(ctx).deep(), 0xFF09080C, 0.55f) & 0x00FFFFFF)) : 0xF2141821);
 		bg.setCornerRadius(dp(28));
 		bg.setStroke(dp(1), 0x33FFFFFF);
 		YoldaGlass.paint(panel, bg);

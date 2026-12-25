@@ -196,6 +196,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		cv.drawCircle(110, 120, 80, p);
 		String[] was = {null};
 		List<String> errs = new ArrayList<>();
+		shell("settings put global animator_duration_scale 1"); // test cihazında animasyonlar kapalı: hareket denensin
 		carScreen();
 		try {
 			for (String[] w : YoldaMetal.KINDS) {
@@ -229,7 +230,14 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 				return null;
 			});
 			waitIdle(1500);
+			onMain(a -> { // radar uyarısında dalga durur
+				YoldaGlow.of(a.findViewById(R.id.main_activity)).setAlert(0xFFFFB03A);
+				return null;
+			});
+			waitIdle(1000);
+			if (onMain(a -> YoldaGlow.of(a.findViewById(R.id.main_activity)).flowing())) errs.add("radar uyarısında dalga akıyor");
 			onMain(a -> {
+				YoldaGlow.of(a.findViewById(R.id.main_activity)).setAlert(0);
 				YoldaArt.forTest(bm, false);
 				return null;
 			});
@@ -240,6 +248,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 			});
 			if (!stop) errs.add("müzik durdu, plak dönüyor");
 		} finally {
+			shell("settings put global animator_duration_scale 0");
 			onMain(a -> {
 				YoldaArt.forTest(null, false);
 				if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.setHomeView("deck");
