@@ -231,7 +231,8 @@ public class MusicFragment extends MainActivityFragment {
 			col.addView(search, 1, sl);
 			content.setPadding(0, dp(YoldaStyle.v5Wanted(ctx) ? 0 : 6), 0, dp(YoldaStyle.edge(ctx, 20)));
 		} else {
-			root.addView(YoldaStyle.bottomScrim(ctx, t), YoldaStyle.bottomScrimLp(ctx));
+			if (YoldaStyle.endAbove(sv, YoldaStyle.VOICE_DP)) content.setPadding(0, 0, 0, 0);
+			else root.addView(YoldaStyle.bottomScrim(ctx, t), YoldaStyle.bottomScrimLp(ctx));
 			root.addView(search, slp);
 		}
 

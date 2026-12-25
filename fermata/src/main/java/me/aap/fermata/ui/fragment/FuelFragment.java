@@ -143,7 +143,7 @@ public class FuelFragment extends MainActivityFragment {
 					YoldaFuel.setType(ctx, ty);
 					render();
 				});
-				YoldaKit.add(types, r, 8);
+				YoldaKit.add(types, r, YoldaStyle.gap(ctx, 8));
 			}
 			cs[0].addView(types);
 

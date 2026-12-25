@@ -210,9 +210,10 @@ public class NavFragment extends MainActivityFragment {
 			search.setElevation(dp(8));
 			FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-1, dp(YoldaStyle.VOICE_DP), Gravity.BOTTOM);
 			flp.setMargins(dp(YoldaStyle.searchLeft(ctx)), 0, dp(YoldaStyle.edge(ctx, 22)), dp(YoldaStyle.edge(ctx, YoldaStyle.VOICE_BOTTOM_DP)));
-			root.addView(YoldaStyle.bottomScrim(ctx, t), YoldaStyle.bottomScrimLp(ctx));
+			boolean above = YoldaStyle.endAbove((View) col.getParent(), YoldaStyle.VOICE_DP);
+			if (!above) root.addView(YoldaStyle.bottomScrim(ctx, t), YoldaStyle.bottomScrimLp(ctx));
 			root.addView(search, flp);
-			col.setPadding(col.getPaddingLeft(), col.getPaddingTop(), col.getPaddingRight(), dp(190));
+			col.setPadding(col.getPaddingLeft(), col.getPaddingTop(), col.getPaddingRight(), above ? 0 : dp(190));
 			goBtn.setPadding(dp(18), dp(10), dp(18), dp(10));
 			input.setPadding(dp(12), dp(8), dp(12), dp(8));
 		} else {

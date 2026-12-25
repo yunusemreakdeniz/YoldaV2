@@ -1138,6 +1138,18 @@ public final class YoldaStyle {
 	 */
 	public static final int INSET = 8, TOP = 12, GAP = 10, TITLE_ROW = 52, BODY_LEFT = 8, BODY_RIGHT = 16, BODY_BOTTOM = 16;
 
+	/**
+	 * Arama kutusu altta sabit olan sayfa: sol sütunlu düzende liste kutunun üstünde biter (kutunun arkasındaki karartma
+	 * çalışma alanının kenarında koyu bir kutu gibi görünüyordu). Öteki düzenlerde false: karartma kullanılır.
+	 */
+	public static boolean endAbove(View scroll, int barDp) {
+		Context c = scroll.getContext();
+		if (!v5Wanted(c) || !(scroll.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams lp)) return false;
+		lp.bottomMargin = Math.round((INSET + barDp + GAP) * c.getResources().getDisplayMetrics().density);
+		scroll.setLayoutParams(lp);
+		return true;
+	}
+
 	/** Sayfanın iç kenar payı: sol sütunlu düzende ortak, öteki düzenlerde verilen (dp). */
 	public static int edge(android.content.Context c, int other) {
 		return v5Wanted(c) ? INSET : other;

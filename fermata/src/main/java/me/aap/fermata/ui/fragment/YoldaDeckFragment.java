@@ -2163,7 +2163,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			tx.setSingleLine(true);
 			ch.addView(tx);
 			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, dp(48));
-			if (i > 0) cl.leftMargin = dp(tight ? 6 : 10);
+			if (i > 0) cl.leftMargin = dp(YoldaStyle.GAP);
 			chips.addView(ch, cl);
 		}
 		chs.addView(chips);
@@ -2430,7 +2430,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		head.addView(phClock, 0); // saat en solda (ortada boşlukta duruyordu), yanında selam / tarih
 		for (TextView tv : new TextView[]{phClock, hi, phDate, phRadar, phLimit, phWeather}) if (tv != null) legible(tv);
 		phDate.setTextColor(0xFFE5E7EB);
-		hello.setPadding(dp(14), 0, 0, 0);
+		hello.setPadding(dp((YoldaStyle.v5 && a.isYoldaRailVisible()) ? 0 : 14), 0, 0, 0);
 		// sağ sütun çok darsa (video büyük) saat gizli: saat aracın durum çubuğunda zaten var, düğmeler sığsın
 		if ((dm.widthPixels / dm.density) < 480) { // dikey telefon (ızgara): başlık sığsın, yalnız levha ve düğmeler
 			phClock.setVisibility(View.GONE);

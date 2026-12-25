@@ -171,7 +171,7 @@ public class YoldaCarSimTest {
 				scenario = ActivityScenario.launch(MainActivity.class);
 				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
-				String why = onMain(a -> spacing(a, !"dash".equals(view), "pano".equals(view) || "grid".equals(view)));
+				String why = onMain(a -> spacing(a, "deck".equals(view), "pano".equals(view) || "grid".equals(view)));
 				shot("arac_bosluk_" + view + "_" + size);
 				if (!why.isEmpty()) fails.add(size + " " + view + ": " + why);
 				if ("deck".equals(view)) for (int id : CAR_PAGES) {
@@ -204,7 +204,13 @@ public class YoldaCarSimTest {
 			v.getLocationOnScreen(p);
 			out.add(new int[]{p[0], p[1], p[0] + v.getWidth(), p[1] + v.getHeight(), (v.getBackground() != null) ? 1 : 0});
 		}
-		if (leaf || (v instanceof android.widget.HorizontalScrollView)) return;
+		if (v instanceof android.widget.HorizontalScrollView) { // içi yana kayar: yalnız üst çizgisi sayılır
+			int[] p = new int[2];
+			v.getLocationOnScreen(p);
+			out.add(new int[]{p[0], p[1], p[0] + v.getWidth(), p[1] + v.getHeight(), 0});
+			return;
+		}
+		if (leaf) return;
 		android.view.ViewGroup vg = (android.view.ViewGroup) v;
 		for (int i = 0; i < vg.getChildCount(); i++) surfaces(vg.getChildAt(i), bodyW, out);
 	}
@@ -234,7 +240,8 @@ public class YoldaCarSimTest {
 		}
 		near(out, "sütun → içerik", (l - mp[0] - mic.getWidth()) / d, 16);
 		near(out, "sağ kenar", (root[0] + dec.getWidth() - r) / d, 24);
-		near(out, "ilk kart", (first - bp[1]) / d, 74);
+		// eczane: il seçilmemişken açılan il listesi sayfayı örter, ilk kart ölçülemez
+		if (a.getActiveFragmentId() != R.id.yolda_pharmacy_fragment) near(out, "ilk kart", (first - bp[1]) / d, 74);
 		if (bottom) near(out, "alt çizgi", (mp[1] + mic.getHeight() - b) / d, 0);
 		View strip = home ? findStrip(body) : null;
 		if (strip != null) {
