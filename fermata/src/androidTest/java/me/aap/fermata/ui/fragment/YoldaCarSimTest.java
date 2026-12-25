@@ -82,6 +82,46 @@ public class YoldaCarSimTest {
 				.remove(YoldaDeckFragment.PREF_CAR_DASH).commit();
 	}
 
+	/** Araç bağlanıp koptukça (ekran açılıp kapandıkça) eski araç ekranı bellekte kalmamalı. */
+	@Test
+	public void aracBaglanipKopuncaBellekSizmaz() throws Exception {
+		List<java.lang.ref.WeakReference<Object>> old = new ArrayList<>();
+		int[] pages = {R.id.yolda_music, R.id.yolda_channels_fragment, R.id.yolda_radar_fragment, R.id.yolda_nav_fragment};
+		for (int i = 0; i < 8; i++) {
+			setCarView(CAR_VIEWS[i % CAR_VIEWS.length]);
+			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			waitIdle(3000);
+			int page = pages[i % pages.length];
+			onMain(a -> {
+				old.add(new java.lang.ref.WeakReference<>(a)); // araçta bellek tutan asıl nesne: ekranın yöneticisi
+				a.showFragment(page);
+				return true;
+			});
+			waitIdle(2000);
+			scenario.close();
+			scenario = null;
+			waitIdle(1500);
+			for (int k = 0; k < 3; k++) {
+				Runtime.getRuntime().gc();
+				System.runFinalization();
+				Thread.sleep(300);
+			}
+			StringBuilder who = new StringBuilder();
+			for (int n = 0; n < old.size(); n++) if (old.get(n).get() != null) who.append(n + 1).append(' ');
+			Log.i(TAG, "PERF araç bağlan/kop " + (i + 1) + ": yaşayan eski ekran [" + who.toString().trim() + "]");
+		}
+		int alive = 0;
+		for (java.lang.ref.WeakReference<Object> r : old) if (r.get() != null) alive++;
+		if (alive > 2) { // kimin tuttuğunu bulmak için
+			String dump = ctx().getExternalFilesDir(null) + "/arac_sizinti.hprof";
+			android.os.Debug.dumpHprofData(dump);
+			shell("mkdir -p " + SHOT_DIR);
+			shell("cp " + dump + " " + SHOT_DIR + "/arac_sizinti.hprof");
+		}
+		assertTrue("Kapanan araç ekranları bırakılmalı, yaşayan: " + alive, alive <= 2);
+	}
+
 	/** Her araç görünümünde soğuk açılış: ana sayfa dolu, sol sütun görünür, kabuk gizli. */
 	@Test
 	public void aracAcilisiDoluVeKabuksuz() {
