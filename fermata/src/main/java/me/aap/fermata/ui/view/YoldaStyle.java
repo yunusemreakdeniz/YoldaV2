@@ -733,8 +733,9 @@ public final class YoldaStyle {
 			cl.addView(t, lp);
 			t.setAlpha(0f);
 			t.setTranslationY(12 * d);
-			t.animate().alpha(1f).translationY(0).setDuration(150).withEndAction(() ->
-					t.animate().alpha(0f).setStartDelay(holdMs).setDuration(220).withEndAction(() -> cl.removeView(t)).start()).start();
+			t.animate().alpha(1f).translationY(0).setDuration(150).start();
+			// kalma süresi canlandırmaya bağlı değil: telefonda animasyonlar kapalıyken yazı görünmeden kayboluyordu
+			t.postDelayed(() -> t.animate().alpha(0f).setDuration(220).withEndAction(() -> cl.removeView(t)).start(), 150 + holdMs);
 			android.util.Log.i("Yolda", "Bilgi yazısı: " + text);
 			lastToast = text;
 			lastToastAt = android.os.SystemClock.elapsedRealtime();

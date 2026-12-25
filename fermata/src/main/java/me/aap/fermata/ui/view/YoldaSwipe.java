@@ -124,7 +124,8 @@ public final class YoldaSwipe {
 			return;
 		}
 		t.setAlpha(0f);
-		t.animate().alpha(1f).setDuration(120).withEndAction(() ->
-				t.animate().alpha(0f).setStartDelay(650).setDuration(250).withEndAction(() -> host.removeView(t)).start()).start();
+		t.animate().alpha(1f).setDuration(120).start();
+		// süre canlandırmaya bağlı değil: animasyonlar kapalıyken işaret hiç görünmüyordu
+		t.postDelayed(() -> t.animate().alpha(0f).setDuration(250).withEndAction(() -> host.removeView(t)).start(), 770);
 	}
 }
