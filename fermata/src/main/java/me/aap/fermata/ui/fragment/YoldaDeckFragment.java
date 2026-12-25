@@ -678,6 +678,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return (p.measureText(NOTHING) <= w) ? NOTHING : NOTHING_SHORT;
 	}
 
+	/** Boş oynatıcının alt yazısı: dar ekranda "Bir kaynak seç ya da" diye yarım kalmasın. */
+	private String pickText() {
+		String full = "Bir kaynak seç ya da sesli komut ver";
+		int w = phNowTag.getWidth() - phNowTag.getTotalPaddingLeft() - phNowTag.getTotalPaddingRight();
+		android.text.TextPaint p = new android.text.TextPaint(phNowTag.getPaint());
+		p.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity * 0.72f); // en çok bu kadar küçülür
+		return ((w <= 0) || (p.measureText(full) <= w)) ? full : "Kaynak seç";
+	}
+
 	private TextView phDateShort;
 	private static final String[] DATE_FMTS = {"EEEE, d MMMM", "EEE d MMM", "d MMM"};
 
@@ -3187,6 +3196,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ti.setIncludeFontPadding(false);
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(ti, 12, 20, 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP); // dar kartta ad küçülür, kesilmez
+		if (YoldaDeck.RESUME.equals(c.type())) ti.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+			// en dar araç ekranında 12 sp'de bile sığmıyor, "Kaldığın" kalıyordu
+			android.text.TextPaint p = new android.text.TextPaint(ti.getPaint());
+			p.setTextSize(12 * getResources().getDisplayMetrics().scaledDensity);
+			if ((r > l) && (p.measureText(c.title()) > r - l) && !"Devam et".contentEquals(ti.getText()))
+				ti.post(() -> ti.setText("Devam et"));
+		});
 		f.addView(ti, new LinearLayout.LayoutParams(-1, dp(26)));
 		Glance g = glance(ctx, c.type());
 		boolean alert = (g != null) && !g.l2().isEmpty();
@@ -3685,7 +3701,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		if (panoWideBuilt && (phNowTag != null)) { // yatay Pano oynatıcısı: sade durum satırı
 			boolean any = title != null;
-			phNowTag.setText(!any ? "Bir kaynak seç ya da sesli komut ver"
+			phNowTag.setText(!any ? pickText()
 					: live ? ((vid ? "TV" : "Radyo") + " · canlı yayın") : playing ? "Şimdi çalıyor" : "Kaldığın yer");
 			phNowTag.setTextColor(0xFFC5CBD8);
 			int cv = any ? View.VISIBLE : View.GONE;

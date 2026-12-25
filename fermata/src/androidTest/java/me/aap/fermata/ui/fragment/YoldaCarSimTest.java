@@ -114,10 +114,11 @@ public class YoldaCarSimTest {
 				String opaque = (opaqueBg(bodyV) ? "gövde zemini opak; " : "") + (opaqueBg(frameV) ? "sayfa kapsayıcısı zemini opak; " : "");
 				String why = opaque + (car ? "" : "araç değil; ") + (railOn ? "" : "sol sütun yok; ") + (shellHidden ? "" : "kabuk görünür; ")
 						+ (home ? "" : "ana sayfa değil; ") + ((texts >= 3) ? "" : ("ana sayfa boş (" + texts + " yazı); "));
-				if ("dash".equals(view)) { // oynatıcı başlığı yarım kalmasın ("Henüz bir şey")
-					android.widget.TextView nt = byStart(bodyV, "Henüz bir şey");
-					if ((nt != null) && (nt.getLayout() != null) && ((nt.getLayout().getLineEnd(0) < nt.length())
-							|| (nt.getLayout().getEllipsisCount(0) > 0))) why += "Panel başlığı kesik; ";
+				// oynatıcı ve kart yazıları sözcükten yarım kalmasın ("Henüz bir şey", "Bir kaynak seç ya da", "Kaldığın")
+				for (String s : new String[]{"Henüz bir şey", "Bir kaynak seç", "Kaldığın yer", "Çalan yok", "Kaynak seç"}) {
+					android.widget.TextView nt = byStart(bodyV, s);
+					if ((nt != null) && (nt.getLayout() != null) && (nt.getMaxLines() == 1) && ((nt.getLayout().getLineEnd(0) < nt.length())
+							|| (nt.getLayout().getEllipsisCount(0) > 0))) why += "\"" + s + "\" kesik; ";
 				}
 				if (!why.isEmpty()) fails.add(view + ": " + why);
 				return why.isEmpty();
