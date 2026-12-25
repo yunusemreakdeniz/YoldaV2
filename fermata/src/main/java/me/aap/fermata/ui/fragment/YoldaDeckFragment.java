@@ -9537,7 +9537,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				head.addView(acts, head.getChildCount() - 1, new LinearLayout.LayoutParams(-2, -2));
 				return f;
 			}
+			lowRow = true;
 			View gv = glanceRow(ctx, c.type(), x -> open(c)); // alçak kartta da kartın değeri adın yanında
+			lowRow = false;
 			if (gv != null) {
 				// adla yeri paylaşır: uzun değer (eczane adı) "Aç" düğmesini karttan dışarı itmesin
 				LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -11885,6 +11887,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return sp;
 	}
 
+	/** Alçak kartın değeri kuruluyor: yer çok dar, yan yazılar küçülür, yine sığmazsa gizlenir ("12…", "191 k…" kalmasın). */
+	private boolean lowRow;
+
+	private void fitSide(TextView tv) {
+		if (lowRow) {
+			me.aap.fermata.ui.view.YoldaKit.shrinkable(tv);
+			hideIfCut(tv);
+		} else me.aap.fermata.ui.view.YoldaKit.hideWhenCut(tv); // hiç yer yoksa yarım "…" yerine görünmez
+	}
+
 	/** Kart yüzünde büyük sayı ve yanında iki kısa satır (hava / trafik kartı düzeni); dokununca click. */
 	private LinearLayout bigRow(Context ctx, CharSequence big, String l1, String l2, int l2Color,
 															@Nullable View.OnClickListener click) {
@@ -11905,13 +11917,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		TextView t1 = text(ctx, l1, sz, true, 0xFFFFFFFF);
 		t1.setSingleLine(true); // dar yerde kesilmesin, "…" ile kısalsın
 		t1.setEllipsize(TextUtils.TruncateAt.END);
-		me.aap.fermata.ui.view.YoldaKit.hideWhenCut(t1); // hiç yer yoksa yarım "…" yerine görünmez
+		fitSide(t1);
 		side.addView(t1);
 		if (!l2.isEmpty()) {
 			TextView t2 = text(ctx, l2, sz, true, l2Color);
 			t2.setSingleLine(true);
 			t2.setEllipsize(TextUtils.TruncateAt.END);
-			me.aap.fermata.ui.view.YoldaKit.hideWhenCut(t2);
+			fitSide(t2);
 			side.addView(t2);
 		}
 		box.addView(side, new LinearLayout.LayoutParams(0, -2, 1f));
