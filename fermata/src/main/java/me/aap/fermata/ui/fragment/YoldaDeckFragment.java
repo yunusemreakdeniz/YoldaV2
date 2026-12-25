@@ -5296,8 +5296,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		applyLight();
 		if (isHidden()) return;
 		boolean ahead = YoldaRadar.isEnabled(requireContext()) && (YoldaRadar.aheadMeters() >= 0);
-		if (!phoneBuilt && (deck != null) && !editing && (ahead != aheadShown) && (deck.indexOf(YoldaDeck.RADAR) >= 0)) {
-			aheadShown = ahead; // radar göründü / geçildi: kartın yüzü değişir
+		if (!phoneBuilt && (deck != null) && !editing && (ahead != this.aheadShown) && (deck.indexOf(YoldaDeck.RADAR) >= 0)) {
+			this.aheadShown = ahead; // radar göründü / geçildi: kartın yüzü değişir
 			refreshCard(YoldaDeck.RADAR);
 		} else if (ahead) fillAhead();
 		String s = radarSubtitle();
