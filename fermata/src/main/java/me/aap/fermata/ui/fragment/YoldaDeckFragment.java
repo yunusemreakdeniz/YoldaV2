@@ -5708,6 +5708,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		String workQ = (work != null) ? work : ((g != null) && !Double.isNaN(g[2])) ? String.format(java.util.Locale.ROOT,
 				"%.6f,%.6f", g[2], g[3]) : null;
 		int room = contentRoomDp(false);
+		// çok alçak ekranda 48 dp'lik satır karta sığmayıp düğmelerin altına taşıyordu: hedef alttaki düğmelerden seçilir
+		if (specFooter && (room < 46)) return textBody(ctx, "Nereye gidiyoruz?", null, 0xFFFFFFFF, room);
 		// büyük yazıda / alçak ekranda tek satıra bile 54 dp kalmıyordu (6 dp taşıyordu): en az 48 dp'ye iner
 		int rowH = Math.min(lowFx ? 58 : 54, Math.max(48, room));
 		if (bigCard()) rowH = Math.max(rowH, Math.min(72, (room + 8) / 2 - 8));

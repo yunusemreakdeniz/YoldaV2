@@ -1389,6 +1389,7 @@ public class YoldaUiUxTest {
 				});
 				waitIdle(800);
 				assertTrue("Varış kapanınca şerit kalmamalı", !onMain(me.aap.fermata.ui.view.YoldaNavStrip::isShown));
+				if (card) issues.addAll(audit("yol_" + mode + "_6_bos")); // yol tarifi bitince kartın boş hâli de sığmalı
 			}
 		} finally {
 			onMain(a -> {
