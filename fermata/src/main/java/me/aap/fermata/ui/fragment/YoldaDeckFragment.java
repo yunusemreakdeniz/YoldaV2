@@ -1450,7 +1450,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		rootRow.addView(right, new LinearLayout.LayoutParams(0, -1, gridBuilt ? 1f : (1f - nw)));
 		if (rail) { // v3: sol sütun; kısayolların hepsi sütuna sığdıysa alttaki şerit yok
 			View w = railWrap(ctx, a, gridBuilt ? "Izgara" : "Pano", outer);
-			if (YoldaStyle.v5 && a.isYoldaRailVisible()) { // Ev, İş, Benzin, Park sol sütunda: şeritte Favoriler, Kişiler, YouTube Müzik, TV
+			if (YoldaStyle.v5 && a.isYoldaRailVisible()) { // Ev, İş, Benzin, Park sol sütunda: şeritte Favoriler, Kişiler, Müzik, TV
 				dropBarChips(bar, java.util.Arrays.asList("Ev", "İş", "Benzinlik", "Otopark"));
 				outer.addView(bar, ql);
 			} else if (railShortcuts < 4) { // şeritte yalnız sol sütuna sığmayan kısayollar: tekrar ve kesik ad yok
@@ -1602,7 +1602,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Alt şeridin (Pano, Izgara) ve Panel çiplerinin dört düğmesi (kullanıcı isteği 25 Ara): ad, simge, renk, genişlik payı. */
 	private static final Object[][] QUICK = {{"Favoriler", R.drawable.yi_star, 0xFFFBBF24, 1.05f},
 			{"Kişiler", R.drawable.yi_person, 0xFF4ADE80, 0.95f},
-			{"YouTube Müzik", R.drawable.yi_brand_ytmusic, 0xFFFF4D4D, 1.45f}, {"TV", R.drawable.yi_tv, 0xFF60A5FA, 0.7f}};
+			{"Müzik", R.drawable.yi_music, 0xFFC084FC, 0.9f}, {"TV", R.drawable.yi_tv, 0xFF60A5FA, 0.7f}};
 
 	private void openQuick(MainActivityDelegate a, String name) {
 		switch (name) {
@@ -1841,7 +1841,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 * Panel — Mola 4.8.5'teki "Kokpit" ana ekranının diliyle: kömür siyahı düz zemin, koyu "kuyu" yüzeyler, ince gri
 	 * çerçeve, altın vurgu (tema deseni Gümüş / Buz / Kırmızı ise onun rengi). Üstte başlık şeridi; büyük Şimdi
 	 * çalıyor kartı (yatayda solda canlı video önizlemesi, kapak ya da simge; tür etiketi, ad, yuvarlak oynatıcı
-	 * düğmeleri, sağda son açılanlar); altında Son açılanlar / Kişiler / YouTube Müzik / TV çipleri ve
+	 * düğmeleri, sağda son açılanlar); altında Son açılanlar / Kişiler / Müzik / TV çipleri ve
 	 * 120 dp'lik kutular (sol üstte simge, sağ üstte altın etiket, altta ad + açıklama).
 	 */
 	private View dashHome(Context ctx) {
@@ -2130,7 +2130,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		} else art.post(() -> placeInlineVideo(null));
 	}
 
-	/** Panel çipleri (yatay kayar): Favoriler, Kişiler, YouTube Müzik, TV. */
+	/** Panel çipleri (yatay kayar): Favoriler, Kişiler, Müzik, TV. */
 	private void addDashChips(Context ctx, MainActivityDelegate a, int accent, LinearLayout col) {
 		HorizontalScrollView chs = new HorizontalScrollView(ctx);
 		chs.setHorizontalScrollBarEnabled(false);

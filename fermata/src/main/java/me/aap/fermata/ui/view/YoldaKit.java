@@ -387,10 +387,6 @@ public final class YoldaKit {
 	}
 
 	/**
-	 * Yer yoksa yarım gösterme: ilk sözcüğü bile sığmayan ikincil yazı ("Sa…", boş "…") görünmez olur, yer açılınca
-	 * (genişlik ya da yazı değişince) yeniden görünür. Görünmez kalan yazı yerini korur, satır zıplamaz.
-	 */
-	/**
 	 * Yerleşim dinleyicisi, görünüm pencereden sökülünce kendiliğinden kalkar. Düz addOnGlobalLayoutListener pencereye
 	 * bağlanır; Android ekranı yeniden kurarken pencereyi koruduğu için eski ekranın dinleyicisi yaşamaya (ve her
 	 * yerleşimde çalışmaya) devam ediyor, ekranlar bellekte birikiyordu.
@@ -411,6 +407,10 @@ public final class YoldaKit {
 		if (v.isAttachedToWindow()) v.getViewTreeObserver().addOnGlobalLayoutListener(l);
 	}
 
+	/**
+	 * Yer yoksa yarım gösterme: ilk sözcüğü bile sığmayan ikincil yazı ("Sa…", boş "…") görünmez olur, yer açılınca
+	 * (genişlik ya da yazı değişince) yeniden görünür. Görünmez kalan yazı yerini korur, satır zıplamaz.
+	 */
 	public static void hideWhenCut(TextView tv) {
 		tv.addOnLayoutChangeListener((v, l, t, r, b2, ol, ot, or, ob) -> {
 			CharSequence s = tv.getText();
