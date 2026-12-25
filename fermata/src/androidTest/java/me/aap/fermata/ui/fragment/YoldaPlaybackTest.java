@@ -676,6 +676,15 @@ public class YoldaPlaybackTest {
 		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
 	}
 
+	/** Dosyanın içindeki kapak her okumada yeni kopya gelse de ana sayfa kendini sonsuza dek yenilemez (donuyordu). */
+	@Test
+	public void gomuluKapakDonguyeGirmez() {
+		android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888);
+		b.eraseColor(0xFF336699);
+		int n = onMain(a -> me.aap.fermata.ui.view.YoldaArt.loopForTest(b));
+		assertTrue("Kapak " + n + " kez duyuruldu", n == 1);
+	}
+
 	private static Context ctx() {
 		return InstrumentationRegistry.getInstrumentation().getTargetContext();
 	}

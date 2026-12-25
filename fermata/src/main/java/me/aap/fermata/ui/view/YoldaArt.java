@@ -66,7 +66,7 @@ public final class YoldaArt {
 
 	/** Çalana bakar; ekranların kendi saniyelik turlarından çağrılır, değişiklik yoksa hiçbir şey yapmaz. */
 	public static void refresh(MainActivityDelegate a) {
-		if (test) return;
+		if (test || telling) return;
 		try {
 			MediaSessionCallback cb = a.getMediaSessionCallback();
 			boolean was = playing;
@@ -92,12 +92,21 @@ public final class YoldaArt {
 				set(null, null);
 				return;
 			}
-			String k = "bmp:" + System.identityHashCode(b);
-			if (!k.equals(key)) set(k, make(k, b));
+			offer(b);
 		} catch (Throwable ex) { // kapak süstür: ekranı bozmasın
 			me.aap.utils.log.Log.d(ex, "Kapak alınamadı");
 		}
 	}
+
+	/** Dosyanın içindeki kapak. */
+	static void offer(Bitmap b) {
+		if (telling) return;
+		String k = "bmp:" + System.identityHashCode(b);
+		if (!k.equals(key)) set(k, make(k, b));
+	}
+
+	/** Kapak değişikliği duyuruluyor: dinleyen ekran kendini yenilerken buraya geri dönmesin (sonsuz döngü, donma). */
+	private static boolean telling;
 
 	/** Adresteki resmi küçültüp renklerini çıkarır; resim gelmezse {@code done} null alır. */
 	public static void load(MainActivityDelegate a, String url, java.util.function.Consumer<Art> done) {
@@ -122,7 +131,13 @@ public final class YoldaArt {
 		key = k;
 		if (Objects.equals(art, current)) return;
 		current = art;
-		for (Runnable r : listeners.toArray(new Runnable[0])) r.run();
+		boolean outer = telling;
+		telling = true;
+		try {
+			for (Runnable r : listeners.toArray(new Runnable[0])) r.run();
+		} finally {
+			telling = outer;
+		}
 	}
 
 	private static Art make(String k, Bitmap src) {
@@ -170,6 +185,22 @@ public final class YoldaArt {
 
 	private static int ch(float v) {
 		return Math.max(0, Math.min(255, Math.round(v)));
+	}
+
+	/** Testler için: dinleyici her duyuruda kapağın yeni bir kopyasını verirse kaç kez duyurulur (döngü olmamalı: 1). */
+	public static int loopForTest(Bitmap b) {
+		int[] n = {0};
+		Runnable r = () -> {
+			if (++n[0] < 50) offer(b.copy(Bitmap.Config.ARGB_8888, false));
+		};
+		listen(r);
+		try {
+			offer(b);
+		} finally {
+			unlisten(r);
+			set(null, null);
+		}
+		return n[0];
 	}
 
 	/** Testler için: çalan kapağı elle koyar; {@code b} null ve {@code on} false: gerçek oturuma döner. */

@@ -848,17 +848,22 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		return i;
 	}
 
-	/** Oturumun güncel bilgisi (bildirimde ve araç ekranında görünen ad / resim). */
+	@Nullable
+	private volatile MediaMetadataCompat yoldaShown;
+
+	/** Oturuma yazar ve aynısını elde tutar ({@link #getYoldaMetadata}). */
+	private void publish(@Nullable MediaMetadataCompat md) {
+		yoldaShown = md;
+		session.setMetadata(md);
+	}
+
+	/**
+	 * Oturumun güncel bilgisi (bildirimde ve araç ekranında görünen ad / resim). Oturumdan geri okunmaz: her okuma
+	 * kapağın yeni bir kopyasını veriyordu (saniyede birkaç resim), ana sayfa da kapak değişti sanıp donuyordu.
+	 */
 	@Nullable
 	public MediaMetadataCompat getYoldaMetadata() {
-		try {
-			MediaMetadataCompat md = session.getController().getMetadata();
-			// içindeki kapak resmi ilk okumada açılır; bozuksa burada yakalansın (ana sayfa her saniye okuyor, çöküyordu)
-			if (md != null) md.getString(MediaMetadataCompat.METADATA_KEY_TITLE);
-			return md;
-		} catch (Throwable ex) {
-			return null;
-		}
+		return yoldaShown;
 	}
 
 	/** "Kaldığın yerden" geçmişi: ne çalındı, ne zaman, ne kadarı (akışlarda adresiyle). */
@@ -1605,13 +1610,13 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				if (getCurrentItem() != i) return;
 				PlaybackStateCompat s =
 						createPlayingState(i, !isPlaying(), getQid.peek(0L), position, speed);
-				session.setMetadata(m);
+				publish(m);
 				setPlaybackState(s);
 			}));
 		}
 
 		PlaybackStateCompat s = createPlayingState(i, !playing, getQid.peek(0L), pos, speed);
-		session.setMetadata(md);
+		publish(md);
 		setPlaybackState(s);
 	}
 
@@ -1827,7 +1832,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			return;
 
 		if (text == null) {
-			session.setMetadata(metadata);
+			publish(metadata);
 			return;
 		}
 
@@ -1860,7 +1865,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	private void setMetadata(MediaMetadataCompat metadata) {
 		this.metadata = metadata;
-		session.setMetadata(metadata);
+		publish(metadata);
 	}
 
 	/** Duraklatmayı çağıran ilk iki yer (bu sınıf ve Android çerçevesi dışında), kısa adla. */
