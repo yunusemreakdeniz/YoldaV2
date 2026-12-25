@@ -3147,8 +3147,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		View sub = f.getChildAt(3);
 		if (rh < dp(96)) sub.setVisibility(View.GONE);
 		else f.post(() -> { // alt yazı karta tam sığmıyorsa yarım görünmesin
-			if ((f.getHeight() > 0) && (sub.getVisibility() == View.VISIBLE)
-					&& (sub.getBottom() > f.getHeight() - dp(4))) sub.setVisibility(View.GONE);
+			// yer yetmeyince Android yazının kutusunu kısaltıyor (taşma ölçülmüyor): satır kutuya sığıyor mu bakılır
+			if ((sub instanceof TextView st) && (st.getLayout() != null) && (st.getVisibility() == View.VISIBLE)
+					&& (st.getLayout().getHeight() + st.getTotalPaddingTop() + st.getTotalPaddingBottom() > st.getHeight() + 1))
+				sub.setVisibility(View.GONE);
 		});
 	}
 

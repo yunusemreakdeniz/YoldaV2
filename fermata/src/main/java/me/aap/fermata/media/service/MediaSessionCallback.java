@@ -915,9 +915,10 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	/**
 	 * Tünelde canlı yayın ya da şarkı kesilince oynatma tamamen duruyordu. İnternet yoksa (ya da az önce çalan yayın
 	 * şebeke dönerken hata verdiyse) öğe bekletilir, bağlantı gelince kendiliğinden sürer.
+	 * @param stalled oynatıcı hata vermedi ama internet kesilince sustu (Android'in kendi oynatıcısı)
 	 * @return true: bekleniyor, hata gösterme
 	 */
-	private boolean yoldaWaitNet(MediaEngine eng, @Nullable PlayableItem i) {
+	private boolean yoldaWaitNet(MediaEngine eng, @Nullable PlayableItem i, boolean stalled) {
 		boolean music = i instanceof me.aap.fermata.media.yt.YtMusicItem;
 		if ((i == null) || !(i.isStream() || music)) return false;
 		long now = android.os.SystemClock.elapsedRealtime();
@@ -933,7 +934,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			yoldaNetSince = 0;
 			return false;
 		}
-		if (yoldaOnline()) {
+		if (!stalled && yoldaOnline()) {
 			// internet var: beklerken yeniden denenen yayına ve az önce çalan radyoya birkaç şans daha; diğerleri eski yolda
 			boolean again = (yoldaNetTries > 0) || (played && !i.isVideo() && !music);
 			if (!again || (yoldaNetTries >= 4)) {
@@ -954,6 +955,56 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		handler.removeCallbacks(yoldaNetTick);
 		handler.postDelayed(yoldaNetTick, 2000);
 		return true;
+	}
+
+	@Nullable
+	private MediaEngine yoldaStallEng;
+	private long yoldaStallPos, yoldaStallSince;
+	private boolean yoldaStallMoved, yoldaStallOffline;
+	private final Runnable yoldaStallTick = this::yoldaStallCheck;
+
+	/**
+	 * Radyoyu çalan Android oynatıcısı internet kesilince hata bildirmiyor, dakikalarca sessiz kalıyordu (tünel testi).
+	 * Çalma yeri ilerlemiyorsa ve bu sırada internet kesildiyse yayın kesilmiş sayılır. İnternet hiç kesilmediyse
+	 * dokunulmaz: bazı canlı yayınlar yerini hiç bildirmez.
+	 */
+	private void yoldaStallWatch(MediaEngine eng) {
+		PlayableItem i = eng.getSource();
+		handler.removeCallbacks(yoldaStallTick);
+		yoldaStallEng = null;
+		if ((i == null) || !(i.isStream() || (i instanceof me.aap.fermata.media.yt.YtMusicItem))) return;
+		yoldaStallEng = eng;
+		yoldaStallPos = -1;
+		yoldaStallSince = android.os.SystemClock.elapsedRealtime();
+		yoldaStallMoved = yoldaStallOffline = false;
+		handler.postDelayed(yoldaStallTick, 3000);
+	}
+
+	private void yoldaStallCheck() {
+		MediaEngine eng = yoldaStallEng;
+		if ((eng == null) || (eng != engine) || (eng.getSource() == null)) {
+			yoldaStallEng = null;
+			return;
+		}
+		handler.postDelayed(yoldaStallTick, 3000);
+		eng.getPosition().main().onSuccess(pos -> {
+			if ((eng != engine) || (eng != yoldaStallEng)) return;
+			long now = android.os.SystemClock.elapsedRealtime();
+			boolean offline = !yoldaOnline();
+			if (!isPlaying() || (pos != yoldaStallPos)) {
+				if (isPlaying() && (yoldaStallPos >= 0)) yoldaStallMoved = true;
+				yoldaStallPos = pos;
+				yoldaStallSince = now;
+				yoldaStallOffline = offline;
+				return;
+			}
+			yoldaStallOffline |= offline;
+			// yeri hiç ilerlemeyen yayında arabellekteki ses hemen kesilmesin
+			if (!yoldaStallOffline || (now - yoldaStallSince < (yoldaStallMoved ? 6000 : 30_000))) return;
+			PlayableItem i = eng.getSource();
+			yoldaStallEng = null;
+			if (i != null) yoldaWaitNet(eng, i, true);
+		});
 	}
 
 	private void yoldaNetCheck() {
@@ -1399,6 +1450,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			yoldaStartedId = started.getId();
 			yoldaStartedAt = android.os.SystemClock.elapsedRealtime();
 		}
+		yoldaStallWatch(engine);
 		long t0 = yoldaOpenStart;
 		yoldaOpenItem = null;
 		String altUrl = yoldaAltUrl, altName = yoldaAltName;
@@ -1716,7 +1768,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		yoldaOpenItem = null;
 		me.aap.fermata.ui.fragment.YoldaLog.add("Oynatma hatası: " + ((i != null) ? i.getName() : "?") + " · "
 				+ engine.getClass().getSimpleName() + " · " + ex);
-		if (yoldaWaitNet(engine, i)) return;
+		if (yoldaWaitNet(engine, i, false)) return;
 		probeStream(i);
 
 		if (TextUtils.isEmpty(ex.getLocalizedMessage())) {

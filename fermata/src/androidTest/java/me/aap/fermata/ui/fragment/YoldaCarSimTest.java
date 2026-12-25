@@ -240,7 +240,8 @@ public class YoldaCarSimTest {
 			for (int j = 0; j < r.getChildCount(); j++) if (r.getChildAt(j) instanceof android.view.ViewGroup card)
 				for (int k = 0; k < card.getChildCount(); k++) {
 					View x = card.getChildAt(k);
-					if ((x instanceof TextView tx) && x.isShown() && (tx.length() > 0) && (x.getBottom() > card.getHeight()))
+					if ((x instanceof TextView tx) && x.isShown() && (tx.length() > 0) && (tx.getLayout() != null)
+							&& ((x.getBottom() > card.getHeight()) || (tx.getLayout().getHeight() + tx.getPaddingTop() + tx.getPaddingBottom() > tx.getHeight() + 1)))
 						out.append("kart yazısı yarım: ").append(tx.getText()).append("; ");
 				}
 		}
