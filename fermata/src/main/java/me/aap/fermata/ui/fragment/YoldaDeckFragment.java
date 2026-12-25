@@ -1808,7 +1808,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		MainActivityDelegate a = getActivityDelegate();
 		android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
 		int wdp = Math.round(dm.widthPixels / dm.density);
-		if (YoldaStyle.pageBar && (dm.widthPixels > dm.heightPixels)) wdp -= me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP; // solda sütun
+		if (YoldaStyle.homePageBar(ctx)) wdp -= me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP; // solda sütun
 		boolean wide = wdp >= 560;
 		int accent = kokpitAccent();
 		panoBuiltWithVideo = dashInline && inlineVideoShown();
@@ -2409,7 +2409,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		mic.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(ctx)));
 		LinearLayout.LayoutParams mb = new LinearLayout.LayoutParams(dp(52), dp(52));
 		mb.leftMargin = dp(narrowRight ? 4 : 8);
-		if (!YoldaStyle.pageBar) head.addView(mic, mb); // solda sütun varsa mikrofon orada (iki mikrofon olmasın)
+		if (!YoldaStyle.homePageBar(ctx)) head.addView(mic, mb); // solda sütun varsa mikrofon orada (iki mikrofon olmasın)
 		return head;
 	}
 

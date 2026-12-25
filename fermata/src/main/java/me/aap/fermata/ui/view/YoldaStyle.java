@@ -778,6 +778,15 @@ public final class YoldaStyle {
 	/** Dar ekranda iç sayfa: sabit sayfa çubuğu var, yüzen kabuk yok. */
 	public static volatile boolean pageBar;
 
+	/**
+	 * Ana sayfada solda sayfa çubuğu olacak mı (yatay, geniş sütunsuz ekran). {@link #pageBar} ekran dönünce sayfa
+	 * kurulduktan sonra güncellendiği için ana sayfa kararı ondan değil buradan alır.
+	 */
+	public static boolean homePageBar(Context ctx) {
+		android.content.res.Configuration c = ctx.getResources().getConfiguration();
+		return DECK && (c.screenWidthDp > c.screenHeightDp) && !v5Wanted(ctx);
+	}
+
 	public static int searchLeftDp() {
 		if (v5 || pageBar) return 12; // v5 / sayfa çubuğu: kabuk yok, alanın kendi kenarı
 		if (DECK) return 16 + shellOffsetDp + VOICE_DP + 12; // V2: sesli düğmenin sağında, aynı hizada (araçta gövde zaten kaydırılmış)

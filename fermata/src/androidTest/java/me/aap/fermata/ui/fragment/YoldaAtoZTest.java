@@ -1320,7 +1320,31 @@ public class YoldaAtoZTest {
 				String wideField = "dash".equals(view) ? "dashInline" : "panoWideBuilt";
 				assertTrue(view + ": yatay düzen kurulmalı", waitFor(8000, () -> onMain(a ->
 						(Boolean) field(deck(a), wideField) && !(Boolean) call(deck(a), "viewStale"))));
+				waitIdle(1000);
 				shot("gorunum_yatay_" + view);
+				// sayfa çubuğu geç geldiğinde genişlik çubuksuz hesaplanıyordu: "Sonraki" yarım kesik, iki mikrofon
+				String bad = onMain(a -> {
+					View home = ((View) field(deck(a), "root"));
+					ArrayList<View> found = new ArrayList<>();
+					java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+					q.add(home);
+					while (!q.isEmpty()) {
+						View v = q.poll();
+						if (v.getVisibility() != View.VISIBLE) continue;
+						if (v.getContentDescription() != null) found.add(v);
+						if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+					}
+					boolean bar = me.aap.fermata.ui.view.YoldaStyle.pageBar;
+					for (View v : found) {
+						String d = v.getContentDescription().toString();
+						if (bar && "Merhaba Yolda".equals(d)) return "ikinci mikrofon";
+						if (!"Önceki".equals(d) && !"Sonraki".equals(d) && !"Oynat / duraklat".equals(d)) continue;
+						android.graphics.Rect r = new android.graphics.Rect();
+						if (v.getGlobalVisibleRect(r) && (r.width() < v.getWidth() - 1)) return d + " kesik: " + r.width() + "/" + v.getWidth();
+					}
+					return "";
+				});
+				assertEquals(view + " dönünce", "", bad);
 			}
 		} finally {
 			stopAll("deck");
