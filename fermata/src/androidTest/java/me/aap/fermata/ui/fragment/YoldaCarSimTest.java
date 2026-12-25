@@ -189,6 +189,8 @@ public class YoldaCarSimTest {
 				}
 			}
 			String moved = rows();
+			String cut = onMain(a -> cutRow(a.getActiveFragment().getView()));
+			if (cut != null) fails.append(view).append(": kesik ad ").append(cut).append("; ");
 			if (moved.split("\\|").length > 1 && !before.split("\\|")[0].equals(moved.split("\\|")[1]))
 				fails.append(view).append(": taşırken liste kaydı (").append(before).append(" → ").append(moved).append("); ");
 			if (moved.equals(before)) fails.append(view).append(": ▼ sırayı değiştirmedi; ");
@@ -250,6 +252,22 @@ public class YoldaCarSimTest {
 			((YoldaDeckFragment) a.getActiveFragment()).stopEditing();
 			return null;
 		});
+	}
+
+	/** Düzenleme satırında (sürükleme tutamağının yanında) üç noktayla kesilen ad. */
+	@androidx.annotation.Nullable
+	private static String cutRow(@androidx.annotation.Nullable View v) {
+		if ((v == null) || !v.isShown()) return null;
+		CharSequence d = v.getContentDescription();
+		if ((d != null) && d.toString().startsWith("Sürükle: ") && (v.getParent() instanceof ViewGroup r)
+				&& (r.getChildAt(1) instanceof TextView n) && (n.getLayout() != null)) {
+			for (int i = 0; i < n.getLayout().getLineCount(); i++) if (n.getLayout().getEllipsisCount(i) > 0) return n.getText().toString();
+		}
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			String s = cutRow(g.getChildAt(i));
+			if (s != null) return s;
+		}
+		return null;
 	}
 
 	/** Düzenleme penceresinde görünen satırlar, ekrandaki sırayla (pencere kapalıysa boş). */

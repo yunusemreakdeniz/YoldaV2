@@ -5422,9 +5422,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					if (e.getActionMasked() == MotionEvent.ACTION_DOWN) th[0].startDrag(h);
 					return false;
 				});
-				r.addView(grip, new LinearLayout.LayoutParams(dp(44), dp(48)));
+				r.addView(grip, new LinearLayout.LayoutParams(dp(48), dp(48)));
 				TextView n = text(ctx, (i + 1) + ".  " + nm, 16, i < 8, t.ink);
-				n.setSingleLine(true);
+				n.setMaxLines(2); // dar ekranda "Kaldığın yer…" diye kesiliyordu
 				n.setEllipsize(TextUtils.TruncateAt.END);
 				if (onName != null) {
 					n.setMinHeight(dp(48));
