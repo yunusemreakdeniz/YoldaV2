@@ -6536,6 +6536,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ab.setOnClickListener(v -> YoldaSpeak.sayAlways(ctx, w.place() + ", " + w.temp() + " derece, " + YoldaWeather.text(w.code())
 				+ ". En yüksek " + hl[0] + ", en düşük " + hl[1] + " derece." + (al.isEmpty() ? "" : (" Dikkat: " + al))));
 		pressEffect(ab);
+		boolean metal = YoldaMetal.on(ctx); // metal kartta gökyüzü zemini yok: resim buraya
+		if (metal) ab.addView(new me.aap.fermata.ui.view.YoldaHeroArt.Weather(ctx, w.code(), night), new FrameLayout.LayoutParams(-1, -1));
 		LinearLayout.LayoutParams al2 = new LinearLayout.LayoutParams(dp(wide ? Math.min(212, Math.round(top * 1.2f)) : 104), -1);
 		al2.leftMargin = dp(12);
 		tr.addView(ab, al2);
@@ -6573,7 +6575,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		Spec s = new Spec(null);
 		s.hero = true;
 		s.body = col;
-		s.dress = f -> YoldaSkyCard.on(f, w.code(), night, YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26, true, skyCalm());
+		if (!metal) s.dress = f -> YoldaSkyCard.on(f, w.code(), night, YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26, true, skyCalm());
 		return s;
 	}
 
@@ -9796,7 +9798,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		List<View> fade = new ArrayList<>(); // ortadan uzaklaştıkça solan yazılar (yan kartta kesik yazı görünmesin)
 		f.setTag(R.id.yolda_peek_fade, fade);
 		applyCardBackground(lk, noble, accent, f);
-		if (wideCard()) YoldaMetalArt.engrave(f, c.type());
+		// müzik ve havanın kendi büyük resmi var
+		if (wideCard() && !YoldaDeck.MUSIC.equals(c.type()) && !YoldaDeck.WEATHER.equals(c.type())) YoldaMetalArt.engrave(f, c.type());
 		f.setElevation(lowFx ? 0 : dp(10));
 		f.setClickable(true);
 		f.setContentDescription(c.title());

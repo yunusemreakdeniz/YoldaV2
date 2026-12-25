@@ -37,6 +37,7 @@ public final class YoldaHeroArt {
 	public static final class Weather extends View {
 		private final Sky sky;
 		private final boolean night;
+		private final YoldaMetal.Tone metal;
 		private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Path cloud = new Path(), bolt = new Path();
 		private Shader sun, body;
@@ -46,6 +47,7 @@ public final class YoldaHeroArt {
 			super(ctx);
 			sky = skyOf(code);
 			this.night = night;
+			metal = YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx) : null;
 			setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 		}
 
@@ -56,11 +58,13 @@ public final class YoldaHeroArt {
 			y0 = (h - 76 * u) / 2;
 			float sx = (sky == Sky.CLEAR) ? 50 : 66, sy = (sky == Sky.CLEAR) ? 38 : 24, sr = (sky == Sky.CLEAR) ? 28 : 20;
 			sun = new RadialGradient(sx - sr * .3f, sy - sr * .4f, sr * 1.7f,
-					night ? new int[]{0xFFFFFFFF, 0xFFDCE6FF, 0xFFA9B8E8} : new int[]{0xFFFFF3C4, 0xFFFFD166, 0xFFFF9F43},
+					(metal != null) ? new int[]{metal.hi(), metal.m(), metal.lo()} : night ? new int[]{0xFFFFFFFF, 0xFFDCE6FF, 0xFFA9B8E8} : new int[]{0xFFFFF3C4, 0xFFFFD166, 0xFFFF9F43},
 					null, Shader.TileMode.CLAMP);
 			boolean dark = (sky == Sky.RAIN) || (sky == Sky.STORM);
 			body = new LinearGradient(0, 14, 0, 62, dark ? 0xFFEAF1F8 : 0xFFFFFFFF, dark ? 0xFF8FA6BD : 0xFFA9CFE2,
 					Shader.TileMode.CLAMP);
+			if (metal != null) // koyu metal bulut, güneşin önünde seçilsin
+				body = new LinearGradient(10, 14, 80, 66, YoldaStyle.calm(metal.lo(), .9f, dark ? .8f : 1.05f), metal.deep(), Shader.TileMode.CLAMP);
 			cloud.reset();
 			float dy = low() ? -4 : 2;
 			cloud.addRoundRect(6, 34 + dy, 94, 62 + dy, 14, 14, Path.Direction.CW);
@@ -107,11 +111,18 @@ public final class YoldaHeroArt {
 				p.setShader(body);
 				c.drawPath(cloud, p);
 				p.setShader(null);
+				if (metal != null) { // üstüne vuran ışık
+					c.save();
+					c.clipPath(cloud);
+					p.setColor(YoldaStyle.alpha(metal.hi(), .30f));
+					c.drawCircle(36, low() ? 12 : 18, 22, p);
+					c.restore();
+				}
 			}
 			p.setStrokeCap(Paint.Cap.ROUND);
 			switch (sky) {
 				case RAIN -> {
-					p.setColor(0xFF8FD3FF);
+					p.setColor((metal != null) ? metal.hi() : 0xFF8FD3FF);
 					p.setStrokeWidth(3.4f);
 					for (int i = 0; i < 4; i++) c.drawLine(26 + i * 16, 63, 22 + i * 16, 73, p);
 				}
@@ -126,7 +137,7 @@ public final class YoldaHeroArt {
 					c.drawLine(28, 73, 72, 73, p);
 				}
 				case STORM -> {
-					p.setColor(0xFFFFD166);
+					p.setColor((metal != null) ? metal.hi() : 0xFFFFD166);
 					c.drawPath(bolt, p);
 				}
 				default -> {
@@ -141,6 +152,7 @@ public final class YoldaHeroArt {
 	public static final class Route extends View {
 		private final float at;
 		private final int accent;
+		private final YoldaMetal.Tone metal;
 		private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Path all = new Path(), done = new Path();
 		private final float[] a = new float[2], b = new float[2], m = new float[2];
@@ -149,7 +161,8 @@ public final class YoldaHeroArt {
 		public Route(Context ctx, float at, int accent) {
 			super(ctx);
 			this.at = Math.max(0f, Math.min(1f, at));
-			this.accent = accent | 0xFF000000;
+			metal = YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx) : null;
+			this.accent = (metal != null) ? metal.lo() : (accent | 0xFF000000);
 			setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 		}
 
@@ -181,9 +194,24 @@ public final class YoldaHeroArt {
 		protected void onDraw(@NonNull Canvas c) {
 			p.setStyle(Paint.Style.STROKE);
 			p.setStrokeCap(Paint.Cap.ROUND);
+			if (metal != null) { // asfalt: kenarları metal, ortasında kesik şerit
+				p.setStrokeWidth(19 * d);
+				p.setColor(metal.lo());
+				c.drawPath(all, p);
+				p.setStrokeWidth(15.5f * d);
+				p.setColor(0xFF0E0C11);
+				c.drawPath(all, p);
+				p.setStrokeWidth(2.2f * d);
+				p.setStrokeCap(Paint.Cap.BUTT);
+				p.setPathEffect(new android.graphics.DashPathEffect(new float[]{11 * d, 9 * d}, 0));
+				p.setColor(metal.hi());
+				c.drawPath(all, p);
+				p.setPathEffect(null);
+				p.setStrokeCap(Paint.Cap.ROUND);
+			}
 			p.setStrokeWidth(7 * d);
 			p.setColor(0x59FFFFFF);
-			c.drawPath(all, p);
+			if (metal == null) c.drawPath(all, p);
 			if (at > 0.01f) {
 				p.setColor(0xFFFFFFFF);
 				c.drawPath(done, p);

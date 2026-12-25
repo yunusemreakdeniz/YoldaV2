@@ -120,7 +120,7 @@ public class WeatherFragment extends MainActivityFragment {
 		for (int i = 0; i < rw.stops().size(); i++) {
 			YoldaRouteWeather.Stop st = rw.stops().get(i);
 			int hz = YoldaRouteWeather.hazard(st.code(), st.temp());
-			int col = (hz >= 2) ? YoldaKit.WARN : (hz == 1) ? 0xFF7DD3FC : t.ink;
+			int col = (hz >= 2) ? YoldaKit.WARN : (hz == 1) ? rain(ctx) : t.ink;
 			LinearLayout r = YoldaKit.hbox(ctx);
 			r.setMinimumHeight(dp(48));
 			r.setGravity(Gravity.CENTER_VERTICAL);
@@ -240,7 +240,7 @@ public class WeatherFragment extends MainActivityFragment {
 				tl.topMargin = dp(4);
 				c.addView(tt, tl);
 				if (anyPop) {
-					TextView pp = YoldaKit.one(ctx, "%" + h.pop(), 12, true, 0xFF7DD3FC);
+					TextView pp = YoldaKit.one(ctx, "%" + h.pop(), 12, true, rain(ctx));
 					pp.setGravity(Gravity.CENTER);
 					if (h.pop() <= 0) pp.setVisibility(View.INVISIBLE);
 					c.addView(pp);
@@ -322,13 +322,18 @@ public class WeatherFragment extends MainActivityFragment {
 		return b;
 	}
 
+	/** Yağış rengi: açık mavi; Liquid Metal'de metalin açık tonu. */
+	private static int rain(Context ctx) {
+		return me.aap.fermata.ui.view.YoldaMetal.on(ctx) ? me.aap.fermata.ui.view.YoldaMetal.tone(ctx).hi() : 0xFF7DD3FC;
+	}
+
 	/** Gün aralığı çubuğu: tüm günlerin en düşüğü–en yükseği içinde o günün aralığı. */
 	private View range(Context ctx, float from, float to) {
 		FrameLayout f = new FrameLayout(ctx);
 		f.setBackground(YoldaKit.fill(ctx, 0x1FFFFFFF, 999));
 		View seg = new View(ctx);
 		android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-				android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF7DD3FC, 0xFFFCD34D});
+				android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, me.aap.fermata.ui.view.YoldaMetal.on(ctx) ? new int[]{me.aap.fermata.ui.view.YoldaMetal.tone(ctx).lo(), me.aap.fermata.ui.view.YoldaMetal.tone(ctx).hi()} : new int[]{0xFF7DD3FC, 0xFFFCD34D});
 		g.setCornerRadius(dp(999));
 		seg.setBackground(g);
 		f.addView(seg, new FrameLayout.LayoutParams(0, -1));

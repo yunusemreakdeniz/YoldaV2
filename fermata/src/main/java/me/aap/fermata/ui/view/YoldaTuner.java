@@ -15,7 +15,7 @@ public final class YoldaTuner extends View {
 	private static float lastAt = 0.5f;
 	private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final float d, to, from;
-	private final int accent;
+	private final int accent, mark;
 	private long start;
 
 	public YoldaTuner(Context ctx, float at, int accent) {
@@ -25,6 +25,7 @@ public final class YoldaTuner extends View {
 		from = lastAt;
 		lastAt = to;
 		this.accent = accent | 0xFF000000;
+		mark = YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).hi() : 0xFFFFFFFF;
 		p.setStrokeCap(Paint.Cap.ROUND);
 		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 	}
@@ -42,7 +43,7 @@ public final class YoldaTuner extends View {
 			float tx = pad + (w - 2 * pad) * i / n;
 			float near = Math.max(0f, 1f - Math.abs(tx - x) / (46 * d)); // ibrenin çevresi parlar
 			p.setStrokeWidth(1.4f * d);
-			p.setColor(YoldaStyle.alpha(0xFFFFFFFF, 0.24f + 0.5f * near));
+			p.setColor(YoldaStyle.alpha(mark, 0.24f + 0.5f * near));
 			c.drawLine(tx, h, tx, h - h * ((i % 5 == 0) ? 0.55f : 0.32f), p);
 		}
 		p.setStrokeWidth(2.6f * d);

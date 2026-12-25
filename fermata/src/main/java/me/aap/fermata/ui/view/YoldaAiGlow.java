@@ -80,7 +80,7 @@ public final class YoldaAiGlow extends Drawable {
 
 	/** Temanın renkleri (tema değişince çağrılır). */
 	public void setTheme(Context ctx) {
-		int[] p = colors(YoldaStyle.current(ctx));
+		int[] p = YoldaMetal.on(ctx) ? new int[]{YoldaMetal.tone(ctx).hi(), YoldaMetal.tone(ctx).lo()} : colors(YoldaStyle.current(ctx));
 		if ((p[0] == c1) && (p[1] == c2) && (shader != null)) return;
 		c1 = p[0];
 		c2 = p[1];

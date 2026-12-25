@@ -259,6 +259,25 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		return null;
 	}
 
+	/** Açılış ekranı her tonda metalin renginde gelir ve kendiliğinden kalkar. */
+	@Test
+	public void acilisMetalde() {
+		int before = onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount());
+		for (int i = 0; i < YoldaMetal.TONES.length; i++) {
+			YoldaMetal.setTone(ctx(), i);
+			onMain(a -> {
+				a.splashForTest();
+				return null;
+			});
+			int with = onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount());
+			assertEquals("Açılış ekranı gelmedi", before + 1, with);
+			android.os.SystemClock.sleep(750);
+			screenshot("acilis_" + i);
+			waitIdle(3500);
+			assertEquals("Açılış ekranı kalkmadı", before, (int) onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount()));
+		}
+	}
+
 	/** Eklenebilen bütün kart türlerinin kendi çizimi var ve boş değil. */
 	@Test
 	public void herKartinCizimi() throws Exception {

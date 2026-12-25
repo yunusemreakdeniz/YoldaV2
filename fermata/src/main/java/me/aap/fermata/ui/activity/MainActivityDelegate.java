@@ -792,7 +792,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		me.aap.fermata.ui.view.YoldaStyle.glassActive = (theme == R.style.AppTheme_YoldaGlass);
 		ctx.setTheme(theme);
 		if ((VERSION.SDK_INT >= VERSION_CODES.S) && (ctx instanceof Activity a)) {
-			a.getSplashScreen().setSplashScreenTheme(theme);
+			a.getSplashScreen().setSplashScreenTheme((me.aap.fermata.ui.view.YoldaStyle.glassActive && me.aap.fermata.ui.view.YoldaMetal.on(ctx)) ? R.style.AppTheme_YoldaGlass_Metal : theme);
 		}
 	}
 
@@ -2127,7 +2127,9 @@ public class MainActivityDelegate extends ActivityDelegate
 		core.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
 		core.setGradientCenter(0.32f, 0.28f);
 		core.setGradientRadius(size * 0.85f);
-		core.setColors(new int[]{lighten(t.blobs[2]), t.blobs[0], t.blobs[1]});
+		me.aap.fermata.ui.view.YoldaMetal.Tone mt = me.aap.fermata.ui.view.YoldaMetal.on(ctx) ? me.aap.fermata.ui.view.YoldaMetal.tone(ctx) : null;
+		if (mt != null) halo.setColor((mt.m() & 0x00FFFFFF) | 0x33000000);
+		core.setColors((mt != null) ? new int[]{mt.hi(), mt.m(), mt.lo()} : new int[]{lighten(t.blobs[2]), t.blobs[0], t.blobs[1]});
 		android.graphics.drawable.GradientDrawable sheen = new android.graphics.drawable.GradientDrawable(
 				android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x66FFFFFF, 0x00FFFFFF});
 		sheen.setShape(android.graphics.drawable.GradientDrawable.OVAL);
@@ -3659,19 +3661,34 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	private static boolean yoldaSplashShown;
 
+	/** Test: açılış ekranını yeniden göster (süreç başına bir kez çıkıyor). */
+	public void splashForTest() {
+		yoldaSplashShown = false;
+		if (getAppActivity().findViewById(R.id.main_activity) instanceof ConstraintLayout host) showYoldaSplash(host);
+	}
+
 	/** Yolda açılışı (telefonda ve araçta): logo büyüyerek gelir, "Yolda" yazısı, sonra yumuşak geçiş. */
 	private void showYoldaSplash(ConstraintLayout host) {
 		if (yoldaSplashShown) return;
 		yoldaSplashShown = true;
 		Context ctx = host.getContext();
 		android.widget.FrameLayout s = new android.widget.FrameLayout(ctx);
-		s.setBackgroundColor(0xFF0B0E2A);
+		// Liquid Metal: zemin, simge ve yazı seçili metalin tonunda
+		me.aap.fermata.ui.view.YoldaMetal.Tone mt = (me.aap.fermata.ui.view.YoldaStyle.glassActive && me.aap.fermata.ui.view.YoldaMetal.on(ctx)) ? me.aap.fermata.ui.view.YoldaMetal.tone(ctx) : null;
+		s.setBackgroundColor((mt != null) ? 0xFF120E12 : 0xFF0B0E2A);
 		s.setClickable(true);
 		android.widget.LinearLayout box = new android.widget.LinearLayout(ctx);
 		box.setOrientation(android.widget.LinearLayout.VERTICAL);
 		box.setGravity(Gravity.CENTER);
 		android.widget.ImageView logo = new android.widget.ImageView(ctx);
-		logo.setImageResource(R.drawable.launcher);
+		android.graphics.drawable.Drawable fg = (mt != null) ? androidx.appcompat.content.res.AppCompatResources.getDrawable(ctx, R.drawable.yolda_fg_metal) : null;
+		if (fg != null) {
+			logo.setImageDrawable(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+					new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+							new int[]{mt.hi(), mt.m(), mt.lo()}), fg}));
+		} else {
+			logo.setImageResource(R.drawable.launcher);
+		}
 		int ls = toIntPx(ctx, 132);
 		logo.setOutlineProvider(new android.view.ViewOutlineProvider() {
 			@Override
@@ -3684,7 +3701,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		box.addView(logo, new android.widget.LinearLayout.LayoutParams(ls, ls));
 		android.widget.TextView name = new android.widget.TextView(ctx);
 		name.setText("Yolda");
-		name.setTextColor(0xFFFFFFFF);
+		name.setTextColor((mt != null) ? mt.hi() : 0xFFFFFFFF);
 		name.setTextSize(36);
 		name.setLetterSpacing(-0.02f);
 		name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
@@ -4331,7 +4348,9 @@ public class MainActivityDelegate extends ActivityDelegate
 						bg, me.aap.fermata.ui.view.YoldaStyle.glass(ctx, yt, 36)}));
 
 				orb = new me.aap.fermata.ui.view.VoiceOrbView(ctx);
-				orb.setColors(yt.blobs[1], yt.blobs[0], yt.blobs[2]);
+				me.aap.fermata.ui.view.YoldaMetal.Tone mt = me.aap.fermata.ui.view.YoldaMetal.on(ctx) ? me.aap.fermata.ui.view.YoldaMetal.tone(ctx) : null;
+				if (mt != null) orb.setColors(mt.hi(), mt.m(), mt.lo());
+				else orb.setColors(yt.blobs[1], yt.blobs[0], yt.blobs[2]);
 				int orbSize = Math.min(size - 2 * pad, min / 3);
 				layout.addView(orb, new LinearLayoutCompat.LayoutParams(orbSize, orbSize));
 

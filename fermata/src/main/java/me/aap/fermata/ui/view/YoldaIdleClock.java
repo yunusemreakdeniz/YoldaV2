@@ -707,7 +707,9 @@ public final class YoldaIdleClock extends View {
 			p.setShader(null);
 			return;
 		}
-		p.setShader(new LinearGradient(box.left, box.top, box.right, box.bottom, 0xFF7A5566, 0xFF3D2F3A, Shader.TileMode.CLAMP));
+		p.setShader(new LinearGradient(box.left, box.top, box.right, box.bottom,
+				YoldaMetal.on(getContext()) ? YoldaMetal.tone(getContext()).lo() : 0xFF7A5566,
+				YoldaMetal.on(getContext()) ? YoldaMetal.tone(getContext()).deep() : 0xFF3D2F3A, Shader.TileMode.CLAMP));
 		cv.drawRoundRect(box, rad, rad, p);
 		p.setShader(null);
 		icon(cv, R.drawable.yi_music, box.centerX(), box.centerY(), box.width() * 0.42f, alpha(0xFFFFFFFF, 0.85f * k));

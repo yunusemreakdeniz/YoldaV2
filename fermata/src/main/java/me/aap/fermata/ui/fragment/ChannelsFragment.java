@@ -634,7 +634,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		pb.setColor(0xEBFFFFFF);
 		pb.setCornerRadius(dp(22));
 		boolean playing = pi.getId().equals(playingId);
-		pb.setStroke(playing ? dp(3) : Math.max(1, dp(1)), playing ? 0xFF4FD1C5 : 0xFFFFFFFF);
+		pb.setStroke(playing ? dp(3) : Math.max(1, dp(1)), playing ? (me.aap.fermata.ui.view.YoldaMetal.on(ctx) ? me.aap.fermata.ui.view.YoldaMetal.tone(ctx).m() : 0xFF4FD1C5) : 0xFFFFFFFF);
 		plate.setBackground(pb);
 		plate.setElevation(dp(4));
 		TextView initials = text(ctx, initials(pi.getName()), 22, true, color(pi.getName()));
