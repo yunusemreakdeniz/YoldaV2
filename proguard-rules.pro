@@ -2,6 +2,9 @@
 -keepnames class me.aap.** { *; }
 -keep class me.aap.fermata.auto.** { *; }
 -keep class org.videolan.libvlc.** { *; }
+# Yolda: araçta kendisi açılsın; kitaplık yükleyiciyi adıyla bulur
+-keep class android.support.car.** { *; }
+-keep class com.google.android.apps.auto.sdk.service.** { *; }
 -keep class me.aap.fermata.vfs.sftp.** { *; }
 -keep class me.aap.fermata.vfs.smb.** { *; }
 -keep class me.aap.fermata.vfs.gdrive.** { *; }
