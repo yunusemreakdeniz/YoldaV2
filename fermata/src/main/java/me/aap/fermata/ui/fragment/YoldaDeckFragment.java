@@ -3149,6 +3149,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 * yalnız simge yuvasında (açık tonda simge, hafif renkli yuva); sağ üstte ince büyük harfli etiket, altta ad ve
 	 * gri alt yazı (ya da tek bakış değeri). Önceden kartın tamamı kendi renginde parlıyordu (karışık, amatör).
 	 */
+	/** En dar kartta 12 sp'de bile sığmayan "Kaldığın yerden" yarım kalmasın ("Kaldığın", "Kaldığın yer…"): "Devam et". */
+	private static void shortResume(TextView ti, YoldaDeck.Card c) {
+		if (!YoldaDeck.RESUME.equals(c.type())) return;
+		ti.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+			android.text.TextPaint p = new android.text.TextPaint(ti.getPaint());
+			p.setTextSize(12 * ti.getResources().getDisplayMetrics().scaledDensity);
+			if ((r > l) && (p.measureText(c.title()) > r - l) && !"Devam et".contentEquals(ti.getText()))
+				ti.post(() -> ti.setText("Devam et"));
+		});
+	}
+
 	private View panoCard(Context ctx, YoldaDeck.Card c) {
 		Look lk = look(c);
 		YoldaKokpitPalette k = kp();
@@ -3197,13 +3208,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ti.setIncludeFontPadding(false);
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(ti, 12, 20, 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP); // dar kartta ad küçülür, kesilmez
-		if (YoldaDeck.RESUME.equals(c.type())) ti.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-			// en dar araç ekranında 12 sp'de bile sığmıyor, "Kaldığın" kalıyordu
-			android.text.TextPaint p = new android.text.TextPaint(ti.getPaint());
-			p.setTextSize(12 * getResources().getDisplayMetrics().scaledDensity);
-			if ((r > l) && (p.measureText(c.title()) > r - l) && !"Devam et".contentEquals(ti.getText()))
-				ti.post(() -> ti.setText("Devam et"));
-		});
+		shortResume(ti, c);
 		f.addView(ti, new LinearLayout.LayoutParams(-1, dp(26)));
 		Glance g = glance(ctx, c.type());
 		boolean alert = (g != null) && !g.l2().isEmpty();
@@ -9468,6 +9473,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// en küçük 12 sp: araçtaki dar kartta 16 sp ile "Naviga…" diye kalıyordu (sığan kartta boy değişmez)
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title, 12,
 				Math.max(narrowCard ? 14 : 16, Math.round((narrowCard ? Math.min(22, fz.title()) : fz.title()) * cardTextScale)), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+		shortResume(title, c);
 		names.addView(title, new LinearLayout.LayoutParams(-1, -2));
 		LinearLayout.LayoutParams namesLp = new LinearLayout.LayoutParams(0, -2, 1f);
 		// büyük yazıda ad sağdaki › düğmesine değiyordu ("Şarj istasyonları"); yalnız orada boşluk: küçük kartta

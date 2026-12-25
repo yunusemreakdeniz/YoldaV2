@@ -999,6 +999,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		boolean music = pi instanceof YtMusicItem;
 		logo = !music && pi.isStream(); // TV / radyo: kanal logosu beyaz plaka üzerinde
 		showInfo(pi.getName(), "", logo);
+		if (logo && !pi.isVideo()) coverPh.setImageResource(R.drawable.yi_live); // logosuz radyoda TV simgesi çıkıyordu
 		pi.getMediaDescription().main().onSuccess(md -> {
 			if (!key.equals(itemKey) || (md == null)) return;
 			title.setText(YoldaPlayerBar.displayName(pi, md)); // açıklama başlığı sıra numarası içerebiliyor ("1. TRT 1")
@@ -1050,13 +1051,13 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		GradientDrawable ab;
 		if (logoMode) {
 			ab = new GradientDrawable();
-			ab.setColor(0xF0FFFFFF);
+			ab.setColor(0x30FFFFFF); // logo gelene dek cam plaka: logosuz yayında koskoca beyaz kare kalıyordu
 		} else {
 			ab = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{t.blobs[0], t.blobs[2]});
 		}
 		art.setBackground(ab);
 		coverPh.setImageResource(logoMode ? R.drawable.yi_tv : R.drawable.yi_music);
-		coverPh.setColorFilter(logoMode ? 0x55000000 : 0xE6FFFFFF);
+		coverPh.setColorFilter(0xE6FFFFFF);
 		cover.setScaleType(logoMode ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
 		fitCover();
 	}
@@ -1070,6 +1071,10 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	}
 
 	private void setCover(Bitmap bmp, boolean logoMode) {
+		if (logoMode && (art.getBackground() instanceof GradientDrawable g)) {
+			g.setColor(0xF0FFFFFF); // koyu logolar okunsun
+			coverPh.setImageDrawable(null);
+		}
 		cover.setImageBitmap(bmp);
 		cover.animate().alpha(1f).setDuration(260).start();
 		if (!logoMode) {
