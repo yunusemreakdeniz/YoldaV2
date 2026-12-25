@@ -84,6 +84,13 @@ public class ToolBarMediator implements ToolBarView.Mediator.BackTitleFilter {
 		}
 	}
 
+	/** Geri sol sütunda / sayfa çubuğunda var; araç çubuğunda ikinci ← çıkmasın. */
+	@Override
+	public int getBackButtonVisibility(ActivityFragment f) {
+		return f.getActivityDelegate().hidesPlainFloatingButton() ? GONE
+				: ToolBarView.Mediator.BackTitleFilter.super.getBackButtonVisibility(f);
+	}
+
 	@Override
 	public void onActivityEvent(ToolBarView view, ActivityDelegate a, long e) {
 		ToolBarView.Mediator.BackTitleFilter.super.onActivityEvent(view, a, e);

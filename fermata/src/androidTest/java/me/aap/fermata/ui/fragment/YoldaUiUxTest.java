@@ -672,6 +672,13 @@ public class YoldaUiUxTest {
 					return (fb != null) && fb.isShown() && (fb.getScaleX() > 0.1f) && (fb.getAlpha() > 0.1f);
 				});
 				screenshot("yuzen_" + nm + "_" + size);
+				if (id != R.id.web_browser_fragment) { // orada ← tarayıcının kendi geçmişi
+					boolean bar = onMain(a -> {
+						View b = a.getToolBar().findViewById(me.aap.utils.R.id.tool_bar_back_button);
+						return (b != null) && b.isShown();
+					});
+					if (bar) all.add(size + " " + nm + ": araç çubuğunda ikinci geri düğmesi");
+				}
 				if (shown != (id == R.id.folders_fragment)) all.add(size + " " + nm + ": yüzen düğme " + (shown ? "görünüyor" : "yok"));
 			}
 		}

@@ -28,8 +28,10 @@ public class FloatingButtonMediator implements BackMenu {
 	@Override
 	public int getIcon(FloatingButton fb) {
 		MainActivityDelegate a = MainActivityDelegate.get(fb.getContext());
-		if (a.isVideoMode() || !a.isRootPage()) return getBackIcon();
+		if (a.isVideoMode()) return getBackIcon();
+		// klasörlerin ilk sayfası: geri çubukta var, düğmenin işi klasör eklemek
 		if (isAddFolderEnabled(a.getActiveFragment())) return R.drawable.add_folder;
+		if (!a.isRootPage()) return getBackIcon();
 		return getMenuIcon();
 	}
 
@@ -37,13 +39,10 @@ public class FloatingButtonMediator implements BackMenu {
 	public void onClick(View v) {
 		MainActivityDelegate a = MainActivityDelegate.get(v.getContext());
 
-		if (a.isVideoMode() || !a.isRootPage()) {
-			a.onBackPressed();
-		} else {
-			ActivityFragment f = a.getActiveFragment();
-			if (isAddFolderEnabled(f)) ((FoldersFragment) f).addFolder();
-			else showMenu((FloatingButton) v);
-		}
+		ActivityFragment f = a.getActiveFragment();
+		if (!a.isVideoMode() && isAddFolderEnabled(f)) ((FoldersFragment) f).addFolder();
+		else if (a.isVideoMode() || !a.isRootPage()) a.onBackPressed();
+		else showMenu((FloatingButton) v);
 	}
 
 	@Override
