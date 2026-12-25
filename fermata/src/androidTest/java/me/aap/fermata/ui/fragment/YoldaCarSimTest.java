@@ -171,7 +171,7 @@ public class YoldaCarSimTest {
 				scenario = ActivityScenario.launch(MainActivity.class);
 				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
-				String why = onMain(a -> spacing(a, !"dash".equals(view), true));
+				String why = onMain(a -> spacing(a, !"dash".equals(view), "pano".equals(view) || "grid".equals(view)));
 				shot("arac_bosluk_" + view + "_" + size);
 				if (!why.isEmpty()) fails.add(size + " " + view + ": " + why);
 				if ("deck".equals(view)) for (int id : CAR_PAGES) {
