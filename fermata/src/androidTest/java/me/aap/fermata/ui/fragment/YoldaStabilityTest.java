@@ -284,6 +284,35 @@ public class YoldaStabilityTest {
 		finish("Tünel", true);
 	}
 
+	/** Tünel, TV: kanal çalarken internet kesilir; internet gelince aynı kanal görüntüsüyle birlikte kendiliğinden döner. */
+	@Test
+	public void tuneldenCikincaTvSurer() {
+		MediaLib.PlayableItem r = channel("TRT 1");
+		org.junit.Assume.assumeTrue("TRT 1 yok", r != null);
+		onMain(a -> {
+			a.getBody().playItem(r);
+			return null;
+		});
+		org.junit.Assume.assumeTrue("yayın bu ağdan açılmadı", waitFor(30_000, this::playing));
+		waitIdle(8000);
+		net(false);
+		assertTrue("TV kesilince internet beklenmeli", waitFor(150_000,
+				me.aap.fermata.media.service.MediaSessionCallback::yoldaNetWaiting));
+		waitIdle(1500);
+		shot("tunel_tv_bekleniyor");
+		net(true);
+		assertTrue("İnternet gelince TV sürmeli", waitFor(90_000, this::playing));
+		String id = onMain(a -> (a.getCurrentPlayable() == null) ? "yok" : a.getCurrentPlayable().getName());
+		assertTrue("Aynı kanal dönmeli: " + id, r.getName().equals(id));
+		assertTrue("Görüntü de gelmeli", waitFor(30_000, () -> Boolean.TRUE.equals(onMain(a -> {
+			var e = a.getMediaSessionCallback().getEngine();
+			return (e != null) && (e.getVideoWidth() > 0);
+		}))));
+		waitIdle(6000);
+		shot("tunel_tv_sonrasi");
+		finish("Tünel TV", true);
+	}
+
 	/** Gece/gündüz teması, büyük yazı, yatay/dikey: her biri ekranı yeniden kurar, her sayfada denenir. */
 	@Test
 	public void temaYaziVeYonDegisince() {
