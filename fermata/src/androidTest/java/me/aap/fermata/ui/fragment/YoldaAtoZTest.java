@@ -1340,7 +1340,7 @@ public class YoldaAtoZTest {
 					boolean bar = me.aap.fermata.ui.view.YoldaStyle.pageBar;
 					for (View v : found) {
 						String d = v.getContentDescription().toString();
-						if (bar && "Merhaba Yolda".equals(d)) return "ikinci mikrofon";
+						if ((bar || a.isYoldaRailVisible()) && "Merhaba Yolda".equals(d)) return "ikinci mikrofon";
 						if (!"Önceki".equals(d) && !"Sonraki".equals(d) && !"Oynat / duraklat".equals(d)) continue;
 						android.graphics.Rect r = new android.graphics.Rect();
 						if (v.getGlobalVisibleRect(r) && (r.width() < v.getWidth() - 1)) return d + " kesik: " + r.width() + "/" + v.getWidth();

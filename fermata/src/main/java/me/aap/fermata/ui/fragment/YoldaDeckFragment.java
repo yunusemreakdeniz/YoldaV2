@@ -2429,7 +2429,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		mic.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(ctx)));
 		LinearLayout.LayoutParams mb = new LinearLayout.LayoutParams(dp(52), dp(52));
 		mb.leftMargin = dp(narrowRight ? 4 : 8);
-		if (!YoldaStyle.homePageBar(ctx)) head.addView(mic, mb); // solda sütun varsa mikrofon orada (iki mikrofon olmasın)
+		if (!YoldaStyle.homePageBar(ctx) && !(YoldaStyle.v5 && a.isYoldaRailVisible())) head.addView(mic, mb); // solda sütun varsa mikrofon orada (iki mikrofon olmasın)
 		return head;
 	}
 
