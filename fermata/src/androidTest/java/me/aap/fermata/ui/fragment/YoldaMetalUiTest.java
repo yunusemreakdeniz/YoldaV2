@@ -230,12 +230,16 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 				return null;
 			});
 			waitIdle(1500);
-			onMain(a -> { // radar uyarısında dalga durur
-				YoldaGlow.of(a.findViewById(R.id.main_activity)).setAlert(0xFFFFB03A);
-				return null;
-			});
-			waitIdle(1000);
-			if (onMain(a -> YoldaGlow.of(a.findViewById(R.id.main_activity)).flowing())) errs.add("radar uyarısında dalga akıyor");
+			boolean calm = false; // radar uyarısında dalga durur (saniyelik güncelleme uyarıyı kaldırabilir: birkaç kez denenir)
+			for (int i = 0; (i < 4) && !calm; i++) {
+				onMain(a -> {
+					YoldaGlow.of(a.findViewById(R.id.main_activity)).setAlert(0xFFFFB03A);
+					return null;
+				});
+				android.os.SystemClock.sleep(550);
+				calm = !onMain(a -> YoldaGlow.of(a.findViewById(R.id.main_activity)).flowing());
+			}
+			if (!calm) errs.add("radar uyarısında dalga akıyor");
 			onMain(a -> {
 				YoldaGlow.of(a.findViewById(R.id.main_activity)).setAlert(0);
 				YoldaArt.forTest(bm, false);

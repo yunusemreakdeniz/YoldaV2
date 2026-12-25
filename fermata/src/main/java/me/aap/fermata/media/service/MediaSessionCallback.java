@@ -852,7 +852,10 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	@Nullable
 	public MediaMetadataCompat getYoldaMetadata() {
 		try {
-			return session.getController().getMetadata();
+			MediaMetadataCompat md = session.getController().getMetadata();
+			// içindeki kapak resmi ilk okumada açılır; bozuksa burada yakalansın (ana sayfa her saniye okuyor, çöküyordu)
+			if (md != null) md.getString(MediaMetadataCompat.METADATA_KEY_TITLE);
+			return md;
 		} catch (Throwable ex) {
 			return null;
 		}

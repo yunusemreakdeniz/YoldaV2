@@ -3740,7 +3740,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!YoldaMetal.on(ctx)) return;
 		phRecord = new YoldaRecord(ctx, getActivityDelegate().isCarActivity());
 		phRecord.setVisibility(View.GONE);
-		art.addView(phRecord, new FrameLayout.LayoutParams(-1, -1));
+		FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(-1, -1);
+		if (panoWideBuilt && !dashBuilt) rl.rightMargin = dp(44); // plağın kolu sağ üstteki düğmenin üstüne binmesin
+		art.addView(phRecord, rl);
 	}
 
 	/** Şarkı ve radyoda plak görünür; videoda ve çalan yokken gizli. */
