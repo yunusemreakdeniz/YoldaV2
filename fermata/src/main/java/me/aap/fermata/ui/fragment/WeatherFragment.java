@@ -175,9 +175,12 @@ public class WeatherFragment extends MainActivityFragment {
 		temp.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
 		bt.addView(temp);
 		// durum ve hissedilen ayrı satırda: dar telefonda "Çisenti · hissedilen" üç satıra bölünüp değer kesiliyordu
-		TextView cond = YoldaKit.text(ctx, YoldaWeather.text(d.code()) + "\nhissedilen " + d.feels() + "°", 16, true, t.ink);
-		cond.setMaxLines(3);
+		TextView cond = YoldaKit.text(ctx, YoldaWeather.text(d.code()), 16, true, t.ink);
+		cond.setMaxLines(2);
 		bt.addView(cond);
+		TextView feels = YoldaKit.one(ctx, "Hissedilen " + d.feels() + "°", 14, false, t.muted); // değer tek başına alt satıra düşmesin
+		YoldaKit.shrinkable(feels);
+		bt.addView(feels, new LinearLayout.LayoutParams(-1, -2));
 		LinearLayout.LayoutParams btl = new LinearLayout.LayoutParams(0, -2, 1f);
 		btl.leftMargin = dp(14);
 		top.addView(bt, btl);
@@ -218,11 +221,15 @@ public class WeatherFragment extends MainActivityFragment {
 		if (!d.hours().isEmpty()) {
 			LinearLayout hs = YoldaKit.section(ctx, "Saatlik");
 			LinearLayout hours = YoldaKit.hbox(ctx);
+			boolean anyPop = false; // yağış yazısı olmayan saatin kutusu kısa kalmasın
+			for (YoldaWeather.HourD h : d.hours()) anyPop |= h.pop() > 0;
 			for (YoldaWeather.HourD h : d.hours()) {
 				LinearLayout c = YoldaKit.card(ctx, 10, 16);
 				c.setGravity(Gravity.CENTER_HORIZONTAL);
 				c.setMinimumWidth(dp(62));
-				c.addView(YoldaKit.one(ctx, h.time(), 13, false, t.muted));
+				TextView hm = YoldaKit.one(ctx, h.time(), 13, false, t.muted);
+				hm.setGravity(Gravity.CENTER);
+				c.addView(hm);
 				TextView ic = YoldaKit.text(ctx, YoldaWeather.emojiAt(h.code(), h.time(), d.sunrise(), d.sunset()), 22, false, t.ink);
 				LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-2, -2);
 				il.topMargin = dp(4);
@@ -231,7 +238,12 @@ public class WeatherFragment extends MainActivityFragment {
 				LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
 				tl.topMargin = dp(4);
 				c.addView(tt, tl);
-				if (h.pop() > 0) c.addView(YoldaKit.one(ctx, "%" + h.pop(), 12, true, 0xFF7DD3FC));
+				if (anyPop) {
+					TextView pp = YoldaKit.one(ctx, "%" + h.pop(), 12, true, 0xFF7DD3FC);
+					pp.setGravity(Gravity.CENTER);
+					if (h.pop() <= 0) pp.setVisibility(View.INVISIBLE);
+					c.addView(pp);
+				}
 				c.setContentDescription("Saat " + h.time() + ", " + h.temp() + " derece" + ((h.pop() > 0) ? (", yağış yüzde " + h.pop()) : ""));
 				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
 				if (hours.getChildCount() > 0) lp.leftMargin = dp(8);

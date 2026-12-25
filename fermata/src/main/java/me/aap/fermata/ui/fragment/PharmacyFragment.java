@@ -139,7 +139,7 @@ public class PharmacyFragment extends MainActivityFragment {
 
 		// Yıldızlılar (tek dokunuşla seçilir) ve özet: genişte aynı satırda
 		status = text(ctx, "", 14, false, t.muted);
-		status.setSingleLine(true);
+		status.setMaxLines(2); // dar telefonda "bulunduğun yer bu ilde…" diye kesiliyordu
 		status.setEllipsize(TextUtils.TruncateAt.END);
 		View stars = starChips(ctx, il, ilce);
 		LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
