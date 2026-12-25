@@ -690,6 +690,10 @@ public class MainActivityDelegate extends ActivityDelegate
 			radarAttached = false;
 			me.aap.fermata.ui.fragment.YoldaRadar.detach(getContext());
 		}
+		if (jankOff != null) {
+			jankOff.run();
+			jankOff = null;
+		}
 		themeTickOn = false;
 		App.get().getHandler().removeCallbacks(autoThemeTick);
 		if (themeListener != null) {
@@ -2895,11 +2899,11 @@ public class MainActivityDelegate extends ActivityDelegate
 			addSpeedRail(host);
 			yoldaFloatingBar();
 			// Tam ekran videoda ve Şimdi çalıyor açıkken gizli
-			host.getViewTreeObserver().addOnGlobalLayoutListener(this::updateDeckButtons);
+			me.aap.fermata.ui.view.YoldaKit.onGlobalLayout(host, this::updateDeckButtons);
 			return;
 		}
 		// Video tam ekrandayken alt menü gizlenir; düğme de onunla birlikte gizlensin
-		navBar.getViewTreeObserver().addOnGlobalLayoutListener(() ->
+		me.aap.fermata.ui.view.YoldaKit.onGlobalLayout(navBar, () ->
 				b.setVisibility(navBar.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE));
 	}
 
@@ -2909,6 +2913,9 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Nullable
 	private me.aap.fermata.ui.view.YoldaSpeedRail speedRail;
 	private boolean radarAttached;
+	/** Yavaş kare ölçerini pencereden söker (pencere yeniden kurulumda korunduğu için şart). */
+	@Nullable
+	private Runnable jankOff;
 
 	private void placeSpeedRail(boolean video) {
 		me.aap.fermata.ui.view.YoldaSpeedRail r = speedRail;
@@ -2981,7 +2988,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		// Yavaş kare ölçer: takılan / donan ekran tanı günlüğüne (gerçek telefonda akıcılık sorununu bulmak için)
 		// araç ekranı (CarActivity) android Activity değil: önceki dönüşüm burada ClassCastException atıp araç ekranının
 		// kurulumunu yarıda kesiyordu (sol sütun, kabuk gizleme, açılış bekçisi hiç çalışmıyordu)
-		if (getAppActivity() instanceof android.app.Activity jankAct) me.aap.fermata.ui.view.YoldaJank.attach(jankAct, () -> {
+		if (getAppActivity() instanceof android.app.Activity jankAct) jankOff = me.aap.fermata.ui.view.YoldaJank.attach(jankAct, () -> {
 			int id = getActiveFragmentId();
 			if (id == 0) return isCarActivity() ? "araç" : "telefon";
 			try {
@@ -3780,7 +3787,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				int basePad = rootV.getPaddingBottom();
 				android.graphics.Rect vis = new android.graphics.Rect();
 				int[] loc = new int[2];
-				rootV.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+				me.aap.fermata.ui.view.YoldaKit.onGlobalLayout(rootV, () -> {
 					rootV.getWindowVisibleDisplayFrame(vis);
 					rootV.getLocationOnScreen(loc);
 					int rootBottom = loc[1] + rootV.getHeight();

@@ -8836,6 +8836,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		placeInlineVideo(null);
 		me.aap.fermata.ui.view.BodyLayout.yoldaInline = false;
 		if (root != null) root.removeCallbacks(hideJump); // sayfa kapanırken bekleyen şerit kapatma çalışmasın
+		me.aap.utils.app.App.get().getHandler().removeCallbacks(quakeTick); // kapanan ekranı bir dakika daha tutmasın
 		YoldaRadar.removeListener(radarListener);
 		YoldaRouteWeather.removeListener(routeWeatherListener);
 		YoldaMapsNav.removeListener(mapsListener);

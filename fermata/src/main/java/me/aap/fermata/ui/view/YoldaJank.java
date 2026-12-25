@@ -53,13 +53,18 @@ public final class YoldaJank {
 				screen, frames, slow, 100f * slow / frames, freeze);
 	}
 
-	/** Etkinliğin penceresini dinlemeye başla; screen o an etkin ekranın adını verir. */
-	public static void attach(Activity act, Supplier<String> screen) {
-		if (Build.VERSION.SDK_INT < 24) return;
+	/**
+	 * Etkinliğin penceresini dinlemeye başla; screen o an etkin ekranın adını verir. Dönen iş etkinlik kapanırken
+	 * çalıştırılmalı: Android ekranı yeniden kurarken pencereyi KORUYOR, kaldırılmayan dinleyici yeni ekranda kalıp
+	 * eski ekranı bellekte tutuyordu (her yeniden kurulumda ~10 MB).
+	 */
+	@androidx.annotation.Nullable
+	public static Runnable attach(Activity act, Supplier<String> screen) {
+		if (Build.VERSION.SDK_INT < 24) return null;
 		try {
 			Window win = act.getWindow();
 			synchronized (attached) {
-				if (attached.containsKey(win)) return;
+				if (attached.containsKey(win)) return null;
 				attached.put(win, true);
 			}
 			if (thread == null) {
@@ -96,7 +101,17 @@ public final class YoldaJank {
 				last[0] = sc;
 			};
 			win.addOnFrameMetricsAvailableListener(l, h);
+			return () -> {
+				synchronized (attached) {
+					attached.remove(win);
+				}
+				try {
+					win.removeOnFrameMetricsAvailableListener(l);
+				} catch (Throwable ignore) { // pencere çoktan söküldü
+				}
+			};
 		} catch (Throwable ignore) {
+			return null;
 		}
 	}
 }
