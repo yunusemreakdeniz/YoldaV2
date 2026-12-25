@@ -318,10 +318,13 @@ public class YoldaStabilityTest {
 		if (alive > 2) try { // kimin tuttuğunu bulmak için
 			String dump = ctx().getExternalFilesDir(null) + "/ekran_sizinti.hprof";
 			android.os.Debug.dumpHprofData(dump);
-			android.os.ParcelFileDescriptor fd = InstrumentationRegistry.getInstrumentation().getUiAutomation()
-					.executeShellCommand("cp " + dump + " /data/local/tmp/yolda-ui/ekran_sizinti.hprof");
-			try (java.io.InputStream in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(fd)) {
-				while (in.read() >= 0) continue;
+			for (String cmd : new String[]{"mkdir -p /data/local/tmp/yolda-ui",
+					"cp " + dump + " /data/local/tmp/yolda-ui/ekran_sizinti.hprof"}) {
+				android.os.ParcelFileDescriptor fd = InstrumentationRegistry.getInstrumentation().getUiAutomation()
+						.executeShellCommand(cmd);
+				try (java.io.InputStream in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(fd)) {
+					while (in.read() >= 0) continue;
+				}
 			}
 		} catch (Throwable ex) {
 			Log.i(TAG, "Döküm alınamadı: " + ex);
