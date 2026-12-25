@@ -12,6 +12,15 @@ import me.aap.fermata.ui.fragment.YoldaIntents.Kind;
 /** Hey Yolda: söylenen cümle → niyet. Arabada söylenebilecek gerçek cümlelerle. */
 public class YoldaIntentsTest {
 
+	/** Noktasız web adresi (ör. "justintv") açılmayan sayfa yerine Google'da aranır; gerçek adreslere dokunulmaz. */
+	@Test
+	public void noktasizAdresAranir() {
+		assertEquals("https://www.google.com/search?q=justintv", HomeFragment.webOrSearch("https://justintv/"));
+		assertEquals("https://www.google.com/search?q=justintv", HomeFragment.webOrSearch("https://justintv"));
+		for (String u : new String[]{"https://sozcu.com.tr", "https://sozcu.com.tr/x", "http://localhost/", "http://localhost:8080", "https://a/b"})
+			assertEquals(u, HomeFragment.webOrSearch(u));
+	}
+
 	private static Intent p(String s) {
 		return YoldaIntents.parse(s);
 	}

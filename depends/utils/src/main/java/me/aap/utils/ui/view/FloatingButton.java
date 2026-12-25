@@ -69,6 +69,25 @@ public class FloatingButton extends FloatingActionButton implements ActivityList
 		setMediator(a.getActiveFragment());
 	}
 
+	@DrawableRes
+	private int iconRes;
+	private int wantedVisibility = VISIBLE;
+
+	@Override
+	public void setImageResource(@DrawableRes int res) {
+		super.setImageResource(res);
+		iconRes = res;
+		setVisibility(wantedVisibility);
+	}
+
+	/** Yalnız "geri" ya da "menü" olan düğme, gezinme başka yerdeyse hiç görünmez; "klasör ekle" gibi işi olan görünür. */
+	@Override
+	public void setVisibility(int visibility) {
+		wantedVisibility = visibility;
+		boolean plain = (iconRes == R.drawable.back) || (iconRes == R.drawable.menu);
+		super.setVisibility((plain && getActivity().hidesPlainFloatingButton()) ? GONE : visibility);
+	}
+
 	protected Mediator getMediator() {
 		return mediator;
 	}

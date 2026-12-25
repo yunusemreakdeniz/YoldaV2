@@ -649,6 +649,35 @@ public class YoldaUiUxTest {
 		}
 	}
 
+	/** Yüzen ← / ≡ düğmesi hiçbir sayfada içeriğin üstünde durmaz (kullanıcı isteği); "klasör ekle" kalır. */
+	@Test
+	public void yuzenGeriDugmesiYok() {
+		List<String> all = new ArrayList<>();
+		for (String size : new String[]{"1600x720", "720x1280"}) {
+			shell("wm size " + size);
+			shell("wm density 320");
+			if (scenario != null) scenario.close();
+			scenario = ActivityScenario.launch(MainActivity.class);
+			waitIdle(4000);
+			for (int id : new int[]{R.id.web_browser_fragment, R.id.favorites_fragment, R.id.playlists_fragment,
+					R.id.folders_fragment, R.id.yolda_menu_fragment, R.id.settings_fragment}) {
+				onMain(a -> {
+					a.showFragment(id);
+					return null;
+				});
+				waitIdle(2000);
+				String nm = ctx().getResources().getResourceEntryName(id);
+				boolean shown = onMain(a -> {
+					View fb = a.getFloatingButton();
+					return (fb != null) && fb.isShown() && (fb.getScaleX() > 0.1f) && (fb.getAlpha() > 0.1f);
+				});
+				screenshot("yuzen_" + nm + "_" + size);
+				if (shown != (id == R.id.folders_fragment)) all.add(size + " " + nm + ": yüzen düğme " + (shown ? "görünüyor" : "yok"));
+			}
+		}
+		assertTrue(all.toString(), all.isEmpty());
+	}
+
 	@Test
 	public void v5SutunVeAlan() {
 		List<String> all = new ArrayList<>();

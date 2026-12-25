@@ -1004,6 +1004,12 @@ public class MainActivityDelegate extends ActivityDelegate
 		return videoMode;
 	}
 
+	/** Geri sol sütunda / sayfa çubuğunda: yüzen ← düğmesi yazıların üstüne biniyordu. Tam ekran videoda tek çıkış o. */
+	@Override
+	public boolean hidesPlainFloatingButton() {
+		return me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode;
+	}
+
 	public void setContentLoading(FutureSupplier<?> contentLoading) {
 		if (this.contentLoading != null) {
 			this.contentLoading.cancel();

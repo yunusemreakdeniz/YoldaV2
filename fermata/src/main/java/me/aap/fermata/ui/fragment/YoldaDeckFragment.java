@@ -11408,6 +11408,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private void addWeb() {
 		askText("Web sayfası ekle", "Adres (ör. sozcu.com.tr)", s -> {
+			if (!s.contains(".") && !s.contains("://")) { // adres değil, ad: Google'da aransın (açılmayan sayfa eklenmesin)
+				addEntry(YoldaDeck.URL, s, HomeFragment.searchUrl(s), null);
+				return;
+			}
 			String url = s.contains("://") ? s : ("https://" + s.replace(" ", ""));
 			String name = android.net.Uri.parse(url).getHost();
 			if (name == null) name = s;

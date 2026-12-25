@@ -1203,8 +1203,24 @@ public class HomeFragment extends MainActivityFragment {
 		invokeLoadUrl(a.showFragment(R.id.youtube_fragment), url);
 	}
 
+	/** "https://justintv/" gibi noktasız adres hiçbir yere gitmez ("Web sayfası mevcut değil"): Google'da aranır. */
+	static String webOrSearch(String url) {
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://([^/.:?#]+)/?").matcher(url.trim());
+		if (!m.matches() || "localhost".equals(m.group(1))) return url;
+		return searchUrl(m.group(1));
+	}
+
+	static String searchUrl(String q) {
+		try {
+			return "https://www.google.com/search?q=" + java.net.URLEncoder.encode(q, "UTF-8");
+		} catch (java.io.UnsupportedEncodingException ex) {
+			return "https://www.google.com/";
+		}
+	}
+
 	/** Eklenti ayrı modülde; loadUrl adıyla çağrılır (proguard-rules.pro'da korunuyor). */
 	static void invokeLoadUrl(Object f, String url) {
+		url = webOrSearch(url);
 		if (f == null) return;
 		try {
 			f.getClass().getMethod("loadUrl", String.class).invoke(f, url);

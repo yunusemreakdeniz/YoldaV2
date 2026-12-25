@@ -453,6 +453,11 @@ public abstract class ActivityDelegate implements EventBroadcaster<ActivityListe
 		this.activeNavItemId = activeNavItemId;
 	}
 
+	/** Yalnız geri / menü işi gören yüzen düğme gizlensin mi (gezinme ekranda başka yerdeyse). */
+	public boolean hidesPlainFloatingButton() {
+		return false;
+	}
+
 	public boolean isRootPage() {
 		ActivityFragment f = getActiveFragment();
 		return (f != null) && f.isRootPage() && (getActiveNavItemId() == f.getFragmentId());
