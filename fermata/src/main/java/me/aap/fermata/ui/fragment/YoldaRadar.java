@@ -101,6 +101,17 @@ public final class YoldaRadar {
 	private static String conflictLogged;
 	public static volatile boolean limitEstimated;
 	public static volatile Ahead ahead;
+
+	/** Öndeki radara kalan yol (m); yoksa -1. */
+	public static int aheadMeters() {
+		Ahead a = ahead;
+		return (a == null) ? -1 : a.meters();
+	}
+
+	/** Bilinen (tahmin olmayan) hız sınırı aşıldı mı. */
+	public static boolean over() {
+		return (limit > 0) && !limitEstimated && (speed > limit + 3) && hasFix();
+	}
 	/** Testler için: son verilen uyarı cümlesi. */
 	public static volatile String lastAlert;
 	private static double fetchLat = Double.NaN, fetchLon = Double.NaN;

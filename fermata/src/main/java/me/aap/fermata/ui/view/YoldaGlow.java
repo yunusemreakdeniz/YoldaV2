@@ -50,8 +50,8 @@ public final class YoldaGlow extends Drawable {
 		lens = lensOn ? new YoldaLens() : null;
 		c3 = lensOn ? YoldaLens.light(t.blobs[1]) : 0;
 		base = t.base | 0xFF000000;
-		c1 = t1 = lit(t.blobs[0]);
-		c2 = t2 = lit(t.blobs[2]);
+		c1 = t1 = first1 = lit(t.blobs[0]);
+		c2 = t2 = first2 = lit(t.blobs[2]);
 	}
 
 	private int lit(int c) {
@@ -64,7 +64,51 @@ public final class YoldaGlow extends Drawable {
 		return ((root != null) && (root.getBackground() instanceof YoldaGlow g)) ? g : null;
 	}
 
+	/** Işığın kaynakları, öncelik sırasıyla: radar uyarısı, bekleme saatindeki kapak, sayfadaki kapak, kart rengi. */
+	private int alert, clock1, clock2, cover1, cover2, card1, card2;
+
+	/** Radar yaklaşınca amber, sınır aşılınca kırmızı; 0: uyarı yok. */
+	public void setAlert(int color) {
+		if (alert == color) return;
+		alert = color;
+		apply();
+	}
+
+	/** Çalan kapağın rengi bütün ekrana yayılır (Pano, Panel, Izgara); null: kart rengi. */
+	public void setCover(@Nullable YoldaArt.Art a) {
+		cover1 = (a == null) ? 0 : a.c1();
+		cover2 = (a == null) ? 0 : a.c2();
+		apply();
+	}
+
+	/** Bekleme saati açıkken kapağın rengi. */
+	void setClock(@Nullable YoldaArt.Art a) {
+		clock1 = (a == null) ? 0 : a.c1();
+		clock2 = (a == null) ? 0 : a.c2();
+		apply();
+	}
+
 	public void setColors(int a, int b) {
+		card1 = a;
+		card2 = b;
+		apply();
+	}
+
+	private void apply() {
+		if (alert != 0) aim(alert, YoldaStyle.alpha(alert, 1f));
+		else if (clock1 != 0) aim(clock1, clock2);
+		else if (cover1 != 0) aim(cover1, cover2);
+		else if (card1 != 0) aim(card1, card2);
+		else {
+			t1 = first1;
+			t2 = first2;
+			invalidateSelf();
+		}
+	}
+
+	private final int first1, first2;
+
+	private void aim(int a, int b) {
 		YoldaStyle.glowTint = a;
 		a = lit(a);
 		b = lit(b);
@@ -110,8 +154,7 @@ public final class YoldaGlow extends Drawable {
 	}
 
 	private static boolean motionOn() {
-		if (android.os.Build.VERSION.SDK_INT < 26) return true;
-		return android.animation.ValueAnimator.areAnimatorsEnabled();
+		return !YoldaMotion.still();
 	}
 
 	private static int towards(int from, int to, float k) {

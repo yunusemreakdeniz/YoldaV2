@@ -696,6 +696,133 @@ public class YoldaUiUxTest {
 		assertTrue(all.toString(), all.isEmpty());
 	}
 
+	/**
+	 * "Kapak ve ışık": çalan şarkının kapağı Kartlar, Pano, Panel ve Izgara'da kartı doldurur, hava kartı gökyüzü olur,
+	 * radar yaklaşınca zemin ışığı amber olur ve geçince geri döner; bekleme saatinin halkası şarkıyı gösterir.
+	 */
+	@Test
+	public void kapakVeIsik() throws Exception {
+		java.lang.reflect.Method pm = MusicFragment.class.getDeclaredMethod("prefs", Context.class);
+		pm.setAccessible(true);
+		android.content.SharedPreferences mp = (android.content.SharedPreferences) pm.invoke(null, ctx());
+		android.content.SharedPreferences p = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
+		String oldRecent = mp.getString("ytm_recent", null);
+		java.lang.reflect.Field wf = YoldaWeather.class.getDeclaredField("cached"), wa = YoldaWeather.class.getDeclaredField("cachedAt");
+		wf.setAccessible(true);
+		wa.setAccessible(true);
+		Object oldW = wf.get(null);
+		List<String> errs = new ArrayList<>();
+		String[] was = {"deck"};
+		android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(720, 720, android.graphics.Bitmap.Config.ARGB_8888);
+		android.graphics.Canvas c = new android.graphics.Canvas(bm);
+		android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		q.setShader(new android.graphics.LinearGradient(0, 0, 0, 720, new int[]{0xFF1F6F8B, 0xFFF2A65A, 0xFFB23A48}, null,
+				android.graphics.Shader.TileMode.CLAMP)); // gün batımı: üstte mavi, altta sıcak
+		c.drawRect(0, 0, 720, 720, q);
+		q.setShader(null);
+		q.setColor(0xFFFFF1C9);
+		c.drawCircle(420, 300, 96, q);
+		q.setColor(0xFF2B1B2E);
+		c.drawOval(-120, 470, 520, 900, q);
+		c.drawOval(260, 540, 900, 960, q);
+		try {
+			List<YoldaWeather.Hour> hs = new ArrayList<>();
+			int[] codes = {61, 61, 3, 2, 1, 0, 1};
+			for (int i = 0; i < codes.length; i++) hs.add(new YoldaWeather.Hour((14 + i) + ":00", 14 - i, codes[i], 10, 10000, 0));
+			wf.set(null, new YoldaWeather.Now(14, 61, 8, "Kadıköy", hs));
+			wa.setLong(null, System.currentTimeMillis());
+			mp.edit().putString("ytm_recent", "[{\"u\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\",\"t\":\"Yaz Rüzgârı\",\"a\":\"Deneme Grubu\",\"d\":231,\"i\":\"https://example.com/x.jpg\"}]").commit();
+			for (String[] sz : new String[][]{{"arac", "640x1066", "213"}, {"genis", "720x1600", "320"}, {"dikey", "640x1280", "280"}}) {
+				boolean portrait = "dikey".equals(sz[0]);
+				scenario.onActivity(a -> a.setRequestedOrientation(portrait ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+						: ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				shell("wm size " + sz[1]);
+				shell("wm density " + sz[2]);
+				waitIdle(3000);
+				for (String view : new String[]{"deck", "pano", "dash", "grid"}) {
+					onMain(a -> {
+						a.showFragment(R.id.home_fragment);
+						me.aap.fermata.ui.view.YoldaArt.forTest(bm, true);
+						return null;
+					});
+					waitIdle(800);
+					onMain(a -> {
+						YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
+						d.setHomeView(view);
+						return null;
+					});
+					waitIdle(2500);
+					String tag = view + "_" + sz[0];
+					if ("deck".equals(view)) for (String t : new String[]{YoldaDeck.RADIO, YoldaDeck.WEATHER, YoldaDeck.MUSIC}) {
+						onMain(a -> {
+							YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
+							int i = d.getDeck().indexOf(t);
+							if (i >= 0) d.scrollToCard(i);
+							return null;
+						});
+						waitIdle(1800);
+						screenshot("kapak_" + tag + "_" + t);
+					}
+					else screenshot("kapak_" + tag);
+					int n = onMain(a -> ((YoldaDeckFragment) a.getActiveFragment()).coversForTest());
+					if ((n == 0) && !("grid".equals(view) && !portrait)) errs.add(tag + ": kapak hiçbir kartta yok");
+					int[] before = onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(R.id.main_activity)).colors());
+					onMain(a -> {
+						YoldaRadar.ahead = new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(1, 41, 29, 50, 0, 'r'), 420);
+						((YoldaDeckFragment) a.getActiveFragment()).radarChangedForTest();
+						return null;
+					});
+					waitIdle(1200);
+					int[] amber = onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(R.id.main_activity)).colors());
+					if ((amber[0] == before[0]) || (((amber[0] >> 16) & 0xFF) <= (amber[0] & 0xFF))) errs.add(tag + ": radar yaklaşınca ışık amber olmadı");
+					if ("deck".equals(view) || "pano".equals(view)) screenshot("isik_radar_" + tag);
+					onMain(a -> {
+						YoldaRadar.ahead = null;
+						((YoldaDeckFragment) a.getActiveFragment()).radarChangedForTest();
+						return null;
+					});
+					waitIdle(400);
+					int[] after = onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(R.id.main_activity)).colors());
+					if (after[0] != before[0]) errs.add(tag + ": radar geçince ışık geri dönmedi");
+				}
+				// bekleme saati: halka şarkıyı gösterir
+				p.edit().putInt("idle_clock_min", 1).putString("idle_clock_media", "ring").commit();
+				me.aap.fermata.ui.view.YoldaIdleClock.mediaForTest("Yaz Rüzgârı", "Deneme Grubu");
+				me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+				waitIdle(4000);
+				screenshot("kapak_saat_" + sz[0]);
+				p.edit().putInt("idle_clock_min", 0).commit();
+				me.aap.fermata.ui.view.YoldaIdleClock.mediaForTest(null, null);
+				waitIdle(2500);
+				// büyük oynatıcı değil: şarkı bitti, kapaklar kalkar ve kartların kendi zemini geri gelir
+				int left = onMain(a -> {
+					((YoldaDeckFragment) a.getActiveFragment()).setHomeView("pano");
+					me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
+					return 0;
+				});
+				waitIdle(1500);
+				left = onMain(a -> ((YoldaDeckFragment) a.getActiveFragment()).coversForTest());
+				if (left != 0) errs.add(sz[0] + ": şarkı bitince kapak kaldı (" + left + ")");
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaIdleClock.mediaForTest(null, null);
+			p.edit().putInt("idle_clock_min", 0).remove("idle_clock_media").commit();
+			wf.set(null, oldW);
+			mp.edit().putString("ytm_recent", oldRecent).commit();
+			YoldaRadar.ahead = null;
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
+				if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.setHomeView(was[0]);
+				return null;
+			});
+			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+			shell("wm size reset");
+			shell("wm density reset");
+			waitIdle(1500);
+		}
+		assertTrue(errs.toString(), errs.isEmpty());
+	}
+
 	@Test
 	public void v5SutunVeAlan() {
 		List<String> all = new ArrayList<>();

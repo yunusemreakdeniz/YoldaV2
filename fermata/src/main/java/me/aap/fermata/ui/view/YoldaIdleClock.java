@@ -202,6 +202,10 @@ public final class YoldaIdleClock extends View {
 			} else {
 				keepPageShown();
 				keepBodyHidden();
+				YoldaArt.refresh(a);
+				YoldaGlow gl = YoldaGlow.of(a.findViewById(R.id.main_activity)); // zemin çalan kapağın renginde
+				if (gl != null) gl.setClock(YoldaArt.current());
+				slowAt = 0;
 				invalidate();
 			}
 			return;
@@ -397,6 +401,8 @@ public final class YoldaIdleClock extends View {
 
 	private void hide() {
 		if (getVisibility() != VISIBLE) return;
+		YoldaGlow gl = YoldaGlow.of(a.findViewById(R.id.main_activity));
+		if (gl != null) gl.setClock(null);
 		restoreBody();
 		animate().alpha(0f).setDuration(200).withEndAction(() -> {
 			setVisibility(GONE);
@@ -541,6 +547,7 @@ public final class YoldaIdleClock extends View {
 
 	private void act(int i) {
 		touched();
+		slowAt = 0; // düğmenin sonucu hemen görünsün
 		String[] n = {"önceki", "oynat / duraklat", "sonraki"};
 		me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati düğmesi: " + n[i]);
 		if (testMedia != null) {
@@ -557,8 +564,12 @@ public final class YoldaIdleClock extends View {
 		} catch (Throwable ex) {
 			me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati düğmesi çalışmadı: " + ex);
 		}
-		postDelayed(this::invalidate, 300);
-		postDelayed(this::invalidate, 1200);
+		Runnable again = () -> {
+			slowAt = 0;
+			invalidate();
+		};
+		postDelayed(again, 300);
+		postDelayed(again, 1200);
 	}
 
 	/** Saatte gösterilecek çalan: ad, alt bilgi, çalıyor mu, ilerleme (0–1, bilinmiyorsa -1), kapak. */
@@ -605,6 +616,8 @@ public final class YoldaIdleClock extends View {
 	/** Kapak: oturumdaki resim, yoksa adresten bir kez yüklenir. */
 	@Nullable
 	private Bitmap coverOf(Media m) {
+		YoldaArt.Art art = YoldaArt.current(); // bütün görünümlerin ortak kapağı
+		if (art != null) return art.bmp();
 		if (m.bmp() != null) return m.bmp();
 		String u = m.art();
 		if (u == null) return null;
@@ -679,7 +692,11 @@ public final class YoldaIdleClock extends View {
 		p.setStyle(Paint.Style.FILL);
 		p.setColor(alpha(0xFFFFFFFF, k));
 		if ((b != null) && !b.isRecycled() && (b.getWidth() > 0) && (b.getHeight() > 0)) {
-			BitmapShader sh = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+			if ((shaderOf != b) || (coverShader == null)) { // her karede yeniden kurulmaz
+				shaderOf = b;
+				coverShader = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+			}
+			BitmapShader sh = coverShader;
 			float sc = Math.max(box.width() / b.getWidth(), box.height() / b.getHeight());
 			Matrix m = new Matrix();
 			m.setScale(sc, sc);
@@ -716,25 +733,59 @@ public final class YoldaIdleClock extends View {
 		p.setColor(alpha(0xFFFFFFFF, 0.16f * k));
 		cv.drawRoundRect(b, dp(2), dp(2), p);
 		if (pr <= 0) return;
-		b.right = l + (r - l) * Math.min(1f, pr);
-		p.setColor(alpha(accent, k));
-		cv.drawRoundRect(b, dp(2), dp(2), p);
+		wavePen(dp(4), alpha(accent, k));
+		wave.draw(cv, p, l + dp(2), l + (r - l) * Math.min(1f, pr), t + dp(2), dp(3.5f), dp(24));
+		p.setStyle(Paint.Style.FILL);
 	}
 
 	// ---- çizim ----
+
+	/** Dalga saniyede 15 kez çizer: ağır bilgiler (çalan, tema, gece) saniyede bir okunur. */
+	private long slowAt;
+	private boolean slowNight;
+	private int slowSignal;
+	@Nullable
+	private Media slowMedia;
+	private String slowDate = "";
+	private final YoldaWave.Line wave = new YoldaWave.Line();
+	@Nullable
+	private Bitmap shaderOf;
+	@Nullable
+	private BitmapShader coverShader;
+
+	private void readSlow(Context ctx) {
+		long now = SystemClock.elapsedRealtime();
+		if ((slowAt != 0) && (now - slowAt < 1000)) return;
+		slowAt = now;
+		slowNight = nightDim(ctx) && YoldaStyle.isNight(ctx);
+		slowSignal = YoldaStyle.signal(ctx);
+		slowMedia = "off".equals(mediaMode(ctx)) ? null : media();
+		slowDate = dateLine();
+	}
+
+	/** Düzeltilmiş dalga çizgisinin kalemi. */
+	private void wavePen(float width, int color) {
+		p.setShader(null);
+		p.setStyle(Paint.Style.STROKE);
+		p.setStrokeCap(Paint.Cap.ROUND);
+		p.setStrokeJoin(Paint.Join.ROUND);
+		p.setStrokeWidth(width);
+		p.setColor(color);
+	}
 
 	@Override
 	protected void onDraw(@NonNull Canvas cv) {
 		Context ctx = getContext();
 		int w = getWidth(), h = getHeight();
 		if ((w <= 0) || (h <= 0)) return;
-		boolean night = nightDim(ctx) && YoldaStyle.isNight(ctx);
+		readSlow(ctx);
+		boolean night = slowNight;
 		boolean simple = simpleFace(ctx);
 		float k = night ? 0.62f : 1f; // gece: her şey loş
 		int ink = night ? 0xFFB8A9A0 : 0xFFF5F2F6;
 		// temanın vurgusu; gece loş kipte de tema rengi (önceden sabit kırmızı #C0463F), göz almasın diye biraz koyu
-		int accent = night ? androidx.core.graphics.ColorUtils.blendARGB(YoldaStyle.signal(ctx), 0xFF000000, 0.25f)
-				: YoldaStyle.signal(ctx);
+		int accent = night ? androidx.core.graphics.ColorUtils.blendARGB(slowSignal, 0xFF000000, 0.25f)
+				: slowSignal;
 
 		// zemin: koyu kutu yok; arkadaki kartlar gizlenir, temanın zemini görünür. v5'te çalışma alanının ince cam
 		// çerçevesi. Gece de karartma yok (araçta sağ alan simsiyah görünüyordu); loşluğu yalnız saatin kendisi verir
@@ -755,7 +806,9 @@ public final class YoldaIdleClock extends View {
 
 		for (RectF bb : btn) bb.setEmpty();
 		String mode = mediaMode(ctx);
-		Media m = "off".equals(mode) ? null : media();
+		Media m = "off".equals(mode) ? null : slowMedia;
+		boolean waving = (m != null) && (m.progress() > 0) && wave.step(m.playing() && (YoldaMotion.music() || ((testMedia != null) && YoldaMotion.calm())));
+		if (waving) postInvalidateDelayed(66);
 		if (m == null) mode = "off";
 		// yan yana için geniş alan gerekir (dikey telefonda şerit); araçtaki çalışma alanı ~560 dp
 		if ("side".equals(mode) && (w < dp(480))) mode = "strip";
@@ -804,7 +857,8 @@ public final class YoldaIdleClock extends View {
 			cv.drawArc(ar, 0, 360, false, p);
 			if (m.progress() > 0) {
 				p.setColor(alpha(accent, k));
-				cv.drawArc(ar, -90, 360 * Math.min(1f, m.progress()), false, p);
+				wavePen(dp(5), alpha(accent, k));
+				wave.arc(cv, p, cx, cy, R - dp(3), -90, 360 * Math.min(1f, m.progress()), dp(4), dp(30));
 			}
 		}
 
@@ -860,12 +914,12 @@ public final class YoldaIdleClock extends View {
 			String tl = m.sub().isEmpty() ? m.title() : (m.title() + " · " + m.sub());
 			line(cv, tl, cx, ty, textW, 18, true, alpha(ink, (m.playing() ? 0.95f : 0.6f) * k), Paint.Align.CENTER);
 			ty += dp(24);
-			line(cv, dateLine(), cx, ty, textW, 14, false, alpha(ink, 0.72f * k), Paint.Align.CENTER);
+			line(cv, slowDate, cx, ty, textW, 14, false, alpha(ink, 0.72f * k), Paint.Align.CENTER);
 			float by = ty + dp(14) + big / 2;
 			buttons(cv, cx, by, small, big, dp(28), m.playing(), ink, accent, k);
 			ty = by + big / 2; // ipucu düğmelerin altında
 		} else {
-			line(cv, dateLine(), cx, ty, textW, 15, false, alpha(ink, 0.72f * k), Paint.Align.CENTER);
+			line(cv, slowDate, cx, ty, textW, 15, false, alpha(ink, 0.72f * k), Paint.Align.CENTER);
 		}
 		if ("strip".equals(mode)) {
 			float sw = Math.min(dp(600), w - dp(32)), sl = cx - sw / 2, st = ty + dp(12), sr = sl + sw, sb = st + stripH;

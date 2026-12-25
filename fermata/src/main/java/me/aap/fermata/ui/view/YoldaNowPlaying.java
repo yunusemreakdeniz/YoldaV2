@@ -665,6 +665,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		dur = text(ctx, "", 14 * ts, false, t.muted);
 		dur.setMinWidth(dp(48));
 		seek = new YoldaSeekLine(ctx);
+		seek.setWave(true);
 		times.addView(pos);
 		LinearLayout.LayoutParams sk = new LinearLayout.LayoutParams(0, dp(48), 1f);
 		sk.leftMargin = sk.rightMargin = dp(10);
@@ -974,6 +975,8 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		times.setVisibility(vis);
 		if (d > 0) lastDur = d;
 		if ((d <= 0) || dragging) return;
+		YoldaArt.refresh(MainActivityDelegate.get(getContext())); // dalga çalarken oynar, durunca söner
+		if (YoldaArt.playing()) seek.invalidate();
 		seek.setProgress(Math.min(1f, p / (float) d));
 		pos.setText(MusicFragment.fmt(p / 1000));
 		dur.setText(MusicFragment.fmt(d / 1000));

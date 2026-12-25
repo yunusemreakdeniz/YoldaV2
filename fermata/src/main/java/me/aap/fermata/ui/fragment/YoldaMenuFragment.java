@@ -204,6 +204,11 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				+ YoldaStyle.THEMES[YoldaStyle.nightTheme(ctx)].name) : ("Tema: " + YoldaStyle.label(ctx));
 		set.addView(item(ctx, R.drawable.yi_palette, tl, 0xFFDDD6FE, 0xFF7C3AED,
 				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a)));
+		boolean calm = me.aap.fermata.ui.view.YoldaMotion.reduced();
+		set.addView(item(ctx, R.drawable.yi_music, "Animasyonları azalt: " + (calm ? "Açık" : "Kapalı"), 0xFFA5F3FC, 0xFF0E7490, v -> {
+			me.aap.fermata.ui.view.YoldaMotion.setReduced(ctx, !calm); // kapaklar ve ışık kalır, süs hareketleri durur
+			render();
+		}));
 		// Bekleme saati: ana ekranda bir süre dokunulmazsa çalışma alanında analog saat (varsayılan kapalı)
 		// tek satır; süre, saat yüzü ve gece kısık tek pencerede (önceden üç satır, her dokunuş bir sonrakine)
 		int idle = me.aap.fermata.ui.view.YoldaIdleClock.minutes(ctx);

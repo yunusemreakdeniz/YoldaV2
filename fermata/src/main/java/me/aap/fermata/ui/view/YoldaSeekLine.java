@@ -31,6 +31,10 @@ public class YoldaSeekLine extends View {
 	private float lineY = 0.5f;
 	private float inset;
 	private float thin = 6;
+	/** Çalan kısım sesle hafifçe dalgalansın (büyük oynatıcı). */
+	private boolean wave;
+	private final YoldaWave.Line line = new YoldaWave.Line();
+	private final Paint wp = new Paint(Paint.ANTI_ALIAS_FLAG);
 	@Nullable
 	private Listener listener;
 
@@ -58,6 +62,12 @@ public class YoldaSeekLine extends View {
 		invalidate();
 	}
 
+	public void setWave(boolean w) {
+		if (wave == w) return;
+		wave = w;
+		invalidate();
+	}
+
 	public void setSeekable(boolean s) {
 		seekable = s;
 	}
@@ -81,8 +91,22 @@ public class YoldaSeekLine extends View {
 		if (r <= l) return;
 		float h = dragging ? thin * 1.6f : thin;
 		float y = getHeight() * lineY;
-		c.drawRoundRect(l, y - h / 2, r, y + h / 2, h, h, bg);
 		float x = l + (r - l) * frac;
+		if (wave) { // kalan kısım düz, çalan kısım dalgalı (sürüklerken düzleşir)
+			boolean more = line.step(!dragging && YoldaMotion.music());
+			float d = getResources().getDisplayMetrics().density;
+			c.drawRoundRect(x, y - h / 2, r, y + h / 2, h, h, bg);
+			wp.setStyle(Paint.Style.STROKE);
+			wp.setStrokeCap(Paint.Cap.ROUND);
+			wp.setStrokeJoin(Paint.Join.ROUND);
+			wp.setStrokeWidth(h * 0.85f);
+			wp.setColor(fg.getColor());
+			line.draw(c, wp, l + h / 2, x, y, 5.5f * d, 30 * d);
+			if (seekable) c.drawCircle(x, y, dragging ? thin * 2.2f : thin * 1.35f, knob);
+			if (more) postInvalidateDelayed(YoldaWave.FRAME);
+			return;
+		}
+		c.drawRoundRect(l, y - h / 2, r, y + h / 2, h, h, bg);
 		c.drawRoundRect(l, y - h / 2, Math.max(l + h, x), y + h / 2, h, h, fg);
 		if (seekable) c.drawCircle(x, y, dragging ? thin * 2.2f : thin * 1.35f, knob);
 	}

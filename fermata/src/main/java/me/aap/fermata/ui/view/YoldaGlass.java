@@ -146,6 +146,17 @@ public final class YoldaGlass {
 		}
 	}
 
+	/** Yalnız kenar ışığı (içi boş): kapak ve gökyüzü zeminli kartlar camların yanında aynı aileden dursun. */
+	static Drawable rimOnly(Context ctx, float radiusPx) {
+		GradientDrawable g = new GradientDrawable();
+		g.setCornerRadius(radiusPx);
+		if (!liquid(ctx)) {
+			g.setStroke(Math.max(1, Math.round(density(ctx))), 0x2EFFFFFF);
+			return g;
+		}
+		return lens(ctx) ? new YoldaLens.Edge(g, density(ctx)) : new Rim(g, density(ctx), 1f);
+	}
+
 	/** {@link #paint}, küçük simge kutuları için (hafif kenar). */
 	public static void paintSoft(View v, GradientDrawable g) {
 		v.setBackground(wrapSoft(v.getContext(), g));
@@ -257,7 +268,7 @@ public final class YoldaGlass {
 	}
 
 	/** %70 beyaz yazının da okunacağı koyuluk. */
-	private static int deep(int c) {
+	static int deep(int c) {
 		for (int i = 0; (i < 40) && (YoldaKokpitPalette.contrast(0xFFFFFFFF, c) < 8.4); i++) {
 			c = YoldaKokpitPalette.blend(c, 0xFF000000, 0.05f);
 		}

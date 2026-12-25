@@ -127,13 +127,13 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 			protected AudioSink buildAudioSink(@NonNull Context context,
 																				 boolean enableFloatOutput,
 																				 boolean enableAudioTrackPlaybackParams) {
-				return new DefaultAudioSink.Builder(ctx)
+				return new LevelAudioSink(new DefaultAudioSink.Builder(ctx)
 						.setAudioTrackBufferSizeProvider(new DefaultAudioTrackBufferSizeProvider.Builder()
 								.setMaxPcmBufferDurationUs(5000_000)
 								.setPcmBufferMultiplicationFactor(16)
 								.setOffloadBufferDurationUs(120_000_000).build())
 						.setAudioProcessorChain(
-								new DefaultAudioSink.DefaultAudioProcessorChain(audioProc)).build();
+								new DefaultAudioSink.DefaultAudioProcessorChain(audioProc)).build());
 			}
 		}).setMediaSourceFactory(msFactory)
 				// Yolda: canlı TV hem hızlı hem HD açılsın.

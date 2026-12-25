@@ -967,6 +967,7 @@ public final class YoldaStyle {
 		backdropHosts.removeIf(r -> (r.get() == null) || (r.get() == root));
 		backdropHosts.add(new WeakReference<>(root));
 		YoldaSky.load(root.getContext());
+		YoldaMotion.load(root.getContext());
 		// V2: kart renginde ışıltılı zemin tüm ekranda (kenar payları dahil)
 		root.setBackground(DECK ? glow(root.getContext()) : new BackdropDrawable(current(root.getContext())));
 		YoldaLens.watch(root);

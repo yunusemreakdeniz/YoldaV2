@@ -22,6 +22,51 @@ public final class YoldaMotion {
 		return android.animation.ValueAnimator.areAnimatorsEnabled();
 	}
 
+	/** Ayar: "Animasyonları azalt" (kapaklar ve ışık kalır, süs hareketleri durur). */
+	public static final String PREF_REDUCED = "reduce_motion";
+	private static volatile boolean reduced;
+
+	public static void load(android.content.Context ctx) {
+		reduced = YoldaStyle.prefs(ctx).getBoolean(PREF_REDUCED, false);
+	}
+
+	public static boolean reduced() {
+		return reduced;
+	}
+
+	public static void setReduced(android.content.Context ctx, boolean on) {
+		YoldaStyle.prefs(ctx).edit().putBoolean(PREF_REDUCED, on).apply();
+		reduced = on;
+	}
+
+	/** Süs hareketi hiç olmasın mı (ayar ya da sistem animasyonları kapalı). */
+	static boolean still() {
+		return reduced || !motionOn();
+	}
+
+	/** Süs hareketi şu an olabilir mi: radar yaklaşırken her şey durur, göz yolda ve uyarıda kalsın. */
+	static boolean calm() {
+		if (still()) return false;
+		int m = me.aap.fermata.ui.fragment.YoldaRadar.aheadMeters();
+		return (m < 0) || (m > 1500);
+	}
+
+	/** Müzikle ilgili hareket (kapağın süzülmesi, dalga): yalnız ses çıkarken. */
+	static boolean music() {
+		return YoldaArt.playing() && calm();
+	}
+
+	private static final int[] tapped = new int[2];
+	private static long tappedAt;
+
+	/** Açılacak sayfa dokunulan karttan büyüsün: kart açılmadan hemen önce çağrılır. */
+	public static void from(View v) {
+		v.getLocationOnScreen(tapped);
+		tapped[0] += v.getWidth() / 2;
+		tapped[1] += v.getHeight() / 2;
+		tappedAt = android.os.SystemClock.uptimeMillis();
+	}
+
 	/** Ekran açılış süresi (ms); 0: animasyon yok. */
 	public static long enterMs(boolean car, boolean motion) {
 		if (!motion) return 0;
@@ -39,18 +84,38 @@ public final class YoldaMotion {
 		long ms = enterMs(car, motionOn());
 		v.animate().cancel();
 		if (ms == 0) {
-			v.setAlpha(1f);
-			v.setTranslationY(0f);
+			settle(v);
 			return;
 		}
 		float d = v.getResources().getDisplayMetrics().density;
+		if (!reduced && (android.os.SystemClock.uptimeMillis() - tappedAt < 900) && (v.getWidth() > 0)) {
+			tappedAt = 0;
+			int[] at = new int[2];
+			v.setTranslationY(0f);
+			v.getLocationOnScreen(at);
+			v.setPivotX(Math.max(0, Math.min(v.getWidth(), tapped[0] - at[0])));
+			v.setPivotY(Math.max(0, Math.min(v.getHeight(), tapped[1] - at[1])));
+			v.setAlpha(0f);
+			v.setScaleX(0.86f);
+			v.setScaleY(0.86f);
+			v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(ms + 60).setInterpolator(new DecelerateInterpolator(1.8f))
+					.withEndAction(() -> settle(v)).start();
+			return;
+		}
+		tappedAt = 0;
+		v.setScaleX(1f);
+		v.setScaleY(1f);
 		v.setAlpha(0f);
 		v.setTranslationY(enterRiseDp(car) * d);
 		v.animate().alpha(1f).translationY(0f).setDuration(ms).setInterpolator(new DecelerateInterpolator(1.6f))
-				.withEndAction(() -> {
-					v.setAlpha(1f);
-					v.setTranslationY(0f);
-				}).start();
+				.withEndAction(() -> settle(v)).start();
+	}
+
+	private static void settle(View v) {
+		v.setAlpha(1f);
+		v.setTranslationY(0f);
+		v.setScaleX(1f);
+		v.setScaleY(1f);
 	}
 
 	/** Basınca %3 küçülüp bırakınca geri gelen kart / düğme. */
