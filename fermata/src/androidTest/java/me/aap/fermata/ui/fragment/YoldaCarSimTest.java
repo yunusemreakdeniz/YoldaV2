@@ -114,6 +114,11 @@ public class YoldaCarSimTest {
 				String opaque = (opaqueBg(bodyV) ? "gövde zemini opak; " : "") + (opaqueBg(frameV) ? "sayfa kapsayıcısı zemini opak; " : "");
 				String why = opaque + (car ? "" : "araç değil; ") + (railOn ? "" : "sol sütun yok; ") + (shellHidden ? "" : "kabuk görünür; ")
 						+ (home ? "" : "ana sayfa değil; ") + ((texts >= 3) ? "" : ("ana sayfa boş (" + texts + " yazı); "));
+				if ("dash".equals(view)) { // oynatıcı başlığı yarım kalmasın ("Henüz bir şey")
+					android.widget.TextView nt = byStart(bodyV, "Henüz bir şey");
+					if ((nt != null) && (nt.getLayout() != null) && ((nt.getLayout().getLineEnd(0) < nt.length())
+							|| (nt.getLayout().getEllipsisCount(0) > 0))) why += "Panel başlığı kesik; ";
+				}
 				if (!why.isEmpty()) fails.add(view + ": " + why);
 				return why.isEmpty();
 			});
@@ -123,6 +128,18 @@ public class YoldaCarSimTest {
 			waitIdle(1500);
 		}
 		assertTrue("Araç açılışı: " + fails, fails.isEmpty());
+	}
+
+	/** {@code start} ile başlayan ilk görünür yazı. */
+	@androidx.annotation.Nullable
+	private static android.widget.TextView byStart(@androidx.annotation.Nullable View v, String start) {
+		if ((v == null) || !v.isShown()) return null;
+		if ((v instanceof android.widget.TextView t) && t.getText().toString().startsWith(start)) return t;
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			android.widget.TextView t = byStart(g.getChildAt(i), start);
+			if (t != null) return t;
+		}
+		return null;
 	}
 
 	/** Görünümün zemini temadan gelen opak düz renk mi. */

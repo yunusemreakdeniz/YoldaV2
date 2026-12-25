@@ -354,8 +354,10 @@ public final class YoldaKit {
 		tv.setTag(R_SHRINK, base);
 		tv.addOnLayoutChangeListener((v, l, t, r, b2, ol, ot, or, ob) -> {
 			android.text.Layout lay = tv.getLayout();
-			if ((lay == null) || (lay.getLineCount() == 0) || (lay.getEllipsisCount(0) <= 0)) return;
+			if ((lay == null) || (lay.getLineCount() == 0)) return;
 			CharSequence s = tv.getText();
+			// satır sözcükten bölününce "…" konmuyor, gerisi sessizce kayboluyordu ("Henüz bir şey", "Şu an")
+			if ((lay.getEllipsisCount(0) <= 0) && ((s == null) || (tv.getMaxLines() != 1) || (lay.getLineEnd(0) >= s.length()))) return;
 			int avail = tv.getWidth() - tv.getTotalPaddingLeft() - tv.getTotalPaddingRight();
 			if ((s == null) || (avail <= 0)) return;
 			float cur = tv.getTextSize();
