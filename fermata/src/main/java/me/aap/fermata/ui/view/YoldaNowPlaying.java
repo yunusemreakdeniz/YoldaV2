@@ -1051,7 +1051,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		GradientDrawable ab;
 		if (logoMode) {
 			ab = new GradientDrawable();
-			ab.setColor(0x30FFFFFF); // logo gelene dek cam plaka: logosuz yayında koskoca beyaz kare kalıyordu
+			ab.setColor(androidx.core.graphics.ColorUtils.blendARGB(t.base | 0xFF000000, 0xFFFFFFFF, 0.18f)); // logo gelene dek koyu plaka (opak: saydamda gölge içeride kare gibi görünüyordu): logosuz yayında koskoca beyaz kare kalıyordu
 		} else {
 			ab = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{t.blobs[0], t.blobs[2]});
 		}
