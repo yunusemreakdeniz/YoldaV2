@@ -46,6 +46,7 @@ public final class YoldaGeminiVoice {
 
 	public static void set(Context ctx, boolean on) {
 		prefs(ctx).edit().putBoolean(PREF, on).apply();
+		phoneUntil = 0; // ayar değişti: Gemini hemen yeniden denensin
 	}
 
 	/** İstek gövdesi: metin → ses (tek konuşmacı, Türkçe metin). */
@@ -98,6 +99,20 @@ public final class YoldaGeminiVoice {
 	/** İlk parçanın sesi bu sürede gelmezse telefonun sesi okur (yanıt yazıldıktan sonra uzun sessizlik olmasın). */
 	static final long FIRST_DEADLINE_MS = 2500;
 
+	/** Gemini sesi bir kez gecikince / gelmeyince bu süre boyunca telefonun sesi okur (ses her yanıtta değişmesin). */
+	static final long PHONE_HOLD_MS = 180_000;
+	private static volatile long phoneUntil;
+
+	/** Gemini sesi gelmedi: {@link #PHONE_HOLD_MS} boyunca telefonun sesi. */
+	static void hold(long now) {
+		phoneUntil = now + PHONE_HOLD_MS;
+	}
+
+	/** Şu an telefonun sesi mi okumalı (yakın zamanda Gemini sesi gelmedi). */
+	static boolean held(long now) {
+		return now < phoneUntil;
+	}
+
 	/**
 	 * Gemini sesiyle oku; olmazsa {@code fallback} (telefonun sesi, verilen metni okur). Arka planda çalışır.
 	 * Metin cümle cümle parçalanır: ilk kısa parça hemen istenir ve çalınırken sıradaki hazırlanır (önceden bütün
@@ -114,12 +129,18 @@ public final class YoldaGeminiVoice {
 		}
 		int gen0 = stopGen;
 		long t0 = android.os.SystemClock.elapsedRealtime();
+		if (held(t0)) {
+			YoldaLog.add("Gemini sesi az önce gelmedi: " + ((phoneUntil - t0) / 1000) + " sn daha telefonun sesi okuyor");
+			fallback.accept(text);
+			return;
+		}
 		java.util.List<String> parts = chunks(text);
 		// 0: bekliyor, 1: Gemini çalıyor, 2: telefonun sesine geçildi (yalnız biri kazanır)
 		java.util.concurrent.atomic.AtomicInteger state = new java.util.concurrent.atomic.AtomicInteger();
 		android.os.Handler h = me.aap.utils.app.App.get().getHandler();
 		h.postDelayed(() -> {
 			if (state.compareAndSet(0, 2)) {
+				hold(android.os.SystemClock.elapsedRealtime());
 				YoldaLog.add("Gemini sesi " + FIRST_DEADLINE_MS + " ms'de gelmedi: telefonun sesi okuyor");
 				fallback.accept(text);
 			}
@@ -145,7 +166,10 @@ public final class YoldaGeminiVoice {
 					}
 					if (i == 0) {
 						if (pcm == null) {
-							if (state.compareAndSet(0, 2)) h.post(() -> fallback.accept(text));
+							if (state.compareAndSet(0, 2)) {
+								hold(android.os.SystemClock.elapsedRealtime());
+								h.post(() -> fallback.accept(text));
+							}
 							return;
 						}
 						if (!state.compareAndSet(0, 1)) return; // süre doldu, telefonun sesi okuyor
@@ -154,6 +178,7 @@ public final class YoldaGeminiVoice {
 					} else if (pcm == null) { // kalan kısım telefonun sesiyle
 						String rest = String.join(" ", parts.subList(i, parts.size()));
 						YoldaLog.add("Gemini sesi " + (i + 1) + ". parçada alınamadı: kalanı telefonun sesi okuyor");
+						hold(android.os.SystemClock.elapsedRealtime());
 						state.set(3); // konuşma telefonun sesiyle sürüyor: bitişini o bildirir
 						if (stopGen == gen0) h.post(() -> fallback.accept(rest));
 						return;

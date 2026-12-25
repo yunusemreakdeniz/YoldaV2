@@ -37,4 +37,14 @@ public class YoldaGeminiVoiceTest {
 		assertNull(YoldaGeminiVoice.audioBase64("{\"candidates\":[]}"));
 		assertNull(YoldaGeminiVoice.audioBase64("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"x\"}]}}]}"));
 	}
+
+	/** Gemini sesi gelmeyince 3 dakika telefonun sesi okur, sonra Gemini yeniden denenir. */
+	@Test
+	public void gelmeyinceUcDakikaTelefonSesi() {
+		long t = 5_000_000;
+		YoldaGeminiVoice.hold(t);
+		assertTrue(YoldaGeminiVoice.held(t));
+		assertTrue(YoldaGeminiVoice.held(t + 179_000));
+		assertTrue(!YoldaGeminiVoice.held(t + 180_000));
+	}
 }

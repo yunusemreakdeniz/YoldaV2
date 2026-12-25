@@ -115,7 +115,7 @@ public class MusicFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		t = YoldaStyle.current(ctx);
 		MainActivityDelegate a = getActivityDelegate();
-		int side = YoldaStyle.compact(ctx) ? 16 : 24;
+		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 24);
 
 		FrameLayout root = new FrameLayout(ctx);
 		YoldaStyle.applyScreenBackground(root, t);
@@ -129,6 +129,7 @@ public class MusicFragment extends MainActivityFragment {
 		top.setOrientation(LinearLayout.HORIZONTAL);
 		top.setGravity(Gravity.CENTER_VERTICAL);
 		top.setPadding(dp(side), 0, dp(side), 0);
+		if (YoldaStyle.v5Wanted(ctx)) top.setMinimumHeight(dp(YoldaStyle.TITLE_ROW));
 		ImageView logo = new ImageView(ctx);
 		logo.setImageResource(R.drawable.yi_brand_ytmusic);
 		top.addView(logo, new LinearLayout.LayoutParams(dp(34), dp(34)));
@@ -173,7 +174,7 @@ public class MusicFragment extends MainActivityFragment {
 		hs.setHorizontalScrollBarEnabled(false);
 		hs.addView(chips);
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
-		hlp.topMargin = dp(14);
+		hlp.topMargin = dp(YoldaStyle.gap(ctx, 14));
 		col.addView(hs, hlp);
 
 		ScrollView sv = new ScrollView(ctx);
@@ -221,14 +222,14 @@ public class MusicFragment extends MainActivityFragment {
 			return false;
 		});
 		FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, dp(YoldaStyle.DECK ? YoldaStyle.VOICE_DP : 56), Gravity.BOTTOM);
-		slp.setMargins(dp(YoldaStyle.searchLeft(ctx)), 0, dp(22), dp(YoldaStyle.DECK ? YoldaStyle.VOICE_BOTTOM_DP : 14));
+		slp.setMargins(dp(YoldaStyle.searchLeft(ctx)), 0, dp(YoldaStyle.edge(ctx, 22)), dp(YoldaStyle.edge(ctx, YoldaStyle.DECK ? YoldaStyle.VOICE_BOTTOM_DP : 14)));
 		if (car) { // araç: arama başlığın altında, sağ üstteki düğmeyle açılır
 			search.setVisibility(View.GONE);
 			search.setElevation(0);
 			LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(52));
 			sl.setMargins(dp(side), dp(10), dp(side), 0);
 			col.addView(search, 1, sl);
-			content.setPadding(0, dp(6), 0, dp(20));
+			content.setPadding(0, dp(YoldaStyle.v5Wanted(ctx) ? 0 : 6), 0, dp(YoldaStyle.edge(ctx, 20)));
 		} else {
 			root.addView(YoldaStyle.bottomScrim(ctx, t), YoldaStyle.bottomScrimLp(ctx));
 			root.addView(search, slp);
@@ -310,7 +311,7 @@ public class MusicFragment extends MainActivityFragment {
 			c.setClickable(true);
 			c.setOnClickListener(v -> selectChip(g));
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-			if (chips.getChildCount() > 0) lp.leftMargin = dp(8);
+			if (chips.getChildCount() > 0) lp.leftMargin = dp(YoldaStyle.gap(ctx, 8));
 			chips.addView(c, lp);
 		}
 	}
@@ -374,7 +375,7 @@ public class MusicFragment extends MainActivityFragment {
 
 	/** Kapaklı kart ızgarası: genişliğe göre 2–6 sütun (araçta 4–5, telefonda 2). */
 	private View trackGrid(Context ctx, List<YtMusic.Track> q) {
-		int side = YoldaStyle.compact(ctx) ? 16 : 22;
+		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 22);
 		int cols = Math.max(2, Math.min(6, YoldaStyle.widthDp(ctx) / 190));
 		LinearLayout grid = new LinearLayout(ctx);
 		grid.setOrientation(LinearLayout.VERTICAL);
@@ -385,17 +386,17 @@ public class MusicFragment extends MainActivityFragment {
 				row = new LinearLayout(ctx);
 				row.setOrientation(LinearLayout.HORIZONTAL);
 				LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-				rlp.bottomMargin = dp(16);
+				rlp.bottomMargin = dp(YoldaStyle.gap(ctx, 16));
 				grid.addView(row, rlp);
 			}
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-			if (i % cols != 0) lp.leftMargin = dp(14);
+			if (i % cols != 0) lp.leftMargin = dp(YoldaStyle.gap(ctx, 14));
 			row.addView(card(ctx, q, i), lp);
 		}
 		if (row != null) {
 			for (int i = q.size() % cols; (i > 0) && (i < cols); i++) {
 				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-				lp.leftMargin = dp(14);
+				lp.leftMargin = dp(YoldaStyle.gap(ctx, 14));
 				row.addView(new View(ctx), lp);
 			}
 		}
@@ -440,7 +441,7 @@ public class MusicFragment extends MainActivityFragment {
 
 	/** Başlıklı bölüm; içerik sonradan dolar. */
 	private LinearLayout section(Context ctx, String title, @Nullable String sub) {
-		int side = YoldaStyle.compact(ctx) ? 16 : 24;
+		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 24);
 		LinearLayout s = new LinearLayout(ctx);
 		s.setOrientation(LinearLayout.VERTICAL);
 		if (sub != null) {
@@ -451,7 +452,7 @@ public class MusicFragment extends MainActivityFragment {
 		}
 		TextView h = text(ctx, title, 24, true, t.ink);
 		h.setLetterSpacing(-0.02f);
-		h.setPadding(dp(side), dp(sub == null ? 24 : 2), dp(side), dp(12));
+		h.setPadding(dp(side), dp(sub == null ? YoldaStyle.gap(ctx, 24) : 2), dp(side), dp(YoldaStyle.gap(ctx, 12)));
 		s.addView(h);
 		TextView loading = text(ctx, "Yükleniyor…", 14, false, t.muted);
 		loading.setPadding(dp(side), 0, dp(side), dp(8));
@@ -472,7 +473,7 @@ public class MusicFragment extends MainActivityFragment {
 			s.addView(errorText(ctx, err));
 			return;
 		}
-		int side = YoldaStyle.compact(ctx) ? 16 : 24;
+		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 24);
 		int colW = Math.min(dp(380), Math.round(YoldaStyle.widthDp(ctx) * getResources().getDisplayMetrics().density * 0.86f));
 		LinearLayout cols = new LinearLayout(ctx);
 		cols.setOrientation(LinearLayout.HORIZONTAL);
@@ -484,7 +485,7 @@ public class MusicFragment extends MainActivityFragment {
 				c = new LinearLayout(ctx);
 				c.setOrientation(LinearLayout.VERTICAL);
 				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(colW, -2);
-				if (i > 0) lp.leftMargin = dp(12);
+				if (i > 0) lp.leftMargin = dp(YoldaStyle.gap(ctx, 12));
 				cols.addView(c, lp);
 			}
 			c.addView(row(ctx, q, i, 52), new LinearLayout.LayoutParams(-1, -2));
@@ -502,7 +503,7 @@ public class MusicFragment extends MainActivityFragment {
 			s.addView(errorText(ctx, err));
 			return;
 		}
-		int side = YoldaStyle.compact(ctx) ? 16 : 24;
+		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 24);
 		int w = YoldaStyle.compact(ctx) ? 150 : 180;
 		LinearLayout r = new LinearLayout(ctx);
 		r.setOrientation(LinearLayout.HORIZONTAL);
@@ -510,7 +511,7 @@ public class MusicFragment extends MainActivityFragment {
 		List<YtMusic.Track> q = new ArrayList<>(list.subList(0, Math.min(15, list.size())));
 		for (int i = 0; i < q.size(); i++) {
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(w), -2);
-			if (i > 0) lp.leftMargin = dp(14);
+			if (i > 0) lp.leftMargin = dp(YoldaStyle.gap(ctx, 14));
 			r.addView(card(ctx, q, i), lp);
 		}
 		HorizontalScrollView hs = new HorizontalScrollView(ctx);
@@ -659,7 +660,7 @@ public class MusicFragment extends MainActivityFragment {
 	}
 
 	private TextView errorText(Context ctx, @Nullable Throwable err) {
-		int side = YoldaStyle.compact(ctx) ? 16 : 24;
+		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 24);
 		TextView e = text(ctx, (err != null) ? ("Yüklenemedi: " + reason(err)) : "Sonuç yok", 14, false, t.muted);
 		e.setPadding(dp(side), 0, dp(side), dp(8));
 		return e;

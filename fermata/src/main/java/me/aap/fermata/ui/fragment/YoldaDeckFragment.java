@@ -1373,10 +1373,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// (Ses, Favoriler, Aç, Ev, İş, Benzinlik, Otopark)
 		LinearLayout outer = new LinearLayout(ctx);
 		outer.setOrientation(LinearLayout.VERTICAL);
-		int side = dp(16);
 		// sol sütun varken alt şerit "Merhaba Yolda" ile aynı çizgide biter
 		boolean withRail = YoldaStyle.v5 && a.isYoldaRailVisible();
-		outer.setPadding(side, dp(8), side, dp(withRail ? 12 : 8)); // yatayda üstte durum çubuğu payı gereksiz (boşluk kalıyordu)
+		int side = dp(withRail ? YoldaStyle.INSET : 16);
+		outer.setPadding(side, dp(withRail ? YoldaStyle.TOP : 8), side, dp(8)); // yatayda üstte durum çubuğu payı gereksiz (boşluk kalıyordu)
 		LinearLayout rootRow = hrow(ctx);
 		rootRow.setGravity(Gravity.TOP);
 		outer.addView(rootRow, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -1431,13 +1431,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// ---- Sağ: selam + saat, kartlar, hızlı erişim ----
 		LinearLayout right = new LinearLayout(ctx);
 		right.setOrientation(LinearLayout.VERTICAL);
-		right.setPadding(gridBuilt ? 0 : dp(16), 0, 0, 0);
+		right.setPadding(gridBuilt ? 0 : dp(YoldaStyle.GAP), 0, 0, 0);
 		boolean rail = railWanted(ctx); // v3: geniş yatayda sol sütun (başlık şeridi yerine)
 		if (!rail) {
 			LinearLayout head = wideHeader(ctx, a, dm);
 			// başlık şeridi: ekranın tam genişliğinde, video ve kartların üstünde
-			LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, dp(56));
-			hlp.bottomMargin = dp(8);
+			LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, dp(withRail ? YoldaStyle.TITLE_ROW : 56));
+			hlp.bottomMargin = dp(withRail ? YoldaStyle.GAP : 8);
 			outer.addView(head, 0, hlp);
 		} else {
 			outer.setPadding(0, 0, 0, 0);
@@ -1448,7 +1448,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 		addPanoNavChips(ctx, a, bar);
 		LinearLayout.LayoutParams ql = new LinearLayout.LayoutParams(-1, -2);
-		ql.topMargin = dp(8);
+		ql.topMargin = dp(YoldaStyle.GAP);
 		rootRow.addView(right, new LinearLayout.LayoutParams(0, -1, gridBuilt ? 1f : (1f - nw)));
 		if (rail) { // v3: sol sütun; kısayolların hepsi sütuna sığdıysa alttaki şerit yok
 			View w = railWrap(ctx, a, gridBuilt ? "Izgara" : "Pano", outer);
@@ -1722,7 +1722,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		grid.setOrientation(LinearLayout.VERTICAL);
 		sv.addView(grid, new ScrollView.LayoutParams(-1, -2));
 		int avail = dm.heightPixels - YoldaStyle.cutoutTop(ctx) - dp(12 + 12 + 56 + 8 + 56 + 8);
-		int rowH = Math.max(dp(112), (avail - dp(8)) / 2);
+		int rowH = Math.max(dp(112), (avail - dp(YoldaStyle.GAP)) / 2);
 		List<YoldaDeck.Card> cs = new ArrayList<>(phoneCards(ctx));
 		phoneTileViews.clear();
 		int cols = gridBuilt ? gridCols(Math.round(dm.widthPixels / dm.density)) : PANO_COLS[panoSize()];
@@ -1731,18 +1731,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (n % cols == 0) {
 				row = hrow(ctx);
 				LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, rowH);
-				if (n > 0) rl.topMargin = dp(8); // ilk satır büyük oynatıcı kartıyla aynı çizgide başlar
+				if (n > 0) rl.topMargin = dp(YoldaStyle.GAP); // ilk satır büyük oynatıcı kartıyla aynı çizgide başlar
 				grid.addView(row, rl);
 			}
 			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
-			if (n % cols != 0) cl.leftMargin = dp(8);
+			if (n % cols != 0) cl.leftMargin = dp(YoldaStyle.GAP);
 			View tile = phoneTile(ctx, cs.get(n));
 			phoneTileViews.put(cs.get(n).type(), tile);
 			row.addView(tile, cl);
 		}
 		if (row != null) for (int n = cs.size(); n % cols != 0; n++) {
 			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
-			cl.leftMargin = dp(8);
+			cl.leftMargin = dp(YoldaStyle.GAP);
 			row.addView(new View(ctx), cl);
 		}
 		right.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -1753,10 +1753,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			// ızgarada alan yetiyorsa 3 satır görünür (kart en az 112 dp)
 			// tek sütunda (büyük video) kartlar 3 satır: iki satırda tek kart dar ve uzun kalıyordu
 			// tek sütunda kartlar 3 satır (sığıyorsa; çok alçak ekranda 2)
-			int rh3 = (h - 2 * dp(8)) / 3;
+			int rh3 = (h - 2 * dp(YoldaStyle.GAP)) / 3;
 			int rows = ((gridBuilt && (rh3 >= dp(112))) || ((cols == 1) && (rh3 >= dp(84)))) ? 3 : 2; // alçak ekranda (yatay telefon) karo adı kesilmesin
 			// satırlar alana tam sığar: alttaki kart ortadan kesilmez (alt sınır yalnız çok alçak ekranda)
-			int room = h - (rows - 1) * dp(8);
+			int room = h - (rows - 1) * dp(YoldaStyle.GAP);
 			int rh = Math.max(dp(48), room / rows);
 			int rest = Math.max(0, room - rh * rows); // bölünmeden kalan piksel: son görünen satır oynatıcıyla aynı çizgide bitsin
 			boolean tight = rh < dp(118); // alçak ekran: simge küçük, alt yazı yok (ad kesiliyordu)
@@ -1839,7 +1839,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private LinearLayout.LayoutParams barLp(boolean gap) {
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(me.aap.fermata.ui.view.YoldaRail.STRIP_DP), 1f);
-		if (gap) lp.leftMargin = dp(8);
+		if (gap) lp.leftMargin = dp(YoldaStyle.GAP);
 		return lp;
 	}
 
@@ -1861,9 +1861,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout outer = new LinearLayout(ctx);
 		outer.setOrientation(LinearLayout.VERTICAL);
 		// zemin yok: arkada hava durumu ve mevsim sahnesi (Pano gibi) görünsün; kartlar kendi koyu yüzeyinde okunur
-		outer.setPadding(dp(16), YoldaStyle.cutoutTop(ctx) + dp(8), dp(16), 0);
-		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, dp(56));
-		hlp.bottomMargin = dp(8);
+		boolean withRail = YoldaStyle.v5 && a.isYoldaRailVisible(); // sol sütunlu düzen: ortak boşluklar
+		if (withRail) outer.setPadding(dp(YoldaStyle.INSET), dp(YoldaStyle.TOP), dp(YoldaStyle.INSET), 0);
+		else outer.setPadding(dp(16), YoldaStyle.cutoutTop(ctx) + dp(8), dp(16), 0);
+		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, dp(withRail ? YoldaStyle.TITLE_ROW : 56));
+		hlp.bottomMargin = dp(withRail ? YoldaStyle.GAP : 8);
 		boolean rail = railWanted(ctx); // v3: geniş yatayda sol sütun (başlık şeridi yerine)
 		if (rail) outer.setPadding(0, 0, 0, 0);
 		else outer.addView(wideHeader(ctx, a, dm), hlp);
@@ -1873,7 +1875,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		sv.setVerticalScrollBarEnabled(false);
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(0, 0, 0, dp(wide ? 16 : 88)); // dikeyde alttaki mikrofonun üstünde boşluk
+		col.setPadding(0, 0, 0, dp(withRail ? YoldaStyle.INSET : wide ? 16 : 88)); // dikeyde alttaki mikrofonun üstünde boşluk
 		sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 		outer.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
@@ -2166,7 +2168,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		chs.addView(chips);
 		LinearLayout.LayoutParams csl = new LinearLayout.LayoutParams(-1, -2);
-		csl.topMargin = dp(12);
+		csl.topMargin = dp(YoldaStyle.GAP);
 		col.addView(chs, csl);
 	}
 
@@ -2183,18 +2185,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (n % cols == 0) {
 				row = hrow(ctx);
 				LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(wide ? 120 : 112));
-				rl.topMargin = dp(12);
+				rl.topMargin = dp(YoldaStyle.GAP);
 				col.addView(row, rl);
 			}
 			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
-			if (n % cols != 0) cl.leftMargin = dp(12);
+			if (n % cols != 0) cl.leftMargin = dp(YoldaStyle.GAP);
 			View tile = dashTile(ctx, cs.get(n));
 			phoneTileViews.put(cs.get(n).type(), tile);
 			row.addView(tile, cl);
 		}
 		if (row != null) for (int n = cs.size(); n % cols != 0; n++) {
 			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
-			cl.leftMargin = dp(12);
+			cl.leftMargin = dp(YoldaStyle.GAP);
 			row.addView(new View(ctx), cl);
 		}
 	}
@@ -2628,7 +2630,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		wrap.addView(side, new LinearLayout.LayoutParams(dp(car ? 176 : 196), -1));
 		if (YoldaStyle.v5) { // v5: sütun etkinlikte; alanın kendi kenar payı
 			side.setVisibility(View.GONE);
-			wrap.setPadding(dp(16), dp(12), dp(14), dp(12));
+			wrap.setPadding(dp(YoldaStyle.INSET), dp(YoldaStyle.TOP), dp(YoldaStyle.INSET), dp(YoldaStyle.INSET));
 		}
 		// sağ: başlık + tek düğme kapsülü, altında içerik
 		LinearLayout main = new LinearLayout(ctx);
@@ -4192,6 +4194,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 	}
 
+	/** Deste, sabit sol sütunun yanında mı (ortak boşluklar uygulanır). */
+	private boolean railDeck() {
+		return YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible();
+	}
+
 	/**
 	 * Destenin üst satırı: saat ve tarih, hava rozeti, hız hapı, çalan şey ve sağda düğmeler (tema, ayarlar, ana
 	 * kart, kaldırılanlar, düzenle).
@@ -4201,7 +4208,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		topRow = top;
 		top.setOrientation(LinearLayout.HORIZONTAL);
 		top.setGravity(Gravity.CENTER_VERTICAL);
-		top.setPadding(dp(22), YoldaStyle.cutoutTop(ctx) + dp(car ? 8 : 12), dp(18), 0);
+		if (railDeck()) { // sol sütunlu düzen: başlık satırı bütün sayfalarla aynı yerde
+			top.setPadding(dp(YoldaStyle.INSET), dp(YoldaStyle.TOP), dp(YoldaStyle.INSET), 0);
+			top.setMinimumHeight(dp(YoldaStyle.TOP + YoldaStyle.TITLE_ROW));
+		} else top.setPadding(dp(22), YoldaStyle.cutoutTop(ctx) + dp(car ? 8 : 12), dp(18), 0);
 		TextClock clock = new TextClock(ctx);
 		clockView = clock;
 		clock.setFormat24Hour("HH:mm");
@@ -4637,7 +4647,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 		});
 		LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, 0, 1f);
-		llp.topMargin = dp(car ? 4 : 10);
+		llp.topMargin = dp(railDeck() ? YoldaStyle.GAP : car ? 4 : 10);
+		if (railDeck()) llp.bottomMargin = dp(YoldaStyle.INSET); // kart "Merhaba Yolda" ile aynı çizgide biter
 		col.addView(list, llp);
 
 		dots = new LinearLayout(ctx);
@@ -4716,6 +4727,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (soloDeck()) // yan kartlar gizli: kart alanı doldurur (sağa sıkışık kalmasın)
 			nw = Math.min(w - dp(20), dp(860));
 		int nh = Math.min(h - dp(18), wide ? dp(460) : dp(620)); // altta kartın gölgesine pay
+		if (railDeck() && soloDeck()) { // sol sütunlu düzen: kart alanı tam doldurur (sol 16, sağ 24, alt çizgi ortak)
+			nw = w - 2 * dp(YoldaStyle.INSET);
+			nh = h;
+		}
 		if (YoldaStyle.v5 && !soloDeck()) { // v5: kart biraz küçük, sağda ve solda komşu kartlar az görünür
 			// dar çalışma alanında (araç, <560 dp) kart alanın çoğu: %68'de başlık kesiliyordu ("DEVAM…", "Kaldığın y…")
 			nw = Math.min(Math.round(w * ((w < dp(560)) ? 0.86f : 0.68f)), dp(460));
@@ -4788,13 +4803,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (sh == shortScreen) return;
 		shortScreen = sh;
 		Context ctx = requireContext();
-		topRow.setPadding((deckSide != null) ? dp(8) : dp(22), YoldaStyle.cutoutTop(ctx) + dp(sh ? 2 : 12), dp(18), 0);
+		boolean railed = railDeck();
+		if (!railed) topRow.setPadding((deckSide != null) ? dp(8) : dp(22), YoldaStyle.cutoutTop(ctx) + dp(sh ? 2 : 12), dp(18), 0);
 		if (clockView != null) clockView.setTextSize((deckSide != null) ? (sh ? 34 : 40) : (sh ? 22 : 28));
 		if ((dots != null) && (deckSide == null)) dots.setPadding(0, dp((sh || YoldaStyle.v5) ? 0 : 6), 0, dp(sh ? 4 : 14));
 		if (list != null) {
 			ViewGroup.LayoutParams lp = list.getLayoutParams();
 			if (lp instanceof LinearLayout.LayoutParams llp) {
-				llp.topMargin = dp(sh ? 6 : 10);
+				llp.topMargin = dp(railed ? YoldaStyle.GAP : sh ? 6 : 10);
 				list.setLayoutParams(llp);
 			}
 		}

@@ -2668,15 +2668,16 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 		if (b.getLayoutParams() instanceof ConstraintLayout.LayoutParams bl) {
 			boolean framed = show || areaFull; // alan tam ekranda da çerçeveli (solda dil için pay)
-			int m = framed ? toIntPx(ctx, areaFull ? 10 : 14) : 0;
-			int left = areaFull ? toIntPx(ctx, 32) : m;
+			// sütunlu düzen: ortak boşluklar (sütun → içerik 16, sağ ve alt 24); payın kalanı sayfanın içinde
+			int m = framed ? toIntPx(ctx, areaFull ? 10 : me.aap.fermata.ui.view.YoldaStyle.BODY_RIGHT) : 0;
+			int left = areaFull ? toIntPx(ctx, 32) : framed ? toIntPx(ctx, me.aap.fermata.ui.view.YoldaStyle.BODY_LEFT) : 0;
 			int top = framed ? (me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, isCarActivity() ? 10 : (areaFull ? 10 : 14))) : 0;
 			if (pageBar) { // içerik sayfa çubuğunun yanında (yatay) / altında (dikey)
 				int s = toIntPx(ctx, me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP);
 				if (land) left = s;
 				else top = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + s;
 			}
-			int bottom = framed ? toIntPx(ctx, areaFull ? 10 : 12) : 0;
+			int bottom = framed ? toIntPx(ctx, areaFull ? 10 : me.aap.fermata.ui.view.YoldaStyle.BODY_BOTTOM) : 0;
 			// dikey ana sayfa: kartlar alttaki Merhaba Yolda çubuğunun üstünde biter (altına giriyordu)
 			if (homeBar) bottom = toIntPx(ctx, me.aap.fermata.ui.view.YoldaStyle.VOICE_DP + me.aap.fermata.ui.view.YoldaStyle.VOICE_BOTTOM_DP + 8);
 			if ((bl.leftMargin != left) || (bl.rightMargin != m) || (bl.topMargin != top) || (bl.bottomMargin != bottom)) {

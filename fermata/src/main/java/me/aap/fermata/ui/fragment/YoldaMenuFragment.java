@@ -108,6 +108,10 @@ public class YoldaMenuFragment extends MainActivityFragment {
 
 		TextView title = text(ctx, "Menü", me.aap.fermata.ui.view.YoldaStyle.titleSp(ctx), true);
 		title.setLetterSpacing(-0.025f);
+		if (YoldaStyle.v5Wanted(ctx)) { // başlık satırı bütün sayfalarda aynı yükseklikte
+			title.setMinHeight(dp(YoldaStyle.TITLE_ROW));
+			title.setGravity(Gravity.CENTER_VERTICAL);
+		}
 		col.addView(title);
 
 		boolean wide = ctx.getResources().getConfiguration().screenWidthDp >= 900;
@@ -118,13 +122,13 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		for (int i = 0; i < gs.length; i++) {
 			LinearLayout.LayoutParams lp = wide ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2);
 			if (i > 0) {
-				if (wide) lp.leftMargin = dp(16);
-				else lp.topMargin = dp(16);
+				if (wide) lp.leftMargin = dp(YoldaStyle.gap(ctx, 16));
+				else lp.topMargin = dp(YoldaStyle.gap(ctx, 16));
 			}
 			groups.addView(gs[i], lp);
 		}
 		LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
-		glp.topMargin = dp(22);
+		glp.topMargin = dp(YoldaStyle.gap(ctx, 22));
 		col.addView(groups, glp);
 
 		addCarStatus(ctx, a, col);

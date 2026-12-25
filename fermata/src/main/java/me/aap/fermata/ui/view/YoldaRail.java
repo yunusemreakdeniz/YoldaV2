@@ -42,7 +42,7 @@ public final class YoldaRail extends LinearLayout {
 	 * Ana sayfanın alt şeridi (Favoriler, Kişiler, Müzik, TV) ile "Merhaba Yolda" aynı yükseklikte ve aynı çizgide
 	 * (kullanıcı isteği 25 Ara): düğme boyu, ekranın altından payı ve üstündeki kartlarla arası.
 	 */
-	public static final int STRIP_DP = 54, STRIP_BOTTOM_DP = 24, STRIP_GAP_DP = 8;
+	public static final int STRIP_DP = 54, STRIP_BOTTOM_DP = 24, STRIP_GAP_DP = YoldaStyle.GAP;
 
 	/** Sütun genişliği: dar araç ekranında (720 dp altı) biraz dar, çalışma alanına yer kalsın. */
 	public static int widthDp(Context ctx) {
@@ -413,8 +413,8 @@ public final class YoldaRail extends LinearLayout {
 		if (key == menuKey) return;
 		menuKey = key;
 		menu.removeAllViews();
-		boolean two = avail >= 2 * 44 + 8; // iki sıra sığıyor
-		int h = two ? Math.min(120, (avail - 8) / 2) : Math.max(36, Math.min(64, avail));
+		boolean two = avail >= 2 * 44 + STRIP_GAP_DP; // iki sıra sığıyor
+		int h = two ? Math.min(120, (avail - STRIP_GAP_DP) / 2) : Math.max(36, Math.min(64, avail));
 		if (!home) {
 			Tile back = new Tile("Geri", "Geri", R.drawable.yi_left, v -> a.yoldaBack());
 			Tile hm = new Tile("Ana sayfa", "Ana sayfa", R.drawable.yi_home_fill, v -> a.yoldaGoHome());
@@ -442,11 +442,11 @@ public final class YoldaRail extends LinearLayout {
 		r.setClipChildren(false);
 		for (Tile x : tiles) {
 			LayoutParams l = new LayoutParams(0, -1, 1f);
-			if (r.getChildCount() > 0) l.leftMargin = dp(8);
+			if (r.getChildCount() > 0) l.leftMargin = dp(STRIP_GAP_DP);
 			r.addView(tile(ctx, x, hdp, iconOnly, tiles.length == 1), l);
 		}
 		LayoutParams rl = new LayoutParams(-1, dp(hdp));
-		if (menu.getChildCount() > 0) rl.topMargin = dp(8);
+		if (menu.getChildCount() > 0) rl.topMargin = dp(STRIP_GAP_DP);
 		menu.addView(r, rl);
 	}
 

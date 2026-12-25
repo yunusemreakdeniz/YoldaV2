@@ -108,7 +108,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		col.setOrientation(LinearLayout.VERTICAL);
 		MainActivityDelegate a = getActivityDelegate();
 		boolean carUi = a.isCarActivity();
-		col.setPadding(dp(18), dp(carUi ? 8 : 14), dp(18), 0);
+		col.setPadding(dp(YoldaStyle.edge(ctx, 18)), dp(YoldaStyle.v5Wanted(ctx) ? YoldaStyle.TOP : carUi ? 8 : 14), dp(YoldaStyle.edge(ctx, 18)), 0);
 		root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
 		// Başlık: "Kanallar" · sayı · Gelişmiş (Fermata'nın liste ekleme/düzenleme ekranı)
@@ -168,14 +168,14 @@ public class ChannelsFragment extends MainActivityFragment {
 		});
 		cap.addView(edit, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-2, dp(52));
-		elp.leftMargin = dp(8);
+		elp.leftMargin = dp(YoldaStyle.gap(ctx, 8));
 		actions.addView(cap, elp);
 		col.addView(head, new LinearLayout.LayoutParams(-1, -2));
 		// "Kaldığın yerden": bu türde (TV / radyo) son açılan yayın, tek dokunuşla
 		FrameLayout resume = new FrameLayout(ctx);
 		resume.setVisibility(View.GONE);
 		LinearLayout.LayoutParams rsl = new LinearLayout.LayoutParams(-1, -2);
-		rsl.topMargin = dp(carUi ? 8 : 12);
+		rsl.topMargin = dp(YoldaStyle.gap(ctx, carUi ? 8 : 12));
 		col.addView(resume, rsl);
 		recentBox = resume;
 
@@ -205,7 +205,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		search.setElevation(dp(8));
 		// Sesli asistan düğmesiyle aynı hizada, hemen sağında (düğme: solda 22dp, 56dp, alttan 14dp)
 		FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, dp(YoldaStyle.DECK ? YoldaStyle.VOICE_DP : 56), Gravity.BOTTOM);
-		slp.setMargins(dp(YoldaStyle.searchLeft(ctx)), 0, dp(22), dp(YoldaStyle.DECK ? YoldaStyle.VOICE_BOTTOM_DP : 14));
+		slp.setMargins(dp(YoldaStyle.searchLeft(ctx)), 0, dp(YoldaStyle.edge(ctx, 22)), dp(YoldaStyle.edge(ctx, YoldaStyle.DECK ? YoldaStyle.VOICE_BOTTOM_DP : 14)));
 		search.addTextChangedListener(new TextWatcher() {
 			@Override
 			public void beforeTextChanged(CharSequence s, int st, int c, int a1) {
@@ -228,7 +228,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		hs.setHorizontalScrollBarEnabled(false);
 		hs.addView(chips);
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
-		hlp.topMargin = dp(carUi ? 8 : 12);
+		hlp.topMargin = dp(YoldaStyle.gap(ctx, carUi ? 8 : 12));
 		col.addView(hs, hlp);
 
 		// Son açılanlar artık üstteki kapsülde menü (↺): şerit kanallara yer bırakır
@@ -237,7 +237,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		scroll.setClipToPadding(false);
 		grid = new LinearLayout(ctx);
 		grid.setOrientation(LinearLayout.VERTICAL);
-		grid.setPadding(0, dp(car ? 10 : 14), 0, car ? dp(20) : dp(190)); // telefonda altta arama + sesli asistan ve üstünde yüzen oynatıcı
+		grid.setPadding(0, dp(YoldaStyle.gap(ctx, car ? 10 : 14)), 0, car ? dp(YoldaStyle.edge(ctx, 20)) : dp(190)); // telefonda altta arama + sesli asistan ve üstünde yüzen oynatıcı
 		scroll.addView(grid, new ScrollView.LayoutParams(-1, -2));
 		if (car) { // araç: arama başlığın altında, "Kanal ara" ile açılır
 			search.setVisibility(View.GONE);
@@ -596,14 +596,14 @@ public class ChannelsFragment extends MainActivityFragment {
 				grid.addView(row, rlp);
 			}
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
-			if (i % cols != 0) lp.leftMargin = dp(12);
+			if (i % cols != 0) lp.leftMargin = dp(YoldaStyle.gap(ctx, 12));
 			row.addView(card(ctx, a, shown.get(i), i + 1), lp);
 		}
 		// Son satırı boşlukla doldur ki kartlar eşit genişlikte kalsın
 		if ((row != null) && (to == shown.size())) {
 			for (int i = shown.size() % cols; (i > 0) && (i < cols); i++) {
 				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
-				lp.leftMargin = dp(12);
+				lp.leftMargin = dp(YoldaStyle.gap(ctx, 12));
 				row.addView(new View(ctx), lp);
 			}
 		}

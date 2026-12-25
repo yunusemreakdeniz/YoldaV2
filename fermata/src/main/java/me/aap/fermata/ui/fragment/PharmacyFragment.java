@@ -159,7 +159,7 @@ public class PharmacyFragment extends MainActivityFragment {
 		listBox = new LinearLayout(ctx);
 		listBox.setOrientation(LinearLayout.VERTICAL);
 		LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
-		llp.topMargin = dp(12);
+		llp.topMargin = dp(YoldaStyle.gap(ctx, 12));
 		col.addView(listBox, llp);
 		validity = text(ctx, "", 13, false, t.muted); // sitenin geçerlilik yazısı: listenin altında
 		validity.setPadding(dp(4), dp(10), dp(4), 0);
@@ -694,6 +694,7 @@ public class PharmacyFragment extends MainActivityFragment {
 			} else {
 				addView(title, new LinearLayout.LayoutParams(-1, -2));
 			}
+			if ((mode == 0) && YoldaStyle.v5Wanted(ctx)) row.setMinimumHeight(dp(YoldaStyle.TITLE_ROW));
 			row.addView(place, new LinearLayout.LayoutParams(0, dp(48), 1f));
 			LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
 			if (mode != 0) rlp.topMargin = dp(12);

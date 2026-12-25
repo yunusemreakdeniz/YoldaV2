@@ -543,7 +543,7 @@ public final class YoldaStyle {
 	}
 
 	public static int titleSp(Context ctx) {
-		if (v5) return 26; // v5 (tasarım): iç sayfa başlığı ölçülü; içerik alanı başlığa gitmesin
+		if (v5) return 22; // v5 (tasarım): iç sayfa başlığı ölçülü; içerik alanı başlığa gitmesin
 		try {
 			if (me.aap.fermata.ui.activity.MainActivityDelegate.get(ctx).isCarActivity()) return 32;
 		} catch (Throwable ignore) {
@@ -798,7 +798,8 @@ public final class YoldaStyle {
 	}
 
 	public static int searchLeftDp() {
-		if (v5 || pageBar) return 12; // v5 / sayfa çubuğu: kabuk yok, alanın kendi kenarı
+		if (v5) return INSET;
+		if (pageBar) return 12; // v5 / sayfa çubuğu: kabuk yok, alanın kendi kenarı
 		if (DECK) return 16 + shellOffsetDp + VOICE_DP + 12; // V2: sesli düğmenin sağında, aynı hizada (araçta gövde zaten kaydırılmış)
 		return railMode ? 18 : 22; // sesli asistan artık alt menünün yanında
 	}
@@ -1130,8 +1131,26 @@ public final class YoldaStyle {
 		return heightDp(c) < 520;
 	}
 
+	/**
+	 * Sol sütunlu düzende (v5) bütün sayfaların ortak boşlukları (kullanıcı onayı 25 Ara): sütun → içerik 16, sağ kenar
+	 * 24, alt çizgi "Merhaba Yolda" ile aynı (24), kart / düğme araları 10 dp. Kenarın bir kısmı çalışma alanının dış
+	 * payı (BODY_*), kalan {@link #INSET} sayfanın iç payı (kartın ışıltısı alanın kenarında kesilmesin).
+	 */
+	public static final int INSET = 8, TOP = 12, GAP = 10, TITLE_ROW = 52, BODY_LEFT = 8, BODY_RIGHT = 16, BODY_BOTTOM = 16;
+
+	/** Sayfanın iç kenar payı: sol sütunlu düzende ortak, öteki düzenlerde verilen (dp). */
+	public static int edge(android.content.Context c, int other) {
+		return v5Wanted(c) ? INSET : other;
+	}
+
+	/** Kartlar / düğmeler arası: sol sütunlu düzende ortak, öteki düzenlerde verilen (dp). */
+	public static int gap(android.content.Context c, int other) {
+		return v5Wanted(c) ? GAP : other;
+	}
+
 	/** Sayfa yan boşluğu (dp). */
 	public static int side(android.content.Context c) {
+		if (v5Wanted(c)) return INSET;
 		int w = widthDp(c);
 		return (w < 600) ? 18 : (w < 900) ? 28 : 44;
 	}
@@ -1182,12 +1201,13 @@ public final class YoldaStyle {
 	public static volatile int cutoutTopPx;
 
 	public static int top(android.content.Context c) {
+		if (v5Wanted(c)) return TOP;
 		return (compact(c) || shortScreen(c)) ? 16 : 28;
 	}
 
 	/** Alt menü + sesli asistan düğmesinin altında içerik kalmasın diye alt boşluk (dp). */
 	public static int bottom(android.content.Context c) {
-		return v5 ? 24 : 100; // v5: altta yüzen düğme / çubuk yok
+		return v5 ? INSET : 100; // v5: altta yüzen düğme / çubuk yok
 	}
 
 	// ---- menüler ve diyaloglar: koyu cam panel, büyük dokunma alanları ----

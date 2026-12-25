@@ -157,6 +157,103 @@ public class YoldaCarSimTest {
 		assertTrue("Hiza: " + fails, fails.isEmpty());
 	}
 
+	/**
+	 * Ortak boşluk düzeni (kullanıcı onayı 25 Ara): sütun → içerik 16 dp, sağ kenar 24 dp, kart araları 10 dp, ilk kart her
+	 * sayfada aynı yükseklikte, Pano / Izgara / Deste alt çizgisi "Merhaba Yolda" ile aynı.
+	 */
+	@Test
+	public void boslukDuzeni() {
+		List<String> fails = new ArrayList<>();
+		for (String size : new String[]{"800x480", "1280x720"}) {
+			shell("wm size " + size);
+			for (String view : new String[]{"pano", "grid", "dash", "deck"}) {
+				setCarView(view);
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				String why = onMain(a -> spacing(a, !"dash".equals(view), true));
+				shot("arac_bosluk_" + view + "_" + size);
+				if (!why.isEmpty()) fails.add(size + " " + view + ": " + why);
+				if ("deck".equals(view)) for (int id : CAR_PAGES) {
+					String name = ctx().getResources().getResourceEntryName(id).replace("_fragment", "").replace("yolda_", "");
+					onMain(a -> {
+						a.showFragment(id);
+						return null;
+					});
+					waitIdle(2500);
+					String w = onMain(a -> spacing(a, false, false));
+					shot("arac_bosluk_ic_" + name + "_" + size);
+					if (!w.isEmpty()) fails.add(size + " " + name + ": " + w);
+				}
+				scenario.close();
+				scenario = null;
+				waitIdle(1000);
+			}
+		}
+		Log.i(TAG, "Boşluk düzeni: " + (fails.isEmpty() ? "TAMAM" : String.join(" | ", fails)));
+		assertTrue("Boşluk: " + fails, fails.isEmpty());
+	}
+
+	/** Görünen yüzeylerin (kart, düğme) kenarları; yana kayan şeritlerin içi sayılmaz. */
+	private static void surfaces(View v, int bodyW, List<int[]> out) {
+		if (!v.isShown() || (v.getAlpha() < 0.9f) || (v.getWidth() == 0) || (v.getHeight() == 0)) return;
+		boolean leaf = !(v instanceof android.view.ViewGroup g) || (g.getChildCount() == 0);
+		boolean text = (v instanceof TextView t) && (t.length() > 0);
+		if (((v.getBackground() != null) || text || (v instanceof android.widget.ImageView)) && (v.getWidth() < bodyW - 2)) {
+			int[] p = new int[2];
+			v.getLocationOnScreen(p);
+			out.add(new int[]{p[0], p[1], p[0] + v.getWidth(), p[1] + v.getHeight(), (v.getBackground() != null) ? 1 : 0});
+		}
+		if (leaf || (v instanceof android.widget.HorizontalScrollView)) return;
+		android.view.ViewGroup vg = (android.view.ViewGroup) v;
+		for (int i = 0; i < vg.getChildCount(); i++) surfaces(vg.getChildAt(i), bodyW, out);
+	}
+
+	private static String spacing(MainActivityDelegate a, boolean bottom, boolean home) {
+		StringBuilder out = new StringBuilder();
+		me.aap.fermata.ui.view.YoldaRail rail = a.getYoldaRail();
+		if ((rail == null) || !rail.isShown()) return "sol sütun yok";
+		float d = rail.getResources().getDisplayMetrics().density;
+		View mic = rail.getMicButton();
+		int[] mp = new int[2], bp = new int[2], root = new int[2];
+		mic.getLocationOnScreen(mp);
+		View body = a.getBody(), dec = mic.getRootView();
+		body.getLocationOnScreen(bp);
+		dec.getLocationOnScreen(root);
+		List<int[]> s = new ArrayList<>();
+		surfaces(a.getActiveFragment().getView(), body.getWidth(), s);
+		if (s.isEmpty()) return "sayfa boş";
+		int l = Integer.MAX_VALUE, r = 0, b = 0, first = Integer.MAX_VALUE;
+		for (int[] x : s) {
+			if (x[4] == 1) {
+				l = Math.min(l, x[0]);
+				r = Math.max(r, x[2]);
+				b = Math.max(b, x[3]);
+			}
+			if (x[1] >= bp[1] + 66 * d) first = Math.min(first, x[1]);
+		}
+		near(out, "sütun → içerik", (l - mp[0] - mic.getWidth()) / d, 16);
+		near(out, "sağ kenar", (root[0] + dec.getWidth() - r) / d, 24);
+		near(out, "ilk kart", (first - bp[1]) / d, 74);
+		if (bottom) near(out, "alt çizgi", (mp[1] + mic.getHeight() - b) / d, 0);
+		View strip = home ? findStrip(body) : null;
+		if (strip != null) {
+			android.view.ViewGroup st = (android.view.ViewGroup) strip, outer = (android.view.ViewGroup) strip.getParent();
+			for (int i = 1; i < st.getChildCount(); i++) near(out, "şerit arası", (st.getChildAt(i).getLeft() - st.getChildAt(i - 1).getRight()) / d, 10);
+			android.view.ViewGroup row = (android.view.ViewGroup) outer.getChildAt(outer.indexOfChild(strip) - 1);
+			near(out, "kart → şerit", (strip.getTop() - row.getBottom()) / d, 10);
+			android.view.ViewGroup right = (android.view.ViewGroup) row.getChildAt(row.getChildCount() - 1);
+			android.view.ViewGroup grid = (android.view.ViewGroup) ((android.view.ViewGroup) right.getChildAt(0)).getChildAt(0);
+			near(out, "satır arası", (grid.getChildAt(1).getTop() - grid.getChildAt(0).getBottom()) / d, 10);
+			if (row.getChildCount() > 1) near(out, "oynatıcı → kart", (right.getLeft() + right.getPaddingLeft() - row.getChildAt(0).getRight()) / d, 10);
+		}
+		return out.toString();
+	}
+
+	private static void near(StringBuilder out, String what, float is, float want) {
+		if (Math.abs(is - want) > 1.6f) out.append(what).append(' ').append(Math.round(is)).append(" (").append(Math.round(want)).append(" olmalı); ");
+	}
+
 	/** Kart düzenleme penceresi taşırken (▼ ve sürükleme) açık kalmalı, sıra kaydedilmeli, kapatınca ana ekran dönmeli. */
 	@Test
 	public void duzenlerkenPencereKapanmaz() {

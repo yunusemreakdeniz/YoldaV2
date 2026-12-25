@@ -154,15 +154,40 @@ public final class YoldaKit {
 		YoldaGlass.paint(v, g);
 	}
 
+	/** Sayfanın kart sütunu: sol sütunlu düzende öğe araları ortak ölçüde ({@link YoldaStyle#GAP}). */
+	private static final class PageCol extends LinearLayout {
+		PageCol(Context c) {
+			super(c);
+			setOrientation(VERTICAL);
+		}
+	}
+
+	/** Sayfanın başlık satırı. */
+	private static final class HeadRow extends LinearLayout {
+		HeadRow(Context c) {
+			super(c);
+			setGravity(Gravity.CENTER_VERTICAL);
+		}
+	}
+
+	/** Ortak düzende araya konacak boşluk: başlıktan sonra ve kartlar arasında hep aynı; etiket kendi kartına yakın. */
+	private static int pageGap(LinearLayout parent, int topDp) {
+		if (!(parent instanceof PageCol) || !YoldaStyle.v5Wanted(parent.getContext())) return topDp;
+		View prev = parent.getChildAt(parent.getChildCount() - 1);
+		if (prev instanceof HeadRow) return YoldaStyle.GAP;
+		boolean label = (prev instanceof TextView tv) && (tv.getBackground() == null);
+		return ((topDp > 8) || ((topDp == 8) && !label)) ? YoldaStyle.GAP : topDp;
+	}
+
 	/** Kaydırılan sayfa: kenar boşlukları tutarlı, altta oynatıcıya yer. */
 	public static LinearLayout page(FrameLayout root, Context c) {
 		YoldaStyle.applyScreenBackground(root, theme(c));
 		ScrollView sv = new ScrollView(c);
 		sv.setVerticalScrollBarEnabled(false);
 		sv.setClipToPadding(false);
-		LinearLayout col = vbox(c);
+		LinearLayout col = new PageCol(c);
 		boolean w = wide(c);
-		col.setPadding(dp(c, YoldaStyle.side(c)), dp(c, YoldaStyle.top(c)), dp(c, YoldaStyle.side(c)), dp(c, w ? 24 : 160));
+		col.setPadding(dp(c, YoldaStyle.side(c)), dp(c, YoldaStyle.top(c)), dp(c, YoldaStyle.side(c)), dp(c, YoldaStyle.edge(c, w ? 24 : 160)));
 		sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 		root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
 		return col;
@@ -170,7 +195,8 @@ public final class YoldaKit {
 
 	/** Başlık satırı: başlık + alt satır, sağda eylem(ler). */
 	public static View header(Context c, String title, @Nullable String sub, @Nullable View... actions) {
-		LinearLayout row = hbox(c);
+		LinearLayout row = new HeadRow(c);
+		boolean v5 = YoldaStyle.v5Wanted(c); // ortak düzen: başlık satırı her sayfada aynı yükseklikte
 		LinearLayout tl = vbox(c);
 		TextView tv = one(c, title, YoldaStyle.titleSp(c), true, theme(c).ink);
 		// dar dikey ekranda, yanında düğme varken başlık "…" ile kesilmesin: 18 sp'ye dek küçülür
@@ -178,13 +204,15 @@ public final class YoldaKit {
 		shrinkable(tv);
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tv, Math.min(18, max), Math.max(18, max), 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP);
+		if (v5) tv.setIncludeFontPadding(false);
 		tl.addView(tv, new LinearLayout.LayoutParams(-1, -2));
 		if ((sub != null) && !sub.isEmpty()) {
-			TextView sv = text(c, sub, 14, false, YoldaGlass.liquid(c) ? 0xE6FFFFFF : theme(c).muted);
+			TextView sv = text(c, sub, v5 ? 13 : 14, false, YoldaGlass.liquid(c) ? 0xE6FFFFFF : theme(c).muted);
 			sv.setMaxLines(2); // uzun durum satırı ("Alınamadı (internet …") iki satıra iner
 			sv.setEllipsize(TextUtils.TruncateAt.END);
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-			lp.topMargin = dp(c, 4);
+			lp.topMargin = dp(c, v5 ? 2 : 4);
+			if (v5) sv.setIncludeFontPadding(false);
 			tl.addView(sv, lp);
 		}
 		row.addView(tl, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -193,10 +221,10 @@ public final class YoldaKit {
 			ViewGroup.LayoutParams own = a.getLayoutParams();
 			LinearLayout.LayoutParams lp = (own != null) ? new LinearLayout.LayoutParams(own.width, own.height)
 					: new LinearLayout.LayoutParams(-2, -2);
-			lp.leftMargin = dp(c, 8);
+			lp.leftMargin = dp(c, YoldaStyle.gap(c, 8));
 			row.addView(a, lp);
 		}
-		row.setMinimumHeight(dp(c, 56));
+		row.setMinimumHeight(dp(c, v5 ? YoldaStyle.TITLE_ROW : 56));
 		return row;
 	}
 
@@ -204,7 +232,7 @@ public final class YoldaKit {
 	public static <V extends View> V add(LinearLayout parent, V v, int topDp) {
 		ViewGroup.LayoutParams own = v.getLayoutParams();
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, ((own != null) && (own.height > 0)) ? own.height : -2);
-		if (parent.getChildCount() > 0) lp.topMargin = dp(parent.getContext(), topDp);
+		if (parent.getChildCount() > 0) lp.topMargin = dp(parent.getContext(), pageGap(parent, topDp));
 		parent.addView(v, lp);
 		return v;
 	}
@@ -224,7 +252,7 @@ public final class YoldaKit {
 	public static LinearLayout[] columns(LinearLayout parent, float leftWeight, float rightWeight) {
 		Context c = parent.getContext();
 		Adaptive box = new Adaptive(c, leftWeight, rightWeight);
-		LinearLayout l = vbox(c), r = vbox(c);
+		LinearLayout l = new PageCol(c), r = new PageCol(c);
 		box.addView(l);
 		box.addView(r);
 		add(parent, box);
@@ -250,8 +278,8 @@ public final class YoldaKit {
 				setOrientation(side ? HORIZONTAL : VERTICAL);
 				LayoutParams a = side ? new LayoutParams(0, -2, lw) : new LayoutParams(-1, -2);
 				LayoutParams b = side ? new LayoutParams(0, -2, rw) : new LayoutParams(-1, -2);
-				if (side) b.leftMargin = dp(getContext(), 14);
-				else b.topMargin = dp(getContext(), 14);
+				if (side) b.leftMargin = dp(getContext(), YoldaStyle.gap(getContext(), 14));
+				else b.topMargin = dp(getContext(), YoldaStyle.gap(getContext(), 14));
 				getChildAt(0).setLayoutParams(a);
 				getChildAt(1).setLayoutParams(b);
 			}
@@ -276,7 +304,7 @@ public final class YoldaKit {
 			super(c);
 			setOrientation(VERTICAL);
 			this.minCellDp = minCellDp;
-			this.gapDp = gapDp;
+			this.gapDp = YoldaStyle.gap(c, gapDp);
 			this.cells = cells;
 		}
 
@@ -309,7 +337,7 @@ public final class YoldaKit {
 		for (View v : cells) fitText(v);
 		for (int i = 0; i < cells.length; i++) {
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-			if (i > 0) lp.leftMargin = dp(c, gapDp);
+			if (i > 0) lp.leftMargin = dp(c, YoldaStyle.gap(c, gapDp));
 			row.addView(cells[i], lp);
 		}
 		return row;
@@ -321,7 +349,7 @@ public final class YoldaKit {
 		for (int i = 0; i < cells.size(); i += cols) {
 			View[] rowCells = new View[cols];
 			for (int k = 0; k < cols; k++) rowCells[k] = (i + k < cells.size()) ? cells.get(i + k) : new View(c);
-			add(col, grid(c, gapDp, rowCells), gapDp);
+			add(col, grid(c, gapDp, rowCells), YoldaStyle.gap(c, gapDp));
 		}
 		return col;
 	}

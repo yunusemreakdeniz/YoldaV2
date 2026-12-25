@@ -95,13 +95,13 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		t = YoldaStyle.current(ctx);
 		MainActivityDelegate a = getActivityDelegate();
-		int side = YoldaStyle.compact(ctx) ? 16 : 22;
+		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 22);
 
 		FrameLayout root = new FrameLayout(ctx);
 		YoldaStyle.applyScreenBackground(root, t);
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(0, dp(10), 0, 0);
+		col.setPadding(0, dp(YoldaStyle.v5Wanted(ctx) ? YoldaStyle.TOP : 10), 0, 0);
 		root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
 		// Üst: logo, durum, "YouTube'u aç" (tam site gerekirse)
@@ -109,6 +109,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		top.setOrientation(LinearLayout.HORIZONTAL);
 		top.setGravity(Gravity.CENTER_VERTICAL);
 		top.setPadding(dp(side), 0, dp(side), 0);
+		if (YoldaStyle.v5Wanted(ctx)) top.setMinimumHeight(dp(YoldaStyle.TITLE_ROW));
 		ImageView logo = new ImageView(ctx);
 		logo.setImageResource(R.drawable.yi_brand_youtube);
 		top.addView(logo, new LinearLayout.LayoutParams(dp(34), dp(26)));
@@ -196,14 +197,14 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 			return false;
 		});
 		FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, dp(YoldaStyle.DECK ? YoldaStyle.VOICE_DP : 52), Gravity.BOTTOM);
-		slp.setMargins(dp(YoldaStyle.searchLeft(ctx)), 0, dp(22), dp(YoldaStyle.DECK ? YoldaStyle.VOICE_BOTTOM_DP : 14));
+		slp.setMargins(dp(YoldaStyle.searchLeft(ctx)), 0, dp(YoldaStyle.edge(ctx, 22)), dp(YoldaStyle.edge(ctx, YoldaStyle.DECK ? YoldaStyle.VOICE_BOTTOM_DP : 14)));
 		if (car) {
 			search.setVisibility(View.GONE);
 			search.setElevation(0);
 			LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(52));
 			sl.setMargins(dp(side), dp(10), dp(side), 0);
 			col.addView(search, 1, sl);
-			grid.setPadding(dp(side), dp(12), dp(side), dp(20));
+			grid.setPadding(dp(side), dp(YoldaStyle.gap(ctx, 12)), dp(side), dp(YoldaStyle.edge(ctx, 20)));
 		} else if (YoldaStyle.v5) { // v5 (tasarım): arama üst satırda, durum yazısının yerinde; altta kartların üstüne binmez
 			search.setElevation(0);
 			search.setTextSize(15 * YoldaStyle.textScale(ctx));
@@ -214,7 +215,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 			sl.leftMargin = dp(14);
 			sl.rightMargin = dp(10);
 			top.addView(search, at + 1, sl);
-			grid.setPadding(dp(side), dp(12), dp(side), dp(20));
+			grid.setPadding(dp(side), dp(YoldaStyle.gap(ctx, 12)), dp(side), dp(YoldaStyle.edge(ctx, 20)));
 		} else {
 			root.addView(YoldaStyle.bottomScrim(ctx, t), YoldaStyle.bottomScrimLp(ctx));
 			root.addView(search, slp);
@@ -302,7 +303,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 				load(c[0], c[1]);
 			});
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-			if (chips.getChildCount() > 0) lp.leftMargin = dp(8);
+			if (chips.getChildCount() > 0) lp.leftMargin = dp(YoldaStyle.gap(ctx, 8));
 			chips.addView(v, lp);
 		}
 	}
