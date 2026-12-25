@@ -451,8 +451,21 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!(card instanceof LinearLayout l) || (l.getChildCount() < 4) || !(l.getChildAt(3) instanceof TextView t)) return;
 		int pad = 0;
 		if (signed && (card.getForeground() instanceof YoldaSignatureDrawable s))
-			pad = Math.max(0, s.widthFor(card.getHeight()) - card.getPaddingRight() + Math.round(4 * t.getResources().getDisplayMetrics().density));
+			pad = Math.max(0, s.widthFor(card.getWidth(), card.getHeight()) - card.getPaddingRight() + Math.round(4 * t.getResources().getDisplayMetrics().density));
 		if (t.getPaddingRight() != pad) t.setPadding(t.getPaddingLeft(), t.getPaddingTop(), pad, t.getPaddingBottom());
+		// yine sığmıyorsa "95 ka…" yerine yalnız ilk parça ("95 kanal"); imza başka karta geçince yazının tamamı döner
+		if (signed) {
+			String s = t.getText().toString();
+			int dot = s.indexOf(" · ");
+			if ((dot > 0) && (card.getWidth() > 0) && (t.getPaint().measureText(s) > card.getWidth() - card.getPaddingLeft()
+					- card.getPaddingRight() - pad)) {
+				t.setTag(s);
+				t.setText(s.substring(0, dot));
+			}
+		} else if (t.getTag() instanceof String s) {
+			t.setTag(null);
+			t.setText(s);
+		}
 	}
 
 	/** Başlık / oynatıcı içine konan küçük imza. */
