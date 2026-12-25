@@ -2135,11 +2135,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		HorizontalScrollView chs = new HorizontalScrollView(ctx);
 		chs.setHorizontalScrollBarEnabled(false);
 		LinearLayout chips = hrow(ctx);
+		boolean tight = YoldaStyle.widthDp(ctx) < 700; // en dar araç ekranında dört düğme de sığsın ("TV" yarım kalıyordu)
 		for (int i = 0; i < QUICK.length; i++) {
 			String nm = (String) QUICK[i][0];
 			LinearLayout ch = hrow(ctx);
 			ch.setGravity(Gravity.CENTER_VERTICAL);
-			ch.setPadding(dp(14), 0, dp(18), 0);
+			ch.setPadding(dp(tight ? 8 : 14), 0, dp(tight ? 9 : 18), 0);
 			ch.setBackground(kWell(999, false, accent));
 			ch.setClickable(true);
 			ch.setContentDescription(nm);
@@ -2149,12 +2150,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			ic.setImageResource((int) QUICK[i][1]);
 			if ((int) QUICK[i][1] != R.drawable.yi_brand_ytmusic) ic.setImageTintList(ColorStateList.valueOf(accent));
 			ch.addView(ic, new LinearLayout.LayoutParams(dp(20), dp(20)));
-			TextView tx = text(ctx, nm, 15, true, K_TEXT);
-			tx.setPadding(dp(8), 0, 0, 0);
+			TextView tx = text(ctx, nm, tight ? 14 : 15, true, K_TEXT);
+			tx.setPadding(dp(tight ? 5 : 8), 0, 0, 0);
 			tx.setSingleLine(true);
 			ch.addView(tx);
 			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, dp(48));
-			if (i > 0) cl.leftMargin = dp(10);
+			if (i > 0) cl.leftMargin = dp(tight ? 6 : 10);
 			chips.addView(ch, cl);
 		}
 		chs.addView(chips);

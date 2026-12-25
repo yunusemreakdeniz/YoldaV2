@@ -120,6 +120,11 @@ public class YoldaCarSimTest {
 					if ((nt != null) && (nt.getLayout() != null) && (nt.getMaxLines() == 1) && ((nt.getLayout().getLineEnd(0) < nt.length())
 							|| (nt.getLayout().getEllipsisCount(0) > 0))) why += "\"" + s + "\" kesik; ";
 				}
+				if ("dash".equals(view)) { // Panel şeridinin son düğmesi yarım kalmasın
+					android.widget.TextView tv = byStart(bodyV, "TV");
+					android.graphics.Rect vis = new android.graphics.Rect();
+					if ((tv == null) || !tv.getGlobalVisibleRect(vis) || (vis.width() < tv.getWidth())) why += "Panel şeridinde TV kesik; ";
+				}
 				if (!why.isEmpty()) fails.add(view + ": " + why);
 				return why.isEmpty();
 			});
