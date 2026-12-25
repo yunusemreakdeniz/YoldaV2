@@ -3144,7 +3144,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			il.width = il.height = dp(26);
 			bf.getChildAt(0).setLayoutParams(il);
 		}
-		if (rh < dp(96)) f.getChildAt(3).setVisibility(View.GONE);
+		View sub = f.getChildAt(3);
+		if (rh < dp(96)) sub.setVisibility(View.GONE);
+		else f.post(() -> { // alt yazı karta tam sığmıyorsa yarım görünmesin
+			if ((f.getHeight() > 0) && (sub.getVisibility() == View.VISIBLE)
+					&& (sub.getBottom() > f.getHeight() - dp(4))) sub.setVisibility(View.GONE);
+		});
 	}
 
 	/**

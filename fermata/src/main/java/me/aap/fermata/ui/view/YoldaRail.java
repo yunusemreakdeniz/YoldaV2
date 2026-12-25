@@ -244,6 +244,7 @@ public final class YoldaRail extends LinearLayout {
 		mtx.setPadding(dp(8), 0, 0, 0);
 		TextView m1 = micTitle = text(ctx, "Merhaba Yolda", 17, true, 0xFFF3D48F);
 		m1.setMaxLines(1);
+		m1.setGravity(Gravity.CENTER_VERTICAL); // küçülünce satırın üstünde kalmasın, düğmede ortalı dursun
 		// "Merhaba Yolda" dar sütunda 16 sp ile sığmıyordu ("Merhaba Yo"): alana göre 11-16 sp küçülür
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(m1, 11, 17, 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -413,7 +414,7 @@ public final class YoldaRail extends LinearLayout {
 		menuKey = key;
 		menu.removeAllViews();
 		boolean two = avail >= 2 * 44 + 8; // iki sıra sığıyor
-		int h = two ? Math.min(92, (avail - 8) / 2) : Math.max(36, Math.min(64, avail));
+		int h = two ? Math.min(120, (avail - 8) / 2) : Math.max(36, Math.min(64, avail));
 		if (!home) {
 			Tile back = new Tile("Geri", "Geri", R.drawable.yi_left, v -> a.yoldaBack());
 			Tile hm = new Tile("Ana sayfa", "Ana sayfa", R.drawable.yi_home_fill, v -> a.yoldaGoHome());

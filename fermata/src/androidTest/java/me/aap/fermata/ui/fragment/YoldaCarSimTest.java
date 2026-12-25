@@ -235,6 +235,15 @@ public class YoldaCarSimTest {
 		boolean end = false;
 		for (int i = 0; i < grid.getChildCount(); i++) if (Math.abs(span(grid.getChildAt(i))[1] - area[1]) <= 1) end = true;
 		if (!end) out.append("kart altı oynatıcı altıyla aynı değil (").append(area[1]).append("); ");
+		for (int i = 0; i < grid.getChildCount(); i++) { // kart yazıları kartın dışına taşıp yarım kalmasın
+			android.view.ViewGroup r = (android.view.ViewGroup) grid.getChildAt(i);
+			for (int j = 0; j < r.getChildCount(); j++) if (r.getChildAt(j) instanceof android.view.ViewGroup card)
+				for (int k = 0; k < card.getChildCount(); k++) {
+					View x = card.getChildAt(k);
+					if ((x instanceof TextView tx) && x.isShown() && (tx.length() > 0) && (x.getBottom() > card.getHeight()))
+						out.append("kart yazısı yarım: ").append(tx.getText()).append("; ");
+				}
+		}
 		View last = rail.getLastMenuRow();
 		if (last == null) out.append("sol menü boş; ");
 		else same(out, "sol menü alt", span(last)[1], area[1]);
