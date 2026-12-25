@@ -409,6 +409,13 @@ public class YoldaPlaybackTest {
 		});
 		waitIdle(800);
 		assertTrue("Şimdi çalıyor açılmalı", onMain(YoldaNowPlaying::isShown));
+		for (String cmd : new String[]{"mkdir -p /data/local/tmp/yolda-ui", "screencap -p /data/local/tmp/yolda-ui/simdi_caliyor_radyo.png"}) {
+			try (java.io.InputStream in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+					androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(cmd))) {
+				while (in.read() >= 0) continue;
+			} catch (java.io.IOException ignore) {
+			}
+		}
 		int before = onMain(MainActivityDelegate::getActiveFragmentId);
 		onMain(a -> {
 			a.onBackPressed();
