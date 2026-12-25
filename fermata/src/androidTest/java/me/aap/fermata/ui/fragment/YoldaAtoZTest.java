@@ -949,6 +949,14 @@ public class YoldaAtoZTest {
 			waitIdle(3000);
 			assertFalse("Destede video bölünmüş (sağda dar şerit) kalmamalı", onMain(a -> a.getBody().isBothMode()));
 			shot("deste_video_sonrasi");
+			// "çalan" hapının uzun adı kapsülü taşırıyordu: Ayarlar ekranın dışında kalıyordu
+			String cut = onMain(a -> {
+				View b = byDesc(deck(a).getView(), "Ayarlar");
+				if (b == null) return "Ayarlar düğmesi yok";
+				android.graphics.Rect r = new android.graphics.Rect();
+				return (b.getGlobalVisibleRect(r) && (r.width() >= b.getWidth() - 1)) ? "" : "Ayarlar düğmesi kesik";
+			});
+			assertEquals("Video çalarken üst satır", "", cut);
 			// tam ekran video: geri ve ✕
 			onMain(a -> {
 				a.getBody().setMode(me.aap.fermata.ui.view.BodyLayout.Mode.VIDEO);
@@ -2378,6 +2386,13 @@ public class YoldaAtoZTest {
 			View rail = onMain(a -> byDesc(((android.app.Activity) a.getContext()).getWindow().getDecorView(), "Hız ve radar"));
 			assertNotNull("Video üstünde radar göstergesi görünmeli", rail);
 			shot("video_radar");
+			float dens = ctx().getResources().getDisplayMetrics().density;
+			int railTop = onMain(a -> {
+				int[] xy = new int[2];
+				rail.getLocationOnScreen(xy);
+				return xy[1];
+			});
+			assertTrue("Gösterge video düğmelerinin altında olmalı: " + Math.round(railTop / dens) + " dp", railTop >= 66 * dens);
 			int top = onMain(a -> {
 				int[] xy = new int[2];
 				rail.getLocationOnScreen(xy);

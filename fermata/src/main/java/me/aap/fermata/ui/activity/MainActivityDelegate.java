@@ -2919,7 +2919,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			lp.endToEnd = ConstraintLayout.LayoutParams.UNSET;
 			lp.bottomToTop = ConstraintLayout.LayoutParams.UNSET;
 			lp.leftMargin = toIntPx(ctx, 20);
-			lp.topMargin = toIntPx(ctx, 20);
+			// video düğmelerinin (Geri, Yol, kalite) altında: hız yazısı Geri düğmesinin üstüne biniyordu
+			lp.topMargin = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, 74);
 			lp.verticalBias = 0f;
 		} else {
 			View anchor = (deckPark != null) ? deckPark : (deckPrev != null) ? deckPrev : voiceButton;

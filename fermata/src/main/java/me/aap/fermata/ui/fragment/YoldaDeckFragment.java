@@ -4293,7 +4293,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		playing.setGravity(Gravity.CENTER_VERTICAL);
 		playing.setPadding(dp(16), 0, dp(18), 0);
 		// dar ekranda ve araçta (hız hapı da var) yalnız simge: üst satır taşmasın (ayarlar düğmesi kesiliyordu)
-		pillIconOnly = car || YoldaStyle.v5 || (YoldaStyle.widthDp(ctx) < 600); // v5: Düzenle hapına yer kalsın
+		pillIconOnly = car || YoldaStyle.v5 || (YoldaStyle.widthDp(ctx) < ((deckSide != null) ? 840 : 600)); // sol sütun varsa satır dar: uzun ad Tema ve Ayarlar'ı taşırıyordu
 		playing.setMaxWidth(dp(car ? 340 : 260));
 		if (pillIconOnly) {
 			playing.setPadding(0, 0, 0, 0);
@@ -4643,7 +4643,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (on) {
 			// YouTube'da sayfanın başlığı (şarkı / video adı), TV ve radyoda kanalın adı
 			String mt = me.aap.fermata.ui.view.YoldaPlayerBar.isYoutube(cb) ? YoldaNowPlaying.titleOf(cb) : null;
-			name = ((mt != null) && !mt.isEmpty()) ? mt : pi.getName();
+			name = YoldaPlayHistory.cleanTitle(((mt != null) && !mt.isEmpty()) ? mt : pi.getName()); // adres → okunur ad
 		}
 		String txt = on ? (pillIconOnly ? (pi.isVideo() ? "▶" : "♪") : ((pi.isVideo() ? "▶  " : "♪  ") + name)) : "";
 		if (!txt.contentEquals(p.getText())) {
