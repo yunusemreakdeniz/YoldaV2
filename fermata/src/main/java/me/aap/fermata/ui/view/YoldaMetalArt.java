@@ -192,7 +192,7 @@ public final class YoldaMetalArt extends Drawable {
 
 		/** Çizim yazıların üstünde kalan yerde: alçak kartta küçülür, yazının genişliğini daraltmaz. */
 		static float width(int w, int h, float d) {
-			float text = (h < 96 * d) ? 44 : (h < 120 * d) ? 58 : 66; // çok alçak kartta alt yazı yok
+			float text = (h < 96 * d) ? 44 : (h < 120 * d) ? 65 : 68; // çok alçak kartta alt yazı yok
 			return Math.min(w * 0.72f, Math.max(26 * d, h - text * d) * W / H);
 		}
 

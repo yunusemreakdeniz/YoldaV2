@@ -32,7 +32,7 @@ final class YoldaWaves {
 		this.gain = gain;
 		for (int i = 0; i <= N; i++) env[i] = (float) Math.pow(Math.sin(Math.PI * i / N), 0.7);
 		env[0] = env[N] = 0f;
-		p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
+		p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SCREEN)); // toplamada çizginin ortası beyaza doyuyor, koyu camın altında gri görünüyordu
 		p.setStrokeCap(Paint.Cap.BUTT);
 		p.setStrokeJoin(Paint.Join.ROUND);
 	}
@@ -104,7 +104,7 @@ final class YoldaWaves {
 				YoldaStyle.alpha(tone.lo(), .75f), YoldaStyle.alpha(tone.lo(), 0f)}, null, Shader.TileMode.CLAMP);
 		line = new LinearGradient(0, 0, w, 0, new int[]{YoldaStyle.alpha(tone.m(), 0f), tone.m(), tone.m(), YoldaStyle.alpha(tone.m(), 0f)},
 				new float[]{0f, .12f, .88f, 1f}, Shader.TileMode.CLAMP);
-		spark = new LinearGradient(0, 0, w * .28f, 0, new int[]{YoldaStyle.alpha(tone.hi(), 0f), tone.hi(), YoldaStyle.alpha(tone.hi(), 0f)},
+		spark = new LinearGradient(0, 0, w * .28f, 0, new int[]{YoldaStyle.alpha(tone.m(), 0f), tone.m(), YoldaStyle.alpha(tone.m(), 0f)},
 				null, Shader.TileMode.CLAMP);
 	}
 
@@ -149,7 +149,7 @@ final class YoldaWaves {
 			mx.setTranslate(((phase * .16f + l * .17f) % 1.6f - .3f) * w, 0);
 			spark.setLocalMatrix(mx);
 			p.setShader(spark);
-			p.setAlpha(Math.round(255 * Math.min(1f, a * 1.7f + .16f)));
+			p.setAlpha(Math.round(255 * Math.min(.8f, a * 1.5f + .16f)));
 			if (thick) c.drawPath(path, p);
 			else c.drawLines(pts, p);
 		}

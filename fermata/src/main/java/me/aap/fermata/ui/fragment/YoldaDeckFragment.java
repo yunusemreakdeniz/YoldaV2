@@ -9920,7 +9920,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			v.addView(line, llp);
 		}
 
-		TextView sub = text(ctx, lk.sub, lowFx ? 17 : 15, lowFx, noble ? 0xFFA3A8B5 : (lowFx ? 0xF2FFFFFF : 0xD9FFFFFF));
+		TextView sub = text(ctx, lk.sub, lowFx ? 17 : 15, lowFx, YoldaMetal.on(ctx) ? YoldaStyle.alpha(YoldaMetal.tone(ctx).hi(), 0.74f)
+				: noble ? 0xFFA3A8B5 : (lowFx ? 0xF2FFFFFF : 0xD9FFFFFF));
 		sub.setMaxLines(Math.max(bigCard() ? 3 : 1, fz.subLines()));
 		sub.setEllipsize(TextUtils.TruncateAt.END);
 		if (bigCard() && !fz.row()) sub.setTextSize(24 * YoldaStyle.textScale(ctx)); // geniş kart: ortası boş kalmasın
