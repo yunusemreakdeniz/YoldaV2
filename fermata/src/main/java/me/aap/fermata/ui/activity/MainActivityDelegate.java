@@ -1660,6 +1660,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			tl.bottomMargin = m;
 			tb.setLayoutParams(tl);
 		}
+		updateBodyTopPadding();
 	}
 
 	private int yoldaTopTop;
@@ -1686,8 +1687,19 @@ public class MainActivityDelegate extends ActivityDelegate
 		int left = (me.aap.fermata.ui.view.YoldaStyle.sideRail(getContext()) && yolda && (id != R.id.home_fragment)
 				&& !videoMode && !yoldaPageBarOn) // sayfa çubuğu varken kabuk payı yok (içerik çubuğun yanında)
 				? toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp() - 8) : 0;
-		if ((body.getPaddingTop() != top) || (body.getPaddingLeft() != left))
-			body.setPadding(left, top, body.getPaddingRight(), body.getPaddingBottom());
+		int bottom = toolbarCover();
+		if ((body.getPaddingTop() != top) || (body.getPaddingLeft() != left) || (body.getPaddingBottom() != bottom))
+			body.setPadding(left, top, body.getPaddingRight(), bottom);
+	}
+
+	/** Liste sayfalarında (Ayarlar, Favoriler, Klasörler…) alttaki araç çubuğunun gövdeyi kapladığı pay: başlık satırların üstüne binmesin. */
+	private int toolbarCover() {
+		var f = getActiveFragment();
+		if (videoMode || !((f instanceof me.aap.fermata.ui.fragment.SettingsFragment)
+				|| (f instanceof me.aap.fermata.ui.fragment.MediaLibFragment))) return 0;
+		View tb = findViewById(R.id.tool_bar);
+		if ((tb == null) || (tb.getVisibility() != VISIBLE) || (tb.getHeight() == 0) || !body.isFrameMode()) return 0;
+		return Math.max(0, Math.min(body.getHeight() / 2, body.getBottom() - tb.getTop()));
 	}
 
 	private static boolean yoldaPage(int id) {

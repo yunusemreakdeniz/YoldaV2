@@ -678,6 +678,17 @@ public class YoldaUiUxTest {
 						return (b != null) && b.isShown();
 					});
 					if (bar) all.add(size + " " + nm + ": araç çubuğunda ikinci geri düğmesi");
+					if (id == R.id.settings_fragment) {
+						int over = onMain(a -> {
+							View l = a.findViewById(me.aap.utils.R.id.prefs_list_view), tb = a.getToolBar();
+							if ((l == null) || !tb.isShown()) return 0;
+							int[] x = new int[2], y = new int[2];
+							l.getLocationOnScreen(x);
+							tb.getLocationOnScreen(y);
+							return x[1] + l.getHeight() - y[1];
+						});
+						if (over > 2) all.add(size + " Ayarlar: başlık listenin üstüne biniyor " + over + " px");
+					}
 				}
 				if (shown != (id == R.id.folders_fragment)) all.add(size + " " + nm + ": yüzen düğme " + (shown ? "görünüyor" : "yok"));
 			}

@@ -434,7 +434,9 @@ public class ToolBarView extends ConstraintLayout implements ActivityListener,
 			}
 
 			default int getBackButtonVisibility(ActivityFragment f) {
-				return f.getActivityDelegate().isRootPage() ? GONE : VISIBLE;
+				// geri başka yerde (sol sütun / sayfa çubuğu) varsa araç çubuğunda ikinci ← yok
+				var a = f.getActivityDelegate();
+				return (a.isRootPage() || a.hidesPlainFloatingButton()) ? GONE : VISIBLE;
 			}
 		}
 

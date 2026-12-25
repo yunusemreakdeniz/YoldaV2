@@ -26,8 +26,8 @@ public class ForcedVisibilityButton extends ImageButton {
 
 	@Override
 	public void setVisibility(int visibility) {
-		if (forced) this.visibility = visibility;
-		else super.setVisibility(visibility);
+		this.visibility = visibility; // hep saklanır: zorlama hiç açılmadan kapatılınca düğme yanlışlıkla görünür oluyordu
+		if (!forced) super.setVisibility(visibility);
 	}
 
 	public void forceVisibility(boolean force) {
