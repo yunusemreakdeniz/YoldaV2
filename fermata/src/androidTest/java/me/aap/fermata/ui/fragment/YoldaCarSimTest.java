@@ -55,6 +55,7 @@ public class YoldaCarSimTest {
 	@Before
 	public void start() throws Exception {
 		MainActivityDelegate.skipSetupThisRun = true;
+		MainActivityDelegate.yoldaPageError = null;
 		String pkg = ctx().getPackageName();
 		for (String p : new String[]{"android.permission.READ_EXTERNAL_STORAGE", "android.permission.READ_MEDIA_AUDIO",
 				"android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_IMAGES", "android.permission.RECORD_AUDIO",
@@ -80,6 +81,7 @@ public class YoldaCarSimTest {
 		shell("wm density reset");
 		prefs().edit().remove(YoldaDeckFragment.PREF_CAR_PANO).remove(YoldaDeckFragment.PREF_CAR_GRID)
 				.remove(YoldaDeckFragment.PREF_CAR_DASH).commit();
+		org.junit.Assert.assertNull("Açılamayan sayfa", MainActivityDelegate.yoldaPageError);
 	}
 
 	/** Araç bağlanıp koptukça (ekran açılıp kapandıkça) eski araç ekranı bellekte kalmamalı. */

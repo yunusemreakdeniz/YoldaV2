@@ -1219,7 +1219,9 @@ public final class YoldaStyle {
 
 	/** Alt menü + sesli asistan düğmesinin altında içerik kalmasın diye alt boşluk (dp). */
 	public static int bottom(android.content.Context c) {
-		return v5 ? INSET : 100; // v5: altta yüzen düğme / çubuk yok
+		if (v5) return INSET;
+		if (pageBar) return 16; // sayfa çubuğu yanda / üstte: altta yüzen düğme yok (kurulumda içeriğe yer kalmıyordu)
+		return 100; // v5: altta yüzen düğme / çubuk yok
 	}
 
 	// ---- menüler ve diyaloglar: koyu cam panel, büyük dokunma alanları ----

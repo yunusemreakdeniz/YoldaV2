@@ -9866,7 +9866,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			TextView hb = text(ctx, "", Math.round(fz.big() * 1.15f), true, 0xFFFFFFFF);
 			hb.setText(hero.big());
 			hb.setMaxLines(1);
-			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(hb, 24, Math.max(24, Math.round(fz.big() * 1.15f * cardTextScale)), 2,
+			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(hb, 24, Math.max(25, Math.round(fz.big() * 1.15f * cardTextScale)), 2,
 					android.util.TypedValue.COMPLEX_UNIT_SP);
 			hv.addView(hb, new LinearLayout.LayoutParams(-1, dp(Math.round(fz.big() * 1.3f))));
 			String hl = hero.l1() + (hero.l2().isEmpty() ? "" : "  ·  ");

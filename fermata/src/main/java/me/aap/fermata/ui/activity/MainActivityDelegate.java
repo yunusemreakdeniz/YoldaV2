@@ -1068,6 +1068,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			f = super.showFragment(id, input);
 		} catch (IllegalArgumentException ex) { // kurulamayan sayfa (eklenti yok vb.): uygulama düşmesin
 			if (!yoldaGoingBack && (prev != 0) && (prev != id) && !yoldaHistory.isEmpty()) yoldaHistory.pop();
+			yoldaPageError = id + ": " + ex.getMessage();
 			me.aap.fermata.ui.fragment.YoldaLog.add("Sayfa açılamadı (" + id + "): " + ex.getMessage());
 			me.aap.fermata.ui.view.YoldaStyle.toast(getContext(), "Bu sayfa şu an açılamıyor");
 			return null;
@@ -2567,6 +2568,10 @@ public class MainActivityDelegate extends ActivityDelegate
 	 * yataydayken araç ekranındaki destenin sol sütunu da gizleniyordu, araçta sol kısım hiç kalmıyordu.
 	 */
 	private boolean yoldaRailVisible;
+
+	/** Son açılamayan sayfa ve nedeni; testler her testin sonunda boş olmasını bekler. */
+	@Nullable
+	public static volatile String yoldaPageError;
 
 	public boolean isYoldaRailVisible() {
 		return yoldaRailVisible;

@@ -202,7 +202,8 @@ public final class YoldaKit {
 		// dar dikey ekranda, yanında düğme varken başlık "…" ile kesilmesin: 18 sp'ye dek küçülür
 		int max = Math.round(YoldaStyle.type(YoldaStyle.titleSp(c)) * YoldaStyle.textScale(c));
 		shrinkable(tv);
-		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tv, Math.min(18, max), Math.max(18, max), 1,
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tv, (max > 20) ? 18 : 14, Math.max(16, max), 1, // en küçük = en büyük olursa sayfa hiç açılmıyordu
+			
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		if (v5) tv.setIncludeFontPadding(false);
 		tl.addView(tv, new LinearLayout.LayoutParams(-1, -2));

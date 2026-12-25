@@ -73,6 +73,7 @@ public class YoldaUiUxTest {
 	@Before
 	public void start() {
 		MainActivityDelegate.skipSetupThisRun = true;
+		MainActivityDelegate.yoldaPageError = null;
 		String pkg = ctx().getPackageName();
 		for (String p : new String[]{"android.permission.READ_EXTERNAL_STORAGE", "android.permission.READ_MEDIA_AUDIO",
 				"android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_IMAGES", "android.permission.RECORD_AUDIO",
@@ -97,6 +98,7 @@ public class YoldaUiUxTest {
 		shell("settings put system font_scale 1.0");
 		if (scenario != null) scenario.close();
 		writeReport();
+		org.junit.Assert.assertNull("Açılamayan sayfa", MainActivityDelegate.yoldaPageError);
 	}
 
 	/**

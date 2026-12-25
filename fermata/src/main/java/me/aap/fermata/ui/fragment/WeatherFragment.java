@@ -96,6 +96,7 @@ public class WeatherFragment extends MainActivityFragment {
 	}
 
 	private void load(boolean force) {
+		if (getContext() == null) return; // sayfa etkinliğe bağlı değil (kurulumu yarım kaldı)
 		loading = true;
 		error = null;
 		render();
