@@ -254,8 +254,9 @@ public final class YoldaInfo {
 		}
 	}
 
+	/** Ağ takılırsa bir kez daha dener; yedek sunucusu olanlar (yakındaki yerler) iki değişkenli biçimi kullanır. */
 	static String get(String url) throws Exception {
-		return get(url, UA);
+		return YoldaNet.retry(() -> get(url, UA));
 	}
 
 	static String get(String url, String ua) throws Exception {

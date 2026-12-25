@@ -299,6 +299,10 @@ public final class YoldaWeather {
 	}
 
 	private static String get(String url) throws Exception {
+		return YoldaNet.retry(() -> getOnce(url));
+	}
+
+	private static String getOnce(String url) throws Exception {
 		HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
 		c.setConnectTimeout(8000);
 		c.setReadTimeout(10000);

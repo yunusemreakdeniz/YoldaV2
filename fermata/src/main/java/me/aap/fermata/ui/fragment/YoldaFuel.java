@@ -126,24 +126,27 @@ public final class YoldaFuel {
 		}
 	}
 
+	private static String download() throws Exception {
+		HttpURLConnection c = (HttpURLConnection) new URL(API).openConnection();
+		c.setConnectTimeout(8000);
+		c.setReadTimeout(15000);
+		c.setRequestProperty("User-Agent", "YoldaV2/2 (Android)");
+		try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+			byte[] b = new byte[16384];
+			for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+			return out.toString(StandardCharsets.UTF_8.name());
+		} finally {
+			c.disconnect();
+		}
+	}
+
 	/** Önbellek eskiyse ağdan yenile (arka planda çağır). @return güncel fiyatlar ya da önbellek */
 	@Nullable
 	public static Prices refresh(Context ctx, boolean force) {
 		SharedPreferences p = prefs(ctx);
 		if (!force && (System.currentTimeMillis() - p.getLong("at", 0) < TTL) && (cached(ctx) != null)) return cached(ctx);
 		try {
-			HttpURLConnection c = (HttpURLConnection) new URL(API).openConnection();
-			c.setConnectTimeout(8000);
-			c.setReadTimeout(15000);
-			c.setRequestProperty("User-Agent", "YoldaV2/2 (Android)");
-			String body;
-			try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-				byte[] b = new byte[16384];
-				for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
-				body = out.toString(StandardCharsets.UTF_8.name());
-			} finally {
-				c.disconnect();
-			}
+			String body = YoldaNet.retry(YoldaFuel::download);
 			Prices r = parse(body);
 			if (r != null) {
 				// yalnız Türkiye kaydı saklanır (yanıt 175 ülke, büyük)
