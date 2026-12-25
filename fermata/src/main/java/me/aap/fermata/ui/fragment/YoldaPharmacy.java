@@ -552,7 +552,18 @@ public final class YoldaPharmacy {
 		return p;
 	}
 
+	/** Sayfayı indirir; ağ takılırsa (zaman aşımı, kopan bağlantı: yolda sık) bir kez daha dener. */
 	static String get(String url) throws Exception {
+		try {
+			return getOnce(url);
+		} catch (java.net.SocketTimeoutException | java.net.SocketException ex) {
+			YoldaLog.add("Eczane: ağ takıldı, yeniden deneniyor (" + ex.getMessage() + ")");
+			Thread.sleep(700);
+			return getOnce(url);
+		}
+	}
+
+	private static String getOnce(String url) throws Exception {
 		HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
 		c.setConnectTimeout(10000);
 		c.setReadTimeout(15000);

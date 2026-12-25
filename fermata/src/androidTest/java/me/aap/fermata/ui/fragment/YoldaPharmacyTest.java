@@ -77,7 +77,7 @@ public class YoldaPharmacyTest {
 	@Test
 	public void ankaraNobetcileriKoordinatli() throws Exception {
 		Place ankara = new Place("ankara", "Ankara");
-		YoldaPharmacy.Duty d = YoldaPharmacy.duty(ctx(), ankara, null, 0).get(null, 40, TimeUnit.SECONDS);
+		YoldaPharmacy.Duty d = YoldaPharmacy.duty(ctx(), ankara, null, 0).get(null, 75, TimeUnit.SECONDS);
 		Log.i(TAG, "Ankara nöbetçi: " + d.list().size() + " · " + d.validity());
 		assertTrue("Ankara'da nöbetçi eczane olmalı", d.list().size() >= 10);
 		int ll = 0, tel = 0;
@@ -94,11 +94,11 @@ public class YoldaPharmacyTest {
 		assertTrue("Çoğunun telefonu olmalı (" + tel + ")", tel >= d.list().size() * 0.8);
 
 		YoldaPharmacy.Duty c = YoldaPharmacy.duty(ctx(), ankara, new Place("cankaya", "Çankaya"), 0)
-				.get(null, 40, TimeUnit.SECONDS);
+				.get(null, 75, TimeUnit.SECONDS);
 		assertTrue("Çankaya'da nöbetçi olmalı", !c.list().isEmpty());
 		for (Pharmacy p : c.list()) assertEquals("İlçe süzgeci", "Çankaya", p.district());
 
-		YoldaPharmacy.Duty t = YoldaPharmacy.duty(ctx(), ankara, null, 3).get(null, 40, TimeUnit.SECONDS);
+		YoldaPharmacy.Duty t = YoldaPharmacy.duty(ctx(), ankara, null, 3).get(null, 75, TimeUnit.SECONDS);
 		Log.i(TAG, "Ankara +3 gün: " + t.list().size() + " · " + t.validity());
 		assertTrue("Ankara'da ileri tarih de alınmalı", !t.list().isEmpty());
 	}
