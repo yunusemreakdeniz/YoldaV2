@@ -271,6 +271,16 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 	/** Açılış ekranı her tonda metalin renginde gelir ve kendiliğinden kalkar. */
 	@Test
 	public void acilisMetalde() {
+		shell("settings put global animator_duration_scale 1"); // animasyonlar kapalıyken ekran hemen kalkıyor
+		try {
+			acilis();
+		} finally {
+			shell("settings put global animator_duration_scale 0");
+		}
+	}
+
+	private void acilis() {
+		waitIdle(1500);
 		int before = onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount());
 		for (int i = 0; i < YoldaMetal.TONES.length; i++) {
 			YoldaMetal.setTone(ctx(), i);

@@ -9801,8 +9801,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		List<View> fade = new ArrayList<>(); // ortadan uzaklaştıkça solan yazılar (yan kartta kesik yazı görünmesin)
 		f.setTag(R.id.yolda_peek_fade, fade);
 		applyCardBackground(lk, noble, accent, f);
-		// müzik ve havanın kendi büyük resmi var
-		if (wideCard() && !YoldaDeck.MUSIC.equals(c.type()) && !YoldaDeck.WEATHER.equals(c.type())) YoldaMetalArt.engrave(f, c.type());
+		// müzik, hava ve yolun kendi büyük resmi var
+		if (wideCard() && !YoldaDeck.MUSIC.equals(c.type()) && !YoldaDeck.WEATHER.equals(c.type())
+				&& !YoldaDeck.NAV.equals(c.type())) YoldaMetalArt.engrave(f, c.type());
 		f.setElevation(lowFx ? 0 : dp(10));
 		f.setClickable(true);
 		f.setContentDescription(c.title());
