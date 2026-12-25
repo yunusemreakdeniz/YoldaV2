@@ -1308,6 +1308,22 @@ public class YoldaUiUxTest {
 						return allText(d.cardView(d.getDeck().indexOf(YoldaDeck.NAV)));
 					});
 					assertTrue("Yaklaşınca mesafe güncellenmeli: " + t, t.contains("80") && !t.contains("300"));
+					String half = onMain(a -> { // yol adının son satırı yarım görünmesin
+						YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
+						java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+						q.add(d.cardView(d.getDeck().indexOf(YoldaDeck.NAV)));
+						while (!q.isEmpty()) {
+							View v = q.poll();
+							if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+							if (!(v instanceof android.widget.TextView tv) || !tv.getText().toString().startsWith("Atatürk") || (tv.getLayout() == null)) continue;
+							int need = tv.getLayout().getHeight() + tv.getTotalPaddingTop() + tv.getTotalPaddingBottom();
+							android.graphics.Rect r = new android.graphics.Rect();
+							int seen = tv.getLocalVisibleRect(r) ? r.height() : 0;
+							if (seen < tv.getLayout().getHeight() - 4) return seen + " / " + need + " px";
+						}
+						return "";
+					});
+					assertEquals("Yaklaşma kartında yol adı yarım kesilmemeli (" + mode + ")", "", half);
 				}
 				issues.addAll(audit("yol_" + mode + "_2_yaklasma"));
 				onMain(a -> {

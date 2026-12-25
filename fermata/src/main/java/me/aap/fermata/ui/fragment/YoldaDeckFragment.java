@@ -7120,7 +7120,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		il.leftMargin = dp(stacked ? 14 : 16);
 		row.addView(info, il);
 		col.addView(row, new LinearLayout.LayoutParams(-1, -2));
-		if (stacked) col.addView(street, topLp(-1, -2, dp(10)));
+		if (stacked) {
+			// alçak kartta ikinci satır yarım kesiliyordu ("…sağa / dönün"): yer yoksa tek satır, sığmazsa küçülür
+			float line = (lowFx ? 22 : 20) * 1.3f * getResources().getConfiguration().fontScale * YoldaStyle.textScale(ctx);
+			if (inner - under - box - 10 < 2 * line) YoldaKit.shrinkable(street);
+			col.addView(street, topLp(-1, -2, dp(10)));
+		}
 		View fill = null, rest = null;
 		if (showBar) {
 			LinearLayout bar = hrow(ctx);
