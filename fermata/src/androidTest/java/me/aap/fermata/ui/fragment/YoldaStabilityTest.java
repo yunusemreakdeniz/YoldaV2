@@ -277,6 +277,59 @@ public class YoldaStabilityTest {
 	}
 
 	/**
+	 * Ekran art arda yeniden kurulunca (araç bağlanıp koparken, tema / yön değişince) eski ekranlar bellekten
+	 * silinmeli: tam koşuda bu sırada bellek 453 → 594 MB çıktı (25 Ara). Yaşayan eski ekran sayısı doğrudan sayılır.
+	 */
+	@Test
+	public void ekranYenidenKuruluncaEskisiBirakilir() {
+		List<java.lang.ref.WeakReference<Object>> old = new ArrayList<>();
+		int[] some = {R.id.home_fragment, R.id.yolda_music, R.id.yolda_channels_fragment, R.id.yolda_weather_fragment};
+		long first = 0;
+		long last = 0;
+		int alive = 0;
+		for (int round = 0; round < 12; round++) {
+			int id = some[round % some.length];
+			onMain(a -> a.showFragment(id));
+			waitIdle(1000);
+			scenario.onActivity(act -> old.add(new java.lang.ref.WeakReference<>(act)));
+			scenario.recreate();
+			waitIdle(2500);
+			long used = usedMb();
+			if (round == 3) first = used;
+			last = used;
+			Object[] cur = new Object[1];
+			scenario.onActivity(act -> cur[0] = act);
+			for (int k = 0; k < 4; k++) {
+				Runtime.getRuntime().gc();
+				System.runFinalization();
+				sleep(300);
+			}
+			StringBuilder who = new StringBuilder();
+			alive = 0;
+			for (int i = 0; i < old.size(); i++) {
+				Object o = old.get(i).get();
+				if ((o == null) || (o == cur[0])) continue;
+				alive++;
+				who.append(i + 1).append(' ');
+			}
+			Log.i(TAG, "PERF ekran yeniden kurma tur " + (round + 1) + ": " + used + " MB (Java " + javaMb() + " MB) · yaşayan eski ekran "
+					+ alive + " [" + who.toString().trim() + "]");
+		}
+		if (alive > 2) try { // kimin tuttuğunu bulmak için
+			String dump = ctx().getExternalFilesDir(null) + "/ekran_sizinti.hprof";
+			android.os.Debug.dumpHprofData(dump);
+			android.os.ParcelFileDescriptor fd = InstrumentationRegistry.getInstrumentation().getUiAutomation()
+					.executeShellCommand("cp " + dump + " /data/local/tmp/yolda-ui/ekran_sizinti.hprof");
+			try (java.io.InputStream in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(fd)) {
+				while (in.read() >= 0) continue;
+			}
+		} catch (Throwable ex) {
+			Log.i(TAG, "Döküm alınamadı: " + ex);
+		}
+		finish("Eski ekranlar bırakılmalı: yaşayan " + alive + " (4. tur " + first + " MB, 12. tur " + last + " MB)", alive <= 2);
+	}
+
+	/**
 	 * YouTube sayfası art arda yeniden kurulunca (müzik kurtarma, araç bağlanması, ekran yeniden kurulumu) eski web
 	 * görünümleri yok edilmeli. Hiç destroy() edilmiyorlardı: telefonda uygulama 560 MB'ta "bellek yetmedi" ile
 	 * kapatıldı (araç günlüğü 22 Ara 23:38).
