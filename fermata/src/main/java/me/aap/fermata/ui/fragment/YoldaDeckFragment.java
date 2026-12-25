@@ -667,6 +667,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private TextView phWeatherCond;
 	/** Uzun tarih biçimi kesildiği için kısa biçim kullanılan tarih yazısı (başlık yeniden kurulunca sıfırlanır). */
 	@androidx.annotation.Nullable
+	private static final String NOTHING = "Şu an çalan yok", NOTHING_SHORT = "Çalan yok";
+
+	/** Pano'da boş oynatıcının başlığı: dar araç ekranında "Şu an" diye yarım kalmasın, kısa söylenir. */
+	private String nothingText() {
+		int w = phNowTitle.getWidth();
+		if (w <= 0) return NOTHING;
+		android.text.TextPaint p = new android.text.TextPaint(phNowTitle.getPaint());
+		p.setTextSize(20 * getResources().getDisplayMetrics().scaledDensity * 0.75f); // en çok bu kadar küçülür
+		return (p.measureText(NOTHING) <= w) ? NOTHING : NOTHING_SHORT;
+	}
+
 	private TextView phDateShort;
 	private static final String[] DATE_FMTS = {"EEEE, d MMMM", "EEE d MMM", "d MMM"};
 
@@ -1549,7 +1560,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		nr.addView(phNowPlate, npl);
 		LinearLayout nt = new LinearLayout(ctx);
 		nt.setOrientation(LinearLayout.VERTICAL);
-		phNowTitle = text(ctx, "Şu an çalan yok", 20, true, 0xFFFFFFFF);
+		phNowTitle = text(ctx, NOTHING, 20, true, 0xFFFFFFFF);
 		YoldaKit.shrinkable(phNowTitle);
 		nt.addView(phNowTitle);
 		phNowTag = text(ctx, "", 14, false, 0xFFD8DDE6);
@@ -1897,8 +1908,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phNowTag.setSingleLine(true);
 		info.addView(phNowTag);
 		phNowTitle = text(ctx, "", wide ? 22 : 18, true, K_TEXT);
-		phNowTitle.setSingleLine(true);
-		phNowTitle.setEllipsize(TextUtils.TruncateAt.END);
+		YoldaKit.shrinkable(phNowTitle); // araçta "Henüz bir şey çal…" kalıyordu: önce küçülür
 		phNowTitle.setPadding(0, dp(2), 0, 0);
 		info.addView(phNowTitle);
 		phProgress = null;
@@ -2781,7 +2791,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Çalan yokken hızlı başlat: alan yüksekliğine göre dikey ya da yatay biçim; çalan varsa gizli. */
 	private void updateQuickStart() {
 		if (!isAdded() || (phQuickTall == null) || (phQuickWide == null)) return;
-		boolean empty = (phNowTitle != null) && "Şu an çalan yok".contentEquals(phNowTitle.getText());
+		boolean empty = (phNowTitle != null) && (NOTHING.contentEquals(phNowTitle.getText()) || NOTHING_SHORT.contentEquals(phNowTitle.getText()));
 		View art = (View) phQuickTall.getParent();
 		boolean tall = (art != null) && (art.getHeight() >= dp(208));
 		int vt = (empty && tall) ? View.VISIBLE : View.GONE, vw = (empty && !tall) ? View.VISIBLE : View.GONE;
@@ -3185,6 +3195,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		sub.setSingleLine(true); // açıklama küçülmez (8 sp'ye iniyordu), sığmazsa … ile biter
 		sub.setEllipsize(TextUtils.TruncateAt.END);
 		sub.setPadding(0, dp(3), 0, 0);
+		YoldaKit.hideWhenCut(sub); // dar araç karosunda "Dinledi…" / "Videola…" yerine hiç
 		f.addView(sub);
 		if (gridBuilt) sigCard = f; // son ızgara kartı imzayı taşır
 		return f;
@@ -3612,7 +3623,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		title = YoldaPlayHistory.cleanTitle(title); // "x36xhzz.m3u8" → "x36xhzz", adres → okunur ad
 		boolean playing = cb.isPlaying();
 		if (phNow != null) phNow.setVisibility((title == null) ? View.GONE : View.VISIBLE);
-		if (phNowTitle != null) phNowTitle.setText((title != null) ? title : panoWideBuilt ? "Şu an çalan yok"
+		if (phNowTitle != null) phNowTitle.setText((title != null) ? title : panoWideBuilt ? nothingText()
 				: (phNow == null) ? "Henüz bir şey çalmadı" : "");
 		MediaLib.PlayableItem src = (pi != null) ? pi : lastItem;
 		boolean live = (src != null) && src.isStream();
