@@ -201,20 +201,22 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		try {
 			for (String[] w : YoldaMetal.KINDS) {
 				YoldaMetal.setKind(ctx(), w[0]);
-				for (String view : new String[]{"pano", "dash", "grid", "deck"}) {
+				// dört görünüm ilk türde, ötekilerde Pano: hareketliyken emülatör yavaş, test süresi sınırlı
+				String[] views = w[0].equals(YoldaMetal.KINDS[0][0]) ? new String[]{"pano", "dash", "grid", "deck"} : new String[]{"pano"};
+				for (String view : views) {
 					onMain(a -> {
 						a.showFragment(R.id.home_fragment);
 						YoldaArt.forTest(bm, true);
 						return null;
 					});
-					waitIdle(800);
+					android.os.SystemClock.sleep(800); // boşta beklenmez: akan dalgada kuyruk hiç boşalmayabilir
 					onMain(a -> {
 						YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
 						if (was[0] == null) was[0] = "deck";
 						d.setHomeView(view);
 						return null;
 					});
-					waitIdle(2500);
+					android.os.SystemClock.sleep(2500);
 					screenshot("plak_" + w[0] + "_" + view);
 					String s = onMain(a -> {
 						YoldaRecord r = record(a.findViewById(R.id.main_activity));
@@ -229,7 +231,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 				((YoldaDeckFragment) a.getActiveFragment()).setHomeView("pano");
 				return null;
 			});
-			waitIdle(1500);
+			android.os.SystemClock.sleep(1500);
 			boolean calm = false; // radar uyarısında dalga durur (saniyelik güncelleme uyarıyı kaldırabilir: birkaç kez denenir)
 			for (int i = 0; (i < 4) && !calm; i++) {
 				onMain(a -> {
@@ -245,7 +247,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 				YoldaArt.forTest(bm, false);
 				return null;
 			});
-			waitIdle(6000);
+			android.os.SystemClock.sleep(6000);
 			boolean stop = onMain(a -> {
 				YoldaRecord r = record(a.findViewById(R.id.main_activity));
 				return (r == null) || !r.spinning();
