@@ -157,6 +157,98 @@ public class YoldaCarSimTest {
 		assertTrue("Hiza: " + fails, fails.isEmpty());
 	}
 
+	/** Kart düzenleme penceresi taşırken (▼ ve sürükleme) açık kalmalı, sıra kaydedilmeli, kapatınca ana ekran dönmeli. */
+	@Test
+	public void duzenlerkenPencereKapanmaz() {
+		StringBuilder fails = new StringBuilder();
+		for (String view : new String[]{"pano", "grid", "dash"}) {
+			setCarView(view);
+			if (scenario != null) scenario.close();
+			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			waitIdle(5000);
+			onMain(a -> {
+				((YoldaDeckFragment) a.getActiveFragment()).startEditing();
+				return null;
+			});
+			waitIdle(1000);
+			String before = rows();
+			if (before.isEmpty()) {
+				fails.append(view).append(": pencere açılmadı; ");
+				continue;
+			}
+			for (int i = 0; i < 3; i++) {
+				boolean ok = onMain(a -> {
+					View b = descStart(a.getActiveFragment().getView(), "Aşağı: ");
+					return (b != null) && b.performClick();
+				});
+				waitIdle(1200); // ana ekran bu arada yeniden kurulur
+				if (!ok || rows().isEmpty()) {
+					fails.append(view).append(": ").append(i + 1).append(". taşımada kapandı; ");
+					break;
+				}
+			}
+			String moved = rows();
+			if (moved.equals(before)) fails.append(view).append(": ▼ sırayı değiştirmedi; ");
+			int[] p = onMain(a -> {
+				View g = descStart(a.getActiveFragment().getView(), "Sürükle: ");
+				if (g == null) return null;
+				int[] q = new int[2];
+				g.getLocationOnScreen(q);
+				return new int[]{q[0] + g.getWidth() / 2, q[1] + g.getHeight() / 2, ((View) g.getParent()).getHeight()};
+			});
+			if (p != null) {
+				shell("input swipe " + p[0] + " " + p[1] + " " + p[0] + " " + (p[1] + Math.round(p[2] * 1.3f)) + " 1200");
+				waitIdle(1500);
+				String dragged = rows();
+				if (dragged.isEmpty()) fails.append(view).append(": sürükleyince kapandı; ");
+				else if (dragged.equals(moved)) fails.append(view).append(": sürükleme sırayı değiştirmedi; ");
+			}
+			shot("duzenle_acik_" + view);
+			onMain(a -> {
+				((YoldaDeckFragment) a.getActiveFragment()).closeInner();
+				return null;
+			});
+			waitIdle(1200);
+			if (!rows().isEmpty()) fails.append(view).append(": kapatınca kapanmadı; ");
+			if (onMain(MainActivityDelegate::yoldaHomeInner)) fails.append(view).append(": sütun iç sayfada kaldı; ");
+			shot("duzenle_kapali_" + view);
+		}
+		assertTrue(fails.toString(), fails.length() == 0);
+	}
+
+	/** Düzenleme penceresinde görünen satırlar, ekrandaki sırayla (pencere kapalıysa boş). */
+	private String rows() {
+		return onMain(a -> {
+			java.util.TreeMap<Integer, String> m = new java.util.TreeMap<>();
+			collectRows(a.getActiveFragment().getView(), m);
+			return String.join("|", m.values());
+		});
+	}
+
+	private static void collectRows(@androidx.annotation.Nullable View v, java.util.Map<Integer, String> out) {
+		if ((v == null) || !v.isShown()) return;
+		CharSequence d = v.getContentDescription();
+		if ((d != null) && d.toString().startsWith("Sürükle: ")) {
+			int[] p = new int[2];
+			v.getLocationOnScreen(p);
+			out.put(p[1], d.toString().substring(9));
+		}
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collectRows(g.getChildAt(i), out);
+	}
+
+	@androidx.annotation.Nullable
+	private static View descStart(@androidx.annotation.Nullable View v, String start) {
+		if ((v == null) || !v.isShown()) return null;
+		CharSequence d = v.getContentDescription();
+		if ((d != null) && d.toString().startsWith(start)) return v;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			View r = descStart(g.getChildAt(i), start);
+			if (r != null) return r;
+		}
+		return null;
+	}
+
 	/** Panel açıkken ekran yeniden kurulunca sütun ana sayfa düğmelerini göstermeli (Geri / Ana sayfa takılı kalıyordu). */
 	@Test
 	public void panelAcikkenYenidenKurulum() {
@@ -183,6 +275,14 @@ public class YoldaCarSimTest {
 				return null;
 			});
 			waitIdle(2500);
+			if (m.equals("rebuildPhone")) { // pencere artık yerinde kalır; kapatınca sütun ana sayfaya dönmeli
+				assertTrue("Yeniden kurulumda pencere kapandı", onMain(MainActivityDelegate::yoldaHomeInner));
+				onMain(a -> {
+					((YoldaDeckFragment) a.getActiveFragment()).closeInner();
+					return null;
+				});
+				waitIdle(1000);
+			}
 			String st = onMain(a -> (a.yoldaHomeInner() ? "iç sayfa açık sanılıyor; " : "")
 					+ ((byStart(a.getYoldaRail(), "Eve") == null) ? "Eve düğmesi yok; " : "")
 					+ ((byStart(a.getYoldaRail(), "Geri") != null) ? "Geri düğmesi kaldı" : ""));

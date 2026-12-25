@@ -3497,7 +3497,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					java.util.Set<String> hidden = new java.util.HashSet<>();
 					for (YoldaDeck.Card c : deck.cards()) if (!YoldaDeck.ADD.equals(c.type()) && !order.contains(c.key())) hidden.add(c.key());
 					savePhoneOrder(ctx, order, hidden);
-					rebuildPhone();
+					if (root == null) return;
+					root.removeCallbacks(phoneLater); // art arda taşırken her adımda değil, durunca bir kez yenilensin
+					root.postDelayed(phoneLater, 350);
 				}, c -> true);
 	}
 
@@ -3641,14 +3643,38 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private void rebuildPhone() {
 		if ((root == null) || !isAdded() || !phoneBuilt) return;
+		root.removeCallbacks(phoneLater);
 		me.aap.fermata.ui.view.YoldaTubeInline.restore(); // eski Pano ile birlikte kopmasın
 		Context ctx = requireContext();
 		syncV5(ctx);
-		root.removeAllViews();
-		forgetInner();
+		// Açık pencere (kart düzenleme, seçici…) yerinde kalır, yalnız altındaki ana ekran yenilenir: düzenlerken her
+		// taşımada pencere kapanıyordu (25 Ara)
+		View open = ((overlay != null) && (overlay.getParent() == root)) ? overlay : null;
+		if (open == null) {
+			root.removeAllViews();
+			forgetInner();
+		} else {
+			for (int i = root.getChildCount() - 1; i >= 0; i--) if (root.getChildAt(i) != open) root.removeViewAt(i);
+			sizePanel(open);
+		}
 		YoldaStyle.applyScreenBackground(root, t);
 		root.addView(phoneHome(ctx), new FrameLayout.LayoutParams(-1, -1));
 		addSignature(ctx); // her görünümde sabit yerinde
+		if (open != null) open.bringToFront();
+	}
+
+	private final Runnable phoneLater = this::rebuildPhone;
+
+	/** Açık pencerenin boyu ekrana göre (ekran küçülünce / dönünce taşmasın). */
+	private void sizePanel(View ov) {
+		if (!(ov instanceof ViewGroup g) || (g.getChildCount() == 0)) return;
+		View p = g.getChildAt(0);
+		int w = Math.min(root.getWidth() - dp(32), dp(560)), h = Math.round(root.getHeight() * 0.86f);
+		ViewGroup.LayoutParams lp = p.getLayoutParams();
+		if ((w <= 0) || (h <= 0) || ((lp.width == w) && (lp.height == h))) return;
+		lp.width = w;
+		lp.height = h;
+		p.setLayoutParams(lp);
 	}
 
 	/** Çalan şarkının kapak adresi (canlı yayın ve videoda yok). */
@@ -8909,6 +8935,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		showVoiceOrb(true);
 		placeInlineVideo(null);
 		me.aap.fermata.ui.view.BodyLayout.yoldaInline = false;
+		if (root != null) root.removeCallbacks(phoneLater);
 		if (root != null) root.removeCallbacks(hideJump); // sayfa kapanırken bekleyen şerit kapatma çalışmasın
 		me.aap.utils.app.App.get().getHandler().removeCallbacks(quakeTick); // kapanan ekranı bir dakika daha tutmasın
 		YoldaRadar.removeListener(radarListener);
