@@ -1016,7 +1016,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		long now = android.os.SystemClock.elapsedRealtime();
 		if (!i.isVideo() || ((yoldaNetTold != 0) && (now - yoldaNetTold < 6000))) return;
 		yoldaNetTold = now;
-		me.aap.fermata.ui.view.YoldaStyle.toast(me.aap.utils.app.App.get(), i.getName() + " · İnternet bekleniyor…");
+		me.aap.fermata.ui.view.YoldaStyle.toast(me.aap.utils.app.App.get(), i.getName() + " · İnternet bekleniyor…", 4000);
 	}
 
 	private void yoldaNetCheck() {
