@@ -1334,6 +1334,9 @@ public class YoldaAtoZTest {
 						if (v.getContentDescription() != null) found.add(v);
 						if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
 					}
+					android.widget.TextView pd = (android.widget.TextView) field(deck(a), "phDate");
+					if ((pd != null) && pd.isShown() && (pd.getLayout() != null) && (pd.getLayout().getEllipsisCount(0) > 0))
+						return "tarih kesik: " + pd.getText();
 					boolean bar = me.aap.fermata.ui.view.YoldaStyle.pageBar;
 					for (View v : found) {
 						String d = v.getContentDescription().toString();

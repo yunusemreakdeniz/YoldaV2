@@ -668,6 +668,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Uzun tarih biçimi kesildiği için kısa biçim kullanılan tarih yazısı (başlık yeniden kurulunca sıfırlanır). */
 	@androidx.annotation.Nullable
 	private TextView phDateShort;
+	private static final String[] DATE_FMTS = {"EEEE, d MMMM", "EEE d MMM", "d MMM"};
+
+	/** Tarih, {@code level} kadar kısaltılmış; hiçbiri sığmıyorsa boş (yarım yazı kalmasın). */
+	private static String dateText(int level, java.util.Date d) {
+		return (level >= DATE_FMTS.length) ? "" : new java.text.SimpleDateFormat(DATE_FMTS[level], new java.util.Locale("tr")).format(d);
+	}
+
 	private int phDateLevel;
 	private TextView phNowTitle, phNowTag, phLimit, phRadar, phPark, phClock, phDate, phWeather, phWeatherPlace, phWeatherIcon,
 			phLimitSign;
@@ -3576,24 +3583,25 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		java.util.Date d = new java.util.Date();
 		phClock.setText(new java.text.SimpleDateFormat("HH:mm", new java.util.Locale("tr")).format(d));
 		if (phDate != null) { // dar telefonda saat ve hava yanında "Pazartesi,…" diye kesiliyordu: kısa biçim
-			java.util.Locale tr = new java.util.Locale("tr");
-			// yatay kısa panoda uzun biçim "Çarşam…", kısa biçim "Per 17…" diye kesiliyordu: kesildikçe bu başlık için
-			// bir sonraki daha kısa biçime geçilir (uzun → "Per 17 Ara" → "17 Ara", saat güncellendikçe birer kademe);
-			// başlık yeniden kurulunca sıfırlanır
-			String[] fmts = {"EEEE, d MMMM", "EEE d MMM", "d MMM"};
-			if (phDate != phDateShort) phDateLevel = (YoldaStyle.widthDp(phDate.getContext()) < 360) ? 1 : 0;
-			phDate.setText(new java.text.SimpleDateFormat(fmts[phDateLevel], tr).format(d));
-			if (phDateLevel < fmts.length - 1) {
-				TextView pd = phDate;
-				pd.post(() -> {
+			// yatay kısa panoda uzun biçim "Çarşam…", kısa biçim "Per 17…" diye kesiliyordu: kesilince eldeki ene sığan
+			// en uzun biçime hemen geçilir (saat güncellemesi beklenmez); başlık yeniden kurulunca sıfırlanır
+			if (phDate != phDateShort) {
+				TextView pd = phDateShort = phDate;
+				phDateLevel = (YoldaStyle.widthDp(pd.getContext()) < 360) ? 1 : 0;
+				pd.addOnLayoutChangeListener((v, l, t0, r, b, ol, ot, or, ob) -> {
 					android.text.Layout lay = pd.getLayout();
-					if ((lay == null) || (lay.getLineCount() == 0) || (lay.getEllipsisCount(0) <= 0)) return;
-					if ((pd != phDate) || (phDateLevel >= fmts.length - 1)) return;
-					phDateShort = pd;
-					phDateLevel++;
-					pd.setText(new java.text.SimpleDateFormat(fmts[phDateLevel], tr).format(d));
+					if ((pd != phDate) || (lay == null) || (lay.getLineCount() == 0) || (lay.getEllipsisCount(0) <= 0)) return;
+					int room = pd.getWidth() - pd.getPaddingLeft() - pd.getPaddingRight(), lv = phDateLevel;
+					java.util.Date now = new java.util.Date();
+					do lv++;
+					while ((lv < DATE_FMTS.length) && (pd.getPaint().measureText(dateText(lv, now)) > room));
+					phDateLevel = lv;
+					pd.post(() -> {
+						if (pd == phDate) pd.setText(dateText(phDateLevel, new java.util.Date()));
+					});
 				});
 			}
+			phDate.setText(dateText(phDateLevel, d));
 		}
 		MainActivityDelegate a = getActivityDelegate();
 		var cb = a.getMediaSessionCallback();
