@@ -681,6 +681,10 @@ public final class YoldaStyle {
 	private static java.lang.ref.WeakReference<me.aap.fermata.ui.activity.MainActivityDelegate> lastHost =
 			new java.lang.ref.WeakReference<>(null);
 
+	public static void toastHost(me.aap.fermata.ui.activity.MainActivityDelegate a) {
+		lastHost = new java.lang.ref.WeakReference<>(a);
+	}
+
 	private static void toastNow(Context ctx0, String text) {
 		try {
 			me.aap.fermata.ui.activity.MainActivityDelegate a;

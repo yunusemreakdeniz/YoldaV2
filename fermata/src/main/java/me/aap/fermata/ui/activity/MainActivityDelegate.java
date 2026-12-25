@@ -650,6 +650,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			yoldaGoHome();
 		}
 		carPausedAt = 0;
+		me.aap.fermata.ui.view.YoldaStyle.toastHost(this); // servisten gelen bilgi yazısı açık ekrana düşsün
 		me.aap.fermata.ui.fragment.YoldaWake.resumed(this); // "Merhaba Yolda" dinlemeye başla (açıksa)
 		for (FermataAddon addon : AddonManager.get().getAddons()) {
 			if (addon instanceof FermataActivityAddon)

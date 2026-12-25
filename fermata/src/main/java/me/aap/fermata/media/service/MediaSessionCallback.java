@@ -950,6 +950,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		if (engine == eng) engine = null;
 		yoldaNetItem = i;
 		yoldaNetUp = 0;
+		yoldaNetTold = 0;
+		yoldaNetTell(i);
 		setPlaybackState(new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
 				.setState(STATE_CONNECTING, 0, 1.0f).build());
 		handler.removeCallbacks(yoldaNetTick);
@@ -1007,9 +1009,20 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		});
 	}
 
+	private long yoldaNetTold;
+
+	/** TV beklerken ekran simsiyah: nedeni ara ara yazılsın (radyo ve müzikte oynatıcı çubuğunda yazıyor). */
+	private void yoldaNetTell(PlayableItem i) {
+		long now = android.os.SystemClock.elapsedRealtime();
+		if (!i.isVideo() || ((yoldaNetTold != 0) && (now - yoldaNetTold < 6000))) return;
+		yoldaNetTold = now;
+		me.aap.fermata.ui.view.YoldaStyle.toast(me.aap.utils.app.App.get(), i.getName() + " · İnternet bekleniyor…");
+	}
+
 	private void yoldaNetCheck() {
 		PlayableItem i = yoldaNetItem;
 		if (i == null) return;
+		yoldaNetTell(i);
 		if (android.os.SystemClock.elapsedRealtime() - yoldaNetSince > NET_WAIT_MS) {
 			yoldaNetCancel();
 			yoldaNetSince = 0;

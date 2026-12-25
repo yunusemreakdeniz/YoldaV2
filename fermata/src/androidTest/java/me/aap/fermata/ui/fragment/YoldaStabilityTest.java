@@ -298,7 +298,10 @@ public class YoldaStabilityTest {
 		net(false);
 		assertTrue("TV kesilince internet beklenmeli", waitFor(150_000,
 				me.aap.fermata.media.service.MediaSessionCallback::yoldaNetWaiting));
-		waitIdle(1500);
+		assertTrue("Siyah ekranda neden beklendiği yazmalı", waitFor(12_000, () -> Boolean.TRUE.equals(onMain(a -> {
+			View t = a.findViewById(R.id.main_activity).findViewWithTag("yolda_toast");
+			return (t instanceof android.widget.TextView tv) && tv.getText().toString().contains("İnternet bekleniyor") && (tv.getAlpha() > 0.8f);
+		}))));
 		shot("tunel_tv_bekleniyor");
 		net(true);
 		assertTrue("İnternet gelince TV sürmeli", waitFor(90_000, this::playing));
