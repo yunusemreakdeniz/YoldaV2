@@ -7078,11 +7078,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		boolean stacked = (widthDp > 0) && (widthDp < 340);
 		int box = stacked ? Math.max(52, Math.min(76, Math.round(widthDp * 0.3f)))
 				: Math.max(52, Math.min(lowFx ? 128 : 120, inner - under));
+		// sokak satırının boyu: ok kutusu ona yer bırakır (alçak kartta yol adı yarım kesiliyordu)
+		float line = (lowFx ? 22 : 20) * 1.3f * getResources().getConfiguration().fontScale * YoldaStyle.textScale(ctx);
+		if (stacked) box = Math.max(40, Math.min(box, Math.round(inner - under - 12 - line)));
 		int bs = (box >= 110) ? (lowFx ? 64 : 60) : (box >= 80) ? (lowFx ? 52 : 48) : (stacked ? 44 : 36);
 		if (stacked) { // sayı satıra sığsın ("1,4 km", "300 m")
 			int textW = widthDp - box - 14;
 			int chars = Math.max(1, YoldaMapsNav.distParts(g.dist())[0].length() + 2);
-			bs = Math.max(26, Math.min(bs, Math.round(textW / (chars * 0.62f))));
+			bs = Math.max(26, Math.min(Math.min(bs, Math.round(box * 0.8f)), Math.round(textW / (chars * 0.62f))));
 		}
 		LinearLayout row = hrow(ctx);
 		row.setGravity(Gravity.CENTER_VERTICAL);
@@ -7122,7 +7125,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		col.addView(row, new LinearLayout.LayoutParams(-1, -2));
 		if (stacked) {
 			// alçak kartta ikinci satır yarım kesiliyordu ("…sağa / dönün"): yer yoksa tek satır, sığmazsa küçülür
-			float line = (lowFx ? 22 : 20) * 1.3f * getResources().getConfiguration().fontScale * YoldaStyle.textScale(ctx);
 			if (inner - under - box - 10 < 2 * line) YoldaKit.shrinkable(street);
 			col.addView(street, topLp(-1, -2, dp(10)));
 		}
