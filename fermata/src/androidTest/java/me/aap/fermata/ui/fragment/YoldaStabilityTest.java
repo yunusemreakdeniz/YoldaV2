@@ -259,6 +259,10 @@ public class YoldaStabilityTest {
 			net(false);
 			assertTrue("Yayın kesilince internet beklenmeli (durdur=" + stop + ")", waitFor(150_000,
 					me.aap.fermata.media.service.MediaSessionCallback::yoldaNetWaiting));
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaNowPlaying.open(a);
+				return null;
+			});
 			waitIdle(1500);
 			shot("tunel_internet_bekleniyor");
 			if (stop) {

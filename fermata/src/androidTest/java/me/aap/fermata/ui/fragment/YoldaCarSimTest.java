@@ -138,6 +138,16 @@ public class YoldaCarSimTest {
 				waitIdle(6000);
 				String why = onMain(a -> alignment(a, "pano".equals(view)));
 				shot("arac_hiza_" + view + "_" + size);
+				onMain(a -> { // aşağıdaki kartlar (uzun adlar)
+					View st = findStrip(a.getBody());
+					if (st == null) return null;
+					ViewGroup o = (ViewGroup) st.getParent();
+					ViewGroup rw = (ViewGroup) o.getChildAt(o.indexOfChild(st) - 1);
+					((ViewGroup) rw.getChildAt(rw.getChildCount() - 1)).getChildAt(0).scrollTo(0, 1100);
+					return null;
+				});
+				waitIdle(700);
+				shot("arac_hiza_" + view + "_" + size + "_alt");
 				if (!why.isEmpty()) fails.add(size + " " + view + ": " + why);
 				scenario.close();
 				scenario = null;

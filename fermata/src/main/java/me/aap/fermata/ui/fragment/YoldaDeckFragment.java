@@ -1759,7 +1759,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			int room = h - (rows - 1) * dp(8);
 			int rh = Math.max(dp(48), room / rows);
 			int rest = Math.max(0, room - rh * rows); // bölünmeden kalan piksel: son görünen satır oynatıcıyla aynı çizgide bitsin
-			boolean tight = rh < dp(112); // alçak ekran: simge küçük, alt yazı yok (ad kesiliyordu)
+			boolean tight = rh < dp(118); // alçak ekran: simge küçük, alt yazı yok (ad kesiliyordu)
 			panoRowH = rh; // sonradan yenilenen kart da aynı sıkı düzende kurulsun
 			for (int i = 0; i < grid.getChildCount(); i++) {
 				View r = grid.getChildAt(i);
@@ -1769,7 +1769,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					lp.height = want;
 					r.setLayoutParams(lp);
 				}
-				if (tight && (r instanceof ViewGroup rg)) for (int j = 0; j < rg.getChildCount(); j++) panoCardTight(rg.getChildAt(j), rh);
+				if (r instanceof ViewGroup rg) for (int j = 0; j < rg.getChildCount(); j++) {
+					if (tight) panoCardTight(rg.getChildAt(j), rh);
+					hideShortSub(rg.getChildAt(j));
+				}
 			}
 		};
 		sv.post(fitRows);
@@ -3132,7 +3135,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Alçak satırda Pano kartı: simge yuvası ve boşluk küçülür, satır çok alçaksa alt yazı gizlenir. */
 	private void panoCardTight(View card, int rh) {
 		if (!(card instanceof LinearLayout f) || (f.getChildCount() < 4)) return;
-		f.setPadding(dp(12), dp(10), dp(12), dp(8));
+		int side = Math.min(f.getPaddingLeft(), dp(12)); // dar kartta ad için daha da daralmış olabilir
+		f.setPadding(side, dp(10), side, dp(8));
 		View first = f.getChildAt(0);
 		// Pano kartında simge yuvası üst satırın içinde; telefon karosunda doğrudan ilk öğe
 		View box = ((first instanceof LinearLayout head) && (head.getChildCount() > 0)) ? head.getChildAt(0) : first;
@@ -3144,13 +3148,52 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			il.width = il.height = dp(26);
 			bf.getChildAt(0).setLayoutParams(il);
 		}
-		View sub = f.getChildAt(3);
-		if (rh < dp(96)) sub.setVisibility(View.GONE);
-		else f.post(() -> { // alt yazı karta tam sığmıyorsa yarım görünmesin
+		if (rh < dp(96)) f.getChildAt(3).setVisibility(View.GONE);
+	}
+
+	/** Kartın alt yazısı karta tam sığmıyorsa yarım görünmesin (satırlar yerleştikten sonra bakılır). */
+	private static void hideShortSub(View card) {
+		if (!(card instanceof LinearLayout f) || (f.getChildCount() < 4) || !(f.getChildAt(3) instanceof TextView st)) return;
+		f.post(() -> {
 			// yer yetmeyince Android yazının kutusunu kısaltıyor (taşma ölçülmüyor): satır kutuya sığıyor mu bakılır
-			if ((sub instanceof TextView st) && (st.getLayout() != null) && (st.getVisibility() == View.VISIBLE)
-					&& (st.getLayout().getHeight() + st.getTotalPaddingTop() + st.getTotalPaddingBottom() > st.getHeight() + 1))
-				sub.setVisibility(View.GONE);
+			if ((st.getLayout() != null) && (st.getVisibility() != View.GONE)
+					&& (st.getLayout().getHeight() + st.getPaddingTop() + st.getPaddingBottom() > st.getHeight() + 1))
+				st.setVisibility(View.GONE);
+		});
+	}
+
+	/**
+	 * Dar kartta 12 sp'de tek satıra sığmayan ad ("Nöbetçi eczane", "Navigasyon") sessizce yarım kalıyordu: yan boşluk
+	 * daralır, ad iki satıra bölünür, en uzun sözcük de sığmıyorsa yazı biraz daha küçülür.
+	 */
+	private void fitCardTitle(LinearLayout f, TextView ti) {
+		float sp = getResources().getDisplayMetrics().scaledDensity;
+		ti.addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, or, ob) -> {
+			String s = ti.getText().toString();
+			android.text.TextPaint p = new android.text.TextPaint(ti.getPaint());
+			p.setTextSize(12 * sp);
+			if ((r <= l) || (p.measureText(s) <= r - l) || (ti.getMaxLines() == 2)) return;
+			int side = dp(10);
+			int avail = f.getWidth() - 2 * side;
+			float size = 13;
+			for (; size > 9; size -= 0.5f) {
+				p.setTextSize(size * sp);
+				boolean ok = true;
+				for (String w : s.split(" ")) if (p.measureText(w) > avail - 1) ok = false;
+				if (ok) break;
+			}
+			float fs = size;
+			ti.post(() -> {
+				if (ti.getMaxLines() == 2) return;
+				f.setPadding(side, f.getPaddingTop(), side, f.getPaddingBottom());
+				androidx.core.widget.TextViewCompat.setAutoSizeTextTypeWithDefaults(ti, androidx.core.widget.TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE);
+				ti.setTextSize(fs);
+				ti.setMaxLines(2);
+				ViewGroup.LayoutParams lp = ti.getLayoutParams();
+				lp.height = -2;
+				ti.setLayoutParams(lp);
+				hideShortSub(f);
+			});
 		});
 	}
 
@@ -3219,6 +3262,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(ti, 12, 20, 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP); // dar kartta ad küçülür, kesilmez
 		shortResume(ti, c, "Devam et");
+		if (!YoldaDeck.RESUME.equals(c.type())) fitCardTitle(f, ti);
 		f.addView(ti, new LinearLayout.LayoutParams(-1, dp(26)));
 		Glance g = glance(ctx, c.type());
 		boolean alert = (g != null) && !g.l2().isEmpty();
@@ -4364,6 +4408,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		});
 		LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(pillIconOnly ? dp(44) : -2, dp(44));
 		plp.rightMargin = hg;
+		if (narrowHeader) plp.leftMargin = dp(8); // dar telefonda saat düğmeye değiyordu
 		top.addView(playing, plp);
 		nowPill = playing;
 		Runnable tick = new Runnable() {
