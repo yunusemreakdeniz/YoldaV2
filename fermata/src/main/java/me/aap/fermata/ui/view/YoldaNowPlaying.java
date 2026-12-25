@@ -266,6 +266,11 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 
 	// ---- ortak eylemler (çubuk ve bu ekran) ----
 
+	/** Açılırken yazılan durum; internet kesikse nedeni. */
+	static String busyText() {
+		return MediaSessionCallback.yoldaNetWaiting() ? "İnternet bekleniyor…" : "Bağlanıyor…";
+	}
+
 	/** Yayın açılıyor mu (bağlanıyor / tamponluyor ya da dokunulan şarkı aranıyor). */
 	static boolean isBusy(MediaSessionCallback cb) {
 		if (pending(cb) != null) return true;
@@ -321,6 +326,10 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 
 	public static void togglePlay(MainActivityDelegate a) {
 		MediaSessionCallback cb = a.getMediaSessionCallback();
+		if (MediaSessionCallback.yoldaNetWaiting()) { // tünelde beklerken dokunuldu: vazgeç
+			cb.onStop();
+			return;
+		}
 		// Ses kısa süreli odak kaybıyla kapalı kaldıysa ilk dokunuş sesi geri getirir (duraklatmaz)
 		if (cb.isPlaying() && cb.yoldaUnmute("oynatıcı düğmesi")) return;
 		if (cb.isPlaying()) {
@@ -906,7 +915,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 				loadCover(a, MusicFragment.bigThumb(pd.thumb), key, false);
 				queueBox.setVisibility(GONE);
 			}
-			label.setText("BAĞLANIYOR…");
+			label.setText(busyText().toUpperCase(new java.util.Locale("tr")));
 			setProgress(0, 0, false);
 			return;
 		}
@@ -922,7 +931,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 				fillQueue(a, ex.queue(), ex.index(), true);
 			}
 			live.setVisibility(GONE);
-			label.setText(busy ? "BAĞLANIYOR…" : "ŞİMDİ ÇALIYOR");
+			label.setText(busy ? busyText().toUpperCase(new java.util.Locale("tr")) : "ŞİMDİ ÇALIYOR");
 			long d = Math.max(0, ex.track().durationSec()) * 1000;
 			setProgress(position(cb), d, true);
 			return;
@@ -930,7 +939,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		if (pi == null) {
 			// Yeni açıldıysa hemen kapanma: çalma birkaç saniye içinde başlar (ilk şarkıda ekran kapanıyordu)
 			if (SystemClock.elapsedRealtime() - shownAt > 15_000) hide(a);
-			else label.setText("BAĞLANIYOR…");
+			else label.setText(busyText().toUpperCase(new java.util.Locale("tr")));
 			return;
 		}
 		String key = YoldaPlayerBar.itemKey(pi);
@@ -946,7 +955,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		long d = duration();
 		boolean isLive = (d <= 0) && pi.isStream() && !(pi instanceof YtMusicItem);
 		live.setVisibility(isLive ? VISIBLE : GONE);
-		label.setText(isError(cb) ? "AÇILAMADI · TEKRAR DENEMEK İÇİN ▶" : busy ? "BAĞLANIYOR…"
+		label.setText(isError(cb) ? "AÇILAMADI · TEKRAR DENEMEK İÇİN ▶" : busy ? busyText().toUpperCase(new java.util.Locale("tr"))
 				: isLive ? "CANLI YAYIN" : "ŞİMDİ ÇALIYOR");
 		setProgress(position(cb), d, !isLive);
 	}

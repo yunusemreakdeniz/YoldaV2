@@ -230,6 +230,56 @@ public class YoldaStabilityTest {
 		finish("İnternet yokken sayfalar ayakta kalmalı: " + bad, bad.isEmpty());
 	}
 
+	private void net(boolean on) {
+		netChanged = true;
+		shell("cmd connectivity airplane-mode " + (on ? "disable" : "enable"));
+		shell("svc wifi " + (on ? "enable" : "disable"));
+		shell("svc data " + (on ? "enable" : "disable"));
+	}
+
+	private boolean playing() {
+		return Boolean.TRUE.equals(onMain(a -> a.getMediaSessionCallback().isPlaying()));
+	}
+
+	/**
+	 * Tünel: radyo çalarken internet kesilir, yayın düşer, "İnternet bekleniyor" yazar; internet gelince kendiliğinden
+	 * sürer. Beklerken durdurulan yayın ise internet gelince çalmaya başlamaz.
+	 */
+	@Test
+	public void tuneldenCikincaRadyoSurer() {
+		MediaLib.PlayableItem r = channel("TRT FM");
+		org.junit.Assume.assumeTrue("TRT FM yok", r != null);
+		onMain(a -> {
+			a.getBody().playItem(r);
+			return null;
+		});
+		org.junit.Assume.assumeTrue("yayın bu ağdan açılmadı", waitFor(30_000, this::playing));
+		waitIdle(5000);
+		for (boolean stop : new boolean[]{false, true}) {
+			net(false);
+			assertTrue("Yayın kesilince internet beklenmeli (durdur=" + stop + ")", waitFor(150_000,
+					me.aap.fermata.media.service.MediaSessionCallback::yoldaNetWaiting));
+			waitIdle(1500);
+			shot("tunel_internet_bekleniyor");
+			if (stop) {
+				onMain(a -> {
+					a.getMediaSessionCallback().onStop();
+					return null;
+				});
+			}
+			net(true);
+			if (stop) {
+				waitIdle(20_000);
+				assertTrue("Durdurulan yayın kendiliğinden başlamamalı", !playing());
+			} else {
+				assertTrue("İnternet gelince radyo sürmeli", waitFor(90_000, this::playing));
+				waitIdle(5000);
+				shot("tunel_sonrasi");
+			}
+		}
+		finish("Tünel", true);
+	}
+
 	/** Gece/gündüz teması, büyük yazı, yatay/dikey: her biri ekranı yeniden kurar, her sayfada denenir. */
 	@Test
 	public void temaYaziVeYonDegisince() {

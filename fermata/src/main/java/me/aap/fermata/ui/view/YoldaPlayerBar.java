@@ -299,7 +299,7 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 					});
 				}
 			}
-			sub.setText("Bağlanıyor…");
+			sub.setText(YoldaNowPlaying.busyText());
 			live.setVisibility(GONE);
 			setProg(0f, false);
 			return;
@@ -312,7 +312,7 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 			long d = Math.max(0, ex.track().durationSec()) * 1000;
 			long p = YoldaNowPlaying.position(cb);
 			live.setVisibility(GONE);
-			sub.setText(busy ? "Bağlanıyor…" : subText);
+			sub.setText(busy ? YoldaNowPlaying.busyText() : subText);
 			if (!dragging) setProg((d > 0) ? Math.min(1f, p / (float) d) : 0f, d > 0);
 			return;
 		}
@@ -342,7 +342,7 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 			sub.setText("Açılamadı · ▶ ile tekrar dene");
 			subOverride = true;
 		} else if (busy) {
-			sub.setText("Bağlanıyor…");
+			sub.setText(YoldaNowPlaying.busyText());
 			subOverride = true;
 		} else if (subOverride) {
 			subOverride = false;

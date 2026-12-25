@@ -583,6 +583,10 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	@Override
 	public void onPlay() {
+		if (yoldaNetItem != null) { // internet beklenirken "oynat": hemen dene
+			yoldaNetReplay();
+			return;
+		}
 		// müzik YouTube Music sitesinde çalıyor: "oynat" onu sürdürür, son yayını (TRT 1) açmaz
 		if (!isPlaying() && me.aap.fermata.ui.fragment.YoldaMusicPlayer.playingViaYoutube()) {
 			me.aap.fermata.ui.fragment.YoldaLog.add("Oynat isteği: müzik YouTube Music'te, son yayın açılmadı");
@@ -714,6 +718,10 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			me.aap.fermata.ui.fragment.YoldaSpeak.stop();
 			return;
 		}
+		if (yoldaNetItem != null) { // internet beklenirken duraklatıldı: bağlantı gelince çalmaya başlamasın
+			onStop();
+			return;
+		}
 		PlayableItem i;
 		MediaEngine eng = getEngine();
 		if ((eng == null) || ((i = eng.getSource()) == null)) return;
@@ -757,6 +765,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	}
 
 	private FutureSupplier<?> onStop(MediaEngine eng, long pos) {
+		yoldaNetCancel();
 		boolean external = false;
 
 		if (eng != null) {
@@ -832,6 +841,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	/** Açılmakta olan (dokunulmuş ama henüz çalmayan) öğe; yoksa null. */
 	@Nullable
 	public static PlayableItem yoldaOpeningItem() {
+		PlayableItem w = yoldaNetItem;
+		if (w != null) return w; // tünel: internet bekleniyor, adı ekranda kalsın
 		PlayableItem i = yoldaOpenItem;
 		if ((i != null) && (android.os.SystemClock.elapsedRealtime() - yoldaOpenStart > 30_000)) return null;
 		return i;
@@ -861,6 +872,139 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			i.getDuration().main().onCompletion((dur, err) -> me.aap.fermata.ui.fragment.YoldaPlayHistory.add(ctx, id, name,
 					kind, url, position, (dur != null) ? dur : 0));
 		} catch (Throwable ignore) {
+		}
+	}
+
+	// ---- Yolda: tünel (yayın sürerken internet kesildi) ----
+	/** En çok bu kadar beklenir; sonra "Açılamadı" yazılır. */
+	private static final long NET_WAIT_MS = 10 * 60_000L;
+	/** İnternetin dönmesi beklenen yayın / şarkı; beklenmiyorsa null. */
+	@Nullable
+	private static volatile PlayableItem yoldaNetItem;
+	@Nullable
+	private String yoldaNetId, yoldaStartedId;
+	private long yoldaNetSince, yoldaStartedAt, yoldaNetPos;
+	private int yoldaNetTries, yoldaNetUp;
+	/** Oynatmayı kullanıcı değil bekleme başlattı: deneme sayısı sıfırlanmasın. */
+	private boolean yoldaNetReplay;
+	private final Runnable yoldaNetTick = this::yoldaNetCheck;
+
+	/** Yayın internetin dönmesini mi bekliyor ("İnternet bekleniyor…"). */
+	public static boolean yoldaNetWaiting() {
+		return yoldaNetItem != null;
+	}
+
+	private boolean yoldaOnline() {
+		try {
+			android.net.ConnectivityManager cm =
+					(android.net.ConnectivityManager) lib.getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+			android.net.Network n = cm.getActiveNetwork();
+			android.net.NetworkCapabilities c = (n == null) ? null : cm.getNetworkCapabilities(n);
+			return (c != null) && c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+		} catch (Throwable ex) {
+			return true; // bilinmiyor: eski davranış
+		}
+	}
+
+	/** Beklemeyi bırak (kullanıcı durdurdu, başka bir şey açıldı, ses başka uygulamaya geçti). */
+	private void yoldaNetCancel() {
+		yoldaNetItem = null;
+		handler.removeCallbacks(yoldaNetTick);
+	}
+
+	/**
+	 * Tünelde canlı yayın ya da şarkı kesilince oynatma tamamen duruyordu. İnternet yoksa (ya da az önce çalan yayın
+	 * şebeke dönerken hata verdiyse) öğe bekletilir, bağlantı gelince kendiliğinden sürer.
+	 * @return true: bekleniyor, hata gösterme
+	 */
+	private boolean yoldaWaitNet(MediaEngine eng, @Nullable PlayableItem i) {
+		boolean music = i instanceof me.aap.fermata.media.yt.YtMusicItem;
+		if ((i == null) || !(i.isStream() || music)) return false;
+		long now = android.os.SystemClock.elapsedRealtime();
+		String id = i.getId();
+		boolean played = id.equals(yoldaStartedId) && (now - yoldaStartedAt > 20_000);
+		yoldaStartedId = null;
+		if (played || !id.equals(yoldaNetId) || (yoldaNetSince == 0)) { // yeni kesinti
+			yoldaNetId = id;
+			yoldaNetSince = now;
+			yoldaNetTries = 0;
+		}
+		if (now - yoldaNetSince > NET_WAIT_MS) {
+			yoldaNetSince = 0;
+			return false;
+		}
+		if (yoldaOnline()) {
+			// internet var: beklerken yeniden denenen yayına ve az önce çalan radyoya birkaç şans daha; diğerleri eski yolda
+			boolean again = (yoldaNetTries > 0) || (played && !i.isVideo() && !music);
+			if (!again || (yoldaNetTries >= 4)) {
+				yoldaNetSince = 0;
+				return false;
+			}
+		}
+		PlaybackStateCompat st = getPlaybackState();
+		if (music && (yoldaNetTries == 0)) yoldaNetPos = (st != null) ? Math.max(0, st.getPosition()) : 0;
+		me.aap.fermata.ui.fragment.YoldaLog.add("Yayın kesildi, internet bekleniyor: " + i.getName());
+		eng.stop();
+		eng.close();
+		if (engine == eng) engine = null;
+		yoldaNetItem = i;
+		yoldaNetUp = 0;
+		setPlaybackState(new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
+				.setState(STATE_CONNECTING, 0, 1.0f).build());
+		handler.removeCallbacks(yoldaNetTick);
+		handler.postDelayed(yoldaNetTick, 2000);
+		return true;
+	}
+
+	private void yoldaNetCheck() {
+		PlayableItem i = yoldaNetItem;
+		if (i == null) return;
+		if (android.os.SystemClock.elapsedRealtime() - yoldaNetSince > NET_WAIT_MS) {
+			yoldaNetCancel();
+			yoldaNetSince = 0;
+			me.aap.fermata.ui.fragment.YoldaLog.add("İnternet 10 dakikada gelmedi: " + i.getName());
+			setPlaybackState(new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS).setState(STATE_ERROR, 0, 1.0f)
+					.setErrorMessage(PlaybackStateCompat.ERROR_CODE_UNKNOWN_ERROR, i.getName() + " açılamadı").build());
+			onStop();
+			return;
+		}
+		// bağlantı oturunca dene; başarısız her denemeden sonra biraz daha bekle (2, 4, 6, 8 sn)
+		yoldaNetUp = yoldaOnline() ? (yoldaNetUp + 1) : 0;
+		if (yoldaNetUp <= yoldaNetTries) {
+			handler.postDelayed(yoldaNetTick, 2000);
+			return;
+		}
+		yoldaNetReplay();
+	}
+
+	private void yoldaNetReplay() {
+		PlayableItem i = yoldaNetItem;
+		if (i == null) return;
+		yoldaNetTries++;
+		me.aap.fermata.ui.fragment.YoldaLog.add("İnternet geldi, sürdürülüyor: " + i.getName());
+		if (i instanceof me.aap.fermata.media.yt.YtMusicItem m) { // akış adresi yeniden alınır
+			long pos = yoldaNetPos;
+			java.util.List<me.aap.fermata.media.yt.YtMusic.Track> q = new java.util.ArrayList<>(m.getQueue());
+			me.aap.fermata.media.yt.YtMusic.forget(m.getTrack());
+			me.aap.fermata.media.yt.YtMusicItem.create(lib, q, m.getIndex()).main().onCompletion((n, err) -> {
+				if (yoldaNetItem != i) return; // bu arada durduruldu
+				yoldaNetCancel();
+				if (n != null) yoldaNetPlay(n, pos);
+				else if (!me.aap.fermata.ui.fragment.YoldaMusicPlayer.directFailed(q, m.getIndex(), "yeniden açılamadı"))
+					onStop();
+			});
+			return;
+		}
+		yoldaNetCancel();
+		yoldaNetPlay(i, 0);
+	}
+
+	private void yoldaNetPlay(PlayableItem i, long pos) {
+		yoldaNetReplay = true;
+		try {
+			playItem(i, pos);
+		} finally {
+			yoldaNetReplay = false;
 		}
 	}
 
@@ -1250,6 +1394,11 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	@Override
 	public void onEngineStarted(MediaEngine engine) {
+		PlayableItem started = engine.getSource();
+		if ((started != null) && !started.getId().equals(yoldaStartedId)) {
+			yoldaStartedId = started.getId();
+			yoldaStartedAt = android.os.SystemClock.elapsedRealtime();
+		}
 		long t0 = yoldaOpenStart;
 		yoldaOpenItem = null;
 		String altUrl = yoldaAltUrl, altName = yoldaAltName;
@@ -1567,6 +1716,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		yoldaOpenItem = null;
 		me.aap.fermata.ui.fragment.YoldaLog.add("Oynatma hatası: " + ((i != null) ? i.getName() : "?") + " · "
 				+ engine.getClass().getSimpleName() + " · " + ex);
+		if (yoldaWaitNet(engine, i)) return;
 		probeStream(i);
 
 		if (TextUtils.isEmpty(ex.getLocalizedMessage())) {
@@ -1671,6 +1821,11 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			default -> "kaybedildi (" + focusChange + ")";
 		});
 
+		if ((focusChange == AudioManager.AUDIOFOCUS_LOSS) && (yoldaNetItem != null)) {
+			onStop(); // beklerken başka uygulama çalmaya başladı: bağlantı gelince onu kesme
+			return;
+		}
+
 		switch (focusChange) {
 			case AUDIOFOCUS_GAIN:
 				if (playOnAudioFocus) {
@@ -1708,6 +1863,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	public void playItem(PlayableItem i, long pos) {
 		playerTask.cancel();
+		yoldaNetCancel();
+		if (!yoldaNetReplay) yoldaNetSince = 0;
 		if (!(i instanceof me.aap.fermata.media.radio.YoldaStreamItem) || (yoldaAltUrl == null)
 				|| !yoldaAltUrl.equals(((me.aap.fermata.media.radio.YoldaStreamItem) i).getStreamUrl()))
 			yoldaAltName = yoldaAltUrl = null; // başka bir şey açıldı: yedek deneme zinciri biter
@@ -1749,6 +1906,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	private void playPreparedItem(MediaEngine eng, PlayableItem i, long pos, PlayableItem current,
 																long currentPos) {
+		yoldaNetCancel();
+		yoldaStartedId = null;
 		engine = eng = getEngineManager().createEngine(eng, i, this);
 		yoldaOpenStart = android.os.SystemClock.elapsedRealtime();
 		yoldaOpenName = i.getName();
