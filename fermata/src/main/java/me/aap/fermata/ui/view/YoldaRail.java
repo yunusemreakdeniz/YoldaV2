@@ -38,6 +38,11 @@ import me.aap.fermata.ui.fragment.YoldaWeather;
  */
 public final class YoldaRail extends LinearLayout {
 	public static final int WIDTH_DP = 184;
+	/**
+	 * Ana sayfanın alt şeridi (Favoriler, Kişiler, Müzik, TV) ile "Merhaba Yolda" aynı yükseklikte ve aynı çizgide
+	 * (kullanıcı isteği 25 Ara): düğme boyu, ekranın altından payı ve üstündeki kartlarla arası.
+	 */
+	public static final int STRIP_DP = 54, STRIP_BOTTOM_DP = 24, STRIP_GAP_DP = 8;
 
 	/** Sütun genişliği: dar araç ekranında (720 dp altı) biraz dar, çalışma alanına yer kalsın. */
 	public static int widthDp(Context ctx) {
@@ -154,9 +159,9 @@ public final class YoldaRail extends LinearLayout {
 		// menü: kalan bütün yükseklik; kaç satır sığıyorsa o kadar (ölçülen yüksekliğe göre, taşma yok)
 		menu = new LinearLayout(ctx);
 		menu.setOrientation(VERTICAL);
-		menu.setGravity(Gravity.CENTER_VERTICAL);
+		menu.setGravity(Gravity.BOTTOM); // son düğme sağdaki büyük kartla aynı çizgide biter
 		LayoutParams mnl = new LayoutParams(-1, 0, 1f);
-		mnl.topMargin = mnl.bottomMargin = dp(10);
+		mnl.topMargin = mnl.bottomMargin = dp(STRIP_GAP_DP);
 		addView(menu, mnl);
 		menu.addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, or, ob) -> {
 			if ((b - t2) != (ob - ot)) {
@@ -214,7 +219,7 @@ public final class YoldaRail extends LinearLayout {
 		mini.setVisibility(GONE);
 		LayoutParams mpl = new LayoutParams(-1, -2);
 		mpl.topMargin = 0;
-		mpl.bottomMargin = dp(10);
+		mpl.bottomMargin = dp(STRIP_GAP_DP);
 		addView(mini, mpl);
 
 		// geniş sesli komut düğmesi
@@ -233,7 +238,7 @@ public final class YoldaRail extends LinearLayout {
 		ImageView mi = micIcon = new ImageView(ctx);
 		mi.setImageResource(R.drawable.yi_mic);
 		dot.addView(mi, new FrameLayout.LayoutParams(dp(23), dp(23), Gravity.CENTER));
-		mic.addView(dot, new LayoutParams(dp(44), dp(44)));
+		mic.addView(dot, new LayoutParams(dp(40), dp(40)));
 		LinearLayout mtx = new LinearLayout(ctx);
 		mtx.setOrientation(VERTICAL);
 		mtx.setPadding(dp(8), 0, 0, 0);
@@ -250,7 +255,7 @@ public final class YoldaRail extends LinearLayout {
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		mtx.addView(m2);
 		mic.addView(mtx, new LayoutParams(0, -2, 1f));
-		addView(mic, new LayoutParams(-1, dp(62)));
+		addView(mic, new LayoutParams(-1, dp(STRIP_DP)));
 		styleMic();
 	}
 
@@ -333,6 +338,12 @@ public final class YoldaRail extends LinearLayout {
 		return mic;
 	}
 
+	/** Menünün son satırı (hizalama testi için). */
+	@Nullable
+	public View getLastMenuRow() {
+		return (menu.getChildCount() == 0) ? null : menu.getChildAt(menu.getChildCount() - 1);
+	}
+
 	/** Ölçüler yüksekliğe göre: hız kutusu ve mikrofon küçülür, kalan yer 2×2 kısayollara. */
 	@Override
 	protected void onSizeChanged(int w, int h, int ow, int oh) {
@@ -350,8 +361,6 @@ public final class YoldaRail extends LinearLayout {
 		if (s == shortRail) return;
 		shortRail = s;
 		post(() -> {
-			size(mic, -1, s ? 52 : 62);
-			size(micDot, s ? 38 : 44, s ? 38 : 44);
 			size(speedBox, -1, s ? 78 : 100);
 			size(speed, -1, s ? 44 : 58);
 			size(sign, s ? 50 : 58, s ? 50 : 58);
@@ -359,10 +368,6 @@ public final class YoldaRail extends LinearLayout {
 			size(miniPlay, s ? 34 : 40, s ? 34 : 40);
 			miniSub.setVisibility(s ? GONE : VISIBLE);
 			updateSpeed();
-			if (mini.getLayoutParams() instanceof LayoutParams mpl) {
-				mpl.bottomMargin = dp(s ? 6 : 10);
-				mini.setLayoutParams(mpl);
-			}
 		});
 	}
 
@@ -408,7 +413,7 @@ public final class YoldaRail extends LinearLayout {
 		menuKey = key;
 		menu.removeAllViews();
 		boolean two = avail >= 2 * 44 + 8; // iki sıra sığıyor
-		int h = two ? Math.min(80, (avail - 8) / 2) : Math.max(36, Math.min(64, avail));
+		int h = two ? Math.min(92, (avail - 8) / 2) : Math.max(36, Math.min(64, avail));
 		if (!home) {
 			Tile back = new Tile("Geri", "Geri", R.drawable.yi_left, v -> a.yoldaBack());
 			Tile hm = new Tile("Ana sayfa", "Ana sayfa", R.drawable.yi_home_fill, v -> a.yoldaGoHome());
@@ -449,7 +454,10 @@ public final class YoldaRail extends LinearLayout {
 		boolean tall = (hdp >= 58) && !single;
 		r.setOrientation(tall ? VERTICAL : HORIZONTAL);
 		r.setGravity(Gravity.CENTER);
-		r.setPadding(dp(4), 0, dp(4), 0);
+		// yan yana simge + ad: uzun ad ("Ana sayfa") düğmenin yuvarlak kenarına yapışmasın
+		boolean side = !tall && !iconOnly && !single;
+		int px = dp((side && (widthDp(ctx) >= WIDTH_DP)) ? 9 : 4);
+		r.setPadding(px, 0, px, 0);
 		GradientDrawable rb = new GradientDrawable();
 		rb.setCornerRadius(Math.min(round(ctx, 20), dp(hdp) / 2.2f));
 		boolean liquid = YoldaGlass.liquid(ctx);
@@ -466,7 +474,7 @@ public final class YoldaRail extends LinearLayout {
 		ImageView ii = new ImageView(ctx);
 		ii.setImageResource(x.icon());
 		ii.setImageTintList(ColorStateList.valueOf(liquid ? 0xFFFFFFFF : YoldaStyle.signal(ctx)));
-		int is = dp(tall ? 26 : iconOnly ? 22 : 19);
+		int is = dp(tall ? 26 : iconOnly ? 22 : side ? 17 : 19);
 		r.addView(ii, new LayoutParams(is, is));
 		if (iconOnly) return r;
 		TextView tx = text(ctx, x.label(), 14, true, YoldaStyle.current(ctx).ink);
@@ -475,7 +483,7 @@ public final class YoldaRail extends LinearLayout {
 		tx.setGravity(Gravity.CENTER);
 		LayoutParams tl = new LayoutParams(-2, -2);
 		if (tall) tl.topMargin = dp((hdp >= 70) ? 7 : 4);
-		else tl.leftMargin = dp(6);
+		else tl.leftMargin = dp(side ? 4 : 6);
 		r.addView(tx, tl);
 		return r;
 	}

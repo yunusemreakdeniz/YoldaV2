@@ -1374,7 +1374,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout outer = new LinearLayout(ctx);
 		outer.setOrientation(LinearLayout.VERTICAL);
 		int side = dp(16);
-		outer.setPadding(side, dp(8), side, dp(8)); // yatayda üstte durum çubuğu payı gereksiz (boşluk kalıyordu)
+		// sol sütun varken alt şerit "Merhaba Yolda" ile aynı çizgide biter
+		boolean withRail = YoldaStyle.v5 && a.isYoldaRailVisible();
+		outer.setPadding(side, dp(8), side, dp(withRail ? 12 : 8)); // yatayda üstte durum çubuğu payı gereksiz (boşluk kalıyordu)
 		LinearLayout rootRow = hrow(ctx);
 		rootRow.setGravity(Gravity.TOP);
 		outer.addView(rootRow, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -1599,10 +1601,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return nr;
 	}
 
-	/** Alt şeridin (Pano, Izgara) ve Panel çiplerinin dört düğmesi (kullanıcı isteği 25 Ara): ad, simge, renk, genişlik payı. */
-	private static final Object[][] QUICK = {{"Favoriler", R.drawable.yi_star, 0xFFFBBF24, 1.05f},
-			{"Kişiler", R.drawable.yi_person, 0xFF4ADE80, 0.95f},
-			{"Müzik", R.drawable.yi_music, 0xFFC084FC, 0.9f}, {"TV", R.drawable.yi_tv, 0xFF60A5FA, 0.7f}};
+	/** Alt şeridin (Pano, Izgara) ve Panel çiplerinin dört düğmesi (kullanıcı isteği 25 Ara): ad, simge, renk; hepsi eşit genişlikte. */
+	private static final Object[][] QUICK = {{"Favoriler", R.drawable.yi_star, 0xFFFBBF24},
+			{"Kişiler", R.drawable.yi_person, 0xFF4ADE80},
+			{"Müzik", R.drawable.yi_music, 0xFFC084FC}, {"TV", R.drawable.yi_tv, 0xFF60A5FA}};
 
 	private void openQuick(MainActivityDelegate a, String name) {
 		switch (name) {
@@ -1616,9 +1618,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void addPanoPlayerChips(Context ctx, MainActivityDelegate a, LinearLayout bar) {
 		for (Object[] q : QUICK) {
 			String nm = (String) q[0];
-			LinearLayout.LayoutParams lp = barLp(bar.getChildCount() > 0);
-			lp.weight = (float) q[3]; // uzun ada geniş yer
-			bar.addView(barChip(ctx, nm, (int) q[1], (int) q[2], v -> openQuick(a, nm)), lp);
+			bar.addView(barChip(ctx, nm, (int) q[1], (int) q[2], v -> openQuick(a, nm)), barLp(bar.getChildCount() > 0));
 		}
 	}
 
@@ -1731,7 +1731,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (n % cols == 0) {
 				row = hrow(ctx);
 				LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, rowH);
-				rl.topMargin = dp(8);
+				if (n > 0) rl.topMargin = dp(8); // ilk satır büyük oynatıcı kartıyla aynı çizgide başlar
 				grid.addView(row, rl);
 			}
 			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
@@ -1753,17 +1753,20 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			// ızgarada alan yetiyorsa 3 satır görünür (kart en az 112 dp)
 			// tek sütunda (büyük video) kartlar 3 satır: iki satırda tek kart dar ve uzun kalıyordu
 			// tek sütunda kartlar 3 satır (sığıyorsa; çok alçak ekranda 2)
-			int rows = ((gridBuilt && ((h - dp(8)) / 3 - dp(8) >= dp(112)))
-					|| ((cols == 1) && ((h - dp(8)) / 3 - dp(8) >= dp(84)))) ? 3 : 2; // alçak ekranda (yatay telefon) karo adı kesilmesin
+			int rh3 = (h - 2 * dp(8)) / 3;
+			int rows = ((gridBuilt && (rh3 >= dp(112))) || ((cols == 1) && (rh3 >= dp(84)))) ? 3 : 2; // alçak ekranda (yatay telefon) karo adı kesilmesin
 			// satırlar alana tam sığar: alttaki kart ortadan kesilmez (alt sınır yalnız çok alçak ekranda)
-			int rh = Math.max(dp(48), (h - dp(8)) / rows - dp(8));
+			int room = h - (rows - 1) * dp(8);
+			int rh = Math.max(dp(48), room / rows);
+			int rest = Math.max(0, room - rh * rows); // bölünmeden kalan piksel: son görünen satır oynatıcıyla aynı çizgide bitsin
 			boolean tight = rh < dp(112); // alçak ekran: simge küçük, alt yazı yok (ad kesiliyordu)
 			panoRowH = rh; // sonradan yenilenen kart da aynı sıkı düzende kurulsun
 			for (int i = 0; i < grid.getChildCount(); i++) {
 				View r = grid.getChildAt(i);
 				ViewGroup.LayoutParams lp = r.getLayoutParams();
-				if (lp.height != rh) {
-					lp.height = rh;
+				int want = rh + ((i == rows - 1) ? rest : 0);
+				if (lp.height != want) {
+					lp.height = want;
 					r.setLayoutParams(lp);
 				}
 				if (tight && (r instanceof ViewGroup rg)) for (int j = 0; j < rg.getChildCount(); j++) panoCardTight(rg.getChildAt(j), rh);
@@ -1832,7 +1835,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	private LinearLayout.LayoutParams barLp(boolean gap) {
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(54), 1f);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(me.aap.fermata.ui.view.YoldaRail.STRIP_DP), 1f);
 		if (gap) lp.leftMargin = dp(8);
 		return lp;
 	}
@@ -3591,6 +3594,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		syncV5(ctx);
 		root.removeAllViews();
+		forgetInner();
 		YoldaStyle.applyScreenBackground(root, t);
 		root.addView(phoneHome(ctx), new FrameLayout.LayoutParams(-1, -1));
 		addSignature(ctx); // her görünümde sabit yerinde
@@ -3930,6 +3934,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Kartın içi (liste, seçici, düzenleyici) açık mı: sütunda Geri / Ana sayfa görünsün (çıkış her zaman var). */
 	public boolean hasInner() {
 		return (overlay != null) || editing;
+	}
+
+	/**
+	 * Ekran yeniden kurulunca açık panel de gider: açık sanılırsa ana ekranda sütun Eve / İşe yerine Geri / Ana sayfa
+	 * gösteriyordu (telefon, 25 Ara).
+	 */
+	private void forgetInner() {
+		boolean was = hasInner();
+		overlay = null;
+		pickerRows = null;
+		editing = false;
+		if (was) railRefresh();
 	}
 
 	/** Ana sayfa: açık kart içini ve düzenleme kipini kapat. */
@@ -8849,6 +8865,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		guideViews = null;
 		jumpStrip = null;
 		nowPill = null;
+		overlay = null; // görünümle birlikte gitti
+		pickerRows = null;
+		editing = false;
 		super.onDestroyView();
 	}
 

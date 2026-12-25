@@ -122,6 +122,137 @@ public class YoldaCarSimTest {
 		assertTrue("Kapanan araç ekranları bırakılmalı, yaşayan: " + alive, alive <= 2);
 	}
 
+	/**
+	 * Pano ve Izgara hizası (kullanıcı isteği 25 Ara): "Merhaba Yolda" ile alt şerit aynı çizgide ve boyda, dört düğme
+	 * eşit; kart sütunu ve sol menü büyük oynatıcı kartıyla aynı çizgide başlar / biter. Üç ekran boyunda ölçülür.
+	 */
+	@Test
+	public void panoHizasi() {
+		List<String> fails = new ArrayList<>();
+		for (String size : new String[]{"800x480", "800x400", "870x402", "1280x720"}) {
+			shell("wm size " + size);
+			for (String view : new String[]{"pano", "grid"}) {
+				setCarView(view);
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				String why = onMain(a -> alignment(a, "pano".equals(view)));
+				shot("arac_hiza_" + view + "_" + size);
+				if (!why.isEmpty()) fails.add(size + " " + view + ": " + why);
+				scenario.close();
+				scenario = null;
+				waitIdle(1000);
+			}
+		}
+		assertTrue("Hiza: " + fails, fails.isEmpty());
+	}
+
+	/** Panel açıkken ekran yeniden kurulunca sütun ana sayfa düğmelerini göstermeli (Geri / Ana sayfa takılı kalıyordu). */
+	@Test
+	public void panelAcikkenYenidenKurulum() {
+		setCarView("pano");
+		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		waitIdle(5000);
+		for (String m : new String[]{"rebuildPhone", "rebuildHome"}) {
+			onMain(a -> {
+				YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
+				try {
+					java.lang.reflect.Method ed = YoldaDeckFragment.class.getDeclaredMethod("showPhoneCardsEditor", Context.class);
+					ed.setAccessible(true);
+					ed.invoke(d, d.requireContext());
+					java.lang.reflect.Field o = YoldaDeckFragment.class.getDeclaredField("overlay");
+					o.setAccessible(true);
+					if (o.get(d) == null) o.set(d, new View(d.requireContext()));
+					java.lang.reflect.Method r = YoldaDeckFragment.class.getDeclaredMethod(m);
+					r.setAccessible(true);
+					r.invoke(d);
+				} catch (ReflectiveOperationException ex) {
+					throw new AssertionError(ex);
+				}
+				return null;
+			});
+			waitIdle(2500);
+			String st = onMain(a -> (a.yoldaHomeInner() ? "iç sayfa açık sanılıyor; " : "")
+					+ ((byStart(a.getYoldaRail(), "Eve") == null) ? "Eve düğmesi yok; " : "")
+					+ ((byStart(a.getYoldaRail(), "Geri") != null) ? "Geri düğmesi kaldı" : ""));
+			assertTrue(m + ": " + st, st.isEmpty());
+		}
+	}
+
+	private static int[] span(View v) {
+		int[] p = new int[2];
+		v.getLocationOnScreen(p);
+		return new int[]{p[1], p[1] + v.getHeight()};
+	}
+
+	private static View byDesc(View v, String d) {
+		if (!v.isShown()) return null;
+		if ((v.getContentDescription() != null) && d.contentEquals(v.getContentDescription())) return v;
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			View r = byDesc(g.getChildAt(i), d);
+			if (r != null) return r;
+		}
+		return null;
+	}
+
+	private static void same(StringBuilder out, String what, int a, int b) {
+		if (Math.abs(a - b) > 1) out.append(what).append(' ').append(a).append(" / ").append(b).append("; ");
+	}
+
+	private static String alignment(MainActivityDelegate a, boolean pano) {
+		StringBuilder out = new StringBuilder();
+		me.aap.fermata.ui.view.YoldaRail rail = a.getYoldaRail();
+		if ((rail == null) || !rail.isShown()) return "sol sütun yok";
+		int[] mic = span(rail.getMicButton());
+		View strip = findStrip(a.getBody());
+		if (strip == null) return "alt şerit yok";
+		int w = -1;
+		for (String n : new String[]{"Favoriler", "Kişiler", "Müzik", "TV"}) {
+			View c = byDesc(strip, n);
+			if (c == null) return "şeritte " + n + " yok";
+			int[] s = span(c);
+			same(out, n + " üst", s[0], mic[0]);
+			same(out, n + " alt", s[1], mic[1]);
+			if (w >= 0) same(out, n + " genişlik", c.getWidth(), w);
+			w = c.getWidth();
+			android.widget.TextView tt = byStart(c, n);
+			if ((tt == null) || (tt.getLayout() == null) || (tt.getLayout().getEllipsisCount(0) > 0)) out.append(n).append(" yazısı kesik; ");
+		}
+		// kart sütunu: şeridin üstündeki satır
+		android.view.ViewGroup outer = (android.view.ViewGroup) strip.getParent();
+		android.view.ViewGroup row = (android.view.ViewGroup) outer.getChildAt(outer.indexOfChild(strip) - 1);
+		int[] area = span(row);
+		android.view.ViewGroup right = (android.view.ViewGroup) row.getChildAt(row.getChildCount() - 1);
+		android.view.ViewGroup sv = (android.view.ViewGroup) right.getChildAt(0);
+		android.view.ViewGroup grid = (android.view.ViewGroup) sv.getChildAt(0);
+		if (pano) {
+			int[] now = span(row.getChildAt(0));
+			same(out, "oynatıcı üst", now[0], area[0]);
+			same(out, "oynatıcı alt", now[1], area[1]);
+		}
+		same(out, "ilk kart üst", span(grid.getChildAt(0))[0], area[0]);
+		boolean end = false;
+		for (int i = 0; i < grid.getChildCount(); i++) if (Math.abs(span(grid.getChildAt(i))[1] - area[1]) <= 1) end = true;
+		if (!end) out.append("kart altı oynatıcı altıyla aynı değil (").append(area[1]).append("); ");
+		View last = rail.getLastMenuRow();
+		if (last == null) out.append("sol menü boş; ");
+		else same(out, "sol menü alt", span(last)[1], area[1]);
+		return out.toString();
+	}
+
+	/** Dört düğmeli alt şerit (Favoriler ile başlayan satır). */
+	private static View findStrip(View v) {
+		if (!(v instanceof android.view.ViewGroup g) || !v.isShown()) return null;
+		if ((g.getChildCount() == 4) && (g.getChildAt(0).getContentDescription() != null)
+				&& "Favoriler".contentEquals(g.getChildAt(0).getContentDescription())) return g;
+		for (int i = g.getChildCount() - 1; i >= 0; i--) {
+			View r = findStrip(g.getChildAt(i));
+			if (r != null) return r;
+		}
+		return null;
+	}
+
 	/** Her araç görünümünde soğuk açılış: ana sayfa dolu, sol sütun görünür, kabuk gizli. */
 	@Test
 	public void aracAcilisiDoluVeKabuksuz() {

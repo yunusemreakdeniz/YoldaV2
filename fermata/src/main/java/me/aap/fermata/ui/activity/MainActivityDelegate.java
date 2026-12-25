@@ -2658,7 +2658,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (r.getLayoutParams() instanceof ConstraintLayout.LayoutParams rl) {
 			int top = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, isCarActivity() ? 14 : 18);
 			if ((r.getPaddingTop() != top) || (r.getPaddingLeft() != toIntPx(ctx, 22)))
-				r.setPadding(toIntPx(ctx, 22), top, 0, toIntPx(ctx, 14));
+				r.setPadding(toIntPx(ctx, 22), top, 0, toIntPx(ctx, me.aap.fermata.ui.view.YoldaRail.STRIP_BOTTOM_DP));
 			int w = toIntPx(ctx, me.aap.fermata.ui.view.YoldaRail.widthDp(ctx) + 22);
 			if (rl.width != w) {
 				rl.width = w;
