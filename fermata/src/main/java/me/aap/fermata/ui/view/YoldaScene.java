@@ -193,6 +193,7 @@ public final class YoldaScene extends Drawable {
 			return;
 		}
 		side = !(flat || head) ? null : head ? fade(b.left + w * .44f, b.left + w * .56f, 0, false) : tile ? fade(b.left + w * .04f, b.left + w * .5f, .15f, false)
+				: tall ? fade(b.right - w * SIDE, b.right - w * (SIDE - .10f), 0, false) // yazının altına hiç girmez (Park'ta araba son harflere değiyordu)
 				: fade(b.right - w * (SIDE + .14f), b.right - w * (SIDE - .06f), 0, false);
 		down = tile ? fade(b.top + floor + h * .08f, b.top + floor - h * .06f, .04f, true)
 				: head ? fade(b.top + headH * 1.2f, b.top + headH * .92f, .10f, true) : (foot > 0) ? fade(b.bottom - foot * .7f, b.bottom - foot * 1.25f, .12f, true) : null;

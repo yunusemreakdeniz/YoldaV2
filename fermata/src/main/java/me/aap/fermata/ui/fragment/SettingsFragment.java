@@ -166,6 +166,9 @@ public class SettingsFragment extends MainActivityFragment
 
 			RecyclerView listView = view.findViewById(me.aap.utils.R.id.prefs_list_view);
 			listView.setHasFixedSize(true);
+			int side = Math.round(me.aap.fermata.ui.view.YoldaStyle.side(requireContext()) * getResources().getDisplayMetrics().density);
+			listView.setPadding(side, 0, side, side); // satırlar ekran kenarına yapışmasın, başlıkla aynı hizada başlasın
+			listView.setClipToPadding(false);
 			listView.setLayoutManager(new LinearLayoutManager(getContext()));
 			listView.setAdapter(adapter);
 
