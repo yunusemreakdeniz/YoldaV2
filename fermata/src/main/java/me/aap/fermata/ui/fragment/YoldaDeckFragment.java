@@ -1236,7 +1236,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Izgaradaki kart: renkli simge kutusu, ad, tek satır bilgi; dokun → kartın sayfası. */
 	private View phoneTile(Context ctx, YoldaDeck.Card c) {
 		if (dashBuilt) return dashTile(ctx, c);
-		if (panoWideBuilt || gridBuilt) return panoCard(ctx, c);
+		if (panoWideBuilt || gridBuilt) {
+			View p = panoCard(ctx, c);
+			// veri gelince yenilenen kart (Namaz, Akaryakıt, Hava) da satırın sıkı düzeninde kurulur; yarım yazı kalıyordu
+			if (panoRowH > 0) {
+				if (panoRowH < dp(118)) panoCardTight(p, panoRowH);
+				hideShortSub(p);
+			}
+			return p;
+		}
 		if (panoMode()) return panoTile(ctx, c);
 		Look lk = look(c);
 		LinearLayout f = new LinearLayout(ctx);
@@ -1758,6 +1766,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int rowH = Math.max(dp(112), (avail - dp(YoldaStyle.GAP)) / 2);
 		List<YoldaDeck.Card> cs = new ArrayList<>(phoneCards(ctx));
 		phoneTileViews.clear();
+		panoRowH = 0; // önceki düzenin satır boyu yeni kartlara bulaşmasın; yerleşince ölçülür
 		LinearLayout row = null;
 		for (int n = 0; n < cs.size(); n++) {
 			if (n % cols == 0) {
