@@ -58,6 +58,52 @@ public class YoldaLensUiTest extends YoldaLiquidUiTest {
 		sayfa(me.aap.fermata.R.id.yolda_contacts_fragment, "kisiler");
 	}
 
+	/** Tanı (yalnız alt ışık): yuvarlak düğmenin katmanları tek tek, altı açılış. */
+	@org.junit.Test
+	public void taniIsik() {
+		tani(0);
+	}
+
+	/** Tanı (yalnız dolgu): yuvarlak düğmenin katmanları tek tek, altı açılış. */
+	@org.junit.Test
+	public void taniDolgu() {
+		tani(1);
+	}
+
+	/** Tanı (dolgu + kenar): yuvarlak düğmenin katmanları tek tek, altı açılış. */
+	@org.junit.Test
+	public void taniDolguKenar() {
+		tani(1, 2);
+	}
+
+	/** Tanı (düğme çıplak): yuvarlak düğmenin katmanları tek tek, altı açılış. */
+	@org.junit.Test
+	public void taniCamsiz() {
+		tani();
+	}
+
+	private void tani(int... keep) {
+		for (int k = 0; k < 6; k++) {
+			onMain(a -> a.showFragment(me.aap.fermata.R.id.home_fragment));
+			waitIdle(1200);
+			onMain(a -> {
+				a.showFragment(me.aap.fermata.R.id.yolda_notes_fragment);
+				((androidx.fragment.app.FragmentActivity) a.getContext()).getSupportFragmentManager().executePendingTransactions();
+				java.util.ArrayList<android.view.View> out = new java.util.ArrayList<>();
+				a.getActiveFragment().getView().findViewsWithText(out, "Sesle not al", android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+				android.view.View b = out.get(0);
+				android.graphics.drawable.LayerDrawable l = (android.graphics.drawable.LayerDrawable) b.getBackground();
+				android.graphics.drawable.Drawable[] d = new android.graphics.drawable.Drawable[keep.length];
+				for (int i = 0; i < d.length; i++) d[i] = l.getDrawable(keep[i]);
+				b.setBackground((d.length == 0) ? null : new android.graphics.drawable.LayerDrawable(d));
+				android.util.Log.i("YoldaUiUx", "Tanı: " + l.getNumberOfLayers() + " katmandan " + d.length + " kaldı");
+				return null;
+			});
+			waitIdle(2000);
+			android.util.Log.i("YoldaUiUx", "Tanı açılış " + (k + 1) + " tamam");
+		}
+	}
+
 	private void yatay() {
 		scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(2000);
