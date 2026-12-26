@@ -625,7 +625,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			av = Math.min(116, H - 72 - 22 - (b + 30) - 18);
 			if (av < 56) av = 0; // yer yok: avatar gizlenir, ad ve düğmeler kalır
 		}
-		b = Math.max(44, b);
+		b = Math.max(48, b); // araçta en küçük dokunma alanı
 		int avPx = Math.round(av * d);
 		avFrame.setVisibility((avPx > 0) ? VISIBLE : GONE);
 		if (avPx > 0) {
@@ -704,8 +704,9 @@ public final class YoldaCallScreen extends FrameLayout {
 			ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT);
 			int anchor = YoldaStyle.v5 ? R.id.body_layout : ConstraintLayout.LayoutParams.PARENT_ID;
 			lp.startToStart = lp.endToEnd = lp.topToTop = anchor;
-			int m = s.dp(10);
-			lp.leftMargin = lp.rightMargin = lp.topMargin = m;
+			// v5: ana sayfanın düğme çubuğunu kenarlarıyla birlikte örter (sağdan ucu görünüyordu), karta değmez
+			lp.leftMargin = lp.rightMargin = s.dp(YoldaStyle.v5 ? 6 : 10);
+			lp.topMargin = s.dp(10);
 			s.setElevation(s.dp(30));
 			cl.addView(s, lp);
 		}
@@ -741,7 +742,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			this.a = a;
 			Context ctx = getContext();
 			setGravity(Gravity.CENTER_VERTICAL);
-			setPadding(dp(8), dp(8), dp(8), dp(8));
+			setPadding(dp(8), dp(5), dp(8), dp(5));
 			// Tasarım 12: şeridin tamamı dokunulabilir → arama ekranı ("Aç" düğmesi yok)
 			setClickable(true);
 			setFocusable(true);
@@ -752,8 +753,8 @@ public final class YoldaCallScreen extends FrameLayout {
 			});
 			int base = YoldaStyle.current(ctx).base | 0xFF000000;
 			GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{
-					androidx.core.graphics.ColorUtils.blendARGB(base, GREEN, 0.22f) & 0xF2FFFFFF,
-					androidx.core.graphics.ColorUtils.blendARGB(base, 0xFFFFFFFF, 0.06f) & 0xF2FFFFFF});
+					androidx.core.graphics.ColorUtils.blendARGB(base, GREEN, 0.22f) | 0xFF000000, // saydam değil: arkadaki düğmeler silik görünüyordu
+					androidx.core.graphics.ColorUtils.blendARGB(base, 0xFFFFFFFF, 0.06f) | 0xFF000000});
 			g.setCornerRadius(dp(999));
 			g.setStroke(Math.max(1, dp(1)), 0x804ADE80);
 			YoldaGlass.paint(this, g);

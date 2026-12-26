@@ -457,7 +457,8 @@ public final class YoldaRail extends LinearLayout {
 		r.setGravity(Gravity.CENTER);
 		// yan yana simge + ad: uzun ad ("Ana sayfa") düğmenin yuvarlak kenarına yapışmasın
 		boolean side = !tall && !iconOnly && !single;
-		int px = dp((side && (widthDp(ctx) >= WIDTH_DP)) ? 9 : 4);
+		boolean longName = side && (x.label().length() > 7); // "Ana sayfa": son harf kesiliyordu, yazıya daha çok yer
+		int px = dp((side && !longName && (widthDp(ctx) >= WIDTH_DP)) ? 9 : longName ? 5 : 4);
 		r.setPadding(px, 0, px, 0);
 		GradientDrawable rb = new GradientDrawable();
 		rb.setCornerRadius(Math.min(round(ctx, 20), dp(hdp) / 2.2f));
@@ -475,7 +476,7 @@ public final class YoldaRail extends LinearLayout {
 		ImageView ii = new ImageView(ctx);
 		ii.setImageResource(x.icon());
 		ii.setImageTintList(ColorStateList.valueOf((liquid && !YoldaMetal.on(ctx)) ? 0xFFFFFFFF : YoldaStyle.signal(ctx)));
-		int is = dp(tall ? 26 : iconOnly ? 22 : side ? 17 : 19);
+		int is = dp(tall ? 26 : iconOnly ? 22 : longName ? 16 : side ? 17 : 19);
 		r.addView(ii, new LayoutParams(is, is));
 		if (iconOnly) return r;
 		TextView tx = text(ctx, x.label(), 14, true, YoldaStyle.current(ctx).ink);
@@ -484,7 +485,7 @@ public final class YoldaRail extends LinearLayout {
 		tx.setGravity(Gravity.CENTER);
 		LayoutParams tl = new LayoutParams(-2, -2);
 		if (tall) tl.topMargin = dp((hdp >= 70) ? 7 : 4);
-		else tl.leftMargin = dp(side ? 4 : 6);
+		else tl.leftMargin = dp(longName ? 3 : side ? 4 : 6);
 		r.addView(tx, tl);
 		return r;
 	}
