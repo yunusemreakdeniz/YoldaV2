@@ -13,13 +13,18 @@ adb logcat -v time -s YoldaTest:I YoldaUiUx:I YoldaClick:I AndroidRuntime:E Yold
 LOGPID=$!
 # Tek sınıf istendiğinde bütün sistem günlüğü de tutulur (emülatör kapanınca geriye yalnız bu kalıyor)
 [ -n "${CLASSES:-}" ] && (adb logcat -v time > "$OUT/tam-gunluk.txt" 2>&1 &)
-ALL="YoldaCarSimTest YoldaRemoteTest YoldaWakeTest YoldaFunctionalTest YoldaAtoZTest YoldaPlaybackTest YoldaMusicTest YoldaOfflineTest YoldaGestureTest YoldaPharmacyTest YoldaUiUxTest YoldaClickAllTest YoldaStabilityTest"  # YoldaLiquidUiTest ayrı koşulur (-f classes=YoldaLiquidUiTest): süre sınırı
+# "Sınıf@i/n": sınıfın testleri n parçaya bölünür (tek parça 25 dk sınırına sığmıyordu: 26 Ara)
+ALL="YoldaCarSimTest@0/3 YoldaCarSimTest@1/3 YoldaCarSimTest@2/3 YoldaRemoteTest YoldaWakeTest YoldaFunctionalTest YoldaAtoZTest YoldaPlaybackTest YoldaMusicTest YoldaOfflineTest YoldaGestureTest YoldaPharmacyTest YoldaUiUxTest YoldaClickAllTest YoldaStabilityTest"  # YoldaLiquidUiTest ayrı koşulur (-f classes=YoldaLiquidUiTest): süre sınırı
 for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarken hızlı)
   echo "=== $c başlıyor $(date -u +%H:%M:%S)"
   # -k: TERM ile kapanmazsa 30 sn sonra KILL (Gradle bazen TERM'i yutup takılı kalıyordu)
   # Tek tek istenen sınıflar (ör. YoldaLiquidUiTest) uzun olabilir; tam koşuda sınıf başına 25 dk
+  part=""; t=$c
+  case "$c" in *@*) t=${c%%@*}; p=${c#*@}; c="$t-$((${p%/*} + 1))"
+    part="-Pandroid.testInstrumentationRunnerArguments.numShards=${p#*/} -Pandroid.testInstrumentationRunnerArguments.shardIndex=${p%/*}";;
+  esac
   timeout -k 30s ${LIMIT}m ./gradlew fermata:connectedAutoDebugAndroidTest $GRADLE_ARGS \
-    -Pandroid.testInstrumentationRunnerArguments.class=me.aap.fermata.ui.fragment.$c &
+    -Pandroid.testInstrumentationRunnerArguments.class=me.aap.fermata.ui.fragment.$t $part &
   gp=$!
   # Uygulama çökerse test süreci de ölür; Gradle bunu bazen fark etmeyip süre sınırına dek bekliyordu ve çökme
   # "süre doldu" gibi görünüyordu. Çökmeden 90 sn sonra sınıf hâlâ sürüyorsa kesilir ve çökme yazılır.
@@ -53,6 +58,8 @@ for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarke
     timeout 30 adb shell am force-stop com.yolda.auto.debug || true
     ./gradlew --stop >/dev/null 2>&1 || true
   fi
+  # Yarıda kesilen sınıf araç ekranı ölçüsünü bırakıyordu, sonraki sınıfın telefon testleri düşüyordu (26 Ara)
+  for s in "wm size reset" "wm density reset" "settings put system font_scale 1.0"; do timeout 30 adb shell $s >/dev/null 2>&1 || true; done
   # Emülatörün kendisi çöktüyse sonraki sınıflar olmayan cihazı süre sınırına dek bekliyordu: hemen bitir
   if ! alive; then
     sleep 20
