@@ -117,7 +117,7 @@ public final class YoldaPulse extends LinearLayout {
 			// haberler yalnız kartı kullanılmışsa (kayıt varsa) yenilenir
 			if (YoldaInfo.news(ctx, false).isEmpty()) return;
 			List<YoldaInfo.News> n = YoldaInfo.news(ctx, true);
-			for (int i = 0; i < Math.min(6, n.size()); i++) l.add(new Fact("news", R.drawable.yi_globe, 0xFFF9A8D4, n.get(i).title(), "", ""));
+			for (int i = 0; i < Math.min(6, n.size()); i++) l.add(new Fact("news", R.drawable.yi_news, 0xFFF9A8D4, n.get(i).title(), "", ""));
 		});
 		return l;
 	}
@@ -137,15 +137,15 @@ public final class YoldaPulse extends LinearLayout {
 		String now = YoldaWeather.text(n.code()) + " · " + n.temp() + "°";
 		if (!risk.isEmpty()) {
 			String[] p = risk.split(" · ", 2);
-			l.add(new Fact("alert", R.drawable.yi_radar, 0xFFFDBA74, p[0], ((p.length > 1) ? upper(p[1]) + " · " : "") + "dikkatli sür", ""));
-		} else if (!hint.isEmpty()) l.add(new Fact(YoldaDeck.WEATHER, R.drawable.yi_globe, 0xFF7DD3FC, upper(hint), "Şimdi " + now, ""));
+			l.add(new Fact("alert", R.drawable.yi_rain, 0xFFFDBA74, p[0], ((p.length > 1) ? upper(p[1]) + " · " : "") + "dikkatli sür", ""));
+		} else if (!hint.isEmpty()) l.add(new Fact(YoldaDeck.WEATHER, R.drawable.yi_rain, 0xFF7DD3FC, upper(hint), "Şimdi " + now, ""));
 	}
 
 	private static void event(Context ctx, List<Fact> l) {
 		long now = System.currentTimeMillis();
 		for (YoldaCalendar.Event e : YoldaCalendar.upcoming(ctx)) {
 			if (e.allDay() || (e.begin() - now > 14 * 3_600_000L)) continue;
-			l.add(new Fact(YoldaDeck.CALENDAR, e.location().isEmpty() ? R.drawable.yi_list : R.drawable.yi_place, 0xFFA5B4FC, e.title(),
+			l.add(new Fact(YoldaDeck.CALENDAR, e.location().isEmpty() ? R.drawable.yi_clock : R.drawable.yi_place, 0xFFA5B4FC, e.title(),
 					YoldaCalendar.when(e, now) + (e.location().isEmpty() ? "" : (" · " + e.location())), e.location()));
 			return;
 		}
@@ -161,7 +161,7 @@ public final class YoldaPulse extends LinearLayout {
 	static Fact prayerFact(List<YoldaInfo.Prayer> pl, int minute) {
 		YoldaInfo.Prayer p = YoldaInfo.next(pl, minute);
 		if ((p == null) || (p.minute() < 0)) return null;
-		return new Fact("prayer", R.drawable.yi_history, 0xFF86EFAC, p.name() + " " + p.time(), YoldaInfo.left(p, minute) + " kaldı", "");
+		return new Fact("prayer", R.drawable.yi_clock, 0xFF86EFAC, p.name() + " " + p.time(), YoldaInfo.left(p, minute) + " kaldı", "");
 	}
 
 	private static void trip(Context ctx, List<Fact> l) {

@@ -1181,9 +1181,9 @@ public class YoldaCarSimTest {
 		List<String> fails = new ArrayList<>();
 		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
 		var facts = new ArrayList<me.aap.fermata.ui.view.YoldaPulse.Fact>();
-		facts.add(new me.aap.fermata.ui.view.YoldaPulse.Fact("alert", me.aap.fermata.R.drawable.yi_radar, 0xFFFDBA74, "Kuvvetli yağış", "17:00'de · dikkatli sür", ""));
-		facts.add(new me.aap.fermata.ui.view.YoldaPulse.Fact("news", me.aap.fermata.R.drawable.yi_globe, 0xFFF9A8D4, "Kuzey Marmara Otoyolu'nda hafta sonu bakım çalışması yapılacak", "", ""));
-		facts.add(new me.aap.fermata.ui.view.YoldaPulse.Fact("prayer", me.aap.fermata.R.drawable.yi_history, 0xFF86EFAC, "İkindi 15:32", "1 sa 12 dk kaldı", ""));
+		facts.add(new me.aap.fermata.ui.view.YoldaPulse.Fact("alert", me.aap.fermata.R.drawable.yi_rain, 0xFFFDBA74, "Kuvvetli yağış", "17:00'de · dikkatli sür", ""));
+		facts.add(new me.aap.fermata.ui.view.YoldaPulse.Fact("news", me.aap.fermata.R.drawable.yi_news, 0xFFF9A8D4, "Kuzey Marmara Otoyolu'nda hafta sonu bakım çalışması yapılacak", "", ""));
+		facts.add(new me.aap.fermata.ui.view.YoldaPulse.Fact("prayer", me.aap.fermata.R.drawable.yi_clock, 0xFF86EFAC, "İkindi 15:32", "1 sa 12 dk kaldı", ""));
 		try {
 			for (String look : ALL_LOOKS) for (int i = 0; i < facts.size(); i++) {
 				if ((i > 0) && !look.equals(me.aap.fermata.ui.view.YoldaGlass.METAL)) break;
