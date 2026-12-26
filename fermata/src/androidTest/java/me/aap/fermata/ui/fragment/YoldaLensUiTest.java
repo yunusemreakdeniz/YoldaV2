@@ -58,66 +58,17 @@ public class YoldaLensUiTest extends YoldaLiquidUiTest {
 		sayfa(me.aap.fermata.R.id.yolda_contacts_fragment, "kisiler");
 	}
 
-	/** Tanı: düğme olduğu gibi. */
+	/** Kapanma her açılışta olmuyordu: yuvarlak vurgulu düğmeli iki ekran art arda sekizer kez açılır. */
 	@org.junit.Test
-	public void taniTam() {
-		tani(0, 1, 2);
-	}
-
-	/** Tanı: düğme düz renk (geçişsiz, ışıksız). */
-	@org.junit.Test
-	public void taniDuz() {
-		duz = true;
-		tani(1);
-	}
-
-	private boolean duz;
-
-	/** Tanı (yalnız alt ışık): yuvarlak düğmenin katmanları tek tek, altı açılış. */
-	@org.junit.Test
-	public void taniIsik() {
-		tani(0);
-	}
-
-	/** Tanı (yalnız dolgu): yuvarlak düğmenin katmanları tek tek, altı açılış. */
-	@org.junit.Test
-	public void taniDolgu() {
-		tani(1);
-	}
-
-	/** Tanı (dolgu + kenar): yuvarlak düğmenin katmanları tek tek, altı açılış. */
-	@org.junit.Test
-	public void taniDolguKenar() {
-		tani(1, 2);
-	}
-
-	/** Tanı (düğme çıplak): yuvarlak düğmenin katmanları tek tek, altı açılış. */
-	@org.junit.Test
-	public void taniCamsiz() {
-		tani();
-	}
-
-	private void tani(int... keep) {
-		for (int k = 0; k < 6; k++) {
-			onMain(a -> a.showFragment(me.aap.fermata.R.id.home_fragment));
-			waitIdle(1200);
-			onMain(a -> {
-				a.showFragment(me.aap.fermata.R.id.yolda_notes_fragment);
-				((androidx.fragment.app.FragmentActivity) a.getContext()).getSupportFragmentManager().executePendingTransactions();
-				java.util.ArrayList<android.view.View> out = new java.util.ArrayList<>();
-				a.getActiveFragment().getView().findViewsWithText(out, "Sesle not al", android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
-				android.view.View b = out.get(0);
-				android.graphics.drawable.LayerDrawable l = (android.graphics.drawable.LayerDrawable) b.getBackground();
-				android.graphics.drawable.Drawable[] d = new android.graphics.drawable.Drawable[keep.length];
-				for (int i = 0; i < d.length; i++) d[i] = l.getDrawable(keep[i]);
-				if (duz) ((android.graphics.drawable.GradientDrawable) d[0]).setColor(0xFFF6F1F4);
-				b.setBackground((d.length == 0) ? null : new android.graphics.drawable.LayerDrawable(d));
-				android.util.Log.i("YoldaUiUx", "Tanı: " + l.getNumberOfLayers() + " katmandan " + d.length + " kaldı");
-				return null;
-			});
-			waitIdle(2000);
-			android.util.Log.i("YoldaUiUx", "Tanı açılış " + (k + 1) + " tamam");
+	public void yuvarlakDugmeTekrar() {
+		for (int i = 0; i < 8; i++) {
+			for (int id : new int[]{me.aap.fermata.R.id.home_fragment, me.aap.fermata.R.id.yolda_notes_fragment, me.aap.fermata.R.id.yolda_contacts_fragment}) {
+				onMain(a -> a.showFragment(id));
+				waitIdle(1200);
+			}
+			android.util.Log.i("YoldaUiUx", "Yuvarlak düğme açılış " + (i + 1) + " tamam");
 		}
+		screenshot("yuvarlak_dugme");
 	}
 
 	private void yatay() {

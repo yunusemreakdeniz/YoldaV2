@@ -124,12 +124,23 @@ public final class YoldaGlass {
 		if (YoldaMetal.on(ctx)) { // metal düğme: ışık sol üstten, gövde tonun kendisi
 			YoldaMetal.Tone t = YoldaMetal.tone(ctx);
 			g.setOrientation(GradientDrawable.Orientation.TL_BR);
-			g.setColors(new int[]{t.hi(), t.m(), YoldaKokpitPalette.blend(t.m(), t.lo(), 0.5f)});
-			return new Layers(new Light(g, t.lo()), g, solidEdge(ctx, g));
+			int[] c3 = {t.hi(), t.m(), YoldaKokpitPalette.blend(t.m(), t.lo(), 0.5f)};
+			g.setColors(c3);
+			return button(ctx, g, t.lo(), c3, true);
 		}
 		g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
-		g.setColors(new int[]{YoldaKokpitPalette.blend(c, 0xFFFFFFFF, 0.12f), c, YoldaKokpitPalette.blend(c, 0xFF000000, 0.16f)});
-		return new Layers(new Light(g, c), g, solidEdge(ctx, g));
+		int[] c3 = {YoldaKokpitPalette.blend(c, 0xFFFFFFFF, 0.12f), c, YoldaKokpitPalette.blend(c, 0xFF000000, 0.16f)};
+		g.setColors(c3);
+		return button(ctx, g, c, c3, false);
+	}
+
+	/**
+	 * Ana düğmenin katmanları. Mercekli camda renk geçişi ve alt ışık ekran kartına hesaplatılmaz, bir kez çizilmiş
+	 * minik resimden gelir: ikisi mercek programıyla birlikte Android 13, 14 ve 15 emülatörünü kapatıyordu (26 Ara).
+	 */
+	private static Drawable button(Context ctx, GradientDrawable g, int light, int[] c3, boolean diagonal) {
+		boolean bake = bend(ctx) && YoldaLens.supported();
+		return new Layers(new Light(g, light, bake), bake ? new Baked(g, c3, diagonal) : g, solidEdge(ctx, g));
 	}
 
 	private static void show(View v, Drawable b) {
@@ -359,12 +370,24 @@ public final class YoldaGlass {
 		private final GradientDrawable shape;
 		private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final int color;
+		/** Mercekli camda: ışığın bir kez çizilmiş küçük resmi (yoksa null). */
+		@Nullable
+		private final android.graphics.Bitmap baked;
+		private final RectF to = new RectF();
 
-		Light(GradientDrawable shape, int c) {
+		Light(GradientDrawable shape, int c, boolean bake) {
 			this.shape = shape;
 			color = YoldaKokpitPalette.blend(c, 0xFFFFFFFF, 0.10f);
+			baked = bake ? android.graphics.Bitmap.createBitmap(48, 48, android.graphics.Bitmap.Config.ARGB_8888) : null;
 			p.setShader(new android.graphics.RadialGradient(0, 0, 1f, new int[]{YoldaStyle.alpha(color, 0.75f), YoldaStyle.alpha(color, 0.42f),
 					YoldaStyle.alpha(color, 0.12f), YoldaStyle.alpha(color, 0f)}, new float[]{0f, .5f, .8f, 1f}, Shader.TileMode.CLAMP));
+			if (baked == null) return;
+			Canvas cv = new Canvas(baked);
+			cv.translate(24, 24);
+			cv.scale(23, 23); // kenarda bir piksel boş kalır: büyütülünce kesik görünmez
+			cv.drawCircle(0, 0, 1f, p);
+			p.setShader(null);
+			p.setFilterBitmap(true);
 		}
 
 		@Override
@@ -372,9 +395,16 @@ public final class YoldaGlass {
 			Rect b = getBounds();
 			if (b.isEmpty()) return;
 			float h = Math.min(b.width(), b.height());
+			float rx = b.width() / 2f * ((shape.getShape() == GradientDrawable.OVAL) ? 0.95f : 0.90f), ry = h * 0.46f;
+			if (baked != null) {
+				float x = b.exactCenterX(), y = b.bottom - h * 0.12f, k = 24f / 23f;
+				to.set(x - rx * k, y - ry * k, x + rx * k, y + ry * k);
+				c.drawBitmap(baked, null, to, p);
+				return;
+			}
 			c.save();
 			c.translate(b.exactCenterX(), b.bottom - h * 0.12f);
-			c.scale(b.width() / 2f * ((shape.getShape() == GradientDrawable.OVAL) ? 0.95f : 0.90f), h * 0.46f);
+			c.scale(rx, ry);
 			c.drawCircle(0, 0, 1f, p);
 			c.restore();
 		}
@@ -382,6 +412,59 @@ public final class YoldaGlass {
 		@Override
 		public void setAlpha(int a) {
 			p.setAlpha(a);
+		}
+
+		@Override
+		public void setColorFilter(@Nullable ColorFilter cf) {
+		}
+
+		@Override
+		public int getOpacity() {
+			return PixelFormat.TRANSLUCENT;
+		}
+	}
+
+	/** Renk geçişli düğme yüzü, küçük bir resimden gerilir (bk. {@link #button}). */
+	private static final class Baked extends Drawable {
+		private static final int N = 32;
+		final GradientDrawable shape;
+		private final android.graphics.BitmapShader s;
+		private final android.graphics.Matrix m = new android.graphics.Matrix();
+		private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+		private final RectF r = new RectF();
+
+		Baked(GradientDrawable shape, int[] colors, boolean diagonal) {
+			this.shape = shape;
+			android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(N, N, android.graphics.Bitmap.Config.ARGB_8888);
+			Paint q = new Paint(Paint.DITHER_FLAG);
+			q.setShader(new LinearGradient(0, 0, diagonal ? N : 0, N, colors, null, Shader.TileMode.CLAMP));
+			new Canvas(b).drawRect(0, 0, N, N, q);
+			s = new android.graphics.BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+			p.setShader(s);
+		}
+
+		@Override
+		protected void onBoundsChange(@NonNull Rect b) {
+			shape.setBounds(b); // gölge ve kırpma biçimi buradan okunur
+			m.setScale(b.width() / (float) N, b.height() / (float) N);
+			m.postTranslate(b.left, b.top);
+			s.setLocalMatrix(m);
+			p.setShader(s);
+		}
+
+		@Override
+		public void draw(@NonNull Canvas c) {
+			Rect b = getBounds();
+			if (b.isEmpty()) return;
+			r.set(b);
+			float rad = YoldaLens.radius(shape, b);
+			c.drawRoundRect(r, rad, rad, p);
+		}
+
+		@Override
+		public void setAlpha(int a) {
+			p.setAlpha(a);
+			invalidateSelf();
 		}
 
 		@Override
@@ -403,8 +486,10 @@ public final class YoldaGlass {
 		@Override
 		public void getOutline(@NonNull Outline o) {
 			for (int i = 0; i < getNumberOfLayers(); i++) {
-				if (!(getDrawable(i) instanceof GradientDrawable g)) continue;
-				g.getOutline(o);
+				Drawable d = getDrawable(i);
+				if (d instanceof Baked b) d = b.shape;
+				if (!(d instanceof GradientDrawable)) continue;
+				d.getOutline(o);
 				return;
 			}
 		}
