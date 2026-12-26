@@ -9,7 +9,7 @@ import android.widget.TextView;
 /**
  * Yerine sığan yazı: verilen seçeneklerden (uzundan kısaya) alana tam sığan ilki yazılır; "Videolar, canlı y…" gibi
  * yarım yazı kalmaz. En kısası da sığmıyorsa harfler alt sınıra kadar küçülür. Seçim ölçülürken yapılır, ekranda
- * yazı değişimi görünmez.
+ * yazı değişimi görünmez. Son seçenek boşsa, küçülünce de sığmayan yazı hiç yazılmaz.
  */
 public final class YoldaFitText extends TextView {
 	private final CharSequence[] opts;
@@ -46,6 +46,11 @@ public final class YoldaFitText extends TextView {
 			float[] w = new float[opts.length];
 			for (int i = 0; i < w.length; i++) w[i] = p.measureText(opts[i], 0, opts[i].length());
 			int n = pick(w, room - 1);
+			if ((n == w.length - 1) && (w[n] == 0)) for (int i = 0; i < n; i++) // boş yazmadan önce küçülterek dene
+				if ((w[i] > 0) && (w[i] * min / base <= room - 2)) {
+					n = i;
+					break;
+				}
 			float size = (w[n] <= room - 1) ? base : Math.max(min, base * (room - 2) / w[n]);
 			if (!TextUtils.equals(getText(), opts[n])) setText(opts[n]);
 			if (getTextSize() != size) setTextSize(TypedValue.COMPLEX_UNIT_PX, size);

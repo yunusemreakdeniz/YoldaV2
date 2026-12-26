@@ -2395,7 +2395,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private View dashTile(Context ctx, YoldaDeck.Card c) {
 		Look lk = look(c);
 		int accent = kokpitAccent();
-		FrameLayout f = new FrameLayout(ctx);
+		FrameLayout f = new FrameLayout(ctx) {
+			@Override
+			protected void onMeasure(int ws, int hs) { // dar kutuda (kareye yakın ekran) kenar payı az: ad sığsın
+				int side = dp((MeasureSpec.getSize(ws) < dp(112)) ? 10 : 16);
+				if (getPaddingLeft() != side) setPadding(side, getPaddingTop(), side, getPaddingBottom());
+				super.onMeasure(ws, hs);
+			}
+		};
 		f.setPadding(dp(16), dp(14), dp(16), dp(14));
 		f.setBackground(kWell(YoldaGlass.liquid(ctx) ? 28 : 20, false, accent));
 		f.setClickable(true);
@@ -3333,7 +3340,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (head.equals(YoldaDeck.shortName(c))) head = ""; // dar kutuda "Yol tarifi / Yol tarifi" yazıyordu
 		boolean alert = (g != null) && !g.l2().isEmpty();
 		TextView v = (g != null) ? fitText(ctx, size, 11, 1, false, alert ? g.color() : K_SUB, g.big() + " · " + (alert ? g.l2() : g.l1()),
-				g.big().toString(), note, YoldaDeck.tinyNote(c.type())) : fitText(ctx, size, 11, 1, false, K_SUB, sub, head, note, YoldaDeck.tinyNote(c.type()));
+				g.big().toString(), note, YoldaDeck.tinyNote(c.type()), "") : fitText(ctx, size, 11, 1, false, K_SUB, sub, head, note, YoldaDeck.tinyNote(c.type()), ""); // hiçbiri sığmazsa "Telefon ek…" yerine boş
 		v.setIncludeFontPadding(false);
 		v.setGravity(Gravity.CENTER_VERTICAL);
 		return v;
