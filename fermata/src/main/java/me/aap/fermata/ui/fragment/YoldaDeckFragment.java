@@ -743,8 +743,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		String full = "Bir kaynak seç ya da sesli komut ver";
 		int w = phNowTag.getWidth() - phNowTag.getTotalPaddingLeft() - phNowTag.getTotalPaddingRight();
 		android.text.TextPaint p = new android.text.TextPaint(phNowTag.getPaint());
-		p.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity * 0.72f); // en çok bu kadar küçülür
-		return ((w <= 0) || (p.measureText(full) <= w)) ? full : "Kaynak seç";
+		// en çok bu kadar küçülür; Tek Cam'da yazı yolun ışıklarının üstünde: orada küçültmek yerine kısası yazılır
+		p.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity * (oneBuilt ? 0.92f : 0.72f));
+		if ((w <= 0) || (p.measureText(full) <= w)) return full;
+		return (p.measureText("Bir kaynak seç") <= w) ? "Bir kaynak seç" : "Kaynak seç";
 	}
 
 	private TextView phDateShort;
@@ -1775,6 +1777,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phNowTitle.setShadowLayer(dp(9), 0, dp(1), 0xF2000000);
 			phNowTag.setShadowLayer(dp(7), 0, dp(1), 0xFF000000);
 			phNowTag.setTextColor(0xFFF3F4F8);
+			nt.setPadding(0, dp(6), 0, dp(6));
+			nt.setBackground(new me.aap.fermata.ui.view.YoldaScrim(0x99000000));
 		}
 		nr.addView(nt, new LinearLayout.LayoutParams(0, -2, 1f));
 		phPrev = nowCtl(ctx, R.drawable.yi_prev, "Önceki", v -> a.getMediaSessionCallback().onSkipToPrevious());
@@ -2713,6 +2717,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phRadar.setTextSize(16);
 			head.removeView(spd);
 			head.addView(spd, 0, new LinearLayout.LayoutParams(-2, dp(52)));
+			hello.setPadding(0, 0, 0, 0); // 320 dp'de düğme kapsülü sağdan taşıyordu
 			hello.setVisibility(View.INVISIBLE); // "Gü / 26 K" diye kesiliyordu; yer tutar, düğmeler sağda kalır
 		}
 		// solda sütun varken saat ve hız orada: başlıkta ikinci kez gösterilmez (araçta iki saat, iki hız vardı)
@@ -2724,7 +2729,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// Görünüm · Tema · Ayarlar tek kapsülde (üç ayrı yuvarlak yerine); mikrofon ayrı ve belirgin
 		LinearLayout seg = headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx));
 		LinearLayout.LayoutParams sgp = new LinearLayout.LayoutParams(-2, dp(SEG_DP));
-		sgp.leftMargin = dp(narrowRight ? 4 : 8);
+		sgp.leftMargin = dp((narrowRight || (YoldaStyle.widthDp(ctx) < 360)) ? 2 : 8);
 		head.addView(seg, sgp);
 		ImageView mic = roundButton(ctx, R.drawable.yi_mic, "Merhaba Yolda", v -> a.startVoiceAssistant());
 		GradientDrawable mg = new GradientDrawable();
@@ -4188,7 +4193,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (oneBuilt) {
 			phNowTitle.setTextSize(song ? 25 : 20);
 			phNowTag.setTextSize(song ? 17 : 14);
-			phNowTexts.setPadding(dp(song ? 6 : 0), 0, 0, 0);
+			phNowTexts.setPadding(dp(song ? 6 : 0), dp(6), 0, dp(6));
 			root.post(this::sizeOneCover);
 		}
 		if (phRoad != null) phRoad.foot(song ? 122 : 76);
