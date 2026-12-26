@@ -91,6 +91,23 @@ public class YoldaUiUxTest {
 		waitIdle(3000);
 	}
 
+	/**
+	 * Araç ekranı: yatay 800×400 dp. "wm size" doğal (dikey) yönde verilir ve emülatör 1280×640 px'ten büyüğünü kırpar;
+	 * eskiden kullanılan 1600x800 yatay istenmeden 320×400 dp dikey, istenince 400×320 dp açılıyordu (26 Ara).
+	 */
+	void aracEkrani() {
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		shell("wm size 640x1280");
+		shell("wm density 256");
+		android.content.res.Configuration c = null;
+		for (int i = 0; i < 10; i++) { // ölçü gerçekten geldi mi: yanlış ekranda sessizce geçmesin
+			waitIdle(1000);
+			c = onMain(a -> ((Activity) a.getContext()).getResources().getConfiguration());
+			if ((c.screenWidthDp >= 720) && (c.screenWidthDp > c.screenHeightDp)) return;
+		}
+		org.junit.Assert.fail("Araç ekranı kurulamadı: " + c.screenWidthDp + "x" + c.screenHeightDp + " dp");
+	}
+
 	@After
 	public void stop() {
 		shell("wm size reset");
@@ -290,9 +307,7 @@ public class YoldaUiUxTest {
 	/** Android Auto ekranına benzer: geniş ve alçak (800×400 dp). */
 	@Test
 	public void aracBoyutu() {
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
-		shell("wm size 1600x800");
-		shell("wm density 320");
+		aracEkrani();
 		waitIdle(3000);
 		auditAll("arac");
 	}
@@ -1326,8 +1341,7 @@ public class YoldaUiUxTest {
 		waitIdle(1500);
 		List<String> issues = audit("oynatici_dikey");
 		assertTrue("Oynatıcı çubuğu kurulmalı", onMain(a -> a.getControlPanel().getYoldaBar() != null));
-		shell("wm size 1600x800");
-		shell("wm density 320");
+		aracEkrani();
 		waitIdle(2500);
 		onMain(a -> {
 			a.getControlPanel().setVisibility(View.VISIBLE);
@@ -1349,8 +1363,7 @@ public class YoldaUiUxTest {
 		waitIdle(1500);
 		assertTrue("Şimdi çalıyor açılmalı", onMain(YoldaNowPlaying::isShown));
 		List<String> issues = audit("simdi_caliyor_dikey");
-		shell("wm size 1600x800");
-		shell("wm density 320");
+		aracEkrani();
 		waitIdle(3000);
 		onMain(a -> {
 			YoldaNowPlaying.expect("Şımarık", "Tarkan", null);
@@ -1377,8 +1390,7 @@ public class YoldaUiUxTest {
 		List<String> issues = new ArrayList<>();
 		for (String mode : new String[]{"dikey", "arac"}) {
 			if (mode.equals("arac")) {
-				shell("wm size 1600x800");
-				shell("wm density 320");
+				aracEkrani();
 				waitIdle(3000);
 			}
 			onMain(a -> {
@@ -1442,9 +1454,7 @@ public class YoldaUiUxTest {
 		try {
 			for (String mode : new String[]{"arac", "dikey"}) {
 				if (mode.equals("arac")) {
-					scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
-					shell("wm size 1600x800");
-					shell("wm density 320");
+					aracEkrani();
 				} else {
 					shell("wm size reset");
 					shell("wm density reset");
@@ -1600,9 +1610,7 @@ public class YoldaUiUxTest {
 		List<String> issues = new ArrayList<>();
 		for (String mode : new String[]{"dikey", "arac"}) {
 			if (mode.equals("arac")) { // araç ekranı yatay
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
-				shell("wm size 1600x800");
-				shell("wm density 320");
+				aracEkrani();
 				waitIdle(3000);
 			} else scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			onMain(a -> {
