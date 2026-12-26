@@ -67,9 +67,29 @@ public class YoldaCarSimTest {
 		}
 		prefs().edit().putBoolean("wake_enabled", false).commit();
 		setMirroring(1); // yatay yansıtma: araç ekranı
-		shell("wm size 800x480");
-		shell("wm density 160");
+		carSize("800x480");
 		Thread.sleep(1500);
+	}
+
+	/**
+	 * Araç ekranı dp olarak (yatay "GENxBOY"). "wm size" doğal (dikey) yönde verilir ve emülatör 640×1280 px'ten büyüğünü
+	 * kırpar: "800x480" doğrudan yazılınca testler 640×480 dp'de koşuyordu (26 Ara). Yatayı etkinlik kendisi ister.
+	 */
+	private static void carSize(String dp) {
+		int w = Integer.parseInt(dp.substring(0, dp.indexOf('x'))), h = Integer.parseInt(dp.substring(dp.indexOf('x') + 1));
+		int dpi = (int) Math.floor(160 * Math.min(1280f / w, 640f / h));
+		shell("wm size " + Math.round(h * dpi / 160f) + "x" + Math.round(w * dpi / 160f));
+		shell("wm density " + dpi);
+	}
+
+	/** Ekran istenen ölçüde değilse neden (ölçü tutmadan geçen test bir şey göstermez), yoksa "". */
+	private String wrongSize(String dp) {
+		return onMain(a -> {
+			android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+			((android.app.Activity) a.getContext()).getWindowManager().getDefaultDisplay().getRealMetrics(m);
+			int w = Math.round(m.widthPixels / m.density);
+			return (Math.abs(w - Integer.parseInt(dp.substring(0, dp.indexOf('x')))) <= 8) ? "" : ("ekran " + w + " dp geniş, istenen " + dp + "; ");
+		});
 	}
 
 	@After
@@ -131,14 +151,14 @@ public class YoldaCarSimTest {
 	@Test
 	public void panoHizasi() {
 		List<String> fails = new ArrayList<>();
-		for (String size : new String[]{"800x480", "800x400", "870x402", "1280x720"}) {
-			shell("wm size " + size);
+		for (String size : new String[]{"800x480", "800x384", "870x402", "1280x720", "640x480"}) {
+			carSize(size);
 			for (String view : new String[]{"pano", "grid"}) {
 				setCarView(view);
 				scenario = ActivityScenario.launch(MainActivity.class);
 				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
-				String why = onMain(a -> alignment(a, "pano".equals(view)));
+				String why = wrongSize(size) + onMain(a -> alignment(a, "pano".equals(view)));
 				shot("arac_hiza_" + view + "_" + size);
 				onMain(a -> { // aşağıdaki kartlar (uzun adlar)
 					View st = findStrip(a.getBody());
@@ -167,13 +187,13 @@ public class YoldaCarSimTest {
 	public void boslukDuzeni() {
 		List<String> fails = new ArrayList<>();
 		for (String size : new String[]{"800x480", "1280x720"}) {
-			shell("wm size " + size);
+			carSize(size);
 			for (String view : new String[]{"pano", "grid", "dash", "deck"}) {
 				setCarView(view);
 				scenario = ActivityScenario.launch(MainActivity.class);
 				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
-				String why = onMain(a -> spacing(a, "deck".equals(view), "pano".equals(view) || "grid".equals(view)));
+				String why = wrongSize(size) + onMain(a -> spacing(a, "deck".equals(view), "pano".equals(view) || "grid".equals(view)));
 				shot("arac_bosluk_" + view + "_" + size);
 				if (!why.isEmpty()) fails.add(size + " " + view + ": " + why);
 				if ("deck".equals(view)) for (int id : CAR_PAGES) {
@@ -1001,7 +1021,7 @@ public class YoldaCarSimTest {
 	/** Alçak araç ekranında (800×400) akaryakıt kartı: benzin, motorin ve LPG üçü de görünür. */
 	@Test
 	public void akaryakitAlcakEkran() {
-		shell("wm size 800x400");
+		carSize("800x400");
 		setCarView("deck");
 		scenario = ActivityScenario.launch(MainActivity.class);
 		scenario.onActivity(x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
