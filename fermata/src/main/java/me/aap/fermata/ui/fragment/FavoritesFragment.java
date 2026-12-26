@@ -35,7 +35,8 @@ public class FavoritesFragment extends MediaLibFragment {
 														@androidx.annotation.Nullable android.os.Bundle savedInstanceState) {
 		super.onViewCreated(view, savedInstanceState);
 		// boş favoriler ekranı tamamen boş görünüyordu: ne yapılacağı yazsın
-		if (list() instanceof me.aap.fermata.ui.view.MediaItemListView l)
+		me.aap.fermata.ui.view.MediaItemListView l = list();
+		if (l != null)
 			l.setEmptyHint(() -> "Henüz favori yok\nÇalarken ★ simgesine dokunun\nya da sesle \"favorilere ekle\" deyin");
 	}
 
