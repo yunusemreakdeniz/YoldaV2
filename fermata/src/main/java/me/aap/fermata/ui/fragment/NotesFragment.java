@@ -140,7 +140,7 @@ public class NotesFragment extends MainActivityFragment {
 		// Notlar
 		YoldaKit.add(cs[1], YoldaKit.label(ctx, nl.isEmpty() ? "Notlar" : ("Notlar · " + nl.size())), 0);
 		if (nl.isEmpty()) {
-			YoldaKit.add(cs[1], YoldaKit.empty(ctx, me.aap.fermata.R.drawable.yi_edit, "Henüz not yok. Yaz ya da “Merhaba Yolda, not al” de.", null), 8);
+			YoldaKit.add(cs[1], YoldaKit.empty(ctx, "Henüz not yok. Yaz ya da “Merhaba Yolda, not al” de.", null), 8);
 			return;
 		}
 		SimpleDateFormat df = new SimpleDateFormat("d MMM HH:mm", new Locale("tr"));
