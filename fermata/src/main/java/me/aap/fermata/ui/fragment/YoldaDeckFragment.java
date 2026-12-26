@@ -1760,6 +1760,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phNowTag = text(ctx, "", 14, false, 0xFFD8DDE6);
 		YoldaKit.shrinkable(phNowTag);
 		nt.addView(phNowTag);
+		if (oneBuilt) { // yazının kutusu yok, güneşin ve yolun üstünde durur: koyu gölge her zeminde okutur
+			phNowTitle.setShadowLayer(dp(9), 0, dp(1), 0xF2000000);
+			phNowTag.setShadowLayer(dp(7), 0, dp(1), 0xFF000000);
+			phNowTag.setTextColor(0xFFF3F4F8);
+		}
 		nr.addView(nt, new LinearLayout.LayoutParams(0, -2, 1f));
 		phPrev = nowCtl(ctx, R.drawable.yi_prev, "Önceki", v -> a.getMediaSessionCallback().onSkipToPrevious());
 		nr.addView(phPrev, new LinearLayout.LayoutParams(dp(48), dp(48)));

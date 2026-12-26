@@ -158,6 +158,23 @@ public class InfoFragment extends MainActivityFragment {
 			empty(ctx, col);
 			return;
 		}
+		if (me.aap.fermata.ui.view.YoldaPane.wanted(ctx)) { // ortak camda: solda döviz, sağda altın; sürerken bir bakışta okunan büyük sayılar
+			java.util.List<View> fx = new java.util.ArrayList<>(), gold = new java.util.ArrayList<>();
+			for (YoldaInfo.Rate r : rates) {
+				boolean au = r.name().toLowerCase(new java.util.Locale("tr")).contains("altın");
+				LinearLayout w = YoldaKit.row(ctx, 0, 0, r.name(), "alış " + YoldaInfo.money(r.buy()), YoldaKit.one(ctx, YoldaInfo.money(r.sell()), 28, true, t.ink), null);
+				w.setContentDescription(r.name() + " satış " + YoldaInfo.money(r.sell()) + ", alış " + YoldaInfo.money(r.buy()));
+				(au ? gold : fx).add(w);
+			}
+			if (!fx.isEmpty() && !gold.isEmpty()) {
+				LinearLayout[] cs = YoldaKit.columns(col, 1, 1, 480);
+				YoldaKit.add(cs[0], YoldaKit.label(ctx, "Döviz · satış"), 0);
+				YoldaKit.add(cs[0], YoldaKit.list(ctx, fx), 4);
+				YoldaKit.add(cs[1], YoldaKit.label(ctx, "Altın · satış"), 0);
+				YoldaKit.add(cs[1], YoldaKit.list(ctx, gold), 4);
+				return;
+			}
+		}
 		java.util.List<View> tiles = new java.util.ArrayList<>();
 		for (YoldaInfo.Rate r : rates) {
 			LinearLayout b = YoldaKit.card(ctx, 14, 20);
