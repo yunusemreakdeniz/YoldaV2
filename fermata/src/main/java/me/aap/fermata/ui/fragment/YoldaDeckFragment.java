@@ -48,6 +48,7 @@ import me.aap.fermata.ui.view.YoldaGauge;
 import me.aap.fermata.ui.view.YoldaMetal;
 import me.aap.fermata.ui.view.YoldaMetalArt;
 import me.aap.fermata.ui.view.YoldaRoad;
+import me.aap.fermata.ui.view.YoldaScene;
 import me.aap.fermata.ui.view.YoldaRecord;
 import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaNowPlaying;
@@ -1258,7 +1259,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{phoneSurface(ctx, 18), glow}));
 		f.setClickable(true);
 		f.setContentDescription(c.title());
-		dressTile(f, c, 18);
+		dressTile(f, c, 18, 0.4f);
 		f.setOnLongClickListener(v -> {
 			showPhoneCardsEditor(ctx);
 			return true;
@@ -2345,9 +2346,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.setBackground(kWell(YoldaGlass.liquid(ctx) ? 28 : 20, false, accent));
 		f.setClickable(true);
 		f.setContentDescription(c.title());
-		dressTile(f, c, YoldaGlass.liquid(ctx) ? 28 : 20);
-		boolean metal = YoldaMetal.on(ctx);
-		if (metal) YoldaMetalArt.behind(f, c.type());
+		dressTile(f, c, YoldaGlass.liquid(ctx) ? 28 : 20, 1f);
+		boolean metal = pictured(ctx, c);
+		if (YoldaMetal.on(ctx)) YoldaMetalArt.behind(f, c.type());
 		f.setOnLongClickListener(v -> {
 			showPhoneCardsEditor(ctx);
 			return true;
@@ -3312,9 +3313,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaGlass.paint(f, bg);
 		f.setClickable(true);
 		f.setContentDescription(c.title());
-		dressTile(f, c, YoldaGlass.liquid(ctx) ? 28 : 22);
-		boolean metal = YoldaMetal.on(ctx);
-		if (metal) YoldaMetalArt.behind(f, c.type());
+		dressTile(f, c, YoldaGlass.liquid(ctx) ? 28 : 22, 1f);
+		boolean metal = pictured(ctx, c);
+		if (YoldaMetal.on(ctx)) YoldaMetalArt.behind(f, c.type());
 		f.setOnLongClickListener(v -> {
 			showPhoneCardsEditor(ctx);
 			return true;
@@ -3382,7 +3383,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{phoneSurface(ctx, 20), glow}));
 		f.setClickable(true);
 		f.setContentDescription(c.title());
-		dressTile(f, c, 20);
+		dressTile(f, c, 20, 0.4f);
 		f.setOnLongClickListener(v -> {
 			showPhoneCardsEditor(ctx);
 			return true;
@@ -6730,7 +6731,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (sp.body != null) {
 			sub.setVisibility(View.GONE); // açıklama yerine kartın canlı bilgisi
 			// geniş kartta kısa gövde ortada durur (altı boş kalmasın), uzun gövde zaten doldurur
-			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-1, sp.hero ? -1 : -2, bigCard() ? Gravity.CENTER_VERTICAL : Gravity.TOP);
+			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(sceneBody(c, sp, fz, ctx), sp.hero ? -1 : -2, bigCard() ? Gravity.CENTER_VERTICAL : Gravity.TOP);
 			bl.topMargin = sp.hero ? 0 : dp(12);
 			mid.addView(sp.body, bl);
 			fade.add(sp.body);
@@ -7724,7 +7725,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Pano / Panel / Izgara / telefon kutusu: hava kutusu gökyüzü, müzik kutusu çalan kapak olur; sayfası dokunulan yerden büyür. */
-	private void dressTile(View f, YoldaDeck.Card c, int radiusDp) {
+	private void dressTile(View f, YoldaDeck.Card c, int radiusDp, float scene) {
 		f.setOnClickListener(v -> {
 			me.aap.fermata.ui.view.YoldaMotion.from(v);
 			open(c);
@@ -7734,6 +7735,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (YoldaDeck.WEATHER.equals(c.type()) && (weather != null))
 			YoldaSkyCard.on(f, weather.code(), YoldaWeather.nightNow(), radiusDp, false, skyCalm());
 		else if (YoldaDeck.MUSIC.equals(c.type())) coverOn(f, radiusDp, YoldaCover.ROW).still();
+		else {
+			Look lk = look(c);
+			YoldaScene s = YoldaScene.on(f, c.type(), lk.c1(), lk.c2(), radiusDp, true, isCar());
+			if (s != null) s.power(scene);
+		}
+	}
+
+	/** Kutunun sağ üstünde sahnesi var mı: küçük simge ve etiket onun yerinde durmaz. */
+	private static boolean pictured(Context ctx, YoldaDeck.Card c) {
+		return YoldaMetal.on(ctx) || YoldaScene.has(c.type());
 	}
 
 	/** Gökyüzü renginin sadeleşmesi: asil ve yumuşak temada daha koyu ve soluk. */
@@ -9912,6 +9923,35 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 	}
 
+	/** Kurulan kartın canlı sahnesi (müzik, hava ve yolun kendi büyük resmi var: null). */
+	@Nullable
+	private YoldaScene cardScene;
+
+	private boolean isCar() {
+		try {
+			return getActivityDelegate().isCarActivity();
+		} catch (Throwable ex) {
+			return false;
+		}
+	}
+
+	/** Gövdeyi sahnenin soluna sığdırır; sığmayan (çok sütunlu) gövdede sahne arkada kısık kalır. */
+	private int sceneBody(YoldaDeck.Card c, Spec sp, Fit fz, Context ctx) {
+		YoldaScene s = cardScene;
+		if (s == null) return -1;
+		if (!sp.acts.isEmpty()) s.foot(primaryH(ctx, fz) + dp(fz.pad() + 6));
+		boolean many = switch (c.type()) { // dört sütun, skor tablosu, kaydırıcılar: bütün genişlik gerekir
+			case YoldaDeck.PHONE, YoldaDeck.SPORTS, YoldaDeck.EQ -> true;
+			default -> false;
+		};
+		if (!wideCard() || many || (cardW < dp(560))) {
+			s.power((sp.body == null) ? 0.9f : 0.38f);
+			return -1;
+		}
+		s.power(1f);
+		return Math.round(cardW * (1 - YoldaScene.SIDE)) - dp(fz.pad() + 6);
+	}
+
 	private View buildCard(Context ctx, YoldaDeck.Card c, int pos) {
 		Look lk = look(c);
 		boolean noble = noble();
@@ -9922,8 +9962,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.setTag(R.id.yolda_peek_fade, fade);
 		applyCardBackground(lk, noble, accent, f);
 		// müzik, hava ve yolun kendi büyük resmi var
-		if (wideCard() && !YoldaDeck.MUSIC.equals(c.type()) && !YoldaDeck.WEATHER.equals(c.type())
-				&& !YoldaDeck.NAV.equals(c.type())) YoldaMetalArt.engrave(f, c.type());
+		cardScene = YoldaScene.on(f, c.type(), lk.c1, lk.c2, YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26, false, isCar());
+		if (cardScene != null) cardScene.power(editing ? 0.35f : fit().row() ? 0.45f : 0.6f); // şablon yer ayırınca açılır
 		f.setElevation(lowFx ? 0 : dp(10));
 		f.setClickable(true);
 		f.setContentDescription(c.title());
