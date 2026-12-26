@@ -182,6 +182,7 @@ final class YoldaWaves {
 		}
 		p.setStyle(Paint.Style.STROKE);
 		for (int l = 0; l < LINES; l++) {
+			if (full && sky && (l != 3)) continue; // buzlu camın ardında ince çizgiler seçilmez; küçük kopyada kalın halat oluyorlardı
 			boolean thick = full || (l == 3); // kalın çizgide ekler belli olmasın
 			float px0 = 0, py0 = y(h, l, 0);
 			path.rewind();
@@ -197,9 +198,9 @@ final class YoldaWaves {
 			float a = ((sky ? .36f : .16f) + (sky ? .3f : .46f) * mid * gain) * (1f - Math.abs(l - 3) / 8f) * back;
 			p.setShader(line);
 			float sw = px * ((l == 3) ? (2.4f + bass * 3f) : 1.1f), thin = 1f;
-			if (full && sky && (sw < 2.2f)) { // küçük bulanık kopyada kıldan ince çizgi 1 piksele yuvarlanıp camda kalın, tırtıklı halat oluyordu
-				thin = (float) Math.sqrt(sw / 2.2f);
-				sw = 2.2f;
+			if (full && sky) { // ana dalga camda çizgi değil, geniş ve silik bir ışık
+				thin = .26f;
+				sw = Math.max(6f, sw * 2.4f);
 			}
 			p.setAlpha(Math.round(255 * a * thin * (full ? (sky ? .9f : .55f) : 1f)));
 			p.setStrokeWidth(Math.max(1f, sw));

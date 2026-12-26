@@ -394,6 +394,7 @@ public final class YoldaStage extends FrameLayout {
 		private final Matrix m = new Matrix();
 		private float dim;
 		private int veilW, veilH;
+		private boolean veilWide;
 		private Shader top, left;
 
 		Back(Context c) {
@@ -477,11 +478,12 @@ public final class YoldaStage extends FrameLayout {
 
 		/** Yazılar okunsun: üstte başlık, solda ad, altta liste için yumuşak karartı. */
 		private void veil(Canvas c, int w, int h) {
-			if ((veilW != w) || (veilH != h)) {
+			if ((veilW != w) || (veilH != h) || (veilWide != wide)) {
+				veilWide = wide;
 				veilW = w;
 				veilH = h;
 				boolean film = kind == CINEMA;
-				top = new LinearGradient(0, 0, 0, h, film ? new int[]{0xCC000000, 0x8C000000, 0x33000000, 0xD9000000} : new int[]{0x73000000, 0x40000000, 0x66000000, 0xBF000000},
+				top = new LinearGradient(0, 0, 0, h, film ? new int[]{0xCC000000, 0x8C000000, wide ? 0x33000000 : 0x8C000000, wide ? 0xD9000000 : 0xE6000000} : new int[]{0x73000000, 0x40000000, 0x66000000, 0xBF000000},
 						film ? new float[]{0f, .3f, .55f, 1f} : new float[]{0f, .3f, .5f, 1f}, Shader.TileMode.CLAMP);
 				left = new LinearGradient(0, 0, w * .75f, 0, film ? 0xCC000000 : 0x59000000, 0, Shader.TileMode.CLAMP);
 			}

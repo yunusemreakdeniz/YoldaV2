@@ -3335,11 +3335,24 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	@Nullable
 	private String restArtKey;
 
-	private void restCover(MainActivityDelegate a) {
+	/** Karttaki kapak: çalanın kapağı; duran / kapatılan şarkıda onun son bilinen kapağı. */
+	@Nullable
+	private YoldaArt.Art shownArt() {
+		YoldaArt.Art now = (restNow != null) ? null : YoldaArt.current();
+		return (now != null) ? now : restArt;
+	}
+
+	private void restCover(MainActivityDelegate a, @Nullable String title, @Nullable MediaLib.PlayableItem pi) {
 		String u = null;
 		if ((restNow != null) && !restNow.isVideo() && !restNow.isLive()) {
 			YtMusic.Track tr = MusicFragment.recentOf(a.getContext(), restNow.id());
 			if (tr != null) u = MusicFragment.bigThumb(tr.thumb());
+		} else if ((restNow == null) && (title != null) && (songForTest == null) && (YoldaArt.current() == null)
+				&& ((pi == null) || (!pi.isStream() && !pi.isVideo()))) { // durdurulan şarkının kapağı kartta kalsın
+			for (YtMusic.Track tr : MusicFragment.recent(a.getContext())) if (YoldaNowPlaying.isSong(title, tr.title())) {
+				u = MusicFragment.bigThumb(tr.thumb());
+				break;
+			}
 		}
 		if (java.util.Objects.equals(u, restArtKey)) return;
 		String k = restArtKey = u;
@@ -3349,7 +3362,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if ((art == null) || !k.equals(restArtKey)) return;
 			restArt = art;
 			if (root != null) root.post(() -> {
-				if (isAdded() && (restNow != null)) updatePhoneLive();
+				if (isAdded() && k.equals(restArtKey)) updatePhoneLive();
 			});
 		});
 	}
@@ -4254,7 +4267,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void updateRecord(YoldaRecord rec, boolean any, boolean vid) {
 		boolean on = any && !vid && !panoBuiltWithVideo && ((phTubeBox == null) || (phTubeBox.getVisibility() != View.VISIBLE));
 		if (on) {
-			rec.set((restNow != null) ? restArt : YoldaArt.current());
+			rec.set(shownArt());
 			if (phArtCover != null) phArtCover.setVisibility(View.GONE);
 		}
 		if (dashBuilt && (phNowPlate != null) && ((phTubeBox == null) || (phTubeBox.getVisibility() != View.VISIBLE)))
@@ -4274,7 +4287,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 */
 	private void songRow(boolean song) {
 		if ((phSongRow == null) || (phNowRow == null) || (phNowTexts == null) || (phLineSlot == null) || (phNowPlate == null)) return;
-		YoldaArt.Art art = !song ? null : (restNow != null) ? restArt : YoldaArt.current();
+		YoldaArt.Art art = !song ? null : shownArt();
 		if (phNowThumb != null) {
 			if (art != phNowThumbKey) {
 				phNowThumbKey = art;
@@ -4361,7 +4374,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// çalan yok: kartta son dinlenen, kapağıyla durur; ▶ onu sürdürür
 		restNow = ((title == null) && (pi == null) && (songForTest == null)) ? resumeTarget(ctx) : null;
 		if (restNow != null) title = restNow.name();
-		restCover(a);
+		restCover(a, title, pi);
 		String[] fake = songForTest;
 		if (fake != null) title = fake[0];
 		title = YoldaPlayHistory.cleanTitle(title); // "x36xhzz.m3u8" → "x36xhzz", adres → okunur ad

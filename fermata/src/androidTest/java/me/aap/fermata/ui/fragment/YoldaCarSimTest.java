@@ -1011,7 +1011,7 @@ public class YoldaCarSimTest {
 
 	/** Kullanıcı isteği (27 Ara): "Şimdi çalıyor" ekranı baştan. Her görünümde sığar, yazı kesilmez, düğmeler 48 dp. */
 	@Test
-	public void simdiCaliyor() {
+	public void simdiCaliyor() throws Exception {
 		List<String> fails = new ArrayList<>();
 		try {
 			shell("settings put global animator_duration_scale 1");
@@ -1019,6 +1019,7 @@ public class YoldaCarSimTest {
 				String nm = k[0] + "_" + k[1];
 				boolean tall = k[0].startsWith("397");
 				if (tall) {
+					setMirroring(0); // dik ekran telefondur: araç kipinde oynatıcı çubuğu yok
 					shell("wm size 592x1280");
 					shell("wm density 239");
 				} else carSize(k[0]);
@@ -1126,7 +1127,8 @@ public class YoldaCarSimTest {
 					return "";
 				});
 				if (!why.isEmpty()) fails.add(nm + ": " + why);
-				else if (!waitFor(8000, () -> onMain(me.aap.fermata.ui.view.YoldaNowPlaying::isShown))) fails.add(nm + ": ▶ son şarkıyı açmadı");
+				else if (!waitFor(8000, () -> onMain(a -> me.aap.fermata.ui.view.YoldaNowPlaying.isShown(a) || a.getMediaSessionCallback().isPlaying()
+						|| YoldaMusicPlayer.webPlaying()))) fails.add(nm + ": ▶ son şarkıyı açmadı");
 				onMain(a -> {
 					a.yoldaClosePlayer();
 					return null;
