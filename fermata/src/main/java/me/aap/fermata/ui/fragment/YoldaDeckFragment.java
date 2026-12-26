@@ -1657,10 +1657,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		});
 		GradientDrawable pb = new GradientDrawable();
 		pb.setShape(GradientDrawable.OVAL);
-		cardTone = panoTone(); // zeminin renginde (kırmızı zeminde mavi düğme sırıtıyordu)
 		paintMain(ctx, phPlay, pb, 0xFFF6F1F4); // ana eylem: açık dolgu, koyu simge
 		phPlay.setImageTintList(ColorStateList.valueOf(mainInk(ctx, 0xFF2A1C33)));
-		cardTone = 0;
 		phPlay.setPadding(dp(16), dp(16), dp(16), dp(16));
 		LinearLayout.LayoutParams ppl = new LinearLayout.LayoutParams(dp(60), dp(60));
 		ppl.leftMargin = ppl.rightMargin = dp(6);
@@ -2366,7 +2364,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private ImageView kRound(Context ctx, @DrawableRes int icon, String desc, boolean main, int accent, View.OnClickListener click) {
 		ImageView b = new ImageView(ctx);
 		b.setImageResource(icon);
-		if (main) cardTone = panoTone();
 		b.setImageTintList(ColorStateList.valueOf(main ? mainInk(ctx, K_BG) : K_TEXT));
 		int p = dp(main ? 15 : 13);
 		b.setPadding(p, p, p, p);
@@ -2378,7 +2375,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			g.setStroke(Math.max(1, dp(1)), kp().line());
 			YoldaGlass.paint(b, g);
 		}
-		cardTone = 0;
 		b.setContentDescription(desc);
 		b.setClickable(true);
 		b.setOnClickListener(v -> {
@@ -4384,6 +4380,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		root.postDelayed(this::fixBodyMode, 1500); // geri yükleme biraz sonra da gelebiliyor
 		YoldaGlow pg = rootGlow(); // ızgara / Pano: efektler canlı, araçta ≈15 kare
 		if (pg != null) {
+			pg.setColors(0, 0); // Deste'den kalan kart rengi: zemin de ana düğmeler gibi temanın renginde
 			pg.setDrift(true);
 			pg.setMinFrameMs(car ? 66 : 0);
 		}
@@ -6332,11 +6329,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private int toneOf(Look lk) {
 		if (noble() || !YoldaGlass.liquid(safeCtx())) return 0;
 		return mix(lk.c1(), lk.c2(), 0.42f);
-	}
-
-	/** Pano / Izgara / Panel'de çal düğmesinin rengi: zemini boyayan ilk kartın rengi. */
-	private int panoTone() {
-		return ((deck == null) || (deck.size() == 0)) ? 0 : toneOf(look(deck.get(0)));
 	}
 
 	private void paintMain(Context ctx, View v, GradientDrawable g, int classic) {

@@ -133,7 +133,7 @@ public abstract class MediaLibFragment extends MainActivityFragment implements M
 	}
 
 	@Nullable
-	private MediaItemListView list() {
+	final MediaItemListView list() {
 		View v = getView();
 		return (v == null) ? null : v.findViewById(R.id.media_items_list_view);
 	}

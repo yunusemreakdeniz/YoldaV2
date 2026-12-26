@@ -847,7 +847,7 @@ public class YoldaCarSimTest {
 	}
 
 	private static final String[] ALL_LOOKS = {me.aap.fermata.ui.view.YoldaGlass.CLASSIC, me.aap.fermata.ui.view.YoldaGlass.LIQUID,
-			me.aap.fermata.ui.view.YoldaGlass.METAL};
+			me.aap.fermata.ui.view.YoldaGlass.LENS, me.aap.fermata.ui.view.YoldaGlass.METAL};
 	private static final String[] STRIP = {"Favoriler", "Kişiler", "Müzik", "TV"};
 
 	/** Şerit düğmelerinin yeri: "sol-en-yükseklik" (dp), görünümler arasında karşılaştırılır. */
@@ -872,14 +872,23 @@ public class YoldaCarSimTest {
 	/** Kullanıcı isteği (26 Ara): görünümler birbirine uysun. Pano, Izgara ve Panel'de aynı şerit aynı yerde, sahne ve başlık var. */
 	@Test
 	public void gorunumlerUyumlu() {
+		matchingLooks("800x384", ALL_LOOKS);
+	}
+
+	/** Aynısı kareye yakın araç ekranında. */
+	@Test
+	public void gorunumlerUyumluKare() {
+		matchingLooks("640x480", me.aap.fermata.ui.view.YoldaGlass.CLASSIC, me.aap.fermata.ui.view.YoldaGlass.LIQUID);
+	}
+
+	private void matchingLooks(String size, String... looks) {
 		List<String> fails = new ArrayList<>();
 		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
 		try {
-			for (String size : new String[]{"800x384", "640x480"}) {
-				carSize(size);
+			carSize(size);
+			{
 				String first = null;
-				for (String look : ALL_LOOKS) {
-					if (size.startsWith("640") && !look.equals(me.aap.fermata.ui.view.YoldaGlass.CLASSIC)) continue;
+				for (String look : looks) {
 					me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
 					for (String view : new String[]{"pano", "grid", "dash"}) {
 						setCarView(view);
@@ -917,11 +926,21 @@ public class YoldaCarSimTest {
 	/** Bütün iç sayfalar Liquid'de (Klasik ve metal UiUx / Metal testlerinde): başlık solda ve üstte, aynı yükseklikte. */
 	@Test
 	public void icSayfalarLiquid() {
+		innerPages(me.aap.fermata.ui.view.YoldaGlass.LIQUID);
+	}
+
+	/** Aynı sayfalar Mercekli'de (camın bükülmesi Android 13 ve üstünde). */
+	@Test
+	public void icSayfalarMercekli() {
+		innerPages(me.aap.fermata.ui.view.YoldaGlass.LENS);
+	}
+
+	private void innerPages(String look) {
 		List<String> fails = new ArrayList<>();
 		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
 		try {
 			carSize("800x384");
-			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.LIQUID);
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
 			setCarView("pano");
 			scenario = ActivityScenario.launch(MainActivity.class);
 			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
@@ -937,7 +956,7 @@ public class YoldaCarSimTest {
 					return null;
 				});
 				waitIdle(2500);
-				shot("ic_liquid_" + name);
+				shot("ic_" + look + "_" + name);
 				boolean list = (id == R.id.favorites_fragment) || (id == R.id.folders_fragment) || (id == R.id.playlists_fragment);
 				if (!list) continue;
 				String w = onMain(a -> {
@@ -950,6 +969,9 @@ public class YoldaCarSimTest {
 						t.getLocationOnScreen(at);
 						View tt = a.getToolBar().findViewById(me.aap.utils.R.id.tool_bar_title);
 						if ((tt != null) && (tt.getAlpha() > 0)) return "ad altta da yazıyor";
+						me.aap.fermata.ui.view.MediaItemListView l = v.findViewById(R.id.media_items_list_view);
+						if ((l != null) && (l.getAdapter() != null) && (l.getAdapter().getItemCount() == 0) && (l.getShownEmptyHint() == null))
+							return "boş listede ipucu yok";
 						return (at[1] < 80 * t.getResources().getDisplayMetrics().density) ? "" : ("başlık aşağıda " + at[1]);
 					}
 					return "başlık boş";

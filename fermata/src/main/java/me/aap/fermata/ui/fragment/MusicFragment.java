@@ -147,6 +147,17 @@ public class MusicFragment extends MainActivityFragment {
 		status.setEllipsize(TextUtils.TruncateAt.END);
 		top.addView(status, new LinearLayout.LayoutParams(0, -2, 1f));
 		boolean car = a.isCarActivity();
+		if (car) {
+			TextView ara = text(ctx, "Ara", 15, true, t.ink);
+			ara.setGravity(Gravity.CENTER);
+			ara.setMinHeight(dp(48));
+			ara.setPadding(dp(20), 0, dp(20), 0);
+			ara.setBackground(YoldaStyle.glass(ctx, t, 999));
+			ara.setOnClickListener(v -> toggleSearch());
+			LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, dp(48));
+			alp.leftMargin = dp(10);
+			top.addView(ara, alp);
+		}
 		TextView full = text(ctx, "Tam site", 14, true, t.ink);
 		full.setGravity(Gravity.CENTER);
 		full.setMinHeight(dp(48));
@@ -157,17 +168,6 @@ public class MusicFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-2, dp(48));
 		flp.leftMargin = dp(10);
 		top.addView(full, flp);
-		if (car) {
-			TextView ara = text(ctx, "Şarkı, sanatçı ara", 15, true, t.ink);
-			ara.setGravity(Gravity.CENTER);
-			ara.setMinHeight(dp(48));
-			ara.setPadding(dp(18), 0, dp(18), 0);
-			ara.setBackground(YoldaStyle.glass(ctx, t, 999));
-			ara.setOnClickListener(v -> toggleSearch());
-			LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, dp(48));
-			alp.leftMargin = dp(10);
-			top.addView(ara, alp);
-		}
 		col.addView(top);
 
 		// Ruh hâli çipleri (YouTube Music'teki gibi kaydırılabilir)

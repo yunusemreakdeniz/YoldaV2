@@ -427,7 +427,7 @@ public class PharmacyFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		closeOverlay();
 		FrameLayout ov = new FrameLayout(ctx);
-		ov.setBackgroundColor(me.aap.fermata.ui.view.YoldaGlass.lens(ctx) ? 0x80000000 : 0xCC000000);
+		ov.setBackgroundColor(me.aap.fermata.ui.view.YoldaGlass.liquid(ctx) ? 0x80000000 : 0xCC000000);
 		ov.setClickable(true);
 		ov.setOnClickListener(v -> closeOverlay());
 		LinearLayout panel = new LinearLayout(ctx);

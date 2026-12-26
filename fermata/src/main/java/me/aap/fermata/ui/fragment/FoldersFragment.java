@@ -113,7 +113,7 @@ public class FoldersFragment extends MediaLibFragment {
 	@Override
 	public void onViewCreated(@NonNull View view, @androidx.annotation.Nullable android.os.Bundle savedInstanceState) {
 		super.onViewCreated(view, savedInstanceState);
-		if (view instanceof me.aap.fermata.ui.view.MediaItemListView l) {
+		if (list() instanceof me.aap.fermata.ui.view.MediaItemListView l) {
 			l.setEmptyHint(() -> isRootFolder()
 					? "Henüz klasör yok\nKlasör eklemek için dokunun (müzik veya video klasörü)"
 					: "Bu klasör boş");
