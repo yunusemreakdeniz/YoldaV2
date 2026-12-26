@@ -905,21 +905,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(brand, 14, 22, 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		top.addView(brand, new LinearLayout.LayoutParams(0, dp(32), 1f));
-		// Araç görünümüne geç: araba simgeli düğme (araç görünümündeki telefon simgeli düğmeyle eş)
-		ImageView carB = roundButton(ctx, R.drawable.yi_grid, "Görünüm seç", v -> { // Deste / Izgara / Pano
-			YoldaStyle.haptic(v);
-			showViewPicker(ctx);
-		});
-		top.addView(carB, new LinearLayout.LayoutParams(dp(48), dp(48)));
-		ImageView themeB = roundButton(ctx, R.drawable.yi_palette, "Tema: " + YoldaStyle.label(ctx),
-				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a));
-		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(dp(48), dp(48));
-		tl.leftMargin = dp(8);
-		top.addView(themeB, tl);
-		ImageView setB = roundButton(ctx, R.drawable.yi_settings, "Ayarlar", v -> a.showFragment(R.id.yolda_menu_fragment));
-		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(48), dp(48));
-		sl.leftMargin = dp(6);
-		top.addView(setB, sl);
+		// öbür görünümlerdeki kapsülün aynısı (burada üç ayrı yuvarlak düğme duruyordu)
+		top.addView(headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx)), new LinearLayout.LayoutParams(-2, dp(SEG_DP)));
 		col.addView(top);
 	}
 
@@ -1088,7 +1075,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void addPhoneCardTiles(Context ctx, LinearLayout col, boolean pano) {
 		int w = getResources().getDisplayMetrics().widthPixels;
 		float wdp = w / getResources().getDisplayMetrics().density;
-		int per = pano ? ((wdp > 600) ? 3 : (wdp >= 360) ? 2 : 1) : ((wdp > 600) ? 4 : 2); // Pano: yatay kartlar, çok dar ekranda tek sütun
+		int per = (wdp > 600) ? (pano ? 3 : 4) : 2;
 		List<YoldaDeck.Card> cs = new ArrayList<>(phoneCards(ctx)); // telefonun kendi sırası (araçtaki desteden ayrı)
 		cs.add(null); // sonda "＋ Kart ekle"
 		// Kademeli kurulum: ekranı dolduran ilk 8 kart hemen, kalanı her karede 4 kart (32 kartı tek seferde kurmak
@@ -1257,7 +1244,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 			return p;
 		}
-		if (panoMode()) return panoTile(ctx, c);
+		if (panoMode()) return dashTile(ctx, c); // Izgara ve Panel'le aynı kutu (simge yuvası sahnenin üstüne biniyordu)
 		Look lk = look(c);
 		LinearLayout f = new LinearLayout(ctx);
 		f.setOrientation(LinearLayout.VERTICAL);
@@ -2280,36 +2267,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			col.addView(bar, bl);
 			return;
 		}
-		HorizontalScrollView chs = new HorizontalScrollView(ctx);
-		chs.setHorizontalScrollBarEnabled(false);
-		LinearLayout chips = hrow(ctx);
-		boolean tight = YoldaStyle.widthDp(ctx) < 700; // en dar araç ekranında dört düğme de sığsın ("TV" yarım kalıyordu)
-		for (int i = 0; i < QUICK.length; i++) {
-			String nm = (String) QUICK[i][0];
-			LinearLayout ch = hrow(ctx);
-			ch.setGravity(Gravity.CENTER_VERTICAL);
-			ch.setPadding(dp(tight ? 8 : 14), 0, dp(tight ? 9 : 18), 0);
-			ch.setBackground(kWell(999, false, accent));
-			ch.setClickable(true);
-			ch.setContentDescription(nm);
-			ch.setOnClickListener(v -> openQuick(a, nm));
-			pressEffect(ch);
-			ImageView ic = new ImageView(ctx);
-			ic.setImageResource((int) QUICK[i][1]);
-			if ((int) QUICK[i][1] != R.drawable.yi_brand_ytmusic) ic.setImageTintList(ColorStateList.valueOf(accent));
-			ch.addView(ic, new LinearLayout.LayoutParams(dp(20), dp(20)));
-			TextView tx = text(ctx, nm, tight ? 14 : 15, true, K_TEXT);
-			tx.setPadding(dp(tight ? 5 : 8), 0, 0, 0);
-			tx.setSingleLine(true);
-			ch.addView(tx);
-			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, dp(48));
-			if (i > 0) cl.leftMargin = dp(YoldaStyle.GAP);
-			chips.addView(ch, cl);
-		}
-		chs.addView(chips);
-		LinearLayout.LayoutParams csl = new LinearLayout.LayoutParams(-1, -2);
-		csl.topMargin = dp(YoldaStyle.GAP);
-		col.addView(chs, csl);
+		LinearLayout chips = hrow(ctx); // dikeyde de aynı düğmeler; sığmayan yana kayar (Izgara gibi)
+		chips.setGravity(Gravity.CENTER_VERTICAL);
+		addPanoPlayerChips(ctx, a, chips);
+		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+		sl.topMargin = dp(YoldaStyle.GAP);
+		col.addView(barScroll(ctx, chips), sl);
 	}
 
 	/**
@@ -3533,66 +3496,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return f;
 	}
 
-
-	/**
-	 * Pano kartı (Mola tarzı, Yolda renkleriyle): solda büyük renkli simge kutusu, sağda ad ve altında tek bakış
-	 * değeri ya da açıklama; kart kendi renginde hafif ışıltılı koyu cam.
-	 */
-	private View panoTile(Context ctx, YoldaDeck.Card c) {
-		Look lk = look(c);
-		LinearLayout f = hrow(ctx);
-		f.setGravity(Gravity.CENTER_VERTICAL);
-		f.setPadding(dp(10), dp(10), dp(10), dp(10));
-		GradientDrawable glow = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-				new int[]{YoldaStyle.alpha(lk.c1, 0.30f), YoldaStyle.alpha(lk.c2, 0.08f), 0x00000000});
-		glow.setCornerRadius(dp(20));
-		f.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{phoneSurface(ctx, 20), glow}));
-		f.setClickable(true);
-		f.setContentDescription(c.title());
-		dressTile(f, c, 20, 0.4f);
-		f.setOnLongClickListener(v -> {
-			showPhoneCardsEditor(ctx);
-			return true;
-		});
-		pressEffect(f);
-		FrameLayout box = new FrameLayout(ctx);
-		GradientDrawable cb = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{lk.c1, lk.c2});
-		cb.setCornerRadius(dp(16));
-		YoldaGlass.paintSoft(box, cb);
-		ImageView ic = new ImageView(ctx);
-		ic.setImageResource(lk.icon);
-		ic.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
-		box.addView(ic, new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
-		artChip(ctx, c, box, ic, 48);
-		f.addView(box, new LinearLayout.LayoutParams(dp(48), dp(48)));
-		LinearLayout tx = new LinearLayout(ctx);
-		tx.setOrientation(LinearLayout.VERTICAL);
-		tx.setPadding(dp(10), 0, 0, 0);
-		TextView ti = text(ctx, c.title(), 15, true, 0xFFFFFFFF);
-		ti.setMaxLines(2); // dar karoda ad kesilmesin
-		ti.setEllipsize(TextUtils.TruncateAt.END);
-		tx.addView(ti);
-		Glance gl = glance(ctx, c.type());
-		if (gl != null) {
-			TextView val = text(ctx, "", 22, true, 0xFFFFFFFF);
-			val.setText(gl.big());
-			val.setSingleLine(true);
-			val.setEllipsize(TextUtils.TruncateAt.END);
-			tx.addView(val);
-			String nt = gl.l2().isEmpty() ? gl.l1() : gl.l2();
-			TextView note = text(ctx, nt, 12, true, gl.l2().isEmpty() ? 0xFFC5CBD8 : gl.color());
-			note.setSingleLine(true);
-			note.setEllipsize(TextUtils.TruncateAt.END);
-			tx.addView(note);
-		} else {
-			TextView sub = text(ctx, lk.sub, 13, false, 0xFFC5CBD8);
-			sub.setMaxLines(2);
-			sub.setEllipsize(TextUtils.TruncateAt.END);
-			tx.addView(sub);
-		}
-		f.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
-		return f;
-	}
 
 	/**
 	 * Pano'nun üst kartı (Mola SmartTop'tan uyarlandı): solda büyük tür kutusu, ad ve geri / oynat / ileri;

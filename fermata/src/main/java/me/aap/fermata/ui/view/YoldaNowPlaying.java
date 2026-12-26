@@ -489,6 +489,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	private final YoldaStyle.Theme t;
 	private final boolean wide;
 	private final ImageView backdrop;
+	private final View dim;
 	private final FrameLayout art;
 	private final ImageView cover;
 	private final ImageView coverPh;
@@ -561,6 +562,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		setClickable(true); // alttaki ekrana dokunuş geçmesin
 		setBackgroundColor(t.base | 0xFF000000);
 
+		addView(new YoldaStyle.Backdrop(ctx, t), new LayoutParams(-1, -1)); // kapak yokken temanın ışıkları (düz lacivert duruyordu)
 		// Kapaktan bulanık arka plan + karartma (cam hissi)
 		backdrop = new ImageView(ctx);
 		backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -574,7 +576,9 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		View dim = new View(ctx);
 		dim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
 				new int[]{(t.base & 0x00FFFFFF) | 0x99000000, (t.base & 0x00FFFFFF) | 0xE6000000}));
+		dim.setAlpha(0.7f); // kapak gelince tam
 		addView(dim, new LayoutParams(-1, -1));
+		this.dim = dim;
 
 		int cut = YoldaStyle.cutoutTop(ctx);
 		LinearLayout col = new LinearLayout(ctx);
@@ -1097,6 +1101,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		sub.setText(subtitle);
 		cover.animate().alpha(0f).setDuration(120).start();
 		backdrop.animate().alpha(0f).setDuration(200).start();
+		dim.animate().alpha(0.7f).setDuration(200).start();
 		GradientDrawable ab;
 		if (logoMode) {
 			ab = new GradientDrawable();
@@ -1129,6 +1134,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		if (!logoMode) {
 			backdrop.setImageBitmap(bmp);
 			backdrop.animate().alpha(0.55f).setDuration(400).start();
+			dim.animate().alpha(1f).setDuration(400).start();
 		}
 	}
 
