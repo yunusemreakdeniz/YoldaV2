@@ -127,6 +127,10 @@ public final class YoldaMapsNav {
 	/** Karta ya da şeride dokununca: araçta Android Auto'nun haritası, telefonda Maps'in yönlendirme ekranı. */
 	public static void openMaps(me.aap.fermata.ui.activity.MainActivityDelegate a) {
 		Context ctx = a.getContext();
+		if (YoldaGuide.active()) { // tarif Yolda'nın kendisinden
+			a.showFragment(me.aap.fermata.R.id.yolda_nav_fragment);
+			return;
+		}
 		if (a.isCarActivity()) {
 			NavFragment.carNav(a, null);
 			return;
@@ -150,6 +154,10 @@ public final class YoldaMapsNav {
 
 	/** Maps'in "Çık" düğmesi (varsa): yol tarifini bitirir. */
 	public static boolean exit() {
+		if (YoldaGuide.active()) {
+			YoldaGuide.stop();
+			return true;
+		}
 		Guide g = guide;
 		if ((g == null) || (g.exit() == null)) return false;
 		try {
@@ -170,6 +178,7 @@ public final class YoldaMapsNav {
 	}
 
 	static void onPosted(Context ctx, StatusBarNotification sbn) {
+		if (YoldaGuide.active()) return; // Yolda'nın kendi tarifi sürüyor
 		Notification n = sbn.getNotification();
 		Bundle ex = n.extras;
 		CharSequence title = ex.getCharSequence(Notification.EXTRA_TITLE);
@@ -200,7 +209,7 @@ public final class YoldaMapsNav {
 	}
 
 	static void onRemoved(StatusBarNotification sbn) {
-		if (!isGuidance(sbn) || (guide == null)) return;
+		if (YoldaGuide.active() || !isGuidance(sbn) || (guide == null)) return;
 		Guide g = guide;
 		// hedefe çok yakınken kalktıysa varış; değilse yol tarifi bırakıldı
 		if ((g != null) && (g.meters() >= 0) && (g.meters() <= 150)) arrive();
@@ -215,6 +224,24 @@ public final class YoldaMapsNav {
 		guide = new Guide(p.dist(), p.meters(), p.street(), p.eta(), arrow, open, exit, started, step);
 		arrival = null;
 		if (first) YoldaLog.add("Yol tarifi: Maps yönlendirmesi okunuyor");
+		changed();
+	}
+
+	/** Yolda'nın kendi yol tarifi ({@link YoldaGuide}): aynı kartlar, şerit ve kumanda onu da gösterir. */
+	static void own(String dist, int meters, String what, String eta, @Nullable Bitmap arrow) {
+		Guide old = guide;
+		int step = nextStepStart((old == null) ? null : old.street(), (old == null) ? -1 : old.stepStart(), what, meters);
+		guide = new Guide(dist, meters, what, eta, arrow, null, null, (old == null) ? System.currentTimeMillis() : old.startedAt(), step);
+		arrival = null;
+		changed();
+	}
+
+	static void ownArrive() {
+		arrive();
+	}
+
+	static void ownStop() {
+		guide = null;
 		changed();
 	}
 

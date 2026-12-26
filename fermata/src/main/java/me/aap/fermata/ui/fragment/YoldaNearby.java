@@ -188,6 +188,48 @@ public final class YoldaNearby {
 		throw new java.io.IOException(why.length() > 0 ? why.toString() : "Overpass yok");
 	}
 
+	static String amenityQuery(double la, double lo, String kind, int r) {
+		return String.format(Locale.ROOT, "[out:json][timeout:20];nwr(around:%d,%.5f,%.5f)[\"amenity\"~\"^(%s)$\"][\"access\"!~\"private|no\"];out center tags 60;",
+				r, la, lo, kind);
+	}
+
+	/** Yakındaki yerler (navigasyon ekranı): benzin, otopark, şarj, yemek, kafe; adı yoksa {@code title}. */
+	static List<Spot> amenity(double la, double lo, String kind, String title, int radius, int n) throws Exception {
+		if ("parking".equals(kind)) return find(la, lo, false, radius, n);
+		if ("charging_station".equals(kind)) return find(la, lo, true, radius, n);
+		StringBuilder why = new StringBuilder();
+		for (String s : OVERPASS) {
+			try {
+				return parseAmenity(YoldaInfo.get(s + "?data=" + URLEncoder.encode(amenityQuery(la, lo, kind, radius), "UTF-8"), YoldaInfo.APP_UA), la, lo, title, n);
+			} catch (Exception ex) {
+				if (why.length() > 0) why.append(" · ");
+				why.append(java.net.URI.create(s).getHost()).append(": ").append(brief(ex));
+			}
+		}
+		throw new java.io.IOException(why.length() > 0 ? why.toString() : "Overpass yok");
+	}
+
+	static List<Spot> parseAmenity(String json, double la, double lo, String title, int n) throws Exception {
+		JSONArray el = new JSONObject(json).optJSONArray("elements");
+		List<Spot> out = new ArrayList<>();
+		for (int i = 0; (el != null) && (i < el.length()); i++) {
+			JSONObject o = el.getJSONObject(i), t = o.optJSONObject("tags"), c = o.optJSONObject("center");
+			double a = ((c != null) ? c : o).optDouble("lat", Double.NaN), b = ((c != null) ? c : o).optDouble("lon", Double.NaN);
+			if (Double.isNaN(a) || Double.isNaN(b)) continue;
+			if (t == null) t = new JSONObject();
+			String brand = t.optString("brand", t.optString("operator", "")).trim(), nm = t.optString("name", "").trim();
+			if (nm.isEmpty()) nm = brand;
+			List<String> p = new ArrayList<>();
+			if (!brand.isEmpty() && !nm.toLowerCase(new Locale("tr")).contains(brand.toLowerCase(new Locale("tr")))) p.add(brand);
+			if ("24/7".equals(t.optString("opening_hours"))) p.add("24 saat açık");
+			String street = t.optString("addr:street", "").trim();
+			if (!street.isEmpty()) p.add(street);
+			out.add(new Spot(nm.isEmpty() ? title : nm, a, b, (int) YoldaRadarCore.dist(la, lo, a, b), String.join(" · ", p)));
+		}
+		out.sort((x, y) -> Integer.compare(x.meters(), y.meters()));
+		return (out.size() > n) ? new ArrayList<>(out.subList(0, n)) : out;
+	}
+
 	/** Yer adını koordinata çevir (Photon; ulaşılamaz ya da boşsa telefonun adres araması). Bulunamazsa null. */
 	@Nullable
 	public static double[] geocode(String place, double la, double lo) throws Exception {

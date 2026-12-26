@@ -1026,6 +1026,163 @@ public class YoldaCarSimTest {
 		assertTrue(String.join(" | ", fails), fails.isEmpty());
 	}
 
+	/**
+	 * Kullanıcı isteği (26 Ara): navigasyon baştan. Keşif, yerler, önizleme ve sürüş ekranları her ölçüde sığar, yazılar
+	 * kesilmez; Geri önizlemeyi kapatır; sayfadan çıkınca tarif şeritte sürer; varınca biter. Yol gerçek (Kadıköy - Üsküdar).
+	 */
+	@Test
+	public void navigasyonTasarimi() throws Exception {
+		List<String> fails = new ArrayList<>();
+		boolean gps = YoldaRadar.ignoreGps;
+		String js;
+		try (java.io.InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("rota_test.json")) {
+			js = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+		}
+		List<YoldaRoute.Plan> plans = new ArrayList<>();
+		for (YoldaRoute.Plan p : YoldaRoute.parseOsrm(js, "Ev")) {
+			double[] a = YoldaRoute.at(p, 1700), b = YoldaRoute.at(p, 5200);
+			plans.add(new YoldaRoute.Plan("Ev", p.pts(), p.cum(), p.meters(), 1440, 130, true, p.steps(),
+					List.of(new YoldaRoute.Jam(1250, 1900, 1), new YoldaRoute.Jam(1900, 2300, 2)),
+					List.of(new YoldaRoute.Cam(new YoldaRadarCore.Cam(1, a[0], a[1], 50, -1, 'r'), 1700),
+							new YoldaRoute.Cam(new YoldaRadarCore.Cam(2, b[0], b[1], 70, -1, 'r'), 5200))));
+		}
+		YoldaRoute.Plan p = plans.get(0);
+		double[] s0 = YoldaRoute.at(p, 0);
+		List<YoldaNearby.Spot> spots = new ArrayList<>();
+		for (int i = 0; i < 7; i++) spots.add(new YoldaNearby.Spot(new String[]{"Opet", "Shell", "Petrol Ofisi", "BP Kadıköy", "Total", "Aytemiz", "Lukoil"}[i],
+				s0[0] + .006 * Math.cos(i * 1.7), s0[1] + .009 * Math.sin(i * 1.7), 420 + i * 260, (i % 2 == 0) ? "24 saat açık" : ""));
+		android.content.SharedPreferences np = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
+		String rec = np.getString("nav_recent", null);
+		try {
+			np.edit().putString("nav_recent", "[\"Kadıköy Rıhtım\",\"Sabiha Gökçen Havalimanı\"]").commit();
+			shell("settings put global animator_duration_scale 1");
+			YoldaRadar.ignoreGps = true;
+			for (String[] k : new String[][]{{"800x384", "metal"}, {"870x402", "liquid"}, {"640x480", "lens"}, {"800x384", "classic"}, {"360x740", "metal"}}) {
+				String nm = "navi_" + k[0] + "_" + k[1];
+				boolean tall = k[0].startsWith("360");
+				if (tall) {
+					shell("wm size 720x1480");
+					shell("wm density 320");
+				} else carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				if (!tall) setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				onMain(a -> {
+					YoldaGuide.feed(a.getContext(), s0[0], s0[1], 0, -1);
+					a.showFragment(R.id.yolda_nav_fragment);
+					return null;
+				});
+				android.os.SystemClock.sleep(6000); // kareler insin
+				navShot(nm + "_1kesif", "EXPLORE", fails);
+				onMain(a -> {
+					nav(a).spotsForTest(0, spots);
+					return null;
+				});
+				android.os.SystemClock.sleep(3500);
+				navShot(nm + "_2yerler", "LIST", fails);
+				onMain(a -> {
+					nav(a).previewForTest("Ev", plans);
+					return null;
+				});
+				android.os.SystemClock.sleep(4500);
+				navShot(nm + "_3onizleme", "PREVIEW", fails);
+				onMain(a -> {
+					a.yoldaBack();
+					return null;
+				});
+				android.os.SystemClock.sleep(600);
+				if (!"EXPLORE".equals(onMain(a -> nav(a).modeForTest()))) fails.add(nm + ": Geri önizlemeyi kapatmadı");
+				onMain(a -> {
+					nav(a).previewForTest("Ev", plans);
+					nav(a).startForTest();
+					return null;
+				});
+				for (int m = 820; m <= 900; m += 14) {
+					double[] q = YoldaRoute.at(p, m);
+					onMain(a -> {
+						YoldaGuide.feed(a.getContext(), q[0], q[1], 14, q[2]);
+						return null;
+					});
+					android.os.SystemClock.sleep(1000);
+				}
+				navShot(nm + "_4surus", "DRIVE", fails);
+				if (!onMain(a -> YoldaGuide.active() && (Math.abs(YoldaGuide.progress() - 890) < 40))) fails.add(nm + ": konum yola oturmadı " + YoldaGuide.progress());
+				onMain(a -> a.showFragment(R.id.home_fragment));
+				android.os.SystemClock.sleep(1800);
+				shot(nm + "_5serit");
+				if (YoldaMapsNav.guide() == null) fails.add(nm + ": sayfadan çıkınca tarif kesildi");
+				onMain(a -> a.showFragment(R.id.yolda_nav_fragment));
+				android.os.SystemClock.sleep(900);
+				if (!"DRIVE".equals(onMain(a -> nav(a).modeForTest()))) fails.add(nm + ": dönünce sürüş ekranı yok");
+				double[] e = YoldaRoute.at(p, p.meters());
+				onMain(a -> {
+					YoldaGuide.feed(a.getContext(), e[0], e[1], 1, 0);
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				if (YoldaGuide.active()) fails.add(nm + ": varınca tarif bitmedi");
+				if (!"EXPLORE".equals(onMain(a -> nav(a).modeForTest()))) fails.add(nm + ": varınca keşfe dönmedi");
+				onMain(a -> {
+					YoldaMapsNav.reset();
+					return null;
+				});
+			}
+		} finally {
+			np.edit().putString("nav_recent", rec).commit();
+			onMain(a -> {
+				YoldaGuide.forget();
+				YoldaMapsNav.reset();
+				return null;
+			});
+			YoldaRadar.ignoreGps = gps;
+			shell("settings put global animator_duration_scale 0");
+			shell("wm size reset");
+			shell("wm density reset");
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	private static NavFragment nav(MainActivityDelegate a) {
+		return (NavFragment) a.getActiveFragment();
+	}
+
+	private void navShot(String nm, String mode, List<String> fails) {
+		String why = onMain(a -> {
+			NavFragment f = nav(a);
+			if (!mode.equals(f.modeForTest())) return "ekran " + f.modeForTest();
+			StringBuilder b = new StringBuilder();
+			ViewGroup g = (ViewGroup) f.overForTest();
+			for (int i = 0; i < g.getChildCount(); i++) {
+				View v = g.getChildAt(i);
+				if (v.getVisibility() != View.VISIBLE) continue;
+				b.append(inside(v, a.getYoldaRail())).append(cutText(v)).append(small(v));
+				for (int j = i + 1; j < g.getChildCount(); j++) {
+					View w = g.getChildAt(j);
+					if ((w.getVisibility() == View.VISIBLE) && (w.getWidth() > 0) && (v.getLeft() < w.getRight()) && (w.getLeft() < v.getRight())
+							&& (v.getTop() < w.getBottom()) && (w.getTop() < v.getBottom())) b.append("üst üste: ").append(i).append('/').append(j).append(' ');
+				}
+			}
+			return b.toString();
+		});
+		if (!why.isEmpty()) fails.add(nm + ": " + why);
+		shot(nm);
+	}
+
+	/** 48 dp'den küçük dokunma alanı. */
+	private static String small(View v) {
+		if (v.getVisibility() != View.VISIBLE) return "";
+		float d = v.getResources().getDisplayMetrics().density;
+		StringBuilder b = new StringBuilder();
+		if (v.isClickable() && (v.getWidth() > 0) && ((v.getWidth() < 43.5f * d) || (v.getHeight() < 43.5f * d)))
+			b.append("küçük dokunma: ").append(v.getContentDescription()).append(' ').append(Math.round(v.getHeight() / d)).append(" dp ");
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) b.append(small(g.getChildAt(i)));
+		return b.toString();
+	}
+
 	private void alertShot(String nm, String tag, YoldaRadarCore.Ahead ah, int speed, String text, boolean urgent, char kind, List<String> fails) {
 		onMain(a -> {
 			YoldaRadar.ahead = ah;

@@ -1,0 +1,937 @@
+package me.aap.fermata.ui.view;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Camera;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RadialGradient;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import me.aap.fermata.ui.fragment.YoldaKokpitPalette;
+import me.aap.fermata.ui.fragment.YoldaNearby;
+import me.aap.fermata.ui.fragment.YoldaRoute;
+
+/**
+ * Yolda'nın kendi haritası (navigasyon ekranı, tasarım 26 Ara): OpenStreetMap kareleri seçili temanın koyu tonunda,
+ * üstünde ışıklı yol, radarlar, yerler ve araç oku. Sürüşte harita öne eğilir, araçla döner. Yalnız bir şey kıpırdarken
+ * yeniden çizilir.
+ */
+@SuppressLint("ViewConstructor")
+public final class YoldaMap extends View {
+	/** Haritadan olaylar. */
+	public interface Events {
+		/** Kullanıcı haritayı parmağıyla kaydırdı. */
+		void onUserMove();
+
+		void onSpot(YoldaNearby.Spot s);
+
+		/** Basılı tutulan yer. */
+		void onHold(double lat, double lon);
+	}
+
+	/** Sürüşte aracın yeri: {enlem, boylam, yön, yolun metresi, hız m/sn}; bilinmiyorsa null. */
+	public interface Follow {
+		@Nullable
+		double[] at(long uptime);
+	}
+
+	private static final int CAM_RED = 0xFFE5342B;
+
+	private final float d, tp;
+	private final Events events;
+	private final Paint tile = new Paint(Paint.FILTER_BITMAP_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG),
+			ink = new Paint(Paint.ANTI_ALIAS_FLAG), haze = new Paint();
+	private final int bg, accent, light, deep;
+	private final Path path = new Path(), shape = new Path();
+	private final RectF rf = new RectF(), view = new RectF();
+	private final Rect src = new Rect();
+	private final Matrix m = new Matrix(), inv = new Matrix(), tm = new Matrix();
+	private final Camera cam = new Camera();
+	private final float tiltSign;
+	private final float[] p2 = new float[2], q = new float[8];
+
+	/** Kamera: ortadaki yer (0..1 dünya), yakınlık, dönüş, eğim ve o yerin ekrandaki noktası. */
+	private static final class Eye {
+		double x = .597, y = .38, zoom = 5.4; // konum gelene dek Türkiye
+		float rot, tilt, fx, fy;
+
+		void set(Eye o) {
+			x = o.x;
+			y = o.y;
+			zoom = o.zoom;
+			rot = o.rot;
+			tilt = o.tilt;
+			fx = o.fx;
+			fy = o.fy;
+		}
+	}
+
+	/** Çizilecek yol: noktaları dünya koordinatında. */
+	private static final class Line {
+		final YoldaRoute.Plan plan;
+		final double[] x, y;
+
+		Line(YoldaRoute.Plan p) {
+			plan = p;
+			int n = p.size();
+			x = new double[n];
+			y = new double[n];
+			for (int i = 0; i < n; i++) {
+				x[i] = wx(p.pts()[i * 2 + 1]);
+				y[i] = wy(p.pts()[i * 2]);
+			}
+		}
+	}
+
+	private final Eye cur = new Eye(), from = new Eye(), to = new Eye();
+	private long animAt, animMs, lastFrame;
+	/** Ölçü bilinince hesaplanacak hedef. */
+	@Nullable
+	private Runnable pending;
+	private boolean placed;
+	@Nullable
+	private Follow follow;
+	private boolean following;
+	private double driveZoom = 16.6, driveRot = Double.NaN, passed = -1;
+
+	private double meLat = Double.NaN, meLon = Double.NaN, meHead = -1;
+	@Nullable
+	private Line main, alt;
+	private boolean driving;
+	@Nullable
+	private YoldaRoute.Step turn;
+	private List<YoldaNearby.Spot> spots = new ArrayList<>();
+	@Nullable
+	private Drawable spotIcon;
+	@Nullable
+	private YoldaNearby.Spot chosen;
+	private float footer, creditX;
+	private long routeAt;
+	private int hazeW, hazeH;
+	private final List<Long> missing = new ArrayList<>();
+	private final List<double[]> order = new ArrayList<>();
+	private final Runnable loaded = this::postInvalidate;
+	private final GestureDetector tap;
+	private final ScaleGestureDetector pinch;
+
+	public YoldaMap(Context ctx, Events events) {
+		super(ctx);
+		this.events = events;
+		d = getResources().getDisplayMetrics().density;
+		tp = 256 * (1 + (d - 1) * .35f);
+		YoldaStyle.Theme t = YoldaStyle.current(ctx);
+		accent = YoldaGlass.primary(ctx, YoldaKit.accent(ctx)) | 0xFF000000;
+		light = YoldaKokpitPalette.blend(accent, 0xFFFFFFFF, .45f);
+		deep = YoldaKokpitPalette.blend((YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).deep() : t.base) | 0xFF000000, 0xFF000000, .5f);
+		int tint = YoldaKokpitPalette.blend(0xFFFFFFFF, accent, .28f);
+		tile.setColorFilter(new ColorMatrixColorFilter(night(tint, deep)));
+		bg = paper(tint, deep);
+		line.setStyle(Paint.Style.STROKE);
+		line.setStrokeCap(Paint.Cap.ROUND);
+		line.setStrokeJoin(Paint.Join.ROUND);
+		ink.setTextAlign(Paint.Align.CENTER);
+		ink.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+		cam.save();
+		cam.rotateX(30);
+		cam.getMatrix(tm); // eğimin yönü: üst kenar uzaklaşmalı
+		cam.restore();
+		float[] top = {-100, -100, 100, -100};
+		tm.mapPoints(top);
+		tiltSign = ((top[2] - top[0]) < 200) ? 1 : -1;
+		setContentDescription("Harita");
+		tap = new GestureDetector(ctx, new GestureDetector.SimpleOnGestureListener() {
+			@Override
+			public boolean onDown(@NonNull MotionEvent e) {
+				return true;
+			}
+
+			@Override
+			public boolean onScroll(@Nullable MotionEvent a, @NonNull MotionEvent b, float dx, float dy) {
+				hold();
+				double[] w = world(b.getX() + dx, b.getY() + dy);
+				anchor(b.getX(), b.getY(), w);
+				invalidate();
+				return true;
+			}
+
+			@Override
+			public boolean onDoubleTap(@NonNull MotionEvent e) {
+				hold();
+				zoomBy(1, e.getX(), e.getY());
+				return true;
+			}
+
+			@Override
+			public void onLongPress(@NonNull MotionEvent e) {
+				if (driving || pinch.isInProgress()) return;
+				double[] w = world(e.getX(), e.getY());
+				YoldaStyle.haptic(YoldaMap.this);
+				YoldaMap.this.events.onHold(lat(w[1]), lon(w[0]));
+			}
+
+			@Override
+			public boolean onSingleTapUp(@NonNull MotionEvent e) {
+				YoldaNearby.Spot best = null;
+				float bd = 34 * d;
+				matrix();
+				for (YoldaNearby.Spot s : spots) {
+					screen(wx(s.lon()), wy(s.lat()));
+					float r = (float) Math.hypot(p2[0] - e.getX(), p2[1] - 20 * d - e.getY());
+					if (r >= bd) continue;
+					bd = r;
+					best = s;
+				}
+				if (best != null) YoldaMap.this.events.onSpot(best);
+				return best != null;
+			}
+		});
+		pinch = new ScaleGestureDetector(ctx, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+			@Override
+			public boolean onScale(@NonNull ScaleGestureDetector g) {
+				hold();
+				double[] w = world(g.getFocusX(), g.getFocusY());
+				cur.zoom = clampZoom(cur.zoom + Math.log(g.getScaleFactor()) / Math.log(2));
+				anchor(g.getFocusX(), g.getFocusY(), w);
+				invalidate();
+				return true;
+			}
+		});
+	}
+
+	// ---- renk ----
+
+	/** Açık haritayı koyu yapar: aydınlık ters çevrilir, yolların ve suyun rengi korunur, hepsi temaya boyanır. */
+	private static float[] night(int tint, int deep) {
+		float keep = .55f;
+		float[] lum = {.299f, .587f, .114f}, out = new float[20];
+		int[] tc = {Color.red(tint), Color.green(tint), Color.blue(tint)}, dc = {Color.red(deep), Color.green(deep), Color.blue(deep)};
+		for (int c = 0; c < 3; c++) {
+			float s = .98f * tc[c] / 255f;
+			for (int k = 0; k < 3; k++) out[c * 5 + k] = -(s + keep) * lum[k] + ((k == c) ? keep : 0);
+			out[c * 5 + 4] = 9 + dc[c] * .5f + s * 255;
+		}
+		out[18] = 1;
+		return out;
+	}
+
+	/** Haritanın boş zemini (OpenStreetMap'in kâğıt rengi) aynı dönüşümden geçmiş. */
+	private static int paper(int tint, int deep) {
+		float[] f = night(tint, deep);
+		int[] in = {0xF2, 0xEF, 0xE9}, o = new int[3];
+		for (int c = 0; c < 3; c++)
+			o[c] = Math.max(0, Math.min(255, Math.round(f[c * 5] * in[0] + f[c * 5 + 1] * in[1] + f[c * 5 + 2] * in[2] + f[c * 5 + 4])));
+		return Color.rgb(o[0], o[1], o[2]);
+	}
+
+	// ---- koordinat ----
+
+	private static double wx(double lon) {
+		return (lon + 180) / 360;
+	}
+
+	private static double wy(double lat) {
+		double s = Math.sin(Math.toRadians(Math.max(-85, Math.min(85, lat))));
+		return .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+	}
+
+	private static double lon(double x) {
+		return x * 360 - 180;
+	}
+
+	private static double lat(double y) {
+		return Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * y))));
+	}
+
+	private static double clampZoom(double z) {
+		return Math.max(3, Math.min(YoldaMapTiles.MAX_Z, z));
+	}
+
+	/** Dünyanın bu yakınlıktaki eni (px). */
+	private double size(double zoom) {
+		return tp * Math.pow(2, zoom);
+	}
+
+	/** Bir metre kaç px (bu yakınlıkta, bu enlemde). */
+	private double perMeter(double zoom, double y) {
+		return size(zoom) / (40_075_016d * Math.cos(Math.toRadians(lat(y))));
+	}
+
+	/** Kameranın ortasına göre px → ekran. */
+	private void matrix() {
+		m.reset();
+		m.postRotate(-cur.rot);
+		if (cur.tilt > .5f) {
+			cam.save();
+			cam.setLocation(0, 0, -Math.max(getHeight(), getWidth() * .6f) * 1.55f / 72f);
+			cam.rotateX(cur.tilt * tiltSign);
+			cam.getMatrix(tm);
+			cam.restore();
+			m.postConcat(tm);
+		}
+		m.postTranslate(cur.fx, cur.fy);
+		m.invert(inv);
+	}
+
+	/** Dünya noktasının ekrandaki yeri {@link #p2}'ye. */
+	private void screen(double x, double y) {
+		double s = size(cur.zoom);
+		p2[0] = (float) ((x - cur.x) * s);
+		p2[1] = (float) ((y - cur.y) * s);
+		m.mapPoints(p2);
+	}
+
+	/** Ekran noktası → dünya. */
+	private double[] world(float sx, float sy) {
+		matrix();
+		float[] p = {sx, sy};
+		inv.mapPoints(p);
+		double s = size(cur.zoom);
+		return new double[]{cur.x + p[0] / s, cur.y + p[1] / s};
+	}
+
+	/** Verilen dünya noktası parmağın altında kalsın. */
+	private void anchor(float sx, float sy, double[] w) {
+		double[] n = world(sx, sy);
+		cur.x = Math.max(0, Math.min(1, cur.x + w[0] - n[0]));
+		cur.y = Math.max(0, Math.min(1, cur.y + w[1] - n[1]));
+	}
+
+	// ---- dışarıdan ----
+
+	/** Bulunulan yer (keşifte nokta); yön yoksa -1. */
+	public void setMe(double la, double lo, double head) {
+		if (Double.isNaN(la) || ((la == meLat) && (lo == meLon) && (head == meHead))) return;
+		meLat = la;
+		meLon = lo;
+		meHead = head;
+		if (!placed) center(false);
+		invalidate();
+	}
+
+	/** Haritanın üstündeki camların zemini (temanın koyusu, arkası harita olduğu için neredeyse dolu). */
+	public static int glass(Context ctx) {
+		int t = (YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).deep() : YoldaStyle.current(ctx).base) | 0xFF000000;
+		return YoldaStyle.alpha(YoldaKokpitPalette.blend(YoldaKokpitPalette.blend(t, 0xFF000000, .3f), 0xFFFFFFFF, .06f), .88f);
+	}
+
+	/** Haritadaki ışığın rengi: temanın vurgusu, koyu zeminde okunacak açıklıkta. */
+	public static int glow(Context ctx) {
+		return YoldaKokpitPalette.blend(YoldaGlass.primary(ctx, YoldaKit.accent(ctx)) | 0xFF000000, 0xFFFFFFFF, .45f);
+	}
+
+	/** Kaynak yazısı sağdan / alttan bu kadar içeride dursun (px): üstüne düğme binmesin. */
+	public void setCredit(float right, float bottom) {
+		creditX = right;
+		footer = bottom;
+		invalidate();
+	}
+
+	/** Bulunulan yeri ortala. */
+	public void center(boolean animate) {
+		if (Double.isNaN(meLat)) return;
+		follow(null);
+		driving = false;
+		boolean first = !placed;
+		placed = true;
+		double z = first ? 15 : Math.max(14.2, Math.min(16, cur.zoom));
+		pending = () -> {
+			to.x = wx(meLon);
+			to.y = wy(meLat);
+			to.zoom = z;
+			to.rot = to.tilt = 0;
+			to.fx = getWidth() / 2f;
+			to.fy = getHeight() / 2f;
+		};
+		start(animate ? 700 : 0);
+	}
+
+	/** Yolları göster ({@code other}: ikinci seçenek, soluk); harita ikisini de içine alır. Kenar payları px. */
+	public void setRoute(@Nullable YoldaRoute.Plan plan, @Nullable YoldaRoute.Plan other, float l, float t, float r, float b) {
+		boolean fresh = (main == null) || (main.plan != plan);
+		if (fresh) main = (plan == null) ? null : new Line(plan);
+		alt = (other == null) ? null : new Line(other);
+		driving = false;
+		turn = null;
+		passed = -1;
+		if (fresh) routeAt = SystemClock.uptimeMillis();
+		follow(null);
+		if (plan != null) {
+			double x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+			for (Line n : new Line[]{main, alt}) {
+				if (n == null) continue;
+				for (int i = 0; i < n.x.length; i++) {
+					x0 = Math.min(x0, n.x[i]);
+					x1 = Math.max(x1, n.x[i]);
+					y0 = Math.min(y0, n.y[i]);
+					y1 = Math.max(y1, n.y[i]);
+				}
+			}
+			fit(x0, y0, x1, y1, l, t, r, b);
+		}
+		invalidate();
+	}
+
+	/** Yerleri göster ve yakındakileri (bulunulan yerle) içine al. */
+	public void setSpots(List<YoldaNearby.Spot> list, @Nullable Drawable icon, float l, float t, float r, float b) {
+		spots = list;
+		spotIcon = icon;
+		chosen = null;
+		if (!list.isEmpty()) {
+			boolean me = !Double.isNaN(meLat);
+			double x0 = me ? wx(meLon) : 1, x1 = me ? x0 : 0, y0 = me ? wy(meLat) : 1, y1 = me ? y0 : 0;
+			for (int i = 0; i < Math.min(8, list.size()); i++) {
+				double x = wx(list.get(i).lon()), y = wy(list.get(i).lat());
+				x0 = Math.min(x0, x);
+				x1 = Math.max(x1, x);
+				y0 = Math.min(y0, y);
+				y1 = Math.max(y1, y);
+			}
+			follow(null);
+			fit(x0, y0, x1, y1, l, t, r, b);
+		}
+		invalidate();
+	}
+
+	public void choose(@Nullable YoldaNearby.Spot s) {
+		chosen = s;
+		invalidate();
+	}
+
+	private void fit(double x0, double y0, double x1, double y1, float l, float t, float r, float b) {
+		placed = true;
+		pending = () -> {
+			float w = Math.max(80 * d, getWidth() - l - r), h = Math.max(80 * d, getHeight() - t - b);
+			double z = Math.log(Math.min(w / Math.max(1e-7, x1 - x0), h / Math.max(1e-7, y1 - y0)) / tp) / Math.log(2);
+			to.zoom = Math.max(4, Math.min(16.5, z));
+			to.x = (x0 + x1) / 2;
+			to.y = (y0 + y1) / 2;
+			to.rot = to.tilt = 0;
+			to.fx = l + w / 2;
+			to.fy = t + h / 2;
+		};
+		start(900);
+	}
+
+	/** Sürüş: harita araçla birlikte akar, öne eğilir. */
+	public void drive(YoldaRoute.Plan plan, Follow f) {
+		if ((main == null) || (main.plan != plan)) main = new Line(plan);
+		alt = null;
+		spots = new ArrayList<>();
+		chosen = null;
+		driving = true;
+		placed = true;
+		follow = f;
+		if (!following) driveRot = Double.NaN;
+		following = true;
+		pending = null;
+		start(1100);
+	}
+
+	/** Sürüş sürerken yol değiştiyse (yeniden hesaplandı) yenisini al. */
+	public void drive(YoldaRoute.Plan plan) {
+		if ((main == null) || (main.plan != plan)) main = new Line(plan);
+		invalidate();
+	}
+
+	/** Sıradaki dönüş (yolun üstüne ok çizilir). */
+	public void setTurn(@Nullable YoldaRoute.Step s) {
+		turn = s;
+	}
+
+	/** Harita aracı izliyor mu (kullanıcı eline almadı). */
+	public boolean isFollowing() {
+		return following;
+	}
+
+	private void follow(@Nullable Follow f) {
+		follow = f;
+		following = (f != null);
+	}
+
+	/** Yakınlaş (+1) / uzaklaş (-1). */
+	public void zoom(int by) {
+		hold();
+		zoomBy(by, cur.fx, cur.fy);
+	}
+
+	private void zoomBy(double by, float sx, float sy) {
+		double[] w = world(sx, sy);
+		double z = cur.zoom, x = cur.x, y = cur.y;
+		cur.zoom = clampZoom(z + by);
+		anchor(sx, sy, w);
+		to.set(cur);
+		cur.zoom = z;
+		cur.x = x;
+		cur.y = y;
+		start(260);
+	}
+
+	/** Kullanıcı eline aldı: süren hareket durur, araç izlenmez. */
+	private void hold() {
+		place();
+		animMs = 0;
+		pending = null;
+		following = false;
+		placed = true;
+		to.set(cur);
+		events.onUserMove();
+	}
+
+	private void start(long ms) {
+		from.set(cur);
+		animAt = SystemClock.uptimeMillis();
+		animMs = YoldaMotion.motionOn() ? Math.max(1, ms) : 1;
+		invalidate();
+	}
+
+	private void place() {
+		if (getWidth() <= 0) return;
+		boolean first = (cur.fx == 0);
+		if (pending != null) pending.run();
+		if (!first) return;
+		if (pending != null) { // ilk yerleşme: kayarak değil doğrudan
+			cur.set(to);
+			from.set(to);
+		} else {
+			cur.fx = from.fx = getWidth() / 2f;
+			cur.fy = from.fy = getHeight() / 2f;
+		}
+	}
+
+	@Override
+	protected void onSizeChanged(int w, int h, int ow, int oh) {
+		super.onSizeChanged(w, h, ow, oh);
+		if ((ow <= 0) || following || (pending != null)) return;
+		cur.fx += (w - ow) / 2f;
+		cur.fy += (h - oh) / 2f;
+		to.set(cur);
+	}
+
+	@Override
+	protected void onAttachedToWindow() {
+		super.onAttachedToWindow();
+		YoldaMapTiles.addListener(loaded);
+	}
+
+	@Override
+	protected void onDetachedFromWindow() {
+		YoldaMapTiles.removeListener(loaded);
+		YoldaMapTiles.release();
+		super.onDetachedFromWindow();
+	}
+
+	@SuppressLint("ClickableViewAccessibility")
+	@Override
+	public boolean onTouchEvent(MotionEvent e) {
+		if ((e.getActionMasked() == MotionEvent.ACTION_DOWN) && (getParent() != null)) getParent().requestDisallowInterceptTouchEvent(true);
+		pinch.onTouchEvent(e);
+		if (!pinch.isInProgress()) tap.onTouchEvent(e);
+		return true;
+	}
+
+	// ---- çizim ----
+
+	/** Kamerayı ilerletir. @return bir şey kıpırdıyor mu. */
+	private boolean advance(long now) {
+		float dt = Math.min(.1f, (lastFrame == 0) ? .016f : (now - lastFrame) / 1000f);
+		lastFrame = now;
+		place();
+		boolean move = false;
+		double[] f = (follow != null) ? follow.at(now) : null;
+		if (f != null) {
+			meLat = f[0];
+			meLon = f[1];
+			meHead = f[2];
+			passed = f[3];
+			move = f[4] > .3;
+		}
+		if (following && (f != null)) {
+			if (Double.isNaN(driveRot)) driveRot = f[2];
+			double diff = ((f[2] - driveRot) % 360 + 540) % 360 - 180;
+			driveRot += diff * (1 - Math.exp(-dt * 2.6));
+			double want = 17.1 - Math.max(0, Math.min(1.7, (f[4] - 9) * .062)); // hızlıyken daha uzağı göster
+			if ((turn != null) && (turn.at() - f[3] < 160)) want = Math.max(want, 17);
+			driveZoom += (want - driveZoom) * (1 - Math.exp(-dt * .9));
+			to.x = wx(meLon);
+			to.y = wy(meLat);
+			to.zoom = driveZoom;
+			to.rot = (float) driveRot;
+			to.tilt = 48;
+			to.fx = getWidth() / 2f;
+			to.fy = getHeight() * .74f;
+			move |= (Math.abs(diff) > .4) || (Math.abs(want - driveZoom) > .02);
+		}
+		if (animMs > 0) {
+			float p = Math.min(1, (now - animAt) / (float) animMs), e = 1 - (float) Math.pow(1 - p, 3);
+			if (p < 1) {
+				cur.x = from.x + (to.x - from.x) * e;
+				cur.y = from.y + (to.y - from.y) * e;
+				cur.zoom = from.zoom + (to.zoom - from.zoom) * e;
+				cur.rot = from.rot + (((to.rot - from.rot) % 360 + 540) % 360 - 180) * e;
+				cur.tilt = from.tilt + (to.tilt - from.tilt) * e;
+				cur.fx = from.fx + (to.fx - from.fx) * e;
+				cur.fy = from.fy + (to.fy - from.fy) * e;
+			} else {
+				animMs = 0;
+				cur.set(to);
+				pending = null;
+			}
+			return true;
+		}
+		if (following && (f != null)) cur.set(to);
+		return move;
+	}
+
+	@Override
+	protected void onDraw(@NonNull Canvas c) {
+		int w = getWidth(), h = getHeight();
+		if ((w <= 0) || (h <= 0)) return;
+		long now = SystemClock.uptimeMillis();
+		boolean move = advance(now);
+		c.drawColor(bg);
+		matrix();
+		c.save();
+		c.concat(m);
+		boolean fade = tiles(c, w, h, now), grow = routes(c, now);
+		c.restore();
+		haze(c, w, h);
+		pins(c);
+		credit(c, w, h);
+		if (grow || (animMs > 0)) postInvalidateOnAnimation();
+		else if (move || fade) postInvalidateDelayed(YoldaMotion.motionOn() ? 24 : 400);
+		else lastFrame = 0;
+	}
+
+	private float min(int o) {
+		return Math.min(Math.min(q[o], q[o + 2]), Math.min(q[o + 4], q[o + 6]));
+	}
+
+	private float max(int o) {
+		return Math.max(Math.max(q[o], q[o + 2]), Math.max(q[o + 4], q[o + 6]));
+	}
+
+	private void quad(float l, float t, float r, float b) {
+		q[0] = q[6] = l;
+		q[2] = q[4] = r;
+		q[1] = q[3] = t;
+		q[5] = q[7] = b;
+	}
+
+	private boolean tiles(Canvas c, int w, int h, long now) {
+		quad(0, 0, w, h);
+		inv.mapPoints(q);
+		view.set(min(0), min(1), max(0), max(1));
+		double s = size(cur.zoom), ts;
+		int z = (int) Math.max(2, Math.min(YoldaMapTiles.MAX_Z, Math.floor(cur.zoom + ((cur.tilt > 10) ? .25 : .5)))), n, x0, x1, y0, y1;
+		while (true) {
+			n = 1 << z;
+			ts = s / n;
+			x0 = (int) Math.floor((cur.x * s + view.left) / ts);
+			x1 = (int) Math.floor((cur.x * s + view.right) / ts);
+			y0 = Math.max(0, (int) Math.floor((cur.y * s + view.top) / ts));
+			y1 = Math.min(n - 1, (int) Math.floor((cur.y * s + view.bottom) / ts));
+			if (((long) (x1 - x0 + 1) * (y1 - y0 + 1) <= 96) || (z <= 3)) break;
+			z--;
+		}
+		boolean fading = false, motion = YoldaMotion.motionOn();
+		order.clear();
+		for (int y = y0; y <= y1; y++) {
+			for (int x = x0; x <= x1; x++) {
+				float l = (float) (x * ts - cur.x * s), t = (float) (y * ts - cur.y * s), r = (float) (l + ts), b = (float) (t + ts);
+				quad(l, t, r, b);
+				m.mapPoints(q);
+				float sl = min(0), sr = max(0), st = min(1), sb = max(1);
+				if ((sr < 0) || (sl > w) || (sb < 0) || (st > h)) continue;
+				int xx = Math.floorMod(x, n);
+				long k = YoldaMapTiles.key(z, xx, y);
+				YoldaMapTiles.Tile a = YoldaMapTiles.get(k);
+				rf.set(l - .7f, t - .7f, r + .7f, b + .7f);
+				int alpha = (a == null) ? 0 : !motion ? 255 : (int) Math.min(255, 40 + (now - a.at) * 1.1f);
+				if (alpha < 255) parent(c, z, xx, y);
+				if (a == null) {
+					order.add(new double[]{Math.hypot((sl + sr) / 2 - cur.fx, (st + sb) / 2 - cur.fy), z, xx, y});
+					continue;
+				}
+				fading |= alpha < 255;
+				tile.setAlpha(alpha);
+				c.drawBitmap(a.bmp, null, rf, tile);
+			}
+		}
+		tile.setAlpha(255);
+		if (!order.isEmpty()) {
+			order.sort((a, b) -> Double.compare(a[0], b[0])); // aracın / ortanın yakını önce
+			missing.clear();
+			for (double[] o : order) missing.add(YoldaMapTiles.key((int) o[1], (int) o[2], (int) o[3]));
+			YoldaMapTiles.want(getContext(), missing);
+		}
+		return fading;
+	}
+
+	/** Kare gelene dek daha uzak yakınlıktaki karenin o parçası (boş kare görünmesin). */
+	private void parent(Canvas c, int z, int x, int y) {
+		for (int up = 1; (up <= 4) && (z - up >= 2); up++) {
+			YoldaMapTiles.Tile p = YoldaMapTiles.get(YoldaMapTiles.key(z - up, x >> up, y >> up));
+			if (p == null) continue;
+			int s = p.bmp.getWidth() >> up, mask = (1 << up) - 1;
+			src.set((x & mask) * s, (y & mask) * s, ((x & mask) + 1) * s, ((y & mask) + 1) * s);
+			tile.setAlpha(255);
+			c.drawBitmap(p.bmp, src, rf, tile);
+			return;
+		}
+	}
+
+	/** Yolun iki metre arasındaki parçası (kameranın ortasına göre px) {@link #path}'e; sık noktalar atlanır. */
+	private void trace(Line n, double a, double b) {
+		path.rewind();
+		int[] cum = n.plan.cum();
+		double s = size(cur.zoom);
+		float lx = 0, ly = 0;
+		boolean on = false;
+		for (int i = 0; i < cum.length - 1; i++) {
+			if (cum[i + 1] < a) continue;
+			if (cum[i] > b) break;
+			double len = Math.max(1, cum[i + 1] - cum[i]), t0 = Math.max(0, (a - cum[i]) / len), t1 = Math.min(1, (b - cum[i]) / len);
+			if (!on) {
+				lx = (float) ((n.x[i] + (n.x[i + 1] - n.x[i]) * t0 - cur.x) * s);
+				ly = (float) ((n.y[i] + (n.y[i + 1] - n.y[i]) * t0 - cur.y) * s);
+				path.moveTo(lx, ly);
+				on = true;
+			}
+			float x = (float) ((n.x[i] + (n.x[i + 1] - n.x[i]) * t1 - cur.x) * s), y = (float) ((n.y[i] + (n.y[i + 1] - n.y[i]) * t1 - cur.y) * s);
+			boolean last = (i == cum.length - 2) || (t1 < 1);
+			if (!last && (Math.abs(x - lx) + Math.abs(y - ly) < 3)) continue;
+			path.lineTo(x, y);
+			lx = x;
+			ly = y;
+		}
+	}
+
+	private void stroke(Canvas c, int color, float width) {
+		line.setColor(color);
+		line.setStrokeWidth(width);
+		c.drawPath(path, line);
+	}
+
+	private boolean routes(Canvas c, long now) {
+		if (main == null) return false;
+		int total = main.plan.meters();
+		if (driving) {
+			double pm = perMeter(cur.zoom, cur.y), at = Math.max(0, passed), reach = at + Math.max(getHeight(), getWidth()) * 3.2 / Math.max(.01, pm);
+			trace(main, at, Math.min(total, reach));
+			stroke(c, YoldaStyle.alpha(accent, .20f), 30 * d);
+			stroke(c, YoldaStyle.alpha(accent, .34f), 21 * d);
+			stroke(c, light, 12 * d);
+			for (YoldaRoute.Jam j : main.plan.jams()) {
+				if ((j.to() < at) || (j.from() > reach)) continue;
+				trace(main, Math.max(j.from(), at), Math.min(j.to(), reach));
+				stroke(c, jam(j.level()), 12 * d);
+			}
+			if ((turn != null) && !turn.arrive() && (turn.at() > at) && (turn.at() < reach)) arrow(c, pm, at);
+			return false;
+		}
+		float p = YoldaMotion.motionOn() ? Math.min(1, (now - routeAt) / 1100f) : 1, e = 1 - (float) Math.pow(1 - p, 3);
+		if (alt != null) {
+			trace(alt, 0, alt.plan.meters());
+			stroke(c, YoldaStyle.alpha(0xFF000000, .4f * e), 8 * d);
+			stroke(c, YoldaStyle.alpha(YoldaKokpitPalette.blend(light, 0xFF808080, .6f), e), 5 * d);
+		}
+		trace(main, 0, total * e); // yol baştan sona çizilerek gelir
+		stroke(c, YoldaStyle.alpha(accent, .18f), 20 * d);
+		stroke(c, YoldaStyle.alpha(accent, .32f), 13 * d);
+		stroke(c, light, 6 * d);
+		if (p >= 1) for (YoldaRoute.Jam j : main.plan.jams()) {
+			trace(main, j.from(), j.to());
+			stroke(c, jam(j.level()), 6 * d);
+		}
+		return p < 1;
+	}
+
+	public static int jam(int level) {
+		return (level >= 2) ? 0xFFFF4D3D : 0xFFFF9F2E;
+	}
+
+	/** Dönüşün üstünde beyaz ok. */
+	private void arrow(Canvas c, double pm, double at) {
+		double half = 26 * d / pm, b = Math.min(main.plan.meters(), turn.at() + half);
+		trace(main, Math.max(at, turn.at() - half), b);
+		stroke(c, YoldaStyle.alpha(deep, .9f), 7 * d);
+		stroke(c, 0xFFFFFFFF, 4 * d);
+		double[] e = YoldaRoute.at(main.plan, b);
+		double s = size(cur.zoom);
+		c.save();
+		c.translate((float) ((wx(e[1]) - cur.x) * s), (float) ((wy(e[0]) - cur.y) * s));
+		c.rotate((float) e[2]);
+		shape.rewind();
+		shape.moveTo(0, -12 * d);
+		shape.lineTo(9 * d, 4 * d);
+		shape.lineTo(-9 * d, 4 * d);
+		shape.close();
+		fill.setShader(null);
+		fill.setColor(0xFFFFFFFF);
+		c.drawPath(shape, fill);
+		c.restore();
+	}
+
+	/** Üstte ufuk, altta düğmelerin zemini: kenarlar temanın koyusuna solar. */
+	private void haze(Canvas c, int w, int h) {
+		if ((hazeW != w) || (hazeH != h)) {
+			hazeW = w;
+			hazeH = h;
+			haze.setShader(new LinearGradient(0, 0, 0, h, new int[]{YoldaStyle.alpha(deep, .92f), YoldaStyle.alpha(deep, .25f), YoldaStyle.alpha(deep, 0),
+					YoldaStyle.alpha(deep, 0), YoldaStyle.alpha(deep, .55f)}, new float[]{0, .2f, .38f, .74f, 1}, Shader.TileMode.CLAMP));
+		}
+		haze.setAlpha((int) (110 + 145 * Math.min(1, cur.tilt / 48)));
+		c.drawRect(0, 0, w, h, haze);
+	}
+
+	private void pins(Canvas c) {
+		if (main != null) {
+			for (YoldaRoute.Cam k : main.plan.cams()) {
+				if (driving && (k.at() < passed)) continue;
+				screen(wx(k.cam().lon()), wy(k.cam().lat()));
+				if (off(30)) continue;
+				if (driving && (k.cam().limit() > 0)) sign(c, p2[0], p2[1], k.cam().limit());
+				else camera(c, p2[0], p2[1]);
+			}
+			int n = main.x.length - 1;
+			if (!driving) {
+				screen(main.x[0], main.y[0]);
+				dot(c, p2[0], p2[1], false);
+			}
+			screen(main.x[n], main.y[n]);
+			if (!off(60)) drop(c, p2[0], p2[1], null, 1.15f);
+		}
+		for (YoldaNearby.Spot s : spots) {
+			if (s == chosen) continue;
+			screen(wx(s.lon()), wy(s.lat()));
+			if (!off(40)) drop(c, p2[0], p2[1], spotIcon, .92f);
+		}
+		if (chosen != null) {
+			screen(wx(chosen.lon()), wy(chosen.lat()));
+			drop(c, p2[0], p2[1], spotIcon, 1.25f);
+		}
+		if (Double.isNaN(meLat) || ((main != null) && !driving)) return;
+		screen(wx(meLon), wy(meLat));
+		if (off(40)) return;
+		if (driving) puck(c, p2[0], p2[1], (float) (meHead - cur.rot));
+		else dot(c, p2[0], p2[1], true);
+	}
+
+	private boolean off(float dp) {
+		float x = dp * d;
+		return !((p2[0] > -x) && (p2[0] < getWidth() + x) && (p2[1] > -x) && (p2[1] < getHeight() + x));
+	}
+
+	private void circle(Canvas c, float x, float y, float r, int color) {
+		fill.setShader(null);
+		fill.setColor(color);
+		c.drawCircle(x, y, r, fill);
+	}
+
+	private void glow(Canvas c, float x, float y, float r, int color) {
+		fill.setColor(0xFFFFFFFF);
+		fill.setShader(new RadialGradient(x, y, r, color, color & 0x00FFFFFF, Shader.TileMode.CLAMP));
+		c.drawCircle(x, y, r, fill);
+		fill.setShader(null);
+	}
+
+	private void dot(Canvas c, float x, float y, boolean halo) {
+		if (halo) glow(c, x, y, 34 * d, YoldaStyle.alpha(accent, .6f));
+		circle(c, x, y, 10 * d, 0xFFFFFFFF);
+		circle(c, x, y, 6.5f * d, accent);
+	}
+
+	private void camera(Canvas c, float x, float y) {
+		circle(c, x, y + d, 15.5f * d, 0x55000000);
+		circle(c, x, y, 14.5f * d, 0xFFFFFFFF);
+		circle(c, x, y, 12.5f * d, CAM_RED);
+		fill.setColor(0xFFFFFFFF);
+		rf.set(x - 7 * d, y - 4.5f * d, x + 2.5f * d, y + 4.5f * d);
+		c.drawRoundRect(rf, 2 * d, 2 * d, fill);
+		shape.rewind();
+		shape.moveTo(x + 3.5f * d, y);
+		shape.lineTo(x + 7.5f * d, y - 3.8f * d);
+		shape.lineTo(x + 7.5f * d, y + 3.8f * d);
+		shape.close();
+		c.drawPath(shape, fill);
+	}
+
+	private void sign(Canvas c, float x, float y, int limit) {
+		circle(c, x, y + d, 18 * d, 0x55000000);
+		circle(c, x, y, 17 * d, CAM_RED);
+		circle(c, x, y, 13 * d, 0xFFFFFFFF);
+		ink.setColor(0xFF101014);
+		ink.setTextSize(((limit >= 100) ? 11 : 13.5f) * d);
+		c.drawText(Integer.toString(limit), x, y - (ink.ascent() + ink.descent()) / 2, ink);
+	}
+
+	/** Damla: hedef (içi noktalı) ya da yer (içinde simgesi). */
+	private void drop(Canvas c, float x, float y, @Nullable Drawable icon, float k) {
+		float r = 14 * d * k, cy = y - 24 * d * k;
+		glow(c, x, y, 11 * d * k, 0x77000000);
+		shape.rewind();
+		rf.set(x - r, cy - r, x + r, cy + r);
+		shape.arcTo(rf, 145, 250, true);
+		shape.quadTo(x + r * .35f, y - 5 * d * k, x, y);
+		shape.quadTo(x - r * .35f, y - 5 * d * k, x - r * .82f, cy + r * .57f);
+		shape.close();
+		fill.setColor(light);
+		c.drawPath(shape, fill);
+		if (icon == null) {
+			circle(c, x, cy, 5.5f * d * k, deep);
+			return;
+		}
+		int i = Math.round(9 * d * k);
+		icon.setTint(deep);
+		icon.setBounds(Math.round(x) - i, Math.round(cy) - i, Math.round(x) + i, Math.round(cy) + i);
+		icon.draw(c);
+	}
+
+	private void puck(Canvas c, float x, float y, float rot) {
+		glow(c, x, y, 48 * d, YoldaStyle.alpha(accent, .8f));
+		c.save();
+		c.translate(x, y);
+		c.rotate(rot);
+		shape.rewind();
+		shape.moveTo(0, -25 * d);
+		shape.lineTo(18 * d, 17 * d);
+		shape.quadTo(0, 6 * d, -18 * d, 17 * d);
+		shape.close();
+		fill.setColor(0xFFFFFFFF);
+		c.drawPath(shape, fill);
+		line.setColor(accent);
+		line.setStrokeWidth(3 * d);
+		c.drawPath(shape, line);
+		c.restore();
+	}
+
+	/** Harita verisinin kaynağı (lisans gereği hep görünür). */
+	private void credit(Canvas c, int w, int h) {
+		ink.setTextAlign(Paint.Align.RIGHT);
+		ink.setTextSize(10 * d);
+		ink.setColor(0xA6FFFFFF);
+		c.drawText("© OpenStreetMap", w - creditX - 12 * d, h - footer - 5 * d, ink);
+		ink.setTextAlign(Paint.Align.CENTER);
+	}
+}

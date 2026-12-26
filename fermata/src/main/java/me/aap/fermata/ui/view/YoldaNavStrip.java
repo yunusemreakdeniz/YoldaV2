@@ -96,6 +96,8 @@ public final class YoldaNavStrip extends LinearLayout {
 	/** Şerit gerekli mi: yönlendirme / varış var, video tam ekran değil, sayfada Navigasyon kartı görünmüyor. */
 	public static boolean wanted(MainActivityDelegate a) {
 		if (!YoldaMapsNav.active() || a.isVideoMode()) return false;
+		// kendi yol tarifi haritanın üstünde zaten büyük yazıyor
+		if (me.aap.fermata.ui.fragment.YoldaGuide.active() && (a.getActiveFragmentId() == R.id.yolda_nav_fragment)) return false;
 		return !((a.getActiveFragmentId() == R.id.home_fragment)
 				&& (a.getActiveFragment() instanceof YoldaDeckFragment d) && d.showsNavCard());
 	}
@@ -371,7 +373,7 @@ public final class YoldaNavStrip extends LinearLayout {
 			dist.setText(sb);
 			dist.setVisibility(VISIBLE);
 			street.setText(g.street().isEmpty() ? "Yol tarifi" : g.street());
-			sub.setText((g.eta() != null) ? g.eta() : "Google Maps · dokun, aç");
+			sub.setText((g.eta() != null) ? g.eta() : "dokun, haritayı aç");
 			setContentDescription("Yol tarifi: " + g.dist() + " sonra " + street.getText() + ". Dokun, haritayı aç");
 		} else if (ar != null) {
 			arrow.setImageResource(R.drawable.yi_check);

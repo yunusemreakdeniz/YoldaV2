@@ -188,7 +188,7 @@ public final class YoldaInfo {
 
 	static final String UA = "Mozilla/5.0 (Linux; Android 14) YoldaV2/2";
 	/** overpass-api.de "Mozilla" ile başlayan (tarayıcı gibi görünen) kimliklere HTTP 406 veriyor. */
-	static final String APP_UA = "Yolda/2 (Android)";
+	public static final String APP_UA = "Yolda/2 (Android)";
 
 	/**
 	 * TCMB sunucusu ara sertifikayı göndermiyor (24 Ara'dan beri "unable to get local issuer certificate"); tarayıcılar

@@ -1,17 +1,20 @@
 package me.aap.fermata.ui.fragment;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -26,48 +29,137 @@ import android.widget.TextView;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import org.json.JSONArray;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.YoldaGlass;
 import me.aap.fermata.ui.view.YoldaKit;
-import me.aap.fermata.ui.view.YoldaPane;
+import me.aap.fermata.ui.view.YoldaMap;
+import me.aap.fermata.ui.view.YoldaMotion;
 import me.aap.fermata.ui.view.YoldaStyle;
+import me.aap.fermata.ui.view.YoldaTurn;
+import me.aap.utils.app.App;
 import me.aap.utils.log.Log;
 import me.aap.utils.ui.UiUtils;
 
 /**
- * Yolda navigasyon: hedef ara, Ev/İş, yakındakiler (benzinlik, otopark…), son gidilenler.
- * Yol tarifi Google Haritalar ya da Waze'de başlar; Android Auto aracın navigasyon ekranında onu açar
- * (harita çizimini Android Auto yalnız kendi navigasyon uygulamalarına bırakıyor).
+ * Yolda navigasyon (baştan yenilendi, tasarım onayı 26 Ara): harita sayfanın tamamı, düğmeler üstünde yüzer.
+ * Keşif: arama, Ev / İş süreleri, yakındaki yerler. Önizleme: süre, varış, trafik, yoldaki radarlar, ikinci yol.
+ * Sürüş: eğik harita, dönüş, kalan süre ({@link YoldaGuide}). Google Haritalar / Waze'e geçiş her adımda duruyor;
+ * hızlı düğmeler (Eve, İşe, Benzin) hangisini açacak, seçeneklerden seçilir.
  */
 public class NavFragment extends MainActivityFragment {
 
 	private static final String PREFS = YoldaStyle.PREFS;
 	private static final String MAPS = "com.google.android.apps.maps";
 	private static final String WAZE = "com.waze";
+	private static final ExecutorService NET = Executors.newFixedThreadPool(2);
 
-	private YoldaStyle.Theme t;
-	private FrameLayout root;
+	/** Yakındaki yer türü: başlık, simge, OpenStreetMap etiketi, haritada aranacak söz, yarıçap (m). */
+	private record Kind(String title, @DrawableRes int icon, String amenity, String query, int radius) {
+	}
+
+	private static final Kind[] KINDS = {
+			new Kind("Benzin", R.drawable.yi_fuel, "fuel", "benzin istasyonu", 10_000),
+			new Kind("Otopark", R.drawable.yi_parking, "parking", "otopark", 2500),
+			new Kind("Şarj", R.drawable.yi_ev, "charging_station", "elektrikli araç şarj istasyonu", 15_000),
+			new Kind("Yemek", R.drawable.yi_food, "restaurant|fast_food", "restoran", 2500),
+			new Kind("Kafe", R.drawable.yi_coffee, "cafe", "kafe", 2500)};
+
+	private enum Mode {EXPLORE, LIST, PREVIEW, DRIVE}
+
+	private FrameLayout root, over;
+	@Nullable
+	private YoldaMap map;
+	private Mode mode = Mode.EXPLORE;
+	private int builtW;
+	private boolean live;
+	@Nullable
 	private EditText input;
+	@Nullable
+	private View cards;
+	private String typed = "";
 	/** Karttaki "Hedef ara": sayfa açılınca hedef kutusu hazır (klavye / araç klavyesi / sesle yazma). */
 	private static boolean pendingSearch;
+	/** Başka ekrandan istenen hedef: {gidilecek yer, görünen adı}. */
+	@Nullable
+	private static String[] pendingGo;
+
+	// önizleme
+	private String target = "", targetName = "";
+	@Nullable
+	private List<YoldaRoute.Plan> plans;
+	private int sel, seq;
+	@Nullable
+	private String error;
+	private boolean waiting;
+	@Nullable
+	private LinearLayout panel;
+	// yerler
+	@Nullable
+	private Kind kind;
+	@Nullable
+	private List<YoldaNearby.Spot> spots;
+	// sürüş
+	@Nullable
+	private ImageView turnIcon;
+	private TextView turnDist, turnRoad, turnThen, eta, left, camPill;
+	private View recenter;
+	@Nullable
+	private YoldaRoute.Step shownStep;
 
 	public static void openSearch(MainActivityDelegate a) {
 		pendingSearch = true;
-		if ((a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) && (f.input != null)) f.focusSearch();
+		if (a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) f.takePending();
 	}
 
-	private void focusSearch() {
-		if (!pendingSearch || (input == null)) return;
+	/** Hedefi Yolda'nın kendi haritasında aç. */
+	private static void openOwn(MainActivityDelegate a, String dest, @Nullable String name) {
+		pendingGo = new String[]{dest.trim(), (name == null) ? nameOf(a.getContext(), dest.trim()) : name};
+		if (a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) f.takePending();
+	}
+
+	private static String nameOf(Context ctx, String dest) {
+		if (dest.equals(savedPlace(ctx, "nav_home"))) return "Ev";
+		if (dest.equals(savedPlace(ctx, "nav_work"))) return "İş";
+		return (YoldaRouteRadars.parseLatLon(dest) != null) ? "Seçilen yer" : dest;
+	}
+
+	private void takePending() {
+		if ((map == null) || !live) return; // sayfa kurulunca alınır
+		if (pendingGo != null) {
+			String[] g = pendingGo;
+			pendingGo = null;
+			for (Kind k : KINDS) {
+				if (!k.query().equals(g[0])) continue;
+				nearby(k);
+				return;
+			}
+			go(g[0], g[1], false);
+			return;
+		}
+		if (!pendingSearch) return;
+		if (mode != Mode.EXPLORE) {
+			if (mode == Mode.DRIVE) { // tarif sürüyor: arama onu bozmaz
+				pendingSearch = false;
+				return;
+			}
+			show(Mode.EXPLORE);
+		}
 		pendingSearch = false;
 		EditText e = input;
-		e.postDelayed(() -> {
-			if (isAdded() && (getActivityDelegate() != null)) me.aap.fermata.ui.view.YoldaSearchMic.activate(getActivityDelegate(), e);
+		if (e != null) e.postDelayed(() -> {
+			if (isAdded() && (getActivityDelegate() != null) && e.isAttachedToWindow())
+				me.aap.fermata.ui.view.YoldaSearchMic.activate(getActivityDelegate(), e);
 		}, 250);
 	}
 
@@ -91,29 +183,41 @@ public class NavFragment extends MainActivityFragment {
 		return YoldaNoFab.instance; // yüzen ≡ düğmesi yok
 	}
 
+	@Override
+	public boolean canScrollUp() {
+		return true; // haritayı aşağı kaydırmak sayfayı yenilemesin
+	}
+
+	@Override
+	public boolean onBackPressed() {
+		if (map != null) {
+			if ((sugBox != null) && (sugBox.getVisibility() == View.VISIBLE) && (input != null)) {
+				typed = "";
+				show(Mode.EXPLORE);
+				return true;
+			}
+			if ((mode == Mode.PREVIEW) || (mode == Mode.LIST)) {
+				close();
+				return true;
+			}
+		}
+		return super.onBackPressed();
+	}
+
 	@Nullable
 	@Override
 	public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
 													 @Nullable Bundle savedInstanceState) {
 		root = new FrameLayout(requireContext());
-		render();
+		root.setBackgroundColor(0xFF101014);
 		return root;
-	}
-
-	private Boolean usedNarrow;
-
-	private boolean narrowHeader(Context ctx) {
-		int w = (root != null) ? root.getWidth() : 0;
-		int dp = (w > 0) ? Math.round(w / ctx.getResources().getDisplayMetrics().density) : YoldaStyle.widthDp(ctx);
-		return dp < 520;
 	}
 
 	@Override
 	public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-		// ilk çizimde genişlik henüz bilinmez: yerleşince başlık düzeni değişiyorsa bir kez yeniden çiz
+		// düğmelerin yeri sayfanın gerçek genişliğine göre: genişlik belli olunca (ve ekran dönünce) kurulur
 		root.addOnLayoutChangeListener((v, l, tp, r, b, ol, ot, or, ob) -> {
-			if (((r - l) == (or - ol)) || (usedNarrow == null) || !isAdded() || (getContext() == null)) return;
-			if (narrowHeader(requireContext()) != usedNarrow) root.post(this::render);
+			if (live && ((r - l) != builtW) && (r > l)) root.post(this::build);
 		});
 		ViewGroup.LayoutParams lp = view.getLayoutParams();
 		if (lp != null) {
@@ -123,133 +227,372 @@ public class NavFragment extends MainActivityFragment {
 		}
 	}
 
-	private SharedPreferences prefs() {
-		return requireContext().getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-	}
-
-	private boolean waze() {
-		return prefs().getBoolean("nav_waze", false);
-	}
-
-	/** Döndürmede (dikey ↔ yatay) ölçüler yeni ekran genişliğine göre baştan hesaplansın. */
 	@Override
-	public void onConfigurationChanged(@NonNull android.content.res.Configuration newConfig) {
-		super.onConfigurationChanged(newConfig);
-		if (getView() != null) getView().post(this::render);
+	public void onStart() {
+		super.onStart();
+		live(!isHidden());
 	}
 
-	private void render() {
-		if (!isAdded() || (getContext() == null) || (root == null)) return; // döndürmede sonraya bırakılan çizim sayfa kapandıktan sonra gelebilir
-		Context ctx = requireContext();
-		t = YoldaStyle.current(ctx);
+	@Override
+	public void onStop() {
+		live(false);
+		super.onStop();
+	}
+
+	@Override
+	public void onDestroyView() {
+		live(false);
+		super.onDestroyView();
+	}
+
+	@Override
+	public void onHiddenChanged(boolean hidden) {
+		super.onHiddenChanged(hidden);
+		live(!hidden && isAdded());
+	}
+
+	private final Runnable guide = this::onGuide, weather = this::refreshPreview;
+
+	/** Sayfa görünür / görünmez: görünmezken harita, konum ve dinleyiciler bırakılır. */
+	private void live(boolean on) {
+		if ((live == on) || (root == null)) return;
+		live = on;
+		if (on) {
+			YoldaGuide.addListener(guide);
+			YoldaRouteWeather.addListener(weather);
+			YoldaGuide.watch(root.getContext(), true);
+			if (root.getWidth() > 0) build();
+			return;
+		}
+		YoldaGuide.removeListener(guide);
+		YoldaRouteWeather.removeListener(weather);
+		YoldaGuide.watch(root.getContext(), false);
+		root.removeCallbacks(follow);
+		root.setKeepScreenOn(false);
 		root.removeAllViews();
-		MainActivityDelegate a = getActivityDelegate();
+		map = null;
+		over = null;
+		input = null;
+		sugBox = null;
+		cards = null;
+		panel = null;
+		turnIcon = null;
+		builtW = 0;
+	}
 
-		LinearLayout col = YoldaKit.page(root, ctx);
-		boolean wz = waze();
-		// harita uygulaması seçimi başlık satırının sağında (ayrı satırda yer kaplıyordu; kullanıcı isteği, 13 Ara)
-		// Ekran değil sayfanın kendi genişliği: araçta sol şerit yer kaplar, ekran geniş olsa da
-		// "Google Haritalar" seçicisi başlığı "Navigas…" diye kesiyordu (araç ekran görüntüsü, 15 Ara).
-		boolean narrow = narrowHeader(ctx);
-		usedNarrow = narrow;
-		LinearLayout app = YoldaKit.segmented(ctx, new String[]{narrow ? "Maps" : "Google Haritalar", "Waze"}, wz ? 1 : 0, i -> {
-			prefs().edit().putBoolean("nav_waze", i == 1).apply();
-			render();
+	private SharedPreferences prefs() {
+		return prefs(requireContext());
+	}
+
+	private static SharedPreferences prefs(Context ctx) {
+		return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+	}
+
+	// ---- kurulum ----
+
+	private void build() {
+		if (!live || !isAdded() || (getContext() == null) || (root == null) || (root.getWidth() <= 0)) return;
+		Context ctx = requireContext();
+		if (input != null) typed = input.getText().toString();
+		builtW = root.getWidth();
+		root.removeAllViews();
+		map = new YoldaMap(ctx, new YoldaMap.Events() {
+			@Override
+			public void onUserMove() {
+				moved();
+			}
+
+			@Override
+			public void onSpot(YoldaNearby.Spot s) {
+				pick(s);
+			}
+
+			@Override
+			public void onHold(double lat, double lon) {
+				if ((mode == Mode.EXPLORE) || (mode == Mode.LIST)) go(String.format(Locale.ROOT, "%.6f,%.6f", lat, lon), "Seçilen yer", false);
+			}
 		});
-		app.setLayoutParams(new LinearLayout.LayoutParams(dp(narrow ? 168 : 280), dp(52)));
-		// dar başlıkta "Yol tarifi Google Haritalar'da baş…" kesiliyordu: kısa biçim
-		col.addView(YoldaKit.header(ctx, "Navigasyon", narrow ? ((wz ? "Waze" : "Google Haritalar") + " ile açılır")
-				: ("Yol tarifi " + (wz ? "Waze" : "Google Haritalar") + "'da başlar"), app));
+		root.addView(map, new FrameLayout.LayoutParams(-1, -1));
+		over = new FrameLayout(ctx);
+		root.addView(over, new FrameLayout.LayoutParams(-1, -1));
+		double[] me = YoldaGuide.me();
+		if (me != null) map.setMe(me[0], me[1], me[2]);
+		if (YoldaGuide.active()) mode = Mode.DRIVE;
+		else if (mode == Mode.DRIVE) mode = Mode.EXPLORE;
+		show(mode);
+		takePending();
+	}
 
-		// rota için gereken izin kapalıysa en üstte; harita ayarı en altta (önce gidilecek yerler görünsün)
-		boolean carUi = a.isCarActivityNotMirror(), blocked = carUi && !YoldaPhonePerms.overlay(ctx);
-		if (blocked) col.addView(carNavStatus(ctx), new LinearLayout.LayoutParams(-1, -2));
+	private boolean wide() {
+		return (root.getWidth() > root.getHeight()) && (root.getWidth() >= dp(480));
+	}
 
-		// Arama
-		LinearLayout search = new LinearLayout(ctx);
-		search.setOrientation(LinearLayout.HORIZONTAL);
-		search.setGravity(Gravity.CENTER_VERTICAL);
-		search.setPadding(dp(22), 0, dp(8), 0);
-		search.setBackground(YoldaStyle.searchField(ctx, t));
-		search.addView(icon(ctx, R.drawable.yi_search, 0xC7FFFFFF), sq(24));
-		EditText input = a.createEditText(ctx);
-		this.input = input;
-		input.setSingleLine();
-		input.setHint(narrowHeader(ctx) ? "Nereye?" : "Nereye gidelim?"); // dar ekranda "Nereye gi" kesiliyordu
-		input.setTextSize(19);
-		input.setTextColor(0xFFFFFFFF);
-		input.setHintTextColor(0xB3FFFFFF);
-		input.setBackground(null);
-		input.setImeOptions(EditorInfo.IME_ACTION_GO);
-		input.setPadding(dp(14), dp(18), dp(14), dp(18));
-		input.setOnEditorActionListener((v, actionId, ev) -> {
-			boolean go = (actionId == EditorInfo.IME_ACTION_GO) ||
-					((ev != null) && (ev.getKeyCode() == KeyEvent.KEYCODE_ENTER));
-			if (go) navigate(ctx, input.getText().toString(), true);
+	/** Altta yüzen düğmeler (dikey telefon) varken onların üstü. */
+	private int footer() {
+		return dp((YoldaStyle.v5 || YoldaStyle.pageBar) ? 12 : (YoldaStyle.VOICE_BOTTOM_DP + YoldaStyle.VOICE_DP + 12));
+	}
+
+	private int header() {
+		return dp(YoldaStyle.v5Wanted(requireContext()) ? 12 : 16);
+	}
+
+	private void show(Mode m) {
+		if ((over == null) || (map == null)) return;
+		Context ctx = requireContext();
+		mode = m;
+		over.removeAllViews();
+		input = null;
+		sugBox = null;
+		cards = null;
+		panel = null;
+		turnIcon = null;
+		shownStep = null;
+		root.removeCallbacks(follow);
+		root.setKeepScreenOn(m == Mode.DRIVE);
+		switch (m) {
+			case EXPLORE -> explore(ctx);
+			case LIST -> {
+				panel(ctx);
+				fillSpots();
+			}
+			case PREVIEW -> {
+				panel(ctx);
+				refreshPreview();
+				route();
+			}
+			case DRIVE -> drive(ctx);
+		}
+		if (!YoldaMotion.motionOn()) return;
+		for (int i = 0; i < over.getChildCount(); i++) { // parçalar ardı ardına yerine süzülür
+			View v = over.getChildAt(i);
+			boolean top = (((FrameLayout.LayoutParams) v.getLayoutParams()).gravity & Gravity.BOTTOM) != Gravity.BOTTOM;
+			v.setAlpha(0);
+			v.setTranslationY(dp(top ? -14 : 18));
+			v.animate().alpha(1).translationY(0).setStartDelay(40L * i).setDuration(320)
+					.setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
+		}
+	}
+
+	/** Haritanın üstündeki cam: arkası harita olduğu için koyu ve neredeyse dolu. */
+	private void glass(View v, float radiusDp) {
+		GradientDrawable g = new GradientDrawable();
+		g.setCornerRadius(dp(radiusDp));
+		g.setColor(YoldaMap.glass(v.getContext()));
+		if (!YoldaGlass.liquid(v.getContext())) g.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
+		YoldaGlass.paint(v, g);
+	}
+
+	private ImageView round(Context ctx, @DrawableRes int icon, String desc, View.OnClickListener click) {
+		ImageView b = YoldaKit.round(ctx, icon, desc, YoldaKit.Kind.GHOST, 52, click);
+		glass(b, 26);
+		return b;
+	}
+
+	private static FrameLayout.LayoutParams at(int w, int h, int gravity, int l, int t, int r, int b) {
+		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, gravity);
+		lp.setMargins(l, t, r, b);
+		return lp;
+	}
+
+	private void close() {
+		seq++;
+		plans = null;
+		spots = null;
+		kind = null;
+		waiting = false;
+		if (map == null) return;
+		if (!YoldaMapsNav.active()) YoldaRouteWeather.clear();
+		map.setRoute(null, null, 0, 0, 0, 0);
+		map.setSpots(new ArrayList<>(), null, 0, 0, 0, 0);
+		show(Mode.EXPLORE);
+		map.center(true);
+	}
+
+	// ---- keşif ----
+
+	private void explore(Context ctx) {
+		int m = dp(12), top = header(), bot = footer(), w = root.getWidth();
+		boolean wide = wide();
+		int sw = wide ? Math.min(dp(460), w - m * 3 - dp(52)) : (w - m * 3 - dp(52));
+		over.addView(searchBox(ctx), at(sw, dp(56), Gravity.TOP | Gravity.START, m, top, 0, 0));
+		over.addView(round(ctx, R.drawable.yi_settings, "Navigasyon seçenekleri", v -> options()),
+				at(dp(52), dp(52), Gravity.TOP | Gravity.END, 0, top + dp(2), m, 0));
+		cards = cards(ctx, wide);
+		over.addView(cards, at(-1, dp(68), Gravity.BOTTOM, 0, 0, 0, bot));
+		LinearLayout side = YoldaKit.vbox(ctx);
+		if (root.getHeight() >= dp(340)) {
+			side.addView(round(ctx, R.drawable.yi_add, "Yakınlaş", v -> zoom(1)));
+			side.addView(round(ctx, R.drawable.yi_minus, "Uzaklaş", v -> zoom(-1)));
+			((LinearLayout.LayoutParams) side.getChildAt(1).getLayoutParams()).topMargin = dp(8);
+		}
+		recenter = round(ctx, R.drawable.yi_locate, "Bulunduğum yer", v -> {
+			if (map != null) map.center(true);
+			if (YoldaGuide.me() == null) UiUtils.showInfo(ctx, YoldaRadar.hasPermission(ctx) ? "Konum bekleniyor" : "Konum izni kapalı: Radar sayfasından aç");
+		});
+		if (side.getChildCount() > 0) ((LinearLayout.LayoutParams) recenter.getLayoutParams()).topMargin = dp(8);
+		side.addView(recenter);
+		over.addView(side, at(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, m, bot + dp(68 + 26)));
+		addSuggestions(ctx, at(sw, -2, Gravity.TOP | Gravity.START, m, top + dp(64), 0, m));
+		if (map != null) map.setCredit(0, bot + dp(68));
+		if (!typed.isEmpty() && (input != null)) {
+			input.setText(typed);
+			input.setSelection(typed.length());
+		}
+	}
+
+	private void zoom(int by) {
+		if (map != null) map.zoom(by);
+	}
+
+	private View searchBox(Context ctx) {
+		LinearLayout s = YoldaKit.hbox(ctx);
+		s.setPadding(dp(18), 0, dp(6), 0);
+		glass(s, 28);
+		s.addView(icon(ctx, R.drawable.yi_search, 0xE6FFFFFF), new LinearLayout.LayoutParams(dp(24), dp(24)));
+		EditText e = getActivityDelegate().createEditText(ctx);
+		input = e;
+		e.setSingleLine();
+		e.setHint("Nereye gidelim?");
+		e.setTextSize(18);
+		e.setTextColor(0xFFFFFFFF);
+		e.setHintTextColor(0xCCFFFFFF);
+		e.setBackground(null);
+		e.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+		e.setPadding(dp(12), 0, dp(12), 0);
+		e.setOnEditorActionListener((v, act, ev) -> {
+			boolean go = (act == EditorInfo.IME_ACTION_GO) || ((ev != null) && (ev.getKeyCode() == KeyEvent.KEYCODE_ENTER));
+			if (go) typedGo();
 			return go;
 		});
-		search.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
-		focusSearch(); // karttaki "Hedef ara"dan gelindiyse kutu hazır
-		TextView goBtn = text(ctx, "Yol tarifi", 16, true);
-		goBtn.setGravity(Gravity.CENTER);
-		goBtn.setPadding(dp(22), dp(14), dp(22), dp(14));
-		goBtn.setBackground(YoldaStyle.selected(ctx, 999));
-		goBtn.setClickable(true);
-		goBtn.setOnClickListener(v -> navigate(ctx, input.getText().toString(), true));
-		search.addView(goBtn);
-		if (YoldaStyle.DECK) { // V2: arama altta, sesli düğmenin sağında; içerik üstünde kayar
-			search.setElevation(dp(8));
-			FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-1, dp(YoldaStyle.VOICE_DP), Gravity.BOTTOM);
-			flp.setMargins(dp(YoldaStyle.searchLeft(ctx)), 0, dp(YoldaStyle.edge(ctx, 22)), dp(YoldaStyle.edge(ctx, YoldaStyle.VOICE_BOTTOM_DP)));
-			boolean above = YoldaStyle.endAbove((View) col.getParent(), YoldaStyle.VOICE_DP);
-			if (!above) root.addView(YoldaStyle.bottomScrim(ctx, t), YoldaStyle.bottomScrimLp(ctx));
-			root.addView(search, flp);
-			col.setPadding(col.getPaddingLeft(), col.getPaddingTop(), col.getPaddingRight(), above ? 0 : dp(190));
-			goBtn.setPadding(dp(18), dp(10), dp(18), dp(10));
-			input.setPadding(dp(12), dp(8), dp(12), dp(8));
-		} else {
-			LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, dp(72));
-			slp.topMargin = dp(22);
-			col.addView(search, slp);
-		}
-		attachSuggestions(ctx, input, col);
+		s.addView(e, new LinearLayout.LayoutParams(0, -1, 1f));
+		ImageView go = YoldaKit.round(ctx, R.drawable.yi_nav, "Yol tarifi", YoldaKit.Kind.PRIMARY, 48, v -> typedGo());
+		go.setVisibility(View.GONE);
+		s.addView(go);
+		e.setOnFocusChangeListener((v, on) -> {
+			if (on && (e.length() < 2)) suggest(ctx, "");
+		});
+		e.addTextChangedListener(new android.text.TextWatcher() {
+			@Override
+			public void beforeTextChanged(CharSequence c, int st, int n, int a) {
+			}
 
-		// Ev, İş ve yakındakiler
-		List<View> quick = new ArrayList<>();
-		quick.add(place(ctx, R.drawable.yi_home_fill, "Ev", savedLabel("nav_home"), 0xFF60A5FA, 0xFF2563EB, "nav_home"));
-		quick.add(place(ctx, R.drawable.yi_work, "İş", savedLabel("nav_work"), 0xFFA78BFA, 0xFF7C3AED, "nav_work"));
-		quick.add(nearby(ctx, R.drawable.yi_fuel, "Benzinlik", "benzin istasyonu", 0xFFFBBF24, 0xFFD97706));
-		quick.add(nearby(ctx, R.drawable.yi_parking, "Otopark", "otopark", 0xFF38BDF8, 0xFF0284C7));
-		quick.add(nearby(ctx, R.drawable.yi_food, "Yemek", "restoran", 0xFFFB7185, 0xFFE11D48));
-		quick.add(nearby(ctx, R.drawable.yi_pharmacy, "Eczane", "nöbetçi eczane", 0xFF4ADE80, 0xFF16A34A));
-		quick.add(nearby(ctx, R.drawable.yi_ev, "Şarj", "elektrikli araç şarj istasyonu", 0xFF2DD4BF, 0xFF0D9488));
-		quick.add(nearby(ctx, R.drawable.yi_coffee, "Kafe", "kafe", 0xFFD6A77A, 0xFF92643B));
-		boolean pane = YoldaPane.wanted(ctx);
-		if (!pane) YoldaKit.add(col, YoldaKit.label(ctx, "Hızlı git"), 18);
-		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, pane ? 112 : 96, 8, quick).even(), 8);
+			@Override
+			public void onTextChanged(CharSequence c, int st, int b, int n) {
+			}
 
-		// Son gidilenler
-		List<String> recent = recent();
-		if (!recent.isEmpty()) {
-			YoldaKit.add(col, YoldaKit.label(ctx, "Son gidilenler"), 18);
-			List<View> rows = new ArrayList<>();
-			for (String r : recent) rows.add(recentRow(ctx, r));
-			YoldaKit.add(col, YoldaKit.list(ctx, rows), 8);
+			@Override
+			public void afterTextChanged(android.text.Editable c) {
+				go.setVisibility((c.length() > 1) ? View.VISIBLE : View.GONE);
+				typed = c.toString();
+				suggest(ctx, typed.trim());
+			}
+		});
+		return s;
+	}
+
+	private void typedGo() {
+		if (input == null) return;
+		String d = input.getText().toString().trim();
+		if (d.isEmpty()) {
+			UiUtils.showInfo(requireContext(), "Önce nereye gideceğini yaz");
+			return;
 		}
-		if (carUi) { // harita Android Auto'nun navigasyonunda mı, Yolda'nın içinde mi; tek dokunuşla haritayı aç
-			YoldaKit.add(col, YoldaKit.label(ctx, "Araçta harita"), 18);
-			YoldaKit.add(col, YoldaKit.segmented(ctx, new String[]{"Android Auto", "Yolda içinde"}, inAppMap(ctx) ? 1 : 0, i -> {
-				setInAppMap(ctx, i == 1);
-				render();
-			}), 8);
-			YoldaKit.add(col, YoldaKit.pill(ctx, inAppMap(ctx) ? "Haritayı aç" : "Android Auto haritasını aç", YoldaKit.Kind.PRIMARY,
-					R.drawable.yi_nav, v -> {
-						if (inAppMap(ctx) || !carNav(a, null)) HomeFragment.openWeb(a, "https://www.google.com/maps");
-					}), 10);
-			if (!blocked) col.addView(carNavStatus(ctx), new LinearLayout.LayoutParams(-1, -2));
+		hideKeyboard();
+		go(d, d, true);
+	}
+
+	private void hideKeyboard() {
+		if (input == null) return;
+		android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+				requireContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+		if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
+		input.clearFocus();
+	}
+
+	/** Alttaki kartlar: Ev, İş (canlı süreleriyle) ve yakındaki yerler. */
+	private View cards(Context ctx, boolean wide) {
+		HorizontalScrollView sv = new HorizontalScrollView(ctx);
+		sv.setHorizontalScrollBarEnabled(false);
+		sv.setClipToPadding(false);
+		sv.setPadding(dp(12), 0, dp(12), 0);
+		LinearLayout row = YoldaKit.hbox(ctx);
+		int gap = dp(8), room = root.getWidth() - dp(24);
+		int n = wide ? Math.max(3, Math.min(6, (room + gap) / (dp(140) + gap))) : 2; // tam sığan kart sayısı
+		int cw = (room - gap * (n - 1) - (wide ? 0 : dp(34))) / n; // dikeyde üçüncünün ucu görünür: kaydırılır
+		List<View> l = new ArrayList<>();
+		l.add(place(ctx, R.drawable.yi_home_fill, "Ev", "nav_home"));
+		l.add(place(ctx, R.drawable.yi_work, "İş", "nav_work"));
+		for (Kind k : KINDS) l.add(card(ctx, k.icon(), k.title(), "Yakındakiler", v -> nearby(k)));
+		l.add(card(ctx, R.drawable.yi_pharmacy, "Eczane", "Nöbetçiler", v -> getActivityDelegate().showFragment(R.id.yolda_pharmacy_fragment)));
+		if (!recent(ctx).isEmpty()) l.add(2, card(ctx, R.drawable.yi_history, "Son", "Gidilenler", v -> recents()));
+		for (int i = 0; i < l.size(); i++) {
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cw, dp(68));
+			if (i > 0) lp.leftMargin = gap;
+			row.addView(l.get(i), lp);
 		}
-		YoldaKit.add(col, YoldaKit.text(ctx, (wz ? "Waze" : "Google Haritalar")
-				+ " yol tarifini başlatır; araç ekranında navigasyon açılır. Müzik ve yayın Yolda'da devam eder.", 13, false, t.muted), 16);
+		sv.addView(row);
+		return sv;
+	}
+
+	private LinearLayout card(Context ctx, @DrawableRes int ic, String title, String sub, View.OnClickListener click) {
+		LinearLayout c = YoldaKit.hbox(ctx);
+		c.setPadding(dp(14), 0, dp(10), 0);
+		glass(c, 22);
+		c.setClickable(true);
+		c.setFocusable(true);
+		c.setContentDescription(title + ", " + sub);
+		c.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			click.onClick(v);
+		});
+		c.addView(icon(ctx, ic, accent(ctx)), new LinearLayout.LayoutParams(dp(24), dp(24)));
+		LinearLayout tx = YoldaKit.vbox(ctx);
+		TextView a = YoldaKit.one(ctx, title, 16, true, 0xFFFFFFFF), b = YoldaKit.one(ctx, sub, 13, false, 0xD9FFFFFF);
+		b.setTag("sub");
+		tx.addView(a);
+		tx.addView(b);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+		lp.leftMargin = dp(10);
+		c.addView(tx, lp);
+		return c;
+	}
+
+	private View place(Context ctx, @DrawableRes int ic, String title, String key) {
+		String dest = savedPlace(ctx, key);
+		LinearLayout c = card(ctx, ic, title, (dest == null) ? "Adres kaydet" : "Yol tarifi", v -> {
+			String d = savedPlace(ctx, key);
+			if (d == null) setPlace(ctx, key, title);
+			else go(d, title, false);
+		});
+		c.setOnLongClickListener(v -> {
+			setPlace(ctx, key, title);
+			return true;
+		});
+		if (dest == null) return c;
+		NET.submit(() -> {
+			try {
+				YoldaTraffic.Eta e = YoldaTraffic.eta(dest);
+				if (e == null) return;
+				String s = YoldaRoute.time(e.minutes() * 60) + (!e.live() ? "" : (e.delayMin() < 1) ? " · açık" : (" · +" + e.delayMin()));
+				App.get().getHandler().post(() -> {
+					TextView t = c.findViewWithTag("sub");
+					if (t != null) t.setText(s);
+					c.setContentDescription(title + ", " + s);
+				});
+			} catch (Throwable ex) {
+				Log.d(ex, "Süre alınamadı");
+			}
+		});
+		return c;
+	}
+
+	private void setPlace(Context ctx, String key, String title) {
+		UiUtils.queryText(ctx, R.string.yolda_nav_dest, R.drawable.yi_nav).onSuccess(addr -> {
+			if ((addr == null) || addr.trim().isEmpty()) return;
+			prefs(ctx).edit().putString(key, addr.trim()).apply();
+			UiUtils.showInfo(ctx, title + " kaydedildi: " + addr.trim());
+			if (live && (mode == Mode.EXPLORE)) show(Mode.EXPLORE);
+		});
 	}
 
 	// ---- yazdıkça yer önerileri ----
@@ -261,82 +604,64 @@ public class NavFragment extends MainActivityFragment {
 
 	/**
 	 * Arama kutusuna yazdıkça öneriler: kayıtlı ve son gidilen yerler anında, ardından OpenStreetMap (Photon)
-	 * önerileri (350 ms bekleyip, en az 3 harf). Desteli görünümde arama altta: öneriler kutunun hemen üstünde.
+	 * önerileri (350 ms bekleyip, en az 3 harf). Kutu boşken son gidilenler.
 	 */
-	private void attachSuggestions(Context ctx, EditText input, LinearLayout col) {
-		LinearLayout box = new LinearLayout(ctx);
-		box.setOrientation(LinearLayout.VERTICAL);
+	private void addSuggestions(Context ctx, FrameLayout.LayoutParams lp) {
+		ScrollView sv = new ScrollView(ctx);
+		LinearLayout box = YoldaKit.vbox(ctx);
 		box.setPadding(dp(8), dp(8), dp(8), dp(8));
-		// Opak koyu zemin ve belirgin kenar: öneriler haritanın / zeminin üstünde okunsun (önce %14 cam, okunmuyordu)
-		android.graphics.drawable.GradientDrawable sbg = new android.graphics.drawable.GradientDrawable();
-		sbg.setCornerRadius(dp(24));
-		sbg.setColor((t.base & 0x00FFFFFF) | 0xF5000000);
-		sbg.setStroke(Math.max(1, dp(1)), 0x4DFFFFFF);
-		me.aap.fermata.ui.view.YoldaGlass.paint(box, sbg);
-		box.setVisibility(View.GONE);
+		glass(sv, 24);
+		sv.setClipToOutline(true);
+		sv.addView(box);
+		sv.setVisibility(View.GONE);
 		sugBox = box;
-		if (YoldaStyle.DECK) {
-			box.setElevation(dp(10));
-			FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-			flp.setMargins(dp(YoldaStyle.searchLeft(ctx)), 0, dp(22), dp(YoldaStyle.VOICE_BOTTOM_DP + YoldaStyle.VOICE_DP + 8));
-			root.addView(box, flp);
-		} else {
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-			lp.topMargin = dp(8);
-			col.addView(box, col.indexOfChild((View) input.getParent()) + 1, lp);
-		}
-		input.addTextChangedListener(new android.text.TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence s, int st, int c, int a) {
-			}
+		box.setVisibility(View.GONE);
+		over.addView(sv, lp);
+	}
 
-			@Override
-			public void onTextChanged(CharSequence s, int st, int b, int c) {
-			}
-
-			@Override
-			public void afterTextChanged(android.text.Editable e) {
-				suggest(ctx, e.toString().trim());
-			}
-		});
+	private void sugVisible(boolean on) {
+		if (sugBox == null) return;
+		int v = on ? View.VISIBLE : View.GONE;
+		sugBox.setVisibility(v);
+		((View) sugBox.getParent()).setVisibility(v);
+		if (cards != null) cards.setVisibility(on ? View.INVISIBLE : View.VISIBLE); // öneriler kartların üstüne binmesin
 	}
 
 	private void suggest(Context ctx, String q) {
 		LinearLayout box = sugBox;
 		if (box == null) return;
-		int seq = ++sugSeq;
-		android.os.Handler h = me.aap.utils.app.App.get().getHandler();
+		int sq = ++sugSeq;
+		android.os.Handler h = App.get().getHandler();
 		if (sugPending[0] != null) h.removeCallbacks(sugPending[0]);
 		if (q.length() < 2) {
-			box.removeAllViews();
-			box.setVisibility(View.GONE);
+			List<YoldaPlaceSuggest.Suggestion> l = new ArrayList<>();
+			if ((input != null) && input.hasFocus()) for (String r : recent(ctx)) l.add(new YoldaPlaceSuggest.Suggestion(r, "Son gidilen", r, -1));
+			showSuggestions(ctx, l, null);
 			return;
 		}
-		List<YoldaPlaceSuggest.Suggestion> loc = YoldaPlaceSuggest.local(q, recent(), prefs().getString("nav_home", null),
+		List<YoldaPlaceSuggest.Suggestion> loc = YoldaPlaceSuggest.local(q, recent(ctx), prefs().getString("nav_home", null),
 				prefs().getString("nav_work", null));
 		showSuggestions(ctx, loc, null);
 		if (q.length() < 3) return;
 		sugStatus(ctx, "Aranıyor…");
-		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
+		double[] me = YoldaGuide.me();
+		double la = (me == null) ? Double.NaN : me[0], lo = (me == null) ? Double.NaN : me[1];
 		Context app = ctx.getApplicationContext();
-		sugPending[0] = () -> {
-			me.aap.utils.function.CheckedSupplier<List<YoldaPlaceSuggest.Suggestion>, Throwable> job = () -> {
-				List<YoldaPlaceSuggest.Suggestion> l = null;
-				try {
-					l = YoldaPlaceSuggest.fetch(q, la, lo);
-				} catch (Throwable ex) {
-					Log.d(ex, "Yer önerileri alınamadı (Photon)");
-				}
-				if ((l == null) || l.isEmpty()) l = YoldaPlaceSuggest.geocoderSuggest(app, q, la, lo); // yedek: telefonun adres araması
-				return l;
-			};
-			me.aap.utils.app.App.get().execute(job).onCompletion((l, err) -> h.post(() -> {
-				if ((seq != sugSeq) || (sugBox == null) || !isAdded()) return; // daha yeni yazı var
-				if (err != null) Log.d(err, "Yer önerileri alınamadı");
-				showSuggestions(ctx, loc, l);
-				if (((l == null) || l.isEmpty()) && loc.isEmpty()) sugStatus(ctx, "Sonuç yok · tam adresi yazıp ara");
-			}));
-		};
+		sugPending[0] = () -> NET.submit(() -> {
+			List<YoldaPlaceSuggest.Suggestion> l = null;
+			try {
+				l = YoldaPlaceSuggest.fetch(q, la, lo);
+			} catch (Throwable ex) {
+				Log.d(ex, "Yer önerileri alınamadı (Photon)");
+			}
+			if ((l == null) || l.isEmpty()) l = YoldaPlaceSuggest.geocoderSuggest(app, q, la, lo); // yedek: telefonun adres araması
+			List<YoldaPlaceSuggest.Suggestion> net = l;
+			h.post(() -> {
+				if ((sq != sugSeq) || (sugBox == null) || !isAdded()) return; // daha yeni yazı var
+				showSuggestions(ctx, loc, net);
+				if (((net == null) || net.isEmpty()) && loc.isEmpty()) sugStatus(ctx, "Sonuç yok · tam adresi yazıp ara");
+			});
+		});
 		h.postDelayed(sugPending[0], 350);
 	}
 
@@ -345,12 +670,11 @@ public class NavFragment extends MainActivityFragment {
 		LinearLayout box = sugBox;
 		if (box == null) return;
 		for (int i = box.getChildCount() - 1; i >= 0; i--) if ("sug_status".equals(box.getChildAt(i).getTag())) box.removeViewAt(i);
-		TextView st = text(ctx, s, 15, false);
-		st.setTextColor(me.aap.fermata.ui.view.YoldaStyle.TEXT_2);
+		TextView st = YoldaKit.text(ctx, s, 15, false, YoldaStyle.TEXT_2);
 		st.setTag("sug_status");
 		st.setPadding(dp(12), dp(10), dp(12), dp(10));
 		box.addView(st);
-		box.setVisibility(View.VISIBLE);
+		sugVisible(true);
 	}
 
 	private void showSuggestions(Context ctx, List<YoldaPlaceSuggest.Suggestion> loc,
@@ -360,162 +684,676 @@ public class NavFragment extends MainActivityFragment {
 		box.removeAllViews();
 		List<YoldaPlaceSuggest.Suggestion> all = new ArrayList<>(loc);
 		if (net != null) for (YoldaPlaceSuggest.Suggestion s : net) {
-			if (all.size() >= (YoldaStyle.DECK ? 5 : 7)) break;
+			if (all.size() >= 8) break;
 			all.add(s);
 		}
 		for (YoldaPlaceSuggest.Suggestion s : all) box.addView(suggestionRow(ctx, s));
-		box.setVisibility(all.isEmpty() ? View.GONE : View.VISIBLE);
+		sugVisible(!all.isEmpty());
 	}
 
 	private View suggestionRow(Context ctx, YoldaPlaceSuggest.Suggestion s) {
-		LinearLayout r = new LinearLayout(ctx);
-		r.setOrientation(LinearLayout.HORIZONTAL);
-		r.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout r = YoldaKit.hbox(ctx);
 		r.setMinimumHeight(dp(56));
 		r.setPadding(dp(12), dp(6), dp(12), dp(6));
 		r.setClickable(true);
+		me.aap.fermata.ui.view.YoldaOne.flat(r, 16);
 		r.setContentDescription(s.title() + (s.sub().isEmpty() ? "" : (", " + s.sub())));
 		int ic = "Son gidilen".equals(s.sub()) ? R.drawable.yi_history
-				: ("Ev".equals(s.title()) ? R.drawable.yi_home_fill : ("İş".equals(s.title()) ? R.drawable.yi_work : R.drawable.yi_nav));
-		r.addView(icon(ctx, ic, 0xC7FFFFFF), sq(24));
-		LinearLayout tx = new LinearLayout(ctx);
-		tx.setOrientation(LinearLayout.VERTICAL);
+				: ("Ev".equals(s.title()) ? R.drawable.yi_home_fill : ("İş".equals(s.title()) ? R.drawable.yi_work : R.drawable.yi_place));
+		r.addView(icon(ctx, ic, accent(ctx)), new LinearLayout.LayoutParams(dp(24), dp(24)));
+		LinearLayout tx = YoldaKit.vbox(ctx);
 		tx.setPadding(dp(14), 0, dp(8), 0);
-		TextView n = text(ctx, s.title(), 17, true);
-		n.setSingleLine(true);
-		n.setEllipsize(android.text.TextUtils.TruncateAt.END);
-		tx.addView(n);
-		if (!s.sub().isEmpty()) {
-			TextView sb = text(ctx, s.sub(), 13, false);
-			sb.setTextColor(me.aap.fermata.ui.view.YoldaStyle.TEXT_2);
-			sb.setSingleLine(true);
-			sb.setEllipsize(android.text.TextUtils.TruncateAt.END);
-			tx.addView(sb);
-		}
+		tx.addView(YoldaKit.one(ctx, s.title(), 17, true, 0xFFFFFFFF));
+		if (!s.sub().isEmpty()) tx.addView(YoldaKit.one(ctx, s.sub(), 13, false, YoldaStyle.TEXT_2));
 		r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
 		String d = YoldaPlaceSuggest.distance(s.meters());
-		if (!d.isEmpty()) {
-			TextView dv = text(ctx, d, 14, true);
-			dv.setTextColor(me.aap.fermata.ui.view.YoldaStyle.TEXT_2);
-			r.addView(dv);
-		}
+		if (!d.isEmpty()) r.addView(YoldaKit.one(ctx, d, 14, true, YoldaStyle.TEXT_2));
 		r.setOnClickListener(v -> {
-			if (sugBox != null) sugBox.setVisibility(View.GONE);
-			navigate(ctx, s.dest(), true);
+			hideKeyboard();
+			go(s.dest(), s.title(), true);
 		});
 		return r;
 	}
 
-	// ---- parçalar ----
+	// ---- sağdaki cam (dikeyde alttaki) ----
 
-	private View place(Context ctx, @DrawableRes int ic, String title, String sub, int c1, int c2, String key) {
-		View card = card(ctx, ic, title, sub, c1, c2, v -> {
-			String addr = prefs().getString(key, null);
-			if (addr == null) setPlace(ctx, key, title);
-			else navigate(ctx, addr, false);
-		});
-		card.setOnLongClickListener(v -> {
-			setPlace(ctx, key, title);
-			return true;
-		});
-		return card;
+	private int panelW() {
+		return wide() ? Math.min(dp(330), Math.round(root.getWidth() * .47f)) : (root.getWidth() - dp(24));
 	}
 
-	private void setPlace(Context ctx, String key, String title) {
-		UiUtils.queryText(ctx, R.string.yolda_nav_dest, R.drawable.yi_nav).onSuccess(addr -> {
-			if (addr == null || addr.trim().isEmpty()) return;
-			prefs().edit().putString(key, addr.trim()).apply();
-			UiUtils.showInfo(ctx, title + " kaydedildi: " + addr.trim());
-			render();
-		});
+	private int panelH() {
+		return wide() ? (root.getHeight() - dp(24)) : Math.min(dp(400), Math.round(root.getHeight() * .56f));
 	}
 
-	private String savedLabel(String key) {
-		String s = prefs().getString(key, null);
-		return (s == null) ? "Adres kaydet" : s;
+	private void panel(Context ctx) {
+		LinearLayout p = YoldaKit.vbox(ctx);
+		p.setPadding(dp(16), dp(10), dp(16), dp(14));
+		glass(p, 24);
+		p.setClickable(true); // dokunuş haritaya geçmesin
+		panel = p;
+		boolean wide = wide();
+		over.addView(p, wide ? at(panelW(), -1, Gravity.END | Gravity.TOP, 0, dp(12), dp(12), dp(12))
+				: at(-1, panelH(), Gravity.BOTTOM, dp(12), 0, dp(12), footer()));
+		if (map != null) map.setCredit(wide ? (panelW() + dp(12)) : 0, wide ? 0 : (panelH() + footer()));
 	}
 
-	private View nearby(Context ctx, @DrawableRes int ic, String title, String query, int c1, int c2) {
-		// ortak camda altı kutuda da aynı "Yakındakiler" yazmaz: ad büyür, bütün yerler ilk bakışta sığar
-		return card(ctx, ic, title, YoldaPane.wanted(ctx) ? null : "Yakındakiler", c1, c2, v -> showNearby(ctx, query));
+	/** Panelin başlık satırı: ad ve kapat. */
+	private LinearLayout head(Context ctx, String title) {
+		LinearLayout h = YoldaKit.hbox(ctx);
+		TextView t = YoldaKit.text(ctx, title, 18, true, 0xFFFFFFFF);
+		t.setMaxLines(2);
+		t.setEllipsize(TextUtils.TruncateAt.END);
+		h.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+		h.addView(YoldaKit.round(ctx, R.drawable.yi_close, "Kapat", YoldaKit.Kind.GHOST, 48, v -> close()));
+		return h;
 	}
 
-	@SuppressLint("ClickableViewAccessibility")
-	private View card(Context ctx, @DrawableRes int ic, String title, @Nullable String sub, int c1, int c2,
-										View.OnClickListener click) {
-		LinearLayout c = YoldaKit.card(ctx, 10, 20);
-		boolean pane = YoldaPane.wanted(ctx);
-		c.setGravity(pane ? Gravity.CENTER : Gravity.CENTER_HORIZONTAL);
-		c.setClickable(true);
-		c.setFocusable(true);
-		c.setContentDescription(title + ", " + ((sub == null) ? "Yakındakiler" : sub));
-		c.setOnClickListener(v -> {
-			YoldaStyle.haptic(v);
-			click.onClick(v);
-		});
-		c.setOnTouchListener((v, e) -> {
-			int act = e.getActionMasked();
-			if (act == MotionEvent.ACTION_DOWN) v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start();
-			else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL)
-				v.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
-			return false;
-		});
-		FrameLayout ib = new FrameLayout(ctx);
-		ib.setBackground(YoldaStyle.appIcon(ctx, c1, c2, 16));
-		ib.addView(icon(ctx, ic, 0xFFFFFFFF), new FrameLayout.LayoutParams(dp(pane ? 24 : 28), dp(pane ? 24 : 28), Gravity.CENTER));
-		c.addView(ib, sq(pane ? 44 : 52));
-		TextView tt = YoldaKit.one(ctx, title, 15, true, t.ink);
-		tt.setGravity(Gravity.CENTER);
-		LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
-		tp.topMargin = dp(pane ? 6 : 8);
-		c.addView(tt, tp);
-		if (sub == null) return c;
-		TextView st = YoldaKit.one(ctx, sub, 11, false, t.muted);
-		st.setGravity(Gravity.CENTER);
-		LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
-		sp.topMargin = dp(2);
-		c.addView(st, sp);
-		return c;
+	private ScrollView scroll(Context ctx, View content) {
+		ScrollView sv = new ScrollView(ctx);
+		sv.setVerticalFadingEdgeEnabled(true);
+		sv.setFadingEdgeLength(dp(18));
+		sv.addView(content);
+		return sv;
 	}
 
-	private View recentRow(Context ctx, String dest) {
-		return YoldaKit.row(ctx, R.drawable.yi_history, 0xFF94A3B8, dest, null,
-				YoldaKit.round(ctx, R.drawable.yi_nav, "Yol tarifi: " + dest, YoldaKit.Kind.GHOST, 44, v -> navigate(ctx, dest, true)),
-				v -> navigate(ctx, dest, true));
-	}
+	// ---- yakındaki yerler ----
 
-	private View choice(Context ctx, String label, boolean on, View.OnClickListener click) {
-		TextView c = text(ctx, label, 15, true);
-		c.setSingleLine(true);
-		c.setPadding(dp(18), dp(11), dp(18), dp(11));
-		c.setBackground(on ? YoldaStyle.accentFill(ctx, 999) : YoldaStyle.glass(ctx, t, 999)); // tasarım: seçili açık dolgu
-		if (on) {
-			c.setTextColor(YoldaStyle.onAccent(ctx));
-			c.setShadowLayer(0, 0, 0, 0);
-		}
-		c.setClickable(true);
-		c.setOnClickListener(click);
-		return c;
-	}
-
-	// ---- işler ----
-
-	/** Yol tarifini başlat. */
-	private void navigate(Context ctx, String dest, boolean remember) {
-		String d = (dest == null) ? "" : dest.trim();
-		if (d.isEmpty()) {
-			UiUtils.showInfo(ctx, "Önce nereye gideceğini yaz");
+	private void nearby(Kind k) {
+		int n = ++seq;
+		kind = k;
+		spots = null;
+		error = null;
+		if (map != null) map.setRoute(null, null, 0, 0, 0, 0);
+		show(Mode.LIST);
+		double[] me = YoldaGuide.me();
+		if (me == null) {
+			waiting = true;
+			fillSpots();
 			return;
 		}
-		if (remember) remember(d);
-		Intent i = waze()
-				? new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?q=" + Uri.encode(d) + "&navigate=yes")).setPackage(WAZE)
-				: new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(d))).setPackage(MAPS);
-		if (!start(ctx, i)) {
-			// Seçili uygulama yoksa telefondaki herhangi bir harita uygulaması
-			start(ctx, new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(d))));
+		waiting = false;
+		NET.submit(() -> {
+			List<YoldaNearby.Spot> l = null;
+			String err = null;
+			try {
+				l = YoldaNearby.amenity(me[0], me[1], k.amenity(), k.title(), k.radius(), 20);
+				if (l.isEmpty()) err = "Yakında bulunamadı";
+			} catch (Throwable ex) {
+				err = "Yerler alınamadı";
+				YoldaLog.add("Yakındakiler (" + k.title() + "): " + ex.getMessage());
+			}
+			List<YoldaNearby.Spot> res = l;
+			String e = err;
+			App.get().getHandler().post(() -> {
+				if ((n != seq) || !isAdded() || (map == null)) return;
+				spots = res;
+				error = e;
+				fillSpots();
+				if ((res == null) || res.isEmpty()) return;
+				Drawable d = requireContext().getDrawable(k.icon());
+				boolean wide = wide();
+				map.setSpots(res, (d == null) ? null : d.mutate(), dp(48), header() + dp(56), wide ? (panelW() + dp(60)) : dp(48),
+						wide ? dp(40) : (panelH() + footer() + dp(24)));
+			});
+		});
+	}
+
+	private void fillSpots() {
+		LinearLayout p = panel;
+		if ((p == null) || (mode != Mode.LIST) || (getContext() == null)) return;
+		Context ctx = requireContext();
+		Kind k = kind;
+		p.removeAllViews();
+		if (k == null) { // son gidilenler
+			p.addView(head(ctx, "Son gidilenler"));
+			LinearLayout l = YoldaKit.vbox(ctx);
+			for (String r : recent(ctx)) l.addView(YoldaKit.row(ctx, R.drawable.yi_history, accent(ctx), r, null, null, v -> go(r, r, true)));
+			p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
+			return;
+		}
+		p.addView(head(ctx, k.title() + " · yakında"));
+		if ((spots == null) || spots.isEmpty()) {
+			TextView s = YoldaKit.text(ctx, (error != null) ? error : waiting ? "Konum bekleniyor…" : "Aranıyor…", 16, false, 0xE6FFFFFF);
+			p.addView(s, new LinearLayout.LayoutParams(-1, 0, 1f));
+			if ((error != null) || waiting) p.addView(YoldaKit.pill(ctx, (waze(ctx) ? "Waze" : "Google Haritalar") + "'da ara",
+					YoldaKit.Kind.GHOST, R.drawable.yi_search, v -> searchOutside(ctx, k.query())), new LinearLayout.LayoutParams(-1, dp(52)));
+			return;
+		}
+		LinearLayout l = YoldaKit.vbox(ctx);
+		for (YoldaNearby.Spot s : spots) {
+			l.addView(YoldaKit.row(ctx, 0, 0, s.name(), s.info().isEmpty() ? null : s.info(),
+					YoldaKit.one(ctx, YoldaPlaceSuggest.distance(s.meters()), 15, true, accent(ctx)), v -> pick(s)));
+		}
+		p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
+	}
+
+	private void pick(YoldaNearby.Spot s) {
+		if (map != null) map.choose(s);
+		go(String.format(Locale.ROOT, "%.6f,%.6f", s.lat(), s.lon()), s.name(), false);
+	}
+
+	private void recents() {
+		seq++;
+		kind = null;
+		spots = null;
+		show(Mode.LIST);
+	}
+
+	// ---- önizleme ----
+
+	/** Hedefe giden yolları göster. */
+	private void go(String dest, String name, boolean remember) {
+		Context ctx = requireContext();
+		if (remember) keep(ctx, dest);
+		typed = "";
+		target = dest;
+		targetName = name;
+		plans = null;
+		sel = 0;
+		error = null;
+		if (map != null) {
+			map.setSpots(new ArrayList<>(), null, 0, 0, 0, 0);
+			map.setRoute(null, null, 0, 0, 0, 0);
+		}
+		if (!YoldaMapsNav.active()) YoldaRouteWeather.onDestination(ctx, dest);
+		show(Mode.PREVIEW);
+		request();
+	}
+
+	private void request() {
+		int n = ++seq;
+		double[] me = YoldaGuide.me();
+		error = null;
+		waiting = (me == null);
+		refreshPreview();
+		if (me == null) return; // konum gelince yeniden (onGuide)
+		Context app = requireContext().getApplicationContext();
+		String d = target;
+		NET.submit(() -> {
+			List<YoldaRoute.Plan> l = null;
+			String err = null;
+			try {
+				l = YoldaRoute.fetch(app, d, me[0], me[1]);
+			} catch (java.io.FileNotFoundException ex) {
+				err = ex.getMessage();
+			} catch (Throwable ex) {
+				err = "Yol alınamadı · internetini kontrol et";
+				YoldaLog.add("Rota alınamadı: " + ex.getClass().getSimpleName() + " " + ex.getMessage());
+			}
+			List<YoldaRoute.Plan> res = l;
+			String e = err;
+			App.get().getHandler().post(() -> {
+				if ((n != seq) || !isAdded() || (mode != Mode.PREVIEW)) return;
+				setPlans(res, e);
+			});
+		});
+	}
+
+	private void setPlans(@Nullable List<YoldaRoute.Plan> l, @Nullable String err) {
+		plans = l;
+		error = err;
+		sel = 0;
+		waiting = false;
+		refreshPreview();
+		route();
+	}
+
+	private void route() {
+		if ((map == null) || (plans == null) || plans.isEmpty()) return;
+		boolean wide = wide();
+		map.setRoute(plans.get(sel), (plans.size() > 1) ? plans.get(1 - sel) : null, dp(44), header() + dp(48), wide ? (panelW() + dp(56)) : dp(44),
+				wide ? dp(40) : (panelH() + footer() + dp(36)));
+	}
+
+	private void refreshPreview() {
+		LinearLayout p = panel;
+		if ((p == null) || (mode != Mode.PREVIEW) || !isAdded()) return;
+		Context ctx = requireContext();
+		p.removeAllViews();
+		p.addView(head(ctx, targetName));
+		LinearLayout info = YoldaKit.vbox(ctx);
+		p.addView(scroll(ctx, info), new LinearLayout.LayoutParams(-1, 0, 1f));
+		boolean ok = (plans != null) && !plans.isEmpty();
+		if (!ok) {
+			info.addView(YoldaKit.text(ctx, (error != null) ? error : waiting ? (YoldaRadar.hasPermission(ctx) ? "Konum bekleniyor…"
+					: "Konum izni kapalı. Radar sayfasından açabilirsin.") : "Yol hesaplanıyor…", 16, false, 0xE6FFFFFF));
+			if (error != null) p.addView(YoldaKit.pill(ctx, "Yeniden dene", YoldaKit.Kind.PRIMARY, R.drawable.yi_refresh, v -> request()),
+					new LinearLayout.LayoutParams(-1, dp(52)));
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52));
+			lp.topMargin = dp(8);
+			p.addView(YoldaKit.pill(ctx, (waze(ctx) ? "Waze" : "Google Haritalar") + "'da aç", YoldaKit.Kind.GHOST, 0, v -> outside(ctx)), lp);
+			return;
+		}
+		YoldaRoute.Plan a = plans.get(sel), b = (plans.size() > 1) ? plans.get(1 - sel) : null;
+		LinearLayout r = YoldaKit.hbox(ctx);
+		String[] tm = split(YoldaRoute.time(a.seconds()));
+		TextView big = YoldaKit.big(ctx, tm[0], tm[1], 44);
+		big.setSingleLine(true);
+		r.addView(big, new LinearLayout.LayoutParams(0, -2, 1f));
+		LinearLayout ar = YoldaKit.vbox(ctx);
+		TextView at = YoldaKit.one(ctx, "Varış", 13, false, 0xCCFFFFFF), av = YoldaKit.one(ctx, YoldaRoute.arrive(a.seconds()), 22, true, 0xFFFFFFFF);
+		at.setGravity(Gravity.END);
+		av.setGravity(Gravity.END);
+		ar.addView(at);
+		ar.addView(av);
+		r.addView(ar);
+		info.addView(r);
+		LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(7));
+		bl.topMargin = dp(8);
+		bl.bottomMargin = dp(8);
+		info.addView(new Bar(ctx, a, accent(ctx)), bl);
+		info.addView(YoldaKit.text(ctx, YoldaRoute.dist(a.meters()) + (!a.live() ? " · trafik hariç" : (a.delay() < 60) ? " · trafik açık"
+				: (" · trafik +" + YoldaRoute.time(a.delay()))), 15, false, 0xE6FFFFFF));
+		int n = a.cams().size();
+		fact(ctx, info, R.drawable.yi_camera, (n > 0) ? 0xFFFF6B5E : 0xFF4ADE80, (n == 0) ? "Yolda radar yok" : (n + " radar · ilki " + YoldaRoute.dist(a.cams().get(0).at())));
+		String w = weatherOf();
+		if (w != null) fact(ctx, info, R.drawable.yi_rain, 0xFF8EC5FF, w);
+		LinearLayout go = YoldaKit.hbox(ctx);
+		go.addView(YoldaKit.pill(ctx, "Yola çık", YoldaKit.Kind.PRIMARY, R.drawable.yi_nav, v -> start(a)), new LinearLayout.LayoutParams(0, dp(56), 1f));
+		ImageView g = YoldaKit.round(ctx, R.drawable.yi_globe, (waze(ctx) ? "Waze" : "Google Haritalar") + "'da aç", YoldaKit.Kind.GHOST, 56, v -> outside(ctx));
+		((LinearLayout.LayoutParams) g.getLayoutParams()).leftMargin = dp(8);
+		go.addView(g);
+		LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, dp(56));
+		gl.topMargin = dp(8);
+		p.addView(go, gl);
+		if (b == null) return;
+		TextView o = YoldaKit.one(ctx, "Diğer yol " + YoldaRoute.time(b.seconds()) + " · " + (b.cams().isEmpty() ? "radar yok" : (b.cams().size() + " radar")), 15, true, 0xE6FFFFFF);
+		o.setGravity(Gravity.CENTER);
+		me.aap.fermata.ui.view.YoldaOne.flat(o, 16);
+		o.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			sel = 1 - sel;
+			refreshPreview();
+			route();
+		});
+		LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-1, dp(48));
+		ol.topMargin = dp(4);
+		p.addView(o, ol);
+	}
+
+	/** "1 sa 10 dk" → {"1 sa 10", "dk"}. */
+	private static String[] split(String s) {
+		int i = s.lastIndexOf(' ');
+		return new String[]{s.substring(0, i), s.substring(i + 1)};
+	}
+
+	private void fact(Context ctx, LinearLayout to, @DrawableRes int ic, int color, String s) {
+		LinearLayout r = YoldaKit.hbox(ctx);
+		r.addView(icon(ctx, ic, color), new LinearLayout.LayoutParams(dp(22), dp(22)));
+		TextView t = YoldaKit.text(ctx, s, 16, true, 0xFFFFFFFF);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+		lp.leftMargin = dp(10);
+		r.addView(t, lp);
+		LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+		rl.topMargin = dp(8);
+		to.addView(r, rl);
+	}
+
+	/** Yolda ilk yağışlı durak ("Bolu'da yağmur · 14:20"); yoksa null. */
+	@Nullable
+	private String weatherOf() {
+		YoldaRouteWeather.Route r = YoldaRouteWeather.current();
+		if (r == null) return null;
+		for (YoldaRouteWeather.Stop s : r.stops()) {
+			int c = s.code();
+			if (c < 45) continue;
+			String what = (c <= 48) ? "sis" : (c <= 67) ? "yağmur" : (c <= 77) ? "kar" : (c <= 82) ? "sağanak" : (c <= 86) ? "kar" : "fırtına";
+			return s.place() + ": " + what + " · " + new java.text.SimpleDateFormat("HH:mm", Locale.ROOT).format(new java.util.Date(s.etaMs()));
+		}
+		return null;
+	}
+
+	/** Yolun sıkışıklığı baştan sona (canlı trafik yoksa tek renk). */
+	private static final class Bar extends View {
+		private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final YoldaRoute.Plan plan;
+		private final int calm;
+
+		Bar(Context c, YoldaRoute.Plan plan, int accent) {
+			super(c);
+			this.plan = plan;
+			calm = plan.live() ? 0xFF4ADE80 : accent;
+		}
+
+		@Override
+		protected void onDraw(@NonNull Canvas c) {
+			float w = getWidth(), h = getHeight(), k = w / Math.max(1, plan.meters());
+			p.setStrokeCap(Paint.Cap.ROUND);
+			p.setStrokeWidth(h);
+			p.setColor(calm);
+			c.drawLine(h / 2, h / 2, w - h / 2, h / 2, p);
+			p.setStrokeCap(Paint.Cap.BUTT);
+			for (YoldaRoute.Jam j : plan.jams()) {
+				p.setColor(YoldaMap.jam(j.level()));
+				c.drawLine(Math.max(h / 2, j.from() * k), h / 2, Math.min(w - h / 2, Math.max(j.from() * k + h, j.to() * k)), h / 2, p);
+			}
 		}
 	}
+
+	// ---- sürüş ----
+
+	private void start(YoldaRoute.Plan p) {
+		Context ctx = requireContext();
+		if (YoldaRouteRadars.parseLatLon(target) == null) YoldaRouteRadars.onDestination(ctx, target); // rotanın resmi radarları
+		mode = Mode.DRIVE; // başlarken gelen ilk bilgi sürüş ekranına
+		YoldaGuide.start(ctx, p, targetName);
+		show(YoldaGuide.active() ? Mode.DRIVE : Mode.EXPLORE);
+	}
+
+	private void drive(Context ctx) {
+		YoldaRoute.Plan p = YoldaGuide.plan();
+		if ((p == null) || (map == null)) return;
+		int m = dp(12), top = header(), bot = footer(), w = root.getWidth();
+		boolean wide = wide();
+		LinearLayout col = YoldaKit.vbox(ctx);
+		LinearLayout turn = YoldaKit.hbox(ctx);
+		turn.setPadding(dp(14), dp(10), dp(18), dp(10));
+		turn.setMinimumHeight(dp(84));
+		glass(turn, 24);
+		turnIcon = new ImageView(ctx);
+		turn.addView(turnIcon, new LinearLayout.LayoutParams(dp(56), dp(56)));
+		LinearLayout tx = YoldaKit.vbox(ctx);
+		turnDist = YoldaKit.one(ctx, "", 34, true, 0xFFFFFFFF);
+		turnDist.setFontFeatureSettings("tnum");
+		turnRoad = YoldaKit.text(ctx, "", 17, true, 0xE6FFFFFF);
+		turnRoad.setMaxLines(2);
+		turnRoad.setEllipsize(TextUtils.TruncateAt.END);
+		tx.addView(turnDist);
+		tx.addView(turnRoad);
+		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
+		tl.leftMargin = dp(12);
+		turn.addView(tx, tl);
+		col.addView(turn, new LinearLayout.LayoutParams(-1, -2));
+		turnThen = YoldaKit.one(ctx, "", 14, true, 0xFFFFFFFF);
+		turnThen.setPadding(dp(16), dp(8), dp(16), dp(8));
+		glass(turnThen, 18);
+		LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
+		hl.topMargin = dp(6);
+		col.addView(turnThen, hl);
+		int tw = wide ? Math.min(dp(380), w - m * 3 - dp(52)) : (w - m * 3 - dp(52));
+		over.addView(col, at(tw, -2, Gravity.TOP | Gravity.START, m, top, 0, 0));
+
+		LinearLayout side = YoldaKit.vbox(ctx);
+		boolean mute = YoldaGuide.muted(ctx);
+		side.addView(round(ctx, mute ? R.drawable.yi_volume_off : R.drawable.yi_volume, mute ? "Sesli tarifi aç" : "Sesli tarifi kapat", v -> {
+			YoldaGuide.mute(ctx, !YoldaGuide.muted(ctx));
+			boolean off = YoldaGuide.muted(ctx);
+			((ImageView) v).setImageResource(off ? R.drawable.yi_volume_off : R.drawable.yi_volume);
+			v.setContentDescription(off ? "Sesli tarifi aç" : "Sesli tarifi kapat");
+		}));
+		recenter = round(ctx, R.drawable.yi_locate, "Ortala", v -> follow.run());
+		((LinearLayout.LayoutParams) recenter.getLayoutParams()).topMargin = dp(8);
+		recenter.setVisibility(View.GONE);
+		side.addView(recenter);
+		over.addView(side, at(-2, -2, Gravity.TOP | Gravity.END, 0, top, m, 0));
+
+		LinearLayout pill = YoldaKit.hbox(ctx);
+		pill.setPadding(dp(20), 0, dp(4), 0);
+		glass(pill, 28);
+		eta = YoldaKit.one(ctx, "", 20, true, 0xFFFFFFFF);
+		left = YoldaKit.one(ctx, "", 16, true, 0xE6FFFFFF);
+		eta.setFontFeatureSettings("tnum");
+		left.setFontFeatureSettings("tnum");
+		pill.addView(eta);
+		LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
+		ll.leftMargin = dp(14);
+		ll.rightMargin = dp(8);
+		pill.addView(left, ll);
+		pill.addView(YoldaKit.round(ctx, R.drawable.yi_close, "Yol tarifini bitir", YoldaKit.Kind.GHOST, 48, v -> YoldaGuide.stop()));
+		over.addView(pill, at(-2, dp(56), Gravity.BOTTOM | Gravity.START, m, 0, 0, bot));
+
+		camPill = YoldaKit.one(ctx, "", 16, true, 0xFFFFFFFF);
+		camPill.setGravity(Gravity.CENTER);
+		camPill.setPadding(dp(16), 0, dp(18), 0);
+		GradientDrawable cg = new GradientDrawable();
+		cg.setCornerRadius(dp(26));
+		cg.setColor(0xF0B3261E);
+		YoldaGlass.paint(camPill, cg);
+		Drawable cd = ctx.getDrawable(R.drawable.yi_camera);
+		if (cd != null) {
+			cd = cd.mutate();
+			cd.setTint(0xFFFFFFFF);
+			cd.setBounds(0, 0, dp(22), dp(22));
+			camPill.setCompoundDrawablesRelative(cd, null, null, null);
+			camPill.setCompoundDrawablePadding(dp(8));
+		}
+		over.addView(camPill, wide ? at(-2, dp(52), Gravity.BOTTOM | Gravity.END, 0, 0, m, bot + dp(16))
+				: at(-2, dp(52), Gravity.BOTTOM | Gravity.START, m, 0, 0, bot + dp(64)));
+		map.setCredit(0, bot - dp(8));
+		map.drive(p, YoldaGuide::position);
+		fillDrive();
+	}
+
+	private void fillDrive() {
+		YoldaRoute.Plan p = YoldaGuide.plan();
+		if ((turnIcon == null) || (p == null) || (map == null)) return;
+		Context ctx = requireContext();
+		YoldaRoute.Step s = YoldaGuide.next();
+		int at = YoldaGuide.progress();
+		if (YoldaGuide.rerouting()) {
+			turnDist.setText("Yeni yol");
+			turnRoad.setText("Yoldan çıktın, yeniden hesaplanıyor");
+			turnThen.setVisibility(View.GONE);
+			return;
+		}
+		if ((s != null) && (s != shownStep)) {
+			shownStep = s;
+			turnIcon.setImageDrawable(new YoldaTurn(s, YoldaMap.glow(ctx)));
+			turnRoad.setText(s.arrive() ? targetLabel() : s.road().isEmpty() ? YoldaRoute.verb(s) : s.road());
+			turnIcon.setContentDescription(YoldaRoute.verb(s));
+			map.setTurn(s);
+			YoldaRoute.Step t = YoldaRoute.next(p, s.at());
+			boolean soon = (t != null) && (t.at() - s.at() < 350) && !s.arrive();
+			turnThen.setVisibility(soon ? View.VISIBLE : View.GONE);
+			if (soon) {
+				String v = YoldaRoute.verb(t);
+				turnThen.setText("Ardından " + (t.arrive() ? "hedefindesin" : (v.substring(0, 1).toLowerCase(new Locale("tr")) + v.substring(1))));
+			}
+		}
+		turnDist.setText(YoldaRoute.dist((s == null) ? YoldaGuide.left() : (s.at() - at)));
+		eta.setText(YoldaRoute.arrive(YoldaGuide.seconds()));
+		left.setText(YoldaRoute.time(YoldaGuide.seconds()) + "   " + YoldaRoute.dist(YoldaGuide.left()));
+		YoldaRoute.Cam c = YoldaGuide.cam();
+		int cm = (c == null) ? Integer.MAX_VALUE : (c.at() - at);
+		camPill.setVisibility((cm <= 10_000) ? View.VISIBLE : View.GONE);
+		if (cm <= 10_000) {
+			camPill.setText(YoldaRoute.dist(cm));
+			camPill.setContentDescription("Sıradaki radar " + YoldaRoute.dist(cm));
+		}
+	}
+
+	private static String targetLabel() {
+		return YoldaGuide.label().isEmpty() ? "Hedef" : YoldaGuide.label();
+	}
+
+	/** Harita elle kaydırıldı: sürüşte 8 sn sonra araca geri döner. */
+	private void moved() {
+		if ((mode != Mode.DRIVE) || (recenter == null)) return;
+		recenter.setVisibility(View.VISIBLE);
+		root.removeCallbacks(follow);
+		root.postDelayed(follow, 8000);
+	}
+
+	private final Runnable follow = () -> {
+		YoldaRoute.Plan p = YoldaGuide.plan();
+		if ((mode != Mode.DRIVE) || (map == null) || (p == null)) return;
+		map.drive(p, YoldaGuide::position);
+		if (recenter != null) recenter.setVisibility(View.GONE);
+	};
+
+	/** Konum ya da yol tarifi değişti. */
+	private void onGuide() {
+		if (!live || (map == null) || !isAdded()) return;
+		double[] me = YoldaGuide.me();
+		if (mode == Mode.DRIVE) {
+			YoldaRoute.Plan p = YoldaGuide.plan();
+			if (p == null) { // varıldı ya da bitirildi
+				map.setRoute(null, null, 0, 0, 0, 0);
+				show(Mode.EXPLORE);
+				map.center(true);
+				return;
+			}
+			if (map.isFollowing()) map.drive(p);
+			fillDrive();
+			return;
+		}
+		if (me == null) return;
+		map.setMe(me[0], me[1], me[2]);
+		if (!waiting) return;
+		waiting = false;
+		if (mode == Mode.PREVIEW) request();
+		else if ((mode == Mode.LIST) && (kind != null)) nearby(kind);
+	}
+
+	// ---- seçenekler ----
+
+	private void options() {
+		Context ctx = requireContext();
+		seq++;
+		kind = null;
+		show(Mode.LIST);
+		LinearLayout p = panel;
+		if (p == null) return;
+		p.removeAllViews();
+		p.addView(head(ctx, "Navigasyon seçenekleri"));
+		LinearLayout l = YoldaKit.vbox(ctx);
+		p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
+		l.addView(YoldaKit.text(ctx, "Eve, İşe, Benzin düğmeleri ve sesli komut neyle açılsın", 14, false, 0xE6FFFFFF));
+		boolean own = prefs().getBoolean("nav_own", false);
+		YoldaKit.add(l, YoldaKit.segmented(ctx, new String[]{"Yolda", "Google", "Waze"}, own ? 0 : waze(ctx) ? 2 : 1, i -> {
+			SharedPreferences.Editor e = prefs().edit().putBoolean("nav_own", i == 0);
+			if (i > 0) e.putBoolean("nav_waze", i == 2);
+			e.apply();
+			options();
+		}), 8);
+		boolean car = getActivityDelegate().isCarActivityNotMirror();
+		if (car && !own) { // harita Android Auto'nun navigasyonunda mı, Yolda'nın içinde mi
+			YoldaKit.add(l, YoldaKit.text(ctx, "Araçta nerede açılsın", 14, false, 0xE6FFFFFF), 14);
+			YoldaKit.add(l, YoldaKit.segmented(ctx, new String[]{"Android Auto", "Web haritası"}, inAppMap(ctx) ? 1 : 0, i -> {
+				setInAppMap(ctx, i == 1);
+				options();
+			}), 8);
+			if (!inAppMap(ctx)) l.addView(carNavStatus(ctx), new LinearLayout.LayoutParams(-1, -2));
+		}
+		YoldaKit.add(l, YoldaKit.switchRow(ctx, "Sesli yol tarifi", "Dönüşler söylensin", !YoldaGuide.muted(ctx), () -> {
+			YoldaGuide.mute(ctx, !YoldaGuide.muted(ctx));
+			options();
+		}), 10);
+		for (String[] k : new String[][]{{"nav_home", "Ev"}, {"nav_work", "İş"}}) {
+			String s = savedPlace(ctx, k[0]);
+			l.addView(YoldaKit.row(ctx, "Ev".equals(k[1]) ? R.drawable.yi_home_fill : R.drawable.yi_work, accent(ctx), k[1] + " adresi",
+					(s == null) ? "Kaydet" : s, null, v -> setPlace(ctx, k[0], k[1])));
+		}
+		YoldaKit.add(l, YoldaKit.text(ctx, "Yolda'nın yol tarifi OpenStreetMap ile çizilir. Ayarlarda TomTom anahtarın varsa canlı trafik de hesaba katılır.",
+				13, false, 0xCCFFFFFF), 8);
+	}
+
+	private static int accent(Context ctx) {
+		return YoldaMap.glow(ctx);
+	}
+
+	/** Bu hedefi Google Haritalar / Waze'de aç (kendi haritamız seçili olsa da). */
+	private void outside(Context ctx) {
+		String d = target;
+		close();
+		forceOutside = true;
+		try {
+			navigateTo(ctx, d, false);
+		} finally {
+			forceOutside = false;
+		}
+	}
+
+	private void searchOutside(Context ctx, String query) {
+		forceOutside = true;
+		try {
+			Intent i = waze(ctx)
+					? new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?q=" + Uri.encode(query))).setPackage(WAZE)
+					: new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query))).setPackage(MAPS);
+			if (!launch(ctx, i)) launch(ctx, new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query))));
+		} finally {
+			forceOutside = false;
+		}
+	}
+
+	private static boolean waze(Context ctx) {
+		return prefs(ctx).getBoolean("nav_waze", false);
+	}
+
+	private static boolean forceOutside;
+
+	/** Hızlı düğmeler ve sesli komut Yolda'nın kendi haritasını mı açsın. */
+	static boolean own(Context ctx) {
+		return !forceOutside && prefs(ctx).getBoolean("nav_own", false);
+	}
+
+	/** Son gidilenlere yaz (en yenisi başta, en çok 6). */
+	private static void keep(Context ctx, String d) {
+		List<String> l = recent(ctx);
+		l.remove(d);
+		l.add(0, d);
+		JSONArray a = new JSONArray();
+		for (int i = 0; (i < l.size()) && (i < 6); i++) a.put(l.get(i));
+		prefs(ctx).edit().putString("nav_recent", a.toString()).apply();
+	}
+
+	// ---- testler ----
+
+	/** Test: hazır yollarla önizleme (ağ yok). */
+	@VisibleForTesting
+	void previewForTest(String name, List<YoldaRoute.Plan> l) {
+		seq++;
+		target = name;
+		targetName = name;
+		mode = Mode.PREVIEW;
+		plans = l;
+		sel = 0;
+		error = null;
+		waiting = false;
+		show(Mode.PREVIEW);
+	}
+
+	@VisibleForTesting
+	void startForTest() {
+		if (plans != null) start(plans.get(sel));
+	}
+
+	@VisibleForTesting
+	void spotsForTest(int k, List<YoldaNearby.Spot> l) {
+		seq++;
+		kind = KINDS[k];
+		spots = l;
+		show(Mode.LIST);
+		if (map != null) map.setSpots(l, requireContext().getDrawable(KINDS[k].icon()).mutate(), dp(48), dp(60), wide() ? (panelW() + dp(60)) : dp(48),
+				wide() ? dp(40) : (panelH() + footer() + dp(24)));
+	}
+
+	@VisibleForTesting
+	String modeForTest() {
+		return (map == null) ? "" : mode.name();
+	}
+
+	@VisibleForTesting
+	View overForTest() {
+		return over;
+	}
+
+	private ImageView icon(Context ctx, @DrawableRes int res, int tint) {
+		ImageView iv = new ImageView(ctx);
+		iv.setImageResource(res);
+		iv.setImageTintList(ColorStateList.valueOf(tint));
+		return iv;
+	}
+
+	private TextView text(Context ctx, String s, float size, boolean bold) {
+		return YoldaKit.text(ctx, s, size, bold, 0xFFFFFFFF);
+	}
+
+	private int dp(float v) {
+		return Math.round(v * root.getResources().getDisplayMetrics().density);
+	}
+
+	// ---- işler (öteki ekranlar da kullanır) ----
 
 	/**
 	 * Yol tarifini başka bir ekrandan başlat (telefon kumandası): {@code ctx} araç etkinliğininse araçtaki
@@ -545,18 +1383,6 @@ public class NavFragment extends MainActivityFragment {
 		return ((v == null) || v.trim().isEmpty()) ? null : v;
 	}
 
-	/** Yakındakileri haritada göster (en yakını seçmek kullanıcıda). */
-	private void showNearby(Context ctx, String query) {
-		Intent i = waze()
-				? new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?q=" + Uri.encode(query))).setPackage(WAZE)
-				: new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query))).setPackage(MAPS);
-		if (!start(ctx, i)) start(ctx, new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query))));
-	}
-
-	private boolean start(Context ctx, Intent i) {
-		return launch(ctx, i);
-	}
-
 	/**
 	 * Araçtaysa yol tarifini Android Auto'nun kendi harita uygulamasında açar (telefonda açmaya çalışmak
 	 * araçta bir şey göstermiyordu: uygulama telefonda arka planda, Android engelliyor). Telefonda olağan yol.
@@ -564,6 +1390,11 @@ public class NavFragment extends MainActivityFragment {
 	static boolean launch(Context ctx, Intent i) {
 		try {
 			MainActivityDelegate a = MainActivityDelegate.get(ctx);
+			String to = own(ctx) ? destOf(i) : null;
+			if (to != null) { // kullanıcı Yolda'nın kendi haritasını seçti
+				openOwn(a, to, null);
+				return true;
+			}
 			if (a.isCarActivityNotMirror()) {
 				// Araçta: Android Auto'nun kendi navigasyonu (Google Haritalar / Waze); kullanıcı "Yolda içinde"
 				// seçtiyse ya da araç açamadıysa harita Yolda'nın içinde
@@ -656,25 +1487,6 @@ public class NavFragment extends MainActivityFragment {
 		return l;
 	}
 
-	private List<String> recent() {
-		List<String> l = new ArrayList<>();
-		try {
-			JSONArray a = new JSONArray(prefs().getString("nav_recent", "[]"));
-			for (int i = 0; i < a.length(); i++) l.add(a.getString(i));
-		} catch (Exception ignore) {
-		}
-		return l;
-	}
-
-	private void remember(String d) {
-		List<String> l = recent();
-		l.remove(d);
-		l.add(0, d);
-		JSONArray a = new JSONArray();
-		for (int i = 0; i < l.size() && i < 6; i++) a.put(l.get(i));
-		prefs().edit().putString("nav_recent", a.toString()).apply();
-	}
-
 	// ---- sesli komut: "eve git", "işe git", "Taksim'e git", "Ankara'ya yol tarifi" ----
 
 	private static final java.util.regex.Pattern V_HOME = java.util.regex.Pattern.compile("^(eve|evime) (git|götür|gidelim|yol tarifi)$");
@@ -719,6 +1531,10 @@ public class NavFragment extends MainActivityFragment {
 		if ((d == null) || d.trim().isEmpty()) {
 			a.showFragment(R.id.yolda_nav_fragment);
 			return null;
+		}
+		if (own(ctx)) {
+			openOwn(a, d, "home".equals(which) ? "Ev" : "work".equals(which) ? "İş" : null);
+			return d;
 		}
 		if (a.isCarActivityNotMirror() && !inAppMap(ctx) && carNav(a, d)) return d;
 		navigateTo(ctx, d, which == null);
@@ -795,6 +1611,10 @@ public class NavFragment extends MainActivityFragment {
 				.getBoolean("nav_waze", false);
 		String pkg = waze ? WAZE : MAPS;
 		boolean has = (dest != null) && !dest.trim().isEmpty();
+		if (has && own(ctx)) {
+			openOwn(a, dest, null);
+			return true;
+		}
 		if (has) YoldaMapsNav.onDestination(dest.trim()); // varış kartında hedefin adı
 		if (has) YoldaRouteRadars.onDestination(ctx, dest.trim()); // rotanın resmi radarları (İçişleri Bakanlığı)
 		if (has) YoldaRouteWeather.onDestination(ctx, dest.trim()); // rota boyunca hava
@@ -883,33 +1703,5 @@ public class NavFragment extends MainActivityFragment {
 
 	private static boolean startStatic(Context ctx, Intent i) {
 		return launch(ctx, i);
-	}
-
-	// ---- yardımcılar ----
-
-	private ImageView icon(Context ctx, @DrawableRes int res, int tint) {
-		ImageView iv = new ImageView(ctx);
-		iv.setImageResource(res);
-		iv.setImageTintList(ColorStateList.valueOf(tint));
-		return iv;
-	}
-
-	private TextView text(Context ctx, String s, float size, boolean bold) {
-		TextView tv = new TextView(ctx);
-		tv.setText(s);
-		tv.setTextSize(me.aap.fermata.ui.view.YoldaStyle.type(size) * me.aap.fermata.ui.view.YoldaStyle.textScale(ctx)); // araçta küçük
-		tv.setTextColor(0xFFFFFFFF);
-		tv.setTypeface(bold ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.DEFAULT);
-		if (bold && size >= 28) tv.setLetterSpacing(-0.02f);
-		tv.setShadowLayer(dp(6), 0, dp(1), 0x40000000);
-		return tv;
-	}
-
-	private LinearLayout.LayoutParams sq(int v) {
-		return new LinearLayout.LayoutParams(dp(v), dp(v));
-	}
-
-	private int dp(int v) {
-		return Math.round(v * requireContext().getResources().getDisplayMetrics().density);
 	}
 }
