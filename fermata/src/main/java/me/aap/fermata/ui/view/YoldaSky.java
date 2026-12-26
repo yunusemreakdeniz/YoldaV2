@@ -256,7 +256,7 @@ public final class YoldaSky {
 	private static boolean nightNow;
 
 	/** Gece mi (dakikada bir hesaplanır; her karede değil). */
-	private static boolean nightCached() {
+	static boolean nightCached() {
 		long now = System.currentTimeMillis();
 		if (now - nightAt > 60_000L) {
 			nightAt = now;

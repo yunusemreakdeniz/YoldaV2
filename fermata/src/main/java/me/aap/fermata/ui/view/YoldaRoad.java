@@ -114,6 +114,69 @@ public final class YoldaRoad extends Drawable {
 		return y;
 	}
 
+	/** Canlı sahnede oynatıcı kartı sahneye açılan penceredir: kendi yolunu çizmez, ufuktaki güneşin yerine kapağı koyar. */
+	private boolean window;
+
+	/** {@link #on} gibi; arkada canlı sahne varsa pencere olur. */
+	public static YoldaRoad player(View v, float radiusDp, float footDp, float calm, boolean car) {
+		YoldaRoad y = on(v, radiusDp, PLAYER, footDp, calm, car);
+		y.window = YoldaWorld.on(v.getContext());
+		return y;
+	}
+
+	private final int[] at = new int[2], from = new int[2];
+	private Shader veil;
+	private float veilH, veilFoot;
+
+	private void pane(Canvas c, boolean play) {
+		if ((veil == null) || (veilH != h) || (veilFoot != floor)) {
+			veilH = h;
+			veilFoot = floor;
+			int k = mix(base, 0xFF000000, .55f);
+			veil = down(h * (1 - floor - .20f), h, new int[]{al(k, 0f), al(k, .46f), al(k, .66f)}, new float[]{0f, .45f, 1f});
+		}
+		fill(0x0AFFFFFF);
+		c.drawRect(0, 0, w, h, p);
+		View v = (getCallback() instanceof View cv) ? cv : null, root = (v == null) ? null : YoldaStyle.backdropFor(v);
+		YoldaGlow glowRoot = YoldaGlow.of(root);
+		YoldaWorldArt.Cam cam = ((glowRoot == null) || (glowRoot.world() == null)) ? null : glowRoot.world().cam();
+		float room = h * (1 - floor);
+		if ((cam != null) && (cover != null)) {
+			v.getLocationInWindow(at);
+			root.getLocationInWindow(from);
+			float r = Math.min(cam.sunR(false) * 1.45f, room * .34f), top = r * 1.15f;
+			float x = clamp(cam.sunX(false) + from[0] - at[0], r * 1.3f, Math.max(r * 1.3f, w - r * 1.3f));
+			float y = clamp(cam.hy + from[1] - at[1] - r * .86f, top, Math.max(top, room - r * 1.25f));
+			glow(c, x, y, r * (2.5f + 1.1f * bass), r * (2.5f + 1.1f * bass), glow, .45f + .3f * bass);
+			if (play) for (int i = 0; i < 3; i++) { // sesle açılan halkalar
+				float k = (t * .45f + i / 3f) % 1f;
+				line(al(glow, (1 - k) * .42f), 1.4f * d);
+				c.drawCircle(x, y, r * (1.06f + k * 1.1f), p);
+			}
+			picture(c, x, y, r, 0f);
+			line((metal != null) ? metal.hi() : 0xB3FFFFFF, 1.6f * d);
+			c.drawCircle(x, y, r, p);
+		}
+		shade(c, veil, 0, h);
+		if (play) equalizer(c, room);
+	}
+
+	/** Yazının üstünde ince ses çubukları. */
+	private void equalizer(Canvas c, float bottom) {
+		float side = 18 * d, step = (w - 2 * side) / BARS, tall = Math.min(h * .13f, 40 * d), bw = Math.min(step * .56f, 4 * d);
+		line((metal != null) ? metal.hi() : mix(glow, 0xFFFFFFFF, .45f), bw);
+		p.setAlpha(225);
+		int n = 0;
+		for (int i = 0; i < BARS; i++) {
+			float x = side + (i + .5f) * step, y = Math.max(bw * .1f, lev[i] * tall);
+			caps[n++] = x;
+			caps[n++] = bottom - 6 * d;
+			caps[n++] = x;
+			caps[n++] = bottom - 6 * d - y;
+		}
+		c.drawLines(caps, p);
+	}
+
 	/** Alttaki yazı ve düğmelerin yüksekliği değişti (çalan varken iki satır). */
 	public void foot(float dp) {
 		if (foot == dp * d) return;
@@ -424,6 +487,15 @@ public final class YoldaRoad extends Drawable {
 		int sv = c.save();
 		c.translate(b.left, b.top);
 		c.clipPath(clip);
+		if (window) {
+			pane(c, play);
+			rim.draw(c);
+			c.restoreToCount(sv);
+			unscheduleSelf(tick);
+			if (moves && play) scheduleSelf(tick, now + (YoldaGlow.holding(now) ? 100 : car ? 66 : 33));
+			else if (!YoldaMotion.still()) scheduleSelf(tick, now + 1000);
+			return;
+		}
 		heaven(c, play);
 		town(c, play);
 		road(c);

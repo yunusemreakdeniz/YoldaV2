@@ -1423,7 +1423,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaGlass.paint(now, nb);
 		phRoad = null;
 		if (!panoBuiltWithVideo && !gridBuilt) // canlı yol: çalan şarkının kapağı ufukta, yazı ve düğmeler altta
-			phRoad = YoldaRoad.on(now, YoldaGlass.liquid(ctx) ? 32 : 26, YoldaRoad.PLAYER, 76, skyCalm(), a.isCarActivity());
+			phRoad = YoldaRoad.player(now, YoldaGlass.liquid(ctx) ? 32 : 26, 76, skyCalm(), a.isCarActivity());
 		FrameLayout art = new FrameLayout(ctx);
 		GradientDrawable ag = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
 				new int[]{YoldaStyle.alpha(YoldaGlass.primary(ctx, t.accent | 0xFF000000), 0.34f), YoldaStyle.alpha(nk.deep(), 0.9f)});

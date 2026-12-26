@@ -50,7 +50,7 @@ public final class YoldaGlass {
 	public static String look(Context ctx) {
 		String s = style(ctx);
 		if (METAL.equals(s)) s += YoldaMetal.toneIndex(ctx) + YoldaMetal.kind(ctx) + '/' + YoldaMetal.waves(ctx);
-		return s + '/' + YoldaMetal.gauge(ctx);
+		return s + '/' + YoldaMetal.gauge(ctx) + '/' + (YoldaWorld.on(ctx) ? YoldaWorld.LIVE : YoldaWorld.PLAIN);
 	}
 
 	/** Liquid görünümlerinden biri mi (renkler ve ana düğmeler ortak). */
@@ -58,10 +58,10 @@ public final class YoldaGlass {
 		return !CLASSIC.equals(style(ctx));
 	}
 
-	/** Zemini tek görüntü olan ve camları ondan örnek alan görünüm ({@link YoldaLens}): Mercekli ve Liquid Metal. */
+	/** Zemini tek görüntü olan ve camları ondan örnek alan görünüm ({@link YoldaLens}): Mercekli, Liquid Metal ve arkasında canlı sahne varken Liquid. */
 	public static boolean lens(Context ctx) {
 		String s = style(ctx);
-		return LENS.equals(s) || (METAL.equals(s) && !YoldaMetal.FLAT.equals(YoldaMetal.kind(ctx)));
+		return LENS.equals(s) || (METAL.equals(s) && !YoldaMetal.FLAT.equals(YoldaMetal.kind(ctx))) || (LIQUID.equals(s) && YoldaWorld.on(ctx));
 	}
 
 	/** Kenarda ışık bükülsün mü. */
@@ -299,7 +299,7 @@ public final class YoldaGlass {
 	 */
 	public static Drawable card(Context ctx, int base, int c1, int c2, boolean calm) {
 		float d = density(ctx), r = CARD_RADIUS * d;
-		if (lens(ctx)) { // kartın içinden (bulanık) zemin geçer, kenarında bükülür
+		if (lens(ctx) && !LIQUID.equals(style(ctx))) { // kartın içinden (bulanık) zemin geçer, kenarında bükülür
 			GradientDrawable s = new GradientDrawable();
 			s.setCornerRadius(r);
 			int tint = deep(YoldaKokpitPalette.blend(base | 0xFF000000, c1 | 0xFF000000, calm ? 0.06f : 0.14f));

@@ -75,6 +75,75 @@ public final class YoldaGlow extends Drawable {
 		c2 = t2 = first2 = lit(t.blobs[2]);
 	}
 
+	/** Canlı sahne ({@link YoldaWorld}): Liquid camın arkasında yol, gök ve ışık izleri; renk temadan, tondan ya da kapaktan. */
+	@Nullable
+	private YoldaWorld world;
+	private int worldColor;
+
+	/** Arkasında canlı sahne olan zemin; {@code metal}: Liquid Metal'in tonu (yoksa null). */
+	YoldaGlow(YoldaStyle.Theme t, @Nullable YoldaMetal.Tone metal, boolean bend) {
+		liquid = true;
+		this.metal = metal;
+		waves = null;
+		lens = new YoldaLens(bend, metal, null);
+		base = t.base | 0xFF000000;
+		c3 = t.blobs[2];
+		c1 = t1 = first1 = lit(t.blobs[0]);
+		c2 = t2 = first2 = lit(t.blobs[1]);
+		if (metal != null) YoldaStyle.glowTint = metal.lo();
+		worldColor = (metal != null) ? metal.lo() : YoldaWorld.themeColor(t);
+		world = new YoldaWorld(base, this::arrived);
+	}
+
+	private void arrived() {
+		YoldaWorld.Frame f = (world == null) ? null : world.frame();
+		if ((f != null) && (lens != null)) lens.show(f);
+		invalidateSelf();
+	}
+
+	/** Canlı sahne (sade zeminde null). */
+	@Nullable
+	YoldaWorld world() {
+		return world;
+	}
+
+	/** Testler: istenen sahne ekrana geldi mi (sahne kapalıysa hep evet). */
+	public boolean settled() {
+		return (world == null) || world.settled();
+	}
+
+	/** Sahnenin rengi: metalde ton; ötekilerde çalan kapak, yoksa tema. Tek tek kartların rengi sahneyi değiştirmez. */
+	private int sceneColor() {
+		if (metal != null) return worldColor;
+		int c = (clock1 != 0) ? YoldaWorldArt.vivid(clock1, clock2) : (cover1 != 0) ? YoldaWorldArt.vivid(cover1, cover2) : 0;
+		return ((c == 0) || (YoldaWorldArt.hsv(c)[1] < .16f)) ? worldColor : c;
+	}
+
+	/** Sahne, üstünde akan izler ve yağmur / kar. Radar uyarısında durur ve ufuk uyarının rengine döner. */
+	private void drawWorld(Canvas c, Rect bd) {
+		long now = SystemClock.uptimeMillis();
+		boolean motion = motionOn(), hold = holding(now), go = motion && drift && !paused && (alert == 0), play = go && YoldaArt.playing();
+		int scene = YoldaSky.current();
+		world.want(bd.width(), bd.height(), sceneColor(), scene);
+		world.step(now, go, play);
+		if (go) steppedAt = now;
+		world.draw(c, bd, now, motion, play);
+		// kapalı havanın kendisi sahnede; üstüne yalnız düşen yağmur ve kar gelir (elle seçilen efekt her zaman)
+		boolean fall = (scene != YoldaSky.NONE) && (!"auto".equals(YoldaSky.mode) || (scene == YoldaSky.RAIN) || (scene == YoldaSky.STORM) || (scene == YoldaSky.SNOW));
+		if (fall) YoldaSky.draw(c, sky, bd, scene, go ? ((now - start) / 1000f) : 0f);
+		if (alert != 0) {
+			c.drawColor(YoldaStyle.alpha(alert, 0.14f));
+			YoldaSky.glow(c, p, bd.exactCenterX(), bd.top + bd.height() * .46f, Math.max(bd.width(), bd.height()) * .62f, alert | 0xFF000000, 0xB8);
+		}
+		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
+		unscheduleSelf(tick);
+		boolean flow = go && (YoldaWorld.flows() || fall);
+		if (world.fading() || flow) {
+			int gap = Math.max(minFrameMs, world.fading() ? 33 : fall ? 40 : 50);
+			scheduleSelf(tick, now + (hold ? Math.max(gap, 90) : gap));
+		}
+	}
+
 	private int lit(int c) {
 		return (lens != null) ? YoldaLens.light(c) : liquid ? YoldaGlass.light(c) : c;
 	}
@@ -244,6 +313,10 @@ public final class YoldaGlow extends Drawable {
 		Rect bd = getBounds();
 		float w = bd.width(), h = bd.height();
 		if ((w <= 0) || (h <= 0)) return;
+		if (world != null) {
+			drawWorld(c, bd);
+			return;
+		}
 		if (lens != null) {
 			drawLens(c, bd);
 			return;
@@ -328,7 +401,7 @@ public final class YoldaGlow extends Drawable {
 
 	/** Dalgalar akıyor mu (testler). */
 	public boolean flowing() {
-		return (waves != null) && (SystemClock.uptimeMillis() - steppedAt < 400);
+		return ((waves != null) || (world != null)) && (SystemClock.uptimeMillis() - steppedAt < 400);
 	}
 
 	/**

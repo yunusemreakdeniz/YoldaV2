@@ -852,6 +852,69 @@ public class YoldaCarSimTest {
 		return onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity)));
 	}
 
+	/** Canlı sahne: Liquid görünümlerinde gündüz, gece, yağmur, radar uyarısı ve çalan şarkıyla; camlar yeni sahneyi gösterir. */
+	@Test
+	public void canliSahne() {
+		List<String> fails = new ArrayList<>();
+		android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(300, 300, android.graphics.Bitmap.Config.ARGB_8888);
+		android.graphics.Canvas cv = new android.graphics.Canvas(bm);
+		cv.drawColor(0xFF7A1F5C);
+		android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		pt.setColor(0xFFF59E0B);
+		cv.drawCircle(190, 110, 70, pt);
+		pt.setColor(0xFF1B0B2E);
+		cv.drawRect(0, 210, 300, 300, pt);
+		try {
+			carSize("800x384");
+			String[][] all = {{"metal", "gunduz"}, {"metal", "gece"}, {"metal", "sarki"}, {"liquid", "gunduz"}, {"liquid", "gece"},
+					{"liquid", "sarki"}, {"liquid", "yagmur"}, {"liquid", "radar"}, {"lens", "gunduz"}, {"lens", "gece"}};
+			String at = "";
+			for (String[] k : all) {
+				me.aap.fermata.ui.view.YoldaWorld.nightForTest = k[1].equals("gece");
+				me.aap.fermata.ui.view.YoldaSky.forced = k[1].equals("yagmur") ? me.aap.fermata.ui.view.YoldaSky.RAIN : me.aap.fermata.ui.view.YoldaSky.NONE;
+				if (!at.equals(k[0])) {
+					at = k[0];
+					me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), at);
+					setCarView("pano");
+					if (scenario != null) scenario.close();
+					scenario = ActivityScenario.launch(MainActivity.class);
+					scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+					waitIdle(4000);
+				}
+				onMain(a -> {
+					if (k[1].equals("sarki")) me.aap.fermata.ui.view.YoldaArt.forTest(bm, true);
+					me.aap.fermata.ui.view.YoldaGlow g = me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(me.aap.fermata.R.id.main_activity));
+					g.setAlert(k[1].equals("radar") ? 0xFFE08A12 : 0);
+					g.invalidateSelf();
+					return null;
+				});
+				android.os.SystemClock.sleep(700);
+				boolean ok = false;
+				for (int i = 0; (i < 40) && !ok; i++) { // resim arka planda çizilir; öykünücü yavaş
+					android.os.SystemClock.sleep(500);
+					ok = onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(me.aap.fermata.R.id.main_activity)).settled());
+				}
+				if (!ok) fails.add(k[0] + "/" + k[1] + ": sahne gelmedi");
+				android.os.SystemClock.sleep(600);
+				shot("sahne_" + k[0] + "_" + k[1]);
+				int old = onMain(a -> me.aap.fermata.ui.view.YoldaLens.stale());
+				if (old > 0) fails.add(k[0] + "/" + k[1] + ": eski sahnede kalan cam " + old);
+				boolean flow = onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(me.aap.fermata.R.id.main_activity)).flowing());
+				if (flow && k[1].equals("radar")) fails.add("radar uyarısında sahne akıyor");
+				if (!flow && !k[1].equals("radar")) fails.add(k[0] + "/" + k[1] + ": sahne akmıyor");
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
+					return null;
+				});
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaWorld.nightForTest = null;
+			me.aap.fermata.ui.view.YoldaSky.forced = -1;
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+		}
+		assertTrue("Canlı sahne: " + fails, fails.isEmpty());
+	}
+
 	/** Kullanıcı isteği (26 Ara): bekleme saati Liquid'le uyumlu, gece modu belli. Dört görünüm, gündüz ve gece; düğme gerçekten değiştirir. */
 	@Test
 	public void bekleSaatiCam() {

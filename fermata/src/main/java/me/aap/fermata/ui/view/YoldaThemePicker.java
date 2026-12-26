@@ -134,6 +134,15 @@ public final class YoldaThemePicker extends FrameLayout {
 			if (gr.getChildCount() > 0) gl.leftMargin = dp(10);
 			gr.addView(glassOption(ctx, looks[i][1], looks[i][2], looks[i][0], looks[i][0].equals(glass)), gl);
 		}
+		if (!YoldaGlass.CLASSIC.equals(glass)) {
+			col.addView(section(ctx, "Arka plan"));
+			segRow(ctx, YoldaWorld.KINDS, YoldaWorld.kind(ctx), "Arka plan", k -> {
+				YoldaWorld.setKind(ctx, k);
+				YoldaStyle.invalidateBackdrop();
+			});
+			col.addView(note(ctx, YoldaWorld.on(ctx) ? "Camın arkasında yol, gökyüzü ve ışık izleri. Rengi temadan ya da çalan kapaktan gelir, müzikle parlar, hızınla akar; radar uyarısında durur."
+					: metal ? "Camın arkasında metal ışık ve dalgalar." : "Camın arkasında temanın ışığı."));
+		}
 		if (metal) metalOptions(ctx);
 		else col.addView(note(ctx, (YoldaGlass.LENS.equals(glass) && !YoldaLens.supported())
 				? "Bütün temalarda geçerli. Işığın bükülmesi Android 13 ister; bu telefonda saydam kart ve kalın kenar görünür."
@@ -166,7 +175,7 @@ public final class YoldaThemePicker extends FrameLayout {
 						: (YoldaSky.modeLabel(fx) + ": hava ne olursa olsun her zaman; gece güneş yerine yıldızlı gök.")))));
 
 		if (metal) {
-			col.addView(note(ctx, "Hava efekti Liquid Metal'de dalgalar kapalıyken görünür. Renk temaları öteki cam görünümlerinde seçilir."));
+			col.addView(note(ctx, "Hava efekti Liquid Metal'de canlı sahnede ve dalgalar kapalıyken görünür. Renk temaları öteki cam görünümlerinde seçilir."));
 			return;
 		}
 		cardColors(ctx);
@@ -328,6 +337,7 @@ public final class YoldaThemePicker extends FrameLayout {
 				: !YoldaMetal.LENS.equals(kind) ? "Dalgalar kartların arkasından yumuşak geçer."
 				: YoldaLens.supported() ? "Dalgalar kartların kenarında bükülür."
 				: "Işığın bükülmesi Android 13 ister; bu telefonda saydam kart ve kalın kenar görünür."));
+		if (YoldaWorld.on(ctx)) return; // dalgalar yalnız sade zeminde
 		col.addView(section(ctx, "Dalgalar"));
 		segRow(ctx, YoldaMetal.WAVES, YoldaMetal.waves(ctx), "Dalgalar", w -> YoldaMetal.setWaves(ctx, w));
 		col.addView(note(ctx, "Çalan sese göre kabarır. Radar uyarısında ve tam ekran görüntüde durur."));

@@ -52,7 +52,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 
 	private static void clean() {
 		ctx().getSharedPreferences(YoldaStyle.PREFS, 0).edit().remove(YoldaMetal.PREF_TONE).remove(YoldaMetal.PREF_KIND)
-				.remove(YoldaMetal.PREF_WAVES).remove(YoldaMetal.PREF_GAUGE).commit();
+				.remove(YoldaMetal.PREF_WAVES).remove(YoldaMetal.PREF_GAUGE).remove(me.aap.fermata.ui.view.YoldaWorld.PREF).commit();
 	}
 
 	@Override
@@ -109,6 +109,9 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		assertEquals(YoldaMetal.LENS, YoldaMetal.kind(ctx()));
 		tap("Metalin camı: Düz metal");
 		assertFalse("Düz metalde zemin camdan geçmez", YoldaGlass.lens(ctx()));
+		assertTrue("Canlı sahne seçili gelir", me.aap.fermata.ui.view.YoldaWorld.on(ctx()));
+		tap("Arka plan: Sade ışık");
+		assertFalse("Sade seçilmedi", me.aap.fermata.ui.view.YoldaWorld.on(ctx()));
 		tap("Dalgalar: Kapalı");
 		assertEquals(YoldaMetal.OFF, YoldaMetal.waves(ctx()));
 		for (String[] g : YoldaMetal.GAUGES) {
@@ -116,6 +119,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 			tap("Hız göstergesi: " + g[1]);
 			assertEquals(g[0], YoldaMetal.gauge(ctx()));
 		}
+		tap("Arka plan: Canlı sahne");
 		tap("Cam görünümü: Klasik");
 		assertFalse("Klasik'e dönülmedi", YoldaGlass.liquid(ctx()));
 		assertEquals("Gösterge seçimi görünümden bağımsız", YoldaMetal.PLAIN, YoldaMetal.gauge(ctx()));

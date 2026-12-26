@@ -78,6 +78,21 @@ public final class YoldaLens {
 	 */
 	private static final List<WeakReference<Pane>> panes = new ArrayList<>();
 
+	/** Zemin canlı sahne: camlar onun bulanık kopyasını gösterir (buzlu cam). */
+	private boolean frosted;
+
+	/** Sahnenin yeni resmi: bütün camlar yenilenir. */
+	void show(YoldaWorld.Frame f) {
+		frosted = true;
+		img = f.scene();
+		soft = f.frost();
+		w = img.getWidth();
+		h = img.getHeight();
+		outW = f.w();
+		outH = f.h();
+		shaders();
+	}
+
 	/** Zemini (gerekiyorsa) bu renklerle yeniden kurar. */
 	void compose(float width, float height, int base, int c1, int c2, int c3) {
 		if ((width <= 0) || (height <= 0)) return;
@@ -135,6 +150,10 @@ public final class YoldaLens {
 		shrink(img, half);
 		soft = take(softs, Math.max(2, w / SOFT), Math.max(2, h / SOFT));
 		shrink(half, soft);
+		shaders();
+	}
+
+	private void shaders() {
 		imgShader = new BitmapShader(img, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
 		softShader = new BitmapShader(soft, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
 		if (Build.VERSION.SDK_INT >= 33) {
@@ -387,6 +406,42 @@ public final class YoldaLens {
 			return true;
 		}
 
+		/** Bir kartın ya da dolu bir yüzeyin içinde mi: arkasında zemin değil o yüzey görünür. */
+		private boolean nested(View v) {
+			View top = (host == null) ? null : host.get();
+			for (View x = (v.getParent() instanceof View pv) ? pv : null; (x != null) && (x != top); x = (x.getParent() instanceof View pv) ? pv : null) {
+				Drawable b = x.getBackground();
+				if ((b == null) || (b instanceof android.graphics.drawable.RippleDrawable)) continue;
+				if (b instanceof android.graphics.drawable.ColorDrawable cd) {
+					if (Color.alpha(cd.getColor()) > 0x40) return true;
+				} else if (b instanceof android.graphics.drawable.LayerDrawable) return true;
+				else if ((b instanceof GradientDrawable g) && ((g.getColor() == null) || (Color.alpha(g.getColor().getDefaultColor()) > 0x40))) return true;
+			}
+			return false;
+		}
+
+		private final Matrix fm = new Matrix();
+		private BitmapShader fs;
+		private YoldaLens fl;
+		private int fv = -1;
+
+		/** Zeminin bulanık kopyası, camın durduğu yerden. */
+		private void frost(Canvas c, YoldaLens l, Rect b, float r) {
+			if ((fs == null) || (fl != l) || (fv != l.version)) {
+				fs = new BitmapShader(l.soft, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+				fl = l;
+				fv = l.version;
+			}
+			float k = 1 / Math.max(0.01f, scale);
+			fm.setScale(l.outW / l.soft.getWidth(), l.outH / l.soft.getHeight());
+			fm.postTranslate(-loc[0], -loc[1]);
+			fm.postScale(k, k);
+			fs.setLocalMatrix(fm);
+			p.setShader(fs);
+			c.drawRoundRect(b.left, b.top, b.right, b.bottom, r, r, p);
+			p.setShader(null);
+		}
+
 		@Nullable
 		private YoldaLens lens(@Nullable View v) {
 			if (v == null) return null;
@@ -397,14 +452,15 @@ public final class YoldaLens {
 				host = new WeakReference<>(h);
 			}
 			YoldaLens l = (h.getBackground() instanceof YoldaGlow g) ? g.lens() : null;
-			if ((l == null) || (l.img == null)) return null;
+			if (l == null) return null;
+			if (!listed) { // resim henüz hazır değilse de: hazır olunca haberi olsun
+				listed = true;
+				panes.add(new WeakReference<>(this));
+			}
+			if (l.img == null) return null;
 			if (owner != l) {
 				owner = l;
 				seen = -1;
-			}
-			if (!listed) {
-				listed = true;
-				panes.add(new WeakReference<>(this));
 			}
 			return l;
 		}
@@ -424,6 +480,11 @@ public final class YoldaLens {
 			if (fade) {
 				if (l != null) drawFade(c, l, b);
 				return;
+			}
+			if ((l != null) && !fill && l.frosted && !nested(v)) {
+				p.setColor(0xFF000000);
+				p.setAlpha(alpha);
+				frost(c, l, b, r);
 			}
 			if ((l != null) && l.bend && canBend(c) && Agsl.refract(l, this, b, r)) {
 				c.drawRect(b, p);
