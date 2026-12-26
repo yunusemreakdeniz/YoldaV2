@@ -45,7 +45,7 @@ public final class YoldaScene extends Drawable {
 	private final int turn = born++;
 	/** Kutuların canlanma sırası: her birine bu kadar süre, tur bu kadar kutuluk. */
 	private static final int TURN_MS = 2800, TURNS = 4;
-	private float power = 1f, headH, headR;
+	private float power = 1f, headH, headR, roof;
 	private final int t0, t1, t2;
 	private Shader side, down, tint;
 	private final Paint wash = new Paint();
@@ -88,9 +88,10 @@ public final class YoldaScene extends Drawable {
 		return this;
 	}
 
-	/** Alttaki düğmelerin boyu: sahne onların üstünde durur. */
-	public YoldaScene foot(float px) {
-		foot = px;
+	/** Üst köşedeki ve alttaki düğmelerin payı: sahne ikisinin arasında durur. */
+	public YoldaScene between(float topPx, float footPx) {
+		roof = topPx;
+		foot = footPx;
 		onBoundsChange(getBounds());
 		invalidateSelf();
 		return this;
@@ -154,7 +155,7 @@ public final class YoldaScene extends Drawable {
 		tint = new LinearGradient(b.left, b.top, b.left + w, b.top + h, new int[]{t0, t1, t2}, new float[]{0f, .45f, 1f}, Shader.TileMode.CLAMP);
 		if (tile) area.set(b.left + w * .30f, b.top + h * .05f, b.right, b.top + h * .53f); // başlık bunun altında başlar
 		else if (head) area.set(b.left + w * .52f, b.top + headH * .06f, b.right - headR, b.top + headH);
-		else if (flat) area.set(b.right - w * SIDE, b.top + h * .05f, b.right - w * .02f, b.bottom - Math.max(foot, h * .05f));
+		else if (flat) area.set(b.right - w * SIDE, b.top + Math.max(roof, h * .05f), b.right - w * .02f, b.bottom - Math.max(foot, h * .05f));
 		else area.set(b.left + w * .08f, b.top + h * .24f, b.right - w * .08f, b.bottom - Math.max(foot, h * .05f));
 		if ((area.width() <= 0) || (area.height() <= 0)) {
 			k = 0;

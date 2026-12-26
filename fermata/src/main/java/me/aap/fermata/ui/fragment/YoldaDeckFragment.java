@@ -6880,7 +6880,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			YoldaKit.shrinkable(s);
 			col.addView(s, topLp(-1, -2, dp(8)));
 		}
-		sideBody = (main.length() <= 45) ? col : null;
+		sideBody = (main.length() <= (((l2 != null) && (l2.length() > 0)) ? 26 : 45)) ? col : null;
 		return col;
 	}
 
@@ -9943,14 +9943,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private int sceneBody(YoldaDeck.Card c, Spec sp, TextView sub, Fit fz, Context ctx) {
 		YoldaScene s = cardScene;
 		if (s == null) return -1;
-		s.foot(sp.acts.isEmpty() ? 0 : (primaryH(ctx, fz) + dp(fz.pad() + 6)));
+		s.between(sp.hero ? 0 : dp(fz.pad() + fz.chip() - 4), sp.acts.isEmpty() ? 0 : (primaryH(ctx, fz) + dp(fz.pad() + 6)));
 		if (!wideCard()) {
 			s.power((sp.body == null) ? 0.9f : 0.38f);
 			return -1;
 		}
 		s.power(1f);
 		if (sp.hero) { // müzik: yazı solda, düğmeler altta
-			s.foot(dp(fz.pad() + 84));
+			s.between(0, dp(fz.pad() + 84));
 			return -1;
 		}
 		if ((sp.body != null) && (sp.body != sideBody)) { // satırlar, ızgara, uzun başlık bütün eni kullanır: sahne başlıkta
@@ -10114,7 +10114,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		v.addView(sub);
 		if ((cardScene != null) && wideCard() && !fz.row() && !editing) { // şablonu olmayan kart (Sürüş, Ekle, kanal)
 			sceneSub(sub, fz);
-			cardScene.power(1f).foot(YoldaDeck.ADD.equals(c.type()) ? 0 : (primaryH(ctx, fz) + dp(fz.pad() + 6)));
+			cardScene.power(1f).between(dp(fz.pad() + fz.chip() - 4), YoldaDeck.ADD.equals(c.type()) ? 0 : (primaryH(ctx, fz) + dp(fz.pad() + 6)));
 		}
 		fade.add(sub);
 		if (YoldaDeck.RADAR.equals(c.type())) {
