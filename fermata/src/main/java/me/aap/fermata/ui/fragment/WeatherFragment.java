@@ -156,7 +156,7 @@ public class WeatherFragment extends MainActivityFragment {
 				loading ? "Yükleniyor…" : ((d != null) ? "Open-Meteo · bulunduğun yer" : null), refresh);
 		col.addView(head);
 		if (d == null) {
-			YoldaKit.add(col, YoldaKit.empty(ctx, (error != null) ? error : "Hava durumu alınıyor…",
+			YoldaKit.add(col, YoldaKit.emptyScene(ctx, "weather", (error != null) ? error : "Hava durumu alınıyor…",
 					(error != null) ? YoldaKit.pill(ctx, "Yeniden dene", YoldaKit.Kind.PRIMARY, R.drawable.yi_refresh, v -> load(true)) : null));
 			return;
 		}

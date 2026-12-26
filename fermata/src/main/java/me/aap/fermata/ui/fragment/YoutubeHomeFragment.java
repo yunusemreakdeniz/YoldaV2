@@ -30,6 +30,8 @@ import java.util.List;
 import me.aap.fermata.R;
 import me.aap.fermata.media.yt.YtMusic;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.YoldaPane;
+import me.aap.fermata.ui.view.YoldaStrip;
 import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.utils.log.Log;
 
@@ -47,7 +49,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 	private static String pendingQuery;
 
 	private YoldaStyle.Theme t;
-	private LinearLayout chips;
+	private YoldaStrip chips;
 	private LinearLayout grid;
 	private TextView status;
 	private EditText search;
@@ -101,7 +103,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		YoldaStyle.applyScreenBackground(root, t);
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(0, dp(YoldaStyle.v5Wanted(ctx) ? YoldaStyle.TOP : 10), 0, 0);
+		col.setPadding(0, dp(YoldaStyle.v5Wanted(ctx) ? YoldaStyle.top(ctx) : 10), 0, 0);
 		root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
 		// Üst: logo, durum, "YouTube'u aç" (tam site gerekirse)
@@ -143,17 +145,18 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		top.addView(full);
 		col.addView(top);
 
-		chips = new LinearLayout(ctx);
-		chips.setOrientation(LinearLayout.HORIZONTAL);
+		chips = new YoldaStrip(ctx);
 		chips.setPadding(dp(side), 0, dp(side), 0);
 		HorizontalScrollView hs = new HorizontalScrollView(ctx);
 		hs.setHorizontalScrollBarEnabled(false);
 		hs.addView(chips);
+		YoldaStrip.soften(hs);
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
 		hlp.topMargin = dp(10);
 		col.addView(hs, hlp);
 
 		ScrollView sv = new ScrollView(ctx);
+		YoldaPane.soften(sv);
 		sv.setVerticalScrollBarEnabled(false);
 		sv.setClipToPadding(false);
 		grid = new LinearLayout(ctx);
@@ -285,26 +288,13 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		chips.removeAllViews();
 		for (String[] c : CATS) {
 			boolean sel = c[0].equals(chip);
-			TextView v = text(ctx, c[0], 15, true, sel ? me.aap.fermata.ui.view.YoldaGlass.primaryInk(ctx, 0xFF0B0E2A) : t.ink);
-			v.setPadding(dp(15), dp(8), dp(15), dp(8));
-			v.setMinHeight(dp(getActivityDelegate().isCarActivity() ? 52 : 44));
-			v.setGravity(Gravity.CENTER);
-			if (sel) {
-				GradientDrawable w = new GradientDrawable();
-				w.setColor(me.aap.fermata.ui.view.YoldaGlass.primary(ctx, 0xF2FFFFFF));
-				w.setCornerRadius(dp(999)); // tasarım: hap biçimli çip
-				me.aap.fermata.ui.view.YoldaGlass.paint(v, w);
-			} else {
-				v.setBackground(YoldaStyle.glass(ctx, t, 999));
-			}
+			TextView v = text(ctx, c[0], 15, true, sel ? YoldaStrip.ink(ctx) : t.ink);
 			v.setOnClickListener(x -> {
 				chip = c[0];
 				showChips();
 				load(c[0], c[1]);
 			});
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-			if (chips.getChildCount() > 0) lp.leftMargin = dp(YoldaStyle.gap(ctx, 8));
-			chips.addView(v, lp);
+			chips.tab(v, sel, 15);
 		}
 	}
 

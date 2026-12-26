@@ -440,11 +440,12 @@ public class PharmacyFragment extends MainActivityFragment {
 		pb.setCornerRadius(dp(26));
 		pb.setColor(liquid ? 0x24FFFFFF : YoldaStyle.alpha(t.bg1 | 0xFF000000, 0.97f));
 		pb.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
-		me.aap.fermata.ui.view.YoldaGlass.paint(panel, pb);
-		panel.setPadding(dp(18), dp(16), dp(10), dp(12));
+		boolean pane = liquid && me.aap.fermata.ui.view.YoldaPane.wanted(ctx); // sayfanın camı pencerenin de camı
+		if (!pane) me.aap.fermata.ui.view.YoldaGlass.paint(panel, pb);
+		panel.setPadding(dp(18), dp(pane ? 6 : 16), dp(10), dp(pane ? 0 : 12));
 		int w = Math.min(dp(560), root.getWidth() - dp(32));
-		FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams((w > 0) ? w : -1, -1, Gravity.CENTER);
-		plp.topMargin = plp.bottomMargin = dp(20);
+		FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(((w > 0) && !pane) ? w : -1, -1, Gravity.CENTER);
+		plp.topMargin = plp.bottomMargin = pane ? 0 : dp(20);
 		ov.addView(panel, plp);
 
 		LinearLayout head = hrow(ctx);

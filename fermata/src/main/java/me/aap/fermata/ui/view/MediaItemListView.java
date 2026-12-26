@@ -157,8 +157,10 @@ public class MediaItemListView extends RecyclerView implements PreferenceStore.L
 		android.graphics.Paint f = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 		f.setColor(liquid ? 0x24FFFFFF : 0x6612101A);
 		float rad = 28 * d;
-		c.drawRoundRect(box, rad, rad, f);
-		if (liquid) new YoldaGlass.Edge(getContext()).draw(c, box, rad, 1f);
+		boolean pane = YoldaPane.wanted(getContext()); // sayfa zaten tek camın içinde
+		if (!pane) c.drawRoundRect(box, rad, rad, f);
+		if (pane) f.setColor(0xFFFFFFFF);
+		else if (liquid) new YoldaGlass.Edge(getContext()).draw(c, box, rad, 1f);
 		else {
 			f.setStyle(android.graphics.Paint.Style.STROKE);
 			f.setStrokeWidth(Math.max(1, d));

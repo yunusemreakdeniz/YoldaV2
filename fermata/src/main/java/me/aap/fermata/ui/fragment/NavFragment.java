@@ -35,6 +35,7 @@ import java.util.List;
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.YoldaKit;
+import me.aap.fermata.ui.view.YoldaPane;
 import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.utils.log.Log;
 import me.aap.utils.ui.UiUtils;
@@ -160,19 +161,9 @@ public class NavFragment extends MainActivityFragment {
 		col.addView(YoldaKit.header(ctx, "Navigasyon", narrow ? ((wz ? "Waze" : "Google Haritalar") + " ile açılır")
 				: ("Yol tarifi " + (wz ? "Waze" : "Google Haritalar") + "'da başlar"), app));
 
-		// Araçta: harita Android Auto'nun navigasyonunda mı, Yolda'nın içinde mi; tek dokunuşla haritayı aç
-		if (a.isCarActivityNotMirror()) {
-			YoldaKit.add(col, YoldaKit.label(ctx, "Araçta harita"), 16);
-			YoldaKit.add(col, YoldaKit.segmented(ctx, new String[]{"Android Auto", "Yolda içinde"}, inAppMap(ctx) ? 1 : 0, i -> {
-				setInAppMap(ctx, i == 1);
-				render();
-			}), 8);
-			YoldaKit.add(col, YoldaKit.pill(ctx, inAppMap(ctx) ? "Haritayı aç" : "Android Auto haritasını aç", YoldaKit.Kind.PRIMARY,
-					R.drawable.yi_nav, v -> {
-						if (inAppMap(ctx) || !carNav(a, null)) HomeFragment.openWeb(a, "https://www.google.com/maps");
-					}), 10);
-			col.addView(carNavStatus(ctx), new LinearLayout.LayoutParams(-1, -2));
-		}
+		// rota için gereken izin kapalıysa en üstte; harita ayarı en altta (önce gidilecek yerler görünsün)
+		boolean carUi = a.isCarActivityNotMirror(), blocked = carUi && !YoldaPhonePerms.overlay(ctx);
+		if (blocked) col.addView(carNavStatus(ctx), new LinearLayout.LayoutParams(-1, -2));
 
 		// Arama
 		LinearLayout search = new LinearLayout(ctx);
@@ -233,8 +224,9 @@ public class NavFragment extends MainActivityFragment {
 		quick.add(nearby(ctx, R.drawable.yi_pharmacy, "Eczane", "nöbetçi eczane", 0xFF4ADE80, 0xFF16A34A));
 		quick.add(nearby(ctx, R.drawable.yi_ev, "Şarj", "elektrikli araç şarj istasyonu", 0xFF2DD4BF, 0xFF0D9488));
 		quick.add(nearby(ctx, R.drawable.yi_coffee, "Kafe", "kafe", 0xFFD6A77A, 0xFF92643B));
-		YoldaKit.add(col, YoldaKit.label(ctx, "Hızlı git"), 18);
-		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 96, 8, quick), 8);
+		boolean pane = YoldaPane.wanted(ctx);
+		if (!pane) YoldaKit.add(col, YoldaKit.label(ctx, "Hızlı git"), 18);
+		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, pane ? 112 : 96, 8, quick).even(), 8);
 
 		// Son gidilenler
 		List<String> recent = recent();
@@ -243,6 +235,18 @@ public class NavFragment extends MainActivityFragment {
 			List<View> rows = new ArrayList<>();
 			for (String r : recent) rows.add(recentRow(ctx, r));
 			YoldaKit.add(col, YoldaKit.list(ctx, rows), 8);
+		}
+		if (carUi) { // harita Android Auto'nun navigasyonunda mı, Yolda'nın içinde mi; tek dokunuşla haritayı aç
+			YoldaKit.add(col, YoldaKit.label(ctx, "Araçta harita"), 18);
+			YoldaKit.add(col, YoldaKit.segmented(ctx, new String[]{"Android Auto", "Yolda içinde"}, inAppMap(ctx) ? 1 : 0, i -> {
+				setInAppMap(ctx, i == 1);
+				render();
+			}), 8);
+			YoldaKit.add(col, YoldaKit.pill(ctx, inAppMap(ctx) ? "Haritayı aç" : "Android Auto haritasını aç", YoldaKit.Kind.PRIMARY,
+					R.drawable.yi_nav, v -> {
+						if (inAppMap(ctx) || !carNav(a, null)) HomeFragment.openWeb(a, "https://www.google.com/maps");
+					}), 10);
+			if (!blocked) col.addView(carNavStatus(ctx), new LinearLayout.LayoutParams(-1, -2));
 		}
 		YoldaKit.add(col, YoldaKit.text(ctx, (wz ? "Waze" : "Google Haritalar")
 				+ " yol tarifini başlatır; araç ekranında navigasyon açılır. Müzik ve yayın Yolda'da devam eder.", 13, false, t.muted), 16);
@@ -432,17 +436,19 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private View nearby(Context ctx, @DrawableRes int ic, String title, String query, int c1, int c2) {
-		return card(ctx, ic, title, "Yakındakiler", c1, c2, v -> showNearby(ctx, query));
+		// ortak camda altı kutuda da aynı "Yakındakiler" yazmaz: ad büyür, bütün yerler ilk bakışta sığar
+		return card(ctx, ic, title, YoldaPane.wanted(ctx) ? null : "Yakındakiler", c1, c2, v -> showNearby(ctx, query));
 	}
 
 	@SuppressLint("ClickableViewAccessibility")
-	private View card(Context ctx, @DrawableRes int ic, String title, String sub, int c1, int c2,
+	private View card(Context ctx, @DrawableRes int ic, String title, @Nullable String sub, int c1, int c2,
 										View.OnClickListener click) {
 		LinearLayout c = YoldaKit.card(ctx, 10, 20);
-		c.setGravity(Gravity.CENTER_HORIZONTAL);
+		boolean pane = YoldaPane.wanted(ctx);
+		c.setGravity(pane ? Gravity.CENTER : Gravity.CENTER_HORIZONTAL);
 		c.setClickable(true);
 		c.setFocusable(true);
-		c.setContentDescription(title + ", " + sub);
+		c.setContentDescription(title + ", " + ((sub == null) ? "Yakındakiler" : sub));
 		c.setOnClickListener(v -> {
 			YoldaStyle.haptic(v);
 			click.onClick(v);
@@ -456,13 +462,14 @@ public class NavFragment extends MainActivityFragment {
 		});
 		FrameLayout ib = new FrameLayout(ctx);
 		ib.setBackground(YoldaStyle.appIcon(ctx, c1, c2, 16));
-		ib.addView(icon(ctx, ic, 0xFFFFFFFF), new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
-		c.addView(ib, sq(52));
+		ib.addView(icon(ctx, ic, 0xFFFFFFFF), new FrameLayout.LayoutParams(dp(pane ? 24 : 28), dp(pane ? 24 : 28), Gravity.CENTER));
+		c.addView(ib, sq(pane ? 44 : 52));
 		TextView tt = YoldaKit.one(ctx, title, 15, true, t.ink);
 		tt.setGravity(Gravity.CENTER);
 		LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
-		tp.topMargin = dp(8);
+		tp.topMargin = dp(pane ? 6 : 8);
 		c.addView(tt, tp);
+		if (sub == null) return c;
 		TextView st = YoldaKit.one(ctx, sub, 11, false, t.muted);
 		st.setGravity(Gravity.CENTER);
 		LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);

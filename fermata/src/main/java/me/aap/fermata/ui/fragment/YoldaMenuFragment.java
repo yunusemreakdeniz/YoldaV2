@@ -95,6 +95,12 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		YoldaStyle.applyScreenBackground(root, t);
 		MainActivityDelegate a = getActivityDelegate();
 		AddonManager am = AddonManager.get();
+		if (me.aap.fermata.ui.view.YoldaPane.wanted(ctx)) {
+			root.removeAllViews();
+			lastScroll = null;
+			paneMenu(ctx, a, am);
+			return;
+		}
 
 		ScrollView scroll = new ScrollView(ctx);
 		scroll.setVerticalScrollBarEnabled(false);
@@ -140,6 +146,90 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		col.addView(groups, glp);
 
 		addCarStatus(ctx, a, col);
+	}
+
+	/** Yatay düzende menü: tek cam, bölümler ince çizgilerle ayrılan sıkı hücreler (kitaplık ve bağlantılar tek ekrana sığar). */
+	private void paneMenu(Context ctx, MainActivityDelegate a, AddonManager am) {
+		cells = true;
+		try {
+			LinearLayout col = YoldaKit.page(root, ctx);
+			boolean ready = YoldaInstaller.isCarReady(ctx) && YoldaInstaller.seenInCar(ctx);
+			col.addView(YoldaKit.header(ctx, "Menü", ready ? "Araç modu hazır" : null));
+			if (!ready) addCarStatus(ctx, a, col);
+			section(ctx, col, libraryGroup(ctx, a), 160);
+			section(ctx, col, linksGroup(ctx, a, am), 160);
+			section(ctx, col, settingsGroup(ctx, a), 240);
+			if (ready) addCarStatus(ctx, a, col);
+		} finally {
+			cells = false;
+		}
+	}
+
+	private static void section(Context ctx, LinearLayout col, LinearLayout g, int minCell) {
+		String title = String.valueOf(((TextView) g.getChildAt(0)).getText());
+		java.util.List<View> all = new java.util.ArrayList<>();
+		for (int i = 1; i < g.getChildCount(); i++) all.add(g.getChildAt(i));
+		g.removeAllViews();
+		for (View v : all) me.aap.fermata.ui.view.YoldaPane.kind(v, me.aap.fermata.ui.view.YoldaPane.CARD);
+		YoldaKit.add(col, YoldaKit.label(ctx, title), 14);
+		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, minCell, 0, all), 4);
+	}
+
+	/** Satır yerine ortak camın hücresi üretilsin. */
+	private boolean cells;
+
+	/** Hücre: solda simge, sağda ad ve altında değeri. */
+	private View cell(Context ctx, @DrawableRes int ic, String label, int c1, int c2, View.OnClickListener click) {
+		LinearLayout r = YoldaKit.hbox(ctx);
+		r.setMinimumHeight(dp(54));
+		r.setPadding(dp(14), dp(5), dp(8), dp(5));
+		r.setClickable(true);
+		r.setFocusable(true);
+		r.setContentDescription(label);
+		r.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			click.onClick(v);
+		});
+		FrameLayout d = new FrameLayout(ctx);
+		d.setBackground(YoldaStyle.appIcon(ctx, c1, c2, 11));
+		ImageView iv = new ImageView(ctx);
+		iv.setImageResource(ic);
+		iv.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
+		d.addView(iv, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
+		r.addView(d, new LinearLayout.LayoutParams(dp(36), dp(36)));
+		String s = label.replace(" · dokun: değiştir", "").replace(" · değiştir", "");
+		int cut = s.indexOf(": "), par = s.indexOf(" (");
+		boolean dot = false;
+		if (cut < 0) {
+			cut = s.indexOf(" · ");
+			dot = cut > 0;
+		}
+		if ((par > 0) && ((cut < 0) || (par < cut))) { // "Sesli yanıt (Merhaba Yolda konuşsun): Açık": ayraç içi yer kaplamasın
+			int end = s.indexOf(')', par);
+			if (end > 0) {
+				s = s.substring(0, par) + s.substring(end + 1);
+				if (cut > 0) cut -= end + 1 - par;
+			}
+		}
+		LinearLayout tx = YoldaKit.vbox(ctx);
+		tx.setPadding(dp(10), 0, 0, 0);
+		TextView n = text(ctx, (cut > 0) ? s.substring(0, cut) : s, 15, true);
+		n.setMaxLines(2);
+		n.setEllipsize(android.text.TextUtils.TruncateAt.END);
+		n.setIncludeFontPadding(false);
+		tx.addView(n);
+		if (cut > 0) {
+			TextView v = text(ctx, s.substring(cut + (dot ? 3 : 2)), 13, false);
+			v.setTextColor(0xCCFFFFFF);
+			v.setMaxLines(2);
+			v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+			v.setIncludeFontPadding(false);
+			LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-2, -2);
+			vp.topMargin = dp(2);
+			tx.addView(v, vp);
+		}
+		r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
+		return r;
 	}
 
 	/** Grup kurulurken satır yerine kutu üretilsin. */
@@ -521,6 +611,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		st.setGravity(Gravity.CENTER_VERTICAL);
 		st.setPadding(dp(18), dp(16), dp(18), dp(16));
 		st.setBackground(YoldaStyle.glass(ctx, t, 22));
+		me.aap.fermata.ui.view.YoldaPane.kind(st, me.aap.fermata.ui.view.YoldaPane.CARD);
 		st.setClickable(true);
 		st.setOnClickListener(v -> YoldaSetupFragment.openWizard(a));
 		TextView stt = text(ctx, ok
@@ -821,6 +912,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 	}
 
 	private View item(Context ctx, @DrawableRes int ic, String label, int c1, int c2, View.OnClickListener click) {
+		if (cells) return cell(ctx, ic, label, c1, c2, click);
 		if (tiled) return tile(ctx, ic, label, c1, c2, click);
 		LinearLayout r = new LinearLayout(ctx);
 		r.setOrientation(LinearLayout.HORIZONTAL);

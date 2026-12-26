@@ -270,6 +270,36 @@ public final class YoldaOne {
 		}
 	}
 
+	/** Yatayda kayan ışık: önde giden kenar hızlı, arkadaki yavaş; ışık uzar, sonra toplanır. */
+	static final class Slide {
+		float l = -1, r = -1;
+		private long last;
+
+		void start() {
+			last = 0;
+		}
+
+		/** Bir kare ilerler; hedefe varmadıysa true. */
+		boolean step(float tl, float tr) {
+			long now = SystemClock.uptimeMillis();
+			if ((l < 0) || YoldaMotion.still()) {
+				l = tl;
+				r = tr;
+			} else {
+				float dt = (last == 0) ? .016f : Math.min(.05f, (now - last) / 1000f);
+				boolean right = tl > l;
+				l += (tl - l) * Math.min(1f, dt * (right ? 9 : 20));
+				r += (tr - r) * Math.min(1f, dt * (right ? 20 : 9));
+			}
+			last = now;
+			if (Math.abs(l - tl) + Math.abs(r - tr) > 1) return true;
+			l = tl;
+			r = tr;
+			last = 0;
+			return false;
+		}
+	}
+
 	// ---- alt şerit ----
 
 	/** Dört düğmenin tek camı: seçilen düğmenin altında sıvı bir ışık vardır, parmağa doğru uzayıp toplanarak kayar. */
@@ -277,8 +307,7 @@ public final class YoldaOne {
 		private static int chosen;
 		private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final float d;
-		private float l = -1, r = -1;
-		private long last;
+		private final Slide at = new Slide();
 		private int fillH;
 
 		public Dock(Context ctx, boolean car) {
@@ -303,7 +332,7 @@ public final class YoldaOne {
 
 		public void choose(int i) {
 			chosen = i;
-			last = 0;
+			at.start();
 			invalidate();
 		}
 
@@ -313,30 +342,15 @@ public final class YoldaOne {
 			if (getChildCount() == 0) return;
 			View v = getChildAt(Math.max(0, Math.min(getChildCount() - 1, chosen)));
 			float in = 5 * d, tl = v.getLeft() + in, tr = v.getRight() - in, h = getHeight();
-			long now = SystemClock.uptimeMillis();
-			if ((l < 0) || YoldaMotion.still()) {
-				l = tl;
-				r = tr;
-			} else { // önde giden kenar hızlı, arkadaki yavaş: ışık uzar, sonra toplanır
-				float dt = (last == 0) ? .016f : Math.min(.05f, (now - last) / 1000f);
-				boolean right = tl > l;
-				l += (tl - l) * Math.min(1f, dt * (right ? 9 : 20));
-				r += (tr - r) * Math.min(1f, dt * (right ? 20 : 9));
-			}
-			last = now;
+			boolean more = at.step(tl, tr);
 			if (fillH != getHeight()) {
 				fillH = getHeight();
 				p.setShader(new LinearGradient(0, in, 0, h - in, 0x52FFFFFF, 0x1AFFFFFF, Shader.TileMode.CLAMP));
 			}
 			float q = (h - 2 * in) / 2;
-			c.drawRoundRect(l, in, r, h - in, q, q, p);
-			c.drawRoundRect(l, in, r, h - in, q, q, line);
-			if (Math.abs(l - tl) + Math.abs(r - tr) > 1) postInvalidateOnAnimation();
-			else {
-				l = tl;
-				r = tr;
-				last = 0;
-			}
+			c.drawRoundRect(at.l, in, at.r, h - in, q, q, p);
+			c.drawRoundRect(at.l, in, at.r, h - in, q, q, line);
+			if (more) postInvalidateOnAnimation();
 		}
 	}
 
@@ -410,7 +424,11 @@ public final class YoldaOne {
 		host.getLocationOnScreen(o);
 		page.getLocationOnScreen(a);
 		float d = page.getResources().getDisplayMetrics().density;
-		float[] to = {a[0] - o[0] + 8 * d, a[1] - o[1] + 8 * d, a[0] - o[0] + page.getWidth() - 8 * d, a[1] - o[1] + page.getHeight() - 8 * d};
+		boolean pane = !home && YoldaPane.is(host); // sayfaların ortak camı: kabın kendisi dokunulan camdan büyür
+		float e8 = pane ? 0 : 8 * d;
+		float[] to = {a[0] - o[0] + e8, a[1] - o[1] + e8, a[0] - o[0] + page.getWidth() - e8, a[1] - o[1] + page.getHeight() - e8};
+		Rect grown = pane ? new Rect() : null;
+		if (pane) YoldaPane.reveal(host, grown);
 		float[] from = {s[0] - o[0], s[1] - o[1], s[2] - o[0], s[3] - o[1]};
 		GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x47FFFFFF, 0x1FFFFFFF, 0x2EFFFFFF});
 		g.setCornerRadius(RADIUS * d);
@@ -425,6 +443,11 @@ public final class YoldaOne {
 			g.setBounds(Math.round(from[0] + (to[0] - from[0]) * k), Math.round(from[1] + (to[1] - from[1]) * k),
 					Math.round(from[2] + (to[2] - from[2]) * k), Math.round(from[3] + (to[3] - from[3]) * k));
 			g.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, (1 - t) / .45f))));
+			if (grown != null) {
+				grown.set(g.getBounds());
+				if (!grown.intersect(0, 0, host.getWidth(), host.getHeight())) grown.set(0, 0, host.getWidth(), host.getHeight());
+				host.invalidateOutline();
+			}
 			host.invalidate();
 			if (home) return; // ana sayfanın camları kendi sırasıyla gelir
 			float in = Math.max(0f, Math.min(1f, (t - .3f) / .6f));
@@ -436,6 +459,7 @@ public final class YoldaOne {
 			public void onAnimationEnd(@NonNull Animator x) {
 				if (running == an) running = null;
 				host.getOverlay().remove(g);
+				if (grown != null) YoldaPane.reveal(host, null);
 				page.setAlpha(1f);
 				page.setTranslationY(0f);
 			}

@@ -414,6 +414,10 @@ public class RadarFragment extends MainActivityFragment {
 				}
 			});
 		}
+		if (me.aap.fermata.ui.view.YoldaPane.wanted(ctx)) { // ortak camda satırlar ince çizgiyle ayrılır
+			me.aap.fermata.ui.view.YoldaPane.kind(row, me.aap.fermata.ui.view.YoldaPane.CARD);
+			return row;
+		}
 		LinearLayout wrap = new LinearLayout(ctx);
 		wrap.setPadding(0, 0, 0, (int) (8 * d));
 		wrap.addView(row, new LinearLayout.LayoutParams(-1, -2));

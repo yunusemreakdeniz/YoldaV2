@@ -35,6 +35,8 @@ import me.aap.fermata.R;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.YoldaJank;
+import me.aap.fermata.ui.view.YoldaPane;
+import me.aap.fermata.ui.view.YoldaStrip;
 import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.utils.log.Log;
 
@@ -53,7 +55,7 @@ public class ChannelsFragment extends MainActivityFragment {
 	private final List<String> groups = new ArrayList<>();
 	private YoldaStyle.Theme t;
 	private LinearLayout grid;
-	private LinearLayout chips;
+	private YoldaStrip chips;
 	private TextView status;
 	private String group = ALL;
 	/** TV | Radyo segmenti (şartname 3.2). */
@@ -108,7 +110,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		col.setOrientation(LinearLayout.VERTICAL);
 		MainActivityDelegate a = getActivityDelegate();
 		boolean carUi = a.isCarActivity();
-		col.setPadding(dp(YoldaStyle.edge(ctx, 18)), dp(YoldaStyle.v5Wanted(ctx) ? YoldaStyle.TOP : carUi ? 8 : 14), dp(YoldaStyle.edge(ctx, 18)), 0);
+		col.setPadding(dp(YoldaStyle.edge(ctx, 18)), dp(YoldaStyle.v5Wanted(ctx) ? YoldaStyle.top(ctx) : carUi ? 8 : 14), dp(YoldaStyle.edge(ctx, 18)), 0);
 		root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
 		// Başlık: "Kanallar" · sayı · Gelişmiş (Fermata'nın liste ekleme/düzenleme ekranı)
@@ -222,11 +224,11 @@ public class ChannelsFragment extends MainActivityFragment {
 			}
 		});
 		// Grup çipleri
-		chips = new LinearLayout(ctx);
-		chips.setOrientation(LinearLayout.HORIZONTAL);
+		chips = new YoldaStrip(ctx);
 		HorizontalScrollView hs = new HorizontalScrollView(ctx);
 		hs.setHorizontalScrollBarEnabled(false);
 		hs.addView(chips);
+		YoldaStrip.soften(hs);
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
 		hlp.topMargin = dp(YoldaStyle.gap(ctx, carUi ? 8 : 12));
 		col.addView(hs, hlp);
@@ -234,6 +236,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		// Son açılanlar artık üstteki kapsülde menü (↺): şerit kanallara yer bırakır
 
 		ScrollView scroll = new ScrollView(ctx);
+		YoldaPane.soften(scroll);
 		scroll.setClipToPadding(false);
 		grid = new LinearLayout(ctx);
 		grid.setOrientation(LinearLayout.VERTICAL);
@@ -380,21 +383,14 @@ public class ChannelsFragment extends MainActivityFragment {
 			if (RADIO_GROUP.equals(g)) continue; // Radyo ayrı segmentte
 			if (radio && !ALL.equals(g) && !FAV.equals(g)) continue;
 			boolean on = g.equals(group);
-			// tasarım: seçili çip açık dolgulu, koyu yazı; diğerleri cam
-			TextView c = text(ctx, g, 15, true, on ? YoldaStyle.onAccent(ctx) : 0xFFFFFFFF);
-			c.setPadding(dp(18), dp(10), dp(18), dp(10));
-			c.setMinHeight(dp(44));
-			c.setGravity(Gravity.CENTER);
-			c.setBackground(on ? YoldaStyle.accentFill(ctx, 999) : YoldaStyle.glass(ctx, t, 999));
+			TextView c = text(ctx, g, 15, true, on ? YoldaStrip.ink(ctx) : 0xFFFFFFFF);
 			c.setClickable(true);
 			c.setOnClickListener(v -> {
 				group = g;
 				showChips();
 				showGrid();
 			});
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-			lp.rightMargin = dp(10);
-			chips.addView(c, lp);
+			chips.tab(c, on, 18);
 		}
 	}
 

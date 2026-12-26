@@ -806,7 +806,7 @@ public final class YoldaStyle {
 	}
 
 	public static int searchLeftDp() {
-		if (v5) return INSET;
+		if (v5) return YoldaPane.SIDE;
 		if (pageBar) return 12; // v5 / sayfa çubuğu: kabuk yok, alanın kendi kenarı
 		if (DECK) return 16 + shellOffsetDp + VOICE_DP + 12; // V2: sesli düğmenin sağında, aynı hizada (araçta gövde zaten kaydırılmış)
 		return railMode ? 18 : 22; // sesli asistan artık alt menünün yanında
@@ -1163,14 +1163,14 @@ public final class YoldaStyle {
 	public static boolean endAbove(View scroll, int barDp) {
 		Context c = scroll.getContext();
 		if (!v5Wanted(c) || !(scroll.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams lp)) return false;
-		lp.bottomMargin = Math.round((INSET + barDp + GAP) * c.getResources().getDisplayMetrics().density);
+		lp.bottomMargin = Math.round((YoldaPane.SIDE + barDp + GAP) * c.getResources().getDisplayMetrics().density);
 		scroll.setLayoutParams(lp);
 		return true;
 	}
 
 	/** Sayfanın iç kenar payı: sol sütunlu düzende ortak, öteki düzenlerde verilen (dp). */
 	public static int edge(android.content.Context c, int other) {
-		return v5Wanted(c) ? INSET : other;
+		return v5Wanted(c) ? YoldaPane.SIDE : other;
 	}
 
 	/** Kartlar / düğmeler arası: sol sütunlu düzende ortak, öteki düzenlerde verilen (dp). */
@@ -1180,7 +1180,7 @@ public final class YoldaStyle {
 
 	/** Sayfa yan boşluğu (dp). */
 	public static int side(android.content.Context c) {
-		if (v5Wanted(c)) return INSET;
+		if (v5Wanted(c)) return YoldaPane.SIDE;
 		int w = widthDp(c);
 		return (w < 600) ? 18 : (w < 900) ? 28 : 44;
 	}
@@ -1231,13 +1231,13 @@ public final class YoldaStyle {
 	public static volatile int cutoutTopPx;
 
 	public static int top(android.content.Context c) {
-		if (v5Wanted(c)) return TOP;
+		if (v5Wanted(c)) return 6; // sayfa ortak camın içinde
 		return (compact(c) || shortScreen(c)) ? 16 : 28;
 	}
 
 	/** Alt menü + sesli asistan düğmesinin altında içerik kalmasın diye alt boşluk (dp). */
 	public static int bottom(android.content.Context c) {
-		if (v5) return INSET;
+		if (v5) return YoldaPane.SIDE;
 		if (pageBar) return 16; // sayfa çubuğu yanda / üstte: altta yüzen düğme yok (kurulumda içeriğe yer kalmıyordu)
 		return 100; // v5: altta yüzen düğme / çubuk yok
 	}

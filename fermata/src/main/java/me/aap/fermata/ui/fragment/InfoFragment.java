@@ -183,7 +183,7 @@ public class InfoFragment extends MainActivityFragment {
 		Calendar c = Calendar.getInstance();
 		int now = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
 		YoldaInfo.Prayer nx = YoldaInfo.next(prayers, now);
-		LinearLayout[] cs = YoldaKit.columns(col, 1, 1);
+		LinearLayout[] cs = YoldaKit.columns(col, 1, 1, 480);
 		if (nx != null) {
 			LinearLayout hero = YoldaKit.tinted(ctx, YoldaKit.accent(ctx), 18);
 			hero.addView(YoldaKit.label(ctx, "Sıradaki vakit"));

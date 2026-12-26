@@ -92,6 +92,16 @@ public final class YoldaMotion {
 			return;
 		}
 		float d = v.getResources().getDisplayMetrics().density;
+		if ((v.getParent() instanceof View f) && YoldaPane.is(f)) { // cam yerinde durur, içindeki değişir
+			tappedAt = 0;
+			v.setScaleX(1f);
+			v.setScaleY(1f);
+			v.setAlpha(0f);
+			v.setTranslationY(reduced ? 0f : 10 * d);
+			v.animate().alpha(1f).translationY(0f).setDuration(ms + 60).setInterpolator(new DecelerateInterpolator(1.8f))
+					.withEndAction(() -> settle(v)).start();
+			return;
+		}
 		if (!reduced && (android.os.SystemClock.uptimeMillis() - tappedAt < 900) && (v.getWidth() > 0)) {
 			tappedAt = 0;
 			int[] at = new int[2];

@@ -255,6 +255,7 @@ public class BodyLayout extends SplitLayout
 			if (eng != null) eng.setVideoHidden(mode == Mode.FRAME);
 		} catch (Throwable ignore) {
 		}
+		pane();
 		if (mode != Mode.FRAME) YoldaAmbient.poke(a);
 		a.fireBroadcastEvent(MODE_CHANGED);
 	}
@@ -280,8 +281,18 @@ public class BodyLayout extends SplitLayout
 		setMode(getMode());
 	}
 
+	/** İç sayfaların ortak camını sayfaya göre kurar ya da kaldırır. */
+	public void pane() {
+		try {
+			YoldaPane.apply(getActivity(), this);
+		} catch (Throwable ex) {
+			me.aap.utils.log.Log.e(ex, "Sayfanın camı kurulamadı");
+		}
+	}
+
 	@Override
 	public void onActivityEvent(MainActivityDelegate a, long e) {
+		if (e == FRAGMENT_CHANGED) pane(); // önce cam: yeni sayfa doğru boyda yerleşsin
 		if (handleActivityDestroyEvent(a, e)) {
 			FermataServiceUiBinder b = a.getMediaServiceBinder();
 			b.removeBroadcastListener(this);

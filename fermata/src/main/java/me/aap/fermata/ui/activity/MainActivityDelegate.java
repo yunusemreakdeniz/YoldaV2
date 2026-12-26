@@ -2217,6 +2217,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		Context ctx = getContext();
 		appliedTheme = me.aap.fermata.ui.view.YoldaStyle.index(ctx);
 		me.aap.fermata.ui.view.YoldaStyle.refreshBackdrop(ctx);
+		if (body != null) body.pane(); // iç sayfaların ortak camı yeni görünümde
 		if (yoldaStageBg && (yoldaStageView != null)) paintStage(yoldaStageView);
 		try {
 			if (navBar instanceof me.aap.fermata.ui.view.FermataNavBarView nb) nb.applyYoldaPill();

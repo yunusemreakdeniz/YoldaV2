@@ -152,7 +152,7 @@ public class StatusFragment extends MainActivityFragment {
 		boxes.add(YoldaKit.stat(ctx, 0, 0, "Sinyal", (sg >= 0) ? (sg + "/4") : "?", "Mobil şebeke"));
 		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 84, 8, boxes).fillRow(), 16); // araçta üç kutu satırı doldurur ("Veri sayılmıy…" kesiliyordu)
 
-		LinearLayout[] cs = YoldaKit.columns(col, 1, 1);
+		LinearLayout[] cs = YoldaKit.columns(col, 1, 1, 480);
 		// Mobil veri
 		long used = YoldaData.usedThisMonth(ctx);
 		int lim = YoldaData.limitMb(ctx);

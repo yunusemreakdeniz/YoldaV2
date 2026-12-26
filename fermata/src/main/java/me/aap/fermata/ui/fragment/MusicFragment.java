@@ -39,6 +39,8 @@ import me.aap.fermata.media.yt.YtOffline;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.YoldaDownloadButton;
 import me.aap.fermata.ui.view.YoldaNowPlaying;
+import me.aap.fermata.ui.view.YoldaPane;
+import me.aap.fermata.ui.view.YoldaStrip;
 import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.utils.log.Log;
 
@@ -66,7 +68,7 @@ public class MusicFragment extends MainActivityFragment {
 
 	private YoldaStyle.Theme t;
 	private LinearLayout content;
-	private LinearLayout chips;
+	private YoldaStrip chips;
 	private TextView status;
 	private EditText search;
 	private String chip = HOME;
@@ -125,7 +127,7 @@ public class MusicFragment extends MainActivityFragment {
 		YoldaStyle.applyScreenBackground(root, t);
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(0, dp(12), 0, 0);
+		col.setPadding(0, dp(YoldaStyle.v5Wanted(ctx) ? YoldaStyle.top(ctx) : 12), 0, 0);
 		root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
 		// Üst çubuk: YouTube Music logosu + "Music", sağda durum
@@ -171,17 +173,18 @@ public class MusicFragment extends MainActivityFragment {
 		col.addView(top);
 
 		// Ruh hâli çipleri (YouTube Music'teki gibi kaydırılabilir)
-		chips = new LinearLayout(ctx);
-		chips.setOrientation(LinearLayout.HORIZONTAL);
+		chips = new YoldaStrip(ctx);
 		chips.setPadding(dp(side), 0, dp(side), 0);
 		HorizontalScrollView hs = new HorizontalScrollView(ctx);
 		hs.setHorizontalScrollBarEnabled(false);
 		hs.addView(chips);
+		YoldaStrip.soften(hs);
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
 		hlp.topMargin = dp(YoldaStyle.gap(ctx, 14));
 		col.addView(hs, hlp);
 
 		ScrollView sv = new ScrollView(ctx);
+		YoldaPane.soften(sv);
 		sv.setVerticalScrollBarEnabled(false);
 		sv.setClipToPadding(false);
 		content = new LinearLayout(ctx);
@@ -306,23 +309,10 @@ public class MusicFragment extends MainActivityFragment {
 		for (String[] m : MOODS) all.add(m[0]);
 		for (String g : all) {
 			boolean sel = g.equals(chip);
-			TextView c = text(ctx, g, 15, true, sel ? me.aap.fermata.ui.view.YoldaGlass.primaryInk(ctx, 0xFF0B0E2A) : t.ink);
-			c.setPadding(dp(16), dp(9), dp(16), dp(9));
-			c.setMinHeight(dp(getActivityDelegate().isCarActivity() ? 52 : 44));
-			c.setGravity(Gravity.CENTER);
-			if (sel) { // YouTube Music'teki gibi seçili çip beyaz
-				GradientDrawable w = new GradientDrawable();
-				w.setColor(me.aap.fermata.ui.view.YoldaGlass.primary(ctx, 0xF2FFFFFF));
-				w.setCornerRadius(dp(999));
-				me.aap.fermata.ui.view.YoldaGlass.paint(c, w);
-			} else {
-				c.setBackground(YoldaStyle.glass(ctx, t, 999));
-			}
+			TextView c = text(ctx, g, 15, true, sel ? YoldaStrip.ink(ctx) : t.ink);
 			c.setClickable(true);
 			c.setOnClickListener(v -> selectChip(g));
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-			if (chips.getChildCount() > 0) lp.leftMargin = dp(YoldaStyle.gap(ctx, 8));
-			chips.addView(c, lp);
+			chips.tab(c, sel, 16);
 		}
 	}
 

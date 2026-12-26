@@ -82,6 +82,7 @@ public final class YoldaKit {
 	public static TextView label(Context c, String s, int color) {
 		TextView v = one(c, s.toUpperCase(new java.util.Locale("tr")), 12, true, color);
 		v.setLetterSpacing(0.1f);
+		YoldaPane.kind(v, YoldaPane.LABEL);
 		return v;
 	}
 
@@ -124,6 +125,7 @@ public final class YoldaKit {
 		LinearLayout l = vbox(c);
 		l.setBackground(YoldaStyle.glass(c, theme(c), radiusDp));
 		l.setPadding(dp(c, padDp), dp(c, padDp), dp(c, padDp), dp(c, padDp));
+		YoldaPane.kind(l, YoldaPane.CARD);
 		return l;
 	}
 
@@ -135,6 +137,7 @@ public final class YoldaKit {
 		g.setColor((color & 0x00FFFFFF) | 0x24000000);
 		g.setStroke(Math.max(1, dp(c, 1)), (color & 0x00FFFFFF) | 0x80000000);
 		YoldaGlass.paint(l, g);
+		YoldaPane.kind(l, YoldaPane.HERO);
 		l.setPadding(dp(c, padDp), dp(c, padDp), dp(c, padDp), dp(c, padDp));
 		return l;
 	}
@@ -142,6 +145,11 @@ public final class YoldaKit {
 	/** Seçili kutu: vurgu kenarlı. */
 	public static void select(View v, boolean on) {
 		Context c = v.getContext();
+		YoldaPane.kind(v, on ? YoldaPane.SELECTED : YoldaPane.CARD);
+		if (YoldaPane.flattened(v)) {
+			YoldaPane.flat(v);
+			return;
+		}
 		if (!on) {
 			v.setBackground(YoldaStyle.glass(c, theme(c), 18));
 			return;
@@ -159,6 +167,54 @@ public final class YoldaKit {
 		PageCol(Context c) {
 			super(c);
 			setOrientation(VERTICAL);
+		}
+
+		@Override
+		protected void onMeasure(int ws, int hs) {
+			if (YoldaPane.wanted(getContext())) YoldaPane.fit(this);
+			super.onMeasure(ws, hs);
+		}
+	}
+
+	/** Sayfa aynı yerde yeniden çizilince (bir seçenek değişti) kaydırma başa atmaz; sayfa kapanınca baştan başlar. */
+	private static final class PageScroll extends ScrollView {
+		private final View root;
+		private int keep;
+
+		PageScroll(Context c, View root) {
+			super(c);
+			this.root = root;
+			keep = (root.getTag(me.aap.fermata.R.id.yolda_scroll) instanceof Integer y) ? y : 0;
+			setVerticalScrollBarEnabled(false);
+			setClipToPadding(false);
+			if (YoldaPane.wanted(c)) { // içerik camın kenarında kesilmesin, solsun
+				setVerticalFadingEdgeEnabled(true);
+				setFadingEdgeLength(dp(c, 18));
+			}
+		}
+
+		@Override
+		protected void onLayout(boolean changed, int l, int t, int r, int b) {
+			super.onLayout(changed, l, t, r, b);
+			if (keep <= 0) return;
+			int y = keep;
+			keep = 0;
+			scrollTo(0, y);
+		}
+
+		@Override
+		protected void onScrollChanged(int l, int t, int ol, int ot) {
+			super.onScrollChanged(l, t, ol, ot);
+			if (isAttachedToWindow()) root.setTag(me.aap.fermata.R.id.yolda_scroll, t);
+		}
+
+		@Override
+		public void onVisibilityAggregated(boolean visible) {
+			super.onVisibilityAggregated(visible);
+			if (!visible && (root.getVisibility() != VISIBLE)) {
+				root.setTag(me.aap.fermata.R.id.yolda_scroll, 0);
+				scrollTo(0, 0);
+			}
 		}
 	}
 
@@ -182,9 +238,7 @@ public final class YoldaKit {
 	/** Kaydırılan sayfa: kenar boşlukları tutarlı, altta oynatıcıya yer. */
 	public static LinearLayout page(FrameLayout root, Context c) {
 		YoldaStyle.applyScreenBackground(root, theme(c));
-		ScrollView sv = new ScrollView(c);
-		sv.setVerticalScrollBarEnabled(false);
-		sv.setClipToPadding(false);
+		ScrollView sv = new PageScroll(c, root);
 		LinearLayout col = new PageCol(c);
 		boolean w = wide(c);
 		col.setPadding(dp(c, YoldaStyle.side(c)), dp(c, YoldaStyle.top(c)), dp(c, YoldaStyle.side(c)), dp(c, YoldaStyle.edge(c, w ? 24 : 160)));
@@ -251,8 +305,13 @@ public final class YoldaKit {
 
 	/** İki sütun: kullanılabilir genişlik 560 dp'yi geçince yan yana, değilse alt alta. Döner: [sol, sağ]. */
 	public static LinearLayout[] columns(LinearLayout parent, float leftWeight, float rightWeight) {
+		return columns(parent, leftWeight, rightWeight, 560);
+	}
+
+	/** {@code minDp}: bu genişlikten sonra yan yana (kısa satırlı sayfalar araçta da iki sütun olabilir). */
+	public static LinearLayout[] columns(LinearLayout parent, float leftWeight, float rightWeight, int minDp) {
 		Context c = parent.getContext();
-		Adaptive box = new Adaptive(c, leftWeight, rightWeight);
+		Adaptive box = new Adaptive(c, leftWeight, rightWeight, minDp);
 		LinearLayout l = new PageCol(c), r = new PageCol(c);
 		box.addView(l);
 		box.addView(r);
@@ -263,9 +322,32 @@ public final class YoldaKit {
 	/** Genişliğe göre yönünü kendisi seçen iki sütunlu kutu (araçta sol sütunun yanındaki alan dar kalabilir). */
 	public static final class Adaptive extends LinearLayout {
 		private final float lw, rw;
+		private final int minDp;
+		/** Ortak camda: sütunların arasında boşluk değil ince çizgi. */
+		private boolean joined;
+		private YoldaPane.Rule rule;
 
-		Adaptive(Context c, float lw, float rw) {
+		void join() {
+			joined = true;
+			rule = new YoldaPane.Rule(getContext());
+			setClipChildren(false);
+			setTag(null); // paylar yeniden hesaplansın
+		}
+
+		@Override
+		protected void dispatchDraw(@androidx.annotation.NonNull android.graphics.Canvas c) {
+			super.dispatchDraw(c);
+			if (!joined || (getChildCount() != 2)) return;
+			View a = getChildAt(0), b = getChildAt(1);
+			if ((a.getHeight() == 0) || (b.getHeight() == 0)) return;
+			int s = dp(getContext(), YoldaPane.SIDE);
+			if (getOrientation() == HORIZONTAL) rule.down(c, (a.getRight() + b.getLeft()) / 2f, 0, getHeight());
+			else rule.across(c, -s, getWidth() + s, b.getTop());
+		}
+
+		Adaptive(Context c, float lw, float rw, int minDp) {
 			super(c);
+			this.minDp = minDp;
 			this.lw = lw;
 			this.rw = rw;
 		}
@@ -273,19 +355,24 @@ public final class YoldaKit {
 		@Override
 		protected void onMeasure(int ws, int hs) {
 			int w = MeasureSpec.getSize(ws);
-			boolean side = (MeasureSpec.getMode(ws) != MeasureSpec.UNSPECIFIED) && (w >= dp(getContext(), 560));
+			boolean side = (MeasureSpec.getMode(ws) != MeasureSpec.UNSPECIFIED) && (w >= dp(getContext(), minDp))
+					&& (getChildCount() == 2) && !blank(getChildAt(0)) && !blank(getChildAt(1)); // tek dolu sütun bütün genişliği alır
 			if ((getChildCount() == 2) && ((getOrientation() == HORIZONTAL) != side || (getTag() == null))) {
 				setTag(Boolean.TRUE);
 				setOrientation(side ? HORIZONTAL : VERTICAL);
 				LayoutParams a = side ? new LayoutParams(0, -2, lw) : new LayoutParams(-1, -2);
 				LayoutParams b = side ? new LayoutParams(0, -2, rw) : new LayoutParams(-1, -2);
-				if (side) b.leftMargin = dp(getContext(), YoldaStyle.gap(getContext(), 14));
-				else b.topMargin = dp(getContext(), YoldaStyle.gap(getContext(), 14));
+				if (side) b.leftMargin = dp(getContext(), joined ? (2 * YoldaPane.SIDE) : YoldaStyle.gap(getContext(), 14));
+				else b.topMargin = joined ? 0 : dp(getContext(), YoldaStyle.gap(getContext(), 14));
 				getChildAt(0).setLayoutParams(a);
 				getChildAt(1).setLayoutParams(b);
 			}
 			super.onMeasure(ws, hs);
 		}
+	}
+
+	private static boolean blank(View v) {
+		return (v instanceof ViewGroup g) && (g.getChildCount() == 0);
 	}
 
 	/** Kullanılabilir genişliğe göre sütun sayısı seçen ızgara (ör. kanal logoları). */
@@ -296,17 +383,55 @@ public final class YoldaKit {
 		/** Hepsi tek satıra sığıyorsa boş sütun bırakmadan satırı doldurur (az sayıda değer kutusu için). */
 		private boolean fillRow;
 
+		/** Satırlar eşit dolsun: 8 kutu 5 + 3 değil 4 + 4. */
+		private boolean even;
+
+		public AutoGrid even() {
+			even = true;
+			return this;
+		}
+
 		public AutoGrid fillRow() {
 			fillRow = true;
 			return this;
+		}
+
+		/** Ortak camda: hücreler ayrı kutu değil, ince çizgilerle bölünmüş tek tablo. */
+		private final boolean joined;
+		@Nullable
+		private YoldaPane.Rule rule;
+
+		boolean joined() {
+			return joined;
 		}
 
 		public AutoGrid(Context c, int minCellDp, int gapDp, java.util.List<View> cells) {
 			super(c);
 			setOrientation(VERTICAL);
 			this.minCellDp = minCellDp;
-			this.gapDp = YoldaStyle.gap(c, gapDp);
 			this.cells = cells;
+			joined = YoldaPane.wanted(c) && YoldaPane.allCards(cells);
+			this.gapDp = joined ? 0 : YoldaStyle.gap(c, gapDp);
+			if (!joined) return;
+			rule = new YoldaPane.Rule(c);
+			setClipChildren(false);
+			int s = dp(c, YoldaPane.SIDE), t = dp(c, 12);
+			for (View v : cells) {
+				YoldaPane.flat(v);
+				v.setPadding(s, Math.min(t, v.getPaddingTop()), Math.min(s, v.getPaddingRight()), Math.min(t, v.getPaddingBottom()));
+			}
+		}
+
+		@Override
+		protected void dispatchDraw(@androidx.annotation.NonNull android.graphics.Canvas c) {
+			super.dispatchDraw(c);
+			if (rule == null) return;
+			for (int i = 0; i < getChildCount(); i++) {
+				if (!(getChildAt(i) instanceof ViewGroup r)) continue;
+				if (i > 0) rule.across(c, 0, getWidth(), r.getTop());
+				for (int k = 1; k < r.getChildCount(); k++)
+					if (r.getChildAt(k) instanceof ViewGroup) rule.down(c, r.getLeft() + r.getChildAt(k).getLeft(), r.getTop(), r.getBottom());
+			}
 		}
 
 		@Override
@@ -314,6 +439,11 @@ public final class YoldaKit {
 			int w = MeasureSpec.getSize(ws);
 			int n = Math.max(1, (w + dp(getContext(), gapDp)) / dp(getContext(), minCellDp + gapDp));
 			if (fillRow && !cells.isEmpty()) n = Math.min(n, cells.size());
+			if (even) for (int k = Math.min(n, cells.size()); k * 2 > n; k--)
+				if ((k > 0) && (cells.size() % k == 0)) {
+					n = k;
+					break;
+				}
 			if (n != cols) {
 				cols = n;
 				removeAllViews();
@@ -321,7 +451,7 @@ public final class YoldaKit {
 				for (int i = 0; i < cells.size(); i += n) {
 					View[] rc = new View[n];
 					for (int k = 0; k < n; k++) rc[k] = (i + k < cells.size()) ? cells.get(i + k) : new View(getContext());
-					LinearLayout row = grid(getContext(), gapDp, rc);
+					LinearLayout row = joined ? cellRow(getContext(), rc) : grid(getContext(), gapDp, rc);
 					LayoutParams lp = new LayoutParams(-1, -2);
 					if (i > 0) lp.topMargin = dp(getContext(), gapDp);
 					addView(row, lp);
@@ -329,6 +459,15 @@ public final class YoldaKit {
 			}
 			super.onMeasure(ws, hs);
 		}
+	}
+
+	/** Çizgili tablonun satırı: hücreler bitişik ve aynı boyda. */
+	private static LinearLayout cellRow(Context c, View... cells) {
+		LinearLayout row = hbox(c);
+		row.setGravity(Gravity.TOP);
+		row.setClipChildren(false);
+		for (View v : cells) row.addView(v, new LinearLayout.LayoutParams(0, (v instanceof ViewGroup) ? -1 : 0, 1f));
+		return row;
 	}
 
 	/** Eşit genişlikte yan yana ızgara satırı. */
@@ -650,7 +789,8 @@ public final class YoldaKit {
 		for (int i = 0; i < rows.length; i++) {
 			if (i > 0) {
 				View sep = new View(c);
-				sep.setBackgroundColor(0x14FFFFFF);
+				if (YoldaPane.wanted(c)) sep.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0, 0x38FFFFFF, 0x38FFFFFF, 0}));
+				else sep.setBackgroundColor(0x14FFFFFF);
 				l.addView(sep, new LinearLayout.LayoutParams(-1, Math.max(1, dp(c, 1))));
 			}
 			l.addView(rows[i], new LinearLayout.LayoutParams(-1, -2));
@@ -736,23 +876,19 @@ public final class YoldaKit {
 		HorizontalScrollView hs = new HorizontalScrollView(c);
 		hs.setHorizontalScrollBarEnabled(false);
 		hs.setClipToPadding(false);
-		LinearLayout row = hbox(c);
+		YoldaStrip row = new YoldaStrip(c);
+		YoldaStrip.soften(hs);
 		for (int i = 0; i < items.length; i++) {
 			int k = i;
 			boolean on = i == active;
-			TextView t = one(c, items[i], 15, true, on ? primaryInk(c) : theme(c).ink);
-			t.setGravity(Gravity.CENTER);
-			t.setPadding(dp(c, 18), 0, dp(c, 18), 0);
-			t.setBackground(on ? primaryFill(c, 999) : YoldaStyle.glass(c, theme(c), 999));
+			TextView t = one(c, items[i], 15, true, on ? YoldaStrip.ink(c) : theme(c).ink);
 			t.setClickable(true);
 			t.setContentDescription(items[i] + (on ? ", seçili" : ""));
 			t.setOnClickListener(v -> {
 				YoldaStyle.haptic(v);
 				pick.accept(k);
 			});
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(c, 44));
-			if (i > 0) lp.leftMargin = dp(c, 8);
-			row.addView(t, lp);
+			row.tab(t, on, 18);
 		}
 		hs.addView(row);
 		return hs;
@@ -798,6 +934,7 @@ public final class YoldaKit {
 			ip.rightMargin = dp(c, 10);
 			l.addView(iv, ip);
 		}
+		if (YoldaPane.wanted(c)) YoldaPane.kind(l, YoldaPane.CARD); // ortak camda ayrı kutu değil, bölüm
 		l.addView(text(c, text, 14, false, theme(c).ink), new LinearLayout.LayoutParams(0, -2, 1f));
 		return l;
 	}
@@ -858,6 +995,7 @@ public final class YoldaKit {
 				ch.setLayoutParams(lp);
 			}
 		}
+		YoldaPane.kind(hero, YoldaPane.HERO);
 		YoldaScene s = sceneOn(hero, kind, 22);
 		if (s != null) s.corner(foot ? dp(c, 80) : 0);
 	}
@@ -877,6 +1015,7 @@ public final class YoldaKit {
 		}
 		l.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f - YoldaScene.CORNER));
 		l.addView(new View(c), new LinearLayout.LayoutParams(0, 1, YoldaScene.CORNER));
+		YoldaPane.kind(l, YoldaPane.HERO);
 		YoldaScene s = sceneOn(l, kind, 22);
 		if (s != null) s.corner(0);
 		return l;

@@ -1265,6 +1265,22 @@ public class YoldaCarSimTest {
 				});
 				waitIdle(2500);
 				shot("ic_" + look + "_" + name);
+				String pane = onMain(a -> { // sayfanın arkasında tek ve kalıcı cam; içindeki yazılar "…" ile kesilmez
+					View f = a.findViewById(R.id.frame_layout);
+					if (!f.getClipToOutline() || (f.getBackground() == null)) return "ortak cam yok";
+					List<View> all = new ArrayList<>();
+					View page = a.getActiveFragment().getView();
+					if (page != null) collectAll(page, all);
+					android.graphics.Rect r = new android.graphics.Rect();
+					for (View x : all) if ((x instanceof TextView t) && t.isShown() && (t.getLayout() != null) && t.getGlobalVisibleRect(r)) {
+						int n = t.getLayout().getLineCount();
+						if ((n > 0) && (t.getLayout().getEllipsisCount(n - 1) > 0)) android.util.Log.i("ICSAYFA", look + " " + name + " kesik: " + t.getText());
+						if (t.isClickable() && (t.getHeight() < 44 * t.getResources().getDisplayMetrics().density))
+							android.util.Log.i("ICSAYFA", look + " " + name + " alçak düğme: " + t.getText());
+					}
+					return "";
+				});
+				if (!pane.isEmpty()) fails.add(name + ": " + pane);
 				boolean list = (id == R.id.favorites_fragment) || (id == R.id.folders_fragment) || (id == R.id.playlists_fragment);
 				if (!list) continue;
 				String w = onMain(a -> {

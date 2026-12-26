@@ -62,14 +62,14 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		tap("Cam görünümü: Klasik");
 		assertFalse("Klasik seçilmedi", YoldaGlass.liquid(ctx()));
 		screenshot("secici_klasik");
-		assertEquals("Klasik kart zemini", 4, cardLayers()); // koyu cam, ışıltı, parlaklık, kenar: eski çizim aynen
+		assertEquals("Klasik kart zemini", 4, layers(4)); // koyu cam, ışıltı, parlaklık, kenar: eski çizim aynen
 		tap("Cam görünümü: Liquid");
 		assertTrue("Liquid seçilmedi", YoldaGlass.liquid(ctx()));
-		assertEquals("Liquid kart zemini", 2, cardLayers());
+		assertEquals("Liquid kart zemini", 2, layers(2));
 		tap("Cam görünümü: Mercekli Liquid");
 		assertTrue("Mercekli seçilmedi", YoldaGlass.lens(ctx()));
 		screenshot("secici_mercekli");
-		assertEquals("Mercekli kart zemini", 3, cardLayers());
+		assertEquals("Mercekli kart zemini", 3, layers(3));
 		onMain(a -> YoldaThemePicker.hide(a));
 	}
 
@@ -255,6 +255,16 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 			return null;
 		});
 		waitIdle(2500);
+	}
+
+	/** Görünüm değişince ana ekran arkada yeniden kurulur; yavaş emülatörde beklenir. */
+	private int layers(int want) {
+		int n = cardLayers();
+		for (int i = 0; (i < 12) && (n != want); i++) {
+			waitIdle(1000);
+			n = cardLayers();
+		}
+		return n;
 	}
 
 	/** Ekrandaki deste kartının zemin katmanı sayısı (kart: kendi köşesiyle kırpılan, en büyük katmanlı görünüm). */

@@ -116,7 +116,7 @@ public class FuelFragment extends MainActivityFragment {
 			YoldaKit.add(col, YoldaKit.emptyScene(ctx, "fuel", loading ? "Fiyatlar alınıyor…" : "Fiyatlar alınamadı. İnternet bağlantısını kontrol et.",
 					loading ? null : YoldaKit.pill(ctx, "Yeniden dene", YoldaKit.Kind.PRIMARY, R.drawable.yi_refresh, v -> load(true))));
 		} else {
-			LinearLayout[] cs = YoldaKit.columns(col, 1f, 1f);
+			LinearLayout[] cs = YoldaKit.columns(col, 1f, 1f, 480);
 			// Yakıt türleri: seçili olan vurgulu, dokununca seçilir
 			LinearLayout types = YoldaKit.vbox(ctx);
 			for (String ty : TYPES) {
@@ -131,11 +131,12 @@ public class FuelFragment extends MainActivityFragment {
 				tl.addView(YoldaKit.one(ctx, YoldaFuel.label(ty), 16, true, t.ink));
 				TextView cv = YoldaKit.one(ctx, ch.isEmpty() ? "Değişim yok" : (ch + " ₺ bu hafta"), 13, true,
 						ch.startsWith("▲") ? YoldaKit.BAD : ch.startsWith("▼") ? YoldaKit.GOOD : t.muted);
-				LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
+				YoldaKit.shrinkable(cv);
+				LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
 				cl.topMargin = dp(3);
 				tl.addView(cv, cl);
 				r.addView(tl, new LinearLayout.LayoutParams(0, -2, 1f));
-				r.addView(YoldaKit.big(ctx, YoldaFuel.money(tp).replace(" ₺", "").replace("₺", "").trim(), "₺/L", 28));
+				r.addView(YoldaKit.big(ctx, YoldaFuel.money(tp).replace(" ₺", "").replace("₺", "").trim(), "₺/L", 26));
 				r.setClickable(true);
 				r.setContentDescription(YoldaFuel.label(ty) + " " + YoldaFuel.money(tp) + (sel ? ", seçili" : ", seç"));
 				r.setOnClickListener(v -> {
@@ -171,7 +172,9 @@ public class FuelFragment extends MainActivityFragment {
 			LinearLayout adj = YoldaKit.hbox(ctx);
 			LinearLayout al = YoldaKit.vbox(ctx);
 			al.addView(YoldaKit.one(ctx, "Aracının tüketimi", 13, false, t.muted));
-			al.addView(YoldaKit.one(ctx, fmt(per) + " L / 100 km", 17, true, t.ink));
+			TextView pv = YoldaKit.one(ctx, fmt(per) + " L / 100 km", 17, true, t.ink);
+			YoldaKit.shrinkable(pv);
+			al.addView(pv, new LinearLayout.LayoutParams(-1, -2));
 			adj.addView(al, new LinearLayout.LayoutParams(0, -2, 1f));
 			View minus = YoldaKit.round(ctx, R.drawable.yi_down, "Tüketimi azalt", YoldaKit.Kind.GHOST, 48, v -> {
 				YoldaFuel.setConsumption(ctx, per - 0.5);
