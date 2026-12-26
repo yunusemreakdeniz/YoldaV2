@@ -158,6 +158,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 				MainActivityDelegate.skipSetupThisRun = true;
 				a.showFragment(R.id.home_fragment);
 			}));
+			if (me.aap.fermata.ui.view.YoldaPane.wanted(ctx)) me.aap.fermata.ui.view.YoldaPane.fit(col);
 			return;
 		}
 		// sihirbaz: düğmeler altta sabit (küçük ekranda içerik kayar, düğme hep görünür)
@@ -173,6 +174,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 		root.addView(page, new FrameLayout.LayoutParams(-1, -1));
 		col.setPadding(col.getPaddingLeft(), col.getPaddingTop(), col.getPaddingRight(), dp(8));
 		wizard(ctx, a, col, foot, ready);
+		if (me.aap.fermata.ui.view.YoldaPane.wanted(ctx)) me.aap.fermata.ui.view.YoldaPane.fit(col);
 	}
 
 	// ---- ilk kurulum sihirbazı: her ekranda tek iş, tek düğme; biten adım kendiliğinden geçilir ----
@@ -604,6 +606,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 		card.setOrientation(LinearLayout.VERTICAL);
 		card.setPadding(dp(20), dp(18), dp(20), dp(18));
 		card.setBackground(YoldaStyle.glass(ctx, t, 26));
+		me.aap.fermata.ui.view.YoldaPane.kind(card, me.aap.fermata.ui.view.YoldaPane.CARD);
 		LinearLayout head = new LinearLayout(ctx);
 		head.setOrientation(LinearLayout.HORIZONTAL);
 		head.setGravity(Gravity.CENTER_VERTICAL);

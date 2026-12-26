@@ -21,6 +21,8 @@ import android.widget.ScrollView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
@@ -109,6 +111,45 @@ public final class YoldaPane {
 		sv.setFadingEdgeLength(dp(sv, 18));
 	}
 
+	/** Liste (ayarlar, klasörler): her satır ayrı kutu değil, camın içinde ince çizgiyle ayrılan satır. */
+	public static void rows(RecyclerView list) {
+		list.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
+			@Override
+			public void onChildViewAttachedToWindow(@NonNull View v) {
+				boolean on = wanted(v.getContext()), was = v.getTag(R.id.yolda_flat) != null;
+				if (on == was) return;
+				int l = v.getPaddingLeft(), t = v.getPaddingTop(), r = v.getPaddingRight(), b = v.getPaddingBottom();
+				if (on) {
+					v.setTag(R.id.yolda_flat, (v.getBackground() == null) ? Boolean.TRUE : v.getBackground());
+					YoldaOne.flat(v, 14);
+				} else { // dikey düzene dönüldü: kendi kutusu geri gelir
+					v.setBackground((v.getTag(R.id.yolda_flat) instanceof Drawable d) ? d : null);
+					v.setTag(R.id.yolda_flat, null);
+				}
+				v.setPadding(l, t, r, b);
+			}
+
+			@Override
+			public void onChildViewDetachedFromWindow(@NonNull View v) {
+			}
+		});
+		Rule rule = new Rule(list.getContext());
+		list.addItemDecoration(new RecyclerView.ItemDecoration() {
+			@Override
+			public void onDraw(@NonNull Canvas c, @NonNull RecyclerView p, @NonNull RecyclerView.State s) {
+				if ((p.getLayoutManager() instanceof GridLayoutManager) || !wanted(p.getContext())) return;
+				for (int i = 0; i < p.getChildCount(); i++) {
+					View v = p.getChildAt(i);
+					if (p.getChildAdapterPosition(v) <= 0) continue;
+					rule.across(c, p.getPaddingLeft(), p.getWidth() - p.getPaddingRight(), v.getTop() + v.getTranslationY());
+				}
+			}
+		});
+		if (!wanted(list.getContext())) return;
+		list.setVerticalFadingEdgeEnabled(true);
+		list.setFadingEdgeLength(dp(list, 18));
+	}
+
 	// ---- bölümler ----
 
 	public static void kind(View v, String k) {
@@ -170,7 +211,7 @@ public final class YoldaPane {
 	}
 
 	/** Sütunun kutularını bölüme çevirir. Her ölçümden önce çağrılabilir: işlenen görünüm yeniden işlenmez. */
-	static void fit(LinearLayout col) {
+	public static void fit(LinearLayout col) {
 		col.setClipChildren(false);
 		col.setClipToPadding(false);
 		int side = dp(col, SIDE);

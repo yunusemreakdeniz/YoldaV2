@@ -170,6 +170,7 @@ public class SettingsFragment extends MainActivityFragment
 			listView.setPadding(side, 0, side, side); // satırlar ekran kenarına yapışmasın, başlıkla aynı hizada başlasın
 			listView.setClipToPadding(false);
 			listView.setLayoutManager(new LinearLayoutManager(getContext()));
+			me.aap.fermata.ui.view.YoldaPane.rows(listView);
 			listView.setAdapter(adapter);
 
 			if (state != null) {

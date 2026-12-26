@@ -1253,10 +1253,15 @@ public class YoldaCarSimTest {
 			scenario = ActivityScenario.launch(MainActivity.class);
 			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			waitIdle(6000);
-			int[] pages = java.util.Arrays.copyOf(CAR_PAGES, CAR_PAGES.length + 3);
+			int[] pages = java.util.Arrays.copyOf(CAR_PAGES, CAR_PAGES.length + 4);
 			pages[CAR_PAGES.length] = R.id.favorites_fragment;
 			pages[CAR_PAGES.length + 1] = R.id.folders_fragment;
 			pages[CAR_PAGES.length + 2] = R.id.playlists_fragment;
+			pages[CAR_PAGES.length + 3] = R.id.settings_fragment;
+			List<YoldaCalls.Contact> kisi = new ArrayList<>();
+			for (String n : new String[]{"Annem", "Ayşe Yılmazoğlu", "Mehmet", "Babam", "Servis"}) kisi.add(new YoldaCalls.Contact(n, "0555 000 00 0" + kisi.size(), null));
+			YoldaCalls.setFavorites(ctx(), kisi);
+			YoldaPharmacy.select(ctx(), new YoldaPharmacy.Place("ankara", "Ankara"), null); // il seçici değil, liste görünsün
 			for (int id : pages) {
 				String name = ctx().getResources().getResourceEntryName(id).replace("_fragment", "").replace("yolda_", "");
 				onMain(a -> {
@@ -1303,6 +1308,7 @@ public class YoldaCarSimTest {
 				if (!w.isEmpty()) fails.add(name + ": " + w);
 			}
 		} finally {
+			YoldaCalls.setFavorites(ctx(), new ArrayList<>());
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
 		}
 		assertTrue("İç sayfalar: " + fails, fails.isEmpty());

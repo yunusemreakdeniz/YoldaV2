@@ -135,6 +135,31 @@ public class ContactsFragment extends MainActivityFragment {
 			YoldaKit.add(col, YoldaKit.list(ctx, rows), 16);
 			return;
 		}
+		if (me.aap.fermata.ui.view.YoldaPane.wanted(ctx)) { // ortak camda: yan yana satırlar, bir ekrana üç yerine sekiz kişi
+			java.util.List<View> cells = new java.util.ArrayList<>();
+			for (YoldaCalls.Contact c : l) {
+				LinearLayout r = YoldaKit.hbox(ctx);
+				r.setMinimumHeight(YoldaKit.dp(ctx, 68));
+				r.setPadding(YoldaKit.dp(ctx, 14), YoldaKit.dp(ctx, 8), YoldaKit.dp(ctx, 12), YoldaKit.dp(ctx, 8));
+				r.addView(avatar(ctx, c, 48));
+				LinearLayout tl = YoldaKit.vbox(ctx);
+				tl.setPadding(YoldaKit.dp(ctx, 12), 0, YoldaKit.dp(ctx, 8), 0);
+				TextView n = YoldaKit.one(ctx, c.name(), 17, true, t.ink);
+				YoldaKit.shrinkable(n);
+				tl.addView(n, new LinearLayout.LayoutParams(-1, -2));
+				tl.addView(YoldaKit.one(ctx, c.number(), 13, false, t.muted));
+				r.addView(tl, new LinearLayout.LayoutParams(0, -2, 1f));
+				r.addView(YoldaKit.round(ctx, R.drawable.yi_call, "Ara: " + c.name(), YoldaKit.Kind.PRIMARY, 48, v -> YoldaCalls.call(a, c)));
+				r.setClickable(true);
+				r.setFocusable(true);
+				r.setContentDescription(c.name() + " ara");
+				r.setOnClickListener(v -> YoldaCalls.call(a, c));
+				me.aap.fermata.ui.view.YoldaPane.kind(r, me.aap.fermata.ui.view.YoldaPane.CARD);
+				cells.add(r);
+			}
+			YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 240, 0, cells), 16);
+			return;
+		}
 		java.util.List<View> tiles = new java.util.ArrayList<>();
 		for (YoldaCalls.Contact c : l) {
 			LinearLayout tile = YoldaKit.card(ctx, 14, 22);

@@ -461,9 +461,10 @@ public class MusicFragment extends MainActivityFragment {
 			st.setPadding(dp(side), dp(22), dp(side), 0);
 			s.addView(st);
 		}
-		TextView h = text(ctx, title, 24, true, t.ink);
+		boolean pane = YoldaPane.wanted(ctx); // ortak camda raf adı küçük: kapak, ad ve sanatçı tek ekrana sığar
+		TextView h = text(ctx, title, pane ? 17 : 24, true, t.ink);
 		h.setLetterSpacing(-0.02f);
-		h.setPadding(dp(side), dp(sub == null ? YoldaStyle.gap(ctx, 24) : 2), dp(side), dp(YoldaStyle.gap(ctx, 12)));
+		h.setPadding(dp(side), dp(sub == null ? (pane ? 8 : YoldaStyle.gap(ctx, 24)) : 2), dp(side), dp(pane ? 8 : YoldaStyle.gap(ctx, 12)));
 		s.addView(h);
 		TextView loading = text(ctx, "Yükleniyor…", 14, false, t.muted);
 		loading.setPadding(dp(side), 0, dp(side), dp(8));
