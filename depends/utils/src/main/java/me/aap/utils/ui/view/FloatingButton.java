@@ -85,7 +85,17 @@ public class FloatingButton extends FloatingActionButton implements ActivityList
 	public void setVisibility(int visibility) {
 		wantedVisibility = visibility;
 		boolean plain = (iconRes == R.drawable.back) || (iconRes == R.drawable.menu);
-		super.setVisibility((plain && getActivity().hidesPlainFloatingButton()) ? GONE : visibility);
+		if (banned) super.setVisibility(GONE);
+		else super.setVisibility((plain && getActivity().hidesPlainFloatingButton()) ? GONE : visibility);
+	}
+
+	private boolean banned;
+
+	/** Bu sayfada düğme hiç yok: oynatıcı görünür yapsa da, ölçek değişse de açılmaz (içi boş yuvarlak kalıyordu). */
+	public void setBanned(boolean b) {
+		if (banned == b) return;
+		banned = b;
+		setVisibility(wantedVisibility);
 	}
 
 	protected Mediator getMediator() {

@@ -1416,7 +1416,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	static final float[] PANO_NOW = {0.36f, 0.5f, 0.70f}; // büyükte video daha geniş
 	static final int[] PANO_COLS = {3, 2, 1};
 	/** Tek Cam: sağdaki cam tek sütun, oynatıcı biraz daha geniş. */
-	static final float[] ONE_NOW = {0.42f, 0.54f, 0.70f};
+	static final float[] ONE_NOW = {0.42f, 0.54f, 0.64f}; // büyükte de kart adları kesilmesin
 
 	private int panoSize() {
 		Context ctx = getContext();
@@ -3606,7 +3606,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private View oneRow(Context ctx, YoldaDeck.Card c) {
 		Look lk = look(c);
 		LinearLayout f = hrow(ctx);
-		f.setPadding(dp(16), 0, dp(10), 0);
+		boolean slim = oneBuilt && (panoSize() == 2); // oynatıcı büyük: cam dar, ok yok, yer adın
+		f.setPadding(dp(slim ? 12 : 16), 0, dp(slim ? 6 : 10), 0);
 		YoldaOne.flat(f, 22);
 		f.setClickable(true);
 		f.setContentDescription(c.title());
@@ -3643,6 +3644,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		legible(sub);
 		tx.addView(sub, new LinearLayout.LayoutParams(-1, Math.round(sub.getTextSize() * 1.45f)));
 		f.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
+		if (slim) return f;
 		ImageView go = new ImageView(ctx);
 		go.setImageResource(R.drawable.yi_chevron);
 		go.setImageTintList(ColorStateList.valueOf(0x99FFFFFF));
@@ -4306,7 +4308,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				phNowIcon.setImageTintList(ColorStateList.valueOf((live && !vid) ? 0xFF1A1206 : 0xFFFFFFFF));
 				pg.setColor(pc);
 			}
-			YoldaGlass.paintSoft(phNowPlate, pg);
+			if (oneBuilt && (phNowThumb != null) && (phNowThumb.getVisibility() == View.VISIBLE)) { // kapağın köşelerinden kutusu taşıyordu
+				phNowPlate.setBackground(null);
+				phNowPlate.setForeground(null);
+			} else YoldaGlass.paintSoft(phNowPlate, pg);
 		}
 		if (phPlay != null) phPlay.setImageResource(playing ? R.drawable.yi_pause : R.drawable.yi_play);
 		if (phProgress != null) { // Panel: ilerleme (canlıda / süre bilinmiyorsa boş)

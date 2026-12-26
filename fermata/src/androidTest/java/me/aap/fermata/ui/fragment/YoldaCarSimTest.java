@@ -953,10 +953,12 @@ public class YoldaCarSimTest {
 		try {
 			shell("settings put global animator_duration_scale 1");
 			me.aap.fermata.ui.view.YoldaSky.forced = me.aap.fermata.ui.view.YoldaSky.NONE;
-			String[][] all = {{"800x384", "metal"}, {"800x384", "liquid"}, {"800x384", "lens"}, {"800x384", "classic"}, {"1280x720", "liquid"}, {"640x480", "liquid"}};
+			String[][] all = {{"800x384", "metal"}, {"800x384", "liquid"}, {"800x384", "lens"}, {"800x384", "classic"}, {"1280x720", "liquid"}, {"640x480", "liquid"},
+					{"870x402", "liquid", "2"}}; // sonuncusu: oynatıcı büyük (v2-413'te kart adları "Yol ta…" kalıyordu)
 			for (String[] k : all) {
 				String nm = k[0] + "_" + k[1];
 				carSize(k[0]);
+				prefs().edit().putInt(YoldaDeckFragment.PREF_PANO_SIZE, (k.length > 2) ? 2 : 1).commit();
 				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
 				setCarView("tek");
 				if (scenario != null) scenario.close();
@@ -1017,6 +1019,7 @@ public class YoldaCarSimTest {
 			shell("settings put global animator_duration_scale 0");
 			me.aap.fermata.ui.view.YoldaSky.forced = -1;
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+			prefs().edit().remove(YoldaDeckFragment.PREF_PANO_SIZE).commit();
 			setCarView("deck");
 		}
 		assertTrue("Tek Cam: " + fails, fails.isEmpty());
@@ -1046,6 +1049,11 @@ public class YoldaCarSimTest {
 					});
 					waitIdle(1800);
 					String why = onMain(a -> railHas(a, "Eve git", "İşe git", "Benzinlik", "Otopark"));
+					why += onMain(a -> { // müzik başlayınca oynatıcı böyle yapar (v2-413: ana sayfada içi boş yuvarlak)
+						a.getFloatingButton().setVisibility(View.VISIBLE);
+						a.getFloatingButton().setScale(1f);
+						return a.getFloatingButton().isShown() ? "yüzen boş düğme" : "";
+					});
 					if (!why.isEmpty()) {
 						fails.add(look + "/" + view + ": " + why);
 						shot("sutun_" + look + "_" + view);
