@@ -1721,8 +1721,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			prefs(ctx).edit().putInt(PREF_PANO_SIZE, (size + 1) % PANO_NOW.length).apply();
 			rebuildPhone();
 		});
-		FrameLayout.LayoutParams rsl = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.END);
-		rsl.topMargin = rsl.rightMargin = dp(8);
+		FrameLayout.LayoutParams rsl = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | ((phRoad != null) ? Gravity.START : Gravity.END)); // sahnede sağ üst güneşin / kapağın yeri
+		rsl.topMargin = dp(8);
+		rsl.setMarginStart((phRoad != null) ? 0 : dp(8));
+		rsl.setMarginEnd(dp(8));
 		art.addView(rs, rsl);
 		phResize = rs;
 	}

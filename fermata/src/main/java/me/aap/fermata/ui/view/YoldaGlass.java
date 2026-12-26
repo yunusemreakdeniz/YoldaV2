@@ -93,7 +93,7 @@ public final class YoldaGlass {
 		if (!liquid(ctx)) return g;
 		int main = primary(ctx, 0);
 		if ((main != 0) && (g.getColor() != null) && (g.getColor().getDefaultColor() == main)) return accent(ctx, g, main);
-		if (lens(ctx)) {
+		if (lens(ctx) || (YoldaMetal.flat(ctx) && YoldaWorld.on(ctx))) { // düz metalin saydam düğmeleri de yolun üstünde okunsun
 			float d = density(ctx);
 			android.content.res.ColorStateList c = g.getColor();
 			boolean solid = (c != null) && (Color.alpha(c.getDefaultColor()) > 0xC0); // dolu düğme: arkası görünmez

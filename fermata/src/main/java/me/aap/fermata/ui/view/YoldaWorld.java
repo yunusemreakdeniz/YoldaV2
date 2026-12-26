@@ -47,7 +47,7 @@ public final class YoldaWorld {
 
 	private static final ExecutorService WORK = Executors.newSingleThreadExecutor(r -> {
 		Thread t = new Thread(() -> {
-			Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+			Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT + 3 * Process.THREAD_PRIORITY_LESS_FAVORABLE); // arka plan sınıfı değil: yavaş çekirdekte ekran uzun süre sade kalıyordu
 			r.run();
 		}, "YoldaWorld");
 		t.setDaemon(true);
@@ -125,18 +125,29 @@ public final class YoldaWorld {
 			}
 		if (cur == null) for (Frame f : CACHE) if ((f.w == w) && (f.h == h)) cur = f; // tema değişti: eskisinden yumuşak geç
 		YoldaWorldArt.Look l = look;
+		if (cur == null) draw(k, my, w, h, l, PIXELS / 18); // ilk açılış: önce küçük ve hızlı, ardından tam boy
+		draw(k, my, w, h, l, PIXELS);
+	}
+
+	private void draw(String k, int my, int w, int h, YoldaWorldArt.Look l, int pixels) {
+		boolean full = pixels == PIXELS;
 		WORK.execute(() -> {
 			if (my != turn) return;
 			try {
-				float s = Math.min(1f, (float) Math.sqrt(PIXELS / ((double) w * h)));
+				float s = Math.min(1f, (float) Math.sqrt(pixels / ((double) w * h)));
+				int fn = full ? FROST : 2;
 				int bw = Math.max(2, Math.round(w * s)), bh = Math.max(2, Math.round(h * s));
 				int[] px = new int[bw * bh];
 				if (!YoldaWorldArt.render(px, bw, bh, l, () -> my != turn)) return;
 				Bitmap b = Bitmap.createBitmap(px, bw, bh, Bitmap.Config.ARGB_8888);
-				Bitmap fr = Bitmap.createBitmap(YoldaWorldArt.frost(px, bw, bh, FROST), Math.max(2, bw / FROST), Math.max(2, bh / FROST), Bitmap.Config.ARGB_8888);
+				Bitmap fr = Bitmap.createBitmap(YoldaWorldArt.frost(px, bw, bh, fn), Math.max(2, bw / fn), Math.max(2, bh / fn), Bitmap.Config.ARGB_8888);
 				b.prepareToDraw();
 				MAIN.post(() -> {
-					Frame f = new Frame(k, w, h, b, fr);
+					Frame f = new Frame(full ? k : "", w, h, b, fr);
+					if (!full) {
+						if ((my == turn) && (cur == null)) show(f);
+						return;
+					}
 					CACHE.removeIf(o -> o.key.equals(k));
 					CACHE.addFirst(f);
 					while (CACHE.size() > 2) CACHE.removeLast();
@@ -212,11 +223,11 @@ public final class YoldaWorld {
 			float up = .16f - YoldaWorldArt.trailRise(i), lane = YoldaWorldArt.trailLane(i);
 			for (int k = 0; k < STEPS; k++) {
 				float dy = d0 * (float) Math.pow(d1 / d0, k / (STEPS - 1f)), z = up / dy, x = c.x(lane, z), y = c.hy + dy * c.r;
-				float core = Math.max(.5f, (.0004f + .0017f / z) * c.r);
+				float core = Math.max(.5f, (.0004f + .0010f / z) * c.r);
 				int o = i * STEPS + k;
 				deep[o] = (float) Math.sqrt(z) * .42f * (.8f + .4f * YoldaWorldArt.h1(i, 37));
 				seen[o] = YoldaWorldArt.smooth(.0045f, .03f, dy);
-				float[] at = {-core * 5.5f, -core, core, core * 5.5f};
+				float[] at = {-core * 5f, -core * .8f, core * .8f, core * 5f};
 				for (int q = 0; q < 4; q++) {
 					verts[(o * 4 + q) * 2] = x + at[q];
 					verts[(o * 4 + q) * 2 + 1] = y;
@@ -283,7 +294,7 @@ public final class YoldaWorld {
 				float q = deep[o] + at;
 				q -= (float) Math.floor(q);
 				float a = YoldaWorldArt.smooth(0f, .5f, q) * YoldaWorldArt.smooth(1f, .68f, q) * seen[o] * gain;
-				int cc = (Math.min(235, Math.round(255 * a)) << 24) | core;
+				int cc = (Math.min(235, Math.round(210 * a)) << 24) | core;
 				cols[o * 4] = cols[o * 4 + 3] = rgb & 0xFFFFFF;
 				cols[o * 4 + 1] = cols[o * 4 + 2] = cc;
 			}

@@ -865,6 +865,7 @@ public class YoldaCarSimTest {
 		pt.setColor(0xFF1B0B2E);
 		cv.drawRect(0, 210, 300, 300, pt);
 		try {
+			shell("settings put global animator_duration_scale 1"); // test cihazında animasyonlar kapalı: izler aksın
 			me.aap.fermata.ui.view.YoldaPulse.stopsForTest(List.of("15:30|Randevu|" + YoldaDeck.CALENDAR, "17:00|Yağmur|" + YoldaDeck.WEATHER, "17:03|Akşam|prayer"));
 			carSize("800x384");
 			String[][] all = {{"metal", "gunduz"}, {"metal", "gece"}, {"metal", "sarki"}, {"liquid", "gunduz"}, {"liquid", "gece"},
@@ -885,6 +886,8 @@ public class YoldaCarSimTest {
 				onMain(a -> {
 					if (k[1].equals("sarki")) me.aap.fermata.ui.view.YoldaArt.forTest(bm, true);
 					me.aap.fermata.ui.view.YoldaGlow g = me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(me.aap.fermata.R.id.main_activity));
+					// saniyelik güncelleme uyarıyı kaldırmasın
+					YoldaRadar.ahead = k[1].equals("radar") ? new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(1, 41, 29, 50, 0, 'r'), 420) : null;
 					g.setAlert(k[1].equals("radar") ? 0xFFE08A12 : 0);
 					g.invalidateSelf();
 					return null;
@@ -918,6 +921,8 @@ public class YoldaCarSimTest {
 		} finally {
 			me.aap.fermata.ui.view.YoldaWorld.nightForTest = null;
 			me.aap.fermata.ui.view.YoldaPulse.stopsForTest(null);
+			YoldaRadar.ahead = null;
+			shell("settings put global animator_duration_scale 0");
 			me.aap.fermata.ui.view.YoldaSky.forced = -1;
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
 		}
