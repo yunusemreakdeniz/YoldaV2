@@ -998,8 +998,10 @@ public class YoldaAtoZTest {
 				waitIdle(2500);
 				assertEquals("grid", onMain(a -> (String) call(deck(a), "homeView")));
 				View root = onMain(a -> ((android.app.Activity) a.getContext()).getWindow().getDecorView());
-				for (String desc : new String[]{"Görünüm seç", "Ayarlar", "Benzinlik", "Otopark", "YouTube"}) {
-					View v = onMain(a -> byDescExact(root, desc));
+				// alt şerit her iki yönde Favoriler, Kişiler, Müzik, TV; yol kısayolları yalnız yatayda
+				for (String desc : land ? new String[]{"Görünüm seç", "Ayarlar", "Kişiler", "Benzinlik", "Otopark", "YouTube"}
+						: new String[]{"Görünüm seç", "Ayarlar", "Favoriler", "Kişiler", "YouTube"}) {
+					View v = onMain(a -> byDescShown(root, desc));
 					assertNotNull("Izgarada olmalı (" + (land ? "yatay" : "dikey") + "): " + desc, v);
 					assertTrue(desc + " en az 48dp", onMain(a -> v.getHeight()) >= Math.round(48 * d) - 1);
 				}
