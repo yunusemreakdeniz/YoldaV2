@@ -42,37 +42,20 @@ public class YoldaLensUiTest extends YoldaLiquidUiTest {
 	/** Mercekle Notlar ekranı emülatörü kapatıyordu (26 Ara): dikey ve yatay ayrı denenir. */
 	@org.junit.Test
 	public void notlarDikey() {
-		notlar(null);
+		sayfa(me.aap.fermata.R.id.yolda_notes_fragment, "notlar");
 	}
 
 	@org.junit.Test
 	public void notlarYatay() {
 		yatay();
-		notlar(null);
+		sayfa(me.aap.fermata.R.id.yolda_notes_fragment, "notlar");
 	}
 
-	/** Tanı: yalnız mikrofon düğmesinin camı kalır. */
+	/** Aynı yuvarlak vurgulu düğme Kişiler'de de var. */
 	@org.junit.Test
-	public void notlarMikrofon() {
-		notlar(v -> !((v instanceof android.widget.ImageView) && "Sesle not al".contentEquals(String.valueOf(v.getContentDescription()))));
-	}
-
-	/** Tanı: yalnız "Ekle" düğmesinin camı kalır. */
-	@org.junit.Test
-	public void notlarEkle() {
-		notlar(v -> !("Ekle".contentEquals(String.valueOf(v.getContentDescription()))));
-	}
-
-	/** Tanı: yalnız sesli ipucu satırının camı kalır. */
-	@org.junit.Test
-	public void notlarIpucu() {
-		notlar(v -> !((v instanceof android.widget.LinearLayout g) && (g.getChildCount() == 2) && (g.getChildAt(0) instanceof android.widget.ImageView)));
-	}
-
-	/** Tanı: yalnız boş liste kutusunun camı kalır. */
-	@org.junit.Test
-	public void notlarBos() {
-		notlar(v -> !((v instanceof android.widget.LinearLayout g) && (g.getChildCount() == 1) && (g.getChildAt(0) instanceof android.widget.TextView)));
+	public void kisilerYatay() {
+		yatay();
+		sayfa(me.aap.fermata.R.id.yolda_contacts_fragment, "kisiler");
 	}
 
 	private void yatay() {
@@ -80,26 +63,9 @@ public class YoldaLensUiTest extends YoldaLiquidUiTest {
 		waitIdle(2000);
 	}
 
-	private void notlar(java.util.function.Predicate<android.view.View> bare) {
-		onMain(a -> {
-			a.showFragment(me.aap.fermata.R.id.yolda_notes_fragment);
-			((androidx.fragment.app.FragmentActivity) a.getContext()).getSupportFragmentManager().executePendingTransactions();
-			android.view.View root = a.getActiveFragment().getView();
-			android.util.Log.i("YoldaUiUx", "Notlar kuruldu: " + (root != null));
-			if ((bare != null) && (root != null)) strip(root, bare);
-			return null;
-		});
-		for (int i = 0; i < 6; i++) {
-			waitIdle(1000);
-			android.util.Log.i("YoldaUiUx", "Notlar açık: " + i);
-		}
-		screenshot("notlar");
-		android.util.Log.i("YoldaUiUx", "Notlar görüntüsü alındı");
-	}
-
-	private static void strip(android.view.View v, java.util.function.Predicate<android.view.View> bare) {
-		if (bare.test(v)) v.setBackground(null);
-		else if (v.getBackground() != null) android.util.Log.i("YoldaUiUx", "Camı kalan: " + v);
-		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) strip(g.getChildAt(i), bare);
+	private void sayfa(int id, String ad) {
+		onMain(a -> a.showFragment(id));
+		for (int i = 0; i < 4; i++) waitIdle(1000);
+		screenshot(ad);
 	}
 }

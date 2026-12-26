@@ -97,7 +97,7 @@ public final class YoldaGlass {
 			float d = density(ctx);
 			android.content.res.ColorStateList c = g.getColor();
 			boolean solid = (c != null) && (Color.alpha(c.getDefaultColor()) > 0xC0); // dolu düğme: arkası görünmez
-			return solid ? new Layers(g, edge(ctx, g)) : new Layers(new YoldaLens.Pane(g, d, false, 0), g, edge(ctx, g));
+			return solid ? new Layers(g, solidEdge(ctx, g)) : new Layers(new YoldaLens.Pane(g, d, false, 0), g, edge(ctx, g));
 		}
 		return new Layers(g, edge(ctx, g));
 	}
@@ -112,16 +112,24 @@ public final class YoldaGlass {
 		show(v, liquid(v.getContext()) ? accent(v.getContext(), g, readable(color)) : g);
 	}
 
+	/**
+	 * Dolu düğmenin kenarı: arkası görünmediği için ekran kartı programı yerine aynı kalınlıkta sade kenar. Yuvarlak
+	 * dolu düğmede (Notlar'daki mikrofon) program, Android 14 emülatörünü kapatıyordu.
+	 */
+	private static Drawable solidEdge(Context ctx, GradientDrawable g) {
+		return bend(ctx) ? new Rim(g, density(ctx), 1.2f, 2f, rim(ctx)) : edge(ctx, g);
+	}
+
 	private static Drawable accent(Context ctx, GradientDrawable g, int c) {
 		if (YoldaMetal.on(ctx)) { // metal düğme: ışık sol üstten, gövde tonun kendisi
 			YoldaMetal.Tone t = YoldaMetal.tone(ctx);
 			g.setOrientation(GradientDrawable.Orientation.TL_BR);
 			g.setColors(new int[]{t.hi(), t.m(), YoldaKokpitPalette.blend(t.m(), t.lo(), 0.5f)});
-			return new Layers(new Light(g, t.lo()), g, edge(ctx, g));
+			return new Layers(new Light(g, t.lo()), g, solidEdge(ctx, g));
 		}
 		g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
 		g.setColors(new int[]{YoldaKokpitPalette.blend(c, 0xFFFFFFFF, 0.12f), c, YoldaKokpitPalette.blend(c, 0xFF000000, 0.16f)});
-		return new Layers(new Light(g, c), g, edge(ctx, g));
+		return new Layers(new Light(g, c), g, solidEdge(ctx, g));
 	}
 
 	private static void show(View v, Drawable b) {
