@@ -495,6 +495,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	private final ImageView play;
 	/** ★ Favorilere ekle / çıkar (şarkı, radyo, kanal). */
 	private ImageView favBtn;
+	private YoldaDownloadButton downBtn;
 	private final BusyRing ring;
 	private final LinearLayout body;
 	private final LinearLayout info;
@@ -579,9 +580,18 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 			hide(a);
 		});
 		top.addView(down, new LinearLayout.LayoutParams(dp(48), dp(48)));
+		// indirme düğmesi geri okunun yanında: sağdaki ★ ve ✕ ile dengeli, yazı ortada kalır
+		downBtn = new YoldaDownloadButton(ctx);
+		downBtn.setBackground(YoldaStyle.glass(ctx, t, 999));
+		downBtn.setVisibility(GONE);
+		LinearLayout.LayoutParams dll = new LinearLayout.LayoutParams(dp(48), dp(48));
+		dll.leftMargin = dp(8);
+		top.addView(downBtn, dll);
 		label = text(ctx, "ŞİMDİ ÇALIYOR", 12 * ts, true, t.muted);
 		label.setLetterSpacing(0.14f);
 		label.setGravity(Gravity.CENTER);
+		label.setSingleLine(true);
+		label.setEllipsize(TextUtils.TruncateAt.END);
 		top.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
 		// ★ sağ üstte (geri düğmesinin karşısında); kontrol satırına sığmıyordu
 		favBtn = iconButton(ctx, R.drawable.yi_star_border, "Favorilere ekle");
@@ -862,7 +872,13 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 
 	/** Çalanın favori karşılığı: YouTube yedeğiyle çalan şarkı dahil. */
 	@androidx.annotation.Nullable
-	private String[] favEntry(MainActivityDelegate a, MediaSessionCallback cb) {
+	public static String[] songEntry(MainActivityDelegate a) {
+		String[] e = favEntry(a, a.getMediaSessionCallback());
+		return ((e != null) && me.aap.fermata.ui.fragment.YoldaFavs.SONG.equals(e[0])) ? e : null;
+	}
+
+	@androidx.annotation.Nullable
+	private static String[] favEntry(MainActivityDelegate a, MediaSessionCallback cb) {
 		External ex = external(cb);
 		if (ex != null) {
 			YtMusic.Track tr = ex.track();
@@ -895,6 +911,8 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	private void updateFav(MainActivityDelegate a, MediaSessionCallback cb) {
 		if (favBtn == null) return;
 		String[] e = favEntry(a, cb);
+		if (downBtn != null) downBtn.bind(((e != null) && me.aap.fermata.ui.fragment.YoldaFavs.SONG.equals(e[0]))
+				? me.aap.fermata.ui.fragment.YoldaFavs.songOf(e[2]) : null);
 		boolean on = (e != null) && me.aap.fermata.ui.fragment.YoldaFavs.contains(getContext(), e[0], e[2]);
 		favBtn.setImageResource(on ? R.drawable.yi_star : R.drawable.yi_star_border);
 		favBtn.setImageTintList(ColorStateList.valueOf(on ? 0xFFFACC15 : 0xFFFFFFFF));

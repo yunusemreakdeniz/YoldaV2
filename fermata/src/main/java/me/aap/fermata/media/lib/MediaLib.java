@@ -96,7 +96,8 @@ public interface MediaLib {
 
 	@NonNull
 	default FutureSupplier<Bitmap> getBitmap(String uri, boolean cache, boolean resize) {
-		return getBitmapCache().getBitmap(getContext(), uri, cache, resize);
+		String local = me.aap.fermata.media.yt.YtOffline.localImage(uri); // indirilen şarkının kapağı
+		return getBitmapCache().getBitmap(getContext(), (local != null) ? local : uri, cache, resize);
 	}
 
 	@NonNull

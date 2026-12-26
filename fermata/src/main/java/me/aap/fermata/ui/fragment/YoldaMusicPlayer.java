@@ -367,7 +367,7 @@ public final class YoldaMusicPlayer {
 		}
 		extendIfNeeded(q, idx);
 		// site yolu az önce şarkıyı açamadıysa (ana sayfaya düştü) doğrudan akış denenir; o da bozuksa yine site
-		boolean web = (!MusicFragment.directPreferred(a.getContext()) || directBroken())
+		boolean web = !me.aap.fermata.media.yt.YtOffline.has(tr) && (!MusicFragment.directPreferred(a.getContext()) || directBroken())
 				&& !(webBroken() && !directBroken());
 		viaWeb = web;
 		nowId = tr.id();
@@ -465,6 +465,7 @@ public final class YoldaMusicPlayer {
 				status(null, true);
 				return;
 			}
+			if (me.aap.fermata.media.yt.YtOffline.has(tr)) return; // inen şarkı: siteye geçmeye gerek yok
 			if (attempt == 0) {
 				status("Bağlanıyor…", false);
 				checkStarted(tr, my, 1);
@@ -489,7 +490,11 @@ public final class YoldaMusicPlayer {
 	public static boolean directFailed(List<YtMusic.Track> q, int idx, String why) {
 		MainActivityDelegate a = act();
 		if ((a == null) || (q == null) || (idx < 0) || (idx >= q.size())) return false;
-		markDirectBroken(why);
+		if (me.aap.fermata.media.yt.YtOffline.has(q.get(idx))) {
+			// inen dosya çalmıyor (bozulmuş): silinir, şarkı internetten sürer; yoksa aynı dosya sonsuza dek denenirdi
+			YoldaLog.add("Müzik: inen dosya çalınamadı, siliniyor: " + q.get(idx).title());
+			me.aap.fermata.media.yt.YtOffline.delete(q.get(idx));
+		} else markDirectBroken(why);
 		handler().post(() -> play(a, q, idx, false));
 		return true;
 	}

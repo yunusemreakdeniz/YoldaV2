@@ -128,6 +128,8 @@ public final class YtMusic {
 	}
 
 	public static FutureSupplier<Stream> resolve(Track t) {
+		Stream off = YtOffline.stream(t); // indirilmiş şarkı: internet gerekmez
+		if (off != null) return me.aap.utils.async.Completed.completed(off);
 		Stream hit = cached(t);
 		if (hit != null) return me.aap.utils.async.Completed.completed(hit);
 		// Aynı şarkı için süren istek varsa ona katıl (önden alma + çalma aynı anda iki istek açmasın)

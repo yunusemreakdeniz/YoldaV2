@@ -20,7 +20,7 @@ public final class YoldaIntents {
 
 	public enum Kind {
 		PAUSE, PLAY, NEXT, PREV, STOP, VOL_UP, VOL_DOWN, MUTE, VOL_SET, SLEEP, SLEEP_CANCEL, TIME, WEATHER,
-		WHAT_PLAYING, FAV_ADD, FAV_OPEN, THEME_NEXT, HOME, BACK, OPEN_APP, NAV_HOME, NAV_WORK, NAV_TO, NAV_NEARBY,
+		WHAT_PLAYING, SONG_DOWNLOAD, PLAY_DOWNLOADS, FAV_ADD, FAV_OPEN, THEME_NEXT, HOME, BACK, OPEN_APP, NAV_HOME, NAV_WORK, NAV_TO, NAV_NEARBY,
 		YT_SEARCH, SONG, RADIO_SEARCH, RESUME, HELP, REPEAT, THEME_AUTO, SPEAK_ON, SPEAK_OFF, RADAR_ON, RADAR_OFF, RADAR_INFO, RADAR_ADD, PARK_WHERE, PARK_SET, TRIP_INFO, CALL, CHANNEL,
 		/** Kısa sohbet (arg: temizlenmiş cümle; yanıtı {@link YoldaChat} verir). */
 		CHAT,
@@ -479,6 +479,12 @@ public final class YoldaIntents {
 			return Intent.of(Kind.WEATHER);
 		if (c.matches("(şimdi )?ne çalıyor|bu ne şarkı|bu şarkı ne|bu hangi şarkı|hangi kanal(dayız)?|ne dinliyoruz"))
 			return Intent.of(Kind.WHAT_PLAYING);
+
+		// indirilen şarkılar
+		if (c.matches("(bunu |(bu |çalan )?(şarkıyı|müziği|parçayı) )(indir|cihaza indir|telefona indir)"))
+			return Intent.of(Kind.SONG_DOWNLOAD);
+		if (c.matches("indirilen(ler|leri|lerimi|lerden)?( (şarkı|müzik)(lar|ler)?(ı|i|ımı|imi)?)?( (çal|aç|oynat|dinle))|(internetsiz|çevrimdışı) müzik( (çal|aç))?|indirdiğim (şarkıları|müzikleri|şarkılar|müzikler)( (çal|aç))?"))
+			return Intent.of(Kind.PLAY_DOWNLOADS);
 
 		// favoriler
 		if (c.matches("(bunu |bu şarkıyı |bu kanalı |bu radyoyu )?favori(lere|ye|lerime)? (ekle|kaydet)|favorile|favorilere al"))

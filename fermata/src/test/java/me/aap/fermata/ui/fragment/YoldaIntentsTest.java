@@ -124,6 +124,12 @@ public class YoldaIntentsTest {
 
 	@Test
 	public void favoriTemaYanit() {
+		kind(Kind.SONG_DOWNLOAD, "bu şarkıyı indir");
+		kind(Kind.SONG_DOWNLOAD, "şarkıyı indir");
+		kind(Kind.PLAY_DOWNLOADS, "indirilenleri çal");
+		kind(Kind.PLAY_DOWNLOADS, "indirilen şarkıları aç");
+		kind(Kind.PLAY_DOWNLOADS, "indirdiğim şarkıları çal");
+		kind(Kind.PLAY_DOWNLOADS, "internetsiz müzik çal");
 		kind(Kind.FAV_ADD, "favorilere ekle");
 		kind(Kind.FAV_ADD, "bu kanalı favorilere ekle");
 		kind(Kind.FAV_OPEN, "kral pop", "favorilerimden kral pop'u aç");

@@ -183,7 +183,7 @@ public final class YoldaFavs {
 	}
 
 	@Nullable
-	static YtMusic.Track songOf(@NonNull String data) {
+	public static YtMusic.Track songOf(@NonNull String data) {
 		try {
 			JSONObject o = new JSONObject(data);
 			return new YtMusic.Track(o.getString("u"), o.getString("t"), o.optString("a", null), o.optString("i", null),

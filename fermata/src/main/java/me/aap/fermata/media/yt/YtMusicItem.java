@@ -113,9 +113,11 @@ public class YtMusicItem extends PlayableItemBase {
 	public FutureSupplier<PlayableItem> getNextPlayable() {
 		if (index + 1 < queue.size()) return createSkipping(getLib(), queue, index + 1, 1);
 		// Liste bitti (ör. favoriden tek şarkı): YouTube Music'teki gibi aynı sanatçı / benzer şarkılarla sürer
-		return YtMusic.search(related(track)).main().<PlayableItem>then(l -> {
+		return YtMusic.search(related(track)).main().ifFail(err -> null).<PlayableItem>then(l -> {
 			List<YtMusic.Track> nq = extend(queue, l);
-			return (nq.size() > index + 1) ? createSkipping(getLib(), nq, index + 1, 1) : completedNull();
+			if (nq.size() > index + 1) return createSkipping(getLib(), nq, index + 1, 1);
+			// internet yok, liste indirilmiş: başa dönüp çalmayı sürdürür
+			return YtOffline.has(queue.get(0)) ? createSkipping(getLib(), queue, 0, 1) : completedNull();
 		});
 	}
 

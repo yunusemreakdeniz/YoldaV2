@@ -16,6 +16,7 @@ import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.yt.YtMusic;
 import me.aap.fermata.media.yt.YtMusicItem;
+import me.aap.fermata.media.yt.YtOffline;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.YoldaIntents.Intent;
 import me.aap.fermata.ui.fragment.YoldaIntents.Kind;
@@ -494,6 +495,24 @@ public final class YoldaVoice {
 				else {
 					reply(a, "Şu an " + t);
 					YoldaNowPlaying.show(a);
+				}
+			}
+			case SONG_DOWNLOAD -> {
+				String[] e = YoldaNowPlaying.songEntry(a);
+				YtMusic.Track tr = (e != null) ? YoldaFavs.songOf(e[2]) : null;
+				if (tr == null) reply(a, "Şu an indirilebilecek bir şarkı çalmıyor");
+				else if (YtOffline.has(tr)) reply(a, "Bu şarkı zaten indirilmiş");
+				else {
+					me.aap.fermata.ui.view.YoldaDownloadButton.startDownload(ctx, tr);
+					reply(a, "İndiriliyor: " + tr.title());
+				}
+			}
+			case PLAY_DOWNLOADS -> {
+				List<YtMusic.Track> l = YtOffline.list();
+				if (l.isEmpty()) reply(a, "İndirilmiş şarkı yok");
+				else {
+					reply(a, "İndirilenler çalıyor");
+					YoldaMusicPlayer.play(a, l, 0);
 				}
 			}
 			case FAV_ADD -> {

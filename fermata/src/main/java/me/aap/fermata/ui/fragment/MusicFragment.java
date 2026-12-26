@@ -35,7 +35,9 @@ import me.aap.fermata.R;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.yt.YtMusic;
 import me.aap.fermata.media.yt.YtMusicItem;
+import me.aap.fermata.media.yt.YtOffline;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.YoldaDownloadButton;
 import me.aap.fermata.ui.view.YoldaNowPlaying;
 import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.utils.log.Log;
@@ -47,6 +49,8 @@ import me.aap.utils.log.Log;
  */
 public class MusicFragment extends MainActivityFragment {
 	private static final String HOME = "Senin için";
+	/** İndirilen şarkılar: internet yokken de çalar. */
+	private static final String OFFLINE = "İndirilenler";
 	private static final String[][] MOODS = {
 			{"Enerji", "enerjik türkçe şarkılar"}, {"Yolculuk", "yolculuk şarkıları"},
 			{"Dinlendirici", "sakin türkçe şarkılar"}, {"Romantik", "romantik türkçe şarkılar"},
@@ -237,7 +241,10 @@ public class MusicFragment extends MainActivityFragment {
 		}
 
 		showChips();
-		if (pendingPlay == null) showHome();
+		if (pendingPlay == null) {
+			if (OFFLINE.equals(chip)) showDownloads(); // ekran yeniden kurulunca aynı sekme
+			else showHome();
+		}
 		rootView = root;
 		// çalan şarkı uygulamanın oynatıcı çubuğunda görünür (ayrı küçük çubuk yok)
 		return root;
@@ -256,6 +263,7 @@ public class MusicFragment extends MainActivityFragment {
 			if (txt != null) status.setText(txt);
 			if (refresh) refresh();
 		});
+		YtOffline.addListener(offlineListener);
 		consumePending();
 	}
 
@@ -294,6 +302,7 @@ public class MusicFragment extends MainActivityFragment {
 		chips.removeAllViews();
 		List<String> all = new ArrayList<>();
 		all.add(HOME);
+		all.add(OFFLINE);
 		for (String[] m : MOODS) all.add(m[0]);
 		for (String g : all) {
 			boolean sel = g.equals(chip);
@@ -324,6 +333,10 @@ public class MusicFragment extends MainActivityFragment {
 			showHome();
 			return;
 		}
+		if (OFFLINE.equals(g)) {
+			showDownloads();
+			return;
+		}
 		for (String[] m : MOODS) {
 			if (m[0].equals(g)) showList(m[0], m[1], false);
 		}
@@ -349,6 +362,13 @@ public class MusicFragment extends MainActivityFragment {
 					for (YtMusic.Track x : all) dup |= x.id().equals(tr.id());
 					if (!dup) all.add(tr);
 				}
+			}
+			if ((err != null) && !YtOffline.list().isEmpty()) { // internet yok: indirilenler gösterilir
+				chip = OFFLINE;
+				showChips();
+				showDownloads();
+				status.setText("İnternet yok, indirilenler");
+				return;
 			}
 			if (all.isEmpty()) {
 				s.addView(errorText(ctx, err));
@@ -546,6 +566,63 @@ public class MusicFragment extends MainActivityFragment {
 		});
 	}
 
+	// ---- indirilenler ----
+
+	private final YtOffline.Listener offlineListener = (id, list) -> {
+		if (list && isAdded() && (content != null) && OFFLINE.equals(chip)) showDownloads();
+	};
+
+	/** İnenler ve sırada bekleyenler; "Hepsini çal" internet istemez. */
+	private void showDownloads() {
+		Context ctx = requireContext();
+		++requestSeq; // yoldaki arama sonucu bu listenin üstüne yazmasın
+		listTracks.clear();
+		listTitle = null;
+		content.removeAllViews();
+		List<YtMusic.Track> done = YtOffline.list();
+		List<YtMusic.Track> wait = YtOffline.pending();
+		LinearLayout s = section(ctx, OFFLINE, null);
+		dropLoading(s);
+		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 24);
+		status.setText(done.isEmpty() ? "" : (done.size() + " şarkı · " + YtOffline.sizeText(YtOffline.totalBytes())));
+		if (done.isEmpty() && wait.isEmpty()) {
+			TextView e = text(ctx, "Henüz indirilen şarkı yok. Şarkının kapağındaki ya da çalan ekrandaki indirme "
+					+ "düğmesine dokun; şarkı internet yokken de çalar.", 16, false, t.muted);
+			e.setPadding(dp(side), 0, dp(side), dp(8));
+			s.addView(e);
+			return;
+		}
+		if (!done.isEmpty()) {
+			TextView all = text(ctx, "Hepsini çal", 17, true, me.aap.fermata.ui.view.YoldaGlass.primaryInk(ctx, 0xFF0B0E2A));
+			GradientDrawable w = new GradientDrawable();
+			w.setColor(me.aap.fermata.ui.view.YoldaGlass.primary(ctx, 0xF2FFFFFF));
+			w.setCornerRadius(dp(26));
+			me.aap.fermata.ui.view.YoldaGlass.paint(all, w);
+			all.setGravity(Gravity.CENTER);
+			all.setMinHeight(dp(52));
+			all.setPadding(dp(28), 0, dp(28), 0);
+			all.setOnClickListener(v -> play(YtOffline.list(), 0));
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(52));
+			lp.setMargins(dp(side), 0, dp(side), dp(YoldaStyle.gap(ctx, 10)));
+			s.addView(all, lp);
+		}
+		LinearLayout l = new LinearLayout(ctx);
+		l.setOrientation(LinearLayout.VERTICAL);
+		l.setPadding(dp(side - 6), 0, dp(side - 6), 0);
+		for (int i = 0; i < wait.size(); i++) l.addView(downloadRow(ctx, wait, i));
+		for (int i = 0; i < done.size(); i++) l.addView(downloadRow(ctx, done, i));
+		s.addView(l);
+	}
+
+	private View downloadRow(Context ctx, List<YtMusic.Track> q, int i) {
+		LinearLayout r = (LinearLayout) row(ctx, q, i, 52);
+		YoldaDownloadButton b = new YoldaDownloadButton(ctx);
+		b.setBackground(YoldaStyle.glass(ctx, t, 999));
+		b.bind(q.get(i));
+		r.addView(b, new LinearLayout.LayoutParams(dp(48), dp(48)));
+		return r;
+	}
+
 	// ---- görünümler ----
 
 	/** YouTube Music satırı: küçük kapak, ad, "Şarkı • sanatçı • süre". */
@@ -596,6 +673,14 @@ public class MusicFragment extends MainActivityFragment {
 		});
 		SquareFrame sq = new SquareFrame(ctx);
 		sq.addView(thumb(ctx, tr, 12, playing), new FrameLayout.LayoutParams(-1, -1));
+		YoldaDownloadButton down = new YoldaDownloadButton(ctx); // kapağın köşesinde: indir / iniyor / indi
+		GradientDrawable round = new GradientDrawable();
+		round.setShape(GradientDrawable.OVAL);
+		round.setColor(0xA6140F1E);
+		down.setBackground(new android.graphics.drawable.InsetDrawable(round, dp(4)));
+		down.setPadding(dp(14), dp(14), dp(14), dp(14));
+		down.bind(tr);
+		sq.addView(down, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.BOTTOM | Gravity.END));
 		c.addView(sq, new LinearLayout.LayoutParams(-1, -2));
 		TextView n = text(ctx, tr.title(), 15, true, t.ink);
 		n.setMaxLines(2);
@@ -750,6 +835,7 @@ public class MusicFragment extends MainActivityFragment {
 	@Override
 	public void onDestroyView() {
 		YoldaMusicPlayer.setListener(null);
+		YtOffline.removeListener(offlineListener);
 		nowView = null;
 		miniBar = null;
 		rootView = null;
@@ -757,6 +843,10 @@ public class MusicFragment extends MainActivityFragment {
 	}
 
 	private void refresh() {
+		if (OFFLINE.equals(chip)) {
+			showDownloads();
+			return;
+		}
 		if (!listTracks.isEmpty() && (listTitle != null)) {
 			// yalnız "çalıyor" işaretini güncellemek için ızgarayı yeniden çiz (ağ isteği yok)
 			Context ctx = requireContext();
@@ -778,7 +868,7 @@ public class MusicFragment extends MainActivityFragment {
 		return (n != null) ? n.id() : null;
 	}
 
-	static String reason(@Nullable Throwable err) {
+	public static String reason(@Nullable Throwable err) {
 		if (err == null) return "bilinmeyen hata";
 		String n = err.getClass().getSimpleName();
 		if (n.contains("NotBot") || n.contains("SignIn")) return "YouTube doğrulama istedi";
