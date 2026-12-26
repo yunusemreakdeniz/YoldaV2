@@ -806,6 +806,66 @@ public class YoldaCarSimTest {
 		assertTrue("Araç destesi: " + fails, fails.isEmpty());
 	}
 
+	/** Canlı yol: Pano oynatıcısı ve Navigasyon kartı; gündüz, akşam, gece, dönüş, radar; Klasik ve metal. */
+	@Test
+	public void canliYol() throws Exception {
+		List<String> fails = new ArrayList<>();
+		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
+		android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(300, 300, android.graphics.Bitmap.Config.ARGB_8888);
+		android.graphics.Canvas cv = new android.graphics.Canvas(bm);
+		cv.drawColor(0xFFFF6A3D);
+		android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		pt.setColor(0xFF5A1F8A);
+		cv.drawCircle(200, 190, 120, pt);
+		try {
+			for (String look : new String[]{me.aap.fermata.ui.view.YoldaGlass.CLASSIC, me.aap.fermata.ui.view.YoldaGlass.LIQUID, me.aap.fermata.ui.view.YoldaGlass.METAL}) {
+				carSize("800x384");
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
+				for (String view : new String[]{"pano", "deck"}) {
+					YoldaMapsNav.reset();
+					setCarView(view);
+					if (scenario != null) scenario.close();
+					scenario = ActivityScenario.launch(MainActivity.class);
+					scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+					waitIdle(8000);
+					String size = wrongSize("800x384");
+					if (!size.isEmpty()) fails.add(size);
+					for (String hal : new String[]{"gece", "aksam", "donus", "yakin"}) {
+						me.aap.fermata.ui.view.YoldaRoad.sunForTest = hal.equals("gece") ? -30 : hal.equals("aksam") ? 0 : hal.equals("donus") ? 35 : -12;
+						onMain(a -> {
+							me.aap.fermata.ui.view.YoldaArt.forTest(hal.equals("aksam") ? null : bm, !hal.equals("aksam"));
+							if (hal.equals("donus")) YoldaMapsNav.simulate("300 m", "Atatürk Caddesi'ne sağa dönün", "18 dk · 12 km · Varış 14:32");
+							else if (hal.equals("yakin")) YoldaMapsNav.simulate("60 m", "İnönü Caddesi'ne sola dönün", "9 dk · 4 km · Varış 14:32");
+							YoldaRadar.ahead = hal.equals("donus") ? new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(1, 41, 29, 50, 0, 'r'), 420) : null;
+							if (a.getActiveFragment() instanceof YoldaDeckFragment d) {
+								int i = d.getDeck().indexOf(YoldaDeck.NAV);
+								if (view.equals("deck") && (i >= 0)) d.scrollToCard(i);
+								d.radarChangedForTest();
+							}
+							return null;
+						});
+						waitIdle(2500);
+						shot("yol_" + look + "_" + view + "_" + hal);
+						if (view.equals("deck")) {
+							String half = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) ? halfShown(d.cardView(d.getDeck().indexOf(YoldaDeck.NAV))) : "deste yok");
+							if (!half.isEmpty()) fails.add(look + " " + hal + ": " + half);
+						}
+					}
+				}
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaRoad.sunForTest = Float.NaN;
+			YoldaRadar.ahead = null;
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
+				YoldaMapsNav.reset();
+				return null;
+			});
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
+		}
+		assertTrue("Canlı yol: " + fails, fails.isEmpty());
+	}
+
 	/** Kartta kutusuna sığmayan (altı kesik) yazılar ve karttan aşağı taşan düğmeler; kayan alanların içi sayılmaz. */
 	private static String halfShown(@androidx.annotation.Nullable View card) {
 		if (card == null) return "kart yok";

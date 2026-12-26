@@ -82,6 +82,14 @@ final class YoldaWaves {
 		return bass;
 	}
 
+	float middle() {
+		return mid;
+	}
+
+	float shine() {
+		return treble;
+	}
+
 	private float y(float h, float l, int i) {
 		float u = i / (float) N, s = l * .55f;
 		return h * .6f + (l - 3) * h * .034f - env[i] * gain * h * ((.035f + .15f * bass) * sin(u * 5.2f - phase * 1.25f + s)

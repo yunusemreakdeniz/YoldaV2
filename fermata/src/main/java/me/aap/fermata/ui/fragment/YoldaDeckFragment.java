@@ -47,6 +47,7 @@ import me.aap.fermata.ui.view.YoldaGlow;
 import me.aap.fermata.ui.view.YoldaGauge;
 import me.aap.fermata.ui.view.YoldaMetal;
 import me.aap.fermata.ui.view.YoldaMetalArt;
+import me.aap.fermata.ui.view.YoldaRoad;
 import me.aap.fermata.ui.view.YoldaRecord;
 import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaNowPlaying;
@@ -1419,13 +1420,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		nb.setCornerRadius(dp(YoldaGlass.liquid(ctx) ? 32 : 26));
 		nb.setStroke(Math.max(1, dp(1)), nk.line());
 		YoldaGlass.paint(now, nb);
-		if (!panoBuiltWithVideo && !gridBuilt) coverOn(now, YoldaGlass.liquid(ctx) ? 32 : 26, YoldaCover.PANO).textFrom(0.60f);
+		phRoad = null;
+		if (!panoBuiltWithVideo && !gridBuilt) // canlı yol: çalan şarkının kapağı ufukta, yazı ve düğmeler altta
+			phRoad = YoldaRoad.on(now, YoldaGlass.liquid(ctx) ? 32 : 26, YoldaRoad.PLAYER, 76, skyCalm(), a.isCarActivity());
 		FrameLayout art = new FrameLayout(ctx);
 		GradientDrawable ag = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
 				new int[]{YoldaStyle.alpha(YoldaGlass.primary(ctx, t.accent | 0xFF000000), 0.34f), YoldaStyle.alpha(nk.deep(), 0.9f)});
 		ag.setCornerRadius(dp(22));
 		YoldaGlass.paintSoft(art, ag);
 		phArt = art;
+		if (phRoad != null) art.setBackground(null); // sahne bütün kartta
 		phArtBg = art.getBackground();
 		art.setClickable(true);
 		art.setOnClickListener(v -> { // çalan yoksa kartta yazan son yayını aç (müzik çalar ekranı değil)
@@ -3777,7 +3781,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private void addRecord(Context ctx, FrameLayout art) {
 		phRecord = null;
-		if (!YoldaMetal.on(ctx)) return;
+		if (!YoldaMetal.on(ctx) || ((phRoad != null) && panoWideBuilt && !dashBuilt)) return; // yolda plak ufukta doğar
 		phRecord = new YoldaRecord(ctx, getActivityDelegate().isCarActivity());
 		phRecord.setVisibility(View.GONE);
 		FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(-1, -1);
@@ -3905,6 +3909,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				loadItemIcon(phArtCover, null, pi);
 			}
 		}
+		if (phRoad != null) phRoad.refresh();
 		if (phRecord != null) updateRecord(phRecord, (title != null) || (YoldaArt.current() != null), vid);
 		else if (panoWideBuilt && !gridBuilt && !panoBuiltWithVideo && (phArt != null)) { // kapak bütün kartta: içerideki kutu kalkar
 			boolean full = (YoldaArt.current() != null);
@@ -6520,9 +6525,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		r.addView(vt, new LinearLayout.LayoutParams(-2, -2));
 		top.addView(r);
 		col.addView(top);
-		FrameLayout rb = new FrameLayout(ctx); // uzun telefon kartında çizgi dalga gibi uzamasın
-		rb.addView(new me.aap.fermata.ui.view.YoldaHeroArt.Route(ctx, 0f, toneOf(look(cardOf(YoldaDeck.NAV)))),
-				new FrameLayout.LayoutParams(-1, dp(Math.max(36, Math.min(130, room - 160))), Gravity.CENTER));
+		View rb = new View(ctx); // yolun göründüğü yer
 		col.addView(rb, new LinearLayout.LayoutParams(-1, 0, 1f));
 		LinearLayout b = hrow(ctx);
 		String note = YoldaTraffic.note(e);
@@ -6537,6 +6540,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			b.addView(rd);
 		}
 		col.addView(b);
+		s.dress = roadDress(ctx, a, true);
 		col.setContentDescription((work ? "İşe " : "Eve ") + e.minutes() + " dakika, varış " + arrive + ", " + note);
 		s.body = col;
 		return s;
@@ -7342,12 +7346,69 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		guideViews = null;
 		Spec hero = heroNav(ctx, a);
 		if (hero != null) return hero;
+		if (heroRoom(true) >= 130) return navIdle(ctx, a);
 		Spec s = new Spec("YOL TARİFİ");
 		withEditButton(ctx, null, "Navigasyon kısayollarını düzenle", () -> showNavEditor(ctx));
 		s.act("Hedef ara", R.drawable.yi_search, true, "Hedef ara: nereye gidiyoruz?", v -> NavFragment.openSearch(a));
 		s.act("Sesle", R.drawable.yi_mic, false, "Sesle hedef söyle", v -> a.startVoiceAssistant());
 		room(s);
 		s.body = navCardContent(ctx, a); // specFooter: arama satırı yok, altta düğme olarak
+		return s;
+	}
+
+	/** Yol sahnesi zemini (Navigasyon kartının üç hâli); {@code footer}: altta düğme satırı var. */
+	private java.util.function.Consumer<FrameLayout> roadDress(Context ctx, MainActivityDelegate a, boolean footer) {
+		Fit fz = fit();
+		int foot = footer ? (Math.max(48, fz.chipH()) + 10 + fz.pad()) : 0;
+		return f -> YoldaRoad.on(f, YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26, YoldaRoad.GUIDE, foot, skyCalm(), a.isCarActivity());
+	}
+
+	/** Yol tarifi yokken: yolun üstünde "Nereye gidiyoruz?", kayıtlı yerler yan yana, altta arama ve ses. */
+	private Spec navIdle(Context ctx, MainActivityDelegate a) {
+		Spec s = new Spec(null);
+		s.hero = true;
+		s.act("Hedef ara", R.drawable.yi_search, true, "Hedef ara: nereye gidiyoruz?", v -> NavFragment.openSearch(a));
+		s.act("Sesle", R.drawable.yi_mic, false, "Sesle hedef söyle", v -> a.startVoiceAssistant());
+		int room = heroRoom(true);
+		withEditButton(ctx, null, "Navigasyon kısayollarını düzenle", () -> showNavEditor(ctx));
+		LinearLayout col = vbox(ctx);
+		LinearLayout top = hrow(ctx);
+		top.setGravity(Gravity.CENTER_VERTICAL);
+		TextView q = text(ctx, "Nereye gidiyoruz?", wideCard() ? 30 : 22, true, 0xFFFFFFFF);
+		YoldaKit.shrinkable(q);
+		top.addView(q, new LinearLayout.LayoutParams(0, -2, 1f));
+		ImageView ed = roundButton(ctx, R.drawable.yi_edit, "Navigasyon kısayollarını düzenle", v -> showNavEditor(ctx));
+		top.addView(ed, new LinearLayout.LayoutParams(dp(48), dp(48)));
+		col.addView(top);
+		col.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
+		android.content.SharedPreferences np = prefs(ctx);
+		String home = np.getString("nav_home", null), work = np.getString("nav_work", null);
+		LinearLayout row = hrow(ctx);
+		int most = wideCard() ? 3 : 2;
+		for (NavItem n : navItems(ctx)) {
+			if (row.getChildCount() >= most) break;
+			String k = n.key();
+			View r;
+			if (k.equals("home")) r = navRow(ctx, a, "Eve git", "⌂ Ev", "nav_home", home, false);
+			else if (k.equals("work")) r = navRow(ctx, a, "İşe git", "İş", "nav_work", work, false);
+			else if (k.equals("park")) r = navRow(ctx, "Aracım", null, v -> YoldaRadar.walkToPark(ctx));
+			else if (k.equals("search")) continue;
+			else {
+				String d = n.label();
+				r = navRow(ctx, d, null, v -> NavFragment.navigateTo(ctx, d, true));
+			}
+			GradientDrawable g = new GradientDrawable();
+			g.setCornerRadius(dp(999));
+			g.setColor(0x52101218);
+			g.setStroke(Math.max(1, dp(1)), 0x2EFFFFFF);
+			YoldaGlass.paint(r, g);
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+			if (row.getChildCount() > 0) lp.leftMargin = dp(8);
+			row.addView(r, lp);
+		}
+		if (row.getChildCount() > 0) col.addView(row, new LinearLayout.LayoutParams(-1, dp((room >= 190) ? 56 : 48)));
+		s.body = col;
+		s.dress = roadDress(ctx, a, true);
 		return s;
 	}
 
@@ -7395,19 +7456,28 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	private Spec specGuide(Context ctx, YoldaMapsNav.Guide g) {
+		int full = heroRoom(false);
+		if (full >= 150) { // kartın tamamı yolun kendisi: şerit dönüşü gösterir
+			Spec h = new Spec(null);
+			h.hero = true;
+			h.body = guideBody(ctx, g, full, true);
+			h.dress = roadDress(ctx, getActivityDelegate(), false);
+			return h;
+		}
 		Spec s = new Spec("GOOGLE MAPS · YOL TARİFİ");
 		int room = room(s); // alt düğme yok: kartın tamamı Maps'i açar
-		s.body = guideBody(ctx, g, room);
+		s.body = guideBody(ctx, g, room, false);
 		return s;
 	}
 
-	private View guideBody(Context ctx, YoldaMapsNav.Guide g, int room) {
+	/** {@code road}: arkada yol sahnesi var; yazılar üstte, varış altta, ortası yola kalır. */
+	private View guideBody(Context ctx, YoldaMapsNav.Guide g, int room, boolean road) {
 		int accent = YoldaStyle.current(ctx).accent | 0xFF000000;
 		boolean near = g.near();
 		LinearLayout col = vbox(ctx);
-		int pad = near ? 12 : 0;
+		int pad = (near && !road) ? 12 : 0;
 		int inner = room - 2 * pad;
-		if (near) { // son 100 m: temanın vurgusuyla dolar
+		if (near && !road) { // son 100 m: temanın vurgusuyla dolar
 			col.setPadding(dp(pad), dp(pad), dp(pad), dp(pad));
 			GradientDrawable bg = new GradientDrawable();
 			bg.setCornerRadius(dp(20));
@@ -7427,6 +7497,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// sokak satırının boyu: ok kutusu ona yer bırakır (alçak kartta yol adı yarım kesiliyordu)
 		float line = (lowFx ? 22 : 20) * 1.3f * getResources().getConfiguration().fontScale * YoldaStyle.textScale(ctx);
 		if (stacked) box = Math.max(40, Math.min(box, Math.round(inner - under - 12 - line)));
+		if (road) box = Math.min(box, Math.max(56, Math.round(inner * 0.34f)));
 		int bs = ((box >= 110) && (widthDp >= 420)) ? 76 : (box >= 110) ? (lowFx ? 64 : 60) : (box >= 80) ? (lowFx ? 52 : 48) : (stacked ? 44 : 36);
 		if (stacked) { // sayı satıra sığsın ("1,4 km", "300 m")
 			int textW = widthDp - box - 14;
@@ -7474,6 +7545,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (inner - under - box - 10 < 2 * line) YoldaKit.shrinkable(street);
 			col.addView(street, topLp(-1, -2, dp(10)));
 		}
+		if (road) col.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
 		View fill = null, rest = null;
 		if (showBar) {
 			LinearLayout bar = hrow(ctx);
@@ -7625,11 +7697,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (phoneBuilt) updatePhoneLive();
 	};
 
+	/** Pano oynatıcısının zemini. */
+	@Nullable
+	private YoldaRoad phRoad;
+
 	/** Testler için: kapağı görünen kart sayısı (destede müzik kartı da sayılır). */
 	int coversForTest() {
 		int n = ((heroArt != null) && !phoneBuilt) ? 1 : 0;
 		for (YoldaCover c : covers) if (c.shown()) n++;
 		if ((phRecord != null) && phRecord.isShown() && (YoldaArt.current() != null)) n++;
+		if ((phRoad != null) && panoWideBuilt && !gridBuilt && !dashBuilt && phRoad.coverShown()) n++;
 		return n;
 	}
 
@@ -7653,6 +7730,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			open(c);
 		});
 		if (YoldaMetal.on(f.getContext())) return; // zemin metal kalır, resmi kendi çizimi
+		if (YoldaDeck.NAV.equals(c.type())) YoldaRoad.on(f, radiusDp, YoldaRoad.TILE, 0, skyCalm(), false);
 		if (YoldaDeck.WEATHER.equals(c.type()) && (weather != null))
 			YoldaSkyCard.on(f, weather.code(), YoldaWeather.nightNow(), radiusDp, false, skyCalm());
 		else if (YoldaDeck.MUSIC.equals(c.type())) coverOn(f, radiusDp, YoldaCover.ROW).still();
