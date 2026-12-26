@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Yolda logosu: yuvarlatılmış "oynat" üçgeninin içinden ufka kıvrılan kesik şeritli yol.
-  108x108 adaptif simge; çizim 66dp güvenli alanın içinde.
--->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Yolda simgesi: ufukta doğan güneş aynı zamanda oynat düğmesi; önünde yol. 108x108, güneş ve oynat güvenli alanda. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- cam parıltısı -->
-    <path android:fillColor="#26FFFFFF" android:pathData="M54,22a32,32 0,1 0,0.01 0z" />
-    <!-- oynat üçgeni (yuvarlak köşeli) -->
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M45,33.5Q38.5,30 38.5,37.5L38.5,70.5Q38.5,78 45,74.5L77,57.5Q83.5,54 77,50.5Z" />
-    <!-- içinden geçen yol -->
-    <path android:fillColor="#B35B21B6"
-        android:pathData="M38.5,61.5Q56,59 76.5,55.2L77.4,56.9Q57,64.5 38.5,74Z" />
-    <!-- yol şeridi -->
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round"
-        android:pathData="M42,68.2L46.5,66.6M52,64.6L56.5,63.1M61.5,61.5L65.5,60.3M69.5,59.1L72.5,58.3" />
+    <path android:pathData="M29.5,45a24.5,24.5 0,1 0,49.0 0a24.5,24.5 0,1 0,-49.0 0z" >
+        <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="54" android:startY="20.5" android:endX="54" android:endY="69.5"><item android:offset="0" android:color="#FFF0A6" /><item android:offset="0.5" android:color="#FFC05A" /><item android:offset="1" android:color="#FF7A55" /></gradient></aapt:attr>
+    </path>
+    <path android:fillColor="#FF4A1580"  android:pathData="M47.6,32.2Q44.6,30.5 44.6,34V54Q44.6,57.5 47.6,55.8L65,45.9Q68,44 65,42.1Z" />
+    <path android:pathData="M0,66C20,59.5 38,61.5 54,62S90,58.5 108,63.5V108H0Z" >
+        <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="54" android:startY="60" android:endX="54" android:endY="108"><item android:offset="0" android:color="#3A1A6B" /><item android:offset="0.45" android:color="#1C0F42" /><item android:offset="1" android:color="#0E0728" /></gradient></aapt:attr>
+    </path>
+    <path android:pathData="M50.8,61.9H57.2L84,108H24Z" >
+        <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="54" android:startY="61" android:endX="54" android:endY="108"><item android:offset="0" android:color="#FFB26B" /><item android:offset="0.22" android:color="#B8447F" /><item android:offset="0.55" android:color="#4A2380" /><item android:offset="1" android:color="#2A1558" /></gradient></aapt:attr>
+    </path>
+    <path android:pathData="M50.8,61.9L51.5,61.9L25.9,108H24ZM57.2,61.9H56.5L82.1,108H84Z" >
+        <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="54" android:startY="61" android:endX="54" android:endY="108"><item android:offset="0" android:color="#FFE0A0" /><item android:offset="1" android:color="#26FF8A5C" /></gradient></aapt:attr>
+    </path>
+    <path android:fillColor="#FFFFFFFF"  android:pathData="M53.4,66H54.6L54.9,69.2H53.1ZM52.9,72.4H55.1L55.7,77.4H52.3ZM52,81.4H56L57,90H51Z" />
 </vector>

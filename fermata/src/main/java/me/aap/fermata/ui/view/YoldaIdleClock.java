@@ -57,6 +57,14 @@ public final class YoldaIdleClock extends View {
 	private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final RectF r = new RectF();
 	private static long lastTouch = SystemClock.elapsedRealtime();
+	/** Zemin: canlı yol; kadran ufukta güneş (gece ay) gibi durur. */
+	private final YoldaRoad road;
+	/** Açıldığı an: "uyandırmak için dokunun" yalnız ilk saniyelerde yazar. */
+	private long shownAt;
+	private static final long HINT_MS = 7000;
+	@Nullable
+	private RadialGradient dialShade;
+	private float shadeX, shadeY, shadeR;
 
 	private YoldaIdleClock(MainActivityDelegate a) {
 		super(a.getContext());
@@ -68,7 +76,9 @@ public final class YoldaIdleClock extends View {
 			hide();
 		});
 		setVisibility(GONE);
+		road = YoldaRoad.on(this, YoldaStyle.v5 ? (YoldaGlass.liquid(getContext()) ? 32 : 26) : 0, YoldaRoad.CLOCK, 0, 0, a.isCarActivity());
 		setElevation(dp(12)); // sol sütun ve sayfa çubuğu (13) üstte kalır
+		setOutlineProvider(null); // zemin dolu: gölge kenarda siyah çizgi bırakmasın
 	}
 
 	// ---- ayarlar ----
@@ -232,6 +242,7 @@ public final class YoldaIdleClock extends View {
 	private void show() {
 		me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati açıldı");
 		showSoonUntil = 0;
+		shownAt = SystemClock.elapsedRealtime();
 		setAlpha(0f);
 		setVisibility(VISIBLE);
 		animate().alpha(1f).setDuration(600).start();
@@ -783,29 +794,14 @@ public final class YoldaIdleClock extends View {
 		readSlow(ctx);
 		boolean night = slowNight;
 		boolean simple = simpleFace(ctx);
-		float k = night ? 0.62f : 1f; // gece: her şey loş
-		int ink = night ? 0xFFB8A9A0 : 0xFFF5F2F6;
+		float k = night ? 0.84f : 1f; // gece: göz almayacak kadar loş, ama okunur (0.62 soluk çizgilere dönüyordu)
+		int ink = night ? 0xFFE6DDD6 : 0xFFF5F2F6;
 		// temanın vurgusu; gece loş kipte de tema rengi (önceden sabit kırmızı #C0463F), göz almasın diye biraz koyu
 		int accent = night ? androidx.core.graphics.ColorUtils.blendARGB(slowSignal, 0xFF000000, 0.25f)
 				: slowSignal;
 
-		// zemin: koyu kutu yok; arkadaki kartlar gizlenir, temanın zemini görünür. v5'te çalışma alanının ince cam
-		// çerçevesi. Gece de karartma yok (araçta sağ alan simsiyah görünüyordu); loşluğu yalnız saatin kendisi verir
 		p.setShader(null);
 		p.setStyle(Paint.Style.FILL);
-		float rad = YoldaStyle.v5 ? dp(24) : 0;
-		r.set(0, 0, w, h);
-		p.setColor(night ? 0x08FFFFFF : 0x0CFFFFFF);
-		cv.drawRoundRect(r, rad, rad, p);
-		if (YoldaStyle.v5) {
-			p.setStyle(Paint.Style.STROKE);
-			p.setStrokeWidth(Math.max(1, dp(1)));
-			p.setColor(0x16FFFFFF);
-			r.inset(dp(0.5f), dp(0.5f));
-			cv.drawRoundRect(r, rad, rad, p);
-			p.setStyle(Paint.Style.FILL);
-		}
-
 		for (RectF bb : btn) bb.setEmpty();
 		String mode = mediaMode(ctx);
 		Media m = "off".equals(mode) ? null : slowMedia;
@@ -819,7 +815,7 @@ public final class YoldaIdleClock extends View {
 		// yol tarifi şeridi altta: "Uyandırmak için dokunun" yerine o durur, kadran şeridin üstünde kalır
 		boolean nav = YoldaNavStrip.atBottom(a);
 		float navH = nav ? dp(YoldaNavStrip.H_DP + 2 * YoldaNavStrip.GAP_DP) : 0;
-		float hintH = nav ? (navH + dp(12)) : dp(34);
+		float hintH = nav ? (navH + dp(4)) : dp(2);
 		boolean narrow = w < dp(520);
 		// dar ve uzun alan (dikey telefon): şerit iki katlı, üstte ad, altta düğmeler (tek satırda ad "Gesi Bağla…" kalıyordu)
 		boolean tall = narrow && (h > dp(600));
@@ -829,27 +825,44 @@ public final class YoldaIdleClock extends View {
 			case "strip" -> dp(44) + stripH + hintH + dp(10);
 			case "ring" -> dp(70) + big + hintH + dp(10);
 			case "side" -> 0;
-			default -> dp(36) + hintH + (playing ? dp(48) : 0);
+			default -> Math.max(dp(36) + hintH + (playing ? dp(30) : 0), navH + h * 0.30f); // altta yol ve araba görünsün
 		};
 		float sideGap = dp(28), colW = Math.max(dp(220), Math.min(dp(300), w * 0.42f));
 		float areaW = "side".equals(mode) ? (w - colW - sideGap * 3) : w;
 		float areaH = "side".equals(mode) ? (h - navH) : h;
-		float region = "side".equals(mode) ? (areaH - dp(36) - dp(34)) : (h - below);
+		float region = "side".equals(mode) ? (areaH - dp(44)) : (h - below);
 		float d = Math.min(areaW * 0.8f, region - dp(28));
 		d = Math.max(dp(m != null ? 80 : 120), Math.min(d, dp(420)));
 		float cx = "side".equals(mode) ? (sideGap + areaW / 2f) : (w / 2f);
 		float cy = region / 2f + dp(6), R = d / 2f;
 
 		// kadran
-		if (!night) {
-			p.setShader(new RadialGradient(cx, cy - R * 0.3f, R * 1.3f, new int[]{0x1AFFFFFF, 0x06FFFFFF, 0x2E000000},
-					new float[]{0f, 0.62f, 1f}, Shader.TileMode.CLAMP));
-			cv.drawCircle(cx, cy, R, p);
-			p.setShader(null);
+		float bottom = switch (mode) {
+			case "strip" -> below;
+			case "ring" -> below + dp(10);
+			case "side" -> navH + dp(44);
+			default -> navH + dp(44);
+		};
+		road.dial(cx, cy, R, bottom, "off".equals(mode));
+		if (Math.abs(cx - shadeX) + Math.abs(cy - shadeY) + Math.abs(R - shadeR) > 0.5f || (dialShade == null)) {
+			shadeX = cx;
+			shadeY = cy;
+			shadeR = R;
+			dialShade = new RadialGradient(cx, cy - R * 0.25f, R * 1.25f, new int[]{0x8C1A1622, 0xB30D0A13, 0xD9070509},
+					new float[]{0f, 0.65f, 1f}, Shader.TileMode.CLAMP);
 		}
+		p.setColor(0xFFFFFFFF);
+		p.setShader(dialShade); // koyu cam: ibreler her gökyüzünde okunur
+		cv.drawCircle(cx, cy, R, p);
+		p.setShader(null);
+		YoldaArt.Art lit = YoldaArt.current();
+		int ring = YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).hi() : androidx.core.graphics.ColorUtils.blendARGB((lit != null) ? (lit.c1() | 0xFF000000) : accent, 0xFFFFFFFF, 0.35f);
 		p.setStyle(Paint.Style.STROKE);
-		p.setStrokeWidth(dp(1));
-		p.setColor(night ? 0x24B8A9A0 : 0x24FFFFFF);
+		p.setStrokeWidth(dp(9));
+		p.setColor(alpha(ring, 0.16f * k));
+		cv.drawCircle(cx, cy, R + dp(3), p);
+		p.setStrokeWidth(dp(2.5f));
+		p.setColor(alpha(ring, ("ring".equals(mode) ? 0.35f : 0.9f) * k));
 		cv.drawCircle(cx, cy, R, p);
 		if ("ring".equals(mode)) { // şarkının ilerlemesi kadranın çevresinde
 			RectF ar = new RectF(cx - R + dp(3), cy - R + dp(3), cx + R - dp(3), cy + R - dp(3));
@@ -871,7 +884,7 @@ public final class YoldaIdleClock extends View {
 			boolean major = simple || night ? (i % 3 == 0) : (i % 5 == 0);
 			float len = (simple || night) ? (major ? R * 0.15f : R * 0.08f) : (major ? R * 0.11f : R * 0.055f);
 			float sw = (simple || night) ? (major ? dp(5) : dp(3)) : (major ? dp(3.5f) : dp(1.6f));
-			int col = simple && major && !night ? accent : major ? alpha(ink, 0.85f * k) : alpha(ink, 0.30f * k);
+			int col = simple && major && !night ? accent : major ? alpha(ink, 0.95f * k) : alpha(ink, 0.42f * k);
 			double ang = Math.toRadians(i * 360.0 / n);
 			float o = R - dp(9), in = o - len;
 			p.setColor(col);
@@ -916,18 +929,21 @@ public final class YoldaIdleClock extends View {
 			String tl = m.sub().isEmpty() ? m.title() : (m.title() + " · " + m.sub());
 			line(cv, tl, cx, ty, textW, 18, true, alpha(ink, (m.playing() ? 0.95f : 0.6f) * k), Paint.Align.CENTER);
 			ty += dp(24);
-			line(cv, slowDate, cx, ty, textW, 14, false, alpha(ink, 0.72f * k), Paint.Align.CENTER);
+			line(cv, slowDate, cx, ty, textW, 14, false, alpha(ink, 0.88f * k), Paint.Align.CENTER);
 			float by = ty + dp(14) + big / 2;
 			buttons(cv, cx, by, small, big, dp(28), m.playing(), ink, accent, k);
 			ty = by + big / 2; // ipucu düğmelerin altında
 		} else {
-			line(cv, slowDate, cx, ty, textW, 15, false, alpha(ink, 0.72f * k), Paint.Align.CENTER);
+			if ("off".equals(mode)) ty = h - navH - dp(20) - (playing ? dp(28) : 0); // tarih en altta: kadranla arasında yol akar
+			line(cv, slowDate, cx, ty, textW, 16, true, alpha(ink, 0.92f * k), Paint.Align.CENTER);
 		}
 		if ("strip".equals(mode)) {
 			float sw = Math.min(dp(600), w - dp(32)), sl = cx - sw / 2, st = ty + dp(12), sr = sl + sw, sb = st + stripH;
 			r.set(sl, st, sr, sb);
 			p.setShader(null);
 			p.setStyle(Paint.Style.FILL);
+			p.setColor(0x73100C16); // yolun üstünde koyu cam
+			cv.drawRoundRect(r, tall ? dp(28) : stripH / 2, tall ? dp(28) : stripH / 2, p);
 			p.setColor(alpha(0xFFFFFFFF, 0.09f * k));
 			float srad = tall ? dp(28) : stripH / 2;
 			cv.drawRoundRect(r, srad, srad, p);
@@ -965,12 +981,13 @@ public final class YoldaIdleClock extends View {
 		}
 		if ("side".equals(mode)) {
 			float colL = w - sideGap - colW, colR = colL + colW;
-			// ayraç
+			// sütunun koyu camı: yazılar yolun üstünde okunur
 			p.setShader(null);
 			p.setStyle(Paint.Style.FILL);
-			p.setColor(alpha(0xFFFFFFFF, 0.10f * k));
-			float dl = colL - sideGap / 2;
-			cv.drawRect(dl, dp(60), dl + Math.max(1, dp(1)), areaH - dp(60), p);
+			p.setColor(0x73100C16);
+			r.set(colL - dp(18), dp(12), colR + dp(16), areaH - dp(12));
+			cv.drawRoundRect(r, dp(24), dp(24), p);
+			glassEdge(cv, 3, r, dp(24), k);
 			// kapak + ad + sanatçı + ilerleme + düğmeler, sağ sütunda dikeyde ortalı
 			float rest = dp(12) + dp(26) + dp(22) + dp(14) + dp(4) + dp(18) + big;
 			float cs = Math.min(dp(220), areaH - rest - dp(40));
@@ -993,22 +1010,26 @@ public final class YoldaIdleClock extends View {
 			buttons(cv, (colL + colR) / 2, y, small, big, Math.min(dp(40), (colW - 2 * small - big) / 2), m.playing(), ink, accent, k);
 		}
 		if (playing) {
-			ty += dp(30);
+			ty += dp(26);
 			p.setTextSize(sp(15));
 			p.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
 			p.setColor(alpha(ink, 0.9f * k));
 			cv.drawText(nowLine(), cx, ty, p);
 			p.setTypeface(Typeface.DEFAULT);
 		}
-		if (nav) return;
-		ty += dp(30);
+		// uyandırma ipucu yalnız ilk saniyelerde, sol üstte: manzarayı kapatmaz
+		long left = shownAt + HINT_MS - SystemClock.elapsedRealtime();
+		if (left <= 0) return;
+		k *= Math.min(1f, left / 1000f);
 		p.setStyle(Paint.Style.FILL);
 		p.setTextAlign(Paint.Align.CENTER);
 		p.setTextSize(sp(13));
 		String hint = (m != null) ? "Uyandırmak için saate dokunun" : "Uyandırmak için dokunun";
 		float tw = p.measureText(hint);
+		cx = dp(30) + tw / 2;
+		ty = dp(36);
 		r.set(cx - tw / 2 - dp(16), ty - dp(22), cx + tw / 2 + dp(16), ty + dp(10));
-		p.setColor(night ? 0x14B8A9A0 : 0x10FFFFFF);
+		p.setColor(alpha(0xFF100C16, 0.55f * k));
 		cv.drawRoundRect(r, dp(17), dp(17), p);
 		glassEdge(cv, 4, r, dp(16), 0.7f * k);
 		p.setColor(alpha(ink, 0.78f * k));

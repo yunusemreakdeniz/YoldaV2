@@ -43,6 +43,8 @@ import me.aap.fermata.ui.fragment.YoldaRadarCore;
 public final class YoldaRoad extends Drawable {
 	/** Oynatıcı kartı (yazılar altta), yol kartı (yazılar üstte ve solda), küçük kutu (durağan). */
 	public static final int PLAYER = 0, GUIDE = 1, TILE = 2;
+	/** Bekleme saatinin zemini: ufukta güneş yerine kadran durur ({@link #dial}). */
+	public static final int CLOCK = 3;
 	private static final int BARS = 48, FLOORS = 9, STEPS = 24, STARS = 60, HILL = 40;
 	private static final float MIN_Q = 0.012f;
 	private static final int ROUTE = 0xFF46AAFF;
@@ -118,6 +120,26 @@ public final class YoldaRoad extends Drawable {
 		foot = dp * d;
 		onBoundsChange(getBounds());
 		invalidateSelf();
+	}
+
+	private float dialX, dialY, dialR;
+	private boolean ride = true;
+
+	/** Saat: kadranın yeri (px); ufuk kadranın alt yarısından geçer. {@code foot}: alttaki yazı ve düğmeler, {@code ride}: araba görünsün mü. */
+	void dial(float x, float y, float r, float foot, boolean ride) {
+		if ((x == dialX) && (y == dialY) && (r == dialR) && (foot == this.foot) && (ride == this.ride)) return;
+		dialX = x;
+		dialY = y;
+		dialR = r;
+		this.foot = foot;
+		this.ride = ride;
+		onBoundsChange(getBounds());
+		invalidateSelf();
+	}
+
+	/** Oynatıcı ve saat: çalan şarkıya eşlik eder. */
+	private boolean sings() {
+		return (kind == PLAYER) || (kind == CLOCK);
 	}
 
 	/** Çalan, yol tarifi ya da radar değiştiyse durağan görüntü de yenilensin (saniyelik turdan çağrılır). */
@@ -206,8 +228,12 @@ public final class YoldaRoad extends Drawable {
 		float room = h * (1 - floor);
 		hy = (kind == PLAYER) ? room * .55f : (kind == GUIDE) ? Math.min(h * .52f, room * .62f) : h * .46f;
 		gh = h - hy;
+		if (kind == CLOCK) {
+			hy = (dialR > 0) ? clamp(dialY + dialR * .72f, h * .2f, h * .8f) : h * .55f;
+			gh = h - hy;
+		}
 		rw = Math.min(w * .44f, gh * 1.45f);
-		cx = w * (((kind == GUIDE) && (w > h * 1.5f)) ? .58f : (kind == TILE) ? .66f : .5f);
+		cx = ((kind == CLOCK) && (dialR > 0)) ? dialX : w * (((kind == GUIDE) && (w > h * 1.5f)) ? .58f : (kind == TILE) ? .66f : .5f);
 		carH = (kind == TILE) ? h * .24f : clamp(room * .32f, 26 * d, (room - hy) * .95f);
 		carW = carH * 1.7f;
 		body = null;
@@ -221,7 +247,7 @@ public final class YoldaRoad extends Drawable {
 
 	/** Saatin, havanın, temanın ve kapağın ışığı; değişmedikçe yeniden kurulmaz. */
 	private void light(int weather) {
-		YoldaArt.Art a = (kind == PLAYER) ? YoldaArt.current() : null;
+		YoldaArt.Art a = sings() ? YoldaArt.current() : null;
 		if (!java.util.Objects.equals(a, cover)) {
 			cover = a;
 			artSh = (a == null) ? null : new BitmapShader(a.bmp(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
@@ -256,12 +282,12 @@ public final class YoldaRoad extends Drawable {
 		ground = down(hy, h, new int[]{mix(g0, s2, .40f), mix(g0, base, .3f), mix(g0, 0xFF000000, .45f)}, new float[]{0f, .25f, 1f});
 		tar = down(hy, h, new int[]{mix(mix(base, 0xFF1E1E26, .5f), s2, .45f), mix(base, 0xFF1A1A21, .75f), 0xFF0F0F14},
 				new float[]{0f, .35f, 1f});
-		int lit = (kind == PLAYER) ? mix(accent, glow, (cover != null) ? .5f : .25f) : mix(base, s1, .45f);
+		int lit = sings() ? mix(accent, glow, (cover != null) ? .5f : .25f) : mix(base, s1, .45f);
 		city = down(hy - h * .30f, hy, new int[]{mix(lit, 0xFFFFFFFF, .10f), mix(lit, base, .15f), mix(base, 0xFF000000, .40f)},
 				new float[]{0f, .55f, 1f});
 		int k = mix(base, 0xFF08070B, .72f);
 		scrim2 = null;
-		if (kind == PLAYER) {
+		if (sings()) {
 			scrim = down(h * (1 - floor - .16f), h, new int[]{al(k, 0f), al(k, .80f), al(k, .96f)}, new float[]{0f, .42f, 1f});
 		} else if (kind == GUIDE) {
 			scrim = (w > h * 1.5f) ? new LinearGradient(0, 0, w * .62f, 0, new int[]{al(k, .74f), al(k, .50f), al(k, 0f)},
@@ -379,7 +405,7 @@ public final class YoldaRoad extends Drawable {
 		long now = SystemClock.uptimeMillis();
 		float dt = clamp((now - last) / 1000f, 0f, .12f);
 		last = now;
-		boolean moves = (kind != TILE) && YoldaMotion.calm(), play = YoldaArt.playing() && (kind == PLAYER);
+		boolean moves = (kind != TILE) && YoldaMotion.calm(), play = YoldaArt.playing() && sings();
 		YoldaMapsNav.Guide gd = YoldaMapsNav.guide();
 		if (gd == null) guideM = -1;
 		else if (gd.meters() != guideM) turnM = guideM = gd.meters();
@@ -407,7 +433,7 @@ public final class YoldaRoad extends Drawable {
 			radar(c);
 			if (moves) traffic(c);
 		}
-		car(c, gd);
+		if (ride) car(c, gd);
 		if (kind != TILE) fall(c, weather);
 		shade(c, scrim, 0, h);
 		if (scrim2 != null) shade(c, scrim2, 0, h);
@@ -436,13 +462,21 @@ public final class YoldaRoad extends Drawable {
 		boolean song = cover != null;
 		boolean low = kind == GUIDE; // yol tarifinde güneş ufukta alçak: sokak adının arkasına gelmesin
 		float r = hy * (song ? .42f : low ? .17f : .25f) * (1 + .05f * bass), x = px(0, 0) - curve * w * .06f, y = hy - r * (song ? .84f : low ? .35f : .70f);
-		glow(c, x, y, r * (3.4f + 1.1f * bass), r * (3.4f + 1.1f * bass), glow, .50f + .3f * bass);
+		boolean dial = (kind == CLOCK) && (dialR > 0);
+		if (dial) {
+			x = dialX;
+			y = dialY;
+			r = dialR;
+		}
+		float wide = dial ? 1.9f : 3.4f;
+		glow(c, x, y, r * (wide + 1.1f * bass), r * (wide + 1.1f * bass), glow, .50f + .3f * bass);
 		if (play) for (int i = 0; i < 3; i++) { // sesle açılan halkalar
 			float k = (t * .45f + i / 3f) % 1f;
 			line(al(glow, (1 - k) * .38f), 1.2f * u);
 			c.drawCircle(x, y, r * (1.08f + k * 1.4f), p);
 		}
-		if (song && (metal != null)) { // metalde plak doğar: oluklar, ortasında dönen kapak
+		if (dial) { // kadranı saat çizer
+		} else if (song && (metal != null)) { // metalde plak doğar: oluklar, ortasında dönen kapak
 			fill(0xFF0C0A0E);
 			c.drawCircle(x, y, r, p);
 			for (int i = 0; i < 4; i++) {
