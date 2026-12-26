@@ -834,6 +834,8 @@ public class YoldaCarSimTest {
 						});
 						waitIdle(900);
 						shot("kutu_" + look + "_" + view + "_" + page);
+						String cut = onMain(a -> cutTiles(tallest(a.getBody())));
+						if (!cut.isEmpty()) fails.add(look + " " + view + " " + page + ": " + cut);
 						if (!more) break;
 					}
 				}
@@ -842,6 +844,19 @@ public class YoldaCarSimTest {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
 		}
 		assertTrue("Kutular: " + fails, fails.isEmpty());
+	}
+
+	/** Kutularda "…" ile yarım kalan yazılar (geniş kartın büyük adı sayılmaz: şarkı adı iki satırı aşabilir). */
+	private static String cutTiles(@androidx.annotation.Nullable View grid) {
+		if (grid == null) return "";
+		List<View> all = new ArrayList<>();
+		collectAll(grid, all);
+		StringBuilder b = new StringBuilder();
+		for (View v : all) {
+			if (!(v instanceof me.aap.fermata.ui.view.YoldaFitText t) || !t.isShown() || (t.getLayout() == null) || (t.length() == 0) || (t.getMaxLines() > 1)) continue;
+			if (t.getLayout().getEllipsisCount(0) > 0) b.append("yarım \"").append(t.getText()).append("\" ");
+		}
+		return b.toString().trim();
 	}
 
 	/** En çok kayan dikey alan (kart kutuları). */
@@ -889,6 +904,7 @@ public class YoldaCarSimTest {
 						me.aap.fermata.ui.view.YoldaRoad.sunForTest = hal.equals("gece") ? -30 : hal.equals("aksam") ? 0 : hal.equals("donus") ? 35 : -12;
 						onMain(a -> {
 							me.aap.fermata.ui.view.YoldaArt.forTest(hal.equals("aksam") ? null : bm, !hal.equals("aksam"));
+							YoldaDeckFragment.songForTest = hal.equals("aksam") ? null : new String[]{"Kaçın Kurası", "Sezen Aksu"};
 							if (hal.equals("donus")) YoldaMapsNav.simulate("300 m", "Atatürk Caddesi'ne sağa dönün", "18 dk · 12 km · Varış 14:32");
 							else if (hal.equals("yakin")) YoldaMapsNav.simulate("60 m", "İnönü Caddesi'ne sola dönün", "9 dk · 4 km · Varış 14:32");
 							YoldaRadar.ahead = hal.equals("donus") ? new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(1, 41, 29, 50, 0, 'r'), 420) : null;
@@ -910,6 +926,7 @@ public class YoldaCarSimTest {
 			}
 		} finally {
 			me.aap.fermata.ui.view.YoldaRoad.sunForTest = Float.NaN;
+			YoldaDeckFragment.songForTest = null;
 			YoldaRadar.ahead = null;
 			onMain(a -> {
 				me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
@@ -919,6 +936,66 @@ public class YoldaCarSimTest {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
 		}
 		assertTrue("Canlı yol: " + fails, fails.isEmpty());
+	}
+
+	/** Video ışıması: görüntünün kenar renkleri zemine yayılır, radar uyarısında söner, görüntü bitince kapanır. */
+	@Test
+	public void videoIsimasi() throws Exception {
+		List<String> fails = new ArrayList<>();
+		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
+		android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(320, 180, android.graphics.Bitmap.Config.ARGB_8888);
+		android.graphics.Canvas cv = new android.graphics.Canvas(bm);
+		android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		pt.setShader(new android.graphics.LinearGradient(0, 0, 320, 180, new int[]{0xFFFF7A1A, 0xFFE0245E, 0xFF1D9BF0}, null, android.graphics.Shader.TileMode.CLAMP));
+		cv.drawRect(0, 0, 320, 180, pt);
+		try {
+			for (String look : new String[]{me.aap.fermata.ui.view.YoldaGlass.CLASSIC, me.aap.fermata.ui.view.YoldaGlass.LIQUID, me.aap.fermata.ui.view.YoldaGlass.METAL}) {
+				carSize("800x384");
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
+				setCarView("pano");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(7000);
+				boolean ok = onMain(a -> {
+					android.widget.FrameLayout art = (a.getActiveFragment() instanceof YoldaDeckFragment d) ? d.artForTest() : null;
+					if (art == null) return false;
+					android.widget.ImageView iv = new android.widget.ImageView(art.getContext());
+					iv.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+					iv.setImageBitmap(bm);
+					art.addView(iv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+					me.aap.fermata.ui.view.YoldaAmbient.forTest(bm, art);
+					me.aap.fermata.ui.view.YoldaAmbient.poke(a);
+					return true;
+				});
+				if (!ok) {
+					fails.add(look + ": oynatıcı alanı yok");
+					continue;
+				}
+				waitIdle(4000);
+				float on = onMain(me.aap.fermata.ui.view.YoldaAmbient::levelForTest);
+				if (on < 0.9f) fails.add(look + ": ışık yanmadı " + on);
+				shot("isima_" + look);
+				onMain(a -> {
+					YoldaRadar.ahead = new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(1, 41, 29, 50, 0, 'r'), 420);
+					if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.radarChangedForTest();
+					return null;
+				});
+				waitIdle(4000);
+				float radar = onMain(me.aap.fermata.ui.view.YoldaAmbient::levelForTest);
+				if (radar > 0.05f) fails.add(look + ": radar uyarısında ışık sönmedi " + radar);
+				YoldaRadar.ahead = null;
+				me.aap.fermata.ui.view.YoldaAmbient.forTest(null, null);
+				waitIdle(3000);
+				float off = onMain(me.aap.fermata.ui.view.YoldaAmbient::levelForTest);
+				if (off > 0.05f) fails.add(look + ": görüntü bitince ışık sönmedi " + off);
+			}
+		} finally {
+			YoldaRadar.ahead = null;
+			me.aap.fermata.ui.view.YoldaAmbient.forTest(null, null);
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
+		}
+		assertTrue("Video ışıması: " + fails, fails.isEmpty());
 	}
 
 	/** Kartta kutusuna sığmayan (altı kesik) yazılar ve karttan aşağı taşan düğmeler; kayan alanların içi sayılmaz. */

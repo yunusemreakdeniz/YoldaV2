@@ -112,6 +112,14 @@ public final class YoldaRoad extends Drawable {
 		return y;
 	}
 
+	/** Alttaki yazı ve düğmelerin yüksekliği değişti (çalan varken iki satır). */
+	public void foot(float dp) {
+		if (foot == dp * d) return;
+		foot = dp * d;
+		onBoundsChange(getBounds());
+		invalidateSelf();
+	}
+
 	/** Çalan, yol tarifi ya da radar değiştiyse durağan görüntü de yenilensin (saniyelik turdan çağrılır). */
 	public void refresh() {
 		YoldaMapsNav.Guide gd = YoldaMapsNav.guide();

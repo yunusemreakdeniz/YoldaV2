@@ -136,6 +136,14 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		return metaTitle(cb.getYoldaMetadata());
 	}
 
+	/** Çalanın alt satırı (sanatçı); bilinmiyorsa null. */
+	@Nullable
+	public static String subOf(MediaSessionCallback cb) {
+		External e = external(cb);
+		if (e != null) return e.track().artist();
+		return metaSub(cb.getYoldaMetadata());
+	}
+
 	/** Çalan şarkının adı bu mu (Müzik kartı kendi şarkısını tanısın). */
 	public static boolean isSong(String playing, String title) {
 		return sameSong(playing, title);

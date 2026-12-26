@@ -86,7 +86,31 @@ public final class YoldaGlow extends Drawable {
 	}
 
 	/** Işığın kaynakları, öncelik sırasıyla: radar uyarısı, bekleme saatindeki kapak, sayfadaki kapak, kart rengi. */
-	private int alert, clock1, clock2, cover1, cover2, card1, card2;
+	private int alert, clock1, clock2, cover1, cover2, card1, card2, video1, video2;
+
+	/** Oynayan görüntünün ışıması (yoksa null) ve zeminin penceredeki yeri. */
+	@Nullable
+	private YoldaAmbient ambient;
+	private final int[] place = new int[2];
+
+	void setAmbient(@Nullable YoldaAmbient a, View root) {
+		ambient = a;
+		root.getLocationInWindow(place);
+	}
+
+	/** Radar uyarısı var: video ışıması söner, göz uyarıda kalsın. */
+	boolean alerting() {
+		return alert != 0;
+	}
+
+	/** Zemin videonun renklerine döner (mercekli camda değil: her değişiklik bütün camları yeniden kurar); 0: video yok. */
+	void setVideo(int a, int b) {
+		if ((lens != null) || ((a == video1) && (b == video2))) return;
+		if ((a != 0) && (video1 != 0) && (far(a, video1) + far(b, video2) < 60)) return;
+		video1 = a;
+		video2 = b;
+		apply();
+	}
 
 	/** Radar yaklaşınca amber, sınır aşılınca kırmızı; 0: uyarı yok. */
 	public void setAlert(int color) {
@@ -124,6 +148,7 @@ public final class YoldaGlow extends Drawable {
 			t2 = first2;
 			invalidateSelf();
 		} else if (clock1 != 0) aim(clock1, clock2);
+		else if (video1 != 0) aim(video1, video2);
 		else if (cover1 != 0) aim(cover1, cover2);
 		else if (card1 != 0) aim(card1, card2);
 		else {
@@ -220,6 +245,7 @@ public final class YoldaGlow extends Drawable {
 		int scene = YoldaSky.current();
 		YoldaSky.draw(c, sky, bd, scene, s); // hava durumuna göre sahne (yağmur, kar, güneş, yıldız)
 		if (liquid && (scene != YoldaSky.NONE)) shade(c, bd);
+		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
 		boolean settling = motion && ((c1 != t1) || (c2 != t2));
 		if (settling) { // renk geçişi: en çok ~30 kare (her vsync'te tam ekran yeniden çizim kaydırmayı yoruyordu)
 			unscheduleSelf(tick);
@@ -261,6 +287,7 @@ public final class YoldaGlow extends Drawable {
 		boolean anim = drift && motion && (scene != YoldaSky.NONE);
 		YoldaSky.draw(c, sky, bd, scene, anim ? ((now - start) / 1000f) : 0f);
 		if (scene != YoldaSky.NONE) shade(c, bd);
+		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
 		unscheduleSelf(tick);
 		if ((c1 != t1) || (c2 != t2)) scheduleSelf(tick, now + gap);
 		else if (anim) scheduleSelf(tick, now + Math.max(holding(now) ? Math.max(50, minFrameMs) : minFrameMs, YoldaSky.frameMs(scene)));
@@ -304,6 +331,7 @@ public final class YoldaGlow extends Drawable {
 		c.translate(bd.left, bd.top);
 		waves.draw(c, bd.width(), bd.height(), android.content.res.Resources.getSystem().getDisplayMetrics().density, false);
 		c.restore();
+		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
 		unscheduleSelf(tick);
 		if (more) scheduleSelf(tick, Math.max(now + 8, steppedAt + gap));
 		else if (go && hold) scheduleSelf(tick, holdUntil + 20);

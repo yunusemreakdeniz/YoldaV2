@@ -46,6 +46,8 @@ public final class YoldaScene extends Drawable {
 	/** Kutuların canlanma sırası: her birine bu kadar süre, tur bu kadar kutuluk. */
 	private static final int TURN_MS = 2800, TURNS = 4;
 	private float power = 1f, headH, headR, roof;
+	private boolean wide;
+	private final float text; // kutunun altındaki iki satır yazı (px)
 	private final int t0, t1, t2;
 	private Shader side, down, tint;
 	private final Paint wash = new Paint();
@@ -66,6 +68,7 @@ public final class YoldaScene extends Drawable {
 		this.car = car;
 		this.rad = rad;
 		this.foot = foot;
+		text = 54 * ctx.getResources().getDisplayMetrics().density;
 		YoldaMetal.Tone mt = YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx) : null;
 		A = (mt != null) ? mt.m() : (c1 | 0xFF000000);
 		B = (mt != null) ? mt.lo() : (c2 | 0xFF000000);
@@ -84,6 +87,14 @@ public final class YoldaScene extends Drawable {
 	/** Sahnenin gücü: yazıların arkasında kalıyorsa kısılır. */
 	public YoldaScene power(float v) {
 		power = v;
+		invalidateSelf();
+		return this;
+	}
+
+	/** Pano'nun geniş kartı: sahne sağ yarıda, kartın boyunca. */
+	public YoldaScene wide() {
+		wide = true;
+		onBoundsChange(getBounds());
 		invalidateSelf();
 		return this;
 	}
@@ -153,7 +164,9 @@ public final class YoldaScene extends Drawable {
 		if ((w <= 0) || (h <= 0)) return;
 		boolean flat = w > h * 1.35f, head = headH > 0;
 		tint = new LinearGradient(b.left, b.top, b.left + w, b.top + h, new int[]{t0, t1, t2}, new float[]{0f, .45f, 1f}, Shader.TileMode.CLAMP);
-		if (tile) area.set(b.left + w * .30f, b.top + h * .05f, b.right, b.top + h * .53f); // başlık bunun altında başlar
+		float floor = Math.max(h * .42f, Math.min(h * .62f, h - text)); // kutuda yazı burada başlar
+		if (wide) area.set(b.left + w * .56f, b.top + h * .06f, b.right - w * .02f, b.top + h * .94f);
+		else if (tile) area.set(b.left + w * .30f, b.top + h * .05f, b.right - w * .03f, b.top + floor);
 		else if (head) area.set(b.left + w * .52f, b.top + headH * .06f, b.right - headR, b.top + headH);
 		else if (flat) area.set(b.right - w * SIDE, b.top + Math.max(roof, h * .05f), b.right - w * .02f, b.bottom - Math.max(foot, h * .05f));
 		else area.set(b.left + w * .08f, b.top + h * .24f, b.right - w * .08f, b.bottom - Math.max(foot, h * .05f));
@@ -162,12 +175,17 @@ public final class YoldaScene extends Drawable {
 			return;
 		}
 		k = Math.min(area.width() / 205f, area.height() / (tile ? 130f : 142f));
-		cx = tile ? (area.right - 102 * k) : area.centerX();
+		cx = (tile && !wide) ? (area.right - 102 * k) : area.centerX();
 		cy = area.centerY();
 		// yazılara doğru erime: yatay kartta sola, kutuda ve düğmelerin üstünde aşağıya
+		if (wide) {
+			side = fade(b.left + w * .44f, b.left + w * .62f, 0, false);
+			down = null;
+			return;
+		}
 		side = !(flat || head) ? null : head ? fade(b.left + w * .44f, b.left + w * .56f, 0, false) : tile ? fade(b.left + w * .04f, b.left + w * .5f, .15f, false)
 				: fade(b.right - w * (SIDE + .14f), b.right - w * (SIDE - .06f), 0, false);
-		down = tile ? fade(b.top + h * .68f, b.top + h * .46f, .06f, true)
+		down = tile ? fade(b.top + floor + h * .08f, b.top + floor - h * .06f, .04f, true)
 				: head ? fade(b.top + headH * 1.2f, b.top + headH * .92f, .10f, true) : (foot > 0) ? fade(b.bottom - foot * .7f, b.bottom - foot * 1.25f, .12f, true) : null;
 	}
 

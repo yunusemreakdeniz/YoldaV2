@@ -711,6 +711,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Şimdi çalıyor şeridindeki tür simgesi (radyo / TV / müzik / video) ve renkli kutusu. */
 	private ImageView phNowIcon;
 	private FrameLayout phNowPlate;
+	/** Pano oynatıcısı: küçük kapak; çalan varken ad satırı ({@link #songRow}). */
+	@Nullable
+	private ImageView phNowThumb;
+	@Nullable
+	private Object phNowThumbKey;
+	@Nullable
+	private LinearLayout phSongRow, phNowRow, phNowTexts;
+	@Nullable
+	private FrameLayout phLineSlot;
 	@Nullable
 	private ImageView phPlay;
 	/** Panel: çalanın ilerleme çubuğu (dolgu). */
@@ -1239,6 +1248,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private View phoneTile(Context ctx, YoldaDeck.Card c) {
 		if (dashBuilt) return dashTile(ctx, c);
 		if (panoWideBuilt || gridBuilt) {
+			if (panoWideBuilt && wideTiles.contains(c.key())) return panoWideCard(ctx, c);
 			View p = panoCard(ctx, c);
 			// veri gelince yenilenen kart (Namaz, Akaryakıt, Hava) da satırın sıkı düzeninde kurulur; yarım yazı kalıyordu
 			if (panoRowH > 0) {
@@ -1395,6 +1405,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		panoBuiltWithVideo = inlineVideoShown();
 		panoRowH = 0;
 		phProgress = null;
+		phSongRow = phNowRow = null;
+		phLineSlot = null;
+		phNowThumb = null;
 		android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
 		// Üstte solda video / Şimdi çalıyor, sağda kartlar; altta tam genişlikte kısayol şeridi
 		// (Ses, Favoriler, Aç, Ev, İş, Benzinlik, Otopark)
@@ -1453,8 +1466,20 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!panoBuiltWithVideo) {
 			YoldaWave line = new YoldaWave(ctx, 4); // şarkının neresinde; canlıda ve süre bilinmeyince görünmez
 			line.setVisibility(View.GONE);
-			now.addView(line, topLp(-1, dp(18), dp(6)));
 			phProgress = line;
+			// çalan varken iki satır: üstte kapak, ad ve sanatçı (kartın tam eninde); altta ilerleme ve düğmeler
+			LinearLayout song = hrow(ctx);
+			song.setGravity(Gravity.CENTER_VERTICAL);
+			song.setVisibility(View.GONE);
+			phSongRow = song;
+			now.addView(song, new LinearLayout.LayoutParams(-1, -2));
+			FrameLayout slot = new FrameLayout(ctx);
+			slot.setPadding(0, 0, dp(8), 0);
+			slot.setVisibility(View.GONE);
+			slot.addView(line, new FrameLayout.LayoutParams(-1, dp(18), Gravity.CENTER_VERTICAL));
+			phLineSlot = slot;
+			nr.addView(slot, 0, new LinearLayout.LayoutParams(0, -1, 1f));
+			phNowRow = nr;
 			now.addView(nr, new LinearLayout.LayoutParams(-1, -2));
 			phOverlay = null;
 		}
@@ -1604,11 +1629,29 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phNowIcon = new ImageView(ctx);
 		phNowIcon.setImageResource(R.drawable.yi_live);
 		phNowPlate.addView(phNowIcon, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
+		phNowThumb = new ImageView(ctx); // çalan şarkının küçük kapağı (radyoda istasyonun resmi)
+		phNowThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		phNowThumb.setContentDescription("Çalanın kapağı");
+		phNowThumb.setVisibility(View.GONE);
+		phNowThumb.setClipToOutline(true);
+		phNowThumb.setOutlineProvider(new android.view.ViewOutlineProvider() {
+			@Override
+			public void getOutline(View v, android.graphics.Outline o) {
+				o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(14));
+			}
+		});
+		GradientDrawable edge = new GradientDrawable();
+		edge.setCornerRadius(dp(14));
+		edge.setStroke(Math.max(1, dp(1)), 0x59FFFFFF);
+		phNowThumb.setForeground(edge);
+		phNowPlate.addView(phNowThumb, new FrameLayout.LayoutParams(-1, -1));
+		phNowThumbKey = null;
 		LinearLayout.LayoutParams npl = new LinearLayout.LayoutParams(dp(40), dp(40));
 		npl.rightMargin = dp(10);
 		nr.addView(phNowPlate, npl);
 		LinearLayout nt = new LinearLayout(ctx);
 		nt.setOrientation(LinearLayout.VERTICAL);
+		phNowTexts = nt;
 		phNowTitle = text(ctx, NOTHING, 20, true, 0xFFFFFFFF);
 		YoldaKit.shrinkable(phNowTitle);
 		nt.addView(phNowTitle);
@@ -1762,6 +1805,39 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				if (isAdded() && (MeasureSpec.getMode(hs) == MeasureSpec.EXACTLY)) panoRows(grid, MeasureSpec.getSize(hs), cols);
 				super.onMeasure(ws, hs);
 			}
+
+			private int last = -1;
+			private final Runnable settle = new Runnable() { // kaydırma bitince satır başına oturur: kart ortadan kesik kalmaz
+				@Override
+				public void run() {
+					int y = getScrollY();
+					if (y != last) {
+						last = y;
+						postDelayed(this, 80);
+						return;
+					}
+					last = -1;
+					int max = Math.max(0, grid.getHeight() - getHeight()), to = y, best = Integer.MAX_VALUE;
+					for (int i = 0; i < grid.getChildCount(); i++) {
+						int t = Math.min(max, grid.getChildAt(i).getTop());
+						if (Math.abs(t - y) < best) {
+							best = Math.abs(t - y);
+							to = t;
+						}
+					}
+					if (to != y) smoothScrollTo(0, to);
+				}
+			};
+
+			@SuppressLint("ClickableViewAccessibility")
+			@Override
+			public boolean onTouchEvent(android.view.MotionEvent e) {
+				boolean r = super.onTouchEvent(e);
+				int m = e.getActionMasked();
+				removeCallbacks(settle);
+				if ((m == android.view.MotionEvent.ACTION_UP) || (m == android.view.MotionEvent.ACTION_CANCEL)) postDelayed(settle, 60);
+				return r;
+			}
 		};
 		sv.setVerticalScrollBarEnabled(false);
 		sv.setOnScrollChangeListener((v, x, y, ox, oy) -> me.aap.fermata.ui.view.YoldaGlow.hold(250));
@@ -1772,24 +1848,30 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		List<YoldaDeck.Card> cs = new ArrayList<>(phoneCards(ctx));
 		phoneTileViews.clear();
 		panoRowH = 0; // önceki düzenin satır boyu yeni kartlara bulaşmasın; yerleşince ölçülür
-		LinearLayout row = null;
-		for (int n = 0; n < cs.size(); n++) {
-			if (n % cols == 0) {
-				row = hrow(ctx);
-				LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, rowH);
-				if (n > 0) rl.topMargin = dp(YoldaStyle.GAP); // ilk satır büyük oynatıcı kartıyla aynı çizgide başlar
-				grid.addView(row, rl);
+		wideTiles.clear();
+		int at = 0;
+		for (int[] spans : gridBuilt ? evenRows(cs.size(), cols) : bentoRows(cs.size(), cols)) {
+			LinearLayout row = hrow(ctx);
+			LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, rowH);
+			if (at > 0) rl.topMargin = dp(YoldaStyle.GAP); // ilk satır büyük oynatıcı kartıyla aynı çizgide başlar
+			grid.addView(row, rl);
+			int used = 0;
+			for (int span : spans) {
+				YoldaDeck.Card c = cs.get(at++);
+				if (!gridBuilt && ((span > 1) || (cols == 1))) wideTiles.add(c.key());
+				// geniş kart aradaki boşluğu da kaplar: altındaki iki kartla aynı kenarlarda biter
+				LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams((span - 1) * dp(YoldaStyle.GAP), -1, span);
+				if (used > 0) cl.leftMargin = dp(YoldaStyle.GAP);
+				used += span;
+				View tile = phoneTile(ctx, c);
+				phoneTileViews.put(c.type(), tile);
+				row.addView(tile, cl);
 			}
-			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
-			if (n % cols != 0) cl.leftMargin = dp(YoldaStyle.GAP);
-			View tile = phoneTile(ctx, cs.get(n));
-			phoneTileViews.put(cs.get(n).type(), tile);
-			row.addView(tile, cl);
-		}
-		if (row != null) for (int n = cs.size(); n % cols != 0; n++) {
-			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
-			cl.leftMargin = dp(YoldaStyle.GAP);
-			row.addView(new View(ctx), cl);
+			for (; used < cols; used++) {
+				LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
+				cl.leftMargin = dp(YoldaStyle.GAP);
+				row.addView(new View(ctx), cl);
+			}
 		}
 		right.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 		Runnable fitRows = () -> { // satır boyu gerçek alana göre: iki satır tam sığsın (tahminle hesaplanınca ikinci satır kesiliyordu)
@@ -2372,20 +2454,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		LinearLayout tx = new LinearLayout(ctx);
 		tx.setOrientation(LinearLayout.VERTICAL);
-		TextView ti = text(ctx, c.title(), 20, true, K_TEXT);
-		ti.setMaxLines(1); // otomatik küçültme tek satırda maxLines ile çalışır (singleLine / kısaltma ile değil)
+		TextView ti = fitText(ctx, 17, 12, 1, true, K_TEXT, c.title(), YoldaDeck.shortName(c));
 		ti.setIncludeFontPadding(false);
-		// dar kutuda ("Kaldığın yerden") kesilmesin: 12 sp'ye kadar küçülür
-		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(ti, 12, 20, 1,
-				android.util.TypedValue.COMPLEX_UNIT_SP);
-		tx.addView(ti, new LinearLayout.LayoutParams(-1, dp(24)));
-		Glance g = glance(ctx, c.type());
-		TextView sub = text(ctx, (g != null) ? (g.big() + " · " + (g.l2().isEmpty() ? g.l1() : g.l2())) : panoSub(c, lk.sub),
-				13, false, K_SUB);
-		sub.setSingleLine(true);
-		sub.setEllipsize(TextUtils.TruncateAt.END);
-		sub.setPadding(0, dp(2), 0, 0);
-		tx.addView(sub);
+		ti.setGravity(Gravity.CENTER_VERTICAL);
+		tx.addView(ti, new LinearLayout.LayoutParams(-1, Math.round(ti.getTextSize() * 1.3f)));
+		TextView sub = tileSub(ctx, c, lk, 13);
+		tx.addView(sub, new LinearLayout.LayoutParams(-1, Math.round(sub.getTextSize() * 1.45f)));
 		f.addView(tx, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 		return f;
 	}
@@ -3207,7 +3281,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			il.width = il.height = dp(26);
 			bf.getChildAt(0).setLayoutParams(il);
 		}
-		if (rh < dp(96)) f.getChildAt(3).setVisibility(View.GONE);
+		if (rh < dp(84)) f.getChildAt(3).setVisibility(View.GONE);
 	}
 
 	/** Kartın alt yazısı karta tam sığmıyorsa yarım görünmesin (satırlar yerleştikten sonra bakılır). */
@@ -3238,41 +3312,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/**
-	 * Dar kartta 12 sp'de tek satıra sığmayan ad ("Nöbetçi eczane", "Navigasyon") sessizce yarım kalıyordu: yan boşluk
-	 * daralır, ad iki satıra bölünür, en uzun sözcük de sığmıyorsa yazı biraz daha küçülür.
-	 */
-	private void fitCardTitle(LinearLayout f, TextView ti) {
-		float sp = getResources().getDisplayMetrics().scaledDensity;
-		ti.addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, or, ob) -> {
-			String s = ti.getText().toString();
-			android.text.TextPaint p = new android.text.TextPaint(ti.getPaint());
-			p.setTextSize(12 * sp);
-			if ((r <= l) || (p.measureText(s) <= r - l - dp(2)) || (ti.getMaxLines() == 2)) return; // sınırda sığan ad da ikinci satıra taşıyordu
-			int side = dp(10);
-			int avail = f.getWidth() - 2 * side;
-			float size = 13;
-			for (; size > 9; size -= 0.5f) {
-				p.setTextSize(size * sp);
-				boolean ok = true;
-				for (String w : s.split(" ")) if (p.measureText(w) > avail - 1) ok = false;
-				if (ok) break;
-			}
-			float fs = size;
-			ti.post(() -> {
-				if (ti.getMaxLines() == 2) return;
-				f.setPadding(side, f.getPaddingTop(), side, f.getPaddingBottom());
-				androidx.core.widget.TextViewCompat.setAutoSizeTextTypeWithDefaults(ti, androidx.core.widget.TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE);
-				ti.setTextSize(fs);
-				ti.setMaxLines(2);
-				ViewGroup.LayoutParams lp = ti.getLayoutParams();
-				lp.height = -2;
-				ti.setLayoutParams(lp);
-				hideShortSub(f);
-			});
-		});
-	}
-
-	/**
 	 * Pano / Izgara kartı (Panel ile aynı dil): temanın renginde koyu cam yüzey ve ince çizgi; kartın kendi rengi
 	 * yalnız simge yuvasında (açık tonda simge, hafif renkli yuva); sağ üstte ince büyük harfli etiket, altta ad ve
 	 * gri alt yazı (ya da tek bakış değeri). Önceden kartın tamamı kendi renginde parlıyordu (karışık, amatör).
@@ -3298,6 +3337,125 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ic.setImageDrawable(d);
 		ViewGroup.LayoutParams l = ic.getLayoutParams();
 		l.width = l.height = dp(sizeDp);
+	}
+
+	/** Yerine sığan yazı ({@link me.aap.fermata.ui.view.YoldaFitText}); boylar temanın ve kullanıcının yazı ölçüsüyle. */
+	private TextView fitText(Context ctx, float size, float min, int lines, boolean bold, int color, CharSequence... opts) {
+		float px = text(ctx, "", size, bold, color).getTextSize(), sp = getResources().getDisplayMetrics().scaledDensity;
+		TextView v = new me.aap.fermata.ui.view.YoldaFitText(ctx, px, min * sp, lines, opts);
+		v.setTextColor(color);
+		if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
+		return v;
+	}
+
+	/** Kutunun alt satırı: tek bakış değeri varsa o, yoksa kısa tanım; sığmayan yarım bırakılmaz, kısası yazılır. */
+	private TextView tileSub(Context ctx, YoldaDeck.Card c, Look lk, float size) {
+		Glance g = glance(ctx, c.type());
+		String note = YoldaDeck.shortNote(c.type()), sub = panoSub(c, lk.sub);
+		int dot = sub.indexOf(" · ");
+		boolean alert = (g != null) && !g.l2().isEmpty();
+		TextView v = (g != null) ? fitText(ctx, size, 11, 1, false, alert ? g.color() : K_SUB, g.big() + " · " + (alert ? g.l2() : g.l1()),
+				g.big().toString(), note) : fitText(ctx, size, 11, 1, false, K_SUB, sub, (dot > 0) ? sub.substring(0, dot) : "", note);
+		v.setIncludeFontPadding(false);
+		v.setGravity(Gravity.CENTER_VERTICAL);
+		return v;
+	}
+
+	/** Pano'da geniş duran kartlar (anahtarları): yerinde yenilenince de geniş kurulsun. */
+	private final java.util.Set<String> wideTiles = new java.util.HashSet<>();
+
+	/** Eş kutular: her satırda {@code cols} kart. */
+	static List<int[]> evenRows(int n, int cols) {
+		List<int[]> l = new ArrayList<>();
+		for (; n > 0; n -= cols) {
+			int[] r = new int[Math.min(n, cols)];
+			java.util.Arrays.fill(r, 1);
+			l.add(r);
+		}
+		return l;
+	}
+
+	/**
+	 * Pano'nun dizilişi (satır satır kart enleri): bir geniş kart, altında iki sıra küçük kart, yeniden geniş. Üç
+	 * sütunda geniş kart bir solda bir sağda durur. Son satırda boşluk kalmaz: kalan kart genişler.
+	 */
+	static List<int[]> bentoRows(int n, int cols) {
+		if (cols == 1) return evenRows(n, 1);
+		List<int[]> l = new ArrayList<>();
+		for (int i = 0; n > 0; i++) {
+			int[] r;
+			if (n == 1) r = new int[]{cols};
+			else if (cols == 2) r = (i % 3 == 0) ? new int[]{2} : new int[]{1, 1};
+			else if ((i % 3 == 0) || (n == 2)) r = (i % 6 == 3) ? new int[]{1, 2} : new int[]{2, 1};
+			else r = new int[]{1, 1, 1};
+			l.add(r);
+			n -= r.length;
+		}
+		return l;
+	}
+
+	/** Geniş kartta büyük yazılacak değer: son çalınan, hava, namaz…; bilinmiyorsa kartın adı ve tanımı. */
+	private Glance wideGlance(Context ctx, YoldaDeck.Card c, Look lk) {
+		if (YoldaDeck.RESUME.equals(c.type())) {
+			YoldaPlayHistory.Entry e = resumeTarget(ctx);
+			if (e != null) return new Glance(e.name(), e.kind() + " · " + YoldaPlayHistory.ago(e.at(), System.currentTimeMillis()), "", K_SUB);
+		}
+		return glance(ctx, c.type());
+	}
+
+	/**
+	 * Pano'nun geniş kartı: solda üstte küçük ad, ortada büyük değer, altta kısa not; sağda kartın sahnesi boydan boya.
+	 */
+	private View panoWideCard(Context ctx, YoldaDeck.Card c) {
+		Look lk = look(c);
+		YoldaKokpitPalette k = kp();
+		LinearLayout f = hrow(ctx);
+		f.setGravity(Gravity.CENTER_VERTICAL);
+		f.setPadding(dp(16), dp(8), dp(12), dp(8));
+		GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{k.well(), k.wellEnd()});
+		int rad = YoldaGlass.liquid(ctx) ? 28 : 22;
+		bg.setCornerRadius(dp(rad));
+		bg.setStroke(Math.max(1, dp(1)), k.line());
+		YoldaGlass.paint(f, bg);
+		f.setClickable(true);
+		f.setContentDescription(c.title());
+		dressTile(f, c, rad, 1f, true);
+		f.setOnLongClickListener(v -> {
+			showPhoneCardsEditor(ctx);
+			return true;
+		});
+		pressEffect(f);
+		Glance g = wideGlance(ctx, c, lk);
+		LinearLayout tx = new LinearLayout(ctx);
+		tx.setOrientation(LinearLayout.VERTICAL);
+		if (g != null) {
+			TextView nm = fitText(ctx, 13, 11, 1, true, YoldaKokpitPalette.blend(YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).m() : (lk.c1 | 0xFF000000), 0xFFFFFFFF, 0.45f),
+					c.title(), YoldaDeck.shortName(c));
+			nm.setIncludeFontPadding(false);
+			tx.addView(nm);
+		}
+		TextView big = (g != null) ? fitText(ctx, 25, 16, 2, true, K_TEXT, g.big()) : fitText(ctx, 22, 15, 1, true, K_TEXT, c.title(), YoldaDeck.shortName(c));
+		big.setIncludeFontPadding(false);
+		big.setPadding(0, dp(3), 0, dp(3));
+		tx.addView(big);
+		boolean alert = (g != null) && !g.l2().isEmpty();
+		TextView note = (g != null) ? fitText(ctx, 13, 11, 1, false, alert ? g.color() : K_SUB, alert ? new CharSequence[]{g.l1() + " · " + g.l2(), g.l2(), g.l1()}
+				: new CharSequence[]{g.l1(), YoldaDeck.shortNote(c.type())}) : tileSub(ctx, c, lk, 13);
+		note.setIncludeFontPadding(false);
+		tx.addView(note);
+		// iki satıra çıkan uzun ad alçak kartta notu yarım bırakmasın: o zaman not gizlenir
+		tx.addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, or, ob) -> {
+			int need = tx.getPaddingTop() + tx.getPaddingBottom();
+			for (int i = 0; i < tx.getChildCount(); i++) {
+				View x = tx.getChildAt(i);
+				need += (x instanceof TextView y) && (y.getLayout() != null) ? (y.getLayout().getHeight() + y.getPaddingTop() + y.getPaddingBottom()) : x.getHeight();
+			}
+			if ((note.getVisibility() == View.VISIBLE) && (need > f.getHeight() - f.getPaddingTop() - f.getPaddingBottom() + 1))
+				tx.post(() -> note.setVisibility(View.GONE));
+		});
+		f.addView(tx, new LinearLayout.LayoutParams(0, -2, 58f));
+		f.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 42f)); // sahnenin yeri
+		return f;
 	}
 
 	private View panoCard(Context ctx, YoldaDeck.Card c) {
@@ -3330,7 +3488,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (lk.tint()) ic.setImageTintList(ColorStateList.valueOf(tone)); // marka simgesi (YouTube) kendi renginde
 		box.addView(ic, new FrameLayout.LayoutParams(dp(34), dp(34), Gravity.START | Gravity.CENTER_VERTICAL));
 		head.addView(box, new LinearLayout.LayoutParams(dp(42), dp(42)));
-		if (metal) box.setVisibility(View.INVISIBLE); // yerinde büyük çizim
+		if (metal) box.setVisibility(View.GONE); // yerinde büyük çizim
 		String tg = metal ? "" : tagText(lk.tag, c.title());
 		if (!tg.isEmpty()) {
 			TextView tag = text(ctx, tg, 10, true, YoldaStyle.alpha(K_SUB, 0.85f)); // renk yalnız simge kutusunda: etiketler tek tonda
@@ -3345,23 +3503,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		f.addView(head, new LinearLayout.LayoutParams(-1, -2));
 		f.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
-		TextView ti = text(ctx, c.title(), 20, true, K_TEXT);
-		ti.setMaxLines(1);
+		// ad ve alt yazı her kartta aynı boyda, aynı çizgide: sığmayan ad kısa adıyla, sığmayan bilgi kısa haliyle yazılır
+		TextView ti = fitText(ctx, 17, 12, 1, true, K_TEXT, c.title(), YoldaDeck.shortName(c));
 		ti.setIncludeFontPadding(false);
-		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(ti, 12, 20, 1,
-				android.util.TypedValue.COMPLEX_UNIT_SP); // dar kartta ad küçülür, kesilmez
-		shortResume(ti, c, "Devam et");
-		if (!YoldaDeck.RESUME.equals(c.type())) fitCardTitle(f, ti);
-		f.addView(ti, new LinearLayout.LayoutParams(-1, dp(26)));
-		Glance g = glance(ctx, c.type());
-		boolean alert = (g != null) && !g.l2().isEmpty();
-		TextView sub = text(ctx, (g != null) ? (g.big() + " · " + (g.l2().isEmpty() ? g.l1() : g.l2())) : panoSub(c, lk.sub), 13,
-				false, alert ? g.color() : K_SUB);
-		sub.setSingleLine(true); // açıklama küçülmez (8 sp'ye iniyordu), sığmazsa … ile biter
-		sub.setEllipsize(TextUtils.TruncateAt.END);
-		sub.setPadding(0, dp(3), 0, 0);
-		YoldaKit.hideWhenCut(sub); // dar araç karosunda "Dinledi…" / "Videola…" yerine hiç
-		f.addView(sub);
+		ti.setGravity(Gravity.CENTER_VERTICAL);
+		f.addView(ti, new LinearLayout.LayoutParams(-1, Math.round(ti.getTextSize() * 1.3f)));
+		TextView sub = tileSub(ctx, c, lk, 13);
+		f.addView(sub, new LinearLayout.LayoutParams(-1, Math.round(sub.getTextSize() * 1.45f)));
 		if (gridBuilt) sigCard = f; // son ızgara kartı imzayı taşır
 		return f;
 	}
@@ -3806,6 +3954,34 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 	}
 
+	/**
+	 * Pano oynatıcısı: şarkı ya da radyo varken ad satırı ayrı durur (solda küçük kapak, yanında ad ve sanatçı), düğmeler
+	 * ilerlemeyle altta; çalan yokken ve videoda tek satır.
+	 */
+	private void songRow(boolean song) {
+		if ((phSongRow == null) || (phNowRow == null) || (phNowTexts == null) || (phLineSlot == null) || (phNowPlate == null)) return;
+		YoldaArt.Art art = song ? YoldaArt.current() : null;
+		if (phNowThumb != null) {
+			if (art != phNowThumbKey) {
+				phNowThumbKey = art;
+				phNowThumb.setImageBitmap((art == null) ? null : art.bmp());
+			}
+			phNowThumb.setVisibility((art != null) ? View.VISIBLE : View.GONE);
+		}
+		if (song == (phSongRow.getVisibility() == View.VISIBLE)) return;
+		LinearLayout to = song ? phSongRow : phNowRow;
+		((ViewGroup) phNowPlate.getParent()).removeView(phNowPlate);
+		((ViewGroup) phNowTexts.getParent()).removeView(phNowTexts);
+		LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(song ? 52 : 40), dp(song ? 52 : 40));
+		pl.rightMargin = dp(song ? 12 : 10);
+		to.addView(phNowPlate, 0, pl);
+		to.addView(phNowTexts, 1, new LinearLayout.LayoutParams(0, -2, 1f));
+		phSongRow.setVisibility(song ? View.VISIBLE : View.GONE);
+		phLineSlot.setVisibility(song ? View.VISIBLE : View.GONE);
+		phNowRow.setPadding(0, dp(song ? 4 : 10), 0, 0);
+		if (phRoad != null) phRoad.foot(song ? 122 : 76);
+	}
+
 	private void updatePhoneLive() {
 		Context ctx = getContext();
 		if ((ctx == null) || (phClock == null)) return;
@@ -3846,6 +4022,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		MediaLib.PlayableItem pi = a.getCurrentPlayable();
 		if ((title == null) && (pi != null)) title = pi.getName();
 		if ((title == null) && (lastItem != null)) title = lastItem.getName();
+		String[] fake = songForTest;
+		if (fake != null) title = fake[0];
 		title = YoldaPlayHistory.cleanTitle(title); // "x36xhzz.m3u8" → "x36xhzz", adres → okunur ad
 		boolean playing = cb.isPlaying();
 		if (phNow != null) phNow.setVisibility((title == null) ? View.GONE : View.VISIBLE);
@@ -3910,6 +4088,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 		}
 		if (phRoad != null) phRoad.refresh();
+		me.aap.fermata.ui.view.YoldaAmbient.tube(((phTubeBox != null) && (phTubeBox.getVisibility() == View.VISIBLE)) ? phTubeBox : null);
+		if (panoBuiltWithVideo || ((phTubeBox != null) && (phTubeBox.getVisibility() == View.VISIBLE))) me.aap.fermata.ui.view.YoldaAmbient.poke(a);
 		if (phRecord != null) updateRecord(phRecord, (title != null) || (YoldaArt.current() != null), vid);
 		else if (panoWideBuilt && !gridBuilt && !panoBuiltWithVideo && (phArt != null)) { // kapak bütün kartta: içerideki kutu kalkar
 			boolean full = (YoldaArt.current() != null);
@@ -3920,8 +4100,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		if (panoWideBuilt && (phNowTag != null)) { // yatay Pano oynatıcısı: sade durum satırı
 			boolean any = title != null;
+			boolean tubeOn = (phTubeBox != null) && (phTubeBox.getVisibility() == View.VISIBLE);
+			songRow(any && !vid && !tubeOn && !gridBuilt && !panoBuiltWithVideo);
+			String by = (fake != null) ? fake[1] : (any && !vid && !live) ? YoldaNowPlaying.subOf(cb) : null; // sanatçı
 			phNowTag.setText(!any ? pickText()
-					: live ? ((vid ? "TV" : "Radyo") + " · canlı yayın") : playing ? "Şimdi çalıyor" : "Kaldığın yer");
+					: live ? ((vid ? "TV" : "Radyo") + " · canlı yayın") : ((by != null) && !by.isEmpty()) ? by : playing ? "Şimdi çalıyor" : "Kaldığın yer");
 			phNowTag.setTextColor(0xFFC5CBD8);
 			int cv = any ? View.VISIBLE : View.GONE;
 			// canlı yayında önceki / sonraki yer tutmaz (ada yer kalsın): görünmez ama yer tutan iki düğme dar alanda
@@ -7712,6 +7895,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return n;
 	}
 
+	/** Testler için: oynatıcının görüntü alanı. */
+	@Nullable
+	FrameLayout artForTest() {
+		return phArt;
+	}
+
+	/** Testler için: bu ad ve sanatçı çalıyormuş gibi (null: gerçek). */
+	@Nullable
+	static volatile String[] songForTest;
+
 	/** Testler için: radar durumunun değiştiğini bildir. */
 	void radarChangedForTest() {
 		radarListener.run();
@@ -7727,6 +7920,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Pano / Panel / Izgara / telefon kutusu: hava kutusu gökyüzü, müzik kutusu çalan kapak olur; sayfası dokunulan yerden büyür. */
 	private void dressTile(View f, YoldaDeck.Card c, int radiusDp, float scene) {
+		dressTile(f, c, radiusDp, scene, false);
+	}
+
+	/** {@code wide}: sahne sağ yarıda boydan boya (Pano'nun geniş kartı). */
+	private void dressTile(View f, YoldaDeck.Card c, int radiusDp, float scene, boolean wide) {
 		f.setOnClickListener(v -> {
 			me.aap.fermata.ui.view.YoldaMotion.from(v);
 			open(c);
@@ -7739,6 +7937,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			Look lk = look(c);
 			YoldaScene s = YoldaScene.on(f, c.type(), lk.c1(), lk.c2(), radiusDp, true, isCar());
 			if (s != null) s.power(scene);
+			if ((s != null) && wide) s.wide();
 			if (!metal && YoldaDeck.MUSIC.equals(c.type())) coverOn(f, radiusDp, YoldaCover.ROW).still(); // çalınca kapak plağın üstüne gelir
 		}
 	}

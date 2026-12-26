@@ -239,6 +239,70 @@ public final class YoldaDeck {
 		};
 	}
 
+	/** Dar kutuya sığmayan adın kısası (kullanıcının verdiği ad kısaltılmaz). */
+	static String shortName(Card c) {
+		if (!c.title().equals(titleOf(c.type()))) return c.title();
+		return switch (c.type()) {
+			case RESUME -> "Devam et";
+			case WEATHER -> "Hava";
+			case PHARMACY -> "Eczane";
+			case NAV -> "Yol tarifi";
+			case MIRROR -> "Yansıtma";
+			case FX -> "Döviz";
+			case PRAYER -> "Namaz";
+			case STATUS -> "Durum";
+			case CHARGER -> "Şarj";
+			case QUAKE -> "Deprem";
+			case CARCARE -> "Bakım";
+			case TRIPS -> "Yolculuk";
+			case QUICKMSG -> "Mesaj";
+			default -> c.title();
+		};
+	}
+
+	/** Dar kutunun tek kısa satırı (en çok ~15 harf: yarım kalmadan sığar). */
+	static String shortNote(String type) {
+		return switch (type) {
+			case YOUTUBE -> "Reklamsız video";
+			case MUSIC -> "Reklamsız müzik";
+			case TV -> "Canlı kanallar";
+			case RADIO -> "Canlı radyolar";
+			case RESUME -> "Son çaldığın";
+			case FAVS -> "Beğendiklerin";
+			case WEATHER -> "Tahmin";
+			case PHARMACY -> "Bugün açık";
+			case NAV -> "Ev · iş · ara";
+			case RADAR -> "Radar ve hız";
+			case TRAFFIC -> "Ev ve iş yolu";
+			case SPORTS -> "Maçlar";
+			case QUAKE, CHARGER -> "Yakındakiler";
+			case MEDIA -> "Telefondakiler";
+			case PODCAST -> "Bölümler";
+			case CALENDAR -> "Etkinlikler";
+			case CARCARE -> "Tarihleri gör";
+			case QUICKMSG -> "Hazır mesajlar";
+			case NOTES -> "Hatırlatmalar";
+			case STATUS -> "Pil ve bağlantı";
+			case FX -> "Güncel kurlar";
+			case PRAYER -> "Günün vakitleri";
+			case NEWS -> "Son dakika";
+			case EQ -> "Ses ayarı";
+			case FUEL -> "Güncel fiyatlar";
+			case PARK -> "Yerini kaydet";
+			case TRIPS -> "Geçmişin";
+			case CALLS -> "Sık aradıkların";
+			case PHONE -> "Uygulamalar";
+			case MIRROR -> "Telefon ekranı";
+			case WEB -> "Reklamsız gez";
+			case SETTINGS -> "Tema ve ses";
+			case ADD -> "Yeni kart";
+			case TV_CHANNEL -> "Hemen aç";
+			case RADIO_CHANNEL, RADIO_STREAM -> "Hemen çal";
+			case YT_CHANNEL -> "Videoları";
+			default -> "Web sayfası";
+		};
+	}
+
 	static Card builtIn(String type) {
 		return new Card(type, type, titleOf(type), "", null);
 	}

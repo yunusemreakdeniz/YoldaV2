@@ -255,6 +255,7 @@ public class BodyLayout extends SplitLayout
 			if (eng != null) eng.setVideoHidden(mode == Mode.FRAME);
 		} catch (Throwable ignore) {
 		}
+		if (mode != Mode.FRAME) YoldaAmbient.poke(a);
 		a.fireBroadcastEvent(MODE_CHANGED);
 	}
 
