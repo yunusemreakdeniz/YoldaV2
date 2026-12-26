@@ -175,6 +175,7 @@ public final class YoldaScene extends Drawable {
 			return;
 		}
 		k = Math.min(area.width() / 205f, area.height() / (tile ? 130f : 142f));
+		if (flat && !tile && !head && (roof > 0)) k *= .88f; // geniş çizim sağ üstteki düğmeye değmesin
 		cx = (tile && !wide) ? (area.right - 102 * k) : area.centerX();
 		cy = area.centerY();
 		// yazılara doğru erime: yatay kartta sola, kutuda ve düğmelerin üstünde aşağıya

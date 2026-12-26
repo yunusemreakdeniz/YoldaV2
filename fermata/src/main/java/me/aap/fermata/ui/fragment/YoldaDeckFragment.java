@@ -6913,12 +6913,19 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (sp.body != null) {
 			sub.setVisibility(View.GONE); // açıklama yerine kartın canlı bilgisi
 			// geniş kartta kısa gövde ortada durur (altı boş kalmasın), uzun gövde zaten doldurur
-			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(sceneBody(c, sp, sub, fz, ctx), sp.hero ? -1 : -2, bigCard() ? Gravity.CENTER_VERTICAL : Gravity.TOP);
+			// kısa yazılı gövde her kartta başlıkla düğmelerin tam ortasında durur (kimi üste yapışıktı, kimi ortadaydı)
+			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(sceneBody(c, sp, sub, fz, ctx), sp.hero ? -1 : -2, (bigCard() || (sp.body == sideBody)) ? Gravity.CENTER_VERTICAL : Gravity.TOP);
 			bl.topMargin = sp.hero ? 0 : dp(12);
 			mid.addView(sp.body, bl);
 			fade.add(sp.body);
 		}
-		v.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1f));
+		boolean told = (sp.body == null) && (sub.getVisibility() == View.VISIBLE) && (cardScene != null) && wideCard();
+		if (told) { // yalnız açıklaması olan kart da aynı hizada: yazı başlıkla düğmelerin ortasında
+			sub.setPadding(0, 0, 0, 0);
+			sub.setGravity(Gravity.CENTER_VERTICAL);
+			sub.setLayoutParams(new LinearLayout.LayoutParams(sub.getLayoutParams().width, 0, 1f));
+		}
+		v.addView(mid, new LinearLayout.LayoutParams(-1, 0, told ? 0f : 1f));
 		if ((sp.dress != null) && (v.getParent() instanceof FrameLayout card)) sp.dress.accept(card);
 		if (!sp.acts.isEmpty()) {
 			LinearLayout bar = hrow(ctx);
