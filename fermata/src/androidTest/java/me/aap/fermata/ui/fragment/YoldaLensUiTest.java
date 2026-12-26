@@ -51,18 +51,28 @@ public class YoldaLensUiTest extends YoldaLiquidUiTest {
 		notlar(null);
 	}
 
-	/** Tanı: yazı kutusunun camı olmadan. */
+	/** Tanı: yalnız mikrofon düğmesinin camı kalır. */
 	@org.junit.Test
-	public void notlarYatayKutusuz() {
-		yatay();
-		notlar(v -> v instanceof android.widget.EditText);
+	public void notlarMikrofon() {
+		notlar(v -> !((v instanceof android.widget.ImageView) && "Sesle not al".contentEquals(String.valueOf(v.getContentDescription()))));
 	}
 
-	/** Tanı: yalnız yazı kutusunun camı kalır. */
+	/** Tanı: yalnız "Ekle" düğmesinin camı kalır. */
 	@org.junit.Test
-	public void notlarYatayYalnizKutu() {
-		yatay();
-		notlar(v -> !(v instanceof android.widget.EditText));
+	public void notlarEkle() {
+		notlar(v -> !("Ekle".contentEquals(String.valueOf(v.getContentDescription()))));
+	}
+
+	/** Tanı: yalnız sesli ipucu satırının camı kalır. */
+	@org.junit.Test
+	public void notlarIpucu() {
+		notlar(v -> !((v instanceof android.widget.LinearLayout g) && (g.getChildCount() == 2) && (g.getChildAt(0) instanceof android.widget.ImageView)));
+	}
+
+	/** Tanı: yalnız boş liste kutusunun camı kalır. */
+	@org.junit.Test
+	public void notlarBos() {
+		notlar(v -> !((v instanceof android.widget.LinearLayout g) && (g.getChildCount() == 1) && (g.getChildAt(0) instanceof android.widget.TextView)));
 	}
 
 	private void yatay() {
@@ -89,6 +99,7 @@ public class YoldaLensUiTest extends YoldaLiquidUiTest {
 
 	private static void strip(android.view.View v, java.util.function.Predicate<android.view.View> bare) {
 		if (bare.test(v)) v.setBackground(null);
+		else if (v.getBackground() != null) android.util.Log.i("YoldaUiUx", "Camı kalan: " + v);
 		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) strip(g.getChildAt(i), bare);
 	}
 }
