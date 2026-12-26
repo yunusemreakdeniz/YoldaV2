@@ -38,4 +38,57 @@ public class YoldaLensUiTest extends YoldaLiquidUiTest {
 		waitIdle(2000);
 		org.junit.Assert.assertEquals("Eski zeminde kalan cam", 0, (int) onMain(a -> me.aap.fermata.ui.view.YoldaLens.stale()));
 	}
+
+	/** Mercekle Notlar ekranı emülatörü kapatıyordu (26 Ara): dikey ve yatay ayrı denenir. */
+	@org.junit.Test
+	public void notlarDikey() {
+		notlar(null);
+	}
+
+	@org.junit.Test
+	public void notlarYatay() {
+		yatay();
+		notlar(null);
+	}
+
+	/** Tanı: yazı kutusunun camı olmadan. */
+	@org.junit.Test
+	public void notlarYatayKutusuz() {
+		yatay();
+		notlar(v -> v instanceof android.widget.EditText);
+	}
+
+	/** Tanı: yalnız yazı kutusunun camı kalır. */
+	@org.junit.Test
+	public void notlarYatayYalnizKutu() {
+		yatay();
+		notlar(v -> !(v instanceof android.widget.EditText));
+	}
+
+	private void yatay() {
+		scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		waitIdle(2000);
+	}
+
+	private void notlar(java.util.function.Predicate<android.view.View> bare) {
+		onMain(a -> {
+			a.showFragment(me.aap.fermata.R.id.yolda_notes_fragment);
+			((androidx.fragment.app.FragmentActivity) a.getContext()).getSupportFragmentManager().executePendingTransactions();
+			android.view.View root = a.getActiveFragment().getView();
+			android.util.Log.i("YoldaUiUx", "Notlar kuruldu: " + (root != null));
+			if ((bare != null) && (root != null)) strip(root, bare);
+			return null;
+		});
+		for (int i = 0; i < 6; i++) {
+			waitIdle(1000);
+			android.util.Log.i("YoldaUiUx", "Notlar açık: " + i);
+		}
+		screenshot("notlar");
+		android.util.Log.i("YoldaUiUx", "Notlar görüntüsü alındı");
+	}
+
+	private static void strip(android.view.View v, java.util.function.Predicate<android.view.View> bare) {
+		if (bare.test(v)) v.setBackground(null);
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) strip(g.getChildAt(i), bare);
+	}
 }
