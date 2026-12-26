@@ -49,6 +49,15 @@ for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarke
     adb shell am force-stop com.yolda.auto.debug || true
     ./gradlew --stop >/dev/null 2>&1 || true
   fi
+  # Emülatörün kendisi çöktüyse sonraki sınıflar olmayan cihazı süre sınırına dek bekliyordu: hemen bitir
+  if [ "$(timeout 30 adb get-state 2>/dev/null | tr -d '\r')" != "device" ]; then
+    sleep 20
+    if [ "$(timeout 30 adb get-state 2>/dev/null | tr -d '\r')" != "device" ]; then
+      echo "!!! EMÜLATÖR ÖLDÜ ($c sonrası): kalan testler koşmadı" | tee "$OUT/emulator-oldu.txt"
+      kill $LOGPID 2>/dev/null || true
+      exit 1
+    fi
+  fi
 done
 # ---- Dayanıklılık: binlerce rastgele dokunuş, kaydırma, tuş; çökme ya da donma (ANR) aranır ----
 PKG=com.yolda.auto.debug
