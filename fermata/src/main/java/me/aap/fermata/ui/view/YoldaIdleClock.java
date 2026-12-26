@@ -728,13 +728,15 @@ public final class YoldaIdleClock extends View {
 
 	private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
-	/** Sığmazsa "…" ile kısaltılmış tek satır. */
+	/** Tek satır: sığmazsa önce harfler küçülür (en çok beşte bir), yine sığmazsa "…" ile kısalır. */
 	private void line(Canvas cv, String s, float x, float y, float maxW, float sizeSp, boolean bold, int color,
 										Paint.Align al) {
 		tp.setTextSize(sp(sizeSp));
 		tp.setTypeface(bold ? Typeface.create(Typeface.DEFAULT, Typeface.BOLD) : Typeface.DEFAULT);
 		tp.setColor(color);
 		tp.setTextAlign(al);
+		float need = tp.measureText(s);
+		if ((need > maxW) && (maxW > 0)) tp.setTextSize(sp(sizeSp) * Math.max(0.8f, (maxW - 2) / need));
 		CharSequence t = TextUtils.ellipsize(s, tp, Math.max(0, maxW), TextUtils.TruncateAt.END);
 		cv.drawText(t, 0, t.length(), x, y, tp);
 	}
