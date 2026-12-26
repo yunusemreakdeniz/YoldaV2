@@ -111,8 +111,8 @@ final class YoldaWaves {
 
 	private float y(float h, float l, int i) {
 		float u = i / (float) N, s = l * .55f;
-		return h * level + (l - 3) * h * .034f - env[i] * gain * h * (((sky ? .06f : .035f) + .15f * bass) * sin(u * 5.2f - phase * 1.25f + s)
-				+ (.02f + .095f * mid) * sin(u * 9.4f + phase * .9f + s * 1.7f) + .05f * treble * sin(u * 34 - phase * 5 + l));
+		return h * level + (l - 3) * h * .034f - env[i] * gain * h * (((sky ? .075f : .035f) + .15f * bass) * sin(u * 5.2f - phase * 1.25f + s)
+				+ ((sky ? .03f : .02f) + .095f * mid) * sin(u * 9.4f + phase * .9f + s * 1.7f) + .05f * treble * sin(u * 34 - phase * 5 + l));
 	}
 
 	private static float sin(float v) {
@@ -166,7 +166,7 @@ final class YoldaWaves {
 			return;
 		}
 		size(w, h);
-		float back = sky ? (.62f + .38f * on) : 1f;
+		float back = sky ? (.8f + .2f * on) : 1f;
 		if (full && !sky) {
 			p.setStyle(Paint.Style.FILL);
 			p.setShader(body);
@@ -194,7 +194,7 @@ final class YoldaWaves {
 				pts[k + 2] = px0 = x1;
 				pts[k + 3] = py0 = y1;
 			}
-			float a = (.16f + .46f * mid * gain) * (1f - Math.abs(l - 3) / 8f) * back;
+			float a = ((sky ? .36f : .16f) + (sky ? .3f : .46f) * mid * gain) * (1f - Math.abs(l - 3) / 8f) * back;
 			p.setShader(line);
 			p.setAlpha(Math.round(255 * a * (full ? (sky ? .9f : .55f) : 1f)));
 			p.setStrokeWidth(Math.max(1f, px * ((l == 3) ? (2.4f + bass * 3f) : 1.1f)));

@@ -1571,6 +1571,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			slot.addView(line, new FrameLayout.LayoutParams(-1, dp(18), Gravity.CENTER_VERTICAL));
 			phLineSlot = slot;
 			if (oneBuilt) { // ilerleme bütün ende, düğmeler ortada
+				for (ViewGroup g : new ViewGroup[]{nr, now, rootRow, outer}) g.setClipChildren(false); // oynat düğmesinin ışığı altta düz kesiliyordu
 				slot.setPadding(0, 0, 0, 0);
 				now.addView(slot, new LinearLayout.LayoutParams(-1, dp(22)));
 				nr.setGravity(Gravity.CENTER);
@@ -6790,7 +6791,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				String q = MUSIC_MOODS[i][1];
 				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
 				if (i > 0) lp.leftMargin = dp(8);
-				cr.addView(chipCell(ctx, (wide || (i > 0)) ? MUSIC_MOODS[i][0] : "Pop", false, v -> MusicFragment.playQuery(a, q)), lp);
+				cr.addView(chipCell(ctx, (i > 0) ? MUSIC_MOODS[i][0] : "Pop", false, v -> MusicFragment.playQuery(a, q)), lp);
 			}
 			onPicture = false;
 			col.addView(cr, topLp(-1, dp(chipDp), dp(14)));
