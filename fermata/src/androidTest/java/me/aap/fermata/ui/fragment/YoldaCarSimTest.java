@@ -264,7 +264,10 @@ public class YoldaCarSimTest {
 		near(out, "sütun → içerik", (l - mp[0] - mic.getWidth()) / d, 16);
 		near(out, "sağ kenar", (root[0] + dec.getWidth() - r) / d, 24);
 		// eczane: il seçilmemişken açılan il listesi sayfayı örter, ilk kart ölçülemez
-		if (a.getActiveFragmentId() != R.id.yolda_pharmacy_fragment) near(out, "ilk kart", (first - bp[1]) / d, 74);
+		// iç sayfalar ortak camda: başlık + ayraç 78 dp, süzgeçli ve resimli olanlar 80 dp; navigasyonda harita kenardan kenara, başlık yok
+		int id = a.getActiveFragmentId();
+		boolean own = id == R.id.home_fragment;
+		if ((id != R.id.yolda_pharmacy_fragment) && (id != R.id.yolda_nav_fragment)) near(out, "ilk kart", (first - bp[1]) / d, own ? 74 : 79);
 		if (bottom) near(out, "alt çizgi", (mp[1] + mic.getHeight() - b) / d, 0);
 		View strip = home ? findStrip(body) : null;
 		if (strip != null) {
@@ -1171,6 +1174,11 @@ public class YoldaCarSimTest {
 				scenario = ActivityScenario.launch(MainActivity.class);
 				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(3000);
+				onMain(a -> { // deste kaldığı kartta açılıyor
+					((YoldaDeckFragment) a.getActiveFragment()).scrollToCard(0);
+					return null;
+				});
+				waitIdle(800);
 				for (int m : new int[]{900, 180}) {
 					onMain(a -> {
 						YoldaRadar.ahead = new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(1, 41, 29, 50, 0, 'r'), m);

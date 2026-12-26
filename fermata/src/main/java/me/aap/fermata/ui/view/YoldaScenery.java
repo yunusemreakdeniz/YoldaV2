@@ -47,8 +47,9 @@ public final class YoldaScenery extends View {
 		p.setTextAlign(Paint.Align.CENTER);
 	}
 
-	/** Köşeleri kartın köşesi gibi yuvarlar. */
+	/** Köşeleri kartın köşesi gibi yuvarlar; camın ince ışıklı kenarı manzaranın üstünde de durur. */
 	public YoldaScenery rounded(float radPx) {
+		if (YoldaGlass.liquid(getContext())) setForeground(YoldaGlass.rimOnly(getContext(), radPx));
 		setClipToOutline(true);
 		setOutlineProvider(new ViewOutlineProvider() {
 			@Override
@@ -280,7 +281,9 @@ public final class YoldaScenery extends View {
 		c.drawRect(0, hor, w, h, p);
 		p.setShader(null);
 		// sundurma ortada, tabela (kartın görünümü) sağda kalır
-		float u = Math.min(hor * .66f, w * .22f), cx = w * .565f, top = hor - u, half = u * .70f, th = u * .13f;
+		float u = Math.min(hor * .66f, w * .22f), l = w * .46f, r = w - ((v.length > 1) ? (v[1] * den) : (w * .32f)) - 8 * den;
+		float half = Math.max(26 * den, Math.min(u * .70f, (r - l) / 2)), cx = (l + r) / 2, top = hor - Math.min(u, half * 1.7f), th = u * .11f;
+		u = hor - top;
 		int body = t(night ? 0xFF151729 : 0xFF3B4454);
 		if (night) {
 			path.rewind();
@@ -303,7 +306,7 @@ public final class YoldaScenery extends View {
 		o.set(cx - half, top + th * .36f, cx + half, top + th * .64f);
 		c.drawRect(o, p);
 		if (night) glow(c, cx, top + th * .5f, half * .9f, 0xFFFB923C, .22f);
-		for (int i = -1; i <= 1; i += 2) pump(c, cx + i * half * .27f, hor + 3 * den, u * .42f, night);
+		for (int i = -1; i <= 1; i += 2) pump(c, cx + i * half * .30f, hor + 3 * den, Math.min(u * .46f, half * .8f), night);
 	}
 
 	private void pump(Canvas c, float cx, float base, float u, boolean night) {

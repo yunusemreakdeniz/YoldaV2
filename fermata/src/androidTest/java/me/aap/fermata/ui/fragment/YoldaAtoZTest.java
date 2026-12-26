@@ -2677,8 +2677,15 @@ public class YoldaAtoZTest {
 			assertNotNull("Ana karttan uzakken ⌂ görünmeli", home);
 			shot("ana_kart_dugmesi");
 			onMain(a -> home.performClick());
-			assertTrue("⌂ ile ana karta dönülmeli", waitFor(4000,
-					() -> onMain(a -> ((YoldaDeckFragment) a.getActiveFragment()).currentCard()) == hc));
+			// deste bu arada değişebilir (sonradan gelen kart): hedef o anki yeri
+			boolean back = waitFor(5000, () -> onMain(a -> {
+				YoldaDeckFragment f = (YoldaDeckFragment) a.getActiveFragment();
+				return f.currentCard() == f.homeCardIndex();
+			}));
+			assertTrue("⌂ ile ana karta dönülmeli: " + onMain(a -> {
+				YoldaDeckFragment f = (YoldaDeckFragment) a.getActiveFragment();
+				return "ilk yeri " + hc + ", şimdiki " + f.homeCardIndex() + ", ortadaki " + f.currentCard() + ", " + f.scrollForTest();
+			}), back);
 		} finally {
 			if (old == null) p.edit().remove("home_card").commit();
 			else p.edit().putString("home_card", old).commit();

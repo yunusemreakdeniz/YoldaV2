@@ -3038,7 +3038,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 */
 	private static final int SEG_DP = 48;
 	/** Kapsülde düğmeler sık (⌂ de görünce dar ekranda üst satır taşıyordu). */
-	private static final int SEG_W = 42;
+	private static final int SEG_W = 44, SEG_WIDE = 48;
 
 	/** Destenin üst satırı: Görünüm · Tema · Ayarlar · Düzenle tek kapsülde (çalan ve ↺ ayrı kalır). */
 	private void groupHeaderButtons(Context ctx, LinearLayout top) {
@@ -3062,7 +3062,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			top.removeView(v);
 			v.setBackgroundResource(tv.resourceId);
 			v.setPadding(dp(11), dp(14), dp(11), dp(14));
-			seg.addView(v, new LinearLayout.LayoutParams(dp(SEG_W), dp(SEG_DP)));
+			seg.addView(v, new LinearLayout.LayoutParams(dp((railDeck() && (YoldaStyle.widthDp(ctx) >= 700)) ? SEG_WIDE : SEG_W), dp(SEG_DP)));
 		}
 		top.addView(seg, new LinearLayout.LayoutParams(-2, dp(SEG_DP)));
 	}
@@ -9147,7 +9147,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				YoldaFuel.label(sel) + ((loc != null) ? (" · " + loc.province()) : ""), ch.isEmpty() ? "Litre fiyatı" : ("Son değişim " + ch + " ₺"),
 				ch.isEmpty() ? 0xCCFFFFFF : (fp.changeOf(sel) > 0) ? 0xFFFCA5A5 : 0xFF86EFAC, room);
 		s.body = sceneryText(ctx, t, board, 186);
-		return scenery(ctx, s, c, new me.aap.fermata.ui.view.YoldaScenery(ctx, me.aap.fermata.ui.view.YoldaScenery.FUEL, YoldaWeather.nightNow() ? 1 : 0));
+		return scenery(ctx, s, c, new me.aap.fermata.ui.view.YoldaScenery(ctx, me.aap.fermata.ui.view.YoldaScenery.FUEL, YoldaWeather.nightNow() ? 1 : 0,
+				fit().pad() + 186)); // sağdaki tabelanın kapladığı en
 	}
 
 	private Spec specFuel(Context ctx, YoldaDeck.Card c) {
@@ -10457,6 +10458,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Testler için: ortadaki kartın sırası. */
+	String scrollForTest() {
+		return "kaydırma " + ((list == null) ? "liste yok" : (list.getScrollState() + ", kart " + ((deck == null) ? 0 : deck.size()) + ", düzenleme " + editing));
+	}
+
 	public int currentCard() {
 		return centerPosition();
 	}
