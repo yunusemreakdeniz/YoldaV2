@@ -456,6 +456,8 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		q.add(new YtMusic.Track("https://music.youtube.com/watch?v=a", "Ayrılmam", "Serdar Ortaç", null, 224));
 		q.add(new YtMusic.Track("https://music.youtube.com/watch?v=b", "Yeniden de Sevebiliriz", "Ayna", null, 250));
 		q.add(new YtMusic.Track("https://music.youtube.com/watch?v=c", "Eskisi Gibi Değilim", "Arya Music Lab", null, 200));
+		v.showInfo("Ayrılmam", "Serdar Ortaç", false);
+		if (YoldaArt.current() != null) v.setCover(YoldaArt.current().bmp(), false);
 		v.fillQueue(a, q, 0, true);
 	}
 
@@ -646,6 +648,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 			}
 		});
 		art.setElevation(dp(14));
+		art.setBackground(plain()); // boş ve saydamken gölge içeride kare gibi, nota plağın üstünde duruyordu
 		coverPh = new ImageView(ctx);
 		coverPh.setImageResource(R.drawable.yi_music);
 		coverPh.setColorFilter(0xE6FFFFFF);
@@ -1159,6 +1162,11 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		loadCover(a, u, key, logo);
 	}
 
+	/** Kapak gelene dek kutunun zemini: temanın iki rengi, hep opak. */
+	private GradientDrawable plain() {
+		return new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{t.blobs[0] | 0xFF000000, t.blobs[2] | 0xFF000000});
+	}
+
 	private void showInfo(String name, String subtitle, boolean logoMode) {
 		title.setText(name);
 		sub.setText(subtitle);
@@ -1169,7 +1177,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 			ab = new GradientDrawable();
 			ab.setColor(androidx.core.graphics.ColorUtils.blendARGB(t.base | 0xFF000000, 0xFFFFFFFF, 0.18f)); // logo gelene dek koyu plaka (opak: saydamda gölge içeride kare gibi görünüyordu): logosuz yayında koskoca beyaz kare kalıyordu
 		} else {
-			ab = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{t.blobs[0], t.blobs[2]});
+			ab = plain();
 		}
 		art.setBackground(ab);
 		coverPh.setImageResource(logoMode ? R.drawable.yi_tv : R.drawable.yi_music);
@@ -1231,7 +1239,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 			aura.getLocationInWindow(y);
 			aura.cover(x[0] - y[0] + size / 2f, x[1] - y[1] + size / 2f, size);
 		});
-		int pad = logo ? c / 6 : c / 4;
+		int pad = logo ? c / 6 : Math.round(c * .3f);
 		coverPh.setPadding(pad, pad, pad, pad);
 		int cp = logo ? c / 8 : 0;
 		cover.setPadding(cp, cp, cp, cp);

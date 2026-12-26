@@ -481,9 +481,9 @@ public final class YoldaStage extends FrameLayout {
 				veilW = w;
 				veilH = h;
 				boolean film = kind == CINEMA;
-				top = new LinearGradient(0, 0, 0, h, film ? new int[]{0xB3000000, 0x33000000, 0x40000000, 0xD9000000} : new int[]{0x73000000, 0x40000000, 0x66000000, 0xBF000000},
-						new float[]{0f, .3f, .5f, 1f}, Shader.TileMode.CLAMP);
-				left = new LinearGradient(0, 0, w * .75f, 0, film ? 0xBF000000 : 0x59000000, 0, Shader.TileMode.CLAMP);
+				top = new LinearGradient(0, 0, 0, h, film ? new int[]{0xCC000000, 0x8C000000, 0x33000000, 0xD9000000} : new int[]{0x73000000, 0x40000000, 0x66000000, 0xBF000000},
+						film ? new float[]{0f, .3f, .55f, 1f} : new float[]{0f, .3f, .5f, 1f}, Shader.TileMode.CLAMP);
+				left = new LinearGradient(0, 0, w * .75f, 0, film ? 0xCC000000 : 0x59000000, 0, Shader.TileMode.CLAMP);
 			}
 			veil.setShader(top);
 			c.drawRect(0, 0, w, h, veil);
@@ -688,7 +688,7 @@ public final class YoldaStage extends FrameLayout {
 
 		private float cardH() {
 			float h = getHeight();
-			float byH = wide ? h * .8f : h * .5f;
+			float byH = wide ? h * .8f : Math.min(h * .5f, above);
 			float ar = (kind == SCREENS) ? 1.5f : 1f;
 			return Math.min(byH, getWidth() * (wide ? .36f : .62f) / ar);
 		}
@@ -707,7 +707,23 @@ public final class YoldaStage extends FrameLayout {
 			else dots(c, n);
 		}
 
+		/** Dar yerleşimde resme kalan yer: yazının üstü. Ad en uzun hâliyle hesaplanır (resimler kaydırırken titremesin). */
+		private float above = Float.MAX_VALUE;
+
+		private void fitAbove() {
+			if (wide || (texts.getHeight() <= 0)) return;
+			int text = tag.getHeight() + title.getLineHeight() * title.getMaxLines() + sub.getLineHeight() + buttons.getHeight() + dp(8 + 14 + 11);
+			float a = Math.max(dp(48), words.getBottom() - text - dp(8 + 6));
+			if (Math.abs(a - above) < 2) return;
+			above = a;
+			for (Face f : faces) {
+				f.card = null;
+				f.shader = null;
+			}
+		}
+
 		private void flow(Canvas c, int n) {
+			fitAbove();
 			float ch = cardH(), cw = cardW(), cx = centerX(), cy = wide ? getHeight() * .47f : dp(8) + ch / 2;
 			int mid = Math.round(pos), span = Math.min(3, (n - 1 + 1) / 2);
 			for (int o = span; o >= 0; o--) { // uzaktan yakına

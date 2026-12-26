@@ -944,6 +944,14 @@ public class MusicFragment extends MainActivityFragment {
 		return l;
 	}
 
+	/** Geçmişteki kimliğin ("ytm://…") şarkısı; son dinlenenlerde yoksa null. */
+	@Nullable
+	static YtMusic.Track recentOf(Context ctx, String id) {
+		if (!id.startsWith("ytm://")) return null;
+		for (YtMusic.Track t : recent(ctx)) if (id.equals("ytm://" + t.id())) return t;
+		return null;
+	}
+
 	static List<YtMusic.Track> recentParse(String raw) {
 		List<YtMusic.Track> l = new ArrayList<>();
 		try {

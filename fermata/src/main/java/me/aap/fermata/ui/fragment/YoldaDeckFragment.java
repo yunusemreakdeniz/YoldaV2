@@ -1829,7 +1829,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phPlay = roundButton(ctx, R.drawable.yi_play, "Oynat / duraklat", v -> {
 			var cb = a.getMediaSessionCallback();
 			if (cb.isPlaying()) cb.onPause();
-			else YoldaNowPlaying.togglePlay(a);
+			else if (!playShownLast(a)) YoldaNowPlaying.togglePlay(a);
 			root.postDelayed(this::updatePhoneLive, 300);
 		});
 		GradientDrawable pb = new GradientDrawable();
@@ -2370,7 +2370,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phPlay = kRound(ctx, R.drawable.yi_play, "Oynat / duraklat", true, 0xFFF6F1F4, v -> { // Pano'daki ana düğmeyle aynı renk
 			var cb = a.getMediaSessionCallback();
 			if (cb.isPlaying()) cb.onPause();
-			else YoldaNowPlaying.togglePlay(a);
+			else if (!playShownLast(a)) YoldaNowPlaying.togglePlay(a);
 			root.postDelayed(this::updatePhoneLive, 300);
 		});
 		tr.addView(phPlay, kRoundLp(62, true));
@@ -3150,7 +3150,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void updateQuickStart() {
 		if (!isAdded() || (phQuickTall == null) || (phQuickWide == null)) return;
 		// canlı yolda manzara açık kalır: aynı kaynaklar alt şeritte ve kutularda var
-		boolean empty = (phRoad == null) && (phNowTitle != null) && (NOTHING.contentEquals(phNowTitle.getText()) || NOTHING_SHORT.contentEquals(phNowTitle.getText()))
+		boolean empty = (phRoad == null) && (phNowTitle != null) && (NOTHING.contentEquals(phNowTitle.getText()) || NOTHING_SHORT.contentEquals(phNowTitle.getText())
+				|| ((restNow != null) && restNow.isVideo() && !panoBuiltWithVideo)) // son izlenen video: alanda görüntü yok, kaynaklar durur
 				&& ((phRecord == null) || (phRecord.getVisibility() != View.VISIBLE)); // plak varken düğmeler üstüne binmesin
 		View art = (View) phQuickTall.getParent();
 		boolean tall = (art != null) && (art.getHeight() >= dp(208));
@@ -3310,13 +3311,41 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	@Nullable
 	private YoldaPlayHistory.Entry resumeTarget(Context ctx) {
 		List<YoldaPlayHistory.Entry> l = YoldaPlayHistory.all(ctx);
+		if (!l.isEmpty()) return l.get(0); // kitaplığın "son çalınan"ı YouTube Music şarkısını bilmez, eski radyoyu gösteriyordu
 		if (lastItem != null) {
-			for (YoldaPlayHistory.Entry e : l) if (e.id().equals(lastItem.getId())) return e;
 			return new YoldaPlayHistory.Entry(lastItem.getId(), lastItem.getName(),
 					lastItem.isStream() ? (lastItem.isVideo() ? "TV" : "Radyo") : (lastItem.isVideo() ? "Video" : "Müzik"),
 					null, 0, 0, System.currentTimeMillis());
 		}
-		return l.isEmpty() ? null : l.get(0);
+		return null;
+	}
+
+	/** Çalan yokken oynatıcı kartında duran son dinlenen; çalan varken ya da geçmiş boşken null. */
+	@Nullable
+	private YoldaPlayHistory.Entry restNow;
+	/** Onun kapağı (yalnız şarkıda) ve adresi. */
+	@Nullable
+	private YoldaArt.Art restArt;
+	@Nullable
+	private String restArtKey;
+
+	private void restCover(MainActivityDelegate a) {
+		String u = null;
+		if ((restNow != null) && !restNow.isVideo() && !restNow.isLive()) {
+			YtMusic.Track tr = MusicFragment.recentOf(a.getContext(), restNow.id());
+			if (tr != null) u = MusicFragment.bigThumb(tr.thumb());
+		}
+		if (java.util.Objects.equals(u, restArtKey)) return;
+		String k = restArtKey = u;
+		restArt = null;
+		if (k == null) return;
+		YoldaArt.load(a, k, art -> {
+			if ((art == null) || !k.equals(restArtKey)) return;
+			restArt = art;
+			if (root != null) root.post(() -> {
+				if (isAdded() && (restNow != null)) updatePhoneLive();
+			});
+		});
 	}
 
 	/** Kaldığın yerden kartının ortası: kaynak simgesi, ad, "TV · az önce · %38", ilerleme çubuğu. */
@@ -3899,7 +3928,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phPlay = roundButton(ctx, R.drawable.yi_play, "Oynat / duraklat", v -> {
 			var cb = a.getMediaSessionCallback();
 			if (cb.isPlaying()) cb.onPause();
-			else YoldaNowPlaying.togglePlay(a);
+			else if (!playShownLast(a)) YoldaNowPlaying.togglePlay(a);
 			root.postDelayed(this::updatePhoneLive, 300);
 		});
 		GradientDrawable pb = new GradientDrawable();
@@ -4219,7 +4248,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void updateRecord(YoldaRecord rec, boolean any, boolean vid) {
 		boolean on = any && !vid && !panoBuiltWithVideo && ((phTubeBox == null) || (phTubeBox.getVisibility() != View.VISIBLE));
 		if (on) {
-			rec.set(YoldaArt.current());
+			rec.set((restNow != null) ? restArt : YoldaArt.current());
 			if (phArtCover != null) phArtCover.setVisibility(View.GONE);
 		}
 		if (dashBuilt && (phNowPlate != null) && ((phTubeBox == null) || (phTubeBox.getVisibility() != View.VISIBLE)))
@@ -4239,7 +4268,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 */
 	private void songRow(boolean song) {
 		if ((phSongRow == null) || (phNowRow == null) || (phNowTexts == null) || (phLineSlot == null) || (phNowPlate == null)) return;
-		YoldaArt.Art art = song ? YoldaArt.current() : null;
+		YoldaArt.Art art = !song ? null : (restNow != null) ? restArt : YoldaArt.current();
 		if (phNowThumb != null) {
 			if (art != phNowThumbKey) {
 				phNowThumbKey = art;
@@ -4323,7 +4352,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		String title = YoldaNowPlaying.titleOf(cb);
 		MediaLib.PlayableItem pi = a.getCurrentPlayable();
 		if ((title == null) && (pi != null)) title = pi.getName();
-		if ((title == null) && (lastItem != null)) title = lastItem.getName();
+		// çalan yok: kartta son dinlenen, kapağıyla durur; ▶ onu sürdürür
+		restNow = ((title == null) && (pi == null) && (songForTest == null)) ? resumeTarget(ctx) : null;
+		if (restNow != null) title = restNow.name();
+		restCover(a);
 		String[] fake = songForTest;
 		if (fake != null) title = fake[0];
 		title = YoldaPlayHistory.cleanTitle(title); // "x36xhzz.m3u8" → "x36xhzz", adres → okunur ad
@@ -4334,8 +4366,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (phNowTitle != null) phNowTitle.setText((title != null) ? title : panoWideBuilt ? nothingText()
 				: (phNow == null) ? "Henüz bir şey çalmadı" : "");
 		MediaLib.PlayableItem src = (pi != null) ? pi : lastItem;
-		boolean live = (src != null) && src.isStream();
-		boolean vid = (src != null) && src.isVideo();
+		boolean live = (restNow != null) ? restNow.isLive() : (src != null) && src.isStream();
+		boolean vid = (restNow != null) ? restNow.isVideo() : (src != null) && src.isVideo();
 		if (phArtCover != null) { // Pano: kartta oynatılamayan videonun (YouTube) kapağı
 			boolean show = (panoWideBuilt || dashBuilt) && !panoBuiltWithVideo && vid && (pi != null) && !live;
 			var eng0 = cb.getEngine();
@@ -4407,13 +4439,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			boolean tubeOn = (phTubeBox != null) && (phTubeBox.getVisibility() == View.VISIBLE);
 			songRow(any && !vid && !tubeOn && !gridBuilt && !panoBuiltWithVideo);
 			String by = (fake != null) ? fake[1] : (any && !vid && !live) ? YoldaNowPlaying.subOf(cb) : null; // sanatçı
-			phNowTag.setText(!any ? pickText()
+			phNowTag.setText(!any ? pickText() : (restNow != null) ? (restNow.kind() + " · " + YoldaPlayHistory.ago(restNow.at(), System.currentTimeMillis()))
 					: live ? ((vid ? "TV" : "Radyo") + " · canlı yayın") : ((by != null) && !by.isEmpty()) ? by : playing ? "Şimdi çalıyor" : "Kaldığın yer");
 			phNowTag.setTextColor(0xFFC5CBD8);
 			int cv = any ? View.VISIBLE : View.GONE;
 			// canlı yayında önceki / sonraki yer tutmaz (ada yer kalsın): görünmez ama yer tutan iki düğme dar alanda
 			// kanal adını "TRT…" diye kesiyordu
-			int skip = live ? View.GONE : cv;
+			int skip = (live || (restNow != null)) ? View.GONE : cv;
 			if (phPrev != null) phPrev.setVisibility(skip);
 			if (phNext != null) phNext.setVisibility(skip);
 			if (phNowPlate != null) phNowPlate.setVisibility(panoBuiltWithVideo ? View.GONE : cv);
@@ -13227,9 +13259,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 */
 	private boolean playShownLast(MainActivityDelegate a) {
 		var cb = a.getMediaSessionCallback();
-		if (cb.isPlaying() || (a.getCurrentPlayable() != null) || (lastItem == null) || !YoldaNowPlaying.isStopped(cb)) return false;
-		YoldaLog.add("Pano: son yayın açıldı (" + lastItem.getName() + ")");
-		playItem(a, lastItem);
+		if (cb.isPlaying() || (a.getCurrentPlayable() != null) || (restNow == null) || !YoldaNowPlaying.isStopped(cb)) return false;
+		YoldaLog.add("Pano: son çalınan açıldı (" + restNow.name() + ")");
+		if ((lastItem != null) && lastItem.getId().equals(restNow.id())) playItem(a, lastItem);
+		else resumeEntry(a, restNow);
 		return true;
 	}
 

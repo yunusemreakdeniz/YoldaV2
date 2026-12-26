@@ -220,7 +220,7 @@ public final class YoldaAnswerCard extends LinearLayout {
 
 	/** Harita, video ve büyük oynatıcı yanıt yüzünden kapanmaz: orada küçük kart. */
 	private static boolean asScene(MainActivityDelegate a) {
-		if (!YoldaStyle.v5 || !YoldaStyle.glassActive || (a.getActiveFragmentId() == R.id.yolda_nav_fragment)) return false;
+		if (!YoldaStyle.glassActive || (a.getActiveFragmentId() == R.id.yolda_nav_fragment)) return false;
 		BodyLayout b = a.getBody();
 		return (b != null) && b.isFrameMode() && !YoldaNowPlaying.isShown(a);
 	}

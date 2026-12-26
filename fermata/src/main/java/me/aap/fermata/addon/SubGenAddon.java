@@ -39,7 +39,8 @@ import me.aap.utils.ui.activity.ActivityBase;
 
 @Keep
 public class SubGenAddon implements FermataAddon {
-	public static final Pref<BooleanSupplier> ENABLED = Pref.b("SG_ENABLED", false);
+	// Yolda: kitaplıklar pakette yok. Ad değişti ki özelliği eskiden açmış telefonda kapalı okunsun.
+	public static final Pref<BooleanSupplier> ENABLED = Pref.b("SG_ENABLED_YOK", false);
 	public static final Pref<Supplier<String>> IMPL = Pref.s("SG_IMPL", "whisper");
 	public static final Pref<Supplier<String>> LANG = Pref.s("SG_LANG", "auto");
 	public static final Pref<IntSupplier> BUF_LEN = Pref.i("SG_BUF_LEN", 20);
@@ -48,7 +49,6 @@ public class SubGenAddon implements FermataAddon {
 			PreferenceStore.Pref.b("SG_TRANSLATE", false);
 	public static final Pref<Supplier<String>> TRANSLATE_LANG = Pref.s("SG_TRANSLATE_LANG",
 			() -> Locale.getDefault().getLanguage());
-	private static final AddonInfo info = FermataAddon.findAddonInfo(SubGenAddon.class.getName());
 	private final CacheMap<Object, Transcriptor> cache = new CacheMap<>(30);
 
 	@Override
@@ -59,7 +59,7 @@ public class SubGenAddon implements FermataAddon {
 	@NonNull
 	@Override
 	public AddonInfo getInfo() {
-		return info;
+		return FermataAddon.findAddonInfo(SubGenAddon.class.getName());
 	}
 
 	@Override

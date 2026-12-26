@@ -1071,10 +1071,16 @@ public class YoldaCarSimTest {
 				return null;
 			});
 			android.os.SystemClock.sleep(3000);
+			onMain(a -> { // sayfa açılırken oturum "duruyor" bildirip çubuğu gizleyebiliyor: çalan yok, burada yalnız yeri denetlenir
+				a.getControlPanel().setVisibility(View.VISIBLE);
+				return null;
+			});
+			android.os.SystemClock.sleep(700);
 			shot("cubuk_dikey_" + ((page == R.id.yolda_music) ? "muzik" : "menu"));
 			String s = onMain(a -> {
 				View bar = a.getControlPanel().getYoldaBar();
-				if ((bar == null) || !bar.isShown()) return "çubuk görünmüyor";
+				if ((bar == null) || !bar.isShown()) return "çubuk görünmüyor (panel " + a.getControlPanel().getVisibility() + ", içeride " + a.getControlPanel().yoldaDockedNow()
+						+ ", araç " + a.isCarActivity() + ", sayfa " + (a.getActiveFragmentId() == page) + ")";
 				int[] p = new int[2];
 				bar.getLocationOnScreen(p);
 				android.util.DisplayMetrics m = new android.util.DisplayMetrics();
@@ -1088,6 +1094,55 @@ public class YoldaCarSimTest {
 			if (!s.isEmpty()) fails.add("dikey çubuk: " + s);
 		}
 		return fails;
+	}
+
+	/** Çalan yokken oynatıcı kartı son dinleneni adıyla gösterir, ▶ onu açar (yeniden açılışta ▶ hiçbir şey yapmıyordu, 27 Ara). */
+	@Test
+	public void bostaSonCalan() {
+		List<String> fails = new ArrayList<>();
+		Context c = ctx();
+		me.aap.fermata.media.yt.YtMusic.Track tr = new me.aap.fermata.media.yt.YtMusic.Track("https://music.youtube.com/watch?v=dQw4w9WgXcQ", "Never Gonna Give You Up",
+				"Rick Astley", "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", 213);
+		try {
+			for (String[] k : new String[][]{{"tek", "metal"}, {"pano", "liquid"}, {"dash", "metal"}}) {
+				String nm = k[0] + "_" + k[1];
+				YoldaPlayHistory.clear(c);
+				MusicFragment.addRecent(c, tr);
+				YoldaPlayHistory.add(c, "ytm://" + tr.id(), tr.title(), "Müzik", null, 0, 213_000);
+				me.aap.fermata.ui.view.YoldaNowPlaying.clearExpected();
+				carSize("859x396");
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(c, k[1]);
+				setCarView(k[0]);
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(8000);
+				shot("bosta_" + nm);
+				if (!onMain(a -> hasText(a.getBody(), tr.title()))) fails.add(nm + ": son dinlenen kartta yazmıyor");
+				String why = onMain(a -> {
+					View p = byDesc(a.getBody(), "Oynat / duraklat");
+					if (p == null) return "▶ yok";
+					p.performClick();
+					return "";
+				});
+				if (!why.isEmpty()) fails.add(nm + ": " + why);
+				else if (!waitFor(8000, () -> onMain(me.aap.fermata.ui.view.YoldaNowPlaying::isShown))) fails.add(nm + ": ▶ son şarkıyı açmadı");
+				onMain(a -> {
+					a.yoldaClosePlayer();
+					return null;
+				});
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaNowPlaying.clearExpected();
+			YoldaPlayHistory.clear(c);
+		}
+		assertTrue("Boşta son çalan: " + fails, fails.isEmpty());
+	}
+
+	private static boolean hasText(View v, String s) {
+		if ((v instanceof android.widget.TextView t) && t.isShown() && s.contentEquals(t.getText())) return true;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i), s)) return true;
+		return false;
 	}
 
 	/** Yeni sesli asistan ve uyarı görünümü (26 Ara): araçta ve telefonda ekrana sığar, sol sütunu örtmez, sayfa geri gelir. */

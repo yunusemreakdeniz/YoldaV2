@@ -155,6 +155,14 @@ public class HistoryFragment extends MainActivityFragment {
 					: me.aap.fermata.media.radio.YoldaStreamItem.create(a.getLib(), e.url(), e.name(), null, null));
 			return;
 		}
+		if (e.id().startsWith("ytm://")) { // YouTube Music şarkısı kitaplıkta yok: son dinlenenlerden, sırasıyla sürer
+			java.util.List<me.aap.fermata.media.yt.YtMusic.Track> rec = MusicFragment.recent(a.getContext());
+			me.aap.fermata.media.yt.YtMusic.Track tr = MusicFragment.recentOf(a.getContext(), e.id());
+			if (tr != null) MusicFragment.playTracks(a, rec, rec.indexOf(tr));
+			else MusicFragment.playTracks(a, java.util.List.of(new me.aap.fermata.media.yt.YtMusic.Track(
+					"https://music.youtube.com/watch?v=" + e.id().substring(6), e.name(), "", null, e.durMs() / 1000)), 0);
+			return;
+		}
 		a.getLib().getItem(e.id()).main().onCompletion((it, err) -> {
 			if (it instanceof MediaLib.PlayableItem pi) a.getBody().playItem(pi);
 			else YoldaStyle.toast(a.getContext(), e.name() + " bulunamadı");

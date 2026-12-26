@@ -86,6 +86,14 @@ public final class YoldaPlayHistory {
 			name = displayName(name, url);
 		}
 
+		public boolean isLive() {
+			return "TV".equals(kind) || "Radyo".equals(kind);
+		}
+
+		public boolean isVideo() {
+			return "TV".equals(kind) || "Video".equals(kind) || "YouTube".equals(kind);
+		}
+
 		/** İlerleme yüzdesi (0-100); canlı yayında ya da süre bilinmiyorsa -1. */
 		public int percent() {
 			if ((durMs <= 0) || (posMs <= 0)) return -1;
