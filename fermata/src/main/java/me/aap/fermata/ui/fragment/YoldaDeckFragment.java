@@ -2865,7 +2865,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Çalan yokken hızlı başlat: alan yüksekliğine göre dikey ya da yatay biçim; çalan varsa gizli. */
 	private void updateQuickStart() {
 		if (!isAdded() || (phQuickTall == null) || (phQuickWide == null)) return;
-		boolean empty = (phNowTitle != null) && (NOTHING.contentEquals(phNowTitle.getText()) || NOTHING_SHORT.contentEquals(phNowTitle.getText()))
+		// canlı yolda manzara açık kalır: aynı kaynaklar alt şeritte ve kutularda var
+		boolean empty = (phRoad == null) && (phNowTitle != null) && (NOTHING.contentEquals(phNowTitle.getText()) || NOTHING_SHORT.contentEquals(phNowTitle.getText()))
 				&& ((phRecord == null) || (phRecord.getVisibility() != View.VISIBLE)); // plak varken düğmeler üstüne binmesin
 		View art = (View) phQuickTall.getParent();
 		boolean tall = (art != null) && (art.getHeight() >= dp(208));
@@ -6541,7 +6542,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			b.addView(rd);
 		}
 		col.addView(b);
-		s.dress = roadDress(ctx, a, true);
+		s.dress = roadDress(ctx, a, true, 0);
 		col.setContentDescription((work ? "İşe " : "Eve ") + e.minutes() + " dakika, varış " + arrive + ", " + note);
 		s.body = col;
 		return s;
@@ -7358,9 +7359,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Yol sahnesi zemini (Navigasyon kartının üç hâli); {@code footer}: altta düğme satırı var. */
-	private java.util.function.Consumer<FrameLayout> roadDress(Context ctx, MainActivityDelegate a, boolean footer) {
+	private java.util.function.Consumer<FrameLayout> roadDress(Context ctx, MainActivityDelegate a, boolean footer, int moreDp) {
 		Fit fz = fit();
-		int foot = footer ? (Math.max(48, fz.chipH()) + 10 + fz.pad()) : 0;
+		int foot = (footer ? (Math.max(48, fz.chipH()) + 10 + fz.pad()) : 0) + moreDp;
 		return f -> YoldaRoad.on(f, YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26, YoldaRoad.GUIDE, foot, skyCalm(), a.isCarActivity());
 	}
 
@@ -7409,7 +7410,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		if (row.getChildCount() > 0) col.addView(row, new LinearLayout.LayoutParams(-1, dp((room >= 190) ? 56 : 48)));
 		s.body = col;
-		s.dress = roadDress(ctx, a, true);
+		s.dress = roadDress(ctx, a, true, (row.getChildCount() > 0) ? ((room >= 190) ? 56 : 48) : 0); // araba yer düğmelerinin üstünde
 		return s;
 	}
 
@@ -7462,7 +7463,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			Spec h = new Spec(null);
 			h.hero = true;
 			h.body = guideBody(ctx, g, full, true);
-			h.dress = roadDress(ctx, getActivityDelegate(), false);
+			h.dress = roadDress(ctx, getActivityDelegate(), false, 0);
 			return h;
 		}
 		Spec s = new Spec("GOOGLE MAPS · YOL TARİFİ");

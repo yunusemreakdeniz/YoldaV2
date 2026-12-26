@@ -426,7 +426,8 @@ public final class YoldaRoad extends Drawable {
 			}
 		}
 		boolean song = cover != null;
-		float r = hy * (song ? .42f : .25f) * (1 + .05f * bass), x = px(0, 0) - curve * w * .06f, y = hy - r * (song ? .84f : .70f);
+		boolean low = kind == GUIDE; // yol tarifinde güneş ufukta alçak: sokak adının arkasına gelmesin
+		float r = hy * (song ? .42f : low ? .17f : .25f) * (1 + .05f * bass), x = px(0, 0) - curve * w * .06f, y = hy - r * (song ? .84f : low ? .35f : .70f);
 		glow(c, x, y, r * (3.4f + 1.1f * bass), r * (3.4f + 1.1f * bass), glow, .50f + .3f * bass);
 		if (play) for (int i = 0; i < 3; i++) { // sesle açılan halkalar
 			float k = (t * .45f + i / 3f) % 1f;

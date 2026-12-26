@@ -137,7 +137,7 @@ public final class YoldaScene extends Drawable {
 		float w = b.width(), h = b.height();
 		if ((w <= 0) || (h <= 0)) return;
 		boolean flat = w > h * 1.35f;
-		if (tile) area.set(b.left + w * .34f, b.top + h * .03f, b.right, b.top + h * .74f);
+		if (tile) area.set(b.left + w * .34f, b.top + h * .03f, b.right, b.top + h * .62f);
 		else if (flat) area.set(b.right - w * SIDE, b.top + h * .05f, b.right - w * .02f, b.bottom - Math.max(foot, h * .05f));
 		else area.set(b.left + w * .08f, b.top + h * .24f, b.right - w * .08f, b.bottom - Math.max(foot, h * .05f));
 		if ((area.width() <= 0) || (area.height() <= 0)) {
@@ -145,12 +145,12 @@ public final class YoldaScene extends Drawable {
 			return;
 		}
 		k = Math.min(area.width() / 205f, area.height() / 142f);
-		cx = tile ? (area.right - 88 * k) : area.centerX();
+		cx = tile ? (area.right - 102 * k) : area.centerX();
 		cy = area.centerY();
 		// yazılara doğru erime: yatay kartta sola, kutuda ve düğmelerin üstünde aşağıya
 		side = !flat ? null : tile ? fade(b.left + w * .04f, b.left + w * .5f, .15f, false)
 				: fade(b.right - w * (SIDE + .14f), b.right - w * (SIDE - .06f), 0, false);
-		down = tile ? fade(b.top + h * .86f, b.top + h * .5f, .10f, true)
+		down = tile ? fade(b.top + h * .80f, b.top + h * .48f, .08f, true)
 				: (foot > 0) ? fade(b.bottom - foot * .7f, b.bottom - foot * 1.25f, .12f, true) : null;
 	}
 
