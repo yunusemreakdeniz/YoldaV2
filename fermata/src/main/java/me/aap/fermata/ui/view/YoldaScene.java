@@ -152,7 +152,7 @@ public final class YoldaScene extends Drawable {
 		if ((w <= 0) || (h <= 0)) return;
 		boolean flat = w > h * 1.35f, head = headH > 0;
 		tint = new LinearGradient(b.left, b.top, b.left + w, b.top + h, new int[]{t0, t1, t2}, new float[]{0f, .45f, 1f}, Shader.TileMode.CLAMP);
-		if (tile) area.set(b.left + w * .34f, b.top + h * .03f, b.right, b.top + h * .62f);
+		if (tile) area.set(b.left + w * .30f, b.top + h * .05f, b.right, b.top + h * .53f); // başlık bunun altında başlar
 		else if (head) area.set(b.left + w * .52f, b.top + headH * .06f, b.right - headR, b.top + headH);
 		else if (flat) area.set(b.right - w * SIDE, b.top + h * .05f, b.right - w * .02f, b.bottom - Math.max(foot, h * .05f));
 		else area.set(b.left + w * .08f, b.top + h * .24f, b.right - w * .08f, b.bottom - Math.max(foot, h * .05f));
@@ -160,13 +160,13 @@ public final class YoldaScene extends Drawable {
 			k = 0;
 			return;
 		}
-		k = Math.min(area.width() / 205f, area.height() / 142f);
+		k = Math.min(area.width() / 205f, area.height() / (tile ? 130f : 142f));
 		cx = tile ? (area.right - 102 * k) : area.centerX();
 		cy = area.centerY();
 		// yazılara doğru erime: yatay kartta sola, kutuda ve düğmelerin üstünde aşağıya
 		side = !(flat || head) ? null : head ? fade(b.left + w * .44f, b.left + w * .56f, 0, false) : tile ? fade(b.left + w * .04f, b.left + w * .5f, .15f, false)
 				: fade(b.right - w * (SIDE + .14f), b.right - w * (SIDE - .06f), 0, false);
-		down = tile ? fade(b.top + h * .80f, b.top + h * .48f, .08f, true)
+		down = tile ? fade(b.top + h * .68f, b.top + h * .46f, .06f, true)
 				: head ? fade(b.top + headH * 1.2f, b.top + headH * .92f, .10f, true) : (foot > 0) ? fade(b.bottom - foot * .7f, b.bottom - foot * 1.25f, .12f, true) : null;
 	}
 
@@ -1133,8 +1133,8 @@ public final class YoldaScene extends Drawable {
 			circ(0, 0, 58, 0xFF120B14, .96);
 			for (int i = 0; i < 6; i++) ring(0, 0, 27 + i * 5.4, .9, W, .10 + .05 * (i % 2));
 			for (int e = 0; e < 2; e++) { // plağın parlaması yerinde durur
-				arc(0, 0, 42, -62 + e * 180, 34, 27, H, .16);
-				arc(0, 0, 42, -53 + e * 180, 16, 27, W, .14);
+				for (int i = 0; i < 9; i++) arc(0, 0, 28 + i * 3.4, -60 + e * 180, 34, 1.6, H, .30);
+				for (int i = 0; i < 9; i++) arc(0, 0, 28 + i * 3.4, -51 + e * 180, 14, 1.6, W, .34);
 			}
 			ring(0, 0, 58, 1.8, H, .85);
 			push(0, 0, t * 70, 1);
@@ -1166,8 +1166,9 @@ public final class YoldaScene extends Drawable {
 				seg(x - 4 * q, 34 + 26 * q, x - 2 - 4 * q, 41 + 26 * q, 2.2, H, .9 * sin(q * 3.14));
 			}
 			double x = 3 * sin(t * .5);
-			circ(-44 + x, 12, 20, 0xFFDCE8F7, 1);
-			circ(-16 + x, -2, 27, 0xFFF4F8FF, 1);
+			circ(-44 + x, 12, 20, 0xFFE4EDF9, 1);
+			circ(-16 + x, -2, 27, 0xFFE4EDF9, 1);
+			circ(-20 + x, -6, 20, W, .55);
 			circ(14 + x, 10, 21, 0xFFE4EDF9, 1);
 			box(-62 + x, 10, 96, 22, 11, 0xFFE4EDF9, 1);
 			return;
