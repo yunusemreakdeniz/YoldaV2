@@ -10,11 +10,14 @@ public class YoldaHomeViewTest {
 	public void sira() {
 		assertEquals("pano", YoldaDeckFragment.nextHomeView("deck", false)); // ayrı telefon görünümü kaldırıldı
 		assertEquals("deck", YoldaDeckFragment.nextHomeView("phone", false)); // eski kayıt: desteye döner
-		assertEquals("grid", YoldaDeckFragment.nextHomeView("pano", false));
+		assertEquals("tek", YoldaDeckFragment.nextHomeView("pano", false));
+		assertEquals("grid", YoldaDeckFragment.nextHomeView("tek", false));
+		assertEquals("Tek Cam", YoldaDeckFragment.homeViewName("tek"));
 		assertEquals("dash", YoldaDeckFragment.nextHomeView("grid", false));
 		assertEquals("deck", YoldaDeckFragment.nextHomeView("dash", false));
 		assertEquals("pano", YoldaDeckFragment.nextHomeView("deck", true));
-		assertEquals("grid", YoldaDeckFragment.nextHomeView("pano", true));
+		assertEquals("tek", YoldaDeckFragment.nextHomeView("pano", true));
+		assertEquals("grid", YoldaDeckFragment.nextHomeView("tek", true));
 		assertEquals("dash", YoldaDeckFragment.nextHomeView("grid", true));
 		assertEquals("deck", YoldaDeckFragment.nextHomeView("dash", true));
 		assertEquals("Panel", YoldaDeckFragment.homeViewName("dash"));

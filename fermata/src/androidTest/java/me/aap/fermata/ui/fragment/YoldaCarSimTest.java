@@ -45,7 +45,7 @@ import me.aap.fermata.ui.view.YoldaStyle;
 public class YoldaCarSimTest {
 	private static final String TAG = "YoldaTest";
 	private static final String SHOT_DIR = "/data/local/tmp/yolda-ui";
-	private static final String[] CAR_VIEWS = {"deck", "pano", "grid", "dash"};
+	private static final String[] CAR_VIEWS = {"deck", "pano", "tek", "grid", "dash"};
 
 	private ActivityScenario<MainActivity> scenario;
 
@@ -911,6 +911,7 @@ public class YoldaCarSimTest {
 				int old = onMain(a -> me.aap.fermata.ui.view.YoldaLens.stale());
 				if (old > 0) fails.add(k[0] + "/" + k[1] + ": eski sahnede kalan cam " + old);
 				boolean flow = onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(me.aap.fermata.R.id.main_activity)).flowing());
+				if (!onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(me.aap.fermata.R.id.main_activity)).waving())) fails.add(k[0] + "/" + k[1] + ": dalgalar yok");
 				if (flow && k[1].equals("radar")) fails.add("radar uyarısında sahne akıyor");
 				if (!flow && !k[1].equals("radar")) fails.add(k[0] + "/" + k[1] + ": sahne akmıyor");
 				onMain(a -> {
@@ -927,6 +928,122 @@ public class YoldaCarSimTest {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
 		}
 		assertTrue("Canlı sahne: " + fails, fails.isEmpty());
+	}
+
+	/**
+	 * Kullanıcı isteği (26 Ara): Tek Cam görünümü. Sol sütun tek cam, kartlar tek camın satırları, şerit tek parça; yazılar
+	 * kesik değil, dokunma alanları en az 48 dp; Müzik'e gidip dönünce ekran eksiksiz ve öteki görünüme geçince kutular ayrı.
+	 */
+	@Test
+	public void tekCam() {
+		List<String> fails = new ArrayList<>();
+		android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(300, 300, android.graphics.Bitmap.Config.ARGB_8888);
+		new android.graphics.Canvas(bm).drawColor(0xFFB4452F);
+		try {
+			shell("settings put global animator_duration_scale 1");
+			me.aap.fermata.ui.view.YoldaSky.forced = me.aap.fermata.ui.view.YoldaSky.NONE;
+			String[][] all = {{"800x384", "metal"}, {"800x384", "liquid"}, {"800x384", "lens"}, {"800x384", "classic"}, {"1280x720", "liquid"}, {"640x480", "liquid"}};
+			for (String[] k : all) {
+				String nm = k[0] + "_" + k[1];
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				for (int i = 0; i < 40; i++) {
+					if (onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(R.id.main_activity)).settled())) break;
+					android.os.SystemClock.sleep(500);
+				}
+				shot("tek_" + nm);
+				String why = wrongSize(k[0]) + onMain(YoldaCarSimTest::oneGlass);
+				if (!why.isEmpty()) fails.add(nm + ": " + why);
+				if (!k[0].equals("800x384")) continue;
+				YoldaDeckFragment.songForTest = new String[]{"Gesi Bağları", "Barış Manço"};
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaArt.forTest(bm, true);
+					me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(R.id.main_activity)).invalidateSelf();
+					return null;
+				});
+				android.os.SystemClock.sleep(5000);
+				shot("tek_" + nm + "_sarki");
+				why = onMain(YoldaCarSimTest::oneGlass);
+				if (!why.isEmpty()) fails.add(nm + " şarkı: " + why);
+				onMain(a -> { // şeritten Müzik'e: cam akar
+					View st = findStrip(a.getBody());
+					if (st != null) byDesc(st, "Müzik").performClick();
+					return null;
+				});
+				android.os.SystemClock.sleep(120);
+				shot("tek_" + nm + "_akis");
+				waitIdle(3500);
+				shot("tek_" + nm + "_muzik");
+				float al = onMain(a -> (a.getActiveFragment() == null) ? -1f : alpha(a.getActiveFragment().getView()));
+				if (al < 1f) fails.add(nm + ": açılan sayfa saydam kaldı " + al);
+				onMain(a -> {
+					a.yoldaGoHome();
+					return null;
+				});
+				waitIdle(3500);
+				shot("tek_" + nm + "_donus");
+				why = onMain(YoldaCarSimTest::oneGlass);
+				if (!why.isEmpty()) fails.add(nm + " dönüş: " + why);
+				YoldaDeckFragment.songForTest = null;
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
+					((YoldaDeckFragment) a.getActiveFragment()).setHomeView("pano");
+					return null;
+				});
+				waitIdle(2500);
+				if (onMain(a -> a.getYoldaRail().getGlass() != null)) fails.add(nm + ": Pano'da sol sütun birleşik kaldı");
+			}
+		} finally {
+			YoldaDeckFragment.songForTest = null;
+			shell("settings put global animator_duration_scale 0");
+			me.aap.fermata.ui.view.YoldaSky.forced = -1;
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+			setCarView("deck");
+		}
+		assertTrue("Tek Cam: " + fails, fails.isEmpty());
+	}
+
+	/** Tek Cam ekranının eksikleri (boşsa sorun yok). */
+	private static String oneGlass(MainActivityDelegate a) {
+		StringBuilder out = new StringBuilder();
+		float d = a.getContext().getResources().getDisplayMetrics().density;
+		me.aap.fermata.ui.view.YoldaRail rail = a.getYoldaRail();
+		View strip = findStrip(a.getBody());
+		if (strip == null) return "alt şerit yok";
+		if (alpha(strip) < 1f) out.append("şerit saydam; ");
+		if ((rail != null) && rail.isShown()) {
+			View g = rail.getGlass();
+			if (g == null) return "sol cam yok";
+			if (alpha(g) < 1f) out.append("sol cam saydam; ");
+			int[] s = span(strip);
+			same(out, "sol cam altı / şerit altı", span(g)[1], s[1]);
+			same(out, "Merhaba Yolda üstü / şerit üstü", span(rail.getMicButton())[0], s[0]);
+		}
+		ViewGroup outer = (ViewGroup) strip.getParent(), row = (ViewGroup) outer.getChildAt(outer.indexOfChild(strip) - 1);
+		ViewGroup sv = (ViewGroup) ((ViewGroup) row.getChildAt(row.getChildCount() - 1)).getChildAt(0), grid = (ViewGroup) sv.getChildAt(0);
+		if (alpha(sv) < 1f) out.append("sağ cam saydam; ");
+		same(out, "sağ cam üst", span(sv)[0], span(row)[0]);
+		same(out, "sağ cam alt", span(sv)[1], span(row)[1]);
+		if (grid.getChildCount() == 0) return out + "satır yok";
+		for (int i = 0; i < grid.getChildCount(); i++) if (alpha(grid.getChildAt(i)) < 1f) out.append(i).append(". satır saydam; ");
+		List<View> in = new ArrayList<>();
+		collectAll(strip, in);
+		collectAll(sv, in);
+		if ((rail != null) && rail.isShown()) collectAll(rail, in);
+		for (View v : in) {
+			if (!v.isShown() || (v.getWidth() == 0)) continue;
+			if (v.isClickable() && ((v.getWidth() < 48 * d - 1) || (v.getHeight() < 47 * d)))
+				out.append("küçük dokunma: ").append(v.getContentDescription()).append(' ').append(Math.round(v.getWidth() / d)).append('x').append(Math.round(v.getHeight() / d)).append("; ");
+			if ((v instanceof TextView tx) && (tx.length() > 0) && (tx.getLayout() != null) && ((tx.getLayout().getEllipsisCount(tx.getLayout().getLineCount() - 1) > 0)
+					|| (tx.getLayout().getHeight() + tx.getPaddingTop() + tx.getPaddingBottom() > tx.getHeight() + 2)))
+				out.append("kesik yazı: ").append(tx.getText()).append("; ");
+		}
+		return out.toString();
 	}
 
 	/** Kullanıcı isteği (26 Ara): bekleme saati Liquid'le uyumlu, gece modu belli. Dört görünüm, gündüz ve gece; düğme gerçekten değiştirir. */
@@ -1891,7 +2008,7 @@ public class YoldaCarSimTest {
 	// ---- yardımcılar ----
 
 	private static void setCarView(String view) {
-		prefs().edit().putBoolean(YoldaDeckFragment.PREF_CAR_PANO, "pano".equals(view))
+		prefs().edit().putBoolean(me.aap.fermata.ui.view.YoldaOne.PREF_CAR, "tek".equals(view)).putBoolean(YoldaDeckFragment.PREF_CAR_PANO, "pano".equals(view) || "tek".equals(view))
 				.putBoolean(YoldaDeckFragment.PREF_CAR_GRID, "grid".equals(view))
 				.putBoolean(YoldaDeckFragment.PREF_CAR_DASH, "dash".equals(view)).commit();
 	}

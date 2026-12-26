@@ -843,7 +843,9 @@ public final class YoldaIdleClock extends View {
 		float need = tp.measureText(s);
 		if ((need > maxW) && (maxW > 0)) tp.setTextSize(sp(sizeSp) * Math.max(0.8f, (maxW - 2) / need));
 		CharSequence t = TextUtils.ellipsize(s, tp, Math.max(0, maxW), TextUtils.TruncateAt.END);
+		tp.setShadowLayer(dp(3), 0, dp(1), 0x99000000); // ışık izlerinin üstünde de okunsun
 		cv.drawText(t, 0, t.length(), x, y, tp);
+		tp.clearShadowLayer();
 	}
 
 	private void progressBar(Canvas cv, float l, float t, float r, float pr, int accent, float k) {
@@ -1308,7 +1310,7 @@ public final class YoldaIdleClock extends View {
 				}
 				if (wx != null) weather(cv, wx, l, y + dp(18), Math.min(colW, dp(230)), cardH, night, ink);
 			}
-			if (hint && !strip) line(cv, hintText, cx, areaH - dp(10), size, 13, false, alpha(ink, 0.6f * k), Paint.Align.CENTER);
+			if (hint && !strip) line(cv, hintText, cx, areaH - dp(10), size, 13, false, alpha(ink, 0.88f * k), Paint.Align.CENTER);
 			if (strip) stripCard(cv, w / 2f, areaH - dp(12) - stripH, stripH, w, m, small, big, false, ink, tint, bar, night, k);
 		} else {
 			boolean box = (wx != null) && !ringed;
@@ -1345,7 +1347,7 @@ public final class YoldaIdleClock extends View {
 				float cw = Math.min(textW, dp(210));
 				if (box) weather(cv, wx, cx - cw / 2, y + dp(18), cw, dp(76), night, ink);
 			}
-			if (hint) line(cv, hintText, dp(18), dp(37), w - dp(200), 13, false, alpha(ink, 0.6f * k), Paint.Align.LEFT);
+			if (hint) line(cv, hintText, dp(18), dp(37), w - dp(200), 13, false, alpha(ink, 0.88f * k), Paint.Align.LEFT);
 			if (strip) stripCard(cv, cx, areaH - dp(12) - stripH, stripH, w, m, small, big, tall, ink, tint, bar, night, k);
 		}
 		nightChip(cv, w, night, ink);

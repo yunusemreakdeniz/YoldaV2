@@ -311,11 +311,12 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			android.content.SharedPreferences hp = ctx.getApplicationContext().getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE);
 			boolean panoV = hp.getBoolean("pano_view", false), gridV = hp.getBoolean("grid_view", false),
 					dashV = hp.getBoolean("dash_view", false);
-			String curV = dashV ? "dash" : gridV ? "grid" : panoV ? "pano" : "deck";
+			String curV = dashV ? "dash" : gridV ? "grid" : me.aap.fermata.ui.view.YoldaOne.on(ctx, false) ? me.aap.fermata.ui.view.YoldaOne.KEY : panoV ? "pano" : "deck";
 			set.addView(item(ctx, R.drawable.yi_grid, "Görünüm: " + YoldaDeckFragment.homeViewName(curV)
-							+ " · değiştir (Deste → Pano → Izgara → Panel)", 0xFFBAE6FD, 0xFF0284C7, v -> {
+							+ " · değiştir (Deste → Pano → Tek Cam → Izgara → Panel)", 0xFFBAE6FD, 0xFF0284C7, v -> {
 						String nx = YoldaDeckFragment.nextHomeView(curV, false);
-						hp.edit().remove("phone_view").putBoolean("pano_view", "pano".equals(nx)).putBoolean("grid_view", "grid".equals(nx))
+						boolean one = me.aap.fermata.ui.view.YoldaOne.KEY.equals(nx);
+						hp.edit().remove("phone_view").putBoolean(me.aap.fermata.ui.view.YoldaOne.PREF, one).putBoolean("pano_view", one || "pano".equals(nx)).putBoolean("grid_view", "grid".equals(nx))
 								.putBoolean("dash_view", "dash".equals(nx)).apply();
 						a.showFragment(R.id.home_fragment);
 					}));

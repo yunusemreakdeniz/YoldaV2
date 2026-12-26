@@ -59,6 +59,9 @@ public final class YoldaRail extends LinearLayout {
 	private final FrameLayout micDot;
 	private final TextView sig;
 	private final LinearLayout speedBox;
+	/** Saatin altındaki her şey; Tek Cam görünümünde tek bir cam, ötekilerde yalnız taşıyıcı. */
+	private final LinearLayout body;
+	private boolean joined;
 	private String speedKey = "";
 	private boolean shortRail; // alçak ekran
 	private final Runnable radarListener = this::updateSpeed;
@@ -80,6 +83,7 @@ public final class YoldaRail extends LinearLayout {
 		this.a = a;
 		Context ctx = getContext();
 		YoldaStyle.Theme t = YoldaStyle.current(ctx);
+		joined = YoldaOne.on(ctx, a.isCarActivity()); // düğmeler doğru biçimde boyansın
 		setOrientation(VERTICAL);
 		setClipChildren(false);
 		setClickable(false);
@@ -121,6 +125,10 @@ public final class YoldaRail extends LinearLayout {
 		date.setPadding(0, dp(5), 0, 0);
 		tb.addView(date);
 		addView(tb);
+		body = new LinearLayout(ctx);
+		body.setOrientation(VERTICAL);
+		body.setClipChildren(false);
+		addView(body, new LayoutParams(-1, 0, 1f));
 		// hız: sütunun en büyük yazısı; sağında sınır levhası, altında km/s / radar uzaklığı
 		LinearLayout sp = speedBox = new LinearLayout(ctx);
 		sp.setGravity(Gravity.CENTER_VERTICAL);
@@ -154,7 +162,7 @@ public final class YoldaRail extends LinearLayout {
 		sp.addView(sign, sgl);
 		LayoutParams spl = new LayoutParams(-1, dp(100));
 		spl.topMargin = dp(10);
-		addView(sp, spl);
+		body.addView(sp, spl);
 
 		// menü: kalan bütün yükseklik; kaç satır sığıyorsa o kadar (ölçülen yüksekliğe göre, taşma yok)
 		menu = new LinearLayout(ctx);
@@ -162,7 +170,7 @@ public final class YoldaRail extends LinearLayout {
 		menu.setGravity(Gravity.BOTTOM); // son düğme sağdaki büyük kartla aynı çizgide biter
 		LayoutParams mnl = new LayoutParams(-1, 0, 1f);
 		mnl.topMargin = mnl.bottomMargin = dp(STRIP_GAP_DP);
-		addView(menu, mnl);
+		body.addView(menu, mnl);
 		menu.addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, or, ob) -> {
 			if ((b - t2) != (ob - ot)) {
 				menuKey = -1;
@@ -220,7 +228,7 @@ public final class YoldaRail extends LinearLayout {
 		LayoutParams mpl = new LayoutParams(-1, -2);
 		mpl.topMargin = 0;
 		mpl.bottomMargin = dp(STRIP_GAP_DP);
-		addView(mini, mpl);
+		body.addView(mini, mpl);
 
 		// geniş sesli komut düğmesi
 		mic = new LinearLayout(ctx);
@@ -256,8 +264,43 @@ public final class YoldaRail extends LinearLayout {
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		mtx.addView(m2);
 		mic.addView(mtx, new LayoutParams(0, -2, 1f));
-		addView(mic, new LayoutParams(-1, dp(STRIP_DP)));
+		body.addView(mic, new LayoutParams(-1, dp(STRIP_DP)));
 		styleMic();
+		join();
+	}
+
+	/** Seçili ana ekran görünümüne göre kutuları birleştirir ya da ayırır. */
+	private void join() {
+		Context ctx = getContext();
+		boolean j = YoldaOne.on(ctx, a.isCarActivity());
+		joined = j;
+		LayoutParams bl = (LayoutParams) body.getLayoutParams(), sl = (LayoutParams) speedBox.getLayoutParams(),
+				ml = (LayoutParams) menu.getLayoutParams(), pl = (LayoutParams) mini.getLayoutParams();
+		bl.topMargin = dp(j ? 8 : 0);
+		sl.topMargin = dp(j ? 4 : 10);
+		ml.topMargin = ml.bottomMargin = dp(j ? 2 : STRIP_GAP_DP);
+		pl.bottomMargin = dp(j ? 2 : STRIP_GAP_DP);
+		if (j) {
+			YoldaOne.paint(body, false);
+			YoldaOne.Sheen.on(body, 0, a.isCarActivity());
+			menu.setBackground(new YoldaOne.Lines(menu, true, true));
+		} else {
+			body.setBackground(null);
+			body.setForeground(null);
+			menu.setBackground(null);
+		}
+		body.requestLayout();
+	}
+
+	/** Tek Cam'ın sol camı (öteki görünümlerde null). */
+	@Nullable
+	public View getGlass() {
+		return joined ? body : null;
+	}
+
+	/** Ana ekran görünümü değişti mi: değiştiyse kutular hemen birleşir / ayrılır. */
+	public void viewChanged() {
+		if (joined != YoldaOne.on(getContext(), a.isCarActivity())) applyTheme();
 	}
 
 	private ImageView micIcon;
@@ -275,6 +318,10 @@ public final class YoldaRail extends LinearLayout {
 	private void updateListening() {
 		if (micTitle == null) return;
 		boolean on = YoldaAiGlow.isListening();
+		if (joined) { // tek camda düğmenin kendi kenarı yok; ışıltı yalnız dinlerken
+			if (on) YoldaAiGlow.attach(mic, 0);
+			else mic.setForeground(null);
+		}
 		micTitle.setText(on ? "Dinliyorum…" : "Merhaba Yolda");
 		micSub.setVisibility(GONE); // tasarım: yalnız ad
 		if (on) {
@@ -291,6 +338,7 @@ public final class YoldaRail extends LinearLayout {
 
 	/** Tema değişti: Merhaba Yolda ve kısayollar temanın vurgu renginde (önceden sabit altın kalıyordu). */
 	public void applyTheme() {
+		join();
 		styleMic();
 		styleMini();
 		speedKey = "";
@@ -304,7 +352,8 @@ public final class YoldaRail extends LinearLayout {
 		Context ctx = getContext();
 		miniBg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(YoldaStyle.signal(ctx), 0.35f));
 		miniBg.setCornerRadius(dp(YoldaGlass.liquid(ctx) ? 24 : 16));
-		YoldaGlass.paint(mini, miniBg);
+		if (joined) mini.setBackground(null);
+		else YoldaGlass.paint(mini, miniBg);
 		miniPlay.setImageTintList(ColorStateList.valueOf(YoldaGlass.primaryInk(ctx, 0xFF24151F)));
 		GradientDrawable pg = new GradientDrawable();
 		pg.setShape(GradientDrawable.OVAL);
@@ -319,7 +368,8 @@ public final class YoldaRail extends LinearLayout {
 				new int[]{YoldaStyle.alpha(s, 0.20f), YoldaStyle.alpha(s, 0.07f)});
 		bg.setCornerRadius(dp(999));
 		bg.setStroke(Math.max(1, dp(1.5f)), YoldaStyle.alpha(s, 0.75f));
-		YoldaGlass.paint(mic, bg);
+		if (joined) YoldaOne.flat(mic, YoldaOne.RADIUS - 6);
+		else YoldaGlass.paint(mic, bg);
 		GradientDrawable dg = new GradientDrawable();
 		dg.setShape(GradientDrawable.OVAL);
 		dg.setColors(YoldaStyle.signalDot(ctx));
@@ -330,7 +380,7 @@ public final class YoldaRail extends LinearLayout {
 		micTitle.setTextColor(s);
 		micSub.setTextColor(YoldaStyle.alpha(s, 0.62f));
 		if (miniBg != null) miniBg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(s, 0.35f));
-		YoldaAiGlow.attach(mic, 0); // kenarda temanın renkleriyle dönen ışıltı
+		if (!joined) YoldaAiGlow.attach(mic, 0); // kenarda temanın renkleriyle dönen ışıltı
 		updateListening();
 	}
 
@@ -402,6 +452,7 @@ public final class YoldaRail extends LinearLayout {
 
 	/** Sayfa değişti / ölçü değişti: menü öğelerini (Geri, Ana sayfa, kısayollar) yeniden kur. */
 	public void refresh() {
+		viewChanged();
 		int id = a.getActiveFragmentId();
 		// ana sayfa: kart içi (liste / seçici) açıkken değil; o zaman da Geri ve Ana sayfa görünür (çıkılamıyordu)
 		boolean home = (id == R.id.home_fragment) && !a.yoldaHomeInner();
@@ -409,12 +460,13 @@ public final class YoldaRail extends LinearLayout {
 		if (avail <= 0) avail = 160; // henüz ölçülmedi: yerleşimden sonra yeniden kurulur
 		Context ctx = getContext();
 		int key = (YoldaGlass.look(ctx) + YoldaStyle.current(ctx).name).hashCode() * 31 + (home ? 10_000 : 0) + avail * 2
-				+ (a.isYoldaAreaFull() ? 1 : 0);
+				+ (a.isYoldaAreaFull() ? 1 : 0) + (joined ? 5_000_000 : 0);
 		if (key == menuKey) return;
 		menuKey = key;
 		menu.removeAllViews();
-		boolean two = avail >= 2 * 44 + STRIP_GAP_DP; // iki sıra sığıyor
-		int h = two ? Math.min(120, (avail - STRIP_GAP_DP) / 2) : Math.max(36, Math.min(64, avail));
+		int gap = joined ? 0 : STRIP_GAP_DP;
+		boolean two = avail >= 2 * (joined ? 48 : 44) + gap; // iki sıra sığıyor
+		int h = two ? Math.min(120, (avail - gap) / 2) : Math.max(36, Math.min(64, avail));
 		if (!home) {
 			Tile back = new Tile("Geri", "Geri", R.drawable.yi_left, v -> a.yoldaBack());
 			Tile hm = new Tile("Ana sayfa", "Ana sayfa", R.drawable.yi_home_fill, v -> a.yoldaGoHome());
@@ -442,11 +494,11 @@ public final class YoldaRail extends LinearLayout {
 		r.setClipChildren(false);
 		for (Tile x : tiles) {
 			LayoutParams l = new LayoutParams(0, -1, 1f);
-			if (r.getChildCount() > 0) l.leftMargin = dp(STRIP_GAP_DP);
+			if ((r.getChildCount() > 0) && !joined) l.leftMargin = dp(STRIP_GAP_DP);
 			r.addView(tile(ctx, x, hdp, iconOnly, tiles.length == 1), l);
 		}
 		LayoutParams rl = new LayoutParams(-1, dp(hdp));
-		if (menu.getChildCount() > 0) rl.topMargin = dp(STRIP_GAP_DP);
+		if ((menu.getChildCount() > 0) && !joined) rl.topMargin = dp(STRIP_GAP_DP);
 		menu.addView(r, rl);
 	}
 
@@ -465,7 +517,8 @@ public final class YoldaRail extends LinearLayout {
 		boolean liquid = YoldaGlass.liquid(ctx);
 		rb.setColor(liquid ? 0x1FFFFFFF : 0xA6181A20);
 		rb.setStroke(Math.max(1, dp(1)), 0x24FFFFFF);
-		YoldaGlass.paint(r, rb);
+		if (joined) YoldaOne.flat(r, 18);
+		else YoldaGlass.paint(r, rb);
 		r.setClickable(true);
 		r.setFocusable(true);
 		r.setContentDescription(x.desc());
@@ -521,7 +574,7 @@ public final class YoldaRail extends LinearLayout {
 	 */
 	private void styleSpeed(int state) {
 		Context ctx = getContext();
-		String key = YoldaGlass.look(ctx) + YoldaStyle.current(ctx).name + state + shortRail;
+		String key = YoldaGlass.look(ctx) + YoldaStyle.current(ctx).name + state + shortRail + joined;
 		if (key.equals(speedKey)) return;
 		speedKey = key;
 		pickGauge(ctx);
@@ -531,7 +584,11 @@ public final class YoldaRail extends LinearLayout {
 		if (gauge != null) g.setColor((state == 2) ? 0x52C82024 : (state == 1) ? 0x40C45C14 : liquid ? 0x14FFFFFF : 0xA6181A20); // durumu ışık söyler
 		else g.setColor((state == 2) ? 0xB8C82024 : (state == 1) ? 0xA8C45C14 : liquid ? 0x1FFFFFFF : 0xA6181A20);
 		if (!liquid) g.setStroke(Math.max(1, dp(1)), 0x24FFFFFF);
-		YoldaGlass.paint(speedBox, g);
+		if (joined && (state == 0)) speedBox.setBackground(null);
+		else if (joined) {
+			g.setStroke(0, 0);
+			speedBox.setBackground(g);
+		} else YoldaGlass.paint(speedBox, g);
 	}
 
 	/** Hız ile sınırı tek gövdede gösteren biçim (Temalar); "Sade"de null. */

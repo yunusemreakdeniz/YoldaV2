@@ -50,6 +50,7 @@ public final class YoldaGlass {
 	public static String look(Context ctx) {
 		String s = style(ctx);
 		if (METAL.equals(s)) s += YoldaMetal.toneIndex(ctx) + YoldaMetal.kind(ctx) + '/' + YoldaMetal.waves(ctx);
+		else if (YoldaWorld.on(ctx)) s += YoldaMetal.waves(ctx);
 		return s + '/' + YoldaMetal.gauge(ctx) + '/' + (YoldaWorld.on(ctx) ? YoldaWorld.LIVE : YoldaWorld.PLAIN);
 	}
 

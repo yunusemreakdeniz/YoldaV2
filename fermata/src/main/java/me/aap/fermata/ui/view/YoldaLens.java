@@ -90,6 +90,26 @@ public final class YoldaLens {
 		h = img.getHeight();
 		outW = f.w();
 		outH = f.h();
+		clear = f.frost();
+		shaders();
+	}
+
+	/** Sahnenin dalgasız bulanık kopyası ve üstüne dalga çizilen üç kopya (gösterilen üstüne yazılmasın). */
+	private Bitmap clear;
+	private final Bitmap[] washed = new Bitmap[3];
+	private int wash;
+
+	/** Dalgalar camların içinden de görünsün: bulanık zemin şimdiki dalgayla yenilenir. */
+	void wash(YoldaWaves sea) {
+		if (clear == null) return;
+		int bw = clear.getWidth(), bh = clear.getHeight();
+		wash = (wash + 1) % washed.length;
+		Bitmap b = washed[wash];
+		if ((b == null) || (b.getWidth() != bw) || (b.getHeight() != bh)) b = washed[wash] = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+		Canvas cv = new Canvas(b);
+		cv.drawBitmap(clear, 0, 0, null);
+		sea.draw(cv, bw, bh, 2.75f * bw / outW, true);
+		soft = b;
 		shaders();
 	}
 

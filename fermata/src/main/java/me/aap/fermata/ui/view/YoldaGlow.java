@@ -79,9 +79,50 @@ public final class YoldaGlow extends Drawable {
 	@Nullable
 	private YoldaWorld world;
 	private int worldColor;
+	/** Sahnenin göğünde sesle kabaran dalgalar (kapalıysa null); ufkun biraz üstünde akar. */
+	@Nullable
+	private YoldaWaves sea;
+	private int seaColor;
+	private long washedAt;
+	private static final float SEA = .37f;
+	private static volatile float beat;
+
+	/** Çalan sesin vuruşu (0–1): camların kenarı da onunla parlar. */
+	static float beat() {
+		return beat;
+	}
+
+	private YoldaMetal.Tone seaTone(int c) {
+		if (metal != null) return metal;
+		c |= 0xFF000000;
+		return new YoldaMetal.Tone("", towards(c, 0xFFFFFFFF, .78f), towards(c, 0xFFFFFFFF, .42f), c, c, c);
+	}
+
+	/** Dalgaların bir karesi: ses varken camların gördüğü bulanık zemin de seyrekçe yenilenir. */
+	private void wave(Canvas c, Rect bd, long now, boolean go, boolean play) {
+		int to = sceneColor();
+		if ((to != seaColor) && world.settled()) {
+			seaColor = to;
+			sea.tint(seaTone(to));
+			washedAt = 0;
+		}
+		if (go) {
+			sea.step(now, play, false);
+			beat = play ? sea.swell() : 0f;
+		} else sea.rest(now);
+		if ((washedAt == 0) || (go && play && (now - washedAt >= ((minFrameMs > 0) ? 160 : 100)))) {
+			washedAt = now;
+			lens.wash(sea);
+		}
+		if (alert != 0) return; // göz uyarıda kalsın
+		c.save();
+		c.translate(bd.left, bd.top);
+		sea.draw(c, bd.width(), bd.height(), android.content.res.Resources.getSystem().getDisplayMetrics().density, false);
+		c.restore();
+	}
 
 	/** Arkasında canlı sahne olan zemin; {@code metal}: Liquid Metal'in tonu (yoksa null). */
-	YoldaGlow(YoldaStyle.Theme t, @Nullable YoldaMetal.Tone metal, boolean bend) {
+	YoldaGlow(YoldaStyle.Theme t, @Nullable YoldaMetal.Tone metal, boolean bend, float waveGain) {
 		liquid = true;
 		this.metal = metal;
 		waves = null;
@@ -93,11 +134,14 @@ public final class YoldaGlow extends Drawable {
 		if (metal != null) YoldaStyle.glowTint = metal.lo();
 		worldColor = (metal != null) ? metal.lo() : YoldaWorld.themeColor(t);
 		world = new YoldaWorld(base, this::arrived);
+		seaColor = worldColor;
+		if (waveGain > 0) sea = YoldaWaves.over(seaTone(worldColor), waveGain, SEA);
 	}
 
 	private void arrived() {
 		YoldaWorld.Frame f = (world == null) ? null : world.frame();
 		if ((f != null) && (lens != null)) lens.show(f);
+		washedAt = 0;
 		invalidateSelf();
 	}
 
@@ -128,6 +172,7 @@ public final class YoldaGlow extends Drawable {
 		world.step(now, go, play);
 		if (go) steppedAt = now;
 		world.draw(c, bd, now, motion, play);
+		if ((sea != null) && (world.frame() != null)) wave(c, bd, now, go, play);
 		// kapalı havanın kendisi sahnede; üstüne yalnız düşen yağmur ve kar gelir (elle seçilen efekt her zaman)
 		boolean fall = (scene != YoldaSky.NONE) && (!"auto".equals(YoldaSky.mode) || (scene == YoldaSky.RAIN) || (scene == YoldaSky.STORM) || (scene == YoldaSky.SNOW));
 		if (fall) YoldaSky.draw(c, sky, bd, scene, go ? ((now - start) / 1000f) : 0f);
@@ -137,7 +182,7 @@ public final class YoldaGlow extends Drawable {
 		}
 		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
 		unscheduleSelf(tick);
-		boolean flow = go && (YoldaWorld.flows() || fall);
+		boolean flow = go && (YoldaWorld.flows() || fall || ((sea != null) && play));
 		if (world.fading() || flow) {
 			int gap = Math.max(minFrameMs, world.fading() ? 33 : fall ? 40 : 50);
 			scheduleSelf(tick, now + (hold ? Math.max(gap, 90) : gap));
@@ -397,6 +442,11 @@ public final class YoldaGlow extends Drawable {
 		if (paused == p) return;
 		paused = p;
 		if (!p) invalidateSelf();
+	}
+
+	/** Canlı sahnede dalga var mı (testler). */
+	public boolean waving() {
+		return sea != null;
 	}
 
 	/** Dalgalar akıyor mu (testler). */

@@ -987,7 +987,7 @@ public final class YoldaStyle {
 	}
 
 	private static YoldaGlow glow(Context ctx) {
-		if (YoldaWorld.on(ctx)) return new YoldaGlow(current(ctx), YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx) : null, YoldaGlass.bend(ctx));
+		if (YoldaWorld.on(ctx)) return new YoldaGlow(current(ctx), YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx) : null, YoldaGlass.bend(ctx), YoldaMetal.waveGain(ctx));
 		if (YoldaMetal.on(ctx)) return new YoldaGlow(current(ctx), YoldaMetal.tone(ctx), YoldaMetal.waveGain(ctx), YoldaGlass.bend(ctx));
 		return new YoldaGlow(current(ctx), YoldaGlass.liquid(ctx), YoldaGlass.lens(ctx));
 	}

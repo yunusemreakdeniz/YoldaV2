@@ -87,6 +87,10 @@ public final class YoldaMotion {
 			settle(v);
 			return;
 		}
+		if (YoldaOne.flow(v)) { // Tek Cam: dokunulan cam sayfaya akar
+			tappedAt = 0;
+			return;
+		}
 		float d = v.getResources().getDisplayMetrics().density;
 		if (!reduced && (android.os.SystemClock.uptimeMillis() - tappedAt < 900) && (v.getWidth() > 0)) {
 			tappedAt = 0;

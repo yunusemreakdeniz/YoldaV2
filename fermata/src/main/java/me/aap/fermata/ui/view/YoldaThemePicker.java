@@ -147,6 +147,7 @@ public final class YoldaThemePicker extends FrameLayout {
 		else col.addView(note(ctx, (YoldaGlass.LENS.equals(glass) && !YoldaLens.supported())
 				? "Bütün temalarda geçerli. Işığın bükülmesi Android 13 ister; bu telefonda saydam kart ve kalın kenar görünür."
 				: "Bütün temalarda geçerli; rengi seçtiğin temadan alır."));
+		if (!metal && YoldaWorld.on(ctx)) waves(ctx);
 
 		gauges(ctx);
 
@@ -337,7 +338,11 @@ public final class YoldaThemePicker extends FrameLayout {
 				: !YoldaMetal.LENS.equals(kind) ? "Dalgalar kartların arkasından yumuşak geçer."
 				: YoldaLens.supported() ? "Dalgalar kartların kenarında bükülür."
 				: "Işığın bükülmesi Android 13 ister; bu telefonda saydam kart ve kalın kenar görünür."));
-		if (YoldaWorld.on(ctx)) return; // dalgalar yalnız sade zeminde
+		waves(ctx);
+	}
+
+	/** Sese göre kabaran dalgalar: Liquid Metal'de ve canlı sahnede. */
+	private void waves(Context ctx) {
 		col.addView(section(ctx, "Dalgalar"));
 		segRow(ctx, YoldaMetal.WAVES, YoldaMetal.waves(ctx), "Dalgalar", w -> YoldaMetal.setWaves(ctx, w));
 		col.addView(note(ctx, "Çalan sese göre kabarır. Radar uyarısında ve tam ekran görüntüde durur."));
