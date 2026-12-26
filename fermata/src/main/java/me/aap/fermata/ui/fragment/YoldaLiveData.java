@@ -267,7 +267,7 @@ public final class YoldaLiveData {
 	/** Takımın son maçları, eskiden yeniye; takım seçilmemişse null (kazanan kime göre belli değil). */
 	@Nullable
 	static Data form(List<YoldaSports.Match> last, @Nullable String team) {
-		if ((team == null) || team.isBlank()) return null;
+		if ((team == null) || team.trim().isEmpty()) return null;
 		String t = YoldaPharmacy.fold(team);
 		List<Float> f = new ArrayList<>();
 		for (YoldaSports.Match m : last) {

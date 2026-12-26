@@ -1115,7 +1115,7 @@ public class YoldaCarSimTest {
 		boolean gps = YoldaRadar.ignoreGps;
 		String js;
 		try (java.io.InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("rota_test.json")) {
-			js = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+			js = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next(); // readAllBytes Android 13 ister
 		}
 		List<YoldaRoute.Plan> plans = new ArrayList<>();
 		for (YoldaRoute.Plan p : YoldaRoute.parseOsrm(js, "Ev")) {

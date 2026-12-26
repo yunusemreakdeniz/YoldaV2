@@ -1386,7 +1386,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			val.setText(gl.big());
 			val.setSingleLine(true);
 			val.setEllipsize(TextUtils.TruncateAt.END);
-			f.addView(val);
+			me.aap.fermata.ui.view.YoldaLive.Data ld = liveOf(ctx, c.type());
+			if ((ld != null) && (gl.big().length() <= 9)) { // değerin sağında küçük göstergesi
+				LinearLayout vr = hrow(ctx);
+				vr.setGravity(Gravity.CENTER_VERTICAL);
+				vr.addView(val, new LinearLayout.LayoutParams(0, -2, 1f));
+				vr.addView(liveView(ctx, ld, lk), new LinearLayout.LayoutParams(dp(ld.round() ? 36 : 54), dp(ld.round() ? 36 : 30)));
+				f.addView(vr);
+			} else f.addView(val);
 			String nt = gl.l2().isEmpty() ? gl.l1() : gl.l2();
 			TextView note = text(ctx, nt, 13, true, gl.l2().isEmpty() ? 0xFFC5CBD8 : gl.color());
 			note.setSingleLine(true);
@@ -10461,7 +10468,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		s.between(sp.hero ? 0 : dp(fz.pad() + fz.chip() - 4), sp.acts.isEmpty() ? 0 : (primaryH(ctx, fz) + dp(fz.pad() + 6)));
 		if (!wideCard()) {
 			s.live(ctx, null, 0); // dar kartta çizim yazının arkasında: veri orada okunmaz
-			s.power((sp.body == null) ? 0.9f : 0.38f);
+			boolean flat = cardW > cardH * 1.35f;
+			if ((sp.body == null) && flat && (sub.length() <= 46)) { // kısa açıklama çizimin solunda durur
+				s.power(0.9f);
+				sub.setMaxLines(3);
+				sub.setLayoutParams(new LinearLayout.LayoutParams(sceneTextW(fz), -2));
+			} else s.power(!flat ? ((sp.body == null) ? 0.9f : 0.38f) : 0.12f); // satırlar ve kutular bütün eni kullanır: çizim yazıların arkasında karışıklık yapıyordu
 			return -1;
 		}
 		s.power(1f);
