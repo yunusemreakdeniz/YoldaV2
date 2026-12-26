@@ -427,7 +427,10 @@ public class PharmacyFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		closeOverlay();
 		FrameLayout ov = new FrameLayout(ctx);
-		ov.setBackgroundColor(me.aap.fermata.ui.view.YoldaGlass.liquid(ctx) ? 0x80000000 : 0xCC000000);
+		boolean liquid = me.aap.fermata.ui.view.YoldaGlass.liquid(ctx);
+		// Liquid: sayfa gizlenir, pencere öbür camlar gibi doğrudan zeminde durur (karartma siyah kutu gibi görünüyordu)
+		if (liquid) for (int i = 0; i < root.getChildCount(); i++) root.getChildAt(i).setAlpha(0f);
+		else ov.setBackgroundColor(0xCC000000);
 		ov.setClickable(true);
 		ov.setOnClickListener(v -> closeOverlay());
 		LinearLayout panel = new LinearLayout(ctx);
@@ -435,7 +438,7 @@ public class PharmacyFragment extends MainActivityFragment {
 		panel.setClickable(true);
 		GradientDrawable pb = new GradientDrawable();
 		pb.setCornerRadius(dp(26));
-		pb.setColor(YoldaStyle.alpha(t.bg1 | 0xFF000000, 0.97f));
+		pb.setColor(liquid ? 0x24FFFFFF : YoldaStyle.alpha(t.bg1 | 0xFF000000, 0.97f));
 		pb.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
 		me.aap.fermata.ui.view.YoldaGlass.paint(panel, pb);
 		panel.setPadding(dp(18), dp(16), dp(10), dp(12));
@@ -569,7 +572,9 @@ public class PharmacyFragment extends MainActivityFragment {
 	private void closeOverlay() {
 		View v = overlay;
 		overlay = null;
-		if ((v != null) && (root != null)) root.removeView(v);
+		if (root == null) return;
+		if (v != null) root.removeView(v);
+		for (int i = 0; i < root.getChildCount(); i++) root.getChildAt(i).setAlpha(1f);
 	}
 
 	// ---- yapı taşları ----

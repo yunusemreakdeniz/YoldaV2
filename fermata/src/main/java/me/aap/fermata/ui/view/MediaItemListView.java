@@ -72,6 +72,13 @@ public class MediaItemListView extends RecyclerView implements PreferenceStore.L
 		});
 	}
 
+	/** Boş liste kutusunun simgesi. */
+	public void setEmptyIcon(@androidx.annotation.DrawableRes int icon) {
+		emptyIcon = icon;
+	}
+
+	private int emptyIcon;
+
 	/** Liste boşken gösterilecek ipucu (ör. "Henüz klasör yok — + ile ekleyin"). */
 	public void setEmptyHint(@androidx.annotation.Nullable java.util.function.Supplier<CharSequence> hint) {
 		emptyHint = hint;
@@ -125,25 +132,63 @@ public class MediaItemListView extends RecyclerView implements PreferenceStore.L
 		CharSequence text = h.get();
 		if ((text == null) || (text.length() == 0)) return;
 		float d = getResources().getDisplayMetrics().density;
+		// ilk satır büyük, altı açıklama; camın içinde, üstünde sayfanın simgesi (düz yazı sayfayı yarım gösteriyordu)
+		int nl = text.toString().indexOf('\n');
+		android.text.SpannableString st = new android.text.SpannableString(text);
+		int head = (nl > 0) ? nl : text.length();
+		st.setSpan(new android.text.style.RelativeSizeSpan(1.3f), 0, head, 0);
+		st.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, head, 0);
+		st.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFFFFF), 0, head, 0);
 		android.text.TextPaint p = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-		p.setTextSize(16 * d * getResources().getConfiguration().fontScale);
-		android.util.TypedValue tv = new android.util.TypedValue();
-		int color = 0xB3FFFFFF;
-		if (getContext().getTheme().resolveAttribute(android.R.attr.textColorSecondary, tv, true)) {
-			try {
-				color = (tv.resourceId != 0) ? getContext().getColorStateList(tv.resourceId).getDefaultColor() : tv.data;
-			} catch (Throwable ignore) {
-			}
-		}
-		p.setColor(color);
-		// sağ alttaki yuvarlak geri düğmesi (56 dp + kenar boşluğu) yazının üstüne binmesin: iki yandan 80 dp
-		// bırakılır; dar ekranda yine de en az 200 dp genişlik kalır
-		int w = Math.max(1, Math.max(Math.min(getWidth() - Math.round(48 * d), Math.round(200 * d)),
-				Math.min(getWidth() - Math.round(160 * d), Math.round(420 * d))));
-		android.text.StaticLayout l = android.text.StaticLayout.Builder.obtain(text, 0, text.length(), p, w)
+		p.setTextSize(15 * d * getResources().getConfiguration().fontScale);
+		p.setColor(0xCCFFFFFF);
+		// sağ alttaki yuvarlak düğme (56 dp + kenar boşluğu) kutunun üstüne binmesin: iki yandan 80 dp bırakılır; dar
+		// ekranda yine de en az 200 dp genişlik kalır
+		int w = Math.max(1, Math.max(Math.min(getWidth() - Math.round(72 * d), Math.round(200 * d)),
+				Math.min(getWidth() - Math.round(200 * d), Math.round(380 * d))));
+		android.text.StaticLayout l = android.text.StaticLayout.Builder.obtain(st, 0, st.length(), p, w)
 				.setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setLineSpacing(4 * d, 1f).build();
+		float pad = 20 * d, ic = 60 * d;
+		boolean icon = (emptyIcon != 0) && (getHeight() > l.getHeight() + 2 * pad + ic + 28 * d);
+		float ch = l.getHeight() + 2 * pad + (icon ? (ic + 14 * d) : 0), top = Math.max(0, (getHeight() - ch) / 2f);
+		float cx = getWidth() / 2f;
+		android.graphics.RectF box = new android.graphics.RectF(cx - w / 2f - pad, top, cx + w / 2f + pad, top + ch);
+		boolean liquid = YoldaGlass.liquid(getContext());
+		android.graphics.Paint f = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		f.setColor(liquid ? 0x24FFFFFF : 0x6612101A);
+		float rad = 28 * d;
+		c.drawRoundRect(box, rad, rad, f);
+		if (liquid) new YoldaGlass.Edge(getContext()).draw(c, box, rad, 1f);
+		else {
+			f.setStyle(android.graphics.Paint.Style.STROKE);
+			f.setStrokeWidth(Math.max(1, d));
+			f.setColor(0x26FFFFFF);
+			c.drawRoundRect(box, rad, rad, f);
+			f.setStyle(android.graphics.Paint.Style.FILL);
+		}
+		float ty = top + pad;
+		if (icon) {
+			int tint = YoldaGlass.primary(getContext(), YoldaStyle.signal(getContext())) | 0xFF000000;
+			float cy = ty + ic / 2;
+			f.setShader(new android.graphics.RadialGradient(cx, cy, ic, new int[]{YoldaStyle.alpha(tint, 0.55f), YoldaStyle.alpha(tint, 0f)}, null,
+					android.graphics.Shader.TileMode.CLAMP));
+			f.setColor(0xFFFFFFFF);
+			c.drawCircle(cx, cy, ic, f);
+			f.setShader(null);
+			f.setColor(tint);
+			c.drawCircle(cx, cy, ic / 2, f);
+			android.graphics.drawable.Drawable dr = androidx.core.content.ContextCompat.getDrawable(getContext(), emptyIcon);
+			if (dr != null) {
+				dr = dr.mutate();
+				dr.setTint((androidx.core.graphics.ColorUtils.calculateLuminance(tint) > 0.5) ? 0xFF1C1420 : 0xFFFFFFFF);
+				int h = Math.round(15 * d);
+				dr.setBounds(Math.round(cx) - h, Math.round(cy) - h, Math.round(cx) + h, Math.round(cy) + h);
+				dr.draw(c);
+			}
+			ty += ic + 14 * d;
+		}
 		c.save();
-		c.translate((getWidth() - w) / 2f, Math.max(0, (getHeight() - l.getHeight()) / 2f));
+		c.translate(cx - w / 2f, ty);
 		l.draw(c);
 		c.restore();
 		hintLayout = l;

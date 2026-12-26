@@ -137,7 +137,7 @@ public class MusicFragment extends MainActivityFragment {
 		ImageView logo = new ImageView(ctx);
 		logo.setImageResource(R.drawable.yi_brand_ytmusic);
 		top.addView(logo, new LinearLayout.LayoutParams(dp(34), dp(34)));
-		TextView brand = text(ctx, "Music", 24, true, t.ink);
+		TextView brand = text(ctx, "Müzik", 24, true, t.ink);
 		brand.setLetterSpacing(-0.03f);
 		brand.setPadding(dp(8), 0, 0, 0);
 		top.addView(brand);

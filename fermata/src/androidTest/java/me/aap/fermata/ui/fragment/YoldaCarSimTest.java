@@ -848,7 +848,7 @@ public class YoldaCarSimTest {
 
 	private static final String[] ALL_LOOKS = {me.aap.fermata.ui.view.YoldaGlass.CLASSIC, me.aap.fermata.ui.view.YoldaGlass.LIQUID,
 			me.aap.fermata.ui.view.YoldaGlass.LENS, me.aap.fermata.ui.view.YoldaGlass.METAL};
-	private static boolean clockShown() {
+	private boolean clockShown() {
 		return onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity)));
 	}
 

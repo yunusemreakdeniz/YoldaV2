@@ -44,6 +44,7 @@ public class PlaylistsFragment extends MediaLibFragment {
 	public void onViewCreated(@androidx.annotation.NonNull android.view.View view, @androidx.annotation.Nullable android.os.Bundle savedInstanceState) {
 		super.onViewCreated(view, savedInstanceState);
 		me.aap.fermata.ui.view.MediaItemListView l = list();
+		if (l != null) l.setEmptyIcon(R.drawable.yi_list);
 		if (l != null) l.setEmptyHint(() ->
 				(getAdapter() != null) && (getAdapter().getParent() == getPlaylists())
 						? "Henüz liste yok\nBir şarkıya uzun basıp “Listeye ekle” ile liste oluşturun"
