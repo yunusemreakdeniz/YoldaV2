@@ -258,7 +258,7 @@ public final class YoldaLive {
 		int n = d.v.length;
 		if (n == 0) return;
 		String[] nm = names();
-		boolean txt = (nm.length == n) && (hh >= 44 * den);
+		boolean txt = (nm.length == n) && (hh >= 54 * den); // ancak yer varken: adlar kartın yazısına değmesin
 		float foot = txt ? 15 * den : 0, gap = Math.min(7 * den, w / n * .34f), bw = Math.min(20 * den, (w - gap * (n - 1)) / n);
 		float all = bw * n + gap * (n - 1), x0 = x + w - all, max = 1e-4f, bh = hh - foot;
 		for (float f : d.v) max = Math.max(max, f);

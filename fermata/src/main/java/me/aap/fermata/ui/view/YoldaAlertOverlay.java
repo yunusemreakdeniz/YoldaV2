@@ -297,8 +297,9 @@ public final class YoldaAlertOverlay extends FrameLayout {
 			small.setText("");
 		}
 		boolean phrase = !passed && !dist;
-		big.setMaxLines(phrase ? 2 : 1);
-		big.setTextSize(phrase ? 24 : ((slow.getParent() != null) ? 40 : 32));
+		boolean slim = slow.getParent() == null; // dar ekran: cümle kesilmesin, daha küçük ve dört satıra kadar
+		big.setMaxLines(phrase ? (slim ? 4 : 2) : 1);
+		big.setTextSize(phrase ? (slim ? 19 : 24) : ((slow.getParent() != null) ? 40 : 32));
 		small.setVisibility((small.length() > 0) ? VISIBLE : GONE);
 		road.setVisibility((dist && !passed) ? VISIBLE : GONE);
 		road.set(1f - meters / Math.max(1f, from));

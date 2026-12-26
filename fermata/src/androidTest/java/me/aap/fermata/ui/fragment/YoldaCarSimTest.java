@@ -978,8 +978,8 @@ public class YoldaCarSimTest {
 				android.os.SystemClock.sleep(700);
 				// asistan: dinliyor, sonuç, yanıt kartı
 				me.aap.fermata.ui.view.VoiceGlowView[] g = new me.aap.fermata.ui.view.VoiceGlowView[1];
+				android.widget.TextView said = onMain(a -> new android.widget.TextView(a.getContext()));
 				onMain(a -> {
-					android.widget.TextView said = new android.widget.TextView(a.getContext());
 					g[0] = new me.aap.fermata.ui.view.VoiceGlowView(a.getContext(), me.aap.fermata.ui.view.YoldaStyle.current(a.getContext()), said,
 							java.util.List.of("Eve götür", "Benzin nerede ucuz?", "Sesi kıs", "Hava nasıl?"));
 					a.addVoicePanel((androidx.constraintlayout.widget.ConstraintLayout) a.findViewById(R.id.main_activity), g[0]);
@@ -989,6 +989,12 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(900);
 				shot("asistan_" + nm + "_dinliyor");
+				int white = brightIn(onMain(a -> { // söylenen söz gerçekten görünüyor mu (saydam kalıyordu)
+					android.graphics.Rect r = new android.graphics.Rect();
+					said.getGlobalVisibleRect(r);
+					return r;
+				}));
+				if (white < 60) fails.add(nm + " asistan: söylenen söz görünmüyor " + white);
 				String why = onMain(a -> inside(g[0].pill, a.getYoldaRail()));
 				if (!why.isEmpty()) fails.add(nm + " asistan: " + why);
 				onMain(a -> {
@@ -1278,6 +1284,19 @@ public class YoldaCarSimTest {
 		});
 		if (!why.isEmpty()) fails.add(nm + " " + tag + ": " + why);
 		shot("uyari_" + nm + "_" + tag);
+	}
+
+	/** Ekranın bu yerinde kaç parlak (yazı renginde) nokta var. */
+	private static int brightIn(android.graphics.Rect r) {
+		android.graphics.Bitmap b = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+		if (b == null) return Integer.MAX_VALUE;
+		int n = 0;
+		for (int y = Math.max(0, r.top); y < Math.min(b.getHeight(), r.bottom); y += 2)
+			for (int x = Math.max(0, r.left); x < Math.min(b.getWidth(), r.right); x += 2) {
+				int c = b.getPixel(x, y);
+				if (((c >> 16 & 0xFF) > 215) && ((c >> 8 & 0xFF) > 215) && ((c & 0xFF) > 215)) n++;
+			}
+		return n;
 	}
 
 	private static boolean waitFor(long ms, java.util.function.BooleanSupplier cond) {

@@ -1016,7 +1016,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				14, false, 0xFFC5CBD8));
 		phClock = text(ctx, "", 46, true, 0xFFFFFFFF);
 		phClock.setLetterSpacing(-0.02f);
-		when.addView(phClock);
+		phClock.setMaxLines(1); // yanında uzun yer adı varken "20:0 / 8" diye bölünüyordu
+		phClock.setGravity(Gravity.CENTER_VERTICAL);
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(phClock, 26, 46, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+		when.addView(phClock, new LinearLayout.LayoutParams(-1, dp(58)));
 		phDate = text(ctx, "", 14, false, 0xFFC5CBD8);
 		when.addView(phDate);
 		hero.addView(when, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -1843,9 +1846,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			prefs(ctx).edit().putInt(PREF_PANO_SIZE, (size + 1) % PANO_NOW.length).apply();
 			rebuildPhone();
 		});
-		FrameLayout.LayoutParams rsl = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | ((phRoad != null) ? Gravity.START : Gravity.END)); // sahnede sağ üst güneşin / kapağın yeri
+		// alçak ekranda solda imza ve kaynak simgesi var: düğme üstlerine biniyordu, orada sağda durur
+		boolean left = (phRoad != null) && (getResources().getConfiguration().screenHeightDp >= 352);
+		FrameLayout.LayoutParams rsl = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | (left ? Gravity.START : Gravity.END)); // sahnede sağ üst güneşin / kapağın yeri
 		rsl.topMargin = dp(8);
-		rsl.setMarginStart((phRoad != null) ? 0 : dp(8));
+		rsl.setMarginStart(left ? 0 : dp(8));
 		rsl.setMarginEnd(dp(8));
 		art.addView(rs, rsl);
 		phResize = rs;
@@ -3647,6 +3652,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			box.setBackground(null);
 			box.addView(liveView(ctx, ld, lk), new FrameLayout.LayoutParams(-1, ld.round() ? -1 : dp(38), Gravity.CENTER));
 		}
+		View pic = ((ld != null) && slim) ? null : rowPic(ctx, c.type());
+		if (pic != null) { // simge yerine son çalanın kendi resmi
+			ic.setVisibility(View.GONE);
+			box.setBackground(null);
+			box.addView(pic, new FrameLayout.LayoutParams(-1, -1));
+		}
 		f.addView(box, new LinearLayout.LayoutParams(dp(46), dp(46)));
 		LinearLayout tx = new LinearLayout(ctx);
 		tx.setOrientation(LinearLayout.VERTICAL);
@@ -3671,6 +3682,36 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		go.setImageTintList(ColorStateList.valueOf(0x99FFFFFF));
 		f.addView(go, new LinearLayout.LayoutParams(dp(20), dp(20)));
 		return f;
+	}
+
+	/** Satırın resmi: son şarkının kapağı, son kanalın logosu, ilk podcastin kapağı (yoksa null: kartın simgesi). */
+	@Nullable
+	private View rowPic(Context ctx, String type) {
+		String url = null, id = null;
+		try {
+			switch (type) {
+				case YoldaDeck.MUSIC -> {
+					List<YtMusic.Track> l = MusicFragment.recent(ctx);
+					if (!l.isEmpty()) url = l.get(0).thumb();
+				}
+				case YoldaDeck.PODCAST -> {
+					List<YoldaPodcast.Show> l = YoldaPodcast.subscriptions(ctx);
+					if (!l.isEmpty()) url = l.get(0).art();
+				}
+				case YoldaDeck.TV, YoldaDeck.RADIO -> {
+					YoldaPlayHistory.Entry e = lastOf(ctx, YoldaDeck.TV.equals(type) ? "TV" : "Radyo");
+					if ((e != null) && (e.url() == null)) id = e.id();
+				}
+				default -> {
+				}
+			}
+		} catch (Throwable ignore) { // resim satırı bozmasın
+		}
+		if (((url == null) || url.isEmpty()) && (id == null)) return null;
+		View v = imageTile(ctx, (id == null) ? url : null, id, dp(46), id != null, null, null);
+		v.setClickable(false); // dokunuş satırın
+		v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+		return v;
 	}
 
 	private View liveView(Context ctx, me.aap.fermata.ui.view.YoldaLive.Data d, Look lk) {
@@ -8239,6 +8280,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					if (m >= 0) return new Glance(YoldaDriveCore.distText(m), "sıradaki radar", "", K_SUB);
 					int n = YoldaLiveData.around(liveOf(ctx, type));
 					return (n == 0) ? null : new Glance(n + " radar", "5 km içinde", "", K_SUB);
+				}
+				case YoldaDeck.NAV -> { // Ev ya da İş süresi biliniyorsa o
+					for (String k : new String[]{"nav_home", "nav_work"}) {
+						String to = trafficDest(ctx, k);
+						YoldaTraffic.Eta e = (to != null) ? trafficEta.get(to) : null;
+						if (e != null) return new Glance((k.equals("nav_home") ? "Eve " : "İşe ") + e.minutes() + " dk", "", YoldaTraffic.note(e), YoldaTraffic.noteColor(e));
+					}
 				}
 				case YoldaDeck.EQ -> {
 					return new Glance(me.aap.fermata.media.engine.YoldaEq.current(ctx), "Ses ayarı", "", K_SUB);

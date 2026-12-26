@@ -327,14 +327,18 @@ public class VoiceGlowView extends FrameLayout {
 			ValueAnimator va = ValueAnimator.ofFloat(0f, 1f).setDuration(260);
 			va.addUpdateListener(x -> {
 				f.a = (float) x.getAnimatedValue();
-				transcript.invalidate();
+				int from = e.getSpanStart(f), to = e.getSpanEnd(f);
+				if (from < 0) return;
+				// düzenlenebilir yazının çizimi önbellekte: ek yeniden konmazsa ilk (saydam) hali kalıyor, kelimeler hiç görünmüyordu
+				if (f.a < 1f) e.setSpan(f, from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+				else e.removeSpan(f);
 			});
 			va.start();
 			anim = va;
 		}
 	}
 
-	private static final class Fade extends CharacterStyle {
+	private static final class Fade extends CharacterStyle implements android.text.style.UpdateAppearance {
 		private float a;
 
 		@Override

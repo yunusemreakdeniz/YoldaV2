@@ -76,7 +76,7 @@ public final class YoldaAnswerCard extends LinearLayout {
 		mic.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(getContext())));
 		head.addView(mic, new LayoutParams(dp(18), dp(18)));
 		question = text(ctx, 16, false, 0xCCFFFFFF);
-		question.setSingleLine(true);
+		question.setMaxLines(2); // dik telefonda soru yarım kalıyordu
 		question.setEllipsize(TextUtils.TruncateAt.END);
 		question.setPadding(dp(8), 0, dp(8), 0);
 		head.addView(question, new LayoutParams(0, -2, 1f));
