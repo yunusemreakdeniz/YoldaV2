@@ -3138,12 +3138,14 @@ public class MainActivityDelegate extends ActivityDelegate
 		int maxW = 0, right = toIntPx(ctx, 16);
 		// Dikey telefon: altta düğme yoksa çubuk ekranın dibinde ve kartlarla aynı hizada. Önceden kaldırılmış mikrofonun
 		// yeri boş bırakılıyordu, çubuk listenin ortasında duruyordu (telefon görüntüsü 27 Ara)
-		if (me.aap.fermata.ui.view.YoldaStyle.v5 && !land && !videoMode && (cp.getParent() instanceof View host)) {
+		// (dikeyde v5 hep kapalı, düzen sayfa çubuklu: koşul yalnız v5'e bakınca telefonda hiç çalışmıyordu)
+		if ((me.aap.fermata.ui.view.YoldaStyle.v5 || me.aap.fermata.ui.view.YoldaStyle.pageBar) && !land && !videoMode && (cp.getParent() instanceof View host)) {
 			boolean mic = (voiceButton != null) && (voiceButton.getVisibility() == View.VISIBLE) && (voiceButton.getHeight() > 0)
 					&& (voiceButton.getTop() > host.getHeight() / 2);
 			int input = bottomInputTop(host);
 			if (input > 0) m = host.getHeight() - host.getPaddingBottom() - input + toIntPx(ctx, 8);
-			else if (!mic) m = Math.max(0, toIntPx(ctx, 12) - cp.getPaddingBottom());
+			else if (!mic && (getActiveFragmentId() != R.id.yolda_nav_fragment)) // navigasyonda altta yer düğmeleri / varış var
+				m = Math.max(0, toIntPx(ctx, 12) - cp.getPaddingBottom());
 			left = Math.max(0, toIntPx(ctx, 18) - cp.getPaddingLeft());
 			right = Math.max(0, toIntPx(ctx, 18) - cp.getPaddingRight());
 		}
@@ -3184,7 +3186,8 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	/** Dikeyde çubuk sayfanın üstünde yüzer: sayfanın son satırı çubuğun üstüne kadar kaydırılabilsin. 0: gerek yok. */
 	private void roomForBar(int px) {
-		if (!me.aap.fermata.ui.view.YoldaStyle.v5 || ((px == 0) && barRoom.isEmpty())) return;
+		if ((px == 0) && barRoom.isEmpty()) return;
+		if (!me.aap.fermata.ui.view.YoldaStyle.v5 && !me.aap.fermata.ui.view.YoldaStyle.pageBar) px = 0;
 		ActivityFragment f = getActiveFragment();
 		View list = ((px > 0) && (f != null)) ? pageList(f.getView()) : null;
 		for (java.util.Map.Entry<View, int[]> e : new java.util.ArrayList<>(barRoom.entrySet())) {

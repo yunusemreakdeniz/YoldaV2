@@ -4396,6 +4396,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (tube && (phTubeBox != null) && me.aap.fermata.ui.view.YoldaTubeInline.show(phTubeBox)) { // gerçek görüntü
 				// bekleme saati açıksa gövde gizli: sayfa orada durmasın (araç günlüğü 20 Ara)
 				me.aap.fermata.ui.view.YoldaIdleClock.pageMoved(a.findViewById(R.id.main_activity));
+				// ekran yeniden kurulurken şarkının sayfası tam ekran kipini açık bırakabiliyor: ‹, HD ve ✕ ana sayfanın üstüne biniyordu
+				if (a.isVideoMode()) a.setVideoMode(false, null);
 				if (firstMove) { // taşıma sırasında sayfa duraklarsa yeniden başlat (küçük ekranda oynamıyordu)
 					YoldaLog.add("YouTube küçük ekrana taşındı, çalıyor: " + wasPlaying);
 					phTubeBox.postDelayed(() -> {

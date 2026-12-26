@@ -1032,6 +1032,7 @@ public class YoldaCarSimTest {
 				scenario = ActivityScenario.launch(MainActivity.class);
 				scenario.onActivity(a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
+				if (k[0].equals("859x396")) android.os.SystemClock.sleep(5000); // ilk açılış yavaş: açılış denetimi oynatıcıyı kapatıp ana sayfaya dönmesin
 				for (int q = 0; q < 2; q++) {
 					boolean queue = q == 1;
 					onMain(a -> {
@@ -1122,6 +1123,7 @@ public class YoldaCarSimTest {
 				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(8000);
 				shot("bosta_" + nm);
+				if (onMain(a -> hasView(a.findViewById(R.id.main_activity), me.aap.fermata.ui.view.YoldaQualityPill.class))) fails.add(nm + ": video düğmeleri ana sayfanın üstünde");
 				if (!onMain(a -> hasText(a.getBody(), tr.title()))) fails.add(nm + ": son dinlenen kartta yazmıyor");
 				String why = onMain(a -> {
 					View p = byDesc(a.getBody(), "Oynat / duraklat");
