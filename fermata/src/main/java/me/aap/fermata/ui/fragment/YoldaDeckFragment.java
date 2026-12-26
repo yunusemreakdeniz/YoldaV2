@@ -1459,6 +1459,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		FrameLayout.LayoutParams sgl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
 		sgl.rightMargin = dp(12);
 		sgl.bottomMargin = dp(4);
+		if (panoBuiltWithVideo) sig.setVisibility(View.GONE); // düğmeler videonun üstünde: imza "sonraki"ye biniyordu
 		art.addView(sig, sgl);
 		now.addView(art, new LinearLayout.LayoutParams(-1, 0, 1f));
 		LinearLayout nr = panoNowRow(ctx, a);
