@@ -764,29 +764,72 @@ public class YoldaCarSimTest {
 	}
 
 	/**
-	 * Araç destesinde her kart sırayla ortaya getirilir: ekran görüntüsü arac_kart_<sıra>_<tür>, kesik yazı ve taşma
-	 * günlüğe (tasarım karşılaştırması için). Kart boş olmamalı.
+	 * Araç destesinde her kart sırayla ortaya getirilir (gerçek aracın 800×384 ölçüsünde Klasik ve Liquid Metal ile de):
+	 * ekran görüntüsü arac_kart_*; kesik ya da yarım yazı ve karttan taşan düğme testi düşürür.
 	 */
 	@Test
 	public void aracDesteKartlari() {
-		setCarView("deck");
-		scenario = ActivityScenario.launch(MainActivity.class);
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
-		waitIdle(8000);
-		int n = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) ? d.getDeck().size() : 0);
-		assertTrue("araç destesinde kart yok", n > 0);
-		for (int i = 0; i < n; i++) {
-			int pos = i;
-			onMain(a -> {
-				if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.scrollToCard(pos);
-				return null;
-			});
-			waitIdle(1200);
-			String key = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) ? d.getDeck().get(pos).type() : "?");
-			shot("arac_kart_" + pos + "_" + key);
-			String notes = onMain(YoldaCarSimTest::layoutNotes);
-			Log.i(TAG, "Araç kartı " + pos + " " + key + (notes.isEmpty() ? ": TAMAM" : (": " + notes)));
+		String[][] runs = {{"800x480", me.aap.fermata.ui.view.YoldaGlass.CLASSIC, ""}, {"800x384", me.aap.fermata.ui.view.YoldaGlass.CLASSIC, "384_"}, {"800x384", me.aap.fermata.ui.view.YoldaGlass.METAL, "384_metal_"}};
+		List<String> fails = new ArrayList<>();
+		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
+		try {
+			for (String[] run : runs) {
+				carSize(run[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), run[1]);
+				setCarView("deck");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(8000);
+				String size = wrongSize(run[0]);
+				if (!size.isEmpty()) fails.add(size);
+				int n = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) ? d.getDeck().size() : 0);
+				assertTrue("araç destesinde kart yok", n > 0);
+				for (int i = 0; i < n; i++) {
+					int pos = i;
+					onMain(a -> {
+						if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.scrollToCard(pos);
+						return null;
+					});
+					waitIdle(1200);
+					String key = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) ? d.getDeck().get(pos).type() : "?");
+					shot("arac_kart_" + run[2] + pos + "_" + key);
+					String notes = onMain(YoldaCarSimTest::layoutNotes);
+					String half = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) ? halfShown(d.cardView(pos)) : "deste yok");
+					Log.i(TAG, "Araç kartı " + run[2] + pos + " " + key + ((notes + half).isEmpty() ? ": TAMAM" : (": " + notes + " " + half)));
+					if (!half.isEmpty()) fails.add(run[0] + " " + run[1] + " " + key + ": " + half);
+				}
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
 		}
+		assertTrue("Araç destesi: " + fails, fails.isEmpty());
+	}
+
+	/** Kartta kutusuna sığmayan (altı kesik) yazılar ve karttan aşağı taşan düğmeler; kayan alanların içi sayılmaz. */
+	private static String halfShown(@androidx.annotation.Nullable View card) {
+		if (card == null) return "kart yok";
+		List<View> all = new ArrayList<>();
+		collectAll(card, all);
+		StringBuilder b = new StringBuilder();
+		Rect r = new Rect();
+		for (View v : all) {
+			if (!v.isShown() || (alpha(v) < 0.2f) || (v.getHeight() == 0) || inScroller(v, card)) continue;
+			boolean text = (v instanceof TextView t) && (t.getLayout() != null) && (t.length() > 0);
+			if (!text && !v.isClickable()) continue;
+			String nm = text ? ((TextView) v).getText().toString() : String.valueOf(v.getContentDescription());
+			if (text && (((TextView) v).getLayout().getHeight() + v.getPaddingTop() + v.getPaddingBottom() > v.getHeight() + 1))
+				b.append("yarım \"").append(nm).append("\" ");
+			else if ((v != card) && v.getGlobalVisibleRect(r) && (r.height() < v.getHeight() - 2)) b.append("altı kesik \"").append(nm).append("\" ");
+		}
+		return b.toString().trim();
+	}
+
+	private static boolean inScroller(View v, View stop) {
+		for (android.view.ViewParent p = v.getParent(); (p instanceof View pv) && (pv != stop); p = pv.getParent())
+			if ((pv instanceof android.widget.ScrollView) || (pv instanceof android.widget.HorizontalScrollView)
+					|| (pv instanceof androidx.recyclerview.widget.RecyclerView)) return true;
+		return false;
 	}
 
 	/** Yolculuklar kartı sürüş puanıyla: bu haftanın puanlı yolculukları varken halka ve olay hapları görünür. */
