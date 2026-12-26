@@ -216,8 +216,31 @@ public final class YoldaGlow extends Drawable {
 		return 0xFF000000 | (r << 16) | (g << 8) | b;
 	}
 
+	private boolean night;
+	private float nightK;
+
+	/** Bekleme saatinin gece modu: bütün zemin yavaşça siyaha yaklaşır (sürüşte göz almasın). */
+	void setNight(boolean on) {
+		if (night == on) return;
+		night = on;
+		invalidateSelf();
+	}
+
 	@Override
 	public void draw(@NonNull Canvas c) {
+		paint(c);
+		float to = night ? 1f : 0f;
+		if (nightK != to) {
+			nightK = motionOn() ? (night ? Math.min(1f, nightK + 0.12f) : Math.max(0f, nightK - 0.2f)) : to;
+			if (nightK != to) {
+				unscheduleSelf(tick);
+				scheduleSelf(tick, SystemClock.uptimeMillis() + 50);
+			}
+		}
+		if (nightK > 0) c.drawColor(Math.round(0xE0 * nightK) << 24);
+	}
+
+	private void paint(Canvas c) {
 		Rect bd = getBounds();
 		float w = bd.width(), h = bd.height();
 		if ((w <= 0) || (h <= 0)) return;

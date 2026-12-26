@@ -623,10 +623,28 @@ public class YoldaMenuFragment extends MainActivityFragment {
 
 		int min = YoldaIdleClock.minutes(c);
 		boolean simple = YoldaIdleClock.simpleFace(c);
-		boolean night = YoldaIdleClock.nightDim(c);
+		boolean road = YoldaIdleClock.roadScene(c);
 		box.addView(YoldaKit.header(c, "Bekleme saati", (min == 0) ? "Kapalı" : ("Ana ekranda " + min + " dk dokunulmazsa açılır")));
 
-		YoldaKit.add(box, clockPreview(c, simple, night), 12);
+		YoldaKit.add(box, clockPreview(c, simple), 12);
+
+		// sürüşte göz almasın: hangi kipte olduğu saatin sağ üstünde de yazar
+		YoldaKit.add(box, YoldaKit.label(c, "Gece modu"), 18);
+		String nm = YoldaIdleClock.nightMode(c);
+		int na = 0;
+		for (int i = 0; i < YoldaIdleClock.NIGHT_MODES.length; i++) if (YoldaIdleClock.NIGHT_MODES[i].equals(nm)) na = i;
+		YoldaKit.add(box, YoldaKit.segmented(c, YoldaIdleClock.NIGHT_NAMES, na, i -> {
+			YoldaIdleClock.setNightMode(c, YoldaIdleClock.NIGHT_MODES[i]);
+			redraw.run();
+		}), 8);
+		String[] nd = {"Hava kararınca ekran kendiliğinden kararır", "Saat her zaman karanlık zeminde", "Saat gece de aydınlık kalır"};
+		YoldaKit.add(box, YoldaKit.text(c, nd[na], 13, false, YoldaKit.theme(c).muted), 6);
+
+		YoldaKit.add(box, YoldaKit.label(c, "Görünüm"), 18);
+		YoldaKit.add(box, YoldaKit.segmented(c, new String[]{"Cam", "Canlı yol"}, road ? 1 : 0, i -> {
+			YoldaIdleClock.setRoadScene(c, i == 1);
+			redraw.run();
+		}), 8);
 
 		YoldaKit.add(box, YoldaKit.label(c, "Ne zaman açılsın"), 18);
 		int[] opts = YoldaIdleClock.minuteOptions();
@@ -642,11 +660,11 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		}), 8);
 
 		YoldaKit.add(box, YoldaKit.label(c, "Saat yüzü"), 18);
-		View classic = faceCard(c, "Klasik", "Büyük rakamlar ve tarih", false, !simple, () -> {
+		View classic = faceCard(c, "Klasik", "On iki rakam", false, !simple, () -> {
 			YoldaIdleClock.setSimpleFace(c, false);
 			redraw.run();
 		});
-		View sade = faceCard(c, "Sade", "Saat ve çalan parça", true, simple, () -> {
+		View sade = faceCard(c, "Sade", "Rakamsız, çalan parçayla", true, simple, () -> {
 			YoldaIdleClock.setSimpleFace(c, true);
 			redraw.run();
 		});
@@ -666,11 +684,6 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		TextView mdv = YoldaKit.text(c, mdesc[ma], 13, false, YoldaKit.theme(c).muted);
 		YoldaKit.add(box, mdv, 6);
 
-		YoldaKit.add(box, YoldaKit.list(c, YoldaKit.switchRow(c, "Gece karart", "Hava kararınca saat loş görünür", night, () -> {
-			YoldaIdleClock.setNightDim(c, !night);
-			redraw.run();
-		})), 14);
-
 		View show = YoldaKit.pill(c, "Şimdi göster", YoldaKit.Kind.GHOST, 0, v -> {
 			if (YoldaIdleClock.minutes(c) == 0) YoldaIdleClock.setMinutes(c, 5);
 			YoldaIdleClock.showSoon();
@@ -683,35 +696,20 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		return sv;
 	}
 
-	/** Seçili yüzün küçük önizlemesi (gece karart açıksa ve hava karanlıksa loş). */
-	private View clockPreview(Context c, boolean simple, boolean night) {
+	/** Seçili yüzün ve gece modunun önizlemesi: saatteki kadranın aynısı. */
+	private View clockPreview(Context c, boolean simple) {
 		LinearLayout p = YoldaKit.vbox(c);
 		p.setGravity(Gravity.CENTER);
-		p.setBackground(YoldaKit.fill(c, 0xFF0B0710, 22));
-		p.setPadding(dp(16), dp(18), dp(16), dp(18));
-		p.setMinimumHeight(dp(150));
-		java.util.Calendar now = java.util.Calendar.getInstance();
-		String hm = String.format(java.util.Locale.ROOT, "%02d:%02d", now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE));
-		boolean dim = night && YoldaStyle.isNight(c);
-		int ink = dim ? 0xFF8A7A84 : 0xFFFFFFFF;
-		TextView time = YoldaKit.one(c, hm, simple ? 48 : 64, !simple, ink);
-		time.setGravity(Gravity.CENTER);
-		if (simple) time.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-		p.addView(time, new LinearLayout.LayoutParams(-2, -2));
-		String sub;
-		if (simple) {
-			MainActivityDelegate a = getActivityDelegate();
-			me.aap.fermata.media.lib.MediaLib.PlayableItem pi = (a != null) ? a.getCurrentPlayable() : null;
-			sub = (pi != null) ? ("♪ " + pi.getName()) : "♪ Çalan parça burada görünür";
-		} else {
-			sub = new java.text.SimpleDateFormat("d MMMM EEEE", new java.util.Locale("tr")).format(now.getTime());
-		}
-		TextView s = YoldaKit.one(c, sub, 15, false, dim ? 0xFF6B5E66 : 0xFFD6C7CF);
+		boolean dim = YoldaIdleClock.night(c);
+		p.setBackground(YoldaKit.fill(c, dim ? 0xFF050406 : 0x33000000, 22));
+		p.setPadding(dp(16), dp(12), dp(16), dp(12));
+		p.addView(YoldaIdleClock.preview(c, simple, dim), new LinearLayout.LayoutParams(-1, dp(190)));
+		TextView s = YoldaKit.one(c, dim ? "Şu an: gece modu" : "Şu an: gündüz modu", 14, true, dim ? 0xFFE8C9A0 : 0xFFFFFFFF);
 		s.setGravity(Gravity.CENTER);
 		LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
 		sp.topMargin = dp(6);
 		p.addView(s, sp);
-		p.setContentDescription("Önizleme: " + hm + ", " + sub);
+		p.setContentDescription("Önizleme: " + (simple ? "sade" : "klasik") + " yüz, " + (dim ? "gece modu" : "gündüz modu"));
 		return p;
 	}
 
@@ -719,11 +717,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		LinearLayout b = YoldaKit.vbox(c);
 		b.setPadding(dp(12), dp(12), dp(12), dp(12));
 		YoldaKit.select(b, on);
-		TextView mini = YoldaKit.one(c, "12:45", simple ? 22 : 28, !simple, 0xFFFFFFFF);
-		if (simple) mini.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-		mini.setGravity(Gravity.CENTER);
-		mini.setBackground(YoldaKit.fill(c, 0xFF0B0710, 12));
-		b.addView(mini, new LinearLayout.LayoutParams(-1, dp(64)));
+		b.addView(YoldaIdleClock.preview(c, simple, false), new LinearLayout.LayoutParams(-1, dp(92)));
 		TextView t = YoldaKit.one(c, title, 16, true, 0xFFFFFFFF);
 		LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
 		tp.topMargin = dp(10);

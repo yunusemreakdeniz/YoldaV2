@@ -848,6 +848,62 @@ public class YoldaCarSimTest {
 
 	private static final String[] ALL_LOOKS = {me.aap.fermata.ui.view.YoldaGlass.CLASSIC, me.aap.fermata.ui.view.YoldaGlass.LIQUID,
 			me.aap.fermata.ui.view.YoldaGlass.LENS, me.aap.fermata.ui.view.YoldaGlass.METAL};
+	private static boolean clockShown() {
+		return onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity)));
+	}
+
+	/** Kullanıcı isteği (26 Ara): bekleme saati Liquid'le uyumlu, gece modu belli. Dört görünüm, gündüz ve gece; düğme gerçekten değiştirir. */
+	@Test
+	public void bekleSaatiCam() {
+		List<String> fails = new ArrayList<>();
+		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
+		android.content.SharedPreferences p = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, android.content.Context.MODE_PRIVATE);
+		try {
+			carSize("800x384");
+			for (String look : ALL_LOOKS) {
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
+				setCarView("pano");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				me.aap.fermata.ui.view.YoldaIdleClock.setNightMode(ctx(), "off");
+				p.edit().putInt("idle_clock_min", 1).commit();
+				me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+				waitIdle(4000);
+				if (!clockShown()) {
+					fails.add(look + ": saat gelmedi");
+					continue;
+				}
+				shot("saat_" + look + "_gunduz");
+				if (!onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.tapNightForTest(a.findViewById(R.id.main_activity))))
+					fails.add(look + ": gece düğmesi yok");
+				waitIdle(2500);
+				shot("saat_" + look + "_gece");
+				if (!me.aap.fermata.ui.view.YoldaIdleClock.night(ctx())) fails.add(look + ": düğme gece modunu açmadı");
+				if (!clockShown()) fails.add(look + ": düğme saati kapattı");
+				float rail = onMain(a -> (a.getYoldaRail() == null) ? -1f : a.getYoldaRail().getAlpha());
+				if (rail > 0.7f) fails.add(look + ": gece sol sütun kararmadı " + rail);
+				if (look.equals(me.aap.fermata.ui.view.YoldaGlass.LIQUID)) for (String mode : new String[]{"strip", "ring", "side"}) {
+					p.edit().putString("idle_clock_media", mode).commit();
+					me.aap.fermata.ui.view.YoldaIdleClock.mediaForTest("Gesi Bağları", "Barış Manço");
+					waitIdle(1500);
+					shot("saat_liquid_gece_" + mode);
+				}
+				me.aap.fermata.ui.view.YoldaIdleClock.mediaForTest(null, null);
+				p.edit().putInt("idle_clock_min", 0).commit();
+				waitIdle(2500);
+				rail = onMain(a -> (a.getYoldaRail() == null) ? 1f : a.getYoldaRail().getAlpha());
+				if (rail < 1f) fails.add(look + ": saat kapanınca sol sütun loş kaldı");
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaIdleClock.mediaForTest(null, null);
+			p.edit().putInt("idle_clock_min", 0).remove("idle_clock_media").remove("idle_clock_night_mode").commit();
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
+		}
+		assertTrue("Bekleme saati: " + fails, fails.isEmpty());
+	}
+
 	private static final String[] STRIP = {"Favoriler", "Kişiler", "Müzik", "TV"};
 
 	/** Şerit düğmelerinin yeri: "sol-en-yükseklik" (dp), görünümler arasında karşılaştırılır. */

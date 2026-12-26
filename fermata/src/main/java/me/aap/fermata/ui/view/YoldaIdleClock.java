@@ -39,7 +39,8 @@ import me.aap.fermata.ui.fragment.YoldaWeather;
 
 /**
  * Bekleme saati: ana ekranda bir süre (1 / 2 / 5 / 10 dk) dokunulmazsa çalışma alanında analog saat. Sol sütun
- * (v5) yerinde kalır. Yüzler: Klasik (rakamlı, saniye ibreli) ve Sade (rakamsız, çalan bilgisiyle); gece kısık
+ * (v5) yerinde kalır. Görünüm: cam kadran (varsayılan) ya da canlı yol. Sağ üstteki düğme gece modunu gösterir ve değiştirir.
+ * Yüzler: Klasik (rakamlı, saniye ibreli) ve Sade (rakamsız, çalan bilgisiyle); gece kısık
  * (hava kararınca loş). Araç hareket ederken de açılır. Dokununca, bir sayfa / video / sesli komut açılınca kapanır.
  * Müzik çalarken (ya da duraklatılmışken) saatte önceki / oynat-duraklat / sonraki düğmeleri; düzen ayarda seçilir:
  * Şerit (kadranın altında kapak, ad, ilerleme ve düğmeler), Halka (ilerleme kadranın çevresinde), Yan yana (solda
@@ -48,7 +49,8 @@ import me.aap.fermata.ui.fragment.YoldaWeather;
  */
 @SuppressLint("ViewConstructor")
 public final class YoldaIdleClock extends View {
-	static final String PREF = "idle_clock_min", FACE = "idle_clock_face", NIGHT = "idle_clock_night", MEDIA = "idle_clock_media";
+	static final String PREF = "idle_clock_min", FACE = "idle_clock_face", NIGHT = "idle_clock_night", MEDIA = "idle_clock_media",
+			SCENE = "idle_clock_scene", NIGHT_MODE = "idle_clock_night_mode";
 	/** Müzik düzenleri: ayar değeri ve görünen ad (sırası ayar penceresindeki sıradır). */
 	public static final String[] MEDIA_MODES = {"off", "strip", "ring", "side"};
 	public static final String[] MEDIA_NAMES = {"Yalnız ad", "Şerit", "Halka", "Yan yana"};
@@ -57,8 +59,9 @@ public final class YoldaIdleClock extends View {
 	private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final RectF r = new RectF();
 	private static long lastTouch = SystemClock.elapsedRealtime();
-	/** Zemin: canlı yol; kadran ufukta güneş (gece ay) gibi durur. */
-	private final YoldaRoad road;
+	/** "Canlı yol" seçiliyse sahne; cam görünümde null (arkada uygulamanın kendi zemini). */
+	@Nullable
+	private YoldaRoad road;
 	/** Açıldığı an: "uyandırmak için dokunun" yalnız ilk saniyelerde yazar. */
 	private long shownAt;
 	private static final long HINT_MS = 7000;
@@ -76,7 +79,6 @@ public final class YoldaIdleClock extends View {
 			hide();
 		});
 		setVisibility(GONE);
-		road = YoldaRoad.on(this, YoldaStyle.v5 ? (YoldaGlass.liquid(getContext()) ? 32 : 26) : 0, YoldaRoad.CLOCK, 0, 0, a.isCarActivity());
 		setElevation(dp(12)); // sol sütun ve sayfa çubuğu (13) üstte kalır
 		setOutlineProvider(null); // zemin dolu: gölge kenarda siyah çizgi bırakmasın
 	}
@@ -131,12 +133,68 @@ public final class YoldaIdleClock extends View {
 		prefs(ctx).edit().putString(MEDIA, mode).apply();
 	}
 
-	public static boolean nightDim(Context ctx) {
-		return prefs(ctx).getBoolean(NIGHT, true);
+	/** Gece modu: auto (hava kararınca) / on / off. Eski "Gece karart" anahtarı kapalıysa off. */
+	public static final String[] NIGHT_MODES = {"auto", "on", "off"};
+	public static final String[] NIGHT_NAMES = {"Otomatik", "Hep açık", "Kapalı"};
+
+	public static String nightMode(Context ctx) {
+		String m = prefs(ctx).getString(NIGHT_MODE, null);
+		for (String s : NIGHT_MODES) if (s.equals(m)) return m;
+		return prefs(ctx).getBoolean(NIGHT, true) ? "auto" : "off";
 	}
 
-	public static void setNightDim(Context ctx, boolean on) {
-		prefs(ctx).edit().putBoolean(NIGHT, on).apply();
+	public static void setNightMode(Context ctx, String mode) {
+		flipped = null;
+		prefs(ctx).edit().putString(NIGHT_MODE, mode).apply();
+	}
+
+	/** Saatteki düğmeyle verilen geçici karar; hava kararınca / aydınlanınca ayara döner. */
+	@Nullable
+	private static Boolean flipped;
+	private static boolean flippedAt;
+
+	/** Saat şu an gece modunda mı. */
+	public static boolean night(Context ctx) {
+		boolean dark = YoldaStyle.isNight(ctx);
+		if ((flipped != null) && (flippedAt == dark)) return flipped;
+		flipped = null;
+		String m = nightMode(ctx);
+		return "on".equals(m) || ("auto".equals(m) && dark);
+	}
+
+	private void flipNight() {
+		Context ctx = getContext();
+		boolean to = !night(ctx);
+		flipped = to;
+		flippedAt = YoldaStyle.isNight(ctx);
+		me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati: " + (to ? "gece modu" : "gündüz modu") + " (düğmeyle)");
+		touched();
+		slowAt = 0;
+		applyNight(to);
+		invalidate();
+	}
+
+	/** Gece modunda bütün ekran kararır: zemin siyaha yaklaşır, sol sütun loşlaşır. */
+	private void applyNight(boolean on) {
+		YoldaGlow gl = YoldaGlow.of(a.findViewById(R.id.main_activity));
+		if (gl != null) gl.setNight(on);
+		View rail = a.getYoldaRail();
+		float to = on ? 0.62f : 1f;
+		if ((rail != null) && (rail.getAlpha() != to)) rail.setAlpha(to);
+	}
+
+	/** Görünüm: cam kadran (varsayılan) ya da canlı yol sahnesi. */
+	public static boolean roadScene(Context ctx) {
+		return "road".equals(prefs(ctx).getString(SCENE, "glass"));
+	}
+
+	public static void setRoadScene(Context ctx, boolean on) {
+		prefs(ctx).edit().putString(SCENE, on ? "road" : "glass").apply();
+	}
+
+	/** Ayar penceresi için kadran önizlemesi. */
+	public static View preview(Context ctx, boolean simple, boolean night) {
+		return new YoldaGlassDial.Preview(ctx, simple, night);
 	}
 
 	/** Testler için: süre dolmuş say (bir dakika beklemeden). */
@@ -215,6 +273,7 @@ public final class YoldaIdleClock extends View {
 				YoldaArt.refresh(a);
 				YoldaGlow gl = YoldaGlow.of(a.findViewById(R.id.main_activity)); // zemin çalan kapağın renginde
 				if (gl != null) gl.setClock(YoldaArt.current());
+				applyNight(night(ctx));
 				slowAt = 0;
 				invalidate();
 			}
@@ -243,6 +302,16 @@ public final class YoldaIdleClock extends View {
 		me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati açıldı");
 		showSoonUntil = 0;
 		shownAt = SystemClock.elapsedRealtime();
+		dial = null; // görünüm (Klasik / Liquid / Metal) değişmiş olabilir
+		java.util.Arrays.fill(edges, null);
+		slowAt = 0;
+		if (roadScene(getContext())) road = YoldaRoad.on(this, a.isYoldaRailVisible() ? (YoldaGlass.liquid(getContext()) ? 32 : 26) : 0,
+				YoldaRoad.CLOCK, 0, 0, a.isCarActivity());
+		else {
+			road = null;
+			setBackground(null);
+		}
+		applyNight(night(getContext()));
 		setAlpha(0f);
 		setVisibility(VISIBLE);
 		animate().alpha(1f).setDuration(600).start();
@@ -401,6 +470,7 @@ public final class YoldaIdleClock extends View {
 
 	@Override
 	protected void onDetachedFromWindow() {
+		if (getVisibility() == VISIBLE) applyNight(false);
 		showUnder();
 		BodyLayout b = a.getBody();
 		if (b != null) {
@@ -414,6 +484,7 @@ public final class YoldaIdleClock extends View {
 		if (getVisibility() != VISIBLE) return;
 		YoldaGlow gl = YoldaGlow.of(a.findViewById(R.id.main_activity));
 		if (gl != null) gl.setClock(null);
+		applyNight(false);
 		restoreBody();
 		animate().alpha(0f).setDuration(200).withEndAction(() -> {
 			setVisibility(GONE);
@@ -510,7 +581,24 @@ public final class YoldaIdleClock extends View {
 	private String drawnMode = "off";
 	private int pressed = -1;
 
+	/** Testler için: gece modu düğmesine bas; düğme çizilmediyse false. */
+	public static boolean tapNightForTest(@Nullable View host) {
+		YoldaIdleClock c = find(host);
+		if ((c == null) || c.chip.isEmpty()) return false;
+		long t = SystemClock.uptimeMillis();
+		MotionEvent d = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, c.chip.centerX(), c.chip.centerY(), 0);
+		MotionEvent u = MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, c.chip.centerX(), c.chip.centerY(), 0);
+		c.dispatchTouchEvent(d);
+		c.dispatchTouchEvent(u);
+		d.recycle();
+		u.recycle();
+		return true;
+	}
+
+	private static final int CHIP = 3;
+
 	private int hit(float x, float y) {
+		if (onChip(x, y)) return CHIP;
 		float pad = dp(6);
 		for (int i = 0; i < 3; i++) {
 			RectF b = btn[i];
@@ -557,6 +645,10 @@ public final class YoldaIdleClock extends View {
 	}
 
 	private void act(int i) {
+		if (i == CHIP) {
+			flipNight();
+			return;
+		}
 		touched();
 		slowAt = 0; // düğmenin sonucu hemen görünsün
 		String[] n = {"önceki", "oynat / duraklat", "sonraki"};
@@ -665,7 +757,7 @@ public final class YoldaIdleClock extends View {
 	}
 
 	/** Liquid görünümde düğme ve şeridin ışıklı kenarı (boyut değişmedikçe yeniden kurulmaz). */
-	private final YoldaGlass.Edge[] edges = new YoldaGlass.Edge[5];
+	private final YoldaGlass.Edge[] edges = new YoldaGlass.Edge[6];
 
 	private void glassEdge(Canvas cv, int slot, RectF b, float rad, float k) {
 		if (!YoldaGlass.liquid(getContext())) return;
@@ -761,7 +853,7 @@ public final class YoldaIdleClock extends View {
 	private int slowSignal;
 	@Nullable
 	private Media slowMedia;
-	private String slowDate = "";
+	private String slowDate = "", slowDay = "", slowDate2 = "";
 	private final YoldaWave.Line wave = new YoldaWave.Line();
 	@Nullable
 	private Bitmap shaderOf;
@@ -772,10 +864,15 @@ public final class YoldaIdleClock extends View {
 		long now = SystemClock.elapsedRealtime();
 		if ((slowAt != 0) && (now - slowAt < 1000)) return;
 		slowAt = now;
-		slowNight = nightDim(ctx) && YoldaStyle.isNight(ctx);
+		slowNight = night(ctx);
 		slowSignal = YoldaStyle.signal(ctx);
 		slowMedia = "off".equals(mediaMode(ctx)) ? null : media();
 		slowDate = dateLine();
+		Locale tr = new Locale("tr");
+		Date today = new Date();
+		String dn = new SimpleDateFormat("EEEE", tr).format(today);
+		slowDay = dn.isEmpty() ? dn : dn.substring(0, 1).toUpperCase(tr) + dn.substring(1);
+		slowDate2 = new SimpleDateFormat("d MMMM", tr).format(today);
 	}
 
 	/** Düzeltilmiş dalga çizgisinin kalemi. */
@@ -794,6 +891,10 @@ public final class YoldaIdleClock extends View {
 		int w = getWidth(), h = getHeight();
 		if ((w <= 0) || (h <= 0)) return;
 		readSlow(ctx);
+		if (road == null) {
+			drawGlass(cv, w, h);
+			return;
+		}
 		boolean night = slowNight;
 		boolean simple = simpleFace(ctx);
 		float k = night ? 0.84f : 1f; // gece: göz almayacak kadar loş, ama okunur (0.62 soluk çizgilere dönüyordu)
@@ -1019,6 +1120,7 @@ public final class YoldaIdleClock extends View {
 			cv.drawText(nowLine(), cx, ty, p);
 			p.setTypeface(Typeface.DEFAULT);
 		}
+		nightChip(cv, w, night, ink);
 		// uyandırma ipucu yalnız ilk saniyelerde, sol üstte: manzarayı kapatmaz
 		long left = shownAt + HINT_MS - SystemClock.elapsedRealtime();
 		if (left <= 0) return;
@@ -1036,6 +1138,250 @@ public final class YoldaIdleClock extends View {
 		glassEdge(cv, 4, r, dp(16), 0.7f * k);
 		p.setColor(alpha(ink, 0.78f * k));
 		cv.drawText(hint, cx, ty, p);
+	}
+
+	// ---- cam görünüm ----
+
+	private final Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
+	@Nullable
+	private YoldaGlassDial dial;
+	/** Gece modu düğmesinin son çizimdeki yeri (dokunma alanı). */
+	private final RectF chip = new RectF();
+	@Nullable
+	private Bitmap wxArt;
+	private String wxKey = "";
+
+	/** Kadranın ışığı: çalan kapağın, yoksa temanın rengi. */
+	static int tint(Context ctx, boolean night) {
+		YoldaArt.Art lit = YoldaMetal.on(ctx) ? null : YoldaArt.current();
+		int c = (lit != null) ? (lit.c1() | 0xFF000000) : YoldaGlass.primary(ctx, YoldaStyle.signal(ctx));
+		return night ? androidx.core.graphics.ColorUtils.blendARGB(c, 0xFF000000, 0.45f) : c;
+	}
+
+	/** Cam yüzey: Liquid'de açık ve ışıklı kenarlı, Klasik'te koyu; gece neredeyse siyah. */
+	private void glass(Canvas cv, int slot, RectF b, float rad, boolean night) {
+		boolean liquid = YoldaGlass.liquid(getContext());
+		fp.setShader(null);
+		fp.setStyle(Paint.Style.FILL);
+		fp.setColor(night ? 0x8C0A080C : liquid ? 0x52140F1E : 0xA6100C16);
+		cv.drawRoundRect(b, rad, rad, fp);
+		if (!night && liquid) {
+			fp.setColor(0x1FFFFFFF);
+			cv.drawRoundRect(b, rad, rad, fp);
+		}
+		if (liquid) glassEdge(cv, slot, b, rad, night ? 0.35f : 1f);
+		else {
+			fp.setStyle(Paint.Style.STROKE);
+			fp.setStrokeWidth(Math.max(1, dp(1)));
+			fp.setColor(night ? 0x14FFFFFF : 0x24FFFFFF);
+			cv.drawRoundRect(b, rad, rad, fp);
+			fp.setStyle(Paint.Style.FILL);
+		}
+	}
+
+	/** Sağ üstte: hangi kipte olduğu hep yazar; dokununca gece / gündüz değişir. */
+	private void nightChip(Canvas cv, float w, boolean night, int ink) {
+		String s = night ? "Gece modu" : "Gündüz modu";
+		tp.setTextSize(sp(14));
+		tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+		float tw = tp.measureText(s);
+		chip.set(w - dp(14) - tw - dp(54), dp(12), w - dp(14), dp(52));
+		glass(cv, 4, chip, dp(20), night);
+		YoldaGlassDial.sign(cv, fp, chip.left + dp(24), chip.centerY(), dp(9), night ? ink : 0xFFFFD166, night);
+		line(cv, s, chip.left + dp(40), chip.centerY() + sp(5), tw + dp(4), 14, true, alpha(ink, night ? 0.85f : 0.95f), Paint.Align.LEFT);
+	}
+
+	private boolean onChip(float x, float y) {
+		return !chip.isEmpty() && (x >= chip.left - dp(8)) && (x <= chip.right + dp(14)) && (y >= 0) && (y <= chip.bottom + dp(8));
+	}
+
+	/** Hava kutusu: resim, sıcaklık, durum. */
+	private void weather(Canvas cv, YoldaWeather.Now n, float l, float t, float w, float h, boolean night, int ink) {
+		r.set(l, t, l + w, t + h);
+		glass(cv, 3, r, Math.min(dp(26), h / 2), night);
+		boolean dark = YoldaWeather.nightNow();
+		int aw = Math.round(dp(62)), ah = Math.round(dp(48));
+		String key = n.code() + "/" + dark + "/" + YoldaGlass.look(getContext());
+		if ((wxArt == null) || !key.equals(wxKey)) {
+			wxKey = key;
+			YoldaHeroArt.Weather v = new YoldaHeroArt.Weather(getContext(), n.code(), dark);
+			v.layout(0, 0, aw, ah);
+			wxArt = Bitmap.createBitmap(aw, ah, Bitmap.Config.ARGB_8888);
+			v.draw(new Canvas(wxArt));
+		}
+		fp.setColor(alpha(0xFFFFFFFF, night ? 0.45f : 1f));
+		cv.drawBitmap(wxArt, l + dp(14), t + (h - ah) / 2, fp);
+		float tl = l + dp(14) + aw + dp(12), tw = l + w - dp(14) - tl;
+		line(cv, n.temp() + "°", tl, t + h / 2 + dp(1), tw, 26, true, alpha(ink, night ? 0.85f : 1f), Paint.Align.LEFT);
+		line(cv, YoldaWeather.text(n.code()), tl, t + h / 2 + dp(21), tw, 14, false, alpha(ink, night ? 0.6f : 0.8f), Paint.Align.LEFT);
+	}
+
+	private void drawGlass(Canvas cv, int w, int h) {
+		Context ctx = getContext();
+		boolean night = slowNight, simple = simpleFace(ctx);
+		if (dial == null) dial = new YoldaGlassDial(ctx);
+		for (RectF b : btn) b.setEmpty();
+		int ink = night ? YoldaGlassDial.NIGHT_INK : 0xFFFFFFFF, tint = tint(ctx, night);
+		int bar = night ? tint : androidx.core.graphics.ColorUtils.blendARGB(tint, 0xFFFFFFFF, 0.35f); // ilerleme çizgisi
+		float k = night ? 0.8f : 1f;
+		String mode = mediaMode(ctx);
+		Media m = "off".equals(mode) ? null : slowMedia;
+		if ((m != null) && (m.progress() > 0) && wave.step(!night && m.playing()
+				&& (YoldaMotion.music() || ((testMedia != null) && YoldaMotion.calm())))) postInvalidateDelayed(66);
+		if (m == null) mode = "off";
+		if ("side".equals(mode) && (w < dp(480))) mode = "strip";
+		drawnMode = mode;
+		boolean strip = "strip".equals(mode), ringed = "ring".equals(mode), side = "side".equals(mode);
+		String now = ((m == null) && simple && isPlaying()) ? nowLine() : null;
+		boolean hint = SystemClock.elapsedRealtime() < shownAt + HINT_MS;
+		String hintText = "Kapatmak için dokunun";
+		float navH = YoldaNavStrip.atBottom(a) ? dp(YoldaNavStrip.H_DP + 2 * YoldaNavStrip.GAP_DP) : 0;
+		float areaH = h - navH;
+		boolean wide = (w >= dp(440)) && (w > areaH * 1.1f);
+		boolean narrow = w < dp(520), tall = !wide && (areaH > dp(560));
+		float small = dp(narrow ? 52 : 60), big = dp(narrow ? 60 : 68), stripH = tall ? dp(156) : dp(84);
+		float contentH = strip ? (areaH - dp(12) - stripH) : areaH;
+		String day = slowDay, date = slowDate2;
+		YoldaWeather.Now wx = YoldaWeather.cachedNow();
+
+		if (wide) {
+			float pad = dp(22), gap = dp(28);
+			float size = Math.min(Math.min(contentH - dp(32), w * 0.46f), dp(430));
+			float colW = Math.min(dp((side || ringed) ? 300 : 260), w - 2 * pad - size - gap);
+			float x0 = (w - size - gap - colW) / 2, cx = x0 + size / 2, cy = contentH / 2, l = x0 + size + gap;
+			face(cv, cx, cy, size / 2, tint, bar, night, simple, m, ringed, k);
+			float top = dp(62);
+			if (side) {
+				RectF card = new RectF(l, top, l + colW, areaH - dp(14));
+				glass(cv, 3, card, dp(28), night);
+				float in = dp(16), il = l + in, iw = colW - 2 * in;
+				boolean tight = iw < dp(230);
+				float s = dp(tight ? 52 : 60), g = dp(tight ? 60 : 68);
+				float rest = dp(24 + 22 + 16 + 14) + g;
+				float cs = Math.min(Math.min(dp(220), iw), card.height() - 2 * in - rest);
+				float y = card.top + in;
+				if (cs >= dp(48)) {
+					y = card.top + (card.height() - rest - cs) / 2;
+					coverBox(cv, new RectF(card.centerX() - cs / 2, y, card.centerX() + cs / 2, y + cs), dp(18), coverOf(m), k);
+					y += cs;
+				}
+				y += dp(24);
+				line(cv, m.title(), il, y, iw, 18, true, alpha(ink, (m.playing() ? 1f : 0.65f) * k), Paint.Align.LEFT);
+				y += dp(20);
+				line(cv, m.sub(), il, y, iw, 14, false, alpha(ink, 0.78f * k), Paint.Align.LEFT);
+				y += dp(10);
+				if (m.progress() >= 0) progressBar(cv, il, y, il + iw, m.progress(), bar, k);
+				y += dp(18) + g / 2;
+				buttons(cv, card.centerX(), y, s, g, Math.max(dp(4), Math.min(dp(34), (iw - 2 * s - g) / 2)), m.playing(), ink, tint, k);
+			} else if (ringed) {
+				float g = Math.max(dp(4), Math.min(dp(28), (colW - 2 * small - big) / 2));
+				float block = dp(20 + 34 + 24 + 22) + big, y = Math.max(top, (contentH - block) / 2) + dp(14);
+				line(cv, day + ", " + date, l, y, colW, 15, false, alpha(ink, 0.78f * k), Paint.Align.LEFT);
+				y += dp(36);
+				line(cv, m.title(), l, y, colW, 22, true, alpha(ink, (m.playing() ? 1f : 0.65f) * k), Paint.Align.LEFT);
+				y += dp(24);
+				line(cv, m.sub(), l, y, colW, 15, false, alpha(ink, 0.78f * k), Paint.Align.LEFT);
+				y += dp(24) + big / 2;
+				buttons(cv, l + small + g + big / 2, y, small, big, g, m.playing(), ink, tint, k);
+			} else {
+				float cardH = dp(76), block = dp(34 + 26) + ((now != null) ? dp(26) : 0) + ((wx != null) ? (dp(18) + cardH) : 0);
+				float y = Math.max(top, (contentH - block) / 2) + dp(28);
+				line(cv, day, l, y, colW, 32, true, alpha(ink, k), Paint.Align.LEFT);
+				y += dp(26);
+				line(cv, date, l, y, colW, 18, false, alpha(ink, 0.80f * k), Paint.Align.LEFT);
+				if (now != null) {
+					y += dp(26);
+					line(cv, now, l, y, colW, 15, true, alpha(ink, 0.9f * k), Paint.Align.LEFT);
+				}
+				if (wx != null) weather(cv, wx, l, y + dp(18), Math.min(colW, dp(230)), cardH, night, ink);
+			}
+			if (hint && !strip) line(cv, hintText, cx, areaH - dp(10), size, 13, false, alpha(ink, 0.6f * k), Paint.Align.CENTER);
+			if (strip) stripCard(cv, w / 2f, areaH - dp(12) - stripH, stripH, w, m, small, big, false, ink, tint, bar, night, k);
+		} else {
+			boolean box = (wx != null) && !ringed;
+			float gap = dp(26), top = dp(62);
+			float below = ringed ? (dp(30 + 24 + 34 + 24) + big) : (dp(40 + 26) + ((now != null) ? dp(26) : 0) + (box ? dp(18 + 76) : 0));
+			float size = Math.min(w - dp(48), contentH - top - gap - below - dp(8));
+			if ((size < dp(150)) && box) { // alçak alan: hava kutusu yerine kadran büyür
+				box = false;
+				below -= dp(18 + 76);
+				size = Math.min(w - dp(48), contentH - top - gap - below - dp(8));
+			}
+			size = Math.max(dp(80), Math.min(size, dp(430)));
+			float cx = w / 2f, y = Math.max(top, (contentH - size - gap - below) / 2), textW = w - dp(40);
+			face(cv, cx, y + size / 2, size / 2, tint, bar, night, simple, m, ringed, k);
+			y += size + gap;
+			if (ringed) {
+				y += dp(16);
+				line(cv, day + ", " + date, cx, y, textW, 15, false, alpha(ink, 0.78f * k), Paint.Align.CENTER);
+				y += dp(32);
+				line(cv, m.title(), cx, y, textW, 20, true, alpha(ink, (m.playing() ? 1f : 0.65f) * k), Paint.Align.CENTER);
+				y += dp(22);
+				line(cv, m.sub(), cx, y, textW, 14, false, alpha(ink, 0.78f * k), Paint.Align.CENTER);
+				y += dp(22) + big / 2;
+				buttons(cv, cx, y, small, big, dp(24), m.playing(), ink, tint, k);
+			} else {
+				y += dp(24);
+				line(cv, day, cx, y, textW, 30, true, alpha(ink, k), Paint.Align.CENTER);
+				y += dp(26);
+				line(cv, date, cx, y, textW, 17, false, alpha(ink, 0.80f * k), Paint.Align.CENTER);
+				if (now != null) {
+					y += dp(26);
+					line(cv, now, cx, y, textW, 15, true, alpha(ink, 0.9f * k), Paint.Align.CENTER);
+				}
+				float cw = Math.min(textW, dp(210));
+				if (box) weather(cv, wx, cx - cw / 2, y + dp(18), cw, dp(76), night, ink);
+			}
+			if (hint) line(cv, hintText, dp(18), dp(37), w - dp(200), 13, false, alpha(ink, 0.6f * k), Paint.Align.LEFT);
+			if (strip) stripCard(cv, cx, areaH - dp(12) - stripH, stripH, w, m, small, big, tall, ink, tint, bar, night, k);
+		}
+		nightChip(cv, w, night, ink);
+	}
+
+	/** Kadran; Halka düzeninde şarkının ilerlemesi kenarında akar. */
+	private void face(Canvas cv, float cx, float cy, float rad, int tint, int bar, boolean night, boolean simple, @Nullable Media m,
+										boolean ringed, float k) {
+		dial.draw(cv, cx, cy, rad, tint, night, simple, ringed, !night);
+		if (!ringed || (m == null)) return;
+		p.setShader(null);
+		p.setStyle(Paint.Style.STROKE);
+		p.setStrokeCap(Paint.Cap.ROUND);
+		p.setStrokeWidth(dp(5));
+		p.setColor(alpha(0xFFFFFFFF, 0.14f * k));
+		cv.drawCircle(cx, cy, rad - dp(8), p);
+		if (m.progress() > 0) {
+			wavePen(dp(5), alpha(bar, k));
+			wave.arc(cv, p, cx, cy, rad - dp(8), -90, 360 * Math.min(1f, m.progress()), dp(3), dp(30));
+		}
+		p.setStyle(Paint.Style.FILL);
+	}
+
+	/** Altta oynatıcı şeridi: kapak, ad, ilerleme, düğmeler; dikeyde iki katlı. */
+	private void stripCard(Canvas cv, float cx, float st, float stripH, int w, Media m, float small, float big, boolean tall,
+												 int ink, int tint, int bar, boolean night, float k) {
+		float sw = Math.min(dp(640), w - dp(28)), sl = cx - sw / 2, sr = sl + sw, sb = st + stripH, rad = tall ? dp(28) : stripH / 2;
+		glass(cv, 5, new RectF(sl, st, sr, sb), rad, night);
+		if (tall) {
+			float tl = sl + dp(22), tr = sr - dp(22);
+			line(cv, m.title(), tl, st + dp(30), tr - tl, 18, true, alpha(ink, (m.playing() ? 1f : 0.65f) * k), Paint.Align.LEFT);
+			line(cv, m.sub(), tl, st + dp(52), tr - tl, 14, false, alpha(ink, 0.78f * k), Paint.Align.LEFT);
+			if (m.progress() >= 0) progressBar(cv, tl, st + dp(62), tr, m.progress(), bar, k);
+			buttons(cv, cx, sb - dp(12) - big / 2, small, big, dp(24), m.playing(), ink, tint, k);
+			return;
+		}
+		float my = (st + sb) / 2, gap = dp(10);
+		buttons(cv, sr - dp(12) - small - gap - big / 2, my, small, big, gap, m.playing(), ink, tint, k);
+		float tl = sl + dp(22);
+		if (w >= dp(440)) {
+			float cs = dp(60);
+			RectF cb = new RectF(sl + dp(12), my - cs / 2, sl + dp(12) + cs, my + cs / 2);
+			coverBox(cv, cb, cs / 2, coverOf(m), k); // kapsülün ucunda yuvarlak kapak
+			tl = cb.right + dp(14);
+		}
+		float tr = btn[0].left - dp(14);
+		line(cv, m.title(), tl, my - dp(8), tr - tl, 18, true, alpha(ink, (m.playing() ? 1f : 0.65f) * k), Paint.Align.LEFT);
+		line(cv, m.sub(), tl, my + dp(14), tr - tl, 14, false, alpha(ink, 0.78f * k), Paint.Align.LEFT);
+		if (m.progress() >= 0) progressBar(cv, tl, my + dp(24), tr, m.progress(), bar, k);
 	}
 
 	private void hand(Canvas cv, float cx, float cy, float deg, float len, float tail, float width, int color) {
