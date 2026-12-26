@@ -1474,6 +1474,9 @@ public class YoldaCarSimTest {
 			String js = MusicFragment.encode(tr, 9);
 			sp.edit().putString(YoldaDeckFragment.PREF_DECK, d.encode()).putString("phone_order", new org.json.JSONArray(java.util.Arrays.asList(types)).toString())
 					.putString("ytm_recent", js).putString("yt_recent", MusicFragment.encode(tr.subList(1, 3), 9)).putString("yt_picks", js).commit();
+			carSize("859x396");
+			if (scenario == null) scenario = ActivityScenario.launch(MainActivity.class);
+			waitIdle(3000);
 			java.util.concurrent.atomic.AtomicBoolean ready = new java.util.concurrent.atomic.AtomicBoolean();
 			onMain(a -> { // son izlenen ve dinlenenler: listedeki gerçek kanallar
 				a.getLib().getItem("TV").main().onCompletion((r, e) -> {
@@ -1542,6 +1545,248 @@ public class YoldaCarSimTest {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
 		}
 		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	/**
+	 * Kullanıcı istekleri (27 Ara): Trafik, Park, Eczane ve Şarj kartında Yolda'nın haritası; navigasyonda ve kartlarda
+	 * "Yolda / Google" seçimi. Google seçilince sayfada Google haritası açılır, Yolda'ya dönünce kendi haritamız gelir.
+	 */
+	@Test
+	public void haritaSecimi() throws Exception {
+		List<String> fails = new ArrayList<>();
+		boolean gps = YoldaRadar.ignoreGps;
+		String js;
+		try (java.io.InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("rota_test.json")) {
+			js = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next();
+		}
+		String ev = "Deneme Mahallesi";
+		YoldaRoute.Plan r0 = YoldaRoute.parseOsrm(js, ev).get(0);
+		YoldaRoute.Plan p = new YoldaRoute.Plan(ev, r0.pts(), r0.cum(), r0.meters(), 1440, 360, true, r0.steps(),
+				List.of(new YoldaRoute.Jam(1250, 1900, 1), new YoldaRoute.Jam(1900, 2300, 2)), List.of());
+		double[] s0 = YoldaRoute.at(p, 0);
+		String[] types = {YoldaDeck.TRAFFIC, YoldaDeck.PARK, YoldaDeck.CHARGER, YoldaDeck.WEATHER};
+		android.content.SharedPreferences np = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE), sp = prefs();
+		String home = np.getString("nav_home", null), work = np.getString("nav_work", null), deck = sp.getString(YoldaDeckFragment.PREF_DECK, null),
+				order = sp.getString("phone_order", null);
+		int size = sp.getInt(YoldaDeckFragment.PREF_PANO_SIZE, 1);
+		List<YoldaNearby.Spot> chargers = NearbyFragment.lastChargers;
+		java.lang.reflect.Field ef = YoldaDeckFragment.class.getDeclaredField("trafficEta"), af = YoldaDeckFragment.class.getDeclaredField("trafficAskedAt");
+		ef.setAccessible(true);
+		af.setAccessible(true);
+		@SuppressWarnings("unchecked") java.util.Map<String, YoldaTraffic.Eta> eta = (java.util.Map<String, YoldaTraffic.Eta>) ef.get(null);
+		try {
+			YoldaDeck d = new YoldaDeck();
+			List<YoldaDeck.Card> l = new ArrayList<>();
+			for (String t : types) l.add(YoldaDeck.builtIn(t));
+			d.setOrder(l);
+			sp.edit().putString(YoldaDeckFragment.PREF_DECK, d.encode()).putString("phone_order", new org.json.JSONArray(java.util.Arrays.asList(types)).toString()).commit();
+			np.edit().putString("nav_home", ev).remove("nav_work").remove("nav_own").remove("nav_waze").commit();
+			af.setLong(null, System.currentTimeMillis()); // gerçek süre sorgusu denemeyi ezmesin
+			eta.put(ev, new YoldaTraffic.Eta(24, 9.6, 6, true));
+			YoldaCardMap.routeForTest(ev, p);
+			YoldaRadar.ignoreGps = true;
+			List<YoldaNearby.Spot> sl = new ArrayList<>();
+			for (int i = 0; i < 5; i++) sl.add(new YoldaNearby.Spot(new String[]{"ZES Kadıköy", "Eşarj", "Trugo", "Voltrun", "Sharz"}[i],
+					s0[0] + .006 * Math.cos(i * 1.7), s0[1] + .009 * Math.sin(i * 1.7), 640 + i * 300, "120 kW"));
+			NearbyFragment.lastChargers = sl;
+			NearbyFragment.lastChargersAt = System.currentTimeMillis();
+			shell("settings put global animator_duration_scale 1");
+			for (String[] k : new String[][]{{"859x396", "metal", "deck", "1"}, {"800x480", "liquid", "deck", "1"}, {"640x480", "lens", "deck", "1"}, {"859x396", "metal", "tek", "2"}, {"859x396", "liquid", "tek", "1"}}) {
+				String nm = "harita_" + k[2] + k[3] + "_" + k[0] + "_" + k[1];
+				carSize(k[0]);
+				sp.edit().putInt(YoldaDeckFragment.PREF_PANO_SIZE, Integer.parseInt(k[3])).commit();
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView(k[2]);
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(3000);
+				onMain(a -> {
+					YoldaGuide.feed(a.getContext(), s0[0], s0[1], 0, -1);
+					double[] pk = YoldaRoute.at(p, 900);
+					double la = YoldaRadar.lat, lo = YoldaRadar.lon;
+					YoldaRadar.lat = pk[0];
+					YoldaRadar.lon = pk[1];
+					YoldaRadar.savePark(a.getContext(), false);
+					YoldaRadar.lat = s0[0];
+					YoldaRadar.lon = s0[1];
+					((YoldaDeckFragment) a.getActiveFragment()).setHomeView(k[2]); // kartlar konumla yeniden kurulsun
+					return null;
+				});
+				boolean deckView = k[2].equals("deck");
+				for (int page = 0; page < (deckView ? 3 : 1); page++) {
+					android.os.SystemClock.sleep(5000); // kareler insin
+					shot(nm + "_" + page);
+					String why = onMain(a -> cutText(a.getBody()) + small(a.getBody()));
+					if (!why.isEmpty()) fails.add(nm + "/" + page + ": " + why);
+					if (!onMain(a -> cardMap(a.getBody()))) fails.add(nm + "/" + page + ": kartta harita yok");
+					int pg = page;
+					onMain(a -> {
+						List<View> in = new ArrayList<>();
+						collectAll(a.getBody(), in);
+						for (View x : in) if ((x instanceof androidx.recyclerview.widget.RecyclerView r) && r.isShown() && (r.getHeight() > 200)) r.smoothScrollToPosition(pg + 1);
+						return null;
+					});
+				}
+			}
+			for (String[] k : new String[][]{{"859x396", "metal"}, {"640x480", "lens"}, {"360x740", "metal"}}) {
+				String nm = "google_" + k[0] + "_" + k[1];
+				boolean tall = k[0].startsWith("360");
+				if (tall) {
+					shell("wm size 720x1480");
+					shell("wm density 320");
+				} else carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(4000);
+				onMain(a -> {
+					YoldaGuide.feed(a.getContext(), s0[0], s0[1], 0, -1);
+					NavFragment.openTraffic(a, null);
+					return null;
+				});
+				android.os.SystemClock.sleep(4000);
+				navShot(nm + "_1yolda", "EXPLORE", fails);
+				pickMap("Google");
+				android.os.SystemClock.sleep(9000);
+				navShot(nm + "_2google", "EXPLORE", fails);
+				String u = onMain(a -> nav(a).googleForTest());
+				if (!u.startsWith("https://www.google.com/maps/@")) fails.add(nm + ": Google haritası açılmadı [" + u + "]");
+				onMain(a -> {
+					NavFragment.openTraffic(a, ev);
+					return null;
+				});
+				android.os.SystemClock.sleep(6000);
+				navShot(nm + "_3yol", "EXPLORE", fails);
+				u = onMain(a -> nav(a).googleForTest());
+				if (!u.contains("/maps/dir/")) fails.add(nm + ": Google'da yol açılmadı [" + u + "]");
+				onMain(a -> a.showFragment(R.id.home_fragment));
+				android.os.SystemClock.sleep(1500);
+				onMain(a -> a.showFragment(R.id.yolda_nav_fragment));
+				android.os.SystemClock.sleep(2500);
+				if (!onMain(a -> nav(a).googleForTest()).contains("/maps/dir/")) fails.add(nm + ": dönünce Google'daki yol kayboldu");
+				pickMap("Yolda");
+				android.os.SystemClock.sleep(2500);
+				if (!onMain(a -> nav(a).googleForTest()).isEmpty()) fails.add(nm + ": Yolda'ya dönülmedi");
+				navShot(nm + "_4geri", "EXPLORE", fails);
+			}
+		} finally {
+			NearbyFragment.lastChargers = chargers;
+			YoldaCardMap.routeForTest(ev, null);
+			eta.remove(ev);
+			YoldaRadar.ignoreGps = gps;
+			np.edit().putString("nav_home", home).putString("nav_work", work).remove("nav_own").remove("parks").commit();
+			sp.edit().putString(YoldaDeckFragment.PREF_DECK, deck).putString("phone_order", order).putInt(YoldaDeckFragment.PREF_PANO_SIZE, size).commit();
+			onMain(a -> {
+				YoldaGuide.forget();
+				return null;
+			});
+			shell("settings put global animator_duration_scale 0");
+			shell("wm size reset");
+			shell("wm density reset");
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	private void pickMap(String name) {
+		onMain(a -> {
+			View s = nav(a).overForTest().findViewWithTag("harita_secimi");
+			List<View> in = new ArrayList<>();
+			collectAll(s, in);
+			for (View v : in) if ((v instanceof TextView t) && name.contentEquals(t.getText())) v.performClick();
+			return null;
+		});
+	}
+
+	/** Ekranda görünen bir kart haritası var mı. */
+	private static boolean cardMap(View root) {
+		List<View> in = new ArrayList<>();
+		collectAll(root, in);
+		Rect r = new Rect();
+		for (View v : in) if ((v instanceof YoldaCardMap) && v.isShown() && v.getGlobalVisibleRect(r)) return true;
+		return false;
+	}
+
+	/** Kullanıcı isteği (27 Ara): ana ekrandaki ilerleme çizgisinden sarma; çalanın kapağına dokununca oynatıcı açılır. */
+	@Test
+	public void anaEkrandaSarma() {
+		List<String> fails = new ArrayList<>();
+		int size = prefs().getInt(YoldaDeckFragment.PREF_PANO_SIZE, 1);
+		try {
+			for (String[] k : new String[][]{{"859x396", "metal", "tek", "2"}, {"800x384", "liquid", "tek", "1"}, {"859x396", "metal", "pano", "1"}, {"640x480", "lens", "tek", "1"}}) {
+				String nm = "sarma_" + k[2] + k[3] + "_" + k[0] + "_" + k[1];
+				carSize(k[0]);
+				prefs().edit().putInt(YoldaDeckFragment.PREF_PANO_SIZE, Integer.parseInt(k[3])).commit();
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView(k[2]);
+				YoldaDeckFragment.songForTest = new String[]{"Gesi Bağları", "Barış Manço"};
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(4000);
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaArt.forTest(testCover(), true);
+					return null;
+				});
+				android.os.SystemClock.sleep(3500);
+				YoldaDeckFragment.lastSeek = -1;
+				String why = onMain(a -> {
+					me.aap.fermata.ui.view.YoldaSeekLine s = seekLine(a.getBody());
+					if (s == null) return "ilerleme çizgisi yok";
+					float dn = s.getResources().getDisplayMetrics().density;
+					if (s.getHeight() < 43.5f * dn) return "çizginin dokunma alanı " + Math.round(s.getHeight() / dn) + " dp";
+					touchSeek(s, android.view.MotionEvent.ACTION_DOWN, .3f);
+					touchSeek(s, android.view.MotionEvent.ACTION_MOVE, .75f);
+					return "";
+				});
+				if (!why.isEmpty()) fails.add(nm + ": " + why);
+				else {
+					shot(nm + "_cekerken");
+					onMain(a -> {
+						touchSeek(seekLine(a.getBody()), android.view.MotionEvent.ACTION_UP, .75f);
+						return null;
+					});
+					if (Math.abs(YoldaDeckFragment.lastSeek - .75f) > .03f) fails.add(nm + ": sarma " + YoldaDeckFragment.lastSeek);
+				}
+				shot(nm);
+				why = onMain(a -> {
+					View c = byDesc(a.getBody(), "Çalanın kapağı: oynatıcıyı aç");
+					if (c == null) return "kapağa dokunulmuyor";
+					c.performClick();
+					return "";
+				});
+				android.os.SystemClock.sleep(1200);
+				if (!why.isEmpty()) fails.add(nm + ": " + why);
+				else if (!onMain(me.aap.fermata.ui.view.YoldaNowPlaying::isShown)) fails.add(nm + ": kapağa dokununca oynatıcı açılmadı");
+			}
+		} finally {
+			YoldaDeckFragment.songForTest = null;
+			prefs().edit().putInt(YoldaDeckFragment.PREF_PANO_SIZE, size).commit();
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
+				me.aap.fermata.ui.view.YoldaNowPlaying.hide(a);
+				return null;
+			});
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+			setCarView("deck");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	private static me.aap.fermata.ui.view.YoldaSeekLine seekLine(View root) {
+		List<View> in = new ArrayList<>();
+		collectAll(root, in);
+		for (View v : in) if ((v instanceof me.aap.fermata.ui.view.YoldaSeekLine s) && s.isShown() && (s.getWidth() > 0)) return s;
+		return null;
+	}
+
+	private static void touchSeek(View v, int act, float f) {
+		long t = android.os.SystemClock.uptimeMillis();
+		android.view.MotionEvent e = android.view.MotionEvent.obtain(t, t, act, v.getWidth() * f, v.getHeight() / 2f, 0);
+		v.dispatchTouchEvent(e);
+		e.recycle();
 	}
 
 	/** Ekranın ortasındaki karttaki sahne. */

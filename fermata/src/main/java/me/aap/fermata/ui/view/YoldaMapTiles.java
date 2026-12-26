@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import me.aap.fermata.ui.fragment.YoldaInfo;
 import me.aap.fermata.ui.fragment.YoldaLog;
+import me.aap.fermata.ui.fragment.YoldaTomTom;
 
 /**
  * Haritanın kareleri (OpenStreetMap). Görünenler bellekte (en çok 10 MB), gezilen yerler diskte 30 gün durur: aynı yol
@@ -30,6 +31,11 @@ import me.aap.fermata.ui.fragment.YoldaLog;
  */
 final class YoldaMapTiles {
 	private static final int MEM = 10 << 20;
+	/** Trafik katmanının karesi (TomTom): diske yazılmaz, 4 dakikada bir tazelenir. */
+	static final long FLOW = 1L << 56, FLOW_FRESH = 4 * 60_000L;
+	private static volatile long flowOffUntil;
+	@Nullable
+	private static volatile Context app;
 	private static final long KEEP = 30L * 24 * 3600_000L, DISK = 100L << 20;
 	static final int MAX_Z = 19;
 
@@ -68,6 +74,11 @@ final class YoldaMapTiles {
 		return ((long) z << 48) | ((long) x << 24) | y;
 	}
 
+	/** Trafik katmanı çizilebilir mi: kullanıcının TomTom anahtarı var ve sunucu kapatmadı. */
+	static boolean flow(Context ctx) {
+		return (SystemClock.elapsedRealtime() >= flowOffUntil) && (YoldaTomTom.tileKey(ctx) != null);
+	}
+
 	@Nullable
 	static Tile get(long k) {
 		return cache.get(k);
@@ -91,13 +102,15 @@ final class YoldaMapTiles {
 		synchronized (lock) {
 			queue = new ArrayList<>();
 		}
-		cache.trimToSize(MEM / 5);
+		if (listeners.isEmpty()) cache.trimToSize(MEM / 5);
+		else for (Runnable r : listeners) r.run(); // başka bir harita görünüyor: isteğini yenilesin
 	}
 
 	static void want(Context ctx, List<Long> keys) {
 		if (keys.isEmpty()) return;
 		long now = SystemClock.elapsedRealtime();
 		synchronized (lock) {
+			if (app == null) app = ctx.getApplicationContext();
 			if (dir == null) dir = new File(ctx.getApplicationContext().getCacheDir(), "harita");
 			queue = new ArrayList<>();
 			for (long k : keys) {
@@ -128,7 +141,8 @@ final class YoldaMapTiles {
 			}
 			Bitmap b = null;
 			try {
-				b = load((int) (k >>> 48), (int) ((k >>> 24) & 0xFFFFFF), (int) (k & 0xFFFFFF));
+				int z = (int) ((k >>> 48) & 0xFF), x = (int) ((k >>> 24) & 0xFFFFFF), y = (int) (k & 0xFFFFFF);
+				b = ((k & FLOW) != 0) ? loadFlow(z, x, y) : load(z, x, y);
 			} catch (Throwable ex) {
 				if (!logged) YoldaLog.add("Harita karesi alınamadı: " + ex.getClass().getSimpleName());
 				logged = true;
@@ -145,6 +159,24 @@ final class YoldaMapTiles {
 		prune();
 	}
 
+	/** Trafiğin akışı (yeşil, turuncu, kırmızı yollar; zemini saydam). Adres anahtarı taşır: günlüğe yazılmaz. */
+	@Nullable
+	private static Bitmap loadFlow(int z, int x, int y) throws Exception {
+		Context c = app;
+		String key = (c == null) ? null : YoldaTomTom.tileKey(c);
+		if (key == null) return null;
+		int[] code = new int[1];
+		byte[] d = fetch("https://api.tomtom.com/traffic/map/4/tile/flow/relative0/" + z + "/" + x + "/" + y + ".png?key="
+				+ java.net.URLEncoder.encode(key, "UTF-8"), code);
+		if (d != null) return BitmapFactory.decodeByteArray(d, 0, d.length);
+		// anahtarın trafik izni yok ya da kota doldu: bir süre sorma (hız sınırı isteklerini etkilemez)
+		if ((code[0] == 401) || (code[0] == 403) || (code[0] == 429)) {
+			flowOffUntil = SystemClock.elapsedRealtime() + ((code[0] == 429) ? 3_600_000L : 6 * 3_600_000L);
+			YoldaLog.add("Trafik katmanı kapandı: TomTom yanıtı " + code[0]);
+		}
+		return null;
+	}
+
 	@Nullable
 	private static Bitmap load(int z, int x, int y) throws Exception {
 		File f = new File(dir, z + "/" + x + "/" + y + ".png");
@@ -155,7 +187,9 @@ final class YoldaMapTiles {
 		}
 		byte[] d;
 		try {
-			d = fetch("https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png");
+			int[] code = new int[1];
+			d = fetch("https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png", code);
+			if (d == null) throw new java.io.IOException("HTTP " + code[0]);
 		} catch (Exception ex) {
 			if (has) return decode(java.nio.file.Files.readAllBytes(f.toPath())); // internet yok: eskimiş kare de iş görür
 			throw ex;
@@ -181,13 +215,15 @@ final class YoldaMapTiles {
 		return BitmapFactory.decodeByteArray(d, 0, d.length, o);
 	}
 
-	private static byte[] fetch(String url) throws Exception {
+	/** Yanıt 200 değilse null; kodu {@code code}'da. */
+	@Nullable
+	private static byte[] fetch(String url, int[] code) throws Exception {
 		HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
 		c.setConnectTimeout(8000);
 		c.setReadTimeout(10_000);
 		c.setRequestProperty("User-Agent", YoldaInfo.APP_UA);
 		try {
-			if (c.getResponseCode() != 200) throw new java.io.IOException("HTTP " + c.getResponseCode());
+			if ((code[0] = c.getResponseCode()) != 200) return null;
 			try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream(32_768)) {
 				byte[] b = new byte[8192];
 				for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);

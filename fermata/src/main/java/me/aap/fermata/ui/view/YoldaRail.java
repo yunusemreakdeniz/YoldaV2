@@ -42,7 +42,7 @@ public final class YoldaRail extends LinearLayout {
 	 * Ana sayfanın alt şeridi (Favoriler, Kişiler, Müzik, TV) ile "Merhaba Yolda" aynı yükseklikte ve aynı çizgide
 	 * (kullanıcı isteği 25 Ara): düğme boyu, ekranın altından payı ve üstündeki kartlarla arası.
 	 */
-	public static final int STRIP_DP = 54, STRIP_BOTTOM_DP = 24, STRIP_GAP_DP = YoldaStyle.GAP;
+	public static final int STRIP_DP = 54, STRIP_BOTTOM_DP = 12, STRIP_GAP_DP = YoldaStyle.GAP;
 
 	/** Sütun genişliği: dar araç ekranında (720 dp altı) biraz dar, çalışma alanına yer kalsın. */
 	public static int widthDp(Context ctx) {

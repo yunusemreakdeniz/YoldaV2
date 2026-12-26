@@ -182,6 +182,14 @@ public final class YoldaTomTom {
 		return k.trim();
 	}
 
+	/** Harita karesi için anahtar (karelerin kotası ayrı, burada sayılmaz); yoksa ya da şu an sorulmamalıysa null. */
+	@Nullable
+	public static String tileKey(Context ctx) {
+		if (keyBad || (System.currentTimeMillis() < backoffUntil)) return null;
+		String k = prefs(ctx).getString(KEY, null);
+		return ((k == null) || k.trim().isEmpty()) ? null : k.trim();
+	}
+
 	/** Başka bir TomTom isteğinin yanıt kodu: 403 anahtarı, 429 kotayı kapatır (hız sınırıyla ortak). */
 	static void onCode(int code) {
 		if ((code == 401) || (code == 403)) keyBad = true;

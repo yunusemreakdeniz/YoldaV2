@@ -65,6 +65,7 @@ public final class YoldaMap extends View {
 	private final int bg, accent, light, deep;
 	private final Path path = new Path(), shape = new Path();
 	private final RectF rf = new RectF(), view = new RectF();
+	private final Paint flowPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 	private final Rect src = new Rect();
 	private final Matrix m = new Matrix(), inv = new Matrix(), tm = new Matrix();
 	private final Camera cam = new Camera();
@@ -135,10 +136,25 @@ public final class YoldaMap extends View {
 	private final GestureDetector tap;
 	private final ScaleGestureDetector pinch;
 
+	private boolean still, credit = true, flow;
+
 	public YoldaMap(Context ctx, Events events) {
+		this(ctx, events, 1);
+	}
+
+	/** Karttaki duran harita: dokunuşu almaz (kartın kendisi alır). {@code chip}: simge boyunda, çizgileri ince. */
+	public static YoldaMap still(Context ctx, boolean chip) {
+		YoldaMap m = new YoldaMap(ctx, null, chip ? .55f : 1);
+		m.still = true;
+		m.credit = !chip; // simge boyunda yazı sığmaz; dokununca açılan haritada yazıyor
+		m.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+		return m;
+	}
+
+	private YoldaMap(Context ctx, @Nullable Events events, float scale) {
 		super(ctx);
 		this.events = events;
-		d = getResources().getDisplayMetrics().density;
+		d = getResources().getDisplayMetrics().density * scale;
 		tp = 256 * (1 + (d - 1) * .35f);
 		YoldaStyle.Theme t = YoldaStyle.current(ctx);
 		accent = YoldaGlass.primary(ctx, YoldaKit.accent(ctx)) | 0xFF000000;
@@ -421,7 +437,7 @@ public final class YoldaMap extends View {
 	private void fit(double x0, double y0, double x1, double y1, float l, float t, float r, float b) {
 		placed = true;
 		pending = () -> {
-			float w = Math.max(80 * d, getWidth() - l - r), h = Math.max(80 * d, getHeight() - t - b);
+			float w = Math.max(Math.min(80 * d, getWidth() * .5f), getWidth() - l - r), h = Math.max(Math.min(80 * d, getHeight() * .4f), getHeight() - t - b);
 			double z = Math.log(Math.min(w / Math.max(1e-7, x1 - x0), h / Math.max(1e-7, y1 - y0)) / tp) / Math.log(2);
 			to.zoom = Math.max(4, Math.min(16.5, z));
 			to.x = (x0 + x1) / 2;
@@ -482,6 +498,13 @@ public final class YoldaMap extends View {
 	private void follow(@Nullable Follow f) {
 		follow = f;
 		following = (f != null);
+	}
+
+	/** Yolların canlı trafik renkleri (yalnız kullanıcının TomTom anahtarı varsa görünür). */
+	public void setTraffic(boolean on) {
+		if (flow == on) return;
+		flow = on;
+		invalidate();
 	}
 
 	/** Yakınlaş (+1) / uzaklaş (-1). */
@@ -559,6 +582,7 @@ public final class YoldaMap extends View {
 	@SuppressLint("ClickableViewAccessibility")
 	@Override
 	public boolean onTouchEvent(MotionEvent e) {
+		if (still) return false;
 		if ((e.getActionMasked() == MotionEvent.ACTION_DOWN) && (getParent() != null)) getParent().requestDisallowInterceptTouchEvent(true);
 		pinch.onTouchEvent(e);
 		if (!pinch.isInProgress()) tap.onTouchEvent(e);
@@ -669,7 +693,7 @@ public final class YoldaMap extends View {
 			if (((long) (x1 - x0 + 1) * (y1 - y0 + 1) <= 96) || (z <= 3)) break;
 			z--;
 		}
-		boolean fading = false, motion = YoldaMotion.motionOn();
+		boolean fading = false, motion = YoldaMotion.motionOn(), fl = flow && (z >= 6) && YoldaMapTiles.flow(getContext());
 		order.clear();
 		for (int y = y0; y <= y1; y++) {
 			for (int x = x0; x <= x1; x++) {
@@ -694,10 +718,22 @@ public final class YoldaMap extends View {
 			}
 		}
 		tile.setAlpha(255);
+		if (fl) for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { // trafik: haritanın üstüne kendi renginde
+			float l = (float) (x * ts - cur.x * s), t = (float) (y * ts - cur.y * s), r = (float) (l + ts), b = (float) (t + ts);
+			quad(l, t, r, b);
+			m.mapPoints(q);
+			if ((max(0) < 0) || (min(0) > w) || (max(1) < 0) || (min(1) > h)) continue;
+			int xx = Math.floorMod(x, n);
+			YoldaMapTiles.Tile a = YoldaMapTiles.get(YoldaMapTiles.FLOW | YoldaMapTiles.key(z, xx, y));
+			if ((a == null) || (now - a.at > YoldaMapTiles.FLOW_FRESH)) order.add(new double[]{1e6, z, xx, y}); // önce haritanın kendisi
+			if (a == null) continue;
+			rf.set(l, t, r, b);
+			c.drawBitmap(a.bmp, null, rf, flowPaint);
+		}
 		if (!order.isEmpty()) {
 			order.sort((a, b) -> Double.compare(a[0], b[0])); // aracın / ortanın yakını önce
 			missing.clear();
-			for (double[] o : order) missing.add(YoldaMapTiles.key((int) o[1], (int) o[2], (int) o[3]));
+			for (double[] o : order) missing.add(((o[0] == 1e6) ? YoldaMapTiles.FLOW : 0) | YoldaMapTiles.key((int) o[1], (int) o[2], (int) o[3]));
 			YoldaMapTiles.want(getContext(), missing);
 		}
 		return fading;
@@ -943,6 +979,7 @@ public final class YoldaMap extends View {
 
 	/** Harita verisinin kaynağı (lisans gereği hep görünür). */
 	private void credit(Canvas c, int w, int h) {
+		if (!credit) return;
 		ink.setTextAlign(Paint.Align.RIGHT);
 		ink.setTextSize(10 * d);
 		ink.setColor(0xA6FFFFFF);

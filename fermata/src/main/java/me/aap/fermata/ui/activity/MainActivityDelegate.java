@@ -2717,7 +2717,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		int vis = !show ? GONE : covered ? View.INVISIBLE : VISIBLE;
 		if (r.getVisibility() != vis) r.setVisibility(vis);
 		if (r.getLayoutParams() instanceof ConstraintLayout.LayoutParams rl) {
-			int top = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, isCarActivity() ? 14 : 18);
+			int top = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, isCarActivity() ? 4 : 6); // üst ve alt boşluk 12 dp (kullanıcı isteği 27 Ara)
 			if ((r.getPaddingTop() != top) || (r.getPaddingLeft() != toIntPx(ctx, 22)))
 				r.setPadding(toIntPx(ctx, 22), top, 0, toIntPx(ctx, me.aap.fermata.ui.view.YoldaRail.STRIP_BOTTOM_DP));
 			int w = toIntPx(ctx, me.aap.fermata.ui.view.YoldaRail.widthDp(ctx) + 22);
@@ -2731,7 +2731,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			// sütunlu düzen: ortak boşluklar (sütun → içerik 16, sağ ve alt 24); payın kalanı sayfanın içinde
 			int m = framed ? toIntPx(ctx, areaFull ? 10 : me.aap.fermata.ui.view.YoldaStyle.BODY_RIGHT) : 0;
 			int left = areaFull ? toIntPx(ctx, 32) : framed ? toIntPx(ctx, me.aap.fermata.ui.view.YoldaStyle.BODY_LEFT) : 0;
-			int top = framed ? (me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, isCarActivity() ? 10 : (areaFull ? 10 : 14))) : 0;
+			int top = framed ? (me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, areaFull ? 10 : isCarActivity() ? 0 : 2)) : 0;
 			if (pageBar) { // içerik sayfa çubuğunun yanında (yatay) / altında (dikey)
 				int s = toIntPx(ctx, me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP);
 				if (land) left = s;

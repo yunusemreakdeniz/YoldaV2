@@ -129,6 +129,38 @@ public class NavFragment extends MainActivityFragment {
 		if (a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) f.takePending();
 	}
 
+	/** Trafik haritası (Trafik kartı): hedef verilirse yolu, yoksa bulunulan yerin trafiği; seçili haritada açılır. */
+	static void openTraffic(MainActivityDelegate a, @Nullable String dest) {
+		if (dest != null) {
+			openOwn(a, dest, null);
+			return;
+		}
+		pendingTraffic = true;
+		if (a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) f.takePending();
+		Context ctx = a.getContext();
+		if (!own(ctx) || YoldaTomTom.isEnabled(ctx) || keyTold) return;
+		keyTold = true;
+		UiUtils.showInfo(ctx, "Yolda haritasında canlı trafik için Ayarlar'a ücretsiz TomTom anahtarı ekle ya da üstten Google'a geç");
+	}
+
+	private static boolean pendingTraffic, keyTold;
+
+	/** Harita seçimi hapı: Yolda / Google (Waze seçiliyse Waze). Bütün kartlar ve navigasyon aynı seçimi kullanır. */
+	static View mapSwitch(Context ctx, Runnable changed) {
+		boolean own = own(ctx);
+		LinearLayout l = YoldaKit.segmented(ctx, new String[]{"Yolda", waze(ctx) ? "Waze" : "Google"}, own ? 0 : 1, i -> {
+			if ((i == 0) == own(ctx)) return;
+			prefs(ctx).edit().putBoolean("nav_own", i == 0).apply();
+			changed.run();
+		});
+		GradientDrawable g = new GradientDrawable();
+		g.setCornerRadius(16 * ctx.getResources().getDisplayMetrics().density);
+		g.setColor(YoldaMap.glass(ctx));
+		l.setBackground(g);
+		l.setTag("harita_secimi");
+		return l;
+	}
+
 	/** Hazır yer araması mı ("benzin istasyonu", "otopark"…). */
 	static boolean isKind(@Nullable String dest) {
 		for (Kind k : KINDS) if (k.query().equals(dest)) return true;
@@ -153,6 +185,15 @@ public class NavFragment extends MainActivityFragment {
 
 	private void takePending() {
 		if ((map == null) || !live) return; // sayfa kurulunca alınır
+		if (pendingTraffic) {
+			pendingTraffic = false;
+			if ((mode == Mode.LIST) || (mode == Mode.PREVIEW)) close();
+			if (google()) {
+				webTarget = "";
+				loadWeb(YoldaGoogleMap.trafficUrl(YoldaGuide.me(), waze(requireContext())));
+			}
+			return;
+		}
 		if (pendingGo != null) {
 			String[] g = pendingGo;
 			pendingGo = null;
@@ -218,6 +259,7 @@ public class NavFragment extends MainActivityFragment {
 				close();
 				return true;
 			}
+			if (google() && (web != null) && web.back()) return true;
 		}
 		return super.onBackPressed();
 	}
@@ -291,6 +333,7 @@ public class NavFragment extends MainActivityFragment {
 		root.removeCallbacks(follow);
 		root.setKeepScreenOn(false);
 		root.removeAllViews();
+		dropWeb();
 		map = null;
 		over = null;
 		input = null;
@@ -334,6 +377,7 @@ public class NavFragment extends MainActivityFragment {
 			}
 		});
 		root.addView(map, new FrameLayout.LayoutParams(-1, -1));
+		if ((web != null) && (web.getParent() instanceof ViewGroup g)) g.removeView(web); // ekran döndü: aynı sayfa sürer
 		over = new FrameLayout(ctx);
 		root.addView(over, new FrameLayout.LayoutParams(-1, -1));
 		double[] me = YoldaGuide.me();
@@ -371,6 +415,9 @@ public class NavFragment extends MainActivityFragment {
 		shownStep = null;
 		root.removeCallbacks(follow);
 		root.setKeepScreenOn((m == Mode.DRIVE) || (m == Mode.MIRROR));
+		if (own(ctx)) dropWeb();
+		map.setVisibility(google() ? View.INVISIBLE : View.VISIBLE);
+		map.setTraffic((m == Mode.EXPLORE) || (m == Mode.PREVIEW) || (m == Mode.MIRROR));
 		switch (m) {
 			case EXPLORE -> explore(ctx);
 			case LIST -> {
@@ -388,6 +435,7 @@ public class NavFragment extends MainActivityFragment {
 		if (!YoldaMotion.motionOn()) return;
 		for (int i = 0; i < over.getChildCount(); i++) { // parçalar ardı ardına yerine süzülür
 			View v = over.getChildAt(i);
+			if (v == web) continue;
 			boolean top = (((FrameLayout.LayoutParams) v.getLayoutParams()).gravity & Gravity.BOTTOM) != Gravity.BOTTOM;
 			v.setAlpha(0);
 			v.setTranslationY(dp(top ? -14 : 18));
@@ -437,13 +485,111 @@ public class NavFragment extends MainActivityFragment {
 
 	// ---- keşif ----
 
+	/** Google (ya da Waze) seçili ve keşifteyiz: haritanın yerinde onların sayfası. */
+	private boolean google() {
+		return (mode == Mode.EXPLORE) && (getContext() != null) && !own(requireContext());
+	}
+
+	@Nullable
+	private YoldaGoogleMap web;
+	/** Google sayfasında yolu gösterilen hedef; yoksa boş. */
+	private String webTarget = "";
+	/** Sayfadan çıkıp dönünce kaldığı yer. */
+	private static String webUrl = "";
+	private static String webDest = "";
+
+	private void dropWeb() {
+		if (web == null) return;
+		webUrl = web.url();
+		webDest = webTarget;
+		if (web.getParent() instanceof ViewGroup g) g.removeView(web);
+		web.destroy();
+		web = null;
+	}
+
+	private void loadWeb(String url) {
+		if (web != null) web.load(url);
+		if (startPill != null) startPill.setVisibility(webTarget.isEmpty() ? View.GONE : View.VISIBLE);
+		placeWeb();
+	}
+
+	@Nullable
+	private TextView startPill;
+
+	/** Google sayfasının yeri: üstteki satır(lar)ın altı; hedef varken "Başlat" düğmesinin üstü. */
+	private void placeWeb() {
+		if ((web == null) || !(web.getLayoutParams() instanceof FrameLayout.LayoutParams lp)) return;
+		int b = footer() + (webTarget.isEmpty() ? 0 : dp(60));
+		if (lp.bottomMargin == b) return;
+		lp.bottomMargin = b;
+		web.setLayoutParams(lp);
+	}
+
+	private void googlePane(Context ctx, int top) {
+		int m = dp(12), bot = footer();
+		boolean fresh = web == null;
+		if (fresh) web = new YoldaGoogleMap(ctx, dp(24), () -> {
+			if (!webTarget.isEmpty() && isAdded()) navigateTo(requireContext(), webTarget, false);
+		});
+		else if (web.getParent() instanceof ViewGroup g) g.removeView(web);
+		over.addView(web, 0, at(-1, -1, Gravity.TOP, m, top, m, bot));
+		startPill = YoldaKit.pill(ctx, (waze(ctx) ? "Waze" : "Google Haritalar") + "'da başlat", YoldaKit.Kind.PRIMARY, R.drawable.yi_nav,
+				v -> navigateTo(ctx, webTarget, false));
+		over.addView(startPill, at(wide() ? dp(320) : -1, dp(52), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, m, 0, m, bot));
+		if (fresh) {
+			webTarget = webDest;
+			loadWeb(webUrl.isEmpty() ? YoldaGoogleMap.trafficUrl(YoldaGuide.me(), waze(ctx)) : webUrl);
+		} else {
+			startPill.setVisibility(webTarget.isEmpty() ? View.GONE : View.VISIBLE);
+			placeWeb();
+		}
+	}
+
+	/** Hedefe giden yolu Google sayfasında göster. Waze'in sayfası yol çizmez: doğrudan uygulaması başlar. */
+	private void webGo(Context ctx, String dest) {
+		if (waze(ctx)) {
+			navigateTo(ctx, dest, false);
+			return;
+		}
+		webTarget = dest;
+		loadWeb(YoldaTraffic.mapsUrl(dest));
+	}
+
+	private void switched() {
+		if (!live || !isAdded()) return;
+		if (own(requireContext())) dropWeb();
+		webUrl = webDest = webTarget = ""; // öteki harita bulunulan yerden başlar
+		show(Mode.EXPLORE);
+	}
+
 	private void explore(Context ctx) {
-		int m = dp(12), top = header(), bot = footer(), w = root.getWidth();
-		boolean wide = wide();
-		int sw = wide ? Math.min(dp(460), w - m * 3 - dp(52)) : (w - m * 3 - dp(52));
+		int m = dp(12), top = header(), bot = footer(), w = root.getWidth(), g8 = dp(8), pw = dp(164);
+		boolean wide = wide(), goog = !own(ctx);
+		// geniş ekranda harita seçimi aramanın yanında, dar ekranda altında
+		int free = w - m * 2 - g8 - dp(52);
+		boolean beside = wide && (free - g8 - pw >= dp(230));
+		int sw = beside ? Math.min(dp(460), free - g8 - pw) : wide ? Math.min(dp(460), free) : (w - m * 3 - dp(52));
+		int places = (goog && beside && (free - pw - g8 - 2 * (dp(52) + g8) >= dp(230))) ? 2 : 0; // kartlar yok: Ev ve İş üst satırda
+		if (places > 0) sw = Math.min(sw, free - pw - g8 - 2 * (dp(52) + g8));
+		if (goog) googlePane(ctx, top + dp(56) + g8 + (beside ? 0 : (dp(52) + g8)));
+		mapPill = mapSwitch(ctx, this::switched);
+		over.addView(mapPill, at(pw, dp(52), Gravity.TOP | Gravity.START, beside ? (m + sw + g8) : m, top + (beside ? dp(2) : (dp(56) + g8)), 0, 0));
+		for (int i = 0; i < places; i++) {
+			String key = (i == 0) ? "nav_home" : "nav_work", name = (i == 0) ? "Ev" : "İş";
+			over.addView(round(ctx, (i == 0) ? R.drawable.yi_home_fill : R.drawable.yi_work, name + ": yol tarifi", v -> {
+				String to = savedPlace(ctx, key);
+				if (to == null) setPlace(ctx, key, name);
+				else go(to, name, false);
+			}), at(dp(52), dp(52), Gravity.TOP | Gravity.START, m + sw + g8 * 2 + pw + i * (dp(52) + g8), top + dp(2), 0, 0));
+		}
 		over.addView(searchBox(ctx), at(sw, dp(56), Gravity.TOP | Gravity.START, m, top, 0, 0));
 		over.addView(round(ctx, R.drawable.yi_settings, "Navigasyon seçenekleri", v -> options()),
 				at(dp(52), dp(52), Gravity.TOP | Gravity.END, 0, top + dp(2), m, 0));
+		if (goog) {
+			addSuggestions(ctx, at(Math.max(sw, dp(300)), -2, Gravity.TOP | Gravity.START, m, top + dp(64), 0, m));
+			restoreTyped();
+			return;
+		}
 		cards = cards(ctx, wide);
 		over.addView(cards, at(-1, dp(68), Gravity.BOTTOM, 0, 0, 0, bot));
 		LinearLayout side = YoldaKit.vbox(ctx);
@@ -464,6 +610,13 @@ public class NavFragment extends MainActivityFragment {
 		over.addView(side, at(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, m, bot + dp(68 + 26)));
 		addSuggestions(ctx, at(sw, -2, Gravity.TOP | Gravity.START, m, top + dp(64), 0, m));
 		if (map != null) map.setCredit(0, bot + dp(68));
+		restoreTyped();
+	}
+
+	@Nullable
+	private View mapPill;
+
+	private void restoreTyped() {
 		if (!typed.isEmpty() && (input != null)) {
 			input.setText(typed);
 			input.setSelection(typed.length());
@@ -656,6 +809,7 @@ public class NavFragment extends MainActivityFragment {
 		sugBox.setVisibility(v);
 		((View) sugBox.getParent()).setVisibility(v);
 		if (cards != null) cards.setVisibility(on ? View.INVISIBLE : View.VISIBLE); // öneriler kartların üstüne binmesin
+		if ((mapPill != null) && (((FrameLayout.LayoutParams) mapPill.getLayoutParams()).leftMargin == dp(12))) mapPill.setVisibility(v == View.VISIBLE ? View.INVISIBLE : View.VISIBLE);
 	}
 
 	private void suggest(Context ctx, String q) {
@@ -877,6 +1031,13 @@ public class NavFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		if (remember) keep(ctx, dest);
 		typed = "";
+		if (google()) {
+			hideKeyboard();
+			if (input != null) input.setText("");
+			sugVisible(false);
+			webGo(ctx, dest);
+			return;
+		}
 		target = dest;
 		targetName = name;
 		plans = null;
@@ -1443,6 +1604,12 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	// ---- testler ----
+
+	/** Test: Google sayfası açık mı, adresi ne; Yolda haritası görünürken boş. */
+	@VisibleForTesting
+	String googleForTest() {
+		return ((web == null) || !web.isAttachedToWindow()) ? "" : web.url();
+	}
 
 	/** Test: hazır yollarla önizleme (ağ yok). */
 	@VisibleForTesting

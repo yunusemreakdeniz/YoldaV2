@@ -37,6 +37,11 @@ public class YoldaSeekLine extends View {
 	private final Paint wp = new Paint(Paint.ANTI_ALIAS_FLAG);
 	@Nullable
 	private Listener listener;
+	/** Sürüklerken parmağın üstünde gidilecek süre (şarkının süresi, ms); yazı yoksa null. */
+	@Nullable
+	private java.util.function.LongSupplier bubble;
+	private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+	private long soughtAt;
 
 	public YoldaSeekLine(Context ctx) {
 		super(ctx);
@@ -68,6 +73,16 @@ public class YoldaSeekLine extends View {
 		invalidate();
 	}
 
+	public void setColors(int track, int played) {
+		bg.setColor(track);
+		fg.setColor(played);
+		invalidate();
+	}
+
+	public void setBubble(@Nullable java.util.function.LongSupplier durationMs) {
+		bubble = durationMs;
+	}
+
 	public void setSeekable(boolean s) {
 		seekable = s;
 	}
@@ -77,7 +92,8 @@ public class YoldaSeekLine extends View {
 	}
 
 	public void setProgress(float f) {
-		if (dragging) return;
+		// sardıktan sonra oynatıcı yeni yerine geçene dek eski yer bildiriliyor: çizgi geri sıçramasın
+		if (dragging || (android.os.SystemClock.uptimeMillis() - soughtAt < 900)) return;
 		f = Math.max(0f, Math.min(1f, f));
 		if (Math.abs(f - frac) > 0.0005f) {
 			frac = f;
@@ -103,12 +119,30 @@ public class YoldaSeekLine extends View {
 			wp.setColor(fg.getColor());
 			line.draw(c, wp, l + h / 2, x, y, 5.5f * d, 30 * d);
 			if (seekable) c.drawCircle(x, y, dragging ? thin * 2.2f : thin * 1.35f, knob);
+			bubble(c, x, y);
 			if (more) postInvalidateDelayed(YoldaWave.FRAME);
 			return;
 		}
 		c.drawRoundRect(l, y - h / 2, r, y + h / 2, h, h, bg);
 		c.drawRoundRect(l, y - h / 2, Math.max(l + h, x), y + h / 2, h, h, fg);
 		if (seekable) c.drawCircle(x, y, dragging ? thin * 2.2f : thin * 1.35f, knob);
+		bubble(c, x, y);
+	}
+
+	private void bubble(Canvas c, float x, float y) {
+		if (!dragging || (bubble == null)) return;
+		long ms = bubble.getAsLong();
+		if (ms <= 0) return;
+		float d = getResources().getDisplayMetrics().density;
+		String s = me.aap.fermata.ui.fragment.MusicFragment.fmt((long) (ms * frac) / 1000);
+		tp.setTextSize(17 * d);
+		tp.setFakeBoldText(true);
+		tp.setTextAlign(Paint.Align.CENTER);
+		float w = tp.measureText(s) / 2 + 12 * d, cx = Math.max(w, Math.min(getWidth() - w, x)), b = y - 16 * d, t = b - 32 * d;
+		tp.setColor(0xF2FFFFFF);
+		c.drawRoundRect(cx - w, t, cx + w, b, 16 * d, 16 * d, tp);
+		tp.setColor(0xFF14141A);
+		c.drawText(s, cx, (t + b) / 2 - (tp.ascent() + tp.descent()) / 2, tp);
 	}
 
 	@Override
@@ -127,6 +161,7 @@ public class YoldaSeekLine extends View {
 			}
 			case MotionEvent.ACTION_UP -> {
 				dragging = false;
+				soughtAt = android.os.SystemClock.uptimeMillis();
 				frac = f;
 				invalidate();
 				if (listener != null) listener.onSeek(f);

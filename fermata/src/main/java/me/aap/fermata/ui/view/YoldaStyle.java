@@ -1151,10 +1151,10 @@ public final class YoldaStyle {
 
 	/**
 	 * Sol sütunlu düzende (v5) bütün sayfaların ortak boşlukları (kullanıcı onayı 25 Ara): sütun → içerik 16, sağ kenar
-	 * 24, alt çizgi "Merhaba Yolda" ile aynı (24), kart / düğme araları 10 dp. Kenarın bir kısmı çalışma alanının dış
+	 * 24, üstte ve altta 12, alt çizgi "Merhaba Yolda" ile aynı, kart / düğme araları 10 dp. Kenarın bir kısmı çalışma alanının dış
 	 * payı (BODY_*), kalan {@link #INSET} sayfanın iç payı (kartın ışıltısı alanın kenarında kesilmesin).
 	 */
-	public static final int INSET = 8, TOP = 12, GAP = 10, TITLE_ROW = 52, BODY_LEFT = 8, BODY_RIGHT = 16, BODY_BOTTOM = 16;
+	public static final int INSET = 8, TOP = 12, GAP = 10, TITLE_ROW = 52, BODY_LEFT = 8, BODY_RIGHT = 16, BODY_BOTTOM = 4;
 
 	/**
 	 * Arama kutusu altta sabit olan sayfa: sol sütunlu düzende liste kutunun üstünde biter (kutunun arkasındaki karartma
