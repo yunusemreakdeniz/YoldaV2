@@ -3199,12 +3199,28 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Kartın alt yazısı karta tam sığmıyorsa yarım görünmesin (satırlar yerleştikten sonra bakılır). */
 	private static void hideShortSub(View card) {
 		if (!(card instanceof LinearLayout f) || (f.getChildCount() < 4) || !(f.getChildAt(3) instanceof TextView st)) return;
-		f.post(() -> {
+		Runnable check = () -> {
 			// yer yetmeyince Android yazının kutusunu kısaltıyor (taşma ölçülmüyor): satır kutuya sığıyor mu bakılır
-			if ((st.getLayout() != null) && (st.getVisibility() != View.GONE)
-					&& (st.getLayout().getHeight() + st.getPaddingTop() + st.getPaddingBottom() > st.getHeight() + 1))
-				st.setVisibility(View.GONE);
-		});
+			if ((f.getHeight() > 0) && (st.getVisibility() != View.GONE) && (halfText(f, st)
+					|| ((f.getChildAt(2) instanceof TextView ti) && halfText(f, ti)))) st.setVisibility(View.GONE);
+		};
+		f.post(check);
+		if (f.getTag(R.id.yolda_shrink_base) != null) return;
+		f.setTag(R.id.yolda_shrink_base, Boolean.TRUE);
+		// ad iki satıra bölününce ya da değer sonradan gelince de bakılır ("56 dk · kaldı" araçta yarım kalıyordu, 26 Ara)
+		View.OnLayoutChangeListener again = (v, l, t, r, b, ol, ot, or, ob) -> {
+			if ((r - l == or - ol) && (b - t == ob - ot) && (t == ot)) return;
+			f.removeCallbacks(check);
+			f.post(check);
+		};
+		st.addOnLayoutChangeListener(again);
+		f.getChildAt(2).addOnLayoutChangeListener(again);
+	}
+
+	/** Yazının satırları kendi kutusuna ya da karta sığmıyor. */
+	private static boolean halfText(View card, TextView x) {
+		return (x.getLayout() != null) && ((x.getBottom() > card.getHeight())
+				|| (x.getLayout().getHeight() + x.getPaddingTop() + x.getPaddingBottom() > x.getHeight() + 1));
 	}
 
 	/**
@@ -3217,7 +3233,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			String s = ti.getText().toString();
 			android.text.TextPaint p = new android.text.TextPaint(ti.getPaint());
 			p.setTextSize(12 * sp);
-			if ((r <= l) || (p.measureText(s) <= r - l) || (ti.getMaxLines() == 2)) return;
+			if ((r <= l) || (p.measureText(s) <= r - l - dp(2)) || (ti.getMaxLines() == 2)) return; // sınırda sığan ad da ikinci satıra taşıyordu
 			int side = dp(10);
 			int avail = f.getWidth() - 2 * side;
 			float size = 13;
@@ -3253,7 +3269,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ti.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
 			android.text.TextPaint p = new android.text.TextPaint(ti.getPaint());
 			p.setTextSize(12 * ti.getResources().getDisplayMetrics().scaledDensity);
-			if ((r > l) && (p.measureText(c.title()) > r - l) && !shortName.contentEquals(ti.getText()))
+			if ((r > l) && (p.measureText(c.title()) > r - l - 2) && !shortName.contentEquals(ti.getText()))
 				ti.post(() -> ti.setText(shortName));
 		});
 	}
