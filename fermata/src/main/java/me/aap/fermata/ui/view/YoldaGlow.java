@@ -176,7 +176,6 @@ public final class YoldaGlow extends Drawable {
 		int scene = YoldaSky.current();
 		world.want(bd.width(), bd.height(), sceneColor(), scene);
 		world.step(now, go, play);
-		if (go) steppedAt = now;
 		world.draw(c, bd, now, motion, play);
 		if ((sea != null) && (world.frame() != null)) wave(c, bd, now, go, play);
 		// kapalı havanın kendisi sahnede; üstüne yalnız düşen yağmur ve kar gelir (elle seçilen efekt her zaman)
@@ -188,9 +187,10 @@ public final class YoldaGlow extends Drawable {
 		}
 		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
 		unscheduleSelf(tick);
-		boolean flow = go && (YoldaWorld.flows() || fall || ((sea != null) && play));
+		boolean flow = go && (fall || play); // ses ve yağış yokken manzara durur, kare harcanmaz
+		if (flow) steppedAt = now;
 		if (world.fading() || flow) {
-			int gap = Math.max(minFrameMs, world.fading() ? 33 : fall ? 40 : 50);
+			int gap = (fall && !play) ? Math.max(minFrameMs, 40) : SMOOTH;
 			scheduleSelf(tick, now + (hold ? Math.max(gap, 90) : gap));
 		}
 	}
@@ -440,6 +440,8 @@ public final class YoldaGlow extends Drawable {
 		else if (anim) scheduleSelf(tick, now + Math.max(holding(now) ? Math.max(50, minFrameMs) : minFrameMs, YoldaSky.frameMs(scene)));
 	}
 
+	/** Akıcı hareketin kare aralığı: 60 Hz ekranda tam iki tazelemede bir. 33 olunca kimi kare üçüncüye kayıyor, hareket kesik görünüyordu. */
+	static final int SMOOTH = 28;
 	private long steppedAt, flowedAt;
 	private boolean paused;
 
@@ -462,12 +464,12 @@ public final class YoldaGlow extends Drawable {
 
 	/**
 	 * Dalgalar: çalan sesle kabarır, ses yokken ağır ağır süzülür (araçta daha seyrek kareyle). Camların gördüğü görüntü
-	 * çizgilerden seyrek yenilenir. Kaydırırken, radar uyarısında ve animasyonlar kapalıyken kare harcanmaz.
+	 * çizgilerden seyrek yenilenir. Kaydırırken camlar yenilenmez; radar uyarısında ve animasyonlar kapalıyken kare harcanmaz.
 	 */
 	private void drawWaves(Canvas c, Rect bd, long now, boolean motion) {
 		boolean car = minFrameMs > 0, go = motion && drift && !paused && (alert == 0), hold = holding(now);
 		boolean live = go && YoldaArt.playing(), more = false;
-		int gap = live ? (car ? 50 : 33) : (car ? 80 : 50);
+		int gap = SMOOTH;
 		worldColor = waveColor;
 		int to = (alert != 0) ? alert : (metal != null) ? 0 : sceneColor(); // uyarıda bütün kumaş uyarının renginde; yoksa çalan kapağın ya da temanın
 		if (to != wavedAs) {
@@ -476,12 +478,12 @@ public final class YoldaGlow extends Drawable {
 			waves.tint((alert != 0) ? tone(alert) : seaTone(wavedAs));
 			if (!ease) lens.flow();
 		}
-		if (go && !hold) {
+		if (go) {
 			if (now - steppedAt >= gap - 6) {
 				more = waves.step(now, live, true); // ses yokken de ağır ağır süzülür
 				beat = live ? waves.swell() : 0f;
 				if (more) steppedAt = now;
-				if (more && (now - flowedAt >= (live ? (car ? 150 : 80) : (car ? 400 : 250)))) {
+				if (more && !hold && (now - flowedAt >= (live ? (car ? 80 : 50) : (car ? 160 : 110)))) { // camın içi dışarıdan geri kalmasın
 					flowedAt = now;
 					lens.flow();
 				}
@@ -498,7 +500,6 @@ public final class YoldaGlow extends Drawable {
 		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
 		unscheduleSelf(tick);
 		if (more) scheduleSelf(tick, Math.max(now + 8, steppedAt + gap));
-		else if (go && hold) scheduleSelf(tick, holdUntil + 20);
 	}
 
 	private android.graphics.LinearGradient shade;

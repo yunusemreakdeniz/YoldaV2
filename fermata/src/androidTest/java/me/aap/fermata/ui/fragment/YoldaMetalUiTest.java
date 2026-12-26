@@ -109,13 +109,13 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		assertEquals(YoldaMetal.LENS, YoldaMetal.kind(ctx()));
 		tap("Metalin camı: Düz metal");
 		assertFalse("Düz metalde zemin camdan geçmez", YoldaGlass.lens(ctx()));
-		assertEquals("Dalga seçili gelir", me.aap.fermata.ui.view.YoldaWorld.WAVES, me.aap.fermata.ui.view.YoldaWorld.kind(ctx()));
+		assertEquals("Manzara seçili gelir", me.aap.fermata.ui.view.YoldaWorld.LIVE, me.aap.fermata.ui.view.YoldaWorld.kind(ctx()));
 		tap("Arka plan: Sade ışık");
 		assertFalse("Sade seçilmedi", me.aap.fermata.ui.view.YoldaWorld.backed(ctx()));
-		tap("Arka plan: Hareketli yol");
-		assertTrue("Yol seçilmedi", me.aap.fermata.ui.view.YoldaWorld.on(ctx()));
 		tap("Arka plan: Dalga");
-		assertFalse("Yol kalkmadı", me.aap.fermata.ui.view.YoldaWorld.on(ctx()));
+		assertEquals("Dalga seçilmedi", me.aap.fermata.ui.view.YoldaWorld.WAVES, me.aap.fermata.ui.view.YoldaWorld.kind(ctx()));
+		tap("Arka plan: Manzara");
+		assertTrue("Manzara seçilmedi", me.aap.fermata.ui.view.YoldaWorld.on(ctx()));
 		tap("Dalgalar: Kapalı");
 		assertEquals(YoldaMetal.OFF, YoldaMetal.waves(ctx()));
 		for (String[] g : YoldaMetal.GAUGES) {
