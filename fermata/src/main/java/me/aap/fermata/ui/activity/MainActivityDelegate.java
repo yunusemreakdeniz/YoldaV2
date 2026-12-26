@@ -2476,9 +2476,6 @@ public class MainActivityDelegate extends ActivityDelegate
 			}
 		});
 		host.post(this::applyYoldaRail);
-		yoldaStep("arama ekranı", () -> me.aap.fermata.ui.view.YoldaCallScreen.start(this)); // çalışma alanında arama ekranı
-		yoldaStep("yol şeridi", () -> me.aap.fermata.ui.view.YoldaNavStrip.install(this)); // Maps yol tarifi
-		yoldaStep("bekleme saati", () -> me.aap.fermata.ui.view.YoldaIdleClock.install(this, host)); // ayardan açılır
 	}
 
 	/** v5'te düzenden çıkarılan kabuk düğmeleri: yerine dönmeleri için sıra ve yerleşim. */
@@ -3817,6 +3814,10 @@ public class MainActivityDelegate extends ActivityDelegate
 				// açılış bekçisi hiç çalışmıyordu (boş ekran + kabuk)
 				yoldaStep("sesli düğme", () -> addVoiceButton(cl));
 				yoldaStep("sol sütun", () -> installYoldaRail(cl));
+				// sütunun içinden değil, ayrı adım: sütun kurulamazsa bunlar da kayboluyordu
+				yoldaStep("arama ekranı", () -> me.aap.fermata.ui.view.YoldaCallScreen.start(this)); // çalışma alanında arama ekranı
+				yoldaStep("yol şeridi", () -> me.aap.fermata.ui.view.YoldaNavStrip.install(this)); // Maps yol tarifi
+				yoldaStep("bekleme saati", () -> me.aap.fermata.ui.view.YoldaIdleClock.install(this, cl)); // ayardan açılır
 				yoldaStep("açılış ekranı", () -> showYoldaSplash(cl));
 				yoldaStep("kabuk gizle", () -> hideShell(false)); // yüzen kabuk hiçbir yerde yok
 			} else if (isCarActivity()) {

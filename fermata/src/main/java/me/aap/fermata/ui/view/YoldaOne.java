@@ -244,7 +244,7 @@ public final class YoldaOne {
 					c.restore();
 				}
 			}
-			long gap = (play || (ph < SWEEP)) ? (YoldaGlow.holding(now) ? 120 : car ? 66 : 33) : (SWEEP_EVERY - ph);
+			long gap = (ph < SWEEP) ? (YoldaGlow.holding(now) ? 90 : YoldaGlow.SMOOTH) : play ? (YoldaGlow.holding(now) ? 120 : car ? 66 : 33) : (SWEEP_EVERY - ph);
 			scheduleSelf(tick, now + gap);
 		}
 
@@ -272,13 +272,16 @@ public final class YoldaOne {
 
 	// ---- alt şerit ----
 
-	/** Dört düğmenin tek camı: seçilen düğmenin altında sıvı bir ışık vardır, parmağa doğru uzayıp toplanarak kayar. */
+	/**
+	 * Dört düğmenin tek camı: dokunulan düğmenin altında ışık belirir ve söner. Kalıcı seçim yok: ana sayfada hiçbir
+	 * düğme seçili değil; eskiden son dokunulan (ör. TV) ana sayfaya dönünce de işaretli kalıyordu.
+	 */
 	public static final class Dock extends LinearLayout {
-		private static int chosen;
+		private int chosen = -1;
+		private float lit;
+		private long at, frame;
 		private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final float d;
-		private float l = -1, r = -1;
-		private long last;
 		private int fillH;
 
 		public Dock(Context ctx, boolean car) {
@@ -303,40 +306,41 @@ public final class YoldaOne {
 
 		public void choose(int i) {
 			chosen = i;
-			last = 0;
+			at = frame = SystemClock.uptimeMillis();
 			invalidate();
+		}
+
+		/** Şu an parlayan düğme (testler); yoksa -1. */
+		public int marked() {
+			return (lit > .01f) ? chosen : -1;
 		}
 
 		@Override
 		protected void onDraw(@NonNull Canvas c) {
 			super.onDraw(c);
-			if (getChildCount() == 0) return;
-			View v = getChildAt(Math.max(0, Math.min(getChildCount() - 1, chosen)));
-			float in = 5 * d, tl = v.getLeft() + in, tr = v.getRight() - in, h = getHeight();
+			if ((chosen < 0) || (chosen >= getChildCount())) return;
 			long now = SystemClock.uptimeMillis();
-			if ((l < 0) || YoldaMotion.still()) {
-				l = tl;
-				r = tr;
-			} else { // önde giden kenar hızlı, arkadaki yavaş: ışık uzar, sonra toplanır
-				float dt = (last == 0) ? .016f : Math.min(.05f, (now - last) / 1000f);
-				boolean right = tl > l;
-				l += (tl - l) * Math.min(1f, dt * (right ? 9 : 20));
-				r += (tr - r) * Math.min(1f, dt * (right ? 20 : 9));
+			boolean on = now - at < 260;
+			float dt = Math.min(.05f, (now - frame) / 1000f);
+			frame = now;
+			lit += ((on ? 1f : 0f) - lit) * Math.min(1f, dt * (on ? 22 : 7));
+			if (!on && ((lit < .02f) || YoldaMotion.still())) {
+				lit = 0;
+				chosen = -1;
+				return;
 			}
-			last = now;
+			View v = getChildAt(chosen);
+			float in = 5 * d, tl = v.getLeft() + in, tr = v.getRight() - in, h = getHeight();
 			if (fillH != getHeight()) {
 				fillH = getHeight();
 				p.setShader(new LinearGradient(0, in, 0, h - in, 0x52FFFFFF, 0x1AFFFFFF, Shader.TileMode.CLAMP));
 			}
 			float q = (h - 2 * in) / 2;
-			c.drawRoundRect(l, in, r, h - in, q, q, p);
-			c.drawRoundRect(l, in, r, h - in, q, q, line);
-			if (Math.abs(l - tl) + Math.abs(r - tr) > 1) postInvalidateOnAnimation();
-			else {
-				l = tl;
-				r = tr;
-				last = 0;
-			}
+			p.setAlpha(Math.round(255 * lit));
+			line.setAlpha(Math.round(0x66 * lit));
+			c.drawRoundRect(tl, in, tr, h - in, q, q, p);
+			c.drawRoundRect(tl, in, tr, h - in, q, q, line);
+			postInvalidateOnAnimation();
 		}
 	}
 

@@ -22,18 +22,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import me.aap.fermata.ui.fragment.YoldaLog;
-import me.aap.fermata.ui.fragment.YoldaRadar;
 
 /**
  * Canlı sahne: Liquid camın arkasındaki dünya. Resmi {@link YoldaWorldArt} arka planda bir kez çizer; burada yalnız
- * gösterilir (renk değişince yumuşak geçiş) ve yolda akan ışık izleri her karede tek çizimle üstüne eklenir. İzler
- * aracın hızıyla akar, çalan sesle parlar. Camlar aynı resmin bulanık kopyasını gösterir ({@link YoldaLens}).
+ * gösterilir (renk değişince yumuşak geçiş) ve yoldaki ışık izleri tek çizimle üstüne eklenir. Yol akmaz (kullanıcı
+ * isteği 26 Ara); izler yalnız çalan sesle parlar, ses yokken hiç kare harcanmaz. Camlar aynı resmin bulanık kopyasını gösterir ({@link YoldaLens}).
  */
 public final class YoldaWorld {
 	public static final String PREF = "world_bg";
-	/** Dalga (varsayılan, kullanıcı isteği 26 Ara: hareketli yol beğenilmedi), hareketli yol ya da yalnız ışık. Eski "live" kaydı dalga sayılır. */
-	public static final String WAVES = "waves", LIVE = "road", PLAIN = "plain";
-	public static final String[][] KINDS = {{WAVES, "Dalga"}, {PLAIN, "Sade ışık"}, {LIVE, "Hareketli yol"}};
+	/** Duran manzara (varsayılan, kullanıcı isteği 26 Ara), ipek dalga ya da yalnız ışık. Eski "live" ve "waves" kayıtları manzara sayılır. */
+	public static final String WAVES = "silk", LIVE = "road", PLAIN = "plain";
+	public static final String[][] KINDS = {{LIVE, "Manzara"}, {WAVES, "Dalga"}, {PLAIN, "Sade ışık"}};
 	/** Resmin en çok kaç noktası olsun (≈2 MB). */
 	private static final int PIXELS = 450_000, FROST = 6;
 	private static final long FADE_MS = 700;
@@ -82,14 +81,14 @@ public final class YoldaWorld {
 		return YoldaGlass.liquid(ctx) && !PLAIN.equals(kind(ctx));
 	}
 
-	/** Hareketli yol seçili mi: yalnız Liquid görünümlerinde. */
+	/** Manzara seçili mi: yalnız Liquid görünümlerinde. */
 	public static boolean on(Context ctx) {
 		return YoldaGlass.liquid(ctx) && LIVE.equals(kind(ctx));
 	}
 
 	public static String kind(Context ctx) {
-		String k = YoldaStyle.prefs(ctx).getString(PREF, WAVES);
-		return PLAIN.equals(k) ? PLAIN : LIVE.equals(k) ? LIVE : WAVES;
+		String k = YoldaStyle.prefs(ctx).getString(PREF, LIVE);
+		return PLAIN.equals(k) ? PLAIN : WAVES.equals(k) ? WAVES : LIVE;
 	}
 
 	public static void setKind(Context ctx, String k) {
@@ -199,8 +198,7 @@ public final class YoldaWorld {
 
 	// ---- ışık izleri ----
 
-	private float phase = 3f;
-	private long last;
+	private static final float PHASE = 3f;
 	private final float[] verts = new float[T * STEPS * 4 * 2], deep = new float[T * STEPS], seen = new float[T * STEPS];
 	private final int[] cols = new int[T * STEPS * 4], trail = new int[T];
 	private static final short[] INDEX = index();
@@ -243,18 +241,13 @@ public final class YoldaWorld {
 		}
 	}
 
-	/** Bir adım: izler hızla akar, sesle parlar. {@code go} değilse yerinde durur. */
+	/** Bir adım: izler sesle parlar. {@code go} değilse durur. */
 	void step(long now, boolean go, boolean play) {
-		float dt = Math.max(0f, Math.min(.15f, (now - last) / 1000f));
-		last = now;
 		if (!go) {
 			ear.rest(now);
 			return;
 		}
 		ear.step(now, play, false);
-		int v = YoldaRadar.speed;
-		float k = (!YoldaRadar.hasFix() || (v < 0)) ? .7f : Math.max(.22f, Math.min(1.5f, v / 85f));
-		phase += dt * k * .62f;
 	}
 
 	/** Geçiş sürüyor mu (kare istenir). */
@@ -293,7 +286,7 @@ public final class YoldaWorld {
 	private void trails(Canvas c, float gain) {
 		for (int i = 0; i < T; i++) {
 			boolean away = i < T / 2;
-			float own = YoldaWorldArt.h1(i, 37), at = own * 7 + phase * (away ? -1 : 1) * (.75f + .5f * own);
+			float own = YoldaWorldArt.h1(i, 37), at = own * 7 + PHASE * (away ? -1 : 1) * (.75f + .5f * own);
 			int rgb = trail[i], core = 0;
 			for (int s = 16; s >= 0; s -= 8) core |= Math.round(((rgb >> s) & 255) * .72f + 255 * .28f) << s;
 			for (int k = 0; k < STEPS; k++) {

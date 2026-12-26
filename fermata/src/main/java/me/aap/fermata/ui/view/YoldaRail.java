@@ -234,6 +234,7 @@ public final class YoldaRail extends LinearLayout {
 		miniPlay.setImageResource(R.drawable.yi_pause);
 		int pp = dp(9);
 		miniPlay.setPadding(pp, pp, pp, pp);
+		mini.addView(miniPlay, new LayoutParams(dp(40), dp(40))); // önce yerine: styleMini boyunu değiştirir (v2-412'de sütun bu yüzden hiç kurulmuyordu)
 		styleMini();
 		miniPlay.setContentDescription("Oynat / duraklat");
 		miniPlay.setOnClickListener(v -> {
@@ -241,7 +242,6 @@ public final class YoldaRail extends LinearLayout {
 			YoldaNowPlaying.togglePlay(a);
 			updateMini();
 		});
-		mini.addView(miniPlay, new LayoutParams(dp(40), dp(40)));
 		mini.setVisibility(GONE);
 		LayoutParams mpl = new LayoutParams(-1, -2);
 		mpl.topMargin = 0;
@@ -455,6 +455,7 @@ public final class YoldaRail extends LinearLayout {
 
 	private void size(View v, int wdp, int hdp) {
 		ViewGroup.LayoutParams l = v.getLayoutParams();
+		if (l == null) return; // henüz yerleştirilmedi
 		l.width = (wdp < 0) ? -1 : dp(wdp);
 		l.height = dp(hdp);
 		v.setLayoutParams(l);

@@ -923,8 +923,8 @@ public class YoldaCarSimTest {
 				if (old > 0) fails.add(k[0] + "/" + k[1] + ": eski sahnede kalan cam " + old);
 				boolean flow = onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(me.aap.fermata.R.id.main_activity)).flowing());
 				if (!onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(me.aap.fermata.R.id.main_activity)).waving())) fails.add(k[0] + "/" + k[1] + ": dalgalar yok");
-				if (flow && k[1].equals("radar")) fails.add("radar uyarısında sahne akıyor");
-				if (!flow && !k[1].equals("radar")) fails.add(k[0] + "/" + k[1] + ": sahne akmıyor");
+				boolean moves = kind.equals(me.aap.fermata.ui.view.YoldaWorld.WAVES) || k[1].equals("sarki") || k[1].equals("yagmur"); // manzara sessizken durur
+				if (flow != (moves && !k[1].equals("radar"))) fails.add(k[0] + "/" + k[1] + (flow ? ": boşuna kare harcıyor" : ": sahne akmıyor"));
 				onMain(a -> {
 					me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
 					return null;
@@ -932,7 +932,7 @@ public class YoldaCarSimTest {
 			}
 		} finally {
 			me.aap.fermata.ui.view.YoldaWorld.nightForTest = null;
-			me.aap.fermata.ui.view.YoldaWorld.setKind(ctx(), me.aap.fermata.ui.view.YoldaWorld.WAVES);
+			me.aap.fermata.ui.view.YoldaWorld.setKind(ctx(), me.aap.fermata.ui.view.YoldaWorld.LIVE);
 			me.aap.fermata.ui.view.YoldaPulse.stopsForTest(null);
 			YoldaRadar.ahead = null;
 			shell("settings put global animator_duration_scale 0");
@@ -1023,6 +1023,65 @@ public class YoldaCarSimTest {
 		assertTrue("Tek Cam: " + fails, fails.isEmpty());
 	}
 
+	/**
+	 * v2-412'de sol sütun kurulurken hata verip hiç görünmedi (kullanıcı: "Soldaki menü kayboldu"). Her cam görünümünde ve
+	 * her ana ekran düzeninde sütun, dört kısayolu, Merhaba Yolda ve iç sayfada Geri / Ana sayfa ekranda; kurulum hatasız.
+	 */
+	@Test
+	public void solSutunHepVar() {
+		List<String> fails = new ArrayList<>();
+		YoldaLog.clear(ctx());
+		try {
+			for (String look : ALL_LOOKS) {
+				carSize("800x384");
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
+				setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(4000);
+				for (String view : new String[]{"tek", "pano", "grid", "dash", "deck"}) {
+					onMain(a -> {
+						((YoldaDeckFragment) a.getActiveFragment()).setHomeView(view);
+						return null;
+					});
+					waitIdle(1800);
+					String why = onMain(a -> railHas(a, "Eve git", "İşe git", "Benzinlik", "Otopark"));
+					if (!why.isEmpty()) {
+						fails.add(look + "/" + view + ": " + why);
+						shot("sutun_" + look + "_" + view);
+					}
+				}
+				onMain(a -> {
+					a.showFragment(R.id.yolda_weather_fragment);
+					return null;
+				});
+				waitIdle(1800);
+				String why = onMain(a -> railHas(a, "Geri", "Ana sayfa"));
+				if (!why.isEmpty()) fails.add(look + "/iç sayfa: " + why);
+			}
+			for (String s : YoldaLog.read(ctx()).split("\n")) if (s.contains("Kurulum hatası")) fails.add(s);
+		} finally {
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+			setCarView("deck");
+		}
+		assertTrue("Sol sütun: " + fails, fails.isEmpty());
+	}
+
+	private static String railHas(MainActivityDelegate a, String... names) {
+		me.aap.fermata.ui.view.YoldaRail r = a.getYoldaRail();
+		if (r == null) return "sütun kurulmadı";
+		if (!r.isShown()) return "sütun gizli";
+		StringBuilder out = new StringBuilder();
+		float d = a.getContext().getResources().getDisplayMetrics().density;
+		if (!r.getMicButton().isShown()) out.append("Merhaba Yolda yok; ");
+		for (String n : names) {
+			View v = byDesc(r, n);
+			if ((v == null) || !v.isShown() || (v.getHeight() < 40 * d) || (v.getWidth() < 48 * d)) out.append(n).append((v == null) ? " yok; " : " küçük; ");
+		}
+		return out.toString();
+	}
+
 	/** Tek Cam ekranının eksikleri (boşsa sorun yok). */
 	private static String oneGlass(MainActivityDelegate a) {
 		StringBuilder out = new StringBuilder();
@@ -1030,6 +1089,8 @@ public class YoldaCarSimTest {
 		me.aap.fermata.ui.view.YoldaRail rail = a.getYoldaRail();
 		View strip = findStrip(a.getBody());
 		if (strip == null) return "alt şerit yok";
+		if ((rail == null) || !rail.isShown()) return "sol sütun yok";
+		if ((strip instanceof me.aap.fermata.ui.view.YoldaOne.Dock dk) && (dk.marked() >= 0)) out.append("ana sayfada işaretli düğme ").append(dk.marked()).append("; ");
 		if (alpha(strip) < 1f) out.append("şerit saydam; ");
 		if ((rail != null) && rail.isShown()) {
 			View g = rail.getGlass();
