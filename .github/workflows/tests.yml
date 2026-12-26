@@ -48,7 +48,7 @@ jobs:
         run: |
           chmod +x gradlew
           # Yalnız Yolda testleri (Fermata'nın eski altyazı testi CI'da takılıyor)
-          ./gradlew fermata:testAutoDebugUnitTest --tests 'me.aap.fermata.ui.fragment.Yolda*' --tests 'me.aap.fermata.ui.view.Yolda*' --tests 'me.aap.fermata.media.radio.RadioBrowserTest' --tests 'me.aap.fermata.media.engine.YoldaEqTest' web:testAutoDebugUnitTest --tests 'me.aap.fermata.addon.web.AdFilterTest' $GRADLE_ARGS
+          ./gradlew fermata:testAutoDebugUnitTest --tests 'me.aap.fermata.ui.fragment.Yolda*' --tests 'me.aap.fermata.ui.view.Yolda*' --tests 'me.aap.fermata.media.radio.RadioBrowserTest' --tests 'me.aap.fermata.media.engine.YoldaEqTest' web:testAutoDebugUnitTest --tests 'me.aap.fermata.addon.web.AdFilterTest' fermata:compileAutoDebugAndroidTestJavaWithJavac $GRADLE_ARGS
       - name: Sonuçlar
         if: always()
         uses: actions/upload-artifact@v4

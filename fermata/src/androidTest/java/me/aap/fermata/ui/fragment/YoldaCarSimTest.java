@@ -1044,6 +1044,15 @@ public class YoldaCarSimTest {
 		shot("uyari_" + nm + "_" + tag);
 	}
 
+	private static boolean waitFor(long ms, java.util.function.BooleanSupplier cond) {
+		long end = android.os.SystemClock.uptimeMillis() + ms;
+		while (android.os.SystemClock.uptimeMillis() < end) {
+			if (cond.getAsBoolean()) return true;
+			android.os.SystemClock.sleep(200);
+		}
+		return cond.getAsBoolean();
+	}
+
 	private static me.aap.fermata.ui.view.YoldaAlertOverlay alertView(MainActivityDelegate a) {
 		ViewGroup g = a.findViewById(R.id.main_activity);
 		for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaAlertOverlay o) return o;
