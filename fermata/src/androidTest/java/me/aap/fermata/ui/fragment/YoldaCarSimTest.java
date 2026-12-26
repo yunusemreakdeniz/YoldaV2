@@ -1231,6 +1231,177 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	/**
+	 * Kullanıcı isteği (27 Ara): Radyo, TV, YouTube ve Müzik de navigasyon kartı gibi. Sahne sığar, düğmeler 48 dp, TV ve
+	 * Radyo'da ad kesilmez; "Sonraki öneri" gerçekten ilerletir; arama kutusunun üstünde dönen halka kalmaz.
+	 */
+	@Test
+	public void sahneler() {
+		List<String> fails = new ArrayList<>();
+		Object[][] pages = {{"radyo", R.id.yolda_channels_fragment}, {"tv", R.id.yolda_channels_fragment}, {"youtube", R.id.yolda_youtube}, {"muzik", R.id.yolda_music}};
+		try {
+			shell("settings put global animator_duration_scale 1");
+			for (String[] k : new String[][]{{"859x396", "metal"}, {"800x480", "liquid"}, {"640x480", "lens"}, {"360x740", "metal"}}) {
+				boolean tall = k[0].startsWith("360");
+				if (tall) {
+					shell("wm size 720x1480");
+					shell("wm density 320");
+				} else carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				if (!tall) setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				for (Object[] pg : pages) {
+					String nm = "sahne_" + k[0] + "_" + k[1] + "_" + pg[0];
+					boolean ch = (int) pg[1] == R.id.yolda_channels_fragment;
+					onMain(a -> {
+						if (ch) ChannelsFragment.openSegment(a, "radyo".equals(pg[0]));
+						else a.showFragment((int) pg[1]);
+						return null;
+					});
+					boolean ok = waitFor(15_000, () -> onMain(a -> {
+						me.aap.fermata.ui.view.YoldaStage s = stage(a);
+						return (s != null) && s.isShown() && s.readyForTest();
+					}));
+					android.os.SystemClock.sleep(1500);
+					shot(nm);
+					if (!ok) { // ağdan liste gelmediyse yalnız kanal sayfaları hata (onların listesi cihazda)
+						if (ch) fails.add(nm + ": sahne yok");
+						continue;
+					}
+					String why = onMain(a -> {
+						me.aap.fermata.ui.view.YoldaStage s = stage(a);
+						StringBuilder b = new StringBuilder(inside(s, a.getYoldaRail())).append(small(s));
+						if (ch) b.append(cutText(s));
+						if (spinning(a.findViewById(R.id.main_activity))) b.append("dönen halka görünüyor ");
+						return b.toString();
+					});
+					if (!why.isEmpty()) fails.add(nm + ": " + why);
+					int was = onMain(a -> stage(a).index()), size = onMain(a -> stage(a).size());
+					onMain(a -> {
+						stage(a).step(1);
+						return null;
+					});
+					android.os.SystemClock.sleep(250);
+					shot(nm + "_gecis");
+					android.os.SystemClock.sleep(2500);
+					int now = onMain(a -> stage(a).index());
+					if ((size > 1) && (now != (was + 1) % size)) fails.add(nm + ": ilerlemedi " + was + " → " + now + "/" + size);
+					shot(nm + "_sonraki");
+				}
+			}
+		} finally {
+			shell("settings put global animator_duration_scale 0");
+			shell("wm size reset");
+			shell("wm density reset");
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	private static me.aap.fermata.ui.view.YoldaStage stage(MainActivityDelegate a) {
+		androidx.fragment.app.Fragment f = a.getActiveFragment();
+		return ((f == null) || (f.getView() == null)) ? null : stageIn(f.getView());
+	}
+
+	private static me.aap.fermata.ui.view.YoldaStage stageIn(View v) {
+		if (v instanceof me.aap.fermata.ui.view.YoldaStage s) return s;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			me.aap.fermata.ui.view.YoldaStage s = stageIn(g.getChildAt(i));
+			if (s != null) return s;
+		}
+		return null;
+	}
+
+	private static boolean spinning(View v) {
+		if ((v instanceof androidx.core.widget.ContentLoadingProgressBar) && v.isShown()) return true;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) if (spinning(g.getChildAt(i))) return true;
+		return false;
+	}
+
+	/**
+	 * Kullanıcı isteği (27 Ara): soldaki Eve ve Benzin Yolda'nın kendi navigasyonunu açar; Google Haritalar'da başlayan
+	 * yolculuk (hedefi bilinmese de) Yolda'nın haritasında da başlar, bitince keşfe döner.
+	 */
+	@Test
+	public void haritalarEslesir() {
+		List<String> fails = new ArrayList<>();
+		android.content.SharedPreferences np = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
+		String home = np.getString("nav_home", null), rec = np.getString("nav_recent", null);
+		boolean gps = YoldaRadar.ignoreGps;
+		try {
+			shell("settings put global animator_duration_scale 1");
+			YoldaRadar.ignoreGps = true;
+			np.edit().remove("nav_own").remove("nav_waze").putString("nav_home", "40.990000,29.020000").putString("nav_recent", "[]").commit();
+			for (String[] k : new String[][]{{"859x396", "metal"}, {"640x480", "liquid"}}) {
+				String nm = "esle_" + k[0] + "_" + k[1];
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				onMain(a -> {
+					YoldaMapsNav.reset();
+					YoldaGuide.feed(a.getContext(), 41.02, 29.01, 0, -1);
+					NavFragment.voiceGo(a, "home", null);
+					return null;
+				});
+				android.os.SystemClock.sleep(2500);
+				if (onMain(MainActivityDelegate::getActiveFragmentId) != R.id.yolda_nav_fragment) fails.add(nm + ": Eve, Yolda'nın navigasyonunu açmadı");
+				onMain(a -> {
+					a.showFragment(R.id.home_fragment);
+					NavFragment.navigateTo(a.getContext(), "benzin istasyonu", false);
+					return null;
+				});
+				android.os.SystemClock.sleep(2500);
+				if (onMain(MainActivityDelegate::getActiveFragmentId) != R.id.yolda_nav_fragment) fails.add(nm + ": Benzin, Yolda'nın navigasyonunu açmadı");
+				onMain(a -> {
+					a.yoldaBack(); // yer listesi kapansın
+					a.showFragment(R.id.home_fragment);
+					YoldaMapsNav.reset();
+					np.edit().remove("nav_home").commit(); // hedef tanınmasın: harita aracı izler
+					YoldaMapsNav.simulate("300 m", "Atatürk Caddesi yönünde sağa dönün", "21 dk · 6,7 km · varış 21:04");
+					a.showFragment(R.id.yolda_nav_fragment);
+					return null;
+				});
+				android.os.SystemClock.sleep(1200);
+				for (int i = 0; i < 4; i++) {
+					double la = 41.02 + i * .00013;
+					onMain(a -> {
+						YoldaGuide.feed(a.getContext(), la, 29.01, 14, 0);
+						return null;
+					});
+					android.os.SystemClock.sleep(1000);
+				}
+				navShot(nm + "_haritalar", "MIRROR", fails);
+				onMain(a -> {
+					YoldaMapsNav.reset();
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				if (!"EXPLORE".equals(onMain(a -> nav(a).modeForTest()))) fails.add(nm + ": tarif bitince keşfe dönmedi, " + onMain(a -> nav(a).modeForTest()));
+				np.edit().putString("nav_home", "40.990000,29.020000").commit();
+			}
+		} finally {
+			np.edit().putString("nav_home", home).putString("nav_recent", rec).commit();
+			onMain(a -> {
+				YoldaGuide.forget();
+				YoldaMapsNav.reset();
+				return null;
+			});
+			YoldaRadar.ignoreGps = gps;
+			shell("settings put global animator_duration_scale 0");
+			shell("wm size reset");
+			shell("wm density reset");
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
 	private static NavFragment nav(MainActivityDelegate a) {
 		return (NavFragment) a.getActiveFragment();
 	}

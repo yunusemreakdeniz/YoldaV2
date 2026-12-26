@@ -55,6 +55,13 @@ public final class YoldaShare {
 
 	/** Paylaşım ise açar ve true döner. */
 	public static boolean handle(MainActivityDelegate a, Intent intent) {
+		if (Intent.ACTION_VIEW.equals(intent.getAction()) && (intent.getData() != null)
+				&& ("geo".equals(intent.getData().getScheme()) || "google.navigation".equals(intent.getData().getScheme()))) {
+			String to = geoDest(intent.getData().toString()); // başka uygulamadaki konum: "Yolda ile aç"
+			intent.setAction(Intent.ACTION_MAIN).setData(null);
+			if (to != null) me.aap.utils.app.App.get().getHandler().postDelayed(() -> NavFragment.openShared(a, to, null), 300);
+			return true;
+		}
 		if (!Intent.ACTION_SEND.equals(intent.getAction())) return false;
 		CharSequence cs = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
 		String text = (cs != null) ? cs.toString().trim() : "";
@@ -66,7 +73,33 @@ public final class YoldaShare {
 		return true;
 	}
 
+	/** "geo:39.9,32.8?q=Kızılay" → "Kızılay"; "geo:39.9,32.8" → "39.9,32.8"; yer yoksa null. */
+	@Nullable
+	static String geoDest(String uri) {
+		String s = uri.replaceFirst("^[a-z.]+:(//)?", "");
+		Matcher m = Pattern.compile("(?:^|[?&])q=([^&]+)").matcher(s);
+		String q = null;
+		try {
+			if (m.find()) q = java.net.URLDecoder.decode(m.group(1), "UTF-8").trim();
+		} catch (Exception ignore) {
+		}
+		if ((q != null) && !q.isEmpty()) {
+			Matcher ll = Pattern.compile("^(-?\\d+\\.\\d+,\\s*-?\\d+\\.\\d+)\\s*(\\(.*\\))?$").matcher(q);
+			return ll.find() ? ll.group(1) : q;
+		}
+		String ll = s.replaceAll("[?;].*$", "").trim();
+		return (ll.matches("-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?") && !ll.matches("0(\\.0+)?,0(\\.0+)?")) ? ll : null;
+	}
+
 	private static void open(MainActivityDelegate a, String text, @Nullable String url) {
+		if (YoldaMapsSync.isMap(url)) {
+			YoldaStyle.toast(a.getContext(), "Yer açılıyor");
+			YoldaMapsSync.resolve(url, text, to -> {
+				if (to == null) YoldaStyle.toast(a.getContext(), "Paylaşılan yer anlaşılamadı");
+				else NavFragment.openShared(a, to, YoldaMapsSync.nameOf(text));
+			});
+			return;
+		}
 		if (url == null) { // bağlantı yok: YouTube'da ara
 			YoldaStyle.toast(a.getContext(), "YouTube'da aranıyor: " + text);
 			YoutubeHomeFragment.searchFor(a, text);

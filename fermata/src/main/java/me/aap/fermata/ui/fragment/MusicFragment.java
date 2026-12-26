@@ -128,6 +128,10 @@ public class MusicFragment extends MainActivityFragment {
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
 		col.setPadding(0, dp(YoldaStyle.v5Wanted(ctx) ? YoldaStyle.top(ctx) : 12), 0, 0);
+		stage = new me.aap.fermata.ui.view.YoldaStage(ctx, me.aap.fermata.ui.view.YoldaStage.COVERS, "Çal");
+		stage.setVisibility(View.GONE);
+		stage.bind(i -> (i < stageTracks.size()) && stageTracks.get(i).id().equals(playingId()) && sounding(), () -> YoldaNowPlaying.togglePlay(a), null);
+		root.addView(stage.back(), new FrameLayout.LayoutParams(-1, -1));
 		root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
 		// Üst çubuk: YouTube Music logosu + "Music", sağda durum
@@ -190,7 +194,12 @@ public class MusicFragment extends MainActivityFragment {
 		content = new LinearLayout(ctx);
 		content.setOrientation(LinearLayout.VERTICAL);
 		content.setPadding(0, dp(6), 0, dp(190));
-		sv.addView(content);
+		LinearLayout page = new LinearLayout(ctx);
+		page.setOrientation(LinearLayout.VERTICAL);
+		page.addView(stage, new LinearLayout.LayoutParams(-1, dp(200)));
+		page.addView(content, new LinearLayout.LayoutParams(-1, -2));
+		stage.fit(sv);
+		sv.addView(page);
 		col.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
 		// Arama: altta, sesli asistan düğmesinin hemen sağında
@@ -332,6 +341,38 @@ public class MusicFragment extends MainActivityFragment {
 		}
 	}
 
+	private me.aap.fermata.ui.view.YoldaStage stage;
+	private List<YtMusic.Track> stageTracks = new ArrayList<>();
+
+	private boolean sounding() {
+		return getActivityDelegate().getMediaSessionCallback().isPlaying() || YoldaMusicPlayer.webPlaying();
+	}
+
+	/** Kapak akışı: listenin ilk şarkıları derinlikli kapaklar olarak; çalan ortada durur, sayfa kapağın renginde ışır. */
+	private void fillStage(List<YtMusic.Track> list, int heard, String tag) {
+		if (stage == null) return;
+		List<YtMusic.Track> l = new ArrayList<>(list.subList(0, Math.min(14, list.size())));
+		if (l.equals(stageTracks) && (stage.size() == l.size())) {
+			stage.refresh();
+			return;
+		}
+		stageTracks = l;
+		List<YtMusic.Track> queue = new ArrayList<>(list);
+		List<me.aap.fermata.ui.view.YoldaStage.Item> out = new ArrayList<>();
+		String now = playingId();
+		int at = 0;
+		for (int i = 0; i < l.size(); i++) {
+			YtMusic.Track tr = l.get(i);
+			int k = i;
+			if (tr.id().equals(now)) at = i;
+			out.add(new me.aap.fermata.ui.view.YoldaStage.Item(tr.title(), tr.artist(), (i < heard) ? "Son dinlediğin" : tag,
+					(tr.thumb() == null) ? null : done -> getActivityDelegate().getLib().getBitmap(tr.thumb(), true, true).main().onCompletion((b, err) -> {
+						if (b != null) done.accept(b);
+					}), 0xFF8B5CF6, () -> play(queue, k)));
+		}
+		stage.set(out, at);
+	}
+
 	// ---- ana sayfa: raflar ----
 
 	/** "Senin için": son dinlediklerin + Türkçe pop önerileri, tek kart ızgarası. */
@@ -368,6 +409,7 @@ public class MusicFragment extends MainActivityFragment {
 			listTracks.addAll(all);
 			listTitle = "Senin için";
 			s.addView(trackGrid(ctx, all));
+			fillStage(all, Math.min(8, recent.size()), "Senin için");
 		});
 	}
 
@@ -548,11 +590,13 @@ public class MusicFragment extends MainActivityFragment {
 			listTitle = title;
 			status.setText(listTracks.isEmpty() ? "" : (listTracks.size() + " şarkı"));
 			if (listTracks.isEmpty()) {
+				stage.set(new ArrayList<>(), 0);
 				s.addView(errorText(ctx, err));
 				return;
 			}
 			List<YtMusic.Track> q = new ArrayList<>(listTracks);
 			s.addView(trackGrid(ctx, q));
+			fillStage(q, 0, title);
 			if (playFirst) play(q, 0);
 		});
 	}
@@ -576,6 +620,7 @@ public class MusicFragment extends MainActivityFragment {
 		dropLoading(s);
 		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 24);
 		status.setText(done.isEmpty() ? "" : (done.size() + " şarkı · " + YtOffline.sizeText(YtOffline.totalBytes())));
+		fillStage(done, 0, OFFLINE);
 		if (done.isEmpty() && wait.isEmpty()) {
 			TextView e = text(ctx, "Henüz indirilen şarkı yok. Şarkının kapağındaki ya da çalan ekrandaki indirme "
 					+ "düğmesine dokun; şarkı internet yokken de çalar.", 16, false, t.muted);
@@ -834,6 +879,7 @@ public class MusicFragment extends MainActivityFragment {
 	}
 
 	private void refresh() {
+		if (stage != null) stage.refresh();
 		if (OFFLINE.equals(chip)) {
 			showDownloads();
 			return;

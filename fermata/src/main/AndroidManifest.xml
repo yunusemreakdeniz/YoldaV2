@@ -141,6 +141,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
+            <!-- Başka uygulamadaki konum (mesajdaki yer, adres): Yolda'nın haritasında açılabilir -->
+            <intent-filter android:label="Yolda'da git">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="geo" />
+                <data android:scheme="google.navigation" />
+            </intent-filter>
+
             <!-- Paylaş → Yolda: bağlantı ya da yazı Yolda'da açılır (araca bağlıysa araçta çalar) -->
             <intent-filter android:label="Yolda'da aç">
                 <action android:name="android.intent.action.SEND" />

@@ -111,6 +111,10 @@ public class ChannelsFragment extends MainActivityFragment {
 		MainActivityDelegate a = getActivityDelegate();
 		boolean carUi = a.isCarActivity();
 		col.setPadding(dp(YoldaStyle.edge(ctx, 18)), dp(YoldaStyle.v5Wanted(ctx) ? YoldaStyle.top(ctx) : carUi ? 8 : 14), dp(YoldaStyle.edge(ctx, 18)), 0);
+		stage = new me.aap.fermata.ui.view.YoldaStage(ctx, radio ? me.aap.fermata.ui.view.YoldaStage.DIAL : me.aap.fermata.ui.view.YoldaStage.SCREENS,
+				radio ? "Dinle" : "İzle");
+		stageSig = "";
+		root.addView(stage.back(), new FrameLayout.LayoutParams(-1, -1));
 		root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
 		// Başlık: "Kanallar" · sayı · Gelişmiş (Fermata'nın liste ekleme/düzenleme ekranı)
@@ -173,13 +177,6 @@ public class ChannelsFragment extends MainActivityFragment {
 		elp.leftMargin = dp(YoldaStyle.gap(ctx, 8));
 		actions.addView(cap, elp);
 		col.addView(head, new LinearLayout.LayoutParams(-1, -2));
-		// "Kaldığın yerden": bu türde (TV / radyo) son açılan yayın, tek dokunuşla
-		FrameLayout resume = new FrameLayout(ctx);
-		resume.setVisibility(View.GONE);
-		LinearLayout.LayoutParams rsl = new LinearLayout.LayoutParams(-1, -2);
-		rsl.topMargin = dp(YoldaStyle.gap(ctx, carUi ? 8 : 12));
-		col.addView(resume, rsl);
-		recentBox = resume;
 
 		// Arama: altta sabit, cam görünümlü (kartların üstünde süzülür)
 		EditText search = a.createEditText(ctx);
@@ -240,8 +237,15 @@ public class ChannelsFragment extends MainActivityFragment {
 		scroll.setClipToPadding(false);
 		grid = new LinearLayout(ctx);
 		grid.setOrientation(LinearLayout.VERTICAL);
-		grid.setPadding(0, dp(YoldaStyle.gap(ctx, car ? 10 : 14)), 0, car ? dp(YoldaStyle.edge(ctx, 20)) : dp(190)); // telefonda altta arama + sesli asistan ve üstünde yüzen oynatıcı
-		scroll.addView(grid, new ScrollView.LayoutParams(-1, -2));
+		int in = dp(YoldaStyle.edge(ctx, 18)); // sahne kenardan kenara, liste içeride
+		grid.setPadding(in, dp(YoldaStyle.gap(ctx, car ? 10 : 14)), in, car ? dp(YoldaStyle.edge(ctx, 20)) : dp(190)); // telefonda altta arama + sesli asistan ve üstünde yüzen oynatıcı
+		LinearLayout page = new LinearLayout(ctx);
+		page.setOrientation(LinearLayout.VERTICAL);
+		stage.setVisibility(View.GONE);
+		page.addView(stage, new LinearLayout.LayoutParams(-1, dp(200)));
+		page.addView(grid, new LinearLayout.LayoutParams(-1, -2));
+		stage.fit(scroll);
+		scroll.addView(page, new ScrollView.LayoutParams(-1, -2));
 		if (car) { // araç: arama başlığın altında, "Kanal ara" ile açılır
 			search.setVisibility(View.GONE);
 			search.setElevation(0);
@@ -250,10 +254,12 @@ public class ChannelsFragment extends MainActivityFragment {
 			col.addView(search, 1, sl);
 			searchView = search;
 		}
-		col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+		LinearLayout.LayoutParams scl = new LinearLayout.LayoutParams(-1, 0, 1f);
+		scl.leftMargin = scl.rightMargin = -in;
+		col.addView(scroll, scl);
 
 		if (!car) {
-			if (YoldaStyle.endAbove(scroll, YoldaStyle.VOICE_DP)) grid.setPadding(0, grid.getPaddingTop(), 0, 0);
+			if (YoldaStyle.endAbove(scroll, YoldaStyle.VOICE_DP)) grid.setPadding(in, grid.getPaddingTop(), in, 0);
 			else root.addView(YoldaStyle.bottomScrim(ctx, t), YoldaStyle.bottomScrimLp(ctx));
 			root.addView(search, slp);
 		}
@@ -455,63 +461,57 @@ public class ChannelsFragment extends MainActivityFragment {
 		pw.showAsDropDown(anchor, -dp(120), dp(6));
 	}
 
-	@Nullable
-	private LinearLayout recentRow;
-	@Nullable
-	private View recentBox;
+	private me.aap.fermata.ui.view.YoldaStage stage;
+	private String stageSig = "";
+	private List<MediaLib.PlayableItem> stageItems = new ArrayList<>();
 
-	/** "Kaldığın yerden" kartı: aramada ve Favoriler'de gizli; son açılan listede yoksa gizli. */
-	private void fillRecent(Context ctx, MainActivityDelegate a) {
-		if (!(recentBox instanceof FrameLayout box)) return;
-		box.removeAllViews();
-		MediaLib.PlayableItem pi = null;
-		if (query.isEmpty() && !FAV.equals(group) && !editing) {
-			List<String> ids = YoldaPlayHistory.recentIds(YoldaPlayHistory.all(ctx), radio ? "Radyo" : "TV", 1);
-			if (!ids.isEmpty()) for (MediaLib.PlayableItem x : items) if (x.getId().equals(ids.get(0))) pi = x;
+	/**
+	 * Üstteki sahne: TV'de son izlenen ve listedeki kanallar yansımalı ekranlar olarak, Radyo'da bütün istasyonlar
+	 * çevrilen kadran olarak. Aramada ve düzenlemede gizli.
+	 */
+	private void fillStage(Context ctx, MainActivityDelegate a, List<MediaLib.PlayableItem> shown) {
+		if (stage == null) return;
+		List<MediaLib.PlayableItem> l = new ArrayList<>();
+		String last = null;
+		if (query.isEmpty() && !editing) {
+			List<String> ids = YoldaPlayHistory.recentIds(YoldaPlayHistory.all(ctx), radio ? "Radyo" : "TV", 5);
+			if (!ids.isEmpty()) last = ids.get(0);
+			if (!radio && ALL.equals(group)) for (String id : ids) for (MediaLib.PlayableItem x : shown) if (x.getId().equals(id)) l.add(x);
+			for (MediaLib.PlayableItem x : shown) if ((radio || (l.size() < 18)) && !l.contains(x)) l.add(x);
 		}
-		if (pi == null) {
-			box.setVisibility(View.GONE);
+		StringBuilder sig = new StringBuilder(group);
+		for (MediaLib.PlayableItem x : l) sig.append('|').append(x.getId());
+		if (sig.toString().equals(stageSig)) {
+			stage.refresh();
 			return;
 		}
-		MediaLib.PlayableItem fp = pi;
-		LinearLayout card = me.aap.fermata.ui.view.YoldaKit.tinted(ctx, t.accent | 0xFF000000, 10);
-		card.setOrientation(LinearLayout.HORIZONTAL);
-		card.setGravity(Gravity.CENTER_VERTICAL);
-		FrameLayout plate = new FrameLayout(ctx);
-		plate.setBackground(me.aap.fermata.ui.view.YoldaKit.fill(ctx, 0xFFFFFFFF, 14));
-		TextView ini = text(ctx, initials(pi.getName()), 15, true, color(pi.getName()));
-		ini.setShadowLayer(0, 0, 0, 0);
-		ini.setGravity(Gravity.CENTER);
-		plate.addView(ini, new FrameLayout.LayoutParams(-1, -1));
-		ImageView logo = new ImageView(ctx);
-		logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		logo.setPadding(dp(6), dp(6), dp(6), dp(6));
-		plate.addView(logo, new FrameLayout.LayoutParams(-1, -1));
-		pi.getIconUri().main().onCompletion((u, err) -> {
-			if (u == null) return;
-			a.getLib().getBitmap(u.toString(), true, true).main().onCompletion((bmp, e2) -> {
-				if (bmp == null) return;
-				logo.setImageBitmap(bmp);
-				ini.setText("");
-			});
+		stageSig = sig.toString();
+		stageItems = l;
+		MediaLib.PlayableItem cur = a.getCurrentPlayable();
+		List<me.aap.fermata.ui.view.YoldaStage.Item> out = new ArrayList<>();
+		int at = 0;
+		for (int i = 0; i < l.size(); i++) {
+			MediaLib.PlayableItem pi = l.get(i);
+			String id = pi.getId();
+			if (radio && (id.equals((cur != null) && RADIO_GROUP.equals(groupOf(cur)) ? cur.getId() : last))) at = i;
+			out.add(new me.aap.fermata.ui.view.YoldaStage.Item(pi.getName(), radio ? null : groupOf(pi),
+					radio ? (id.equals(last) ? "Son dinlediğin" : (l.size() + " istasyon")) : id.equals(last) ? "Kaldığın yerden" : "Canlı",
+					radio ? null : done -> pi.getIconUri().main().onCompletion((u, err) -> {
+						if (u != null) a.getLib().getBitmap(u.toString(), true, true).main().onCompletion((b, e2) -> {
+							if (b != null) done.accept(b);
+						});
+					}), color(pi.getName()), () -> a.getBody().playItem(pi)));
+		}
+		stage.bind(i -> {
+			MediaLib.PlayableItem c = a.getCurrentPlayable();
+			return (c != null) && (i < stageItems.size()) && c.getId().equals(stageItems.get(i).getId()) && a.getMediaSessionCallback().isPlaying();
+		}, () -> a.getMediaSessionCallback().onPause(), !radio ? null : i -> { // radyo çalarken kadran çevrildi: yeni istasyona geç
+			MediaLib.PlayableItem c = a.getCurrentPlayable();
+			if (!isAdded() || isHidden() || (c == null) || !RADIO_GROUP.equals(groupOf(c)) || !a.getMediaSessionCallback().isPlaying()) return;
+			MediaLib.PlayableItem to = stageItems.get(i);
+			if (!to.getId().equals(c.getId())) a.getBody().playItem(to);
 		});
-		card.addView(plate, new LinearLayout.LayoutParams(dp(52), dp(52)));
-		LinearLayout tl = new LinearLayout(ctx);
-		tl.setOrientation(LinearLayout.VERTICAL);
-		tl.addView(me.aap.fermata.ui.view.YoldaKit.label(ctx, "Kaldığın yerden", t.accent | 0xFF000000));
-		TextView nm = me.aap.fermata.ui.view.YoldaKit.one(ctx, pi.getName(), 16, true, t.ink);
-		tl.addView(nm);
-		LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
-		tlp.leftMargin = tlp.rightMargin = dp(12);
-		card.addView(tl, tlp);
-		View open = me.aap.fermata.ui.view.YoldaKit.pill(ctx, "Aç", me.aap.fermata.ui.view.YoldaKit.Kind.ACCENT, R.drawable.yi_play,
-				v -> a.getBody().playItem(fp));
-		open.setContentDescription(pi.getName() + " aç");
-		card.addView(open, new LinearLayout.LayoutParams(-2, dp(48)));
-		card.setClickable(true);
-		card.setOnClickListener(v -> a.getBody().playItem(fp));
-		box.addView(card, new FrameLayout.LayoutParams(-1, -2));
-		box.setVisibility(View.VISIBLE);
+		stage.set(out, at);
 	}
 
 	/** Izgara kurulum sırası: yeni arama / sekme gelince yarım kalan kademeli kurulum durur. */
@@ -540,7 +540,7 @@ public class ChannelsFragment extends MainActivityFragment {
 				: (shown.size() + (ctx.getResources().getConfiguration().screenWidthDp < 480 ? " yayın" : " yayın · resmi adresler"))); // dar ekranda başlık düğmeleri yer kaplıyor, ek açıklama kesiliyordu
 		grid.removeAllViews();
 		builtSig = gridSig(ctx);
-		fillRecent(ctx, a);
+		fillStage(ctx, a, shown);
 
 		boolean car = a.isCarActivity();
 		int cols = car ? Math.max(3, Math.min(5, YoldaStyle.widthDp(ctx) / 190))

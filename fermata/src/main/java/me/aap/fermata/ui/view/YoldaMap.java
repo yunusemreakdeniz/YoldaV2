@@ -448,6 +448,21 @@ public final class YoldaMap extends View {
 		start(1100);
 	}
 
+	/** Rota bilinmeden sürüş (tarifi Google Haritalar veriyor): harita araçla akar, yol çizgisi yok. */
+	public void roam(Follow f) {
+		main = alt = null;
+		turn = null;
+		spots = new ArrayList<>();
+		chosen = null;
+		driving = true;
+		placed = true;
+		follow = f;
+		if (!following) driveRot = Double.NaN;
+		following = true;
+		pending = null;
+		start(1100);
+	}
+
 	/** Sürüş sürerken yol değiştiyse (yeniden hesaplandı) yenisini al. */
 	public void drive(YoldaRoute.Plan plan) {
 		if ((main == null) || (main.plan != plan)) main = new Line(plan);

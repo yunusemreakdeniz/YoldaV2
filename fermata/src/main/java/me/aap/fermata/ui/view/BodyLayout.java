@@ -285,6 +285,7 @@ public class BodyLayout extends SplitLayout
 	public void pane() {
 		try {
 			YoldaPane.apply(getActivity(), this);
+			getActivity().yoldaLoading();
 		} catch (Throwable ex) {
 			me.aap.utils.log.Log.e(ex, "Sayfanın camı kurulamadı");
 		}

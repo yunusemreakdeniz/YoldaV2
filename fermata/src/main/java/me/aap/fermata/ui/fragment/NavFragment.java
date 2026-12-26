@@ -75,7 +75,8 @@ public class NavFragment extends MainActivityFragment {
 			new Kind("Yemek", R.drawable.yi_food, "restaurant|fast_food", "restoran", 2500),
 			new Kind("Kafe", R.drawable.yi_coffee, "cafe", "kafe", 2500)};
 
-	private enum Mode {EXPLORE, LIST, PREVIEW, DRIVE}
+	/** MIRROR: tarifi Google Haritalar veriyor, hedef bilinmiyor; harita aracı izler. */
+	private enum Mode {EXPLORE, LIST, PREVIEW, DRIVE, MIRROR}
 
 	private FrameLayout root, over;
 	@Nullable
@@ -128,11 +129,27 @@ public class NavFragment extends MainActivityFragment {
 		if (a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) f.takePending();
 	}
 
-	private static String nameOf(Context ctx, String dest) {
+	/** Hazır yer araması mı ("benzin istasyonu", "otopark"…). */
+	static boolean isKind(@Nullable String dest) {
+		for (Kind k : KINDS) if (k.query().equals(dest)) return true;
+		return false;
+	}
+
+	static String nameOf(Context ctx, String dest) {
 		if (dest.equals(savedPlace(ctx, "nav_home"))) return "Ev";
 		if (dest.equals(savedPlace(ctx, "nav_work"))) return "İş";
 		return (YoldaRouteRadars.parseLatLon(dest) != null) ? "Seçilen yer" : dest;
 	}
+
+	/** Paylaşılan yer (Haritalar → Paylaş → Yolda). */
+	static void openShared(MainActivityDelegate a, String dest, @Nullable String name) {
+		sharedGo = dest.trim();
+		openOwn(a, dest, name);
+	}
+
+	/** Paylaşılan hedef: Haritalar'da yolculuk sürüyorsa yol gelince Yolda'da da hemen başlar. */
+	@Nullable
+	private static String sharedGo;
 
 	private void takePending() {
 		if ((map == null) || !live) return; // sayfa kurulunca alınır
@@ -149,6 +166,7 @@ public class NavFragment extends MainActivityFragment {
 		}
 		if (!pendingSearch) return;
 		if (mode != Mode.EXPLORE) {
+			if (mode == Mode.MIRROR) mirrorOff = true;
 			if (mode == Mode.DRIVE) { // tarif sürüyor: arama onu bozmaz
 				pendingSearch = false;
 				return;
@@ -251,7 +269,7 @@ public class NavFragment extends MainActivityFragment {
 		live(!hidden && isAdded());
 	}
 
-	private final Runnable guide = this::onGuide, weather = this::refreshPreview;
+	private final Runnable guide = this::onGuide, weather = this::refreshPreview, maps = this::onMaps;
 
 	/** Sayfa görünür / görünmez: görünmezken harita, konum ve dinleyiciler bırakılır. */
 	private void live(boolean on) {
@@ -259,12 +277,15 @@ public class NavFragment extends MainActivityFragment {
 		live = on;
 		if (on) {
 			YoldaGuide.addListener(guide);
+			YoldaMapsNav.addListener(maps);
+			mirrorOff = false;
 			YoldaRouteWeather.addListener(weather);
 			YoldaGuide.watch(root.getContext(), true);
 			if (root.getWidth() > 0) build();
 			return;
 		}
 		YoldaGuide.removeListener(guide);
+		YoldaMapsNav.removeListener(maps);
 		YoldaRouteWeather.removeListener(weather);
 		YoldaGuide.watch(root.getContext(), false);
 		root.removeCallbacks(follow);
@@ -318,7 +339,8 @@ public class NavFragment extends MainActivityFragment {
 		double[] me = YoldaGuide.me();
 		if (me != null) map.setMe(me[0], me[1], me[2]);
 		if (YoldaGuide.active()) mode = Mode.DRIVE;
-		else if (mode == Mode.DRIVE) mode = Mode.EXPLORE;
+		else if (mirrors() && (mode != Mode.PREVIEW) && (mode != Mode.LIST)) mode = Mode.MIRROR;
+		else if ((mode == Mode.DRIVE) || (mode == Mode.MIRROR)) mode = Mode.EXPLORE;
 		show(mode);
 		takePending();
 	}
@@ -348,7 +370,7 @@ public class NavFragment extends MainActivityFragment {
 		turnIcon = null;
 		shownStep = null;
 		root.removeCallbacks(follow);
-		root.setKeepScreenOn(m == Mode.DRIVE);
+		root.setKeepScreenOn((m == Mode.DRIVE) || (m == Mode.MIRROR));
 		switch (m) {
 			case EXPLORE -> explore(ctx);
 			case LIST -> {
@@ -361,6 +383,7 @@ public class NavFragment extends MainActivityFragment {
 				route();
 			}
 			case DRIVE -> drive(ctx);
+			case MIRROR -> mirror(ctx);
 		}
 		if (!YoldaMotion.motionOn()) return;
 		for (int i = 0; i < over.getChildCount(); i++) { // parçalar ardı ardına yerine süzülür
@@ -383,7 +406,11 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private ImageView round(Context ctx, @DrawableRes int icon, String desc, View.OnClickListener click) {
-		ImageView b = YoldaKit.round(ctx, icon, desc, YoldaKit.Kind.GHOST, 52, click);
+		return round(ctx, icon, desc, 52, click);
+	}
+
+	private ImageView round(Context ctx, @DrawableRes int icon, String desc, int size, View.OnClickListener click) {
+		ImageView b = YoldaKit.round(ctx, icon, desc, YoldaKit.Kind.GHOST, size, click);
 		glass(b, 26);
 		return b;
 	}
@@ -420,16 +447,19 @@ public class NavFragment extends MainActivityFragment {
 		cards = cards(ctx, wide);
 		over.addView(cards, at(-1, dp(68), Gravity.BOTTOM, 0, 0, 0, bot));
 		LinearLayout side = YoldaKit.vbox(ctx);
-		if (root.getHeight() >= dp(340)) {
-			side.addView(round(ctx, R.drawable.yi_add, "Yakınlaş", v -> zoom(1)));
-			side.addView(round(ctx, R.drawable.yi_minus, "Uzaklaş", v -> zoom(-1)));
-			((LinearLayout.LayoutParams) side.getChildAt(1).getLayoutParams()).topMargin = dp(8);
+		// üstteki ayar düğmesine değmeden sığan en büyük boy (yatay telefonda "+" ayar düğmesine yapışıktı)
+		int roomH = root.getHeight() - top - dp(54 + 10) - bot - dp(68 + 26);
+		int bs = (roomH >= dp(52 * 3 + 16)) ? 52 : 48, bg = dp((bs == 52) ? 8 : 6);
+		if (roomH >= dp(48 * 3 + 12)) {
+			side.addView(round(ctx, R.drawable.yi_add, "Yakınlaş", bs, v -> zoom(1)));
+			side.addView(round(ctx, R.drawable.yi_minus, "Uzaklaş", bs, v -> zoom(-1)));
+			((LinearLayout.LayoutParams) side.getChildAt(1).getLayoutParams()).topMargin = bg;
 		}
-		recenter = round(ctx, R.drawable.yi_locate, "Bulunduğum yer", v -> {
+		recenter = round(ctx, R.drawable.yi_locate, "Bulunduğum yer", (side.getChildCount() > 0) ? bs : 52, v -> {
 			if (map != null) map.center(true);
 			if (YoldaGuide.me() == null) UiUtils.showInfo(ctx, YoldaRadar.hasPermission(ctx) ? "Konum bekleniyor" : "Konum izni kapalı: Radar sayfasından aç");
 		});
-		if (side.getChildCount() > 0) ((LinearLayout.LayoutParams) recenter.getLayoutParams()).topMargin = dp(8);
+		if (side.getChildCount() > 0) ((LinearLayout.LayoutParams) recenter.getLayoutParams()).topMargin = bg;
 		side.addView(recenter);
 		over.addView(side, at(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, m, bot + dp(68 + 26)));
 		addSuggestions(ctx, at(sw, -2, Gravity.TOP | Gravity.START, m, top + dp(64), 0, m));
@@ -896,6 +926,12 @@ public class NavFragment extends MainActivityFragment {
 		error = err;
 		sel = 0;
 		waiting = false;
+		boolean go = target.equals(sharedGo);
+		if ((l != null) || (err != null)) sharedGo = null;
+		if (go && (l != null) && !l.isEmpty() && YoldaMapsNav.fromMaps()) { // Haritalar'da zaten yoldayız: burada da başla
+			start(l.get(0));
+			return;
+		}
 		refreshPreview();
 		route();
 	}
@@ -1038,7 +1074,8 @@ public class NavFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		if (YoldaRouteRadars.parseLatLon(target) == null) YoldaRouteRadars.onDestination(ctx, target); // rotanın resmi radarları
 		mode = Mode.DRIVE; // başlarken gelen ilk bilgi sürüş ekranına
-		YoldaGuide.start(ctx, p, targetName);
+		if (YoldaMapsNav.fromMaps()) YoldaGuide.follow(ctx, p, targetName); // Haritalar da konuşuyor: iki ses olmasın
+		else YoldaGuide.start(ctx, p, targetName);
 		show(YoldaGuide.active() ? Mode.DRIVE : Mode.EXPLORE);
 	}
 
@@ -1101,7 +1138,11 @@ public class NavFragment extends MainActivityFragment {
 		ll.leftMargin = dp(14);
 		ll.rightMargin = dp(8);
 		pill.addView(left, ll);
-		pill.addView(YoldaKit.round(ctx, R.drawable.yi_close, "Yol tarifini bitir", YoldaKit.Kind.GHOST, 48, v -> YoldaGuide.stop()));
+		pill.addView(YoldaKit.round(ctx, R.drawable.yi_close, "Yol tarifini bitir", YoldaKit.Kind.GHOST, 48, v -> {
+			if (YoldaGuide.following()) YoldaMapsSync.userStopped();
+			mirrorOff = false;
+			YoldaGuide.stop();
+		}));
 		over.addView(pill, at(-2, dp(56), Gravity.BOTTOM | Gravity.START, m, 0, 0, bot));
 
 		camPill = YoldaKit.one(ctx, "", 16, true, 0xFFFFFFFF);
@@ -1124,6 +1165,94 @@ public class NavFragment extends MainActivityFragment {
 		map.setCredit(0, bot - dp(8));
 		map.drive(p, YoldaGuide::position);
 		fillDrive();
+	}
+
+	// ---- Google Haritalar'ın tarifi (hedef bilinmiyor) ----
+
+	/** Kullanıcı aramaya geçti: bu ziyarette harita görünümüne kendiliğinden dönülmez. */
+	private boolean mirrorOff;
+	@Nullable
+	private android.graphics.Bitmap mirrorArrow;
+
+	private boolean mirrors() {
+		return YoldaMapsNav.fromMaps() && !mirrorOff;
+	}
+
+	private void mirror(Context ctx) {
+		int m = dp(12), top = header(), bot = footer(), w = root.getWidth();
+		boolean wide = wide();
+		LinearLayout turn = YoldaKit.hbox(ctx);
+		turn.setPadding(dp(14), dp(10), dp(18), dp(10));
+		turn.setMinimumHeight(dp(84));
+		glass(turn, 24);
+		turnIcon = new ImageView(ctx);
+		turnIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		turn.addView(turnIcon, new LinearLayout.LayoutParams(dp(56), dp(56)));
+		LinearLayout tx = YoldaKit.vbox(ctx);
+		turnDist = YoldaKit.one(ctx, "", 34, true, 0xFFFFFFFF);
+		turnRoad = YoldaKit.text(ctx, "", 17, true, 0xE6FFFFFF);
+		turnRoad.setMaxLines(2);
+		turnRoad.setEllipsize(TextUtils.TruncateAt.END);
+		tx.addView(turnDist);
+		tx.addView(turnRoad);
+		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
+		tl.leftMargin = dp(12);
+		turn.addView(tx, tl);
+		int tw = wide ? Math.min(dp(380), w - m * 3 - dp(52)) : (w - m * 3 - dp(52));
+		over.addView(turn, at(tw, -2, Gravity.TOP | Gravity.START, m, top, 0, 0));
+		LinearLayout side = YoldaKit.vbox(ctx);
+		side.addView(round(ctx, R.drawable.yi_search, "Hedef ara", v -> {
+			mirrorOff = true;
+			show(Mode.EXPLORE);
+			if (map != null) map.center(true);
+		}));
+		recenter = round(ctx, R.drawable.yi_locate, "Ortala", v -> follow.run());
+		((LinearLayout.LayoutParams) recenter.getLayoutParams()).topMargin = dp(8);
+		recenter.setVisibility(View.GONE);
+		side.addView(recenter);
+		over.addView(side, at(-2, -2, Gravity.TOP | Gravity.END, 0, top, m, 0));
+		LinearLayout pill = YoldaKit.hbox(ctx);
+		pill.setPadding(dp(20), dp(8), dp(20), dp(8));
+		glass(pill, 28);
+		LinearLayout two = YoldaKit.vbox(ctx);
+		eta = YoldaKit.one(ctx, "", 18, true, 0xFFFFFFFF);
+		left = YoldaKit.one(ctx, "Tarif Google Haritalar'dan", 13, false, 0xD9FFFFFF);
+		two.addView(eta);
+		two.addView(left);
+		pill.addView(two);
+		over.addView(pill, at(-2, dp(60), Gravity.BOTTOM | Gravity.START, m, 0, m, bot));
+		if (map != null) {
+			map.setCredit(0, bot - dp(8));
+			map.roam(YoldaGuide::roam);
+		}
+		fillMirror();
+	}
+
+	private void fillMirror() {
+		YoldaMapsNav.Guide g = YoldaMapsNav.guide();
+		if ((g == null) || (turnIcon == null) || (mode != Mode.MIRROR)) return;
+		int t = YoldaMapsNav.turnOf(g.street());
+		if (g.arrow() != null) {
+			if (g.arrow() != mirrorArrow) turnIcon.setImageBitmap(g.arrow());
+		} else turnIcon.setImageDrawable(new YoldaTurn(new YoldaRoute.Step(g.meters(), t * 90, 0, "", false), YoldaMap.glow(requireContext())));
+		mirrorArrow = g.arrow();
+		turnDist.setText(g.dist());
+		turnRoad.setText(g.street());
+		turnRoad.setVisibility(g.street().isEmpty() ? View.GONE : View.VISIBLE);
+		eta.setText((g.eta() == null) ? "Yoldasın" : g.eta());
+	}
+
+	/** Haritalar'ın tarifi başladı, değişti ya da bitti. */
+	private void onMaps() {
+		if (!live || (map == null) || !isAdded()) return;
+		if (YoldaMapsNav.guide() == null) mirrorOff = false;
+		if (mode == Mode.MIRROR) {
+			if (YoldaMapsNav.fromMaps()) fillMirror();
+			else if (!YoldaGuide.active()) {
+				map.center(true);
+				show(Mode.EXPLORE);
+			}
+		} else if ((mode == Mode.EXPLORE) && mirrors() && typed.isEmpty() && ((input == null) || !input.hasFocus())) show(Mode.MIRROR);
 	}
 
 	private void fillDrive() {
@@ -1170,13 +1299,18 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Harita elle kaydırıldı: sürüşte 8 sn sonra araca geri döner. */
 	private void moved() {
-		if ((mode != Mode.DRIVE) || (recenter == null)) return;
+		if (((mode != Mode.DRIVE) && (mode != Mode.MIRROR)) || (recenter == null)) return;
 		recenter.setVisibility(View.VISIBLE);
 		root.removeCallbacks(follow);
 		root.postDelayed(follow, 8000);
 	}
 
 	private final Runnable follow = () -> {
+		if ((mode == Mode.MIRROR) && (map != null)) {
+			map.roam(YoldaGuide::roam);
+			if (recenter != null) recenter.setVisibility(View.GONE);
+			return;
+		}
 		YoldaRoute.Plan p = YoldaGuide.plan();
 		if ((mode != Mode.DRIVE) || (map == null) || (p == null)) return;
 		map.drive(p, YoldaGuide::position);
@@ -1197,6 +1331,14 @@ public class NavFragment extends MainActivityFragment {
 			}
 			if (map.isFollowing()) map.drive(p);
 			fillDrive();
+			return;
+		}
+		if (YoldaGuide.active() && ((mode == Mode.MIRROR) || (mode == Mode.EXPLORE))) { // Haritalar'daki yolculuğun yolu bulundu
+			show(Mode.DRIVE);
+			return;
+		}
+		if (mode == Mode.MIRROR) {
+			map.invalidate();
 			return;
 		}
 		if (me == null) return;
@@ -1221,7 +1363,7 @@ public class NavFragment extends MainActivityFragment {
 		LinearLayout l = YoldaKit.vbox(ctx);
 		p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
 		l.addView(YoldaKit.text(ctx, "Eve, İşe, Benzin düğmeleri ve sesli komut neyle açılsın", 14, false, 0xE6FFFFFF));
-		boolean own = prefs().getBoolean("nav_own", false);
+		boolean own = own(ctx);
 		YoldaKit.add(l, YoldaKit.segmented(ctx, new String[]{"Yolda", "Google", "Waze"}, own ? 0 : waze(ctx) ? 2 : 1, i -> {
 			SharedPreferences.Editor e = prefs().edit().putBoolean("nav_own", i == 0);
 			if (i > 0) e.putBoolean("nav_waze", i == 2);
@@ -1286,7 +1428,8 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Hızlı düğmeler ve sesli komut Yolda'nın kendi haritasını mı açsın. */
 	static boolean own(Context ctx) {
-		return !forceOutside && prefs(ctx).getBoolean("nav_own", false);
+		// seçim yapılmadıysa Yolda (kullanıcı isteği 27 Ara); eskiden Waze seçen onda kalır
+		return !forceOutside && prefs(ctx).getBoolean("nav_own", !prefs(ctx).getBoolean("nav_waze", false));
 	}
 
 	/** Son gidilenlere yaz (en yenisi başta, en çok 6). */

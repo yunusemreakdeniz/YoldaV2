@@ -1016,18 +1016,47 @@ public class MainActivityDelegate extends ActivityDelegate
 			this.contentLoading = null;
 		}
 
-		progressBar.hide();
-		if (contentLoading.isDone()) return;
-		progressBar.show();
+		if (contentLoading.isDone()) {
+			yoldaLoading();
+			return;
+		}
 
 		var cl = this.contentLoading = contentLoading.main();
 		cl.onCompletion((r, f) -> {
 			if ((f != null) && !isCancellation(f)) Log.d(f);
 			if (this.contentLoading == cl) {
 				this.contentLoading = null;
-				progressBar.hide();
+				yoldaLoading();
 			}
 		});
+		yoldaLoading();
+		// site hiç "bitti" demezse halka sonsuza dek dönmesin
+		App.get().getHandler().postDelayed(() -> {
+			if (this.contentLoading == cl) {
+				this.contentLoading = null;
+				yoldaLoading();
+			}
+		}, 25_000);
+	}
+
+	/**
+	 * Tepedeki yükleniyor halkası yalnız açılan videonun ve web sayfalarının üstünde görünür. Yolda'nın kendi
+	 * sayfalarında (harita, müzik, ana ekran) şarkı açılırken arama kutusunun üstünde dönüyordu (telefon, 27 Ara).
+	 */
+	public void yoldaLoading() {
+		if (progressBar == null) return;
+		if ((contentLoading != null) && loadingFits(isVideoMode(), getActiveFragmentId())) progressBar.show();
+		else progressBar.hide();
+	}
+
+	public boolean loadingFits(boolean video, int page) {
+		if (video) return true;
+		if (page == R.id.home_fragment) return false;
+		try {
+			return !getContext().getResources().getResourceEntryName(page).startsWith("yolda_");
+		} catch (Exception ex) {
+			return false; // sayfa yok
+		}
 	}
 
 	public void backToNavFragment() {

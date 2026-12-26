@@ -44,6 +44,8 @@ public final class YoldaGuide {
 	private static double speed, shown = -1, offLat, offLon, offHead;
 	private static long fixAt, frameAt, routeAt;
 	private static boolean busy, offRoute;
+	/** Yolculuk Google Haritalar'da da sürüyor: ses onda, burada yalnız harita ve kartlar. */
+	private static boolean follow;
 	/** Son söylenen dönüş ve kademesi. */
 	@Nullable
 	private static YoldaRoute.Step saidStep;
@@ -95,7 +97,42 @@ public final class YoldaGuide {
 
 	/** Yola çık. */
 	public static void start(Context ctx, YoldaRoute.Plan p, String name) {
+		begin(ctx, p, name, false);
+	}
+
+	/** Google Haritalar'da süren yolculuğu Yolda'nın haritasında da sürdür (sessiz: sesi Haritalar verir). */
+	static void follow(Context ctx, YoldaRoute.Plan p, String name) {
+		begin(ctx, p, name, true);
+	}
+
+	static boolean following() {
+		return follow && active();
+	}
+
+	/** Haritalar "vardın" dedi. */
+	static void arrived() {
+		if (!active()) return;
+		end();
+		YoldaMapsNav.ownArrive();
+		changed();
+	}
+
+	/** Konum bir kez okunsun (sayfa kapalıyken Haritalar eşlemesi için): en çok 20 sn dinlenir. */
+	static void peek(Context ctx) {
+		if (peeking) return;
+		peeking = true;
+		watch(ctx, true);
+		App.get().getHandler().postDelayed(() -> {
+			peeking = false;
+			watch(App.get(), false);
+		}, 20_000);
+	}
+
+	private static boolean peeking;
+
+	private static void begin(Context ctx, YoldaRoute.Plan p, String name, boolean quiet) {
 		boolean was = active();
+		follow = quiet;
 		plan = p;
 		label = name;
 		at = off = 0;
@@ -108,7 +145,7 @@ public final class YoldaGuide {
 		routeAt = SystemClock.elapsedRealtime();
 		YoldaMapsNav.onDestination(name);
 		if (!was) watch(ctx, true);
-		YoldaLog.add("Yol tarifi: Yolda başladı, " + YoldaRoute.dist(p.meters()) + ", " + YoldaRoute.time(p.seconds())
+		YoldaLog.add((quiet ? "Yol tarifi: Haritalar'daki yolculuk Yolda'da da başladı, " : "Yol tarifi: Yolda başladı, ") + YoldaRoute.dist(p.meters()) + ", " + YoldaRoute.time(p.seconds())
 				+ (p.live() ? " (canlı trafik)" : ""));
 		YoldaRoute.Step n = YoldaRoute.next(p, 0);
 		say(ctx, spoken(p.meters()) + ", " + YoldaRoute.time(p.seconds()).replace(" sa ", " saat ").replace(" dk", " dakika")
@@ -129,7 +166,7 @@ public final class YoldaGuide {
 
 	private static void end() {
 		plan = null;
-		offRoute = false;
+		offRoute = follow = false;
 		watch(App.get(), false);
 	}
 
@@ -183,6 +220,31 @@ public final class YoldaGuide {
 		double[] a = YoldaRoute.at(p, shown), b = YoldaRoute.at(p, Math.min(p.meters(), shown + 14));
 		double hd = (p.meters() - shown > 14) ? YoldaRadarCore.bearing(a[0], a[1], b[0], b[1]) : a[2];
 		return new double[]{a[0], a[1], hd, shown, speed + ((Math.abs(est - shown) > 1) ? 1 : 0)};
+	}
+
+	private static double roamLat, roamLon, roamHead = -1;
+	private static double roamSpeed;
+	private static long roamAt, roamFrame;
+	private static double[] roam;
+
+	/** Rota bilinmeden süren yolculukta aracın yeri (kare kare): son konumdan hızıyla yürür, yumuşak izler. */
+	@Nullable
+	static double[] roam(long now) {
+		if (roamAt == 0) {
+			double[] m = me();
+			return (m == null) ? null : new double[]{m[0], m[1], Math.max(0, m[2]), 0, 0};
+		}
+		double run = roamSpeed * Math.min(COAST, now - roamAt) / 1000, h = Math.toRadians(Math.max(0, roamHead));
+		double la = roamLat + run * Math.cos(h) / 111_320, lo = roamLon + run * Math.sin(h) / (111_320 * Math.cos(Math.toRadians(roamLat)));
+		double dt = Math.min(.5, (now - roamFrame) / 1000d), k = 1 - Math.exp(-dt * 3);
+		roamFrame = now;
+		if ((roam == null) || (Math.abs(roam[0] - la) + Math.abs(roam[1] - lo) > .004)) roam = new double[]{la, lo, Math.max(0, roamHead), 0, 0};
+		double left = Math.abs(la - roam[0]) + Math.abs(lo - roam[1]);
+		roam[0] += (la - roam[0]) * k;
+		roam[1] += (lo - roam[1]) * k;
+		roam[2] = Math.max(0, roamHead);
+		roam[4] = (roamSpeed > .7) ? roamSpeed : (left > 1e-5) ? .5 : 0;
+		return roam;
 	}
 
 	/** Yeni konum (hız m/sn, yön -1: bilinmiyor). */
@@ -299,7 +361,7 @@ public final class YoldaGuide {
 	}
 
 	private static void say(Context ctx, String s) {
-		if (!muted(ctx)) YoldaSpeak.sayAlways(ctx, s.trim());
+		if (!follow && !muted(ctx)) YoldaSpeak.sayAlways(ctx, s.trim());
 	}
 
 	private static void publish(Context ctx) {
@@ -380,6 +442,11 @@ public final class YoldaGuide {
 	@VisibleForTesting
 	public static void feed(Context ctx, double la, double lo, double sp, double hd) {
 		seen(la, lo, hd);
+		roamLat = la;
+		roamLon = lo;
+		roamSpeed = (sp < .7) ? 0 : sp;
+		if ((hd >= 0) && ((sp >= 1.4) || (roamHead < 0))) roamHead = hd; // dururken pusula gezinir
+		roamAt = SystemClock.uptimeMillis();
 		if (active()) fix(ctx, la, lo, sp, hd);
 		else changed();
 	}
@@ -388,6 +455,8 @@ public final class YoldaGuide {
 	public static void forget() {
 		stop();
 		lat = lon = Double.NaN;
-		head = -1;
+		head = roamHead = -1;
+		roamAt = 0;
+		roam = null;
 	}
 }

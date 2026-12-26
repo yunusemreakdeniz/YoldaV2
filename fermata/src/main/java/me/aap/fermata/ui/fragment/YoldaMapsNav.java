@@ -178,7 +178,7 @@ public final class YoldaMapsNav {
 	}
 
 	static void onPosted(Context ctx, StatusBarNotification sbn) {
-		if (YoldaGuide.active()) return; // Yolda'nın kendi tarifi sürüyor
+		if (YoldaGuide.active() && !YoldaGuide.following()) return; // Yolda'nın kendi tarifi sürüyor
 		Notification n = sbn.getNotification();
 		Bundle ex = n.extras;
 		CharSequence title = ex.getCharSequence(Notification.EXTRA_TITLE);
@@ -192,10 +192,15 @@ public final class YoldaMapsNav {
 			return;
 		}
 		if (isArrivalText(title) || isArrivalText(text)) {
-			arrive();
+			if (YoldaGuide.active()) YoldaGuide.arrived();
+			else arrive();
 			return;
 		}
 		Parsed p = parse(title, text, sub, big);
+		if (YoldaGuide.active()) { // Haritalar'ın yolculuğu Yolda'nın haritasında da sürüyor: şeridi Yolda yazar
+			if (p != null) YoldaMapsSync.check(p.eta());
+			return;
+		}
 		if (p == null) { // "rota hesaplanıyor" gibi: önceki dönüş kalır
 			diag("Maps yol tarifi okunamadı: başlık «" + cut(title) + "» · yazı «" + cut(text) + "» · alt «" + cut(sub)
 					+ "»", "p|" + shape(title) + "|" + shape(text));
@@ -209,7 +214,14 @@ public final class YoldaMapsNav {
 	}
 
 	static void onRemoved(StatusBarNotification sbn) {
-		if (YoldaGuide.active() || !isGuidance(sbn) || (guide == null)) return;
+		if (!isGuidance(sbn) || (guide == null)) return;
+		if (YoldaGuide.active()) {
+			if (!YoldaGuide.following()) return;
+			if (YoldaGuide.left() <= 150) YoldaGuide.arrived();
+			else YoldaGuide.stop();
+			YoldaMapsSync.reset();
+			return;
+		}
 		Guide g = guide;
 		// hedefe çok yakınken kalktıysa varış; değilse yol tarifi bırakıldı
 		if ((g != null) && (g.meters() >= 0) && (g.meters() <= 150)) arrive();
@@ -224,7 +236,14 @@ public final class YoldaMapsNav {
 		guide = new Guide(p.dist(), p.meters(), p.street(), p.eta(), arrow, open, exit, started, step);
 		arrival = null;
 		if (first) YoldaLog.add("Yol tarifi: Maps yönlendirmesi okunuyor");
+		Guide g = guide;
+		App.get().getHandler().post(() -> YoldaMapsSync.onGuide(App.get(), g, lastDest));
 		changed();
+	}
+
+	/** Yolu Google Haritalar mı tarif ediyor (Yolda'nın kendi tarifi değil). */
+	static boolean fromMaps() {
+		return (guide != null) && !YoldaGuide.active();
 	}
 
 	/** Yolda'nın kendi yol tarifi ({@link YoldaGuide}): aynı kartlar, şerit ve kumanda onu da gösterir. */
@@ -252,6 +271,7 @@ public final class YoldaMapsNav {
 		arrival = new Arrival(lastDest, took, System.currentTimeMillis());
 		lastDest = null;
 		YoldaLog.add("Yol tarifi: hedefe varıldı");
+		YoldaMapsSync.reset();
 		changed();
 		App.get().getHandler().postDelayed(YoldaMapsNav::changed, ARRIVAL_MS + 200); // kart düşsün
 	}
@@ -259,6 +279,7 @@ public final class YoldaMapsNav {
 	private static void stop() {
 		guide = null;
 		YoldaLog.add("Yol tarifi: Maps yönlendirmesi bitti");
+		YoldaMapsSync.reset();
 		changed();
 	}
 
@@ -467,6 +488,7 @@ public final class YoldaMapsNav {
 		guide = null;
 		arrival = null;
 		lastDest = null;
+		YoldaMapsSync.reset();
 		changed();
 	}
 }

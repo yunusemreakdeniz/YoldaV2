@@ -104,6 +104,9 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
 		col.setPadding(0, dp(YoldaStyle.v5Wanted(ctx) ? YoldaStyle.top(ctx) : 10), 0, 0);
+		stage = new me.aap.fermata.ui.view.YoldaStage(ctx, me.aap.fermata.ui.view.YoldaStage.CINEMA, "İzle");
+		stage.setVisibility(View.GONE);
+		root.addView(stage.back(), new FrameLayout.LayoutParams(-1, -1));
 		root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
 		// Üst: logo, durum, "YouTube'u aç" (tam site gerekirse)
@@ -162,7 +165,12 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		grid = new LinearLayout(ctx);
 		grid.setOrientation(LinearLayout.VERTICAL);
 		grid.setPadding(dp(side), dp(12), dp(side), dp(190));
-		sv.addView(grid);
+		LinearLayout page = new LinearLayout(ctx);
+		page.setOrientation(LinearLayout.VERTICAL);
+		page.addView(stage, new LinearLayout.LayoutParams(-1, dp(200)));
+		page.addView(grid, new LinearLayout.LayoutParams(-1, -2));
+		stage.fit(sv);
+		sv.addView(page);
 		col.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
 		search = a.createEditText(ctx);
@@ -309,6 +317,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 			if (!isAdded() || (s != seq)) return;
 			if ((err != null) || (list == null) || list.isEmpty()) {
 				grid.removeAllViews();
+				stage.set(new ArrayList<>(), 0);
 				status.setText((err != null) ? "Bağlantı sorunu" : "Sonuç yok");
 				if (err != null) {
 					Log.e(err, "YouTube listesi yüklenemedi");
@@ -319,8 +328,30 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 			boolean isCat = false; // seçili konu zaten çipte görünüyor: iki kez yazmasın; aramada aranan görünür
 			for (String[] c : CATS) isCat |= c[0].equals(title);
 			status.setText(isCat ? "" : title);
+			fillStage(list, isCat ? "Öne çıkan" : "Aradığın");
 			showCards(ctx, list);
 		});
+	}
+
+	private me.aap.fermata.ui.view.YoldaStage stage;
+
+	/** Sinema perdesi: listenin ilk videoları sayfayı dolduran büyük resimle, kaydırarak gezilir. */
+	private void fillStage(List<YtMusic.Track> list, String tag) {
+		List<me.aap.fermata.ui.view.YoldaStage.Item> out = new ArrayList<>();
+		for (YtMusic.Track tr : list.subList(0, Math.min(8, list.size()))) {
+			String big = "https://i.ytimg.com/vi/" + tr.id() + "/hq720.jpg";
+			out.add(new me.aap.fermata.ui.view.YoldaStage.Item(tr.title(), tr.artist(),
+					(tr.durationSec() > 0) ? (tag + " · " + MusicFragment.fmt(tr.durationSec())) : tag, done -> {
+				me.aap.fermata.media.lib.MediaLib lib = getActivityDelegate().getLib();
+				lib.getBitmap(big, true, false).main().onCompletion((b, err) -> {
+					if (b != null) done.accept(b);
+					else if (tr.thumb() != null) lib.getBitmap(tr.thumb(), true, true).main().onCompletion((s, e2) -> { // büyük resmi olmayan eski video
+						if (s != null) done.accept(s);
+					});
+				});
+			}, 0xFFB91C1C, () -> play(tr)));
+		}
+		stage.set(out, 0);
 	}
 
 	/**
