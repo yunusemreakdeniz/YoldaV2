@@ -472,6 +472,18 @@ public final class YoldaKit {
 
 	// ---- düğmeler ----
 
+	private static volatile float lastDensity;
+
+	/**
+	 * Ekran yoğunluğu, sayfa ekrandan ayrıldıktan sonra da: kapanma canlandırması sürerken kartın gölgesi yeniden
+	 * hesaplanınca {@code getResources()} "sayfa bağlı değil" diye uygulamayı çökertiyordu.
+	 */
+	public static float density(androidx.fragment.app.Fragment f) {
+		Context c = f.getContext();
+		if (c != null) return lastDensity = c.getResources().getDisplayMetrics().density;
+		return (lastDensity > 0) ? lastDensity : android.content.res.Resources.getSystem().getDisplayMetrics().density;
+	}
+
 	public static Drawable fill(Context c, int color, float radiusDp) {
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(c, radiusDp));

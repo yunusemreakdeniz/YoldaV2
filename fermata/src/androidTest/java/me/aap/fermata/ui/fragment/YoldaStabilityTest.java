@@ -11,6 +11,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Lifecycle;
@@ -875,5 +876,43 @@ public class YoldaStabilityTest {
 
 	private static Context ctx() {
 		return InstrumentationRegistry.getInstrumentation().getTargetContext();
+	}
+
+	/** Kapanan ana sayfanın kartı gölgesini yeniden hesaplayınca çöküyordu (rastgele dokunma testi, 26 Ara). */
+	@Test
+	public void kapananSayfaninGolgesiCokertmez() {
+		for (String view : new String[]{"deck", "pano", "grid", "dash"}) {
+			List<View> vs = new ArrayList<>();
+			onMain(a -> {
+				a.showFragment(R.id.home_fragment);
+				return null;
+			});
+			waitIdle(1200);
+			onMain(a -> {
+				((YoldaDeckFragment) a.getActiveFragment()).setHomeView(view);
+				return null;
+			});
+			waitIdle(1500);
+			onMain(a -> {
+				collect(a.getActiveFragment().getView(), vs);
+				return null;
+			});
+			assertTrue(view + ": görünüm yok", vs.size() > 5);
+			scenario.recreate();
+			waitIdle(1500);
+			onMain(a -> { // eski sayfa artık bağlı değil
+				for (View v : vs) if (v.getOutlineProvider() != null) v.getOutlineProvider().getOutline(v, new android.graphics.Outline());
+				return null;
+			});
+		}
+		onMain(a -> {
+			if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.setHomeView("deck");
+			return null;
+		});
+	}
+
+	private static void collect(View v, List<View> out) {
+		out.add(v);
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), out);
 	}
 }

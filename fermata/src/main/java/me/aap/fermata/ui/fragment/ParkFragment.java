@@ -278,6 +278,6 @@ public class ParkFragment extends MainActivityFragment {
 	}
 
 	private int dp(int v) {
-		return Math.round(v * getResources().getDisplayMetrics().density);
+		return Math.round(v * me.aap.fermata.ui.view.YoldaKit.density(this));
 	}
 }

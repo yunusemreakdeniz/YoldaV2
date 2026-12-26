@@ -58,6 +58,21 @@ public class YoldaLensUiTest extends YoldaLiquidUiTest {
 		sayfa(me.aap.fermata.R.id.yolda_contacts_fragment, "kisiler");
 	}
 
+	/** Tanı: düğme olduğu gibi. */
+	@org.junit.Test
+	public void taniTam() {
+		tani(0, 1, 2);
+	}
+
+	/** Tanı: düğme düz renk (geçişsiz, ışıksız). */
+	@org.junit.Test
+	public void taniDuz() {
+		duz = true;
+		tani(1);
+	}
+
+	private boolean duz;
+
 	/** Tanı (yalnız alt ışık): yuvarlak düğmenin katmanları tek tek, altı açılış. */
 	@org.junit.Test
 	public void taniIsik() {
@@ -95,6 +110,7 @@ public class YoldaLensUiTest extends YoldaLiquidUiTest {
 				android.graphics.drawable.LayerDrawable l = (android.graphics.drawable.LayerDrawable) b.getBackground();
 				android.graphics.drawable.Drawable[] d = new android.graphics.drawable.Drawable[keep.length];
 				for (int i = 0; i < d.length; i++) d[i] = l.getDrawable(keep[i]);
+				if (duz) ((android.graphics.drawable.GradientDrawable) d[0]).setColor(0xFFF6F1F4);
 				b.setBackground((d.length == 0) ? null : new android.graphics.drawable.LayerDrawable(d));
 				android.util.Log.i("YoldaUiUx", "Tanı: " + l.getNumberOfLayers() + " katmandan " + d.length + " kaldı");
 				return null;
