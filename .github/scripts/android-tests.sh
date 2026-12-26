@@ -5,6 +5,8 @@ set -u
 OUT=test-sonuclari
 mkdir -p "$OUT"
 code=0
+# Donan emülatörde adb sonsuza dek bekliyordu (26 Ara: 1 saat): cihaz cevap vermiyorsa komut süreyle kesilir
+alive() { [ "$(timeout 30 adb shell echo var 2>/dev/null | tr -d '\r')" = "var" ]; }
 LIMIT=25; [ -n "${CLASSES:-}" ] && LIMIT=80
 adb logcat -c || true
 adb logcat -v time -s YoldaTest:I YoldaUiUx:I YoldaClick:I AndroidRuntime:E YoldaV2:W Yolda:I chromium:E cr_AwContents:W DEBUG:F libc:F > "$OUT/canli-gunluk.txt" 2>&1 &
@@ -42,19 +44,19 @@ for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarke
   cp -r fermata/build/reports/androidTests/. "$OUT/$c/" 2>/dev/null || true
   if [ $rc -eq 124 ] || [ $rc -eq 137 ] || [ $rc -eq 143 ] || [ $crashed -eq 1 ]; then
     [ $crashed -eq 0 ] && echo "!!! $c süre sınırında kesildi: ana iş parçacığı yığını"
-    adb shell "kill -3 \$(pidof com.yolda.auto.debug)" || true
+    timeout 30 adb shell "kill -3 \$(pidof com.yolda.auto.debug)" || true
     sleep 3
-    adb shell "cat /data/anr/traces.txt 2>/dev/null; ls /data/anr" > "$OUT/$c/takilma.txt" 2>&1 || true
-    adb logcat -d -b main | grep -A40 '"main"' | head -80 >> "$OUT/$c/takilma.txt" || true
+    timeout 60 adb shell "cat /data/anr/traces.txt 2>/dev/null; ls /data/anr" > "$OUT/$c/takilma.txt" 2>&1 || true
+    timeout 60 adb logcat -d -b main | grep -A40 '"main"' | head -80 >> "$OUT/$c/takilma.txt" || true
     # takılan sınıf sonrakileri bekletmesin: cihazdaki test ve uygulama süreçleri ile Gradle durdurulur
-    adb shell am force-stop com.yolda.auto.debug.test || true
-    adb shell am force-stop com.yolda.auto.debug || true
+    timeout 30 adb shell am force-stop com.yolda.auto.debug.test || true
+    timeout 30 adb shell am force-stop com.yolda.auto.debug || true
     ./gradlew --stop >/dev/null 2>&1 || true
   fi
   # Emülatörün kendisi çöktüyse sonraki sınıflar olmayan cihazı süre sınırına dek bekliyordu: hemen bitir
-  if [ "$(timeout 30 adb get-state 2>/dev/null | tr -d '\r')" != "device" ]; then
+  if ! alive; then
     sleep 20
-    if [ "$(timeout 30 adb get-state 2>/dev/null | tr -d '\r')" != "device" ]; then
+    if ! alive; then
       echo "!!! EMÜLATÖR ÖLDÜ ($c sonrası): kalan testler koşmadı" | tee "$OUT/emulator-oldu.txt"
       kill $LOGPID 2>/dev/null || true
       exit 1
@@ -77,9 +79,13 @@ if [ -n "$APK" ]; then
       --ignore-crashes --ignore-timeouts --ignore-security-exceptions \
       --pct-touch 45 --pct-motion 25 --pct-nav 10 --pct-majornav 10 -v 2500 > "$OUT/dayaniklilik-$seed.txt" 2>&1
     echo "tohum $seed: çıkış $? · $(grep -c 'CRASH' "$OUT/dayaniklilik-$seed.txt") çökme · $(grep -c 'NOT RESPONDING' "$OUT/dayaniklilik-$seed.txt") donma"
-    adb shell am force-stop $PKG || true
+    timeout 30 adb shell am force-stop $PKG || true
+    if ! alive && { sleep 20; ! alive; }; then
+      echo "!!! EMÜLATÖR DONDU (dayanıklılık, tohum $seed): kalan tohumlar koşmadı" | tee "$OUT/emulator-oldu.txt"
+      break
+    fi
   done
-  adb logcat -d -v time > "$OUT/dayaniklilik-gunluk.txt" 2>&1 || true
+  timeout 120 adb logcat -d -v time > "$OUT/dayaniklilik-gunluk.txt" 2>&1 || true
   # Yalnız Yolda'nın kendi çökmeleri ve donmaları sayılır
   awk '/FATAL EXCEPTION/{f=1} f{print} /^$/{f=0}' "$OUT/dayaniklilik-gunluk.txt" | head -300 > "$OUT/dayaniklilik-cokmeler.txt"
   crashes=$(grep -c "Process: $PKG" "$OUT/dayaniklilik-cokmeler.txt" || true)
@@ -110,7 +116,7 @@ print('SAYI', own, env)
 PYX
   anrs=$(awk '/^SAYI/{print $2}' "$OUT/dayaniklilik-donmalar.txt")
   envanr=$(awk '/^SAYI/{print $3}' "$OUT/dayaniklilik-donmalar.txt")
-  adb root >/dev/null 2>&1 && sleep 2 && adb pull /data/anr "$OUT/anr" >/dev/null 2>&1 || true
+  timeout 30 adb root >/dev/null 2>&1 && sleep 2 && timeout 120 adb pull /data/anr "$OUT/anr" >/dev/null 2>&1 || true
   echo "=== Dayanıklılık bitti: Yolda çökmesi $crashes, donma $anrs (ses sunucusu çökmesine bağlı: ${envanr:-0})"
   if [ "${crashes:-0}" -gt 0 ] || [ "${anrs:-0}" -gt 0 ]; then
     code=1
@@ -120,8 +126,9 @@ PYX
 fi
 kill $LOGPID 2>/dev/null || true
 mkdir -p "$OUT/ekranlar"
-adb pull /data/local/tmp/yolda-ui/. "$OUT/ekranlar/" || true
+timeout 300 adb pull /data/local/tmp/yolda-ui/. "$OUT/ekranlar/" || true
 echo "--- Yolda günlük satırları"
 grep -E "YoldaTest|YoldaUiUx|YoldaClick|AndroidRuntime" "$OUT/canli-gunluk.txt" | tail -150
 ls "$OUT/ekranlar" | head -80
+[ -f "$OUT/emulator-oldu.txt" ] && code=1
 exit $code
