@@ -301,7 +301,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				v -> a.showFragment(R.id.favorites_fragment)));
 		lib.addView(item(ctx, R.drawable.yi_history, "Kaldığın yerden devam", 0xFFC4B5FD, 0xFF8B5CF6, v -> {
 			if (a.hasCurrent()) a.goToCurrent();
-			else UiUtils.showInfo(ctx, "Henüz bir şey izlemedin");
+			else me.aap.fermata.ui.view.YoldaStyle.toast(ctx, "Henüz bir şey izlemedin");
 		}));
 		lib.addView(item(ctx, R.drawable.yi_movie, "Videolar", 0xFFA5B4FC, 0xFF6366F1,
 				v -> a.showFragment(R.id.folders_fragment)));
@@ -576,7 +576,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		set.addView(item(ctx, R.drawable.yi_close, "Reklam engelleyici: " + (ads ? "Açık" : "Kapalı"),
 				0xFFFDE68A, 0xFFD97706, v -> {
 					yp.edit().putBoolean("adblock", !ads).apply();
-					me.aap.utils.ui.UiUtils.showInfo(ctx, ads ? "Reklam engelleyici kapatıldı"
+					me.aap.fermata.ui.view.YoldaStyle.toast(ctx, ads ? "Reklam engelleyici kapatıldı"
 							: "Reklam engelleyici açıldı; açık sayfalar yenilenince etkili olur");
 					render();
 				}));
@@ -658,7 +658,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 					android.content.ClipboardManager cm =
 							(android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
 					if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Yolda günlüğü", text));
-					me.aap.utils.ui.UiUtils.showInfo(ctx, "Kopyalandı; mesaj olarak gönderebilirsin");
+					me.aap.fermata.ui.view.YoldaStyle.toast(ctx, "Kopyalandı; mesaj olarak gönderebilirsin");
 				})
 				.setNegativeButton("Temizle", (d, w) -> YoldaLog.clear(ctx))
 				.show();

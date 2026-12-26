@@ -959,16 +959,16 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		MainActivityDelegate a = MainActivityDelegate.get(getContext());
 		String[] e = favEntry(a, a.getMediaSessionCallback());
 		if (e == null) {
-			me.aap.utils.ui.UiUtils.showInfo(getContext(), "Bu içerik favorilere eklenemiyor");
+			me.aap.fermata.ui.view.YoldaStyle.toast(getContext(), "Bu içerik favorilere eklenemiyor");
 			return;
 		}
 		Context ctx = getContext();
 		if (me.aap.fermata.ui.fragment.YoldaFavs.contains(ctx, e[0], e[2])) {
 			me.aap.fermata.ui.fragment.YoldaFavs.remove(ctx, e[0], e[2]);
-			me.aap.utils.ui.UiUtils.showInfo(ctx, "Favorilerden çıkarıldı");
+			me.aap.fermata.ui.view.YoldaStyle.toast(ctx, "Favorilerden çıkarıldı");
 		} else {
 			me.aap.fermata.ui.fragment.YoldaFavs.add(ctx, e[0], e[1], e[2], e[3]);
-			me.aap.utils.ui.UiUtils.showInfo(ctx, "★ Favorilere eklendi");
+			me.aap.fermata.ui.view.YoldaStyle.toast(ctx, "★ Favorilere eklendi");
 		}
 		updateFav(a, a.getMediaSessionCallback());
 	}

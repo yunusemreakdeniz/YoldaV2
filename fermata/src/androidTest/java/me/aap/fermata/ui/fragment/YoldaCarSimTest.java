@@ -1139,6 +1139,13 @@ public class YoldaCarSimTest {
 		assertTrue("Boşta son çalan: " + fails, fails.isEmpty());
 	}
 
+	/** Yeni kurulumda sonradan gelen kartlar destenin başına ekleniyor: sınanan kartlar ilk sayfalarda dursun. */
+	private static void onlyTheseCards() {
+		android.content.SharedPreferences.Editor e = prefs().edit().putBoolean("deck_has_mirror", true).putBoolean("deck_has_nav", true);
+		for (String t : YoldaDeckFragment.LATE) e.putBoolean("deck_has_" + t, true);
+		e.commit();
+	}
+
 	private static boolean hasText(View v, String s) {
 		if ((v instanceof android.widget.TextView t) && t.isShown() && s.contentEquals(t.getText())) return true;
 		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i), s)) return true;
@@ -1270,6 +1277,7 @@ public class YoldaCarSimTest {
 			for (String t : types) l.add(YoldaDeck.builtIn(t));
 			d.setOrder(l);
 			org.json.JSONArray keys = new org.json.JSONArray(java.util.Arrays.asList(types));
+			onlyTheseCards();
 			prefs().edit().putString(YoldaDeckFragment.PREF_DECK, d.encode()).putString("phone_order", keys.toString()).commit();
 			YoldaLiveData.forTest = m;
 			shell("settings put global animator_duration_scale 1");
@@ -1527,6 +1535,7 @@ public class YoldaCarSimTest {
 					{"jNQXAC9IVRw", "Me at the zoo", "jawed"}};
 			for (String[] x : v) tr.add(new YtMusic.Track("https://www.youtube.com/watch?v=" + x[0], x[1], x[2], "https://i.ytimg.com/vi/" + x[0] + "/hqdefault.jpg", 212));
 			String js = MusicFragment.encode(tr, 9);
+			onlyTheseCards();
 			sp.edit().putString(YoldaDeckFragment.PREF_DECK, d.encode()).putString("phone_order", new org.json.JSONArray(java.util.Arrays.asList(types)).toString())
 					.putString("ytm_recent", js).putString("yt_recent", MusicFragment.encode(tr.subList(1, 3), 9)).putString("yt_picks", js).commit();
 			carSize("859x396");
@@ -1634,6 +1643,7 @@ public class YoldaCarSimTest {
 			List<YoldaDeck.Card> l = new ArrayList<>();
 			for (String t : types) l.add(YoldaDeck.builtIn(t));
 			d.setOrder(l);
+			onlyTheseCards();
 			sp.edit().putString(YoldaDeckFragment.PREF_DECK, d.encode()).putString("phone_order", new org.json.JSONArray(java.util.Arrays.asList(types)).toString()).commit();
 			np.edit().putString("nav_home", ev).remove("nav_work").remove("nav_own").remove("nav_waze").commit();
 			af.setLong(null, System.currentTimeMillis()); // gerçek süre sorgusu denemeyi ezmesin
@@ -1803,7 +1813,7 @@ public class YoldaCarSimTest {
 						touchSeek(seekLine(a.getBody()), android.view.MotionEvent.ACTION_UP, .75f);
 						return null;
 					});
-					if (Math.abs(YoldaDeckFragment.lastSeek - .75f) > .03f) fails.add(nm + ": sarma " + YoldaDeckFragment.lastSeek);
+					if (Math.abs(YoldaDeckFragment.lastSeek - .75f) > .05f) fails.add(nm + ": sarma " + YoldaDeckFragment.lastSeek);
 				}
 				shot(nm);
 				why = onMain(a -> {

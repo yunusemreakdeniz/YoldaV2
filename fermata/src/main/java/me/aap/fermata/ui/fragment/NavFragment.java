@@ -140,7 +140,7 @@ public class NavFragment extends MainActivityFragment {
 		Context ctx = a.getContext();
 		if (!own(ctx) || YoldaTomTom.isEnabled(ctx) || keyTold) return;
 		keyTold = true;
-		UiUtils.showInfo(ctx, "Yolda haritasında canlı trafik için Ayarlar'a ücretsiz TomTom anahtarı ekle ya da üstten Google'a geç");
+		me.aap.fermata.ui.view.YoldaStyle.toast(ctx, "Trafik renkleri için Ayarlar'a TomTom anahtarı ekle ya da Google'a geç");
 	}
 
 	private static boolean pendingTraffic, keyTold;
@@ -603,7 +603,7 @@ public class NavFragment extends MainActivityFragment {
 		}
 		recenter = round(ctx, R.drawable.yi_locate, "Bulunduğum yer", (side.getChildCount() > 0) ? bs : 52, v -> {
 			if (map != null) map.center(true);
-			if (YoldaGuide.me() == null) UiUtils.showInfo(ctx, YoldaRadar.hasPermission(ctx) ? "Konum bekleniyor" : "Konum izni kapalı: Radar sayfasından aç");
+			if (YoldaGuide.me() == null) me.aap.fermata.ui.view.YoldaStyle.toast(ctx, YoldaRadar.hasPermission(ctx) ? "Konum bekleniyor" : "Konum izni kapalı: Radar sayfasından aç");
 		});
 		if (side.getChildCount() > 0) ((LinearLayout.LayoutParams) recenter.getLayoutParams()).topMargin = bg;
 		side.addView(recenter);
@@ -677,7 +677,7 @@ public class NavFragment extends MainActivityFragment {
 		if (input == null) return;
 		String d = input.getText().toString().trim();
 		if (d.isEmpty()) {
-			UiUtils.showInfo(requireContext(), "Önce nereye gideceğini yaz");
+			me.aap.fermata.ui.view.YoldaStyle.toast(requireContext(), "Önce nereye gideceğini yaz");
 			return;
 		}
 		hideKeyboard();
@@ -774,7 +774,7 @@ public class NavFragment extends MainActivityFragment {
 		UiUtils.queryText(ctx, R.string.yolda_nav_dest, R.drawable.yi_nav).onSuccess(addr -> {
 			if ((addr == null) || addr.trim().isEmpty()) return;
 			prefs(ctx).edit().putString(key, addr.trim()).apply();
-			UiUtils.showInfo(ctx, title + " kaydedildi: " + addr.trim());
+			me.aap.fermata.ui.view.YoldaStyle.toast(ctx, title + " kaydedildi: " + addr.trim());
 			if (live && (mode == Mode.EXPLORE)) show(Mode.EXPLORE);
 		});
 	}
@@ -1823,7 +1823,7 @@ public class NavFragment extends MainActivityFragment {
 		}
 		if ((dest == null) || dest.isEmpty()) {
 			a.showFragment(R.id.yolda_nav_fragment);
-			UiUtils.showInfo(ctx, "Önce Navigasyon ekranında Ev/İş adresini kaydet");
+			me.aap.fermata.ui.view.YoldaStyle.toast(ctx, "Önce Navigasyon ekranında Ev/İş adresini kaydet");
 			return true;
 		}
 		navigateTo(ctx, dest, true);

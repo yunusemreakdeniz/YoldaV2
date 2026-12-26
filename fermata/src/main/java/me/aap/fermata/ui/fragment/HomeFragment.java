@@ -734,7 +734,7 @@ public class HomeFragment extends MainActivityFragment {
 			}
 			List<me.aap.fermata.media.yt.YtMusic.Track> rec = MusicFragment.recent(a.getContext());
 			if (!rec.isEmpty()) MusicFragment.playTracks(a, rec, 0); // son dinlenen şarkıdan devam
-			else UiUtils.showInfo(a.getContext(), "Henüz bir şey dinlemedin");
+			else me.aap.fermata.ui.view.YoldaStyle.toast(a.getContext(), "Henüz bir şey dinlemedin");
 		});
 	}
 
@@ -881,7 +881,7 @@ public class HomeFragment extends MainActivityFragment {
 		saveOrder(l);
 		picking = false;
 		render();
-		UiUtils.showInfo(requireContext(), "Ana ekrana eklendi");
+		me.aap.fermata.ui.view.YoldaStyle.toast(requireContext(), "Ana ekrana eklendi");
 	}
 
 	/**

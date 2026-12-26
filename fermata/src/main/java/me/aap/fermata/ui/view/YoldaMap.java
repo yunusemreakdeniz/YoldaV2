@@ -414,7 +414,8 @@ public final class YoldaMap extends View {
 		spotIcon = icon;
 		chosen = null;
 		if (!list.isEmpty()) {
-			boolean me = !Double.isNaN(meLat);
+			boolean me = !Double.isNaN(meLat) // çok uzaktaki tek yer (ör. başka şehirdeki park): ikisini sığdırınca harita boş deniz oluyordu
+					&& ((list.size() > 1) || (Math.hypot(list.get(0).lat() - meLat, list.get(0).lon() - meLon) < .35));
 			double x0 = me ? wx(meLon) : 1, x1 = me ? x0 : 0, y0 = me ? wy(meLat) : 1, y1 = me ? y0 : 0;
 			for (int i = 0; i < Math.min(8, list.size()); i++) {
 				double x = wx(list.get(i).lon()), y = wy(list.get(i).lat());

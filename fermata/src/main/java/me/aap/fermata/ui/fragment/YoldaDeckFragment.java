@@ -4771,10 +4771,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaMedia.PHOTOS.onLoaded = media;
 	}
 
+	static final String[] LATE = {YoldaDeck.RESUME, YoldaDeck.FAVS, YoldaDeck.WEATHER, YoldaDeck.PHARMACY,
+			YoldaDeck.RADAR, YoldaDeck.CALLS, YoldaDeck.TRIPS, YoldaDeck.PARK, YoldaDeck.FUEL, YoldaDeck.EQ, YoldaDeck.FX, YoldaDeck.PRAYER, YoldaDeck.NEWS, YoldaDeck.STATUS, YoldaDeck.CHARGER, YoldaDeck.NOTES, YoldaDeck.QUICKMSG, YoldaDeck.CALENDAR, YoldaDeck.CARCARE, YoldaDeck.PODCAST, YoldaDeck.MEDIA, YoldaDeck.TRAFFIC, YoldaDeck.SPORTS, YoldaDeck.QUAKE};
+
 	/** Sonradan eklenen sabit kartlar (Navigasyon, Yansıtma…) eski kurulumların destesine bir kez eklenir. */
 	private void addLateCards(Context ctx) {
-		for (String nt : new String[]{YoldaDeck.RESUME, YoldaDeck.FAVS, YoldaDeck.WEATHER, YoldaDeck.PHARMACY,
-				YoldaDeck.RADAR, YoldaDeck.CALLS, YoldaDeck.TRIPS, YoldaDeck.PARK, YoldaDeck.FUEL, YoldaDeck.EQ, YoldaDeck.FX, YoldaDeck.PRAYER, YoldaDeck.NEWS, YoldaDeck.STATUS, YoldaDeck.CHARGER, YoldaDeck.NOTES, YoldaDeck.QUICKMSG, YoldaDeck.CALENDAR, YoldaDeck.CARCARE, YoldaDeck.PODCAST, YoldaDeck.MEDIA, YoldaDeck.TRAFFIC, YoldaDeck.SPORTS, YoldaDeck.QUAKE}) {
+		for (String nt : LATE) {
 			if (prefs(ctx).getBoolean("deck_has_" + nt, false)) continue;
 			deck.restore(nt);
 			prefs(ctx).edit().putBoolean("deck_has_" + nt, true).putString(PREF_DECK, deck.encode()).apply();
@@ -8138,7 +8140,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			View cell = tileCell(ctx, plate, 0, 0, f.title(), favKind(f.type()), go);
 			cell.setOnLongClickListener(v -> {
 				YoldaFavs.remove(ctx, f.key());
-				UiUtils.showInfo(ctx, "Favorilerden çıkarıldı: " + f.title());
+				me.aap.fermata.ui.view.YoldaStyle.toast(ctx, "Favorilerden çıkarıldı: " + f.title());
 				refreshCard(YoldaDeck.FAVS);
 				return true;
 			});
@@ -12409,7 +12411,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					a.getBody().playItem(pi);
 					if (!pi.isVideo()) YoldaNowPlaying.show(a);
 				} else {
-					UiUtils.showInfo(ctx, "Kanal bulunamadı: " + c.title());
+					me.aap.fermata.ui.view.YoldaStyle.toast(ctx, "Kanal bulunamadı: " + c.title());
 				}
 			});
 			case YoldaDeck.RADIO_STREAM -> {
@@ -12421,7 +12423,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			case YoldaFavs.SONG -> {
 				YtMusic.Track tr = YoldaFavs.songOf(c.data());
 				if (tr != null) MusicFragment.playTracks(a, List.of(tr), 0);
-				else UiUtils.showInfo(ctx, "Şarkı açılamadı");
+				else me.aap.fermata.ui.view.YoldaStyle.toast(ctx, "Şarkı açılamadı");
 			}
 			case YoldaFavs.MUSIC_QUERY -> MusicFragment.playQuery(a, c.data());
 			default -> {
@@ -12447,7 +12449,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (addToFavs) {
 			addToFavs = false;
 			boolean fresh = YoldaFavs.add(requireContext(), type, title, data, logo);
-			UiUtils.showInfo(requireContext(), fresh ? "★ Favorilere eklendi: " + title : "Zaten favorilerde: " + title);
+			me.aap.fermata.ui.view.YoldaStyle.toast(requireContext(), fresh ? "★ Favorilere eklendi: " + title : "Zaten favorilerde: " + title);
 			refreshCard(YoldaDeck.FAVS);
 		} else {
 			afterChange(deck.add(type, title, data, logo));
@@ -12488,7 +12490,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			ph.setImageResource(favIcon(f.type())); // logo gelene kadar türünün simgesi
 			plate.setOnLongClickListener(v -> {
 				YoldaFavs.remove(ctx, f.key());
-				UiUtils.showInfo(ctx, "Favorilerden çıkarıldı: " + f.title());
+				YoldaStyle.toast(ctx, "Favorilerden çıkarıldı: " + f.title());
 				refreshCard(YoldaDeck.FAVS);
 				return true;
 			});
@@ -12776,7 +12778,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			rows.add(new Row(pi.getName(), groupOf(pi), null, R.drawable.yi_tv,
 					() -> addEntry(YoldaDeck.TV_CHANNEL, pi.getName(), pi.getId(), null), pi));
 		}
-		if (rows.isEmpty()) UiUtils.showInfo(requireContext(), "Kanal listesi henüz yüklenmedi");
+		if (rows.isEmpty()) me.aap.fermata.ui.view.YoldaStyle.toast(requireContext(), "Kanal listesi henüz yüklenmedi");
 		else showPicker("TV kanalı ekle", rows, null);
 	}
 

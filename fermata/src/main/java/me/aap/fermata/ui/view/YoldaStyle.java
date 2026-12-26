@@ -681,7 +681,7 @@ public final class YoldaStyle {
 	public static volatile long lastToastAt;
 
 	public static void toast(Context ctx, String text) {
-		toast(ctx, text, 1000);
+		toast(ctx, text, Math.max(1000, text.length() * 50L)); // uzun yazı okunacak kadar kalsın
 	}
 
 	/** @param holdMs ekranda kalma süresi */
@@ -732,6 +732,8 @@ public final class YoldaStyle {
 			androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
 					new androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(-2, -2);
 			lp.startToStart = lp.endToEnd = lp.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+			lp.constrainedWidth = true; // uzun yazı ekranın dışına taşmasın, ikinci satıra insin
+			lp.leftMargin = lp.rightMargin = Math.round(16 * d);
 			lp.bottomMargin = Math.round((VOICE_DP + VOICE_BOTTOM_DP + 16) * d);
 			t.setTag("yolda_toast");
 			for (int i = cl.getChildCount() - 1; i >= 0; i--) { // önceki yazı varsa hemen kalksın

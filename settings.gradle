@@ -32,6 +32,8 @@ project(':utils').projectDir = file('depends/utils')
 file('modules').eachDir {
     def name = ':' + it.name
     if ((':gdrive' == name) && !gradle.ext.enableGoogleServices) return
+    // Yolda: otomatik altyazı ve çeviri kitaplıkları pakete girmez (~33 MB); videonun kendi altyazıları çalışır
+    if ([':whisper', ':opusmt', ':mlkit'].contains(name)) return
     gradle.ext.modules.add(name)
     include name
     project(name).projectDir = it

@@ -4,6 +4,7 @@ import android.content.Context;
 
 import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.google.android.play.core.splitcompat.SplitCompat;
 
@@ -24,9 +25,19 @@ public abstract class MainActivityFragment extends ActivityFragment {
 		SplitCompat.install(context);
 	}
 
+	@Nullable
+	private java.lang.ref.WeakReference<MainActivityDelegate> lastDelegate;
+
+	/** Sayfa kalktıktan sonra açık kalan alt pencerenin düğmesi buraya gelebilir: çökme yerine son ekran döner. */
 	@Override
 	public MainActivityDelegate getActivityDelegate() {
-		return (MainActivityDelegate) super.getActivityDelegate();
+		if ((getContext() == null) && (lastDelegate != null)) {
+			MainActivityDelegate l = lastDelegate.get();
+			if (l != null) return l;
+		}
+		MainActivityDelegate d = (MainActivityDelegate) super.getActivityDelegate();
+		if ((lastDelegate == null) || (lastDelegate.get() != d)) lastDelegate = new java.lang.ref.WeakReference<>(d);
+		return d;
 	}
 
 	@Override

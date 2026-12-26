@@ -261,7 +261,7 @@ public final class YoldaStage extends FrameLayout {
 		boolean dial = kind == DIAL;
 		boolean low = h < dp(190); // araç ve yatay telefon: ad tek satır, düğme altında
 		LayoutParams lp = (LayoutParams) words.getLayoutParams();
-		lp.width = (wide && !dial) ? Math.round(w * ((kind == CINEMA) ? .6f : .43f)) : -1;
+		lp.width = (wide && !dial) ? Math.round(w * ((kind == CINEMA) ? .6f : .38f)) : -1;
 		lp.leftMargin = lp.rightMargin = dp(YoldaStyle.edge(getContext(), YoldaStyle.compact(getContext()) ? 18 : 24));
 		if (wide && !dial) lp.rightMargin = 0;
 		lp.topMargin = lp.bottomMargin = dp(low ? 2 : 10);
@@ -743,6 +743,11 @@ public final class YoldaStage extends FrameLayout {
 			if (f.shader == null) return;
 			float s = 1f - .2f * Math.min(1, ad) - .07f * Math.max(0, ad - 1);
 			float x = cx + side * cw * .66f + (d - side) * cw * .4f;
+			if (wide && (d < -.5f)) { // soldakiler adın üstüne binmesin: yazıya girdikçe solar
+				float over = words.getRight() - (x - s * cw * .44f);
+				fade *= Math.max(0, Math.min(1, 1.35f - over / (cw * .3f)));
+				if (fade <= .01f) return;
+			}
 			c.save();
 			c.translate(x, cy);
 			c.scale(s, s);

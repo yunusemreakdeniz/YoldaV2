@@ -16,20 +16,8 @@ ext {
     ANDROIDX_SWIPEREFRESHLAYOUT_VERSION = libs.versions.androidxSwiperefreshlayout.get()
     GUAVA_VERSION = libs.versions.guava.get()
 
-    addons = [
-            [
-                    name       : 'translate',
-                    icon       : 'translate',
-                    class      : 'me.aap.fermata.addon.TranslateAddon',
-                    hasSettings: false
-            ],
-            [
-                    name   : 'subgen',
-                    icon   : 'subgen',
-                    class  : 'me.aap.fermata.addon.SubGenAddon',
-                    depends: 'exoplayer,translate'
-            ],
-    ]
+    // Yolda: 'translate' ve 'subgen' listede yok, kitaplıkları pakete girmiyor (settings.gradle)
+    addons = []
 }
 
 buildscript {
