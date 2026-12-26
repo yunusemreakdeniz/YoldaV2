@@ -6842,9 +6842,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 												 View tagRow, TextView sub, Fit fz, boolean noble, int accent, List<View> fade, boolean homeCard, Look lk) {
 		if ((sp.tag != null) && (sp.tag.length() > 0)) {
 			android.text.SpannableStringBuilder tb = new android.text.SpannableStringBuilder(homeCard ? "⌂ ANA KART · " : "");
-			tb.append(sp.tag);
+			String own = tagText(sp.tag.toString(), c.title()); // "AKARYAKIT" + "Akaryakıt" üst üste yazılmasın
+			tb.append(own.isEmpty() ? "" : sp.tag.toString().endsWith(own) ? sp.tag.subSequence(sp.tag.length() - own.length(), sp.tag.length()) : own);
 			tag.setText(tb);
-			tagRow.setVisibility(View.VISIBLE);
+			tagRow.setVisibility((tb.length() == 0) ? View.GONE : View.VISIBLE);
 			if (!noble) tag.setTextColor(YoldaKokpitPalette.blend(lk.c1() | 0xFF000000, 0xFFFFFFFF, 0.35f));
 		}
 		FrameLayout mid = new FrameLayout(ctx);
@@ -6883,6 +6884,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 			LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
 			blp.topMargin = dp(10);
+			if (tallScene(sp)) { // tek düğme yazının altında biter: çizim kartın sağını baştan aşağı doldurur
+				blp.width = sceneTextW(fz);
+				cardScene.tall(dp(fz.pad() + fz.chip() - 4));
+			}
 			v.addView(bar, blp);
 			fade.add(bar);
 		}
@@ -10110,6 +10115,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		if (sp.body == null) sceneSub(sub, fz);
 		return sceneTextW(fz);
+	}
+
+	/** Kısa yazılı ve tek adlı düğmeli geniş kart: düğme bütün eni kaplamaz, sahne büyür. */
+	private boolean tallScene(Spec sp) {
+		if ((cardScene == null) || !wideCard() || sp.hero || ((sp.body != null) && (sp.body != sideBody))) return false;
+		int named = 0;
+		for (Act a : sp.acts) if (a.label() != null) named++;
+		return named == 1;
 	}
 
 	/** Sahnenin solunda yazıya kalan genişlik (px). */

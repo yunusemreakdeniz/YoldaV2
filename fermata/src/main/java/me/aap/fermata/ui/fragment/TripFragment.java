@@ -131,7 +131,7 @@ public class TripFragment extends MainActivityFragment {
 				false, t.muted), 8);
 		List<YoldaRadar.TripItem> trips = YoldaRadar.tripItems(ctx);
 		if (trips.isEmpty()) {
-			YoldaKit.add(col, YoldaKit.empty(ctx, "Henüz kayıtlı yolculuk yok. Araçla 1 km'den uzun bir yolculuktan sonra özeti burada görünür.",
+			YoldaKit.add(col, YoldaKit.empty(ctx, me.aap.fermata.R.drawable.yi_car, "Henüz kayıtlı yolculuk yok. Araçla 1 km'den uzun bir yolculuktan sonra özeti burada görünür.",
 					null), 16);
 			return;
 		}

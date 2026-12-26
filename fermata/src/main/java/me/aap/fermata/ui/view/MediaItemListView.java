@@ -181,8 +181,8 @@ public class MediaItemListView extends RecyclerView implements PreferenceStore.L
 			if (dr != null) {
 				dr = dr.mutate();
 				dr.setTint((androidx.core.graphics.ColorUtils.calculateLuminance(tint) > 0.5) ? 0xFF1C1420 : 0xFFFFFFFF);
-				int h = Math.round(15 * d);
-				dr.setBounds(Math.round(cx) - h, Math.round(cy) - h, Math.round(cx) + h, Math.round(cy) + h);
+				int ih = Math.round(15 * d);
+				dr.setBounds(Math.round(cx) - ih, Math.round(cy) - ih, Math.round(cx) + ih, Math.round(cy) + ih);
 				dr.draw(c);
 			}
 			ty += ic + 14 * d;

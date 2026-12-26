@@ -85,7 +85,7 @@ public class HistoryFragment extends MainActivityFragment {
 		List<YoldaPlayHistory.Entry> l = YoldaPlayHistory.all(ctx);
 		col.addView(YoldaKit.header(ctx, "Kaldığın yerden", l.isEmpty() ? "Dinlediklerin burada" : (l.size() + " kayıt")));
 		if (l.isEmpty()) {
-			YoldaKit.add(col, YoldaKit.empty(ctx, "Henüz bir şey dinlemedin. Kanal, radyo, şarkı ya da video açınca burada listelenir.", null), 16);
+			YoldaKit.add(col, YoldaKit.empty(ctx, me.aap.fermata.R.drawable.yi_history, "Henüz bir şey dinlemedin. Kanal, radyo, şarkı ya da video açınca burada listelenir.", null), 16);
 			return;
 		}
 		long now = System.currentTimeMillis();

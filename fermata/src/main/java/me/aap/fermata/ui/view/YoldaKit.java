@@ -818,8 +818,35 @@ public final class YoldaKit {
 
 	/** Boş / yükleniyor durumu: ortalanmış kısa metin ve isteğe bağlı düğme. */
 	public static LinearLayout empty(Context c, String text, @Nullable View action) {
+		return empty(c, 0, text, action);
+	}
+
+	/** Boş durum, üstte sayfanın simgesi: temanın renginde yuvarlak, çevresinde yumuşak ışık. */
+	public static LinearLayout empty(Context c, @DrawableRes int icon, String text, @Nullable View action) {
 		LinearLayout l = card(c, 20, 22);
 		l.setGravity(Gravity.CENTER_HORIZONTAL);
+		if (icon != 0) {
+			int tint = YoldaGlass.primary(c, accent(c)) | 0xFF000000;
+			android.widget.FrameLayout ring = new android.widget.FrameLayout(c);
+			android.graphics.drawable.GradientDrawable glow = new android.graphics.drawable.GradientDrawable();
+			glow.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+			glow.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+			glow.setGradientRadius(dp(c, 46));
+			glow.setColors(new int[]{YoldaStyle.alpha(tint, 0.6f), YoldaStyle.alpha(tint, 0f)});
+			ring.setBackground(glow);
+			ImageView iv = new ImageView(c);
+			iv.setImageResource(icon);
+			iv.setImageTintList(ColorStateList.valueOf((androidx.core.graphics.ColorUtils.calculateLuminance(tint) > 0.4) ? 0xFF1C1420 : 0xFFFFFFFF));
+			android.graphics.drawable.GradientDrawable disc = new android.graphics.drawable.GradientDrawable();
+			disc.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+			disc.setColor(tint);
+			iv.setBackground(disc);
+			iv.setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14));
+			ring.addView(iv, new android.widget.FrameLayout.LayoutParams(dp(c, 56), dp(c, 56), Gravity.CENTER));
+			LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(c, 92), dp(c, 84));
+			rp.bottomMargin = dp(c, 6);
+			l.addView(ring, rp);
+		}
 		TextView t = text(c, keepLastWords(text), 16, false, theme(c).muted);
 		t.setGravity(Gravity.CENTER);
 		l.addView(t, new LinearLayout.LayoutParams(-1, -2));

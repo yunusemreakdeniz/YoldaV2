@@ -104,7 +104,7 @@ public class ContactsFragment extends MainActivityFragment {
 		col.addView(YoldaKit.header(ctx, "Kişiler", editing ? "Sırala ya da kaldır" : "Dokun → ara · sesle: “annemi ara”",
 				dialB, edit, addB));
 		if (l.isEmpty()) {
-			YoldaKit.add(col, YoldaKit.empty(ctx, "Henüz kişi yok. Eklediğin kişiler burada ve Kişiler kartında görünür; tek dokunuşla aranır.",
+			YoldaKit.add(col, YoldaKit.empty(ctx, me.aap.fermata.R.drawable.yi_person, "Henüz kişi yok. Eklediğin kişiler burada ve Kişiler kartında görünür; tek dokunuşla aranır.",
 					YoldaKit.pill(ctx, "Kişi ekle", YoldaKit.Kind.PRIMARY, R.drawable.yi_add, v -> pick.run())), 16);
 			YoldaKit.add(col, YoldaKit.pill(ctx, "Numara tuşla", YoldaKit.Kind.GHOST, R.drawable.yi_dialpad,
 					v -> me.aap.fermata.ui.view.YoldaDialPad.open(a)), 10);

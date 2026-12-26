@@ -46,6 +46,7 @@ public final class YoldaScene extends Drawable {
 	/** Kutuların canlanma sırası: her birine bu kadar süre, tur bu kadar kutuluk. */
 	private static final int TURN_MS = 2800, TURNS = 4;
 	private float power = 1f, headH, headR, roof;
+	private boolean tall;
 	private boolean wide;
 	private final float text; // kutunun altındaki iki satır yazı (px)
 	private final int t0, t1, t2;
@@ -108,6 +109,12 @@ public final class YoldaScene extends Drawable {
 		return this;
 	}
 
+	/** Alt düğmesi yazının altında biten kart: sahne sağda, başlıktan kartın altına dek bütün boyu kullanır. */
+	public YoldaScene tall(float topPx) {
+		tall = true;
+		return between(topPx, 0);
+	}
+
 	/** Gövdesi bütün eni kullanan kart: sahne başlığın sağında, düğmelerin solunda durur. */
 	public YoldaScene head(float heightPx, float rightPx) {
 		headH = heightPx;
@@ -168,6 +175,7 @@ public final class YoldaScene extends Drawable {
 		if (wide) area.set(b.left + w * .56f, b.top + h * .06f, b.right - w * .02f, b.top + h * .94f);
 		else if (tile) area.set(b.left + w * .30f, b.top + h * .05f, b.right - w * .03f, b.top + floor);
 		else if (head) area.set(b.left + w * .52f, b.top + headH * .06f, b.right - headR, b.top + headH);
+		else if (flat && tall) area.set(b.right - w * (SIDE + .05f), b.top + Math.max(roof, h * .05f), b.right - w * .015f, b.bottom - h * .04f);
 		else if (flat) area.set(b.right - w * SIDE, b.top + Math.max(roof, h * .05f), b.right - w * .02f, b.bottom - Math.max(foot, h * .05f));
 		else area.set(b.left + w * .08f, b.top + h * .24f, b.right - w * .08f, b.bottom - Math.max(foot, h * .05f));
 		if ((area.width() <= 0) || (area.height() <= 0)) {
@@ -175,8 +183,8 @@ public final class YoldaScene extends Drawable {
 			return;
 		}
 		k = Math.min(area.width() / 205f, area.height() / (tile ? 130f : 142f));
-		if (flat && !tile && !head && (roof > 0)) k *= .88f; // geniş çizim sağ üstteki düğmeye değmesin
-		cx = (tile && !wide) ? (area.right - 102 * k) : area.centerX();
+		if (flat && !tile && !head && !tall && (roof > 0)) k *= .88f; // geniş çizim sağ üstteki düğmeye değmesin
+		cx = (tile && !wide) ? (area.right - 102 * k) : (head && !wide) ? Math.max(area.centerX(), area.right - 88 * k) : area.centerX(); // başlıktaki küçük çizim düğmenin yanında
 		cy = area.centerY();
 		// yazılara doğru erime: yatay kartta sola, kutuda ve düğmelerin üstünde aşağıya
 		if (wide) {
