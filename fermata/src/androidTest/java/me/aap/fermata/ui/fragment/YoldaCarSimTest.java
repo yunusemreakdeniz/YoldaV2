@@ -865,6 +865,7 @@ public class YoldaCarSimTest {
 		pt.setColor(0xFF1B0B2E);
 		cv.drawRect(0, 210, 300, 300, pt);
 		try {
+			me.aap.fermata.ui.view.YoldaPulse.stopsForTest(List.of("15:30|Randevu|" + YoldaDeck.CALENDAR, "17:00|Yağmur|" + YoldaDeck.WEATHER, "17:03|Akşam|prayer"));
 			carSize("800x384");
 			String[][] all = {{"metal", "gunduz"}, {"metal", "gece"}, {"metal", "sarki"}, {"liquid", "gunduz"}, {"liquid", "gece"},
 					{"liquid", "sarki"}, {"liquid", "yagmur"}, {"liquid", "radar"}, {"lens", "gunduz"}, {"lens", "gece"}};
@@ -895,6 +896,13 @@ public class YoldaCarSimTest {
 					ok = onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(me.aap.fermata.R.id.main_activity)).settled());
 				}
 				if (!ok) fails.add(k[0] + "/" + k[1] + ": sahne gelmedi");
+				int stops = onMain(a -> {
+					List<View> in = new ArrayList<>();
+					collectAll(a.getBody(), in);
+					for (View v : in) if (v instanceof me.aap.fermata.ui.view.YoldaPulse u) return u.arcForTest();
+					return -1;
+				});
+				if (stops != 3) fails.add(k[0] + "/" + k[1] + ": yayda durak " + stops);
 				android.os.SystemClock.sleep(600);
 				shot("sahne_" + k[0] + "_" + k[1]);
 				int old = onMain(a -> me.aap.fermata.ui.view.YoldaLens.stale());
@@ -909,6 +917,7 @@ public class YoldaCarSimTest {
 			}
 		} finally {
 			me.aap.fermata.ui.view.YoldaWorld.nightForTest = null;
+			me.aap.fermata.ui.view.YoldaPulse.stopsForTest(null);
 			me.aap.fermata.ui.view.YoldaSky.forced = -1;
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
 		}

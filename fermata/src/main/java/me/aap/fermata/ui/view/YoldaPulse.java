@@ -63,6 +63,13 @@ public final class YoldaPulse extends LinearLayout {
 	private final TextView title, sub;
 	@Nullable
 	private Fact shown;
+	/** Canlı sahnede hapın yerine önümüzdeki saatlerin yayı (durak varsa). */
+	@Nullable
+	private final YoldaAhead ahead;
+	private final View chevron;
+	private final android.graphics.drawable.Drawable glass;
+	@Nullable
+	private static volatile List<YoldaAhead.Stop> testStops;
 
 	/** @param onScreen ekranda kartı olan bilgi türleri: yalnız başka bilgi yoksa gösterilir */
 	public YoldaPulse(Context ctx, MainActivityDelegate a, Collection<String> onScreen) {
@@ -73,7 +80,8 @@ public final class YoldaPulse extends LinearLayout {
 		setGravity(Gravity.CENTER_VERTICAL);
 		setMinimumHeight(YoldaKit.dp(ctx, 48));
 		setPadding(YoldaKit.dp(ctx, 7), 0, YoldaKit.dp(ctx, 12), 0);
-		setBackground(YoldaStyle.glass(ctx, th, 999));
+		glass = YoldaStyle.glass(ctx, th, 999);
+		setBackground(glass);
 		setClickable(true);
 		setFocusable(true);
 		setOnClickListener(v -> {
@@ -99,8 +107,41 @@ public final class YoldaPulse extends LinearLayout {
 		tl.leftMargin = YoldaKit.dp(ctx, 10);
 		body.addView(tx, tl);
 		addView(body, new LayoutParams(0, -2, 1f));
-		addView(YoldaKit.chevron(ctx));
+		chevron = YoldaKit.chevron(ctx);
+		addView(chevron);
+		ahead = YoldaWorld.on(ctx) ? new YoldaAhead(ctx) : null;
+		if (ahead != null) {
+			ahead.setVisibility(GONE);
+			ahead.setClickable(true);
+			ahead.setOnClickListener(v -> {
+				YoldaAhead.Stop s = ahead.touched();
+				if (s == null) return;
+				YoldaStyle.haptic(v);
+				go(s.type().equals("sun") ? YoldaDeck.WEATHER : s.type(), s.go(), s.time() + ", " + s.label());
+			});
+			addView(ahead, new LayoutParams(-1, YoldaKit.dp(ctx, YoldaStyle.TITLE_ROW)));
+		}
 		bind(greeting());
+		arc();
+	}
+
+	/** Durak varsa yay, yoksa hap. Yay görünüyorsa true. */
+	private boolean arc() {
+		if (ahead == null) return false;
+		List<YoldaAhead.Stop> l = testStops;
+		if (l == null) l = (testFacts != null) ? List.of() : YoldaAhead.CACHE.get(List.of());
+		boolean on = !l.isEmpty();
+		if (on) ahead.show(l);
+		if (on == (ahead.getVisibility() == VISIBLE)) return on;
+		ahead.setVisibility(on ? VISIBLE : GONE);
+		body.setVisibility(on ? GONE : VISIBLE);
+		chevron.setVisibility(on ? GONE : VISIBLE);
+		setBackground(on ? null : glass);
+		int l1 = YoldaKit.dp(getContext(), on ? 0 : 7), r1 = YoldaKit.dp(getContext(), on ? 0 : 12);
+		setPadding(l1, 0, r1, 0);
+		setClickable(!on);
+		setFocusable(!on);
+		return on;
 	}
 
 	// ---- bilgiler ----
@@ -222,9 +263,10 @@ public final class YoldaPulse extends LinearLayout {
 			removeCallbacks(this);
 			if (!isAttachedToWindow() || (getWindowVisibility() != VISIBLE)) return;
 			long wait = TURN_MS;
-			if (isShown() && (body.getWidth() > 0)) {
+			if (isShown() && arc()) wait = 30_000;
+			else if (isShown() && (body.getWidth() > 0)) {
 				List<Fact> test = testFacts, l = pick((test != null) ? test : CACHE.get(List.of()), onScreen);
-				if (l.isEmpty() && !CACHE.loaded()) wait = 1500; // ilk yükleme sürüyor
+				if ((l.isEmpty() && !CACHE.loaded()) || ((ahead != null) && !YoldaAhead.CACHE.loaded())) wait = 1500; // ilk yükleme sürüyor
 				Fact f = null;
 				for (int i = 0; (i < l.size()) && (f == null); i++) {
 					Fact g = l.get(Math.floorMod(turn++, l.size()));
@@ -283,8 +325,11 @@ public final class YoldaPulse extends LinearLayout {
 
 	private void open() {
 		Fact f = shown;
-		if (f == null) return;
-		switch (f.type()) {
+		if (f != null) go(f.type(), f.go(), f.sub() + ", " + f.title());
+	}
+
+	private void go(String type, String place, String say) {
+		switch (type) {
 			case "alert", YoldaDeck.WEATHER -> a.showFragment(R.id.yolda_weather_fragment);
 			case YoldaDeck.TRIPS -> {
 				TripFragment.showIndex = 0;
@@ -292,12 +337,12 @@ public final class YoldaPulse extends LinearLayout {
 			}
 			case YoldaDeck.FUEL -> a.showFragment(R.id.yolda_fuel_fragment);
 			case "prayer", "news" -> {
-				InfoFragment.mode = f.type();
+				InfoFragment.mode = type;
 				a.showFragment(R.id.yolda_info_fragment);
 			}
 			case YoldaDeck.CALENDAR -> {
-				if (f.go().isEmpty()) YoldaSpeak.sayAlways(getContext(), f.sub() + ", " + f.title());
-				else NavFragment.navigateTo(getContext(), f.go(), true);
+				if (place.isEmpty()) YoldaSpeak.sayAlways(getContext(), say);
+				else NavFragment.navigateTo(getContext(), place, true);
 			}
 			default -> a.startVoiceAssistant();
 		}
@@ -328,9 +373,24 @@ public final class YoldaPulse extends LinearLayout {
 		turn = 0;
 	}
 
+	/** Testler: yaydaki duraklar "saat|ad|tür" (null: gerçekler). */
+	public static void stopsForTest(@Nullable List<String> l) {
+		List<YoldaAhead.Stop> s = new ArrayList<>();
+		if (l != null) for (String x : l) {
+			String[] p = x.split("\\|");
+			s.add(new YoldaAhead.Stop(p[2], Integer.parseInt(p[0].substring(0, 2)) * 60 + Integer.parseInt(p[0].substring(3)), p[1], "", p[2].equals(YoldaDeck.WEATHER)));
+		}
+		testStops = (l == null) ? null : s;
+	}
+
+	/** Testler: yay görünüyorsa durak sayısı, hapsa 0. */
+	public int arcForTest() {
+		return ((ahead != null) && ahead.isShown()) ? ahead.stops().size() : 0;
+	}
+
 	/** Testler: şu an yazan bilgi. */
 	@NonNull
 	public String textForTest() {
-		return title.getText() + "|" + sub.getText();
+		return ((ahead != null) && (ahead.getVisibility() == VISIBLE)) ? String.valueOf(ahead.getContentDescription()) : (title.getText() + "|" + sub.getText());
 	}
 }
