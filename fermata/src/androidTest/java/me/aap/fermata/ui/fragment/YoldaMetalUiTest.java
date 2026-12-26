@@ -221,7 +221,9 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 					String s = onMain(a -> {
 						YoldaRecord r = record(a.findViewById(R.id.main_activity));
 						if (!YoldaGlow.of(a.findViewById(R.id.main_activity)).flowing()) return "dalga akmıyor";
-						if (view.equals("pano") || view.equals("dash")) return (r == null) ? "plak yok" : r.spinning() ? "" : "plak dönmüyor";
+						if (view.equals("pano")) // canlı yol: plak ufukta doğar
+							return (((YoldaDeckFragment) a.getActiveFragment()).coversForTest() > 0) ? "" : "yolda plak yok";
+						if (view.equals("dash")) return (r == null) ? "plak yok" : r.spinning() ? "" : "plak dönmüyor";
 						return "";
 					});
 					if (!s.isEmpty()) errs.add(w[0] + "/" + view + ": " + s);
@@ -233,8 +235,9 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 			});
 			android.os.SystemClock.sleep(1500);
 			boolean calm = false; // radar uyarısında dalga durur (saniyelik güncelleme uyarıyı kaldırabilir: birkaç kez denenir)
-			for (int i = 0; (i < 4) && !calm; i++) {
+			for (int i = 0; (i < 6) && !calm; i++) {
 				onMain(a -> {
+					YoldaRadar.ahead = new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(1, 41, 29, 50, 0, 'r'), 420); // saniyelik güncelleme uyarıyı kaldırmasın
 					YoldaGlow.of(a.findViewById(R.id.main_activity)).setAlert(0xFFFFB03A);
 					return null;
 				});
@@ -243,6 +246,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 			}
 			if (!calm) errs.add("radar uyarısında dalga akıyor");
 			onMain(a -> {
+				YoldaRadar.ahead = null;
 				YoldaGlow.of(a.findViewById(R.id.main_activity)).setAlert(0);
 				YoldaArt.forTest(bm, false);
 				return null;
