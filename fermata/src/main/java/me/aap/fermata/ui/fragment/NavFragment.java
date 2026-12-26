@@ -519,6 +519,7 @@ public class NavFragment extends MainActivityFragment {
 		int gap = dp(8), room = root.getWidth() - dp(24);
 		int n = wide ? Math.max(3, Math.min(6, (room + gap) / (dp(140) + gap))) : 2; // tam sığan kart sayısı
 		int cw = (room - gap * (n - 1) - (wide ? 0 : dp(34))) / n; // dikeyde üçüncünün ucu görünür: kaydırılır
+		if (!wide) cw = Math.max(cw, dp(152)); // dar telefonda "Adres ka…" kesiliyordu
 		List<View> l = new ArrayList<>();
 		l.add(place(ctx, R.drawable.yi_home_fill, "Ev", "nav_home"));
 		l.add(place(ctx, R.drawable.yi_work, "İş", "nav_work"));
@@ -856,6 +857,7 @@ public class NavFragment extends MainActivityFragment {
 			map.setRoute(null, null, 0, 0, 0, 0);
 		}
 		if (!YoldaMapsNav.active()) YoldaRouteWeather.onDestination(ctx, dest);
+		if (map != null) map.setSpots(new ArrayList<>(), null, 0, 0, 0, 0);
 		show(Mode.PREVIEW);
 		request();
 	}
@@ -1310,6 +1312,7 @@ public class NavFragment extends MainActivityFragment {
 		sel = 0;
 		error = null;
 		waiting = false;
+		if (map != null) map.setSpots(new ArrayList<>(), null, 0, 0, 0, 0);
 		show(Mode.PREVIEW);
 	}
 

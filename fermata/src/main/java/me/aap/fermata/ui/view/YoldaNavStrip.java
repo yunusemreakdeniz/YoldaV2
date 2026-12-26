@@ -372,13 +372,16 @@ public final class YoldaNavStrip extends LinearLayout {
 			}
 			dist.setText(sb);
 			dist.setVisibility(VISIBLE);
-			street.setText(g.street().isEmpty() ? "Yol tarifi" : g.street());
-			sub.setText((g.eta() != null) ? g.eta() : "dokun, haritayı aç");
-			setContentDescription("Yol tarifi: " + g.dist() + " sonra " + street.getText() + ". Dokun, haritayı aç");
+			way = g.street().isEmpty() ? "Yol tarifi" : g.street();
+			street.setText(way);
+			eta = (g.eta() != null) ? g.eta() : "dokun, haritayı aç";
+			sub.setText(eta);
+			setContentDescription("Yol tarifi: " + g.dist() + " sonra " + way + ". Dokun, haritayı aç");
 		} else if (ar != null) {
 			arrow.setImageResource(R.drawable.yi_check);
 			arrow.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
 			dist.setVisibility(GONE);
+			way = eta = null;
 			street.setText((ar.where() != null) ? ("Vardınız · " + ar.where()) : "Hedefe vardınız");
 			sub.setText(((ar.tookMs() >= 60_000) ? (me.aap.fermata.ui.fragment.YoldaCardStats.elapsed(ar.tookMs()) + " sürdü · ") : "")
 					+ "dokun, kapat");
@@ -392,6 +395,22 @@ public final class YoldaNavStrip extends LinearLayout {
 		fitStreet();
 	}
 
+	/** Tarifin ve varış satırının tam hali (dar yerde kısası yazılır). */
+	private String way, eta;
+
+	/** Sığan en uzun hali; dar şeritte "varış 20…" kesilmesin. */
+	static String fitEta(String s, java.util.function.Predicate<String> fits) {
+		if (fits.test(s)) return s;
+		String t = s.replace("varış ", "");
+		if (fits.test(t)) return t;
+		String[] p = t.split(" · ");
+		if (p.length > 2) {
+			t = p[0] + " · " + p[p.length - 1];
+			if (fits.test(t)) return t;
+		}
+		return p[p.length - 1];
+	}
+
 	/** Tarif tek satıra sığmıyorsa iki satır ("Atatürk Caddesi'ne sa…" diye kesiliyor, dönüş yönü okunmuyordu). */
 	private void fitStreet() {
 		View info = (View) street.getParent();
@@ -400,6 +419,16 @@ public final class YoldaNavStrip extends LinearLayout {
 		float px = getResources().getDisplayMetrics().scaledDensity;
 		float one = inSlot ? 15 : 17;
 		android.text.TextPaint p = new android.text.TextPaint(street.getPaint());
+		if (eta != null) {
+			String s = fitEta(eta, x -> sub.getPaint().measureText(x) <= w);
+			if (!s.contentEquals(sub.getText())) sub.setText(s);
+		}
+		if (way != null) { // iki satıra da sığmayan tarifte yalnız yolun adı: yönü ok gösteriyor
+			p.setTextSize((inSlot ? 13 : 15) * px);
+			int i = way.indexOf(" · ");
+			String s = ((i > 0) && (p.measureText(way) > w * 1.6f)) ? way.substring(i + 3) : way;
+			if (!s.contentEquals(street.getText())) street.setText(s);
+		}
 		p.setTextSize(one * px);
 		boolean two = p.measureText(street.getText().toString()) > w;
 		if (two == (street.getMaxLines() == 2)) return;

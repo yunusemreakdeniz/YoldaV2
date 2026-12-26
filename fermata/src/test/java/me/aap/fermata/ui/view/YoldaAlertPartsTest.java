@@ -24,4 +24,14 @@ public class YoldaAlertPartsTest {
 		is("Ortalama hız denetimi başladı, sınır 110", -1, "Ortalama hız denetimi başladı", 110);
 		is("Okul bölgesi, yavaşla", -1, "Okul bölgesi, yavaşla", 0);
 	}
+
+	/** Dar yol şeridi: varış satırı kesilmez, kısalır. */
+	@Test
+	public void dardaVaris() {
+		String s = "21 dk · 6,7 km · varış 20:30";
+		org.junit.Assert.assertEquals(s, YoldaNavStrip.fitEta(s, x -> true));
+		org.junit.Assert.assertEquals("21 dk · 6,7 km · 20:30", YoldaNavStrip.fitEta(s, x -> x.length() <= 23));
+		org.junit.Assert.assertEquals("21 dk · 20:30", YoldaNavStrip.fitEta(s, x -> x.length() <= 15));
+		org.junit.Assert.assertEquals("20:30", YoldaNavStrip.fitEta(s, x -> false));
+	}
 }

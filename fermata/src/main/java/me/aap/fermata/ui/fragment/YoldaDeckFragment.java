@@ -3647,12 +3647,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		box.addView(ic, new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
 		artChip(ctx, c, box, ic, 46);
 		me.aap.fermata.ui.view.YoldaLive.Data ld = liveOf(ctx, c.type());
-		if ((ld != null) && slim) { // dar cam: gösterge simgenin yerinde, yazının yeri daralmaz
+		boolean inChip = slim || (YoldaStyle.widthDp(ctx) < 760); // dar ekranda da yazıya yer kalsın ("Akaryakıt" kesiliyordu)
+		if ((ld != null) && inChip) { // dar cam: gösterge simgenin yerinde, yazının yeri daralmaz
 			ic.setVisibility(View.GONE);
 			box.setBackground(null);
 			box.addView(liveView(ctx, ld, lk), new FrameLayout.LayoutParams(-1, ld.round() ? -1 : dp(38), Gravity.CENTER));
 		}
-		View pic = ((ld != null) && slim) ? null : rowPic(ctx, c.type());
+		View pic = ((ld != null) && inChip) ? null : rowPic(ctx, c.type());
 		if (pic != null) { // simge yerine son çalanın kendi resmi
 			ic.setVisibility(View.GONE);
 			box.setBackground(null);
@@ -3673,7 +3674,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		tx.addView(sub, new LinearLayout.LayoutParams(-1, Math.round(sub.getTextSize() * 1.45f)));
 		f.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
 		if (slim) return f;
-		if (ld != null) { // sağda ok yerine kartın canlı göstergesi
+		if ((ld != null) && !inChip) { // sağda ok yerine kartın canlı göstergesi
 			f.addView(liveView(ctx, ld, lk), new LinearLayout.LayoutParams(dp(ld.round() ? 46 : 78), dp(ld.round() ? 46 : 38)));
 			return f;
 		}
