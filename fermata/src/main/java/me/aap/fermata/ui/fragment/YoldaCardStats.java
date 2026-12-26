@@ -35,6 +35,14 @@ public final class YoldaCardStats {
 		return (h / 24) + " gün " + (h % 24) + " sa";
 	}
 
+	/** Uzun başlık: kelimenin ortasından kesilmeden en çok {@code max} harf. */
+	public static String headline(String s, int max) {
+		String t = s.trim();
+		if (t.length() <= max) return t;
+		int i = t.lastIndexOf(' ', max - 1);
+		return t.substring(0, (i > max / 2) ? i : (max - 1)).replaceAll("[\\s,;:.\\-–]+$", "") + "…";
+	}
+
 	/** Yürüyerek dakika (saatte ~4,8 km), en az 1. */
 	public static int walkMin(double meters) {
 		return (int) Math.max(1, Math.ceil(meters / 80.0)); // yukarı yuvarla: süreyi az gösterme

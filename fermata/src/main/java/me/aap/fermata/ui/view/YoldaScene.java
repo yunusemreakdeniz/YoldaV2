@@ -48,6 +48,10 @@ public final class YoldaScene extends Drawable {
 	private float power = 1f, headH, headR, roof;
 	private boolean tall, corner;
 	private boolean wide;
+	/** Süs çiziminin yerine kartın gerçek verisi. */
+	@Nullable
+	private YoldaLive live;
+	private final RectF liveAt = new RectF();
 	private final float text; // kutunun altındaki iki satır yazı (px)
 	private final int t0, t1, t2;
 	private Shader side, down, tint;
@@ -90,6 +94,34 @@ public final class YoldaScene extends Drawable {
 		power = v;
 		invalidateSelf();
 		return this;
+	}
+
+	/** Kartın verisi varsa süs çizimi yerine o gösterilir (null: yine süs çizimi). */
+	public YoldaScene live(Context ctx, @Nullable YoldaLive.Data d, int accent) {
+		live = (d == null) ? null : YoldaLive.of(ctx, d, accent);
+		onBoundsChange(getBounds());
+		invalidateSelf();
+		return this;
+	}
+
+	/** Göstergenin yeri: kutuda yazının üstünde bütün en, geniş kartta sağ yarı, büyük kartta sahnenin alanı. */
+	private void liveBox(Rect b, float floor) {
+		float u = text / 54, w = b.width(), h = b.height();
+		if (tile && !wide) liveAt.set(b.left + 16 * u, b.top + Math.min(14 * u, h * .11f), b.right - 14 * u, b.top + floor - 3 * u);
+		else if (wide) liveAt.set(b.left + w * .58f, b.top + h * .16f, b.right - 18 * u, b.bottom - h * .16f);
+		else {
+			liveAt.set(area);
+			liveAt.inset(area.width() * .06f, area.height() * .10f);
+		}
+		float cap = (tile && !wide) ? 64 * u : 128 * u; // yüksek kutuda eğri dikine uzamasın
+		if (liveAt.height() > cap) {
+			if (tile && !wide) liveAt.bottom = liveAt.top + cap;
+			else liveAt.inset(0, (liveAt.height() - cap) / 2);
+		}
+		if (live.data().round() && (!tile || wide)) { // kare gösterge alanın ortasında
+			float s = Math.min(liveAt.width(), liveAt.height()), mx = liveAt.centerX(), my = liveAt.centerY();
+			liveAt.set(mx - s / 2, my - s / 2, mx + s / 2, my + s / 2);
+		}
 	}
 
 	/** Pano'nun geniş kartı: sahne sağ yarıda, kartın boyunca. */
@@ -187,6 +219,7 @@ public final class YoldaScene extends Drawable {
 		else if (flat && tall) area.set(b.right - w * (SIDE + .05f), b.top + Math.max(roof, h * .05f), b.right - w * .015f, b.bottom - h * .04f);
 		else if (flat) area.set(b.right - w * SIDE, b.top + Math.max(roof, h * .05f), b.right - w * .02f, b.bottom - Math.max(foot, h * .05f));
 		else area.set(b.left + w * .08f, b.top + h * .24f, b.right - w * .08f, b.bottom - Math.max(foot, h * .05f));
+		if (live != null) liveBox(b, floor);
 		if ((area.width() <= 0) || (area.height() <= 0)) {
 			k = 0;
 			return;
@@ -237,9 +270,9 @@ public final class YoldaScene extends Drawable {
 		if (b.isEmpty() || (k <= 0)) return;
 		long now = SystemClock.uptimeMillis();
 		float dt = Math.min(.12f, (now - last) / 1000f);
-		boolean live = YoldaMotion.calm();
+		boolean go = YoldaMotion.calm();
 		long nap = tile ? nap(now, turn) : 0;
-		if (live && (nap == 0)) {
+		if (go && (nap == 0)) {
 			t += tile ? dt * 1.5 * wake(now, turn) : dt;
 			if ("eq".equals(kind)) ear.step(now, YoldaArt.playing(), true);
 		}
@@ -249,6 +282,16 @@ public final class YoldaScene extends Drawable {
 		c.clipPath(clip);
 		wash.setShader(tint);
 		c.drawRect(b, wash);
+		if (live != null) {
+			glow(liveAt.centerX(), liveAt.centerY(), Math.max(liveAt.width(), liveAt.height()) * .62f, A, .20 * power);
+			live.draw(c, liveAt, now, !go ? 0 : tile ? ((nap == 0) ? 1.5 * wake(now, turn) : 0) : 1);
+			c.restoreToCount(sv);
+			c = null;
+			unscheduleSelf(tick);
+			if (live.busy(now) && !YoldaMotion.still()) scheduleSelf(tick, now + (car ? 50 : 24));
+			else if (go) scheduleSelf(tick, now + Math.max(nap, (YoldaGlow.holding(now) || (tile && car)) ? 100 : car ? 66 : 40));
+			return;
+		}
 		int lay = c.saveLayerAlpha(b.left, b.top, b.right, b.bottom, Math.round(255 * power)); // sahne yazılara doğru camın içinde erir
 		c.translate(cx, cy);
 		c.scale(k, k);
@@ -267,7 +310,7 @@ public final class YoldaScene extends Drawable {
 		c.restoreToCount(sv);
 		c = null;
 		unscheduleSelf(tick);
-		if (live) scheduleSelf(tick, now + Math.max(nap, (YoldaGlow.holding(now) || (tile && car)) ? 100 : car ? 66 : 40));
+		if (go) scheduleSelf(tick, now + Math.max(nap, (YoldaGlow.holding(now) || (tile && car)) ? 100 : car ? 66 : 40));
 	}
 
 	// ---- küçük çizim dili: birimler sahnenin ortasından, x -100…100, y -70…70 ----

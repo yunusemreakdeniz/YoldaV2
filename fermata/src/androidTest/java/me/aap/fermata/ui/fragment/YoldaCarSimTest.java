@@ -972,7 +972,7 @@ public class YoldaCarSimTest {
 				if (!waitFor(6000, () -> !onMain(me.aap.fermata.ui.view.YoldaAlertOverlay::isShown))) fails.add(nm + ": radar geçilince uyarı kapanmadı");
 				alertShot(nm, "yazi", null, 50, "2 saattir ara vermeden sürüyorsun. Bir mola iyi gelir", false, 'f', fails);
 				onMain(a -> {
-					alertView(a).dismiss();
+					if (alertView(a) != null) alertView(a).dismiss(); // yavaş öykünücüde süresi dolup kendiliğinden kapanmış olabilir
 					return null;
 				});
 				android.os.SystemClock.sleep(700);
@@ -1024,6 +1024,85 @@ public class YoldaCarSimTest {
 			shell("wm density reset");
 		}
 		assertTrue(String.join(" | ", fails), fails.isEmpty());
+	}
+
+	/** Kullanıcı isteği (26 Ara): bütün kartlar canlı. Verili kartlar gerçek göstergesini her görünümde çizer, yazılar kesilmez. */
+	@Test
+	public void canliKartlar() {
+		List<String> fails = new ArrayList<>();
+		String[] types = {YoldaDeck.WEATHER, YoldaDeck.TRAFFIC, YoldaDeck.RADAR, YoldaDeck.PRAYER, YoldaDeck.PARK, YoldaDeck.TRIPS, YoldaDeck.FUEL, YoldaDeck.FX,
+				YoldaDeck.CALENDAR, YoldaDeck.STATUS, YoldaDeck.QUAKE, YoldaDeck.CARCARE, YoldaDeck.SPORTS, YoldaDeck.EQ, YoldaDeck.NOTES, YoldaDeck.RESUME};
+		java.util.Map<String, me.aap.fermata.ui.view.YoldaLive.Data> m = new java.util.HashMap<>();
+		m.put(YoldaDeck.WEATHER, new me.aap.fermata.ui.view.YoldaLive.Data(1, new float[]{11, 13, 15, 16, 14, 12, 10, 9}, 0, 0, "11°|13°|15°|16°|14°|12°|10°|9°"));
+		m.put(YoldaDeck.TRAFFIC, YoldaLiveData.traffic(new YoldaTraffic.Eta(31, 18, 7, true), new YoldaTraffic.Eta(22, 12, 0, true)));
+		m.put(YoldaDeck.RADAR, new me.aap.fermata.ui.view.YoldaLive.Data(6, new float[]{12, .3f, 310, .6f, 95, .8f, 200, .5f}));
+		m.put(YoldaDeck.PRAYER, YoldaLiveData.prayer(List.of(new YoldaInfo.Prayer("İmsak", "06:49"), new YoldaInfo.Prayer("Güneş", "08:20"), new YoldaInfo.Prayer("Öğle", "13:09"),
+				new YoldaInfo.Prayer("İkindi", "15:28"), new YoldaInfo.Prayer("Akşam", "17:48"), new YoldaInfo.Prayer("Yatsı", "19:13")), 14 * 60));
+		m.put(YoldaDeck.PARK, new me.aap.fermata.ui.view.YoldaLive.Data(5, new float[]{48, .9f}));
+		m.put(YoldaDeck.TRIPS, new me.aap.fermata.ui.view.YoldaLive.Data(2, new float[]{42, 18, 66, 0, 31, 54, 0}, 5, 0, "Pt|Sa|Ça|Pe|Cu|Ct|Pz"));
+		m.put(YoldaDeck.FUEL, new me.aap.fermata.ui.view.YoldaLive.Data(2, new float[]{53.4f, 55.1f, 28.2f}, 0, 0, "B|M|L"));
+		m.put(YoldaDeck.FX, YoldaLiveData.fxLine("20261220:42.71,20261221:42.75,20261222:42.73,20261223:42.80,20261224:42.86,20261225:42.84,20261226:42.93"));
+		m.put(YoldaDeck.CALENDAR, new me.aap.fermata.ui.view.YoldaLive.Data(10, new float[]{.12f, .2f, .45f, .62f}));
+		m.put(YoldaDeck.STATUS, YoldaLiveData.battery(new int[]{78, 0}));
+		m.put(YoldaDeck.QUAKE, new me.aap.fermata.ui.view.YoldaLive.Data(7, new float[]{2.1f, 3.4f, 2.6f, 4.2f}, -1, 0xFFFBBF24, ""));
+		m.put(YoldaDeck.CARCARE, YoldaLiveData.careRing(23));
+		m.put(YoldaDeck.SPORTS, new me.aap.fermata.ui.view.YoldaLive.Data(11, new float[]{1, 0, 1, -1, 1}));
+		m.put(YoldaDeck.EQ, YoldaLiveData.eq(new int[]{6, 3, -1, 2, 5}));
+		m.put(YoldaDeck.NOTES, new me.aap.fermata.ui.view.YoldaLive.Data(3, new float[]{.4f}, -1, 0, "24"));
+		m.put(YoldaDeck.RESUME, new me.aap.fermata.ui.view.YoldaLive.Data(3, new float[]{.43f}, -1, 0, "%43"));
+		String deck = prefs().getString(YoldaDeckFragment.PREF_DECK, null), order = prefs().getString("phone_order", null);
+		int size = prefs().getInt(YoldaDeckFragment.PREF_PANO_SIZE, 1);
+		try {
+			YoldaDeck d = new YoldaDeck();
+			List<YoldaDeck.Card> l = new ArrayList<>();
+			for (String t : types) l.add(YoldaDeck.builtIn(t));
+			d.setOrder(l);
+			org.json.JSONArray keys = new org.json.JSONArray(java.util.Arrays.asList(types));
+			prefs().edit().putString(YoldaDeckFragment.PREF_DECK, d.encode()).putString("phone_order", keys.toString()).commit();
+			YoldaLiveData.forTest = m;
+			shell("settings put global animator_duration_scale 1");
+			me.aap.fermata.ui.view.YoldaSky.forced = me.aap.fermata.ui.view.YoldaSky.NONE;
+			for (String[] k : new String[][]{{"800x384", "metal", "pano", "0"}, {"870x402", "metal", "pano", "1"}, {"870x402", "metal", "tek", "2"}, {"800x384", "liquid", "tek", "1"},
+					{"800x384", "liquid", "pano", "1"}, {"800x384", "classic", "dash", "1"}, {"870x402", "metal", "deck", "1"}}) {
+				String nm = k[2] + k[3] + "_" + k[0] + "_" + k[1];
+				carSize(k[0]);
+				prefs().edit().putInt(YoldaDeckFragment.PREF_PANO_SIZE, Integer.parseInt(k[3])).commit();
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView(k[2]);
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				for (int page = 0; page < (k[2].equals("deck") ? 4 : 3); page++) {
+					android.os.SystemClock.sleep(1800); // açılış canlandırması bitsin
+					shot("canli_" + nm + "_" + page);
+					String why = onMain(a -> cutText(a.getBody()));
+					if (!why.isEmpty()) fails.add(nm + "/" + page + ": " + why);
+					int pg = page;
+					onMain(a -> {
+						List<View> in = new ArrayList<>();
+						collectAll(a.getBody(), in);
+						View best = null; // kartların kaydığı alan: en büyüğü
+						for (View v : in) {
+							if (!((v instanceof android.widget.ScrollView) || (v instanceof androidx.core.widget.NestedScrollView) || (v instanceof androidx.recyclerview.widget.RecyclerView)) || !v.isShown()) continue;
+							if ((best == null) || (v.getWidth() * v.getHeight() > best.getWidth() * best.getHeight())) best = v;
+						}
+						if (best instanceof androidx.recyclerview.widget.RecyclerView r) r.scrollToPosition(pg * 2 + 2);
+						else if (best != null) best.scrollBy(0, best.getHeight() - 20);
+						return null;
+					});
+				}
+			}
+		} catch (Exception ex) {
+			throw new RuntimeException(ex);
+		} finally {
+			YoldaLiveData.forTest = null;
+			prefs().edit().putString(YoldaDeckFragment.PREF_DECK, deck).putString("phone_order", order).putInt(YoldaDeckFragment.PREF_PANO_SIZE, size).commit();
+			shell("settings put global animator_duration_scale 0");
+			me.aap.fermata.ui.view.YoldaSky.forced = -1;
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+		}
+		assertTrue("Canlı kartlar: " + fails, fails.isEmpty());
 	}
 
 	/**

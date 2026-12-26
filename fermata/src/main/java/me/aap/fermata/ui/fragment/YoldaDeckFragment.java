@@ -3493,7 +3493,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Kutunun alt satırı: tek bakış değeri varsa o, yoksa kısa tanım; sığmayan yarım bırakılmaz, kısası yazılır. */
 	private TextView tileSub(Context ctx, YoldaDeck.Card c, Look lk, float size) {
-		Glance g = glance(ctx, c.type());
+		Glance g = liveGlance(ctx, c.type());
 		String note = YoldaDeck.shortNote(c.type()), sub = panoSub(c, lk.sub);
 		int dot = sub.indexOf(" · ");
 		String head = (dot > 0) ? sub.substring(0, dot) : "";
@@ -3545,7 +3545,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			YoldaPlayHistory.Entry e = resumeTarget(ctx);
 			if (e != null) return new Glance(e.name(), e.kind() + " · " + YoldaPlayHistory.ago(e.at(), System.currentTimeMillis()), "", K_SUB);
 		}
-		return glance(ctx, c.type());
+		return liveGlance(ctx, c.type());
 	}
 
 	/**
@@ -3599,7 +3599,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				tx.post(() -> note.setVisibility(View.GONE));
 		});
 		f.addView(tx, new LinearLayout.LayoutParams(0, -2, 58f));
-		f.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 42f)); // sahnenin yeri
+		View side = new View(ctx); // sahnenin yeri
+		me.aap.fermata.ui.view.YoldaLive.Data ld = (YoldaDeck.WEATHER.equals(c.type()) && !YoldaMetal.on(ctx)) ? liveOf(ctx, c.type()) : null;
+		if (ld != null) side.setBackground(me.aap.fermata.ui.view.YoldaLive.drawable(ctx, ld, 0xFFFFFFFF, isCar())); // gökyüzünün üstünde günün eğrisi
+		f.addView(side, new LinearLayout.LayoutParams(0, (ld != null) ? dp(74) : 1, 42f));
 		return f;
 	}
 
@@ -3631,6 +3634,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (lk.tint()) ic.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
 		box.addView(ic, new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
 		artChip(ctx, c, box, ic, 46);
+		me.aap.fermata.ui.view.YoldaLive.Data ld = liveOf(ctx, c.type());
+		if ((ld != null) && slim) { // dar cam: gösterge simgenin yerinde, yazının yeri daralmaz
+			ic.setVisibility(View.GONE);
+			box.setBackground(null);
+			box.addView(liveView(ctx, ld, lk), new FrameLayout.LayoutParams(-1, ld.round() ? -1 : dp(38), Gravity.CENTER));
+		}
 		f.addView(box, new LinearLayout.LayoutParams(dp(46), dp(46)));
 		LinearLayout tx = new LinearLayout(ctx);
 		tx.setOrientation(LinearLayout.VERTICAL);
@@ -3646,11 +3655,22 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		tx.addView(sub, new LinearLayout.LayoutParams(-1, Math.round(sub.getTextSize() * 1.45f)));
 		f.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
 		if (slim) return f;
+		if (ld != null) { // sağda ok yerine kartın canlı göstergesi
+			f.addView(liveView(ctx, ld, lk), new LinearLayout.LayoutParams(dp(ld.round() ? 46 : 78), dp(ld.round() ? 46 : 38)));
+			return f;
+		}
 		ImageView go = new ImageView(ctx);
 		go.setImageResource(R.drawable.yi_chevron);
 		go.setImageTintList(ColorStateList.valueOf(0x99FFFFFF));
 		f.addView(go, new LinearLayout.LayoutParams(dp(20), dp(20)));
 		return f;
+	}
+
+	private View liveView(Context ctx, me.aap.fermata.ui.view.YoldaLive.Data d, Look lk) {
+		View v = new View(ctx);
+		v.setBackground(me.aap.fermata.ui.view.YoldaLive.drawable(ctx, d, lk.c1, isCar()));
+		v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+		return v;
 	}
 
 	private View panoCard(Context ctx, YoldaDeck.Card c) {
@@ -4185,6 +4205,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (fake != null) title = fake[0];
 		title = YoldaPlayHistory.cleanTitle(title); // "x36xhzz.m3u8" → "x36xhzz", adres → okunur ad
 		boolean playing = cb.isPlaying();
+		liveTick(ctx);
+		nowType(pi, playing, songArt(cb, pi, (pi != null) && pi.isStream(), (pi != null) && pi.isVideo()) != null);
 		if (phNow != null) phNow.setVisibility((title == null) ? View.GONE : View.VISIBLE);
 		if (phNowTitle != null) phNowTitle.setText((title != null) ? title : panoWideBuilt ? nothingText()
 				: (phNow == null) ? "Henüz bir şey çalmadı" : "");
@@ -8140,9 +8162,100 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			Look lk = look(c);
 			YoldaScene s = YoldaScene.on(f, c.type(), lk.c1(), lk.c2(), radiusDp, true, isCar());
 			if (s != null) s.power(scene);
+			if ((s != null) && (scene >= 1f)) s.live(f.getContext(), liveOf(f.getContext(), c.type()), lk.c1()); // veri varsa süs yerine o
 			if ((s != null) && wide) s.wide();
 			if (!metal && YoldaDeck.MUSIC.equals(c.type())) coverOn(f, radiusDp, YoldaCover.ROW).still(); // çalınca kapak plağın üstüne gelir
 		}
+	}
+
+	/** Kartın canlı göstergesi (bilgi yoksa null: kart süs çizimini gösterir). */
+	@Nullable
+	private me.aap.fermata.ui.view.YoldaLive.Data liveOf(Context ctx, String type) {
+		String hd = trafficDest(ctx, "nav_home"), wd = trafficDest(ctx, "nav_work");
+		return YoldaLiveData.of(ctx, type, weather, (hd != null) ? trafficEta.get(hd) : null, (wd != null) ? trafficEta.get(wd) : null, nowType);
+	}
+
+	private static final String[] LIVE_TILES = {YoldaDeck.RADAR, YoldaDeck.PARK, YoldaDeck.PHARMACY, YoldaDeck.CHARGER, YoldaDeck.PRAYER, YoldaDeck.CALENDAR,
+			YoldaDeck.NOTES, YoldaDeck.STATUS, YoldaDeck.QUAKE, YoldaDeck.FUEL, YoldaDeck.FX, YoldaDeck.TRIPS, YoldaDeck.SPORTS, YoldaDeck.CARCARE};
+	private final java.util.Map<String, Integer> liveSeen = new java.util.HashMap<>();
+	private long liveTickAt;
+
+	/** Göstergeler ekranda dururken de güncel kalır: verisi değişen kutu yerinde tazelenir (basılıyken dokunulmaz). */
+	private void liveTick(Context ctx) {
+		long now = android.os.SystemClock.elapsedRealtime();
+		if ((now - liveTickAt < 15_000) || isHidden() || (root == null)) return;
+		liveTickAt = now;
+		for (String ty : LIVE_TILES) {
+			View old = phoneTileViews.get(ty);
+			if ((old == null) || !old.isAttachedToWindow() || old.isPressed()) continue;
+			var d = liveOf(ctx, ty);
+			int h = (d == null) ? 0 : d.hash();
+			Integer was = liveSeen.put(ty, h);
+			if ((was == null) || (was == h)) continue;
+			me.aap.fermata.ui.view.YoldaLive.quiet = true;
+			try {
+				refreshPhoneTile(ty);
+			} finally {
+				me.aap.fermata.ui.view.YoldaLive.quiet = false;
+			}
+		}
+	}
+
+	/** Şu an çalan kartın türü (ses çıkmıyorsa boş): o kartın göstergesi sesle oynar. */
+	private String nowType = "";
+
+	private void nowType(@Nullable MediaLib.PlayableItem pi, boolean playing, boolean song) {
+		String ty = !playing || (pi == null) ? "" : pi.isStream() ? (pi.isVideo() ? YoldaDeck.TV : YoldaDeck.RADIO)
+				: (song || !pi.isVideo()) ? YoldaDeck.MUSIC : YoldaDeck.YOUTUBE;
+		if (ty.equals(nowType)) return;
+		String old = nowType;
+		nowType = ty;
+		if (root == null) return;
+		root.post(() -> {
+			for (String k : new String[]{old, ty}) if (!k.isEmpty()) refreshPhoneTile(k);
+		});
+	}
+
+	/** Pano kutusu, geniş kart ve Tek Cam satırı için: tek bakış değeri, yoksa kartın bildiği son şey. */
+	@Nullable
+	private Glance liveGlance(Context ctx, String type) {
+		Glance g = glance(ctx, type);
+		if (g != null) return g;
+		try {
+			switch (type) {
+				case YoldaDeck.STATUS -> {
+					int[] b = StatusFragment.battery(ctx);
+					return (b[0] < 0) ? null : new Glance("%" + b[0], (b[1] == 1) ? "Şarj oluyor" : "Pil", "", K_SUB);
+				}
+				case YoldaDeck.RADAR -> {
+					int m = YoldaRadar.aheadMeters();
+					if (m >= 0) return new Glance(YoldaDriveCore.distText(m), "sıradaki radar", "", K_SUB);
+					int n = YoldaLiveData.around(liveOf(ctx, type));
+					return (n == 0) ? null : new Glance(n + " radar", "5 km içinde", "", K_SUB);
+				}
+				case YoldaDeck.EQ -> {
+					return new Glance(me.aap.fermata.media.engine.YoldaEq.current(ctx), "Ses ayarı", "", K_SUB);
+				}
+				case YoldaDeck.CALLS -> {
+					YoldaCalls.Contact p = YoldaCalls.lastFavorite(ctx);
+					return (p == null) ? null : new Glance(p.name(), "Son aranan", "", K_SUB);
+				}
+				case YoldaDeck.NEWS -> {
+					List<YoldaInfo.News> l = YoldaInfo.news(ctx, false);
+					return l.isEmpty() ? null : new Glance(YoldaCardStats.headline(l.get(0).title(), 40), "Son dakika", "", K_SUB);
+				}
+				case YoldaDeck.YOUTUBE -> {
+					for (YoldaPlayHistory.Entry e : YoldaPlayHistory.all(ctx)) {
+						if (!type.equals(YoldaLiveData.cardOf(e.kind()))) continue;
+						return new Glance(YoldaCardStats.headline(e.name(), 40), "Son izlenen", YoldaPlayHistory.ago(e.at(), System.currentTimeMillis()), K_SUB);
+					}
+				}
+				default -> {
+				}
+			}
+		} catch (Throwable ignore) { // kısa bilgi kartı asla bozmasın
+		}
+		return null;
 	}
 
 	/** Kutunun sağ üstünde sahnesi var mı: küçük simge ve etiket onun yerinde durmaz. */
@@ -10347,6 +10460,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (s == null) return -1;
 		s.between(sp.hero ? 0 : dp(fz.pad() + fz.chip() - 4), sp.acts.isEmpty() ? 0 : (primaryH(ctx, fz) + dp(fz.pad() + 6)));
 		if (!wideCard()) {
+			s.live(ctx, null, 0); // dar kartta çizim yazının arkasında: veri orada okunmaz
 			s.power((sp.body == null) ? 0.9f : 0.38f);
 			return -1;
 		}
@@ -10402,6 +10516,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// müzik, hava ve yolun kendi büyük resmi var
 		boolean own = (YoldaDeck.WEATHER.equals(c.type()) && (weather != null)) || (YoldaMetal.on(ctx) && YoldaDeck.MUSIC.equals(c.type()));
 		cardScene = own ? null : YoldaScene.on(f, c.type(), lk.c1, lk.c2, YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26, false, isCar());
+		// gövdesinde aynı bilgi çizili olan kartlar (haftanın sütunları, bantlar) süs çiziminde kalır
+		if ((cardScene != null) && !editing && !YoldaDeck.TRIPS.equals(c.type()) && !YoldaDeck.EQ.equals(c.type())) cardScene.live(ctx, liveOf(ctx, c.type()), lk.c1);
 		if (cardScene != null) cardScene.power(editing ? 0.35f : fit().row() ? 0.45f : 0.6f); // şablon yer ayırınca açılır
 		f.setElevation(lowFx ? 0 : dp(10));
 		f.setClickable(true);

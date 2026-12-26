@@ -49,7 +49,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 	private static final long NEAR_MAX_MS = 16_000;
 	private static final int AMBER = 0, RED = 1, GREEN = 2, BLUE = 3;
 	private static final int[] LIGHT = {0xFFFFAA3C, 0xFFFF4A3C, 0xFF4ADE80, 0xFF60A5FA};
-	private static final int[][] FILL = {{0xF7C2761C, 0xF55C3310}, {0xF9D7352A, 0xF77C1512}, {0xF72C9A5A, 0xF511492B}, {0xF72E6FC4, 0xF5143563}};
+	private static final int[][] FILL = {{0xFFC2761C, 0xFF5C3310}, {0xFFD7352A, 0xFF7C1512}, {0xFF2C9A5A, 0xFF11492B}, {0xFF2E6FC4, 0xFF143563}};
 
 	/** Uyarı cümlesinin parçaları: kalan yol (-1 bilinmiyor), ne olduğu, sınır (0 yok). */
 	record Parts(int meters, String what, int limit) {
