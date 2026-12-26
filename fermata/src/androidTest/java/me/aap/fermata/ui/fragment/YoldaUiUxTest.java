@@ -668,11 +668,13 @@ public class YoldaUiUxTest {
 	@Test
 	public void yuzenGeriDugmesiYok() {
 		List<String> all = new ArrayList<>();
-		for (String size : new String[]{"1600x720", "720x1280"}) {
-			shell("wm size " + size);
-			shell("wm density 320");
+		for (String size : new String[]{"yatay_800x360", "dikey_360x640"}) {
+			boolean land = size.startsWith("yatay");
+			shell("wm size " + (land ? "576x1280" : "720x1280")); // doğal (dikey) yön; 1600x720 yazılınca 320x360 dp açılıyordu
+			shell("wm density " + (land ? 256 : 320));
 			if (scenario != null) scenario.close();
 			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario.onActivity(a -> a.setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			waitIdle(4000);
 			for (int id : new int[]{R.id.web_browser_fragment, R.id.favorites_fragment, R.id.playlists_fragment,
 					R.id.folders_fragment, R.id.yolda_menu_fragment, R.id.settings_fragment}) {
