@@ -6858,7 +6858,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			// geniş kartta kısa gövde ortada durur (altı boş kalmasın), uzun gövde zaten doldurur
 			// kısa yazılı gövde her kartta başlıkla düğmelerin tam ortasında durur (kimi üste yapışıktı, kimi ortadaydı)
 			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(sceneBody(c, sp, sub, fz, ctx), sp.hero ? -1 : -2, (bigCard() || (sp.body == sideBody)) ? Gravity.CENTER_VERTICAL : Gravity.TOP);
-			bl.topMargin = sp.hero ? 0 : dp(12);
+			bl.topMargin = (sp.hero || ((sp.body == sideBody) && wideCard())) ? 0 : dp(12); // kısa gövde ortada: alt satır düğmeye yapışmasın
 			mid.addView(sp.body, bl);
 			fade.add(sp.body);
 		}
@@ -10124,12 +10124,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return sceneTextW(fz);
 	}
 
-	/** Kısa yazılı ve tek adlı düğmeli geniş kart: düğme bütün eni kaplamaz, sahne büyür. */
+	/** Kısa yazılı, bir ya da iki kısa düğmeli geniş kart: düğme bütün eni kaplamaz, sahne büyür. */
 	private boolean tallScene(Spec sp) {
 		if ((cardScene == null) || !wideCard() || sp.hero || ((sp.body != null) && (sp.body != sideBody))) return false;
-		int named = 0;
-		for (Act a : sp.acts) if (a.label() != null) named++;
-		return named == 1;
+		int named = 0, chars = 0;
+		for (Act a : sp.acts) if (a.label() != null) {
+			named++;
+			chars += a.label().length();
+		}
+		return (named == 1) || ((named == 2) && (sp.acts.size() == 2) && (chars <= 19)); // iki kısa düğme de yazının altına sığar
 	}
 
 	/** Sahnenin solunda yazıya kalan genişlik (px). */

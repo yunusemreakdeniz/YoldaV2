@@ -118,7 +118,15 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		LinearLayout groups = new LinearLayout(ctx);
 		groups.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
 
-		LinearLayout[] gs = {libraryGroup(ctx, a), linksGroup(ctx, a, am), settingsGroup(ctx, a)};
+		// araç ekranı ve yatay telefon: kitaplık ve bağlantılar renkli kutular (düz listede yalnız dört satır görünüyordu)
+		tiled = !wide && (ctx.getResources().getConfiguration().screenWidthDp >= 600);
+		LinearLayout lib = libraryGroup(ctx, a), links = linksGroup(ctx, a, am);
+		if (tiled) {
+			tileRows(ctx, lib);
+			tileRows(ctx, links);
+		}
+		tiled = false;
+		LinearLayout[] gs = {lib, links, settingsGroup(ctx, a)};
 		for (int i = 0; i < gs.length; i++) {
 			LinearLayout.LayoutParams lp = wide ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2);
 			if (i > 0) {
@@ -128,10 +136,72 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			groups.addView(gs[i], lp);
 		}
 		LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
-		glp.topMargin = dp(YoldaStyle.gap(ctx, 22));
+		glp.topMargin = dp(YoldaStyle.gap(ctx, (lib.getBackground() == null) ? 8 : 22));
 		col.addView(groups, glp);
 
 		addCarStatus(ctx, a, col);
+	}
+
+	/** Grup kurulurken satır yerine kutu üretilsin. */
+	private boolean tiled;
+
+	/** Grubun kutularını üçerli sıralar; son sırada kalanlar satırı doldurur, grubun kendi camı kalkar. */
+	private void tileRows(Context ctx, LinearLayout g) {
+		java.util.List<View> tiles = new java.util.ArrayList<>();
+		while (g.getChildCount() > 1) {
+			tiles.add(g.getChildAt(1));
+			g.removeViewAt(1);
+		}
+		g.setBackground(null);
+		g.setPadding(0, 0, 0, 0);
+		g.getChildAt(0).setPadding(dp(2), 0, dp(10), dp(8));
+		LinearLayout row = null;
+		for (int i = 0; i < tiles.size(); i++) {
+			if (i % 3 == 0) {
+				row = new LinearLayout(ctx);
+				LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+				if (i > 0) rp.topMargin = dp(10);
+				g.addView(row, rp);
+			}
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(96), 1f);
+			if (i % 3 != 0) lp.leftMargin = dp(10);
+			row.addView(tiles.get(i), lp);
+		}
+	}
+
+	/** Renkli cam kutu: üstte simge, altta ad. */
+	private View tile(Context ctx, @DrawableRes int ic, String label, int c1, int c2, View.OnClickListener click) {
+		LinearLayout r = new LinearLayout(ctx);
+		r.setOrientation(LinearLayout.VERTICAL);
+		r.setGravity(Gravity.CENTER_VERTICAL);
+		r.setPadding(dp(14), 0, dp(12), 0);
+		android.graphics.drawable.Drawable glass = YoldaStyle.glass(ctx, t, 22);
+		if (me.aap.fermata.ui.view.YoldaMetal.on(ctx)) r.setBackground(glass); // metalde tek ton
+		else {
+			android.graphics.drawable.GradientDrawable tint = new android.graphics.drawable.GradientDrawable(
+					android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{YoldaStyle.alpha(c2, 0.46f), YoldaStyle.alpha(c2, 0.10f)});
+			tint.setCornerRadius(dp(22));
+			r.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{tint, glass}));
+			r.setPadding(dp(14), 0, dp(12), 0);
+		}
+		r.setClickable(true);
+		r.setContentDescription(label);
+		r.setOnClickListener(click);
+		me.aap.fermata.ui.view.YoldaMotion.press(r);
+		FrameLayout d = new FrameLayout(ctx);
+		d.setBackground(YoldaStyle.appIcon(ctx, c1, c2, 12));
+		ImageView iv = new ImageView(ctx);
+		iv.setImageResource(ic);
+		iv.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
+		d.addView(iv, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+		r.addView(d, new LinearLayout.LayoutParams(dp(40), dp(40)));
+		int par = label.indexOf(" (");
+		TextView l = text(ctx, (par > 0) ? label.substring(0, par) : label, 16, true);
+		me.aap.fermata.ui.view.YoldaKit.shrinkable(l);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+		lp.topMargin = dp(8);
+		r.addView(l, lp);
+		return r;
 	}
 
 	/** KİTAPLIK grubu: favoriler, kaldığın yerden, videolar, çalma listeleri, sesli kitaplar. */
@@ -750,6 +820,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 	}
 
 	private View item(Context ctx, @DrawableRes int ic, String label, int c1, int c2, View.OnClickListener click) {
+		if (tiled) return tile(ctx, ic, label, c1, c2, click);
 		LinearLayout r = new LinearLayout(ctx);
 		r.setOrientation(LinearLayout.HORIZONTAL);
 		r.setGravity(Gravity.CENTER_VERTICAL);
@@ -771,7 +842,21 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		r.addView(d, new LinearLayout.LayoutParams(dp(40), dp(40)));
 		TextView l = text(ctx, label, 16, true);
 		l.setPadding(dp(14), 0, 0, 0);
-		l.setMaxLines(1);
+		int cut = label.indexOf(": ");
+		if (cut < 0) cut = label.indexOf(" · ");
+		if (cut > 0) { // "Tema: Gece": ad üstte, değeri altında soluk (uzun satır yarıda kalıyordu)
+			boolean dot = label.startsWith(" · ", cut);
+			android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(label.substring(0, dot ? cut : (cut + 1)));
+			int st = sb.length();
+			sb.append('\n').append(label.substring(cut + (dot ? 3 : 2)));
+			sb.setSpan(new android.text.style.RelativeSizeSpan(0.82f), st, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			sb.setSpan(new android.text.style.ForegroundColorSpan(0xB3FFFFFF), st, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			l.setText(sb);
+			l.setMaxLines(2);
+			l.setEllipsize(android.text.TextUtils.TruncateAt.END);
+			l.setIncludeFontPadding(false);
+			r.setContentDescription(label);
+		} else l.setMaxLines(1);
 		r.addView(l, new LinearLayout.LayoutParams(0, -2, 1f));
 		ImageView ch = new ImageView(ctx);
 		ch.setImageResource(R.drawable.yi_chevron);
