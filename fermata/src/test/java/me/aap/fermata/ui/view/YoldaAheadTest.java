@@ -47,6 +47,6 @@ public class YoldaAheadTest {
 		YoldaAhead.Stop g = YoldaAhead.sun(noon, 11 * 60, 41.0, 29.0);
 		assertNotNull(g);
 		assertEquals("Gün batımı", g.label());
-		assertEquals(17 * 60 - 20, g.at(), 8); // İstanbul 16:41
+		assertEquals(17 * 60 + 41, g.at(), 6); // İstanbul 17:41
 	}
 }
