@@ -118,6 +118,12 @@ public final class YoldaSpeak {
 				}
 
 				@Override
+				public void onRangeStart(String id, int start, int end, int frame) { // okunan kelime: yanıt kartında parlar
+					java.util.function.IntConsumer l = wordListener;
+					if (l != null) App.get().getHandler().post(() -> l.accept(end));
+				}
+
+				@Override
 				public void onDone(String id) {
 					speaking = false;
 					spokeAt = android.os.SystemClock.elapsedRealtime();
@@ -171,6 +177,12 @@ public final class YoldaSpeak {
 	@androidx.annotation.Nullable
 	public static volatile java.util.function.Consumer<Boolean> longListener;
 	private static volatile boolean longText;
+	/** Telefonun sesiyle okurken okunan son kelimenin bittiği yer (Gemini sesinde bilinmez, çağrılmaz). */
+	@androidx.annotation.Nullable
+	public static volatile java.util.function.IntConsumer wordListener;
+	/** Şu an okunan metin. */
+	@androidx.annotation.Nullable
+	public static volatile String spokenText;
 
 	private static void notifyLong(boolean on) {
 		java.util.function.Consumer<Boolean> l = longListener;
@@ -201,6 +213,7 @@ public final class YoldaSpeak {
 	}
 
 	private static void speak(Context app, String text) {
+		spokenText = text;
 		longText = text.length() > 120; // haber başlıkları, uzun yanıtlar: durdurma düğmesi göster
 		AudioManager am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
 		if (am != null) {

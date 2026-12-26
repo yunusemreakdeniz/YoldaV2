@@ -691,6 +691,7 @@ public class YoldaCarSimTest {
 		});
 		waitIdle(500);
 		assertTrue("Dinleme bitince düğmeler eski hâline dönmeli", !onMain(a -> me.aap.fermata.ui.view.YoldaAiGlow.isListening()));
+		assertEquals("Asistan kapanınca sayfa geri gelmeli", 1f, onMain(a -> a.getBody().getAlpha()), .01f);
 	}
 
 	@Test
@@ -939,6 +940,136 @@ public class YoldaCarSimTest {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
 		}
 		assertTrue("Canlı sahne: " + fails, fails.isEmpty());
+	}
+
+	/** Yeni sesli asistan ve uyarı görünümü (26 Ara): araçta ve telefonda ekrana sığar, sol sütunu örtmez, sayfa geri gelir. */
+	@Test
+	public void asistanVeUyari() {
+		List<String> fails = new ArrayList<>();
+		boolean gps = YoldaRadar.ignoreGps;
+		try {
+			shell("settings put global animator_duration_scale 1");
+			YoldaRadar.ignoreGps = true;
+			for (String[] k : new String[][]{{"800x384", "metal"}, {"870x402", "liquid"}, {"640x480", "lens"}, {"800x384", "classic"}, {"360x740", "metal"}}) {
+				String nm = k[0] + "_" + k[1];
+				boolean tall = k[0].startsWith("360");
+				if (tall) {
+					shell("wm size 720x1480");
+					shell("wm density 320");
+				} else carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				if (!tall) setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				// uyarı: uzakta turuncu ve canlı, yakında kırmızı, geçince yeşil; mesafesiz cümle
+				alertShot(nm, "uzak", new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(7, 41, 29, 70, 0, 'r'), 420), 96, "500 metre sonra radar, hız sınırı 70", false, 'r', fails);
+				alertShot(nm, "yakin", new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(7, 41, 29, 70, 0, 'r'), 90), 68, "Dikkat, radar, hız sınırı 70", true, 'r', fails);
+				YoldaRadar.ahead = null;
+				android.os.SystemClock.sleep(900);
+				shot("uyari_" + nm + "_gecti");
+				if (!waitFor(6000, () -> !onMain(me.aap.fermata.ui.view.YoldaAlertOverlay::isShown))) fails.add(nm + ": radar geçilince uyarı kapanmadı");
+				alertShot(nm, "yazi", null, 50, "2 saattir ara vermeden sürüyorsun. Bir mola iyi gelir", false, 'f', fails);
+				onMain(a -> {
+					alertView(a).dismiss();
+					return null;
+				});
+				android.os.SystemClock.sleep(700);
+				// asistan: dinliyor, sonuç, yanıt kartı
+				me.aap.fermata.ui.view.VoiceGlowView[] g = new me.aap.fermata.ui.view.VoiceGlowView[1];
+				onMain(a -> {
+					android.widget.TextView said = new android.widget.TextView(a.getContext());
+					g[0] = new me.aap.fermata.ui.view.VoiceGlowView(a.getContext(), me.aap.fermata.ui.view.YoldaStyle.current(a.getContext()), said,
+							java.util.List.of("Eve götür", "Benzin nerede ucuz?", "Sesi kıs", "Hava nasıl?"));
+					a.addVoicePanel((androidx.constraintlayout.widget.ConstraintLayout) a.findViewById(R.id.main_activity), g[0]);
+					said.setText("Eve ne kadar");
+					g[0].setLevel(.9f);
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				shot("asistan_" + nm + "_dinliyor");
+				String why = onMain(a -> inside(g[0].pill, a.getYoldaRail()));
+				if (!why.isEmpty()) fails.add(nm + " asistan: " + why);
+				onMain(a -> {
+					g[0].showResult("Eve yol tarifi başlatılıyor");
+					return null;
+				});
+				android.os.SystemClock.sleep(1100);
+				shot("asistan_" + nm + "_sonuc");
+				onMain(a -> {
+					g[0].leave(() -> ((ViewGroup) g[0].getParent()).removeView(g[0]));
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				if (onMain(a -> a.getBody().getAlpha()) < 1f) fails.add(nm + ": asistan kapandı, sayfa geri gelmedi");
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaAnswerCard.show(a, "Eve ne kadar sürer?", null);
+					me.aap.fermata.ui.view.YoldaAnswerCard.show(a, null, "Trafik açık, 24 dakikada evdesin. Yolda iki radar var, Kızıltoprak'ta hafif yağmur başlıyor.");
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				shot("asistan_" + nm + "_yanit");
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaAnswerCard.hide(a);
+					return null;
+				});
+			}
+		} finally {
+			YoldaRadar.ahead = null;
+			YoldaRadar.speed = -1;
+			YoldaRadar.ignoreGps = gps;
+			shell("settings put global animator_duration_scale 0");
+			shell("wm size reset");
+			shell("wm density reset");
+		}
+		assertTrue(String.join(" | ", fails), fails.isEmpty());
+	}
+
+	private void alertShot(String nm, String tag, YoldaRadarCore.Ahead ah, int speed, String text, boolean urgent, char kind, List<String> fails) {
+		onMain(a -> {
+			YoldaRadar.ahead = ah;
+			YoldaRadar.speed = speed;
+			YoldaRadar.alertKind = kind;
+			me.aap.fermata.ui.view.YoldaAlertOverlay.show(a, text, urgent);
+			return null;
+		});
+		android.os.SystemClock.sleep(900);
+		String why = onMain(a -> {
+			me.aap.fermata.ui.view.YoldaAlertOverlay o = alertView(a);
+			if (o == null) return "uyarı yok";
+			return inside(o.getChildAt(0), a.getYoldaRail()) + cutText(o);
+		});
+		if (!why.isEmpty()) fails.add(nm + " " + tag + ": " + why);
+		shot("uyari_" + nm + "_" + tag);
+	}
+
+	private static me.aap.fermata.ui.view.YoldaAlertOverlay alertView(MainActivityDelegate a) {
+		ViewGroup g = a.findViewById(R.id.main_activity);
+		for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaAlertOverlay o) return o;
+		return null;
+	}
+
+	/** Görünüm ekranda ve sol sütunun sağında mı. */
+	private static String inside(View v, View rail) {
+		int[] p = new int[2], r = new int[2];
+		v.getLocationOnScreen(p);
+		android.util.DisplayMetrics dm = v.getResources().getDisplayMetrics();
+		if ((p[0] < 0) || (p[1] < 0) || (p[0] + v.getWidth() > dm.widthPixels) || (p[1] + v.getHeight() > dm.heightPixels + 2))
+			return "ekrana sığmıyor " + p[0] + "," + p[1] + " " + v.getWidth() + "x" + v.getHeight();
+		if ((rail == null) || !rail.isShown()) return "";
+		rail.getLocationOnScreen(r);
+		return (p[0] < r[0] + rail.getWidth()) ? "sol sütunun üstüne biniyor" : "";
+	}
+
+	private static String cutText(View v) {
+		if (v.getVisibility() != View.VISIBLE) return "";
+		if ((v instanceof android.widget.TextView t) && (t.getLayout() != null)) {
+			for (int i = 0; i < t.getLayout().getLineCount(); i++) if (t.getLayout().getEllipsisCount(i) > 0) return "kesik yazı: " + t.getText();
+		}
+		StringBuilder b = new StringBuilder();
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) b.append(cutText(g.getChildAt(i)));
+		return b.toString();
 	}
 
 	/**

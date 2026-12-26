@@ -1,43 +1,113 @@
 package me.aap.fermata.ui.view;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.SweepGradient;
+import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.constraintlayout.widget.ConstraintLayout;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.fragment.YoldaRadar;
+import me.aap.fermata.ui.fragment.YoldaRadarCore;
 
 /**
- * Radar uyarısı (her ekranda, videonun da üstünde): sesli asistandaki ışık efektinin kırmızısı ekranın
- * kenarlarında nabız gibi atar, ortada uyarı kartı. 5 saniye sonra kendiliğinden kapanır; ✕ ya da karta
- * dokunuş kapatır. Kartın dışına dokunuş alttaki ekrana geçer.
+ * Sürüş uyarısı (her ekranda, videonun da üstünde; tasarım 26 Ara): üstten süzülen renkli cam. Solda sınır tabelası ya
+ * da uyarının simgesi, büyük yazıyla kalan yol (radarda canlı azalır), sağda kaç km/s yavaşlanacağı, altta radara
+ * yaklaşan nokta. Uzakta turuncu, yakında kırmızı, geçince yeşil; ekranın kenarları aynı renkte ışır. Kendiliğinden
+ * kapanır; ✕ ya da cama dokunuş kapatır. Camın dışına dokunuş alttaki ekrana geçer.
  */
 public final class YoldaAlertOverlay extends FrameLayout {
 	private static final int TAG_KEY = 0x7f0b5e21;
-	public static final long SHOW_MS = 5000;
+	public static final long SHOW_MS = 6000;
+	/** Radarın dibinde uyarı radar geçilene dek kalır, ama en çok bu kadar. */
+	private static final long NEAR_MAX_MS = 16_000;
+	private static final int AMBER = 0, RED = 1, GREEN = 2, BLUE = 3;
+	private static final int[] LIGHT = {0xFFFFAA3C, 0xFFFF4A3C, 0xFF4ADE80, 0xFF60A5FA};
+	private static final int[][] FILL = {{0xF7C2761C, 0xF55C3310}, {0xF9D7352A, 0xF77C1512}, {0xF72C9A5A, 0xF511492B}, {0xF72E6FC4, 0xF5143563}};
 
-	private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-	private final RectF r = new RectF();
-	private final long start = SystemClock.uptimeMillis();
-	private SweepGradient shader;
-	private final TextView msg;
-	private final Runnable close = this::dismiss;
-	private final boolean urgent;
+	/** Uyarı cümlesinin parçaları: kalan yol (-1 bilinmiyor), ne olduğu, sınır (0 yok). */
+	record Parts(int meters, String what, int limit) {
+	}
+
+	private static final Pattern DIST = Pattern.compile("^(\\d+) (metre|kilometre) sonra (.+)$");
+	private static final Pattern LIMIT = Pattern.compile(",? ?(?:hız sınırı|sınır) (\\d+)");
+
+	/** "500 metre sonra radar, hız sınırı 70" → 500, "Radar", 70. */
+	@VisibleForTesting
+	static Parts parse(String text) {
+		String s = text.replace("⚠", "").trim();
+		int m = -1, lim = 0;
+		Matcher d = DIST.matcher(s);
+		if (d.matches()) {
+			m = Integer.parseInt(d.group(1)) * ("kilometre".equals(d.group(2)) ? 1000 : 1);
+			s = d.group(3);
+		} else if (s.startsWith("Dikkat, ")) s = s.substring(8);
+		Matcher l = LIMIT.matcher(s);
+		if (l.find()) {
+			lim = Integer.parseInt(l.group(1));
+			s = (s.substring(0, l.start()) + s.substring(l.end())).trim();
+		}
+		if (!s.isEmpty()) s = s.substring(0, 1).toUpperCase(new Locale("tr")) + s.substring(1);
+		return new Parts(m, s, lim);
+	}
+
+	private final Paint edge = new Paint(), rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+	private final float d;
+	private final LinearLayout card;
+	private final FrameLayout badge;
+	private final TextView sign, big, small, slow;
+	private final ImageView icon;
+	private final Road road;
+	private final GradientDrawable bg;
+	private final Runnable close = this::timeUp;
+	private final int[] fill = FILL[AMBER].clone();
+	private int light = LIGHT[AMBER], tone = -1;
+	private float glow = 1f;
+	@Nullable
+	private ValueAnimator recolor;
+	private Shader top, bottom, left, right;
+	private int shaded;
+	private Parts parts;
+	private boolean urgent, passed;
+	private long shownAt;
+	/** Canlı izlenen radar (yoksa Long.MIN_VALUE) ve gösterilen kalan yol. */
+	private long cam = Long.MIN_VALUE;
+	private float meters;
+	private int from;
+	private final Runnable live = new Runnable() {
+		@Override
+		public void run() {
+			if (getTag(TAG_KEY) == null) return;
+			follow();
+			postDelayed(this, 120);
+		}
+	};
 
 	/** Video ekrandaysa uyarıyı göster (yoksa bir şey yapmaz). @return gösterildiyse true */
 	public static boolean showOnVideo(MainActivityDelegate a, String text, boolean urgent) {
@@ -49,22 +119,30 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		View host = a.findViewById(R.id.main_activity);
 		if (!(host instanceof ConstraintLayout cl)) return false;
 		YoldaAlertOverlay old = find(cl);
-		if (old != null) { // yenisi geldi: aynı kartta yazıyı değiştir, süreyi yeniden başlat
-			old.msg.setText(text);
-			old.removeCallbacks(old.close);
-			old.postDelayed(old.close, SHOW_MS);
+		if (old != null) { // yenisi geldi: aynı camda bilgi değişir, süre yeniden başlar
+			old.bind(text, urgent);
 			return true;
 		}
-		YoldaAlertOverlay v = new YoldaAlertOverlay(cl.getContext(), text, urgent);
+		YoldaAlertOverlay v = new YoldaAlertOverlay(cl.getContext(), leftOf(a, cl));
 		v.setTag(TAG_KEY, Boolean.TRUE);
+		v.bind(text, urgent);
 		ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, 0);
 		lp.startToStart = lp.endToEnd = lp.topToTop = lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
 		v.setElevation(v.dp(50)); // videonun ve kapsülün üstünde
 		cl.addView(v, lp);
-		v.setAlpha(0f);
-		v.animate().alpha(1f).setDuration(180).start();
-		v.postDelayed(v.close, SHOW_MS);
+		v.enter();
 		return true;
+	}
+
+	/** Araçta sol sütunun sağ kenarı (px): hız ve sınır göstergesi örtülmez. */
+	private static int leftOf(MainActivityDelegate a, View host) {
+		View r = a.getYoldaRail();
+		if ((r == null) || !r.isShown() || (r.getWidth() <= 0)) return 0;
+		int[] h = new int[2], l = new int[2];
+		host.getLocationInWindow(h);
+		r.getLocationInWindow(l);
+		int right = l[0] - h[0] + r.getWidth();
+		return ((right > 0) && (right < host.getWidth() / 2)) ? right : 0;
 	}
 
 	@Nullable
@@ -79,103 +157,321 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		return (host instanceof ViewGroup g) && (find(g) != null);
 	}
 
-	private YoldaAlertOverlay(Context ctx, String text, boolean urgent) {
+	private YoldaAlertOverlay(Context ctx, int leftPx) {
 		super(ctx);
-		this.urgent = urgent;
+		d = getResources().getDisplayMetrics().density;
 		setWillNotDraw(false);
-		// Kartın dışına dokunuş alttaki ekrana geçer (sürerken düğmeler 5 sn kilitlenmesin); kart ve ✕ kapatır
-		setClickable(false);
-		p.setStyle(Paint.Style.STROKE);
+		setClickable(false); // camın dışına dokunuş alttaki ekrana geçer (sürerken düğmeler kilitlenmesin)
+		int avail = getResources().getDisplayMetrics().widthPixels - leftPx;
+		boolean roomy = avail >= dp(460);
+		int box = dp(roomy ? 76 : 60);
 
-		LinearLayout card = new LinearLayout(ctx);
+		card = new LinearLayout(ctx);
 		card.setOrientation(LinearLayout.VERTICAL);
-		card.setGravity(Gravity.CENTER_HORIZONTAL);
 		card.setClickable(true);
 		card.setOnClickListener(v -> dismiss());
-		card.setPadding(dp(28), dp(18), dp(28), dp(22));
-		GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-				new int[]{0xF2B71C1C, 0xF27F0000});
-		bg.setCornerRadius(dp(30));
-		bg.setStroke(dp(2), 0x66FFFFFF);
-		YoldaGlass.paint(card, bg);
-		card.setElevation(dp(12));
+		card.setPadding(dp(16), dp(12), dp(8), dp(12));
+		bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, fill);
+		bg.setCornerRadius(dp(32));
+		bg.setStroke(Math.max(1, dp(1.5f)), 0x73FFFFFF);
+		card.setBackground(bg);
+		card.setElevation(dp(14));
 
-		FrameLayout top = new FrameLayout(ctx);
-		ImageView icon = new ImageView(ctx);
-		icon.setImageResource(R.drawable.yi_radar);
-		icon.setImageTintList(android.content.res.ColorStateList.valueOf(0xFFFFFFFF));
-		top.addView(icon, new LayoutParams(dp(54), dp(54), Gravity.CENTER));
-		card.addView(top, new LinearLayout.LayoutParams(-1, dp(58)));
+		LinearLayout row = new LinearLayout(ctx);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		badge = new FrameLayout(ctx);
+		sign = text(ctx, roomy ? 28 : 22);
+		sign.setTextColor(0xFF111111);
+		sign.setShadowLayer(0, 0, 0, 0);
+		sign.setGravity(Gravity.CENTER);
+		GradientDrawable sg = new GradientDrawable();
+		sg.setShape(GradientDrawable.OVAL);
+		sg.setColor(0xFFFFFFFF);
+		sg.setStroke(dp(roomy ? 8 : 6), 0xFFE5322D);
+		sign.setBackground(sg);
+		badge.addView(sign, new LayoutParams(-1, -1));
+		icon = new ImageView(ctx);
+		icon.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
+		GradientDrawable ig = new GradientDrawable();
+		ig.setShape(GradientDrawable.OVAL);
+		ig.setColor(0x33FFFFFF);
+		icon.setBackground(ig);
+		int ip = box / 4;
+		icon.setPadding(ip, ip, ip, ip);
+		badge.addView(icon, new LayoutParams(-1, -1));
+		row.addView(badge, new LinearLayout.LayoutParams(box, box));
 
-		msg = new TextView(ctx);
-		msg.setText(text);
-		msg.setTextColor(0xFFFFFFFF);
-		msg.setTextSize(26);
-		msg.setGravity(Gravity.CENTER);
-		msg.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-		msg.setPadding(0, dp(8), 0, 0);
-		msg.setMaxLines(3);
-		card.addView(msg, new LinearLayout.LayoutParams(-2, -2));
+		LinearLayout tx = new LinearLayout(ctx);
+		tx.setOrientation(LinearLayout.VERTICAL);
+		tx.setPadding(dp(16), 0, dp(8), 0);
+		big = text(ctx, roomy ? 40 : 32);
+		big.setIncludeFontPadding(false);
+		big.setFontFeatureSettings("tnum"); // rakamlar değişirken yazı oynamasın
+		big.setEllipsize(TextUtils.TruncateAt.END);
+		tx.addView(big);
+		small = text(ctx, 18);
+		small.setMaxLines(2);
+		small.setEllipsize(TextUtils.TruncateAt.END);
+		tx.addView(small);
+		row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
+		slow = text(ctx, 22);
+		slow.setGravity(Gravity.END);
+		slow.setPadding(0, 0, dp(6), 0);
+		slow.setFontFeatureSettings("tnum");
+		slow.setMaxLines(2);
+		if (roomy) row.addView(slow, new LinearLayout.LayoutParams(-2, -2));
 
-		int cw = Math.min(dp(560), Math.round(getResources().getDisplayMetrics().widthPixels * 0.8f));
-		addView(card, new LayoutParams(cw, -2, Gravity.CENTER));
-
-		// ✕ kapat: kartın sağ üstünde
 		ImageView x = new ImageView(ctx);
 		x.setImageResource(R.drawable.yi_close);
-		x.setImageTintList(android.content.res.ColorStateList.valueOf(0xFFFFFFFF));
-		x.setPadding(dp(10), dp(10), dp(10), dp(10));
-		GradientDrawable xb = new GradientDrawable();
-		xb.setShape(GradientDrawable.OVAL);
-		xb.setColor(0x33FFFFFF);
-		YoldaGlass.paint(x, xb);
+		x.setImageTintList(ColorStateList.valueOf(0xE6FFFFFF));
+		x.setPadding(dp(14), dp(14), dp(14), dp(14));
 		x.setContentDescription("Uyarıyı kapat");
 		x.setOnClickListener(v -> dismiss());
-		FrameLayout.LayoutParams xl = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.END);
-		xl.topMargin = dp(8);
-		xl.rightMargin = dp(8);
-		top.addView(x, xl);
+		row.addView(x, new LinearLayout.LayoutParams(dp(52), dp(52)));
+		card.addView(row, new LinearLayout.LayoutParams(-1, -2));
+
+		road = new Road(ctx);
+		LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(26));
+		rl.topMargin = dp(6);
+		rl.rightMargin = dp(8);
+		card.addView(road, rl);
+
+		LayoutParams lp = new LayoutParams(Math.min(avail - dp(24), dp(680)), -2, Gravity.TOP | Gravity.LEFT);
+		lp.leftMargin = leftPx + (avail - lp.width) / 2;
+		lp.topMargin = YoldaStyle.cutoutTop(ctx) + dp(12);
+		addView(card, lp);
+		rim.setStyle(Paint.Style.STROKE);
+		rim.setStrokeWidth(dp(3));
+	}
+
+	private void enter() {
+		shownAt = SystemClock.uptimeMillis();
+		setAlpha(0f);
+		card.setTranslationY(-dp(150));
+		card.setScaleX(.86f);
+		animate().alpha(1f).setDuration(160).start();
+		card.animate().translationY(0f).scaleX(1f).setDuration(440).setInterpolator(new OvershootInterpolator(.9f)).start();
+		post(live);
+	}
+
+	private void bind(String text, boolean urgent) {
+		this.urgent = urgent;
+		passed = false;
+		parts = parse(text);
+		char kind = YoldaRadar.alertKind;
+		YoldaRadarCore.Ahead ah = (kind == 'r') ? YoldaRadar.ahead : null;
+		cam = (ah != null) ? ah.cam().id() : Long.MIN_VALUE;
+		meters = (ah != null) ? ah.meters() : parts.meters();
+		from = Math.max(Math.round(meters), urgent ? 200 : 500);
+		int lim = parts.limit();
+		sign.setVisibility((lim > 0) ? VISIBLE : GONE);
+		icon.setVisibility((lim > 0) ? GONE : VISIBLE);
+		if (lim > 0) sign.setText(String.valueOf(lim));
+		else icon.setImageResource(switch (kind) {
+			case 'r', 'a' -> R.drawable.yi_radar;
+			case 'f' -> R.drawable.yi_coffee;
+			case 'z' -> R.drawable.yi_person;
+			default -> R.drawable.yi_car;
+		});
+		card.setContentDescription("Uyarı: " + text.replace("⚠", "").trim());
+		paintTone((kind == 'f') ? BLUE : (urgent ? RED : AMBER), shownAt != 0);
+		words();
+		shownAt = SystemClock.uptimeMillis();
+		removeCallbacks(close);
+		postDelayed(close, SHOW_MS);
+	}
+
+	private void words() {
+		boolean dist = meters >= 0;
+		String what = parts.what();
+		if (passed) {
+			big.setText("Geçtin");
+			small.setText((parts.limit() > 0) ? ("Hız sınırı " + parts.limit()) : what);
+		} else if (dist) {
+			int m = Math.round(meters);
+			m = (m >= 100) ? (Math.round(m / 10f) * 10) : Math.max(0, Math.round(m / 5f) * 5);
+			big.setText((m >= 1000) ? (String.format(new Locale("tr"), "%.1f", m / 1000f) + " km") : (m + " m"));
+			small.setText(what);
+		} else { // mesafesi olmayan uyarı: cümlenin kendisi büyük
+			big.setText(what);
+			small.setText("");
+		}
+		boolean phrase = !passed && !dist;
+		big.setMaxLines(phrase ? 2 : 1);
+		big.setTextSize(phrase ? 24 : ((slow.getParent() != null) ? 40 : 32));
+		small.setVisibility((small.length() > 0) ? VISIBLE : GONE);
+		road.setVisibility((dist && !passed) ? VISIBLE : GONE);
+		road.set(1f - meters / Math.max(1f, from));
+		int sp = YoldaRadar.speed, over = (parts.limit() > 0) && (sp >= 0) ? (sp - parts.limit()) : Integer.MIN_VALUE;
+		slow.setVisibility((passed || (over == Integer.MIN_VALUE)) ? GONE : VISIBLE);
+		if (over > 0) slow.setText("−" + over + " km/s\nyavaşla");
+		else if (over != Integer.MIN_VALUE) slow.setText("Hızın\nuygun");
+	}
+
+	/** Radara yaklaşırken: kalan yol canlı azalır, 200 m'den sonra kırmızı; radar arkada kalınca "Geçtin". */
+	private void follow() {
+		if (passed || (cam == Long.MIN_VALUE)) return;
+		YoldaRadarCore.Ahead ah = YoldaRadar.ahead;
+		if ((ah == null) || (ah.cam().id() != cam)) {
+			if (meters > 150) { // yol değişti, radar artık önde değil
+				dismiss();
+				return;
+			}
+			passed = true;
+			paintTone(GREEN, true);
+			words();
+			removeCallbacks(close);
+			postDelayed(close, 1500);
+			return;
+		}
+		// iki konum arasında hızla ilerlet, yeni konum gelince yumuşakça ona otur
+		float est = meters - Math.max(0, YoldaRadar.speed) / 3.6f * .12f;
+		meters = Math.max(0f, est + (ah.meters() - est) * .12f);
+		if ((meters <= 200) && (tone == AMBER)) paintTone(RED, true);
+		words();
+	}
+
+	private void timeUp() {
+		if (!passed && (cam != Long.MIN_VALUE) && (meters <= 200) && (SystemClock.uptimeMillis() - shownAt < NEAR_MAX_MS)) {
+			postDelayed(close, 400);
+			return;
+		}
+		dismiss();
+	}
+
+	private void paintTone(int t, boolean anim) {
+		if (tone == t) return;
+		tone = t;
+		if (recolor != null) recolor.cancel();
+		int[] f0 = fill.clone(), f1 = FILL[t];
+		int l0 = light, l1 = LIGHT[t];
+		if (!anim || !ValueAnimator.areAnimatorsEnabled()) {
+			fill[0] = f1[0];
+			fill[1] = f1[1];
+			light = l1;
+			repaintCard();
+			return;
+		}
+		android.animation.ArgbEvaluator ev = new android.animation.ArgbEvaluator();
+		ValueAnimator va = ValueAnimator.ofFloat(0f, 1f).setDuration(320);
+		va.addUpdateListener(x -> {
+			float k = (float) x.getAnimatedValue();
+			fill[0] = (int) ev.evaluate(k, f0[0], f1[0]);
+			fill[1] = (int) ev.evaluate(k, f0[1], f1[1]);
+			light = (int) ev.evaluate(k, l0, l1);
+			repaintCard();
+		});
+		va.start();
+		recolor = va;
+	}
+
+	private void repaintCard() {
+		bg.setColors(fill);
+		shaded = 0;
+		invalidate();
 	}
 
 	public void dismiss() {
 		if (getTag(TAG_KEY) == null) return;
 		setTag(TAG_KEY, null);
 		removeCallbacks(close);
-		animate().alpha(0f).setDuration(220).withEndAction(() -> {
+		removeCallbacks(live);
+		card.animate().translationY(-dp(150)).scaleX(.9f).setDuration(240).setInterpolator(new DecelerateInterpolator()).start();
+		animate().alpha(0f).setDuration(240).withEndAction(() -> {
 			if (getParent() instanceof ViewGroup g) g.removeView(this);
 		}).start();
 	}
 
 	@Override
-	protected void onSizeChanged(int w, int h, int ow, int oh) {
-		super.onSizeChanged(w, h, ow, oh);
-		int a = urgent ? 0xFFFF1744 : 0xFFFF5252, b = 0xFFFF8A80;
-		shader = new SweepGradient(w / 2f, h / 2f, new int[]{a, b, a, b, a}, null);
-		p.setShader(shader);
+	protected void onDetachedFromWindow() {
+		super.onDetachedFromWindow();
+		removeCallbacks(close);
+		removeCallbacks(live);
 	}
 
+	/** Ekranın kenarlarında uyarı renginde ışık (nabız gibi). */
 	@Override
-	protected void onDraw(Canvas c) {
+	protected void onDraw(@NonNull Canvas c) {
 		super.onDraw(c);
-		float w = getWidth(), h = getHeight();
-		if ((shader == null) || (w <= 0)) return;
-		float d = getResources().getDisplayMetrics().density;
-		float t = (SystemClock.uptimeMillis() - start) / 1000f;
-		float pulse = 0.6f + 0.4f * (float) Math.abs(Math.sin(t * (urgent ? 5.5 : 3.5))); // nabız
-		float base = 6 * d;
-		int[] alphas = {28, 60, 110, 220};
-		float[] widths = {base * 7f, base * 4f, base * 2f, base * 0.7f};
-		for (int i = 0; i < 4; i++) {
-			p.setAlpha(Math.round(alphas[i] * pulse));
-			p.setStrokeWidth(widths[i]);
-			float in = widths[i] / 2f;
-			r.set(in, in, w - in, h - in);
-			c.drawRoundRect(r, 28 * d, 28 * d, p);
+		int w = getWidth(), h = getHeight();
+		if ((w <= 0) || (h <= 0)) return;
+		float s = Math.min(dp(64), Math.min(w, h) * .16f);
+		int key = light ^ (w * 31 + h);
+		if ((top == null) || (shaded != key)) {
+			shaded = key;
+			int a = (light & 0xFFFFFF) | 0xB8000000, z = light & 0xFFFFFF;
+			top = new LinearGradient(0, 0, 0, s, a, z, Shader.TileMode.CLAMP);
+			bottom = new LinearGradient(0, h, 0, h - s, a, z, Shader.TileMode.CLAMP);
+			left = new LinearGradient(0, 0, s, 0, a, z, Shader.TileMode.CLAMP);
+			right = new LinearGradient(w, 0, w - s, 0, a, z, Shader.TileMode.CLAMP);
 		}
-		postInvalidateOnAnimation();
+		float t = SystemClock.uptimeMillis() % 1_000_000 / 1000f;
+		glow = .62f + .38f * (float) Math.sin(t * ((tone == RED) ? 7.5f : 4f));
+		edge.setAlpha(Math.round(255 * (.35f + .65f * glow)));
+		edge.setShader(top);
+		c.drawRect(0, 0, w, s, edge);
+		edge.setShader(bottom);
+		c.drawRect(0, h - s, w, h, edge);
+		edge.setShader(left);
+		c.drawRect(0, 0, s, h, edge);
+		edge.setShader(right);
+		c.drawRect(w - s, 0, w, h, edge);
+		rim.setColor(light);
+		rim.setAlpha(Math.round(120 + 110 * glow));
+		c.drawRect(dp(1.5f), dp(1.5f), w - dp(1.5f), h - dp(1.5f), rim);
+		if (ValueAnimator.areAnimatorsEnabled()) postInvalidateDelayed(24);
 	}
 
-	private int dp(int v) {
-		return Math.round(v * getResources().getDisplayMetrics().density);
+	private TextView text(Context ctx, float sp) {
+		TextView v = new TextView(ctx);
+		v.setTextSize(sp);
+		v.setTextColor(0xFFFFFFFF);
+		v.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+		v.setShadowLayer(4 * d, 0, d, 0x66000000);
+		return v;
+	}
+
+	private int dp(float v) {
+		return Math.round(v * d);
+	}
+
+	/** Radara giden yol: dolan çizgi, ilerleyen nokta, uçta kamera. */
+	private final class Road extends View {
+		private final Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
+		@Nullable
+		private final Drawable end;
+		private float at;
+
+		Road(Context ctx) {
+			super(ctx);
+			q.setStrokeCap(Paint.Cap.ROUND);
+			end = ctx.getDrawable(R.drawable.yi_radar);
+			if (end != null) end.mutate().setTint(0xFFFFFFFF);
+		}
+
+		void set(float k) {
+			k = Math.max(0f, Math.min(1f, k));
+			if (Math.abs(k - at) < .001f) return;
+			at = k;
+			invalidate();
+		}
+
+		@Override
+		protected void onDraw(@NonNull Canvas c) {
+			float h = getHeight(), y = h / 2f, r = 6 * d, x0 = r, x1 = getWidth() - h - 6 * d, x = x0 + (x1 - x0) * at;
+			q.setStrokeWidth(5 * d);
+			q.setColor(0x40FFFFFF);
+			c.drawLine(x0, y, x1, y, q);
+			q.setColor(0xE6FFFFFF);
+			c.drawLine(x0, y, x, y, q);
+			q.setColor(0x4DFFFFFF);
+			c.drawCircle(x, y, r * 1.7f, q);
+			q.setColor(0xFFFFFFFF);
+			c.drawCircle(x, y, r, q);
+			if (end == null) return;
+			int l = Math.round(getWidth() - h);
+			end.setBounds(l, 0, getWidth(), getHeight());
+			end.draw(c);
+		}
 	}
 }

@@ -4296,7 +4296,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			glow = new me.aap.fermata.ui.view.VoiceGlowView(ctx, me.aap.fermata.ui.view.YoldaStyle.current(ctx), text,
 					voiceSuggestions());
 			statusText = glow.status;
-			statusText.setText(onDevice ? "DİNLİYORUM · İNTERNETSİZ" : "DİNLİYORUM");
+			statusText.setText(onDevice ? "Dinliyorum · internetsiz" : "Dinliyorum");
 			text.setText("Söyle, dinliyorum…");
 			glow.onCancel = this::destroy;
 			glow.onSuggestion = cmd -> { // örnek komuta dokunmak = onu söylemek
@@ -4314,12 +4314,12 @@ public class MainActivityDelegate extends ActivityDelegate
 			// asistan bitti: "Merhaba Yolda"yı yeniden dinle (yerine yeni dinleme açıldıysa değil)
 			if (!replaced) me.aap.fermata.ui.fragment.YoldaWake.resumeSoon();
 			if (!replaced) me.aap.fermata.ui.view.YoldaAiGlow.setListening(false); // düğmeler "Merhaba Yolda"ya döner
-			View v = glow;
+			me.aap.fermata.ui.view.VoiceGlowView v = glow;
 			glow = null;
 			if (v == null) return;
-			v.animate().alpha(0f).setDuration(220).withEndAction(() -> {
+			v.leave(() -> {
 				if (v.getParent() instanceof android.view.ViewGroup p) p.removeView(v);
-			}).start();
+			});
 		}
 
 		/** Bu dinlemede konuşma başladı mı (yalnız konuşulduysa "tekrar söyler misin" diye yeniden dinlenir). */
