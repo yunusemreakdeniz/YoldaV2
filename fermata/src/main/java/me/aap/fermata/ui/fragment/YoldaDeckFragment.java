@@ -2348,7 +2348,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.setContentDescription(c.title());
 		dressTile(f, c, YoldaGlass.liquid(ctx) ? 28 : 20, 1f);
 		boolean metal = pictured(ctx, c);
-		if (YoldaMetal.on(ctx)) YoldaMetalArt.behind(f, c.type());
 		f.setOnLongClickListener(v -> {
 			showPhoneCardsEditor(ctx);
 			return true;
@@ -3316,7 +3315,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.setContentDescription(c.title());
 		dressTile(f, c, YoldaGlass.liquid(ctx) ? 28 : 22, 1f);
 		boolean metal = pictured(ctx, c);
-		if (YoldaMetal.on(ctx)) YoldaMetalArt.behind(f, c.type());
 		f.setOnLongClickListener(v -> {
 			showPhoneCardsEditor(ctx);
 			return true;
@@ -7733,15 +7731,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			me.aap.fermata.ui.view.YoldaMotion.from(v);
 			open(c);
 		});
-		if (YoldaMetal.on(f.getContext())) return; // zemin metal kalır, resmi kendi çizimi
+		boolean metal = YoldaMetal.on(f.getContext()); // sahneler metalin tonunda; gökyüzü ve kapak kutuyu doldurmaz
 		if (YoldaDeck.NAV.equals(c.type())) YoldaRoad.on(f, radiusDp, YoldaRoad.TILE, 0, skyCalm(), false);
-		if (YoldaDeck.WEATHER.equals(c.type()) && (weather != null))
+		if (!metal && YoldaDeck.WEATHER.equals(c.type()) && (weather != null))
 			YoldaSkyCard.on(f, weather.code(), YoldaWeather.nightNow(), radiusDp, false, skyCalm());
 		else if (!YoldaDeck.NAV.equals(c.type())) {
 			Look lk = look(c);
 			YoldaScene s = YoldaScene.on(f, c.type(), lk.c1(), lk.c2(), radiusDp, true, isCar());
 			if (s != null) s.power(scene);
-			if (YoldaDeck.MUSIC.equals(c.type())) coverOn(f, radiusDp, YoldaCover.ROW).still(); // çalınca kapak plağın üstüne gelir
+			if (!metal && YoldaDeck.MUSIC.equals(c.type())) coverOn(f, radiusDp, YoldaCover.ROW).still(); // çalınca kapak plağın üstüne gelir
 		}
 	}
 
