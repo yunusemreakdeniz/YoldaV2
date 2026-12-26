@@ -12,6 +12,7 @@ import java.util.Locale;
 
 import me.aap.fermata.media.engine.YoldaEq;
 import me.aap.fermata.ui.view.YoldaArt;
+import me.aap.fermata.media.yt.YtMusic;
 import me.aap.fermata.ui.view.YoldaLive;
 import me.aap.fermata.ui.view.YoldaLive.Data;
 import me.aap.fermata.ui.view.YoldaStyle;

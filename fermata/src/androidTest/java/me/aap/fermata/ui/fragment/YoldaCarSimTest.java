@@ -33,6 +33,7 @@ import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivity;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.media.yt.YtMusic;
 import me.aap.fermata.ui.view.YoldaStyle;
 
 /**

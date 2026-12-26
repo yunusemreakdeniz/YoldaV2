@@ -10,6 +10,7 @@ import org.junit.Test;
 
 import java.util.List;
 
+import me.aap.fermata.media.yt.YtMusic;
 import me.aap.fermata.ui.view.YoldaLive;
 
 /** Canlı göstergelerin verisi: gerçek bilgiden, uydurma yok. */
