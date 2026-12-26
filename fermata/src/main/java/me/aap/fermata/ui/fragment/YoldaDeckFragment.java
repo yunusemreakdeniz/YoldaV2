@@ -3658,13 +3658,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		box.addView(ic, new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
 		artChip(ctx, c, box, ic, 46);
 		me.aap.fermata.ui.view.YoldaLive.Data ld = liveOf(ctx, c.type());
+		if ((ld != null) && ld.pictures() && (slim || (YoldaStyle.widthDp(ctx) < 760))) ld = null; // dar yerde tek resim (rowPic)
 		boolean inChip = slim || (YoldaStyle.widthDp(ctx) < 760); // dar ekranda da yazıya yer kalsın ("Akaryakıt" kesiliyordu)
 		if ((ld != null) && inChip) { // dar cam: gösterge simgenin yerinde, yazının yeri daralmaz
 			ic.setVisibility(View.GONE);
 			box.setBackground(null);
 			box.addView(liveView(ctx, ld, lk), new FrameLayout.LayoutParams(-1, ld.round() ? -1 : dp(38), Gravity.CENTER));
 		}
-		View pic = ((ld != null) && inChip) ? null : rowPic(ctx, c.type());
+		View pic = ((ld != null) && (inChip || ld.pictures())) ? null : rowPic(ctx, c.type());
 		if (pic != null) { // simge yerine son çalanın kendi resmi
 			ic.setVisibility(View.GONE);
 			box.setBackground(null);
@@ -3713,6 +3714,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				case YoldaDeck.TV, YoldaDeck.RADIO -> {
 					YoldaPlayHistory.Entry e = lastOf(ctx, YoldaDeck.TV.equals(type) ? "TV" : "Radyo");
 					if ((e != null) && (e.url() == null)) id = e.id();
+				}
+				case YoldaDeck.YOUTUBE -> {
+					List<YtMusic.Track> l = YoutubeHomeFragment.watched(ctx);
+					if (!l.isEmpty()) url = l.get(0).thumb();
 				}
 				default -> {
 				}
@@ -7096,21 +7101,103 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 	}
 
+	/** Sahneli kartta en son hangi parçada durulduğu (kart yenilenince başa dönmesin). */
+	private final java.util.Map<String, String> stageAt = new java.util.HashMap<>();
+
+	private Spec stageOr(Context ctx, MainActivityDelegate a, String type, java.util.function.Supplier<Spec> plain) {
+		Spec s = null;
+		try {
+			s = stageSpec(ctx, a, type);
+		} catch (Throwable ex) { // sahne kurulamazsa eski düzen
+			YoldaLog.add("Sahneli kart kurulamadı (" + type + "): " + ex);
+		}
+		return (s != null) ? s : plain.get();
+	}
+
+	/** TV, Radyo ve YouTube kartı: sayfalarındaki sahnenin aynısı kartı kenardan kenara doldurur, düğmeler altta. */
+	@Nullable
+	private Spec stageSpec(Context ctx, MainActivityDelegate a, String type) {
+		if (heroRoom(true) < 140) return null;
+		boolean tv = YoldaDeck.TV.equals(type), radio = YoldaDeck.RADIO.equals(type);
+		List<me.aap.fermata.ui.view.YoldaStage.Item> l = new ArrayList<>();
+		List<String> ids = new ArrayList<>();
+		int tone = YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).m() : 0;
+		if (tv || radio) {
+			List<MediaLib.PlayableItem> all = tv ? tvChannels : radioChannels, show = new ArrayList<>();
+			List<String> last = YoldaPlayHistory.recentIds(YoldaPlayHistory.all(ctx), tv ? "TV" : "Radyo", 4);
+			if (tv) for (String id : last) for (MediaLib.PlayableItem pi : all) if (pi.getId().equals(id)) show.add(pi);
+			for (MediaLib.PlayableItem pi : tv ? pickChannels(all) : all) {
+				if (show.contains(pi) || YoldaChannelOrder.isHidden(ctx, pi.getName())) continue;
+				if (radio || (show.size() < 12)) show.add(pi);
+			}
+			MediaLib lib = a.getLib();
+			for (MediaLib.PlayableItem pi : show) {
+				boolean was = !last.isEmpty() && pi.getId().equals(last.get(0));
+				if (was && !stageAt.containsKey(type)) stageAt.put(type, pi.getId());
+				ids.add(pi.getId());
+				l.add(new me.aap.fermata.ui.view.YoldaStage.Item(pi.getName(), null, tv ? (was ? "TV · kaldığın yerden" : "TV · canlı")
+						: was ? "Radyo · son dinlediğin" : ("Radyo · " + show.size() + " istasyon"),
+						radio ? null : done -> pi.getIconUri().main().onCompletion((u, err) -> {
+							if (u != null) lib.getBitmap(u.toString(), true, true).main().onCompletion((b, e2) -> {
+								if (b != null) done.accept(b);
+							});
+						}), (tone != 0) ? tone : ChannelsFragment.color(pi.getName()), () -> playChannel(a, pi)));
+			}
+		} else {
+			int seen = Math.min(4, YoutubeHomeFragment.watched(ctx).size());
+			for (YtMusic.Track tr : YoutubeHomeFragment.picks(ctx)) {
+				l.add(new me.aap.fermata.ui.view.YoldaStage.Item(tr.title(), tr.artist(), (l.size() < seen) ? "YouTube · son izlenen" : "YouTube · öne çıkan",
+						YoutubeHomeFragment.picture(a.getLib(), tr), 0xFFB91C1C, () -> YoutubeHomeFragment.open(a, tr)));
+				ids.add(tr.id());
+			}
+		}
+		if (l.isEmpty()) return null;
+		me.aap.fermata.ui.view.YoldaStage stage = new me.aap.fermata.ui.view.YoldaStage(ctx, radio ? me.aap.fermata.ui.view.YoldaStage.DIAL
+				: tv ? me.aap.fermata.ui.view.YoldaStage.SCREENS : me.aap.fermata.ui.view.YoldaStage.CINEMA, "").bare();
+		stage.bind((tv || radio) ? i -> {
+			MediaLib.PlayableItem cur = a.getCurrentPlayable();
+			return (cur != null) && cur.getId().equals(ids.get(i)) && a.getMediaSessionCallback().isPlaying();
+		} : null, () -> a.getMediaSessionCallback().onPause(), i -> stageAt.put(type, ids.get(i)));
+		stage.set(l, Math.max(0, ids.indexOf(stageAt.get(type))));
+		Spec s = new Spec(null);
+		s.hero = true;
+		s.act(radio ? "Dinle" : "İzle", R.drawable.yi_play, true, radio ? "Bu istasyonu dinle" : tv ? "Bu kanalı izle" : "Bu videoyu izle", v -> stage.press());
+		if (l.size() > 1) s.act(null, R.drawable.yi_next, false, "Sonraki öneri", v -> stage.step(1));
+		if (tv || radio) s.act(null, R.drawable.yi_grid, false, radio ? "Bütün istasyonlar" : "Bütün kanallar", v -> ChannelsFragment.openSegment(a, radio));
+		else s.act(null, R.drawable.yi_search, false, "YouTube'da ara", v -> YoutubeHomeFragment.openSearch(a));
+		s.body = stage;
+		s.dress = f -> {
+			int c1 = look(cardOf(type)).c1();
+			applyCardBackground(look(cardOf(type)), noble(), noble() ? YoldaStyle.nobleAccent(c1) : 0xFFFFFFFF, f); // altta kalan süs çizimi boşa dönmesin
+			View b = stage.back();
+			int rad = dp(YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26);
+			b.setClipToOutline(true);
+			b.setOutlineProvider(new android.view.ViewOutlineProvider() {
+				@Override
+				public void getOutline(View x, android.graphics.Outline o) {
+					o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), rad);
+				}
+			});
+			f.addView(b, 0, new FrameLayout.LayoutParams(-1, -1));
+		};
+		return s;
+	}
+
 	/** Kart türünün şablonu; şablonu olmayan (Sürüş, Ekle, kanal kartları) null: eski düzen. */
 	@Nullable
 	private Spec spec(Context ctx, YoldaDeck.Card c) {
 		MainActivityDelegate a = getActivityDelegate();
 		return switch (c.type()) {
 			case YoldaDeck.RESUME -> specResume(ctx, a);
-			case YoldaDeck.YOUTUBE -> specYoutube(ctx, a);
+			case YoldaDeck.YOUTUBE -> stageOr(ctx, a, c.type(), () -> specYoutube(ctx, a));
 			case YoldaDeck.MUSIC -> {
 				int hr = heroRoom(false);
 				yield (hr >= (wideCard() ? 168 : 212)) ? heroMusic(ctx, a, hr) : specMusic(ctx, a);
 			}
 			case YoldaDeck.PODCAST -> specPodcast(ctx, a);
 			case YoldaDeck.MEDIA -> specMedia(ctx, a, c);
-			case YoldaDeck.TV -> specChannels(ctx, a, false);
-			case YoldaDeck.RADIO -> specChannels(ctx, a, true);
+			case YoldaDeck.TV -> stageOr(ctx, a, c.type(), () -> specChannels(ctx, a, false));
+			case YoldaDeck.RADIO -> stageOr(ctx, a, c.type(), () -> specChannels(ctx, a, true));
 			case YoldaDeck.FAVS -> specFavs(ctx, a);
 			case YoldaDeck.NAV -> specNav(ctx, a);
 			case YoldaDeck.PARK -> specPark(ctx, c);
@@ -8231,12 +8318,27 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Kartın canlı göstergesi (bilgi yoksa null: kart süs çizimini gösterir). */
 	@Nullable
 	private me.aap.fermata.ui.view.YoldaLive.Data liveOf(Context ctx, String type) {
+		MediaLib lib = getActivityDelegate().getLib();
+		me.aap.fermata.ui.view.YoldaLive.loader = (key, done) -> {
+			if (!key.startsWith("i:")) {
+				lib.getBitmap(key, true, true).main().onCompletion((b, err) -> done.accept(b));
+				return;
+			}
+			lib.getItem(key.substring(2)).main().onCompletion((it, err) -> {
+				if (it == null) done.accept(null);
+				else it.getIconUri().main().onCompletion((u, e2) -> {
+					if (u == null) done.accept(null);
+					else lib.getBitmap(u.toString(), true, true).main().onCompletion((b, e3) -> done.accept(b));
+				});
+			});
+		};
 		String hd = trafficDest(ctx, "nav_home"), wd = trafficDest(ctx, "nav_work");
 		return YoldaLiveData.of(ctx, type, weather, (hd != null) ? trafficEta.get(hd) : null, (wd != null) ? trafficEta.get(wd) : null, nowType);
 	}
 
 	private static final String[] LIVE_TILES = {YoldaDeck.RADAR, YoldaDeck.PARK, YoldaDeck.PHARMACY, YoldaDeck.CHARGER, YoldaDeck.PRAYER, YoldaDeck.CALENDAR,
-			YoldaDeck.NOTES, YoldaDeck.STATUS, YoldaDeck.QUAKE, YoldaDeck.FUEL, YoldaDeck.FX, YoldaDeck.TRIPS, YoldaDeck.SPORTS, YoldaDeck.CARCARE};
+			YoldaDeck.NOTES, YoldaDeck.STATUS, YoldaDeck.QUAKE, YoldaDeck.FUEL, YoldaDeck.FX, YoldaDeck.TRIPS, YoldaDeck.SPORTS, YoldaDeck.CARCARE,
+			YoldaDeck.MUSIC, YoldaDeck.TV, YoldaDeck.RADIO, YoldaDeck.YOUTUBE};
 	private final java.util.Map<String, Integer> liveSeen = new java.util.HashMap<>();
 	private long liveTickAt;
 

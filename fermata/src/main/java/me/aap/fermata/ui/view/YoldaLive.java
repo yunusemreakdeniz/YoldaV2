@@ -28,7 +28,13 @@ import java.util.Map;
 public final class YoldaLive {
 	/** Eğri, sütunlar, halka, günün yayı, yön, radar ekranı, sarsıntı, yol şeritleri, ses, saat çizgisi, maç dizisi. */
 	public static final int LINE = 1, BARS = 2, RING = 3, ARC = 4, COMPASS = 5, RADAR = 6, SEISMO = 7, LANES = 8, SOUND = 9,
-			HOURS = 10, FORM = 11;
+			HOURS = 10, FORM = 11, PICS = 12, DIAL = 13;
+
+	/** Resimleri getirir (bulunamazsa null verir); anahtar adres ya da "i:öğe". */
+	@Nullable
+	public static java.util.function.BiConsumer<String, java.util.function.Consumer<android.graphics.Bitmap>> loader;
+	private static final android.util.LruCache<String, android.graphics.Bitmap> thumbs = new android.util.LruCache<>(18);
+	private static final java.util.Set<String> asked = new java.util.HashSet<>(), none = new java.util.HashSet<>();
 
 	/**
 	 * Göstergenin verisi. {@code mark}: vurgulanan değer (yoksa -1); {@code color}: anlamı olan renk (0: kartın rengi);
@@ -42,6 +48,11 @@ public final class YoldaLive {
 		/** Halka, yön ve radar kare durur; ötekiler bütün eni kullanır. */
 		public boolean round() {
 			return (kind == RING) || (kind == COMPASS) || (kind == RADAR);
+		}
+
+		/** Kartın kendi resimleri (kapaklar, logolar). */
+		public boolean pictures() {
+			return kind == PICS;
 		}
 
 		/** Veri değişti mi diye karşılaştırmak için (dizi içeriğiyle). */
@@ -115,7 +126,7 @@ public final class YoldaLive {
 
 	/** Açılıyor ya da sesle oynuyor: kareler sık gelsin. */
 	boolean busy(long now) {
-		return ((start > 0) && (now - start < REVEAL_MS)) || ((d.kind == SOUND) && YoldaArt.playing());
+		return waiting || ((start > 0) && (now - start < REVEAL_MS)) || ((d.kind == SOUND) && YoldaArt.playing());
 	}
 
 	/** @param idle ucundaki ışık şu an nefes alıyor mu (kutunun sırası) */
@@ -141,6 +152,8 @@ public final class YoldaLive {
 			case SOUND -> sound(c, now);
 			case HOURS -> hours(c, q);
 			case FORM -> form(c, q);
+			case PICS -> pics(c, now, q);
+			case DIAL -> dial(c, q);
 			default -> {
 			}
 		}
@@ -526,6 +539,123 @@ public final class YoldaLive {
 			int col = (d.v[i] > 0) ? GREEN : (d.v[i] < 0) ? RED : 0xFFCBD5E1;
 			if (i == n - 1) spark(c, px, py, r * 1.05f, col);
 			dot(c, px, py, r, col, 1f);
+		}
+	}
+
+	private boolean waiting;
+	private Shader[] skins;
+	private float skinW;
+	private final android.graphics.Matrix mx = new android.graphics.Matrix();
+
+	@Nullable
+	private static android.graphics.Bitmap thumb(String key) {
+		android.graphics.Bitmap b = thumbs.get(key);
+		if ((b != null) || (loader == null) || asked.contains(key) || none.contains(key)) return b;
+		asked.add(key);
+		try {
+			loader.accept(key, got -> {
+				asked.remove(key);
+				if ((got == null) || got.isRecycled()) {
+					if (none.size() > 60) none.clear();
+					none.add(key);
+					return;
+				}
+				float k = Math.min(1f, 200f / Math.max(got.getWidth(), got.getHeight())); // bellek: en çok 160 KB
+				android.graphics.Bitmap src = (got.getConfig() == android.graphics.Bitmap.Config.ARGB_8888) ? got : got.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+				thumbs.put(key, (k < 1f) ? android.graphics.Bitmap.createScaledBitmap(src, Math.max(1, Math.round(src.getWidth() * k)), Math.max(1, Math.round(src.getHeight() * k)), true) : src);
+			});
+		} catch (Throwable ex) { // resim gelmezse baş harfler kalır
+			asked.remove(key);
+			none.add(key);
+		}
+		return thumbs.get(key);
+	}
+
+	/** Son çalınanların kendi resimleri: önde sonuncusu, iki yanda öncekiler geride. */
+	private void pics(Canvas c, long now, float q) {
+		String[] it = d.label.split("\n");
+		int n = Math.min(3, it.length);
+		float ar = d.v[0], ch = Math.min(hh * .9f, w * ((n > 1) ? .52f : .9f) / ar), cw = ch * ar;
+		if ((skins == null) || (skinW != cw)) {
+			skins = new Shader[n];
+			skinW = cw;
+		}
+		waiting = false;
+		float lean = (float) Math.sin(t * .9) * 1.2f, rad = Math.max(3 * den, ch * .13f);
+		for (int i = n - 1; i >= 0; i--) {
+			String[] s = it[i].split("\t", -1);
+			android.graphics.Bitmap b = s[0].isEmpty() ? null : thumb(s[0]);
+			waiting |= asked.contains(s[0]);
+			float side = (i == 0) ? 0 : (i == 1) ? 1 : -1, sc = (i == 0) ? 1f : .8f;
+			c.save();
+			c.translate(x + w / 2 + side * Math.min(cw * .52f, (w - cw * .8f) / 2) * q, y + hh / 2);
+			c.rotate(side * (9 + lean) * q);
+			c.scale(sc, sc);
+			o.set(-cw / 2, -ch / 2, cw / 2, ch / 2);
+			ink(0xFF000000, .28f);
+			c.drawRoundRect(o.left - den, o.top + den, o.right + den, o.bottom + 2.5f * den, rad, rad, p);
+			if (b == null) {
+				ink(YoldaRoad.mix(a, 0xFF14101C, .45f), 1);
+				c.drawRoundRect(o, rad, rad, p);
+				if ((s.length > 1) && !s[1].isEmpty()) word(c, YoldaStage.initials(s[1]), 0, 0, ch * .30f, W, .92f);
+			} else {
+				boolean logo = ar > 1.2f; // kanal logosu beyaz ekranda, kırpılmadan
+				if (logo) {
+					ink(0xFFF7F8FA, 1);
+					c.drawRoundRect(o, rad, rad, p);
+				}
+				if (skins[i] == null) {
+					float in = logo ? .16f : 0, sx = cw * (1 - 2 * in) / b.getWidth(), sy = ch * (1 - 2 * in) / b.getHeight(), k = logo ? Math.min(sx, sy) : Math.max(sx, sy);
+					mx.setScale(k, k);
+					mx.postTranslate(-b.getWidth() * k / 2, -b.getHeight() * k / 2);
+					skins[i] = new android.graphics.BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+					skins[i].setLocalMatrix(mx);
+				}
+				ink(W, 1);
+				p.setFilterBitmap(true);
+				p.setShader(skins[i]);
+				if (logo) { // yalnız resmin alanı: kenar rengi uzamasın
+					float k = Math.min(cw * .68f / b.getWidth(), ch * .68f / b.getHeight()), lw = b.getWidth() * k / 2, lh = b.getHeight() * k / 2;
+					c.drawRect(-lw, -lh, lw, lh, p);
+				} else c.drawRoundRect(o, rad, rad, p);
+				p.setShader(null);
+			}
+			if (i > 0) {
+				ink(0xFF000000, .38f);
+				c.drawRoundRect(o, rad, rad, p);
+			}
+			pen(Math.max(1, den * .8f), W, (i == 0) ? .42f : .22f);
+			c.drawRoundRect(o, rad, rad, p);
+			c.restore();
+		}
+	}
+
+	/** Küçük radyo kadranı: çentikler büyük bir tekerleğin kenarında, ibre son dinlenen istasyonda. */
+	private void dial(Canvas c, float q) {
+		float cx0 = x + w / 2, top = y + hh * .26f, tall = Math.min(hh * .42f, 26 * den), rad = Math.max(w, hh) * 1.3f;
+		int n = 9;
+		float st = w / (2 * n + 1), sway = (float) Math.sin(t * .8) * st * .35f + (1 - q) * st * 6;
+		String[] nm = names();
+		for (int i = -n - 1; i <= n + 1; i++) {
+			float dx = i * st + sway % st, ad = Math.abs(dx);
+			if (ad > w / 2) continue;
+			float drop = rad - (float) Math.sqrt(rad * rad - dx * dx), f = 1 - (float) Math.pow(2 * ad / w, 2);
+			boolean big = Math.floorMod(i, 3) == 0;
+			pen((big ? 2.2f : 1.3f) * den, YoldaRoad.mix(W, h, Math.max(0, 1 - ad / (st * 2))), (big ? .9f : .45f) * f);
+			c.drawLine(cx0 + dx, top + drop, cx0 + dx, top + drop + tall * (big ? 1 : .55f), p);
+		}
+		dot(c, cx0, top + tall / 2, tall * (.75f + .08f * (float) Math.sin(t * 2.6)), a, .22f);
+		pen(3 * den, h, 1);
+		c.drawLine(cx0, top - 5 * den, cx0, top + tall + 2 * den, p);
+		float ts = 11.5f * den;
+		if ((hh < tall + 34 * den) || (nm.length == 0) || (w < 90 * den)) return;
+		p.setTextSize(ts);
+		for (int i = 0; i < Math.min(3, nm.length); i++) { // ortada sonuncusu, yanlarda öncekiler
+			float px = cx0 + ((i == 0) ? 0 : (i == 1) ? 1 : -1) * w * .34f;
+			String s = nm[i];
+			float max = w * .32f;
+			if (p.measureText(s) > max) s = YoldaStage.initials(s);
+			word(c, s, px, top + tall + 14 * den, ts, W, ((i == 0) ? .95f : .55f) * q);
 		}
 	}
 

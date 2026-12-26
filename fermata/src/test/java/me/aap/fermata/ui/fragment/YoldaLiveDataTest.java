@@ -85,4 +85,17 @@ public class YoldaLiveDataTest {
 		assertEquals("Meteoroloji'den dört il için…", YoldaCardStats.headline("Meteoroloji'den dört il için kuvvetli yağış uyarısı", 30));
 		assertEquals("Kısa başlık", YoldaCardStats.headline("Kısa başlık", 30));
 	}
+
+	@Test
+	public void medyaResimleri() {
+		assertNull(YoldaLiveData.covers(java.util.List.of()));
+		YoldaLive.Data d = YoldaLiveData.covers(java.util.List.of(new YtMusic.Track("https://y/watch?v=a", "Bir\tşarkı", "x", "https://r/1.jpg", 10),
+				new YtMusic.Track("https://y/watch?v=b", "Resimsiz", "x", null, 10)));
+		assertEquals("https://r/1.jpg\tBir şarkı", d.label());
+		java.util.List<YoldaPlayHistory.Entry> l = java.util.List.of(new YoldaPlayHistory.Entry("tv:1", "TRT 1", "TV", null, 0, 0, 3),
+				new YoldaPlayHistory.Entry("r:1", "Kral FM", "Radyo", null, 0, 0, 2), new YoldaPlayHistory.Entry("x", "Yayın", "TV", "http://a/b.m3u8", 0, 0, 1));
+		assertEquals("i:tv:1\tTRT 1\n\tYayın", YoldaLiveData.screens(l).label());
+		assertEquals("Kral FM", YoldaLiveData.dial(l).label());
+		assertNull(YoldaLiveData.dial(l.subList(0, 1)));
+	}
 }

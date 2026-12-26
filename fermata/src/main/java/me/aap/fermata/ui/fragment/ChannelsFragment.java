@@ -375,7 +375,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		});
 	}
 
-	private static String groupOf(MediaLib.PlayableItem pi) {
+	static String groupOf(MediaLib.PlayableItem pi) {
 		MediaLib.BrowsableItem p = pi.getParent();
 		return (p != null) ? p.getName() : "Diğer";
 	}
@@ -758,7 +758,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		return b.toString().toUpperCase(new Locale("tr"));
 	}
 
-	private static int color(String name) {
+	static int color(String name) {
 		int[] c = {0xFFEF4444, 0xFF8B5CF6, 0xFF0EA5E9, 0xFF10B981, 0xFFF59E0B, 0xFFEC4899, 0xFF6366F1};
 		return c[Math.floorMod(name.hashCode(), c.length)];
 	}

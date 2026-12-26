@@ -1301,6 +1301,112 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	/** Ana ekrandaki TV, Radyo, YouTube ve Müzik kartları: destede sahne, Pano ve Tek Cam'da kendi resimleri; yazılar kesilmez. */
+	@Test
+	public void medyaKartlari() {
+		List<String> fails = new ArrayList<>();
+		String[] types = {YoldaDeck.TV, YoldaDeck.RADIO, YoldaDeck.YOUTUBE, YoldaDeck.MUSIC, YoldaDeck.WEATHER, YoldaDeck.RADAR};
+		android.content.SharedPreferences sp = prefs();
+		String[] keep = {YoldaDeckFragment.PREF_DECK, "phone_order", "ytm_recent", "yt_recent", "yt_picks"};
+		java.util.Map<String, String> old = new java.util.HashMap<>();
+		for (String k : keep) old.put(k, sp.getString(k, null));
+		int size = sp.getInt(YoldaDeckFragment.PREF_PANO_SIZE, 1);
+		try {
+			YoldaDeck d = new YoldaDeck();
+			List<YoldaDeck.Card> l = new ArrayList<>();
+			for (String t : types) l.add(YoldaDeck.builtIn(t));
+			d.setOrder(l);
+			List<YtMusic.Track> tr = new ArrayList<>();
+			String[][] v = {{"dQw4w9WgXcQ", "Never Gonna Give You Up", "Rick Astley"}, {"9bZkp7q19f0", "Gangnam Style", "PSY"}, {"kJQP7kiw5Fk", "Despacito", "Luis Fonsi"},
+					{"jNQXAC9IVRw", "Me at the zoo", "jawed"}};
+			for (String[] x : v) tr.add(new YtMusic.Track("https://www.youtube.com/watch?v=" + x[0], x[1], x[2], "https://i.ytimg.com/vi/" + x[0] + "/hqdefault.jpg", 212));
+			String js = MusicFragment.encode(tr, 9);
+			sp.edit().putString(YoldaDeckFragment.PREF_DECK, d.encode()).putString("phone_order", new org.json.JSONArray(java.util.Arrays.asList(types)).toString())
+					.putString("ytm_recent", js).putString("yt_recent", MusicFragment.encode(tr.subList(1, 3), 9)).putString("yt_picks", js).commit();
+			java.util.concurrent.atomic.AtomicBoolean ready = new java.util.concurrent.atomic.AtomicBoolean();
+			onMain(a -> { // son izlenen ve dinlenenler: listedeki gerçek kanallar
+				a.getLib().getItem("TV").main().onCompletion((r, e) -> {
+					if (r instanceof me.aap.fermata.media.lib.MediaLib.BrowsableItem b) b.getPlayableChildren(true).main().onCompletion((c, e2) -> {
+						int tv = 0, rd = 0;
+						if (c != null) for (me.aap.fermata.media.lib.MediaLib.PlayableItem pi : c) {
+							boolean radio = "Radyo".equals(ChannelsFragment.groupOf(pi));
+							if (radio ? (rd++ >= 4) : (tv++ >= 4)) continue;
+							YoldaPlayHistory.add(a.getContext(), pi.getId(), pi.getName(), radio ? "Radyo" : "TV", null, 0, 0);
+						}
+						ready.set(true);
+					});
+				});
+				return null;
+			});
+			if (!waitFor(20_000, ready::get)) fails.add("kanal listesi gelmedi");
+			shell("settings put global animator_duration_scale 1");
+			for (String[] k : new String[][]{{"859x396", "metal", "tek", "2"}, {"859x396", "metal", "tek", "1"}, {"800x480", "liquid", "pano", "1"}, {"859x396", "metal", "deck", "1"}, {"800x480", "liquid", "deck", "1"}}) {
+				String nm = k[2] + k[3] + "_" + k[0] + "_" + k[1];
+				carSize(k[0]);
+				sp.edit().putInt(YoldaDeckFragment.PREF_PANO_SIZE, Integer.parseInt(k[3])).commit();
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView(k[2]);
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				boolean deck = k[2].equals("deck");
+				for (int page = 0; page < (deck ? 4 : 2); page++) {
+					android.os.SystemClock.sleep(3500);
+					shot("medya_" + nm + "_" + page);
+					if (deck && (page < 3)) {
+						boolean has = onMain(a -> stageShown(a.getBody()) != null);
+						if (!has) fails.add(nm + "/" + page + ": kartta sahne yok");
+						else {
+							onMain(a -> {
+								stageShown(a.getBody()).step(1);
+								return null;
+							});
+							android.os.SystemClock.sleep(2500);
+							shot("medya_" + nm + "_" + page + "_sonraki");
+						}
+					}
+					int pg = page;
+					onMain(a -> {
+						List<View> in = new ArrayList<>();
+						collectAll(a.getBody(), in);
+						View best = null;
+						for (View x : in) {
+							if (!((x instanceof android.widget.ScrollView) || (x instanceof androidx.core.widget.NestedScrollView) || (x instanceof androidx.recyclerview.widget.RecyclerView)) || !x.isShown()) continue;
+							if ((best == null) || (x.getWidth() * x.getHeight() > best.getWidth() * best.getHeight())) best = x;
+						}
+						if (best instanceof androidx.recyclerview.widget.RecyclerView r) r.smoothScrollToPosition(pg + 1);
+						else if (best != null) best.scrollBy(0, best.getHeight() - 20);
+						return null;
+					});
+				}
+			}
+		} finally {
+			android.content.SharedPreferences.Editor e = sp.edit();
+			for (String k : keep) e.putString(k, old.get(k));
+			e.putInt(YoldaDeckFragment.PREF_PANO_SIZE, size).commit();
+			shell("settings put global animator_duration_scale 0");
+			shell("wm size reset");
+			shell("wm density reset");
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	/** Ekranın ortasındaki karttaki sahne. */
+	private static me.aap.fermata.ui.view.YoldaStage stageShown(View root) {
+		List<View> in = new ArrayList<>();
+		collectAll(root, in);
+		int mid = root.getResources().getDisplayMetrics().widthPixels / 2;
+		for (View v : in) {
+			if (!(v instanceof me.aap.fermata.ui.view.YoldaStage s) || !v.isShown()) continue;
+			int[] p = new int[2];
+			v.getLocationOnScreen(p);
+			if ((p[0] < mid) && (p[0] + v.getWidth() > mid)) return s;
+		}
+		return null;
+	}
+
 	private static me.aap.fermata.ui.view.YoldaStage stage(MainActivityDelegate a) {
 		androidx.fragment.app.Fragment f = a.getActiveFragment();
 		return ((f == null) || (f.getView() == null)) ? null : stageIn(f.getView());

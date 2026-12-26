@@ -335,21 +335,24 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 
 	private me.aap.fermata.ui.view.YoldaStage stage;
 
+	/** Videonun büyük resmi; yoksa (eski video) küçüğü. */
+	static me.aap.fermata.ui.view.YoldaStage.Pic picture(me.aap.fermata.media.lib.MediaLib lib, YtMusic.Track tr) {
+		return done -> lib.getBitmap("https://i.ytimg.com/vi/" + tr.id() + "/hq720.jpg", true, false).main().onCompletion((b, err) -> {
+			if (b != null) done.accept(b);
+			else if (tr.thumb() != null) lib.getBitmap(tr.thumb(), true, true).main().onCompletion((s, e2) -> {
+				if (s != null) done.accept(s);
+			});
+		});
+	}
+
 	/** Sinema perdesi: listenin ilk videoları sayfayı dolduran büyük resimle, kaydırarak gezilir. */
 	private void fillStage(List<YtMusic.Track> list, String tag) {
 		List<me.aap.fermata.ui.view.YoldaStage.Item> out = new ArrayList<>();
+		if ("Öne çıkan".equals(tag) && !list.isEmpty() && (getContext() != null))
+			store(getContext()).edit().putString("yt_picks", MusicFragment.encode(list, 8)).apply();
 		for (YtMusic.Track tr : list.subList(0, Math.min(8, list.size()))) {
-			String big = "https://i.ytimg.com/vi/" + tr.id() + "/hq720.jpg";
 			out.add(new me.aap.fermata.ui.view.YoldaStage.Item(tr.title(), tr.artist(),
-					(tr.durationSec() > 0) ? (tag + " · " + MusicFragment.fmt(tr.durationSec())) : tag, done -> {
-				me.aap.fermata.media.lib.MediaLib lib = getActivityDelegate().getLib();
-				lib.getBitmap(big, true, false).main().onCompletion((b, err) -> {
-					if (b != null) done.accept(b);
-					else if (tr.thumb() != null) lib.getBitmap(tr.thumb(), true, true).main().onCompletion((s, e2) -> { // büyük resmi olmayan eski video
-						if (s != null) done.accept(s);
-					});
-				});
-			}, 0xFFB91C1C, () -> play(tr)));
+					(tr.durationSec() > 0) ? (tag + " · " + MusicFragment.fmt(tr.durationSec())) : tag, picture(getActivityDelegate().getLib(), tr), 0xFFB91C1C, () -> play(tr)));
 		}
 		stage.set(out, 0);
 	}
@@ -454,9 +457,38 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 	}
 
 	/** Videoyu YouTube oynatıcısında aç. */
+	private static android.content.SharedPreferences store(Context ctx) {
+		return ctx.getApplicationContext().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
+	}
+
+	/** Buradan açılan son videolar. */
+	static List<YtMusic.Track> watched(Context ctx) {
+		return MusicFragment.recentParse(store(ctx).getString("yt_recent", "[]"));
+	}
+
+	/** Ana sayfadaki YouTube kartı için: son izlenenler, ardından sayfanın son önerileri (ağ isteği yok). */
+	static List<YtMusic.Track> picks(Context ctx) {
+		List<YtMusic.Track> l = watched(ctx);
+		if (l.size() > 4) l = new ArrayList<>(l.subList(0, 4));
+		for (YtMusic.Track t : MusicFragment.recentParse(store(ctx).getString("yt_picks", "[]"))) {
+			if (l.size() >= 8) break;
+			boolean dup = false;
+			for (YtMusic.Track x : l) dup |= x.id().equals(t.id());
+			if (!dup) l.add(t);
+		}
+		return l;
+	}
+
 	private void play(YtMusic.Track tr) {
+		List<YtMusic.Track> w = watched(requireContext());
+		w.removeIf(x -> x.id().equals(tr.id()));
+		w.add(0, tr);
+		store(requireContext()).edit().putString("yt_recent", MusicFragment.encode(w, 10)).apply();
+		open(getActivityDelegate(), tr);
+	}
+
+	static void open(MainActivityDelegate a, YtMusic.Track tr) {
 		MusicFragment.releaseYoutube(); // haber / video: müzik oynatıcısı karışmasın
-		MainActivityDelegate a = getActivityDelegate();
 		String url = "https://m.youtube.com/watch?v=" + tr.id();
 		Object f = a.showFragment(R.id.youtube_fragment);
 		if (f == null) return;

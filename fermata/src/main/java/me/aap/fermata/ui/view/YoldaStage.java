@@ -216,7 +216,19 @@ public final class YoldaStage extends FrameLayout {
 		reel.to(Math.round(reel.moving() ? reel.goal : pos) + by, true);
 	}
 
-	private void press() {
+	private boolean bare;
+
+	/** Ana sayfadaki kart: düğmeler kartın kendi satırında; kaydırma kartlarınkine karışmasın diye parmak almaz. */
+	public YoldaStage bare() {
+		bare = true;
+		buttons.setVisibility(GONE);
+		reel.setClickable(false);
+		reel.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+		return this;
+	}
+
+	/** Ortadakini açar (çalıyorsa durdurur). */
+	public void press() {
 		if (items.isEmpty()) return;
 		if (playing && (toggle != null)) {
 			toggle.run();
@@ -593,7 +605,7 @@ public final class YoldaStage extends FrameLayout {
 		@Override
 		public boolean onTouchEvent(MotionEvent e) {
 			int n = items.size();
-			if (n == 0) return false;
+			if ((n == 0) || bare) return false;
 			switch (e.getActionMasked()) {
 				case MotionEvent.ACTION_DOWN -> {
 					downX = e.getX();

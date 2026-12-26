@@ -60,12 +60,57 @@ public final class YoldaLiveData {
 				case YoldaDeck.STATUS -> battery(StatusFragment.battery(ctx));
 				case YoldaDeck.EQ -> eq(YoldaEq.gains(ctx, YoldaEq.current(ctx)));
 				case YoldaDeck.RESUME -> resume(YoldaPlayHistory.all(ctx));
-				case YoldaDeck.MUSIC, YoldaDeck.TV, YoldaDeck.RADIO, YoldaDeck.YOUTUBE -> YoldaArt.playing() && type.equals(nowType) ? new Data(YoldaLive.SOUND, new float[]{1}) : null; // şu an bu kart çalıyor: sesle oynayan çubuklar
+				case YoldaDeck.MUSIC, YoldaDeck.TV, YoldaDeck.RADIO, YoldaDeck.YOUTUBE -> YoldaArt.playing() && type.equals(nowType) ? new Data(YoldaLive.SOUND, new float[]{1}) // şu an bu kart çalıyor: sesle oynayan çubuklar
+						: switch (type) {
+							case YoldaDeck.MUSIC -> covers(MusicFragment.recent(ctx));
+							case YoldaDeck.YOUTUBE -> covers(YoutubeHomeFragment.picks(ctx));
+							case YoldaDeck.TV -> screens(YoldaPlayHistory.all(ctx));
+							default -> dial(YoldaPlayHistory.all(ctx));
+						};
+				case YoldaDeck.PODCAST -> {
+					List<String> l = new java.util.ArrayList<>();
+					for (YoldaPodcast.Show s : YoldaPodcast.subscriptions(ctx)) if ((s.art() != null) && !s.art().isEmpty() && (l.size() < 3)) l.add(s.art() + "\t");
+					yield l.isEmpty() ? null : new Data(YoldaLive.PICS, new float[]{1}, -1, 0, String.join("\n", l));
+				}
 				default -> null;
 			};
 		} catch (Throwable ex) { // gösterge kartı asla bozmasın
 			return null;
 		}
+	}
+
+	/** Son üç şarkının kapağı / videonun resmi: "adres⇥ad" satırları. */
+	@Nullable
+	static Data covers(List<YtMusic.Track> l) {
+		StringBuilder b = new StringBuilder();
+		int n = 0;
+		for (YtMusic.Track t : l) {
+			if ((t.thumb() == null) || t.thumb().isEmpty()) continue;
+			b.append((n > 0) ? "\n" : "").append(t.thumb()).append('\t').append(t.title().replaceAll("[\\n\\t]", " "));
+			if (++n == 3) break;
+		}
+		return (n == 0) ? null : new Data(YoldaLive.PICS, new float[]{1}, -1, 0, b.toString());
+	}
+
+	/** Son izlenen üç kanalın logosu (ekran oranında). */
+	@Nullable
+	static Data screens(List<YoldaPlayHistory.Entry> all) {
+		StringBuilder b = new StringBuilder();
+		int n = 0;
+		for (YoldaPlayHistory.Entry e : all) {
+			if (!"TV".equals(e.kind())) continue;
+			b.append((n > 0) ? "\n" : "").append((e.url() == null) ? ("i:" + e.id()) : "").append('\t').append(e.name().replaceAll("[\\n\\t]", " "));
+			if (++n == 3) break;
+		}
+		return (n == 0) ? null : new Data(YoldaLive.PICS, new float[]{1.5f}, -1, 0, b.toString());
+	}
+
+	/** Son dinlenen istasyonlar küçük kadranda: ortada sonuncusu. */
+	@Nullable
+	static Data dial(List<YoldaPlayHistory.Entry> all) {
+		List<String> l = new java.util.ArrayList<>();
+		for (YoldaPlayHistory.Entry e : all) if ("Radyo".equals(e.kind()) && !l.contains(e.name()) && (l.size() < 3)) l.add(e.name());
+		return l.isEmpty() ? null : new Data(YoldaLive.DIAL, new float[]{l.size()}, -1, 0, String.join("|", l));
 	}
 
 	private static int minuteNow() {

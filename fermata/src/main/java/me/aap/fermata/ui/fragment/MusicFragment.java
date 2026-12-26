@@ -944,7 +944,7 @@ public class MusicFragment extends MainActivityFragment {
 		return l;
 	}
 
-	private static List<YtMusic.Track> recentParse(String raw) {
+	static List<YtMusic.Track> recentParse(String raw) {
 		List<YtMusic.Track> l = new ArrayList<>();
 		try {
 			JSONArray a = new JSONArray(raw);
@@ -962,8 +962,13 @@ public class MusicFragment extends MainActivityFragment {
 		List<YtMusic.Track> l = recent(ctx);
 		l.removeIf(x -> x.id().equals(tr.id()));
 		l.add(0, tr);
+		prefs(ctx).edit().putString(RECENT_KEY, encode(l, 30)).apply();
+	}
+
+	/** Şarkı / video listesi saklanacak yazıya. */
+	static String encode(List<YtMusic.Track> l, int max) {
 		JSONArray a = new JSONArray();
-		for (int i = 0; i < Math.min(30, l.size()); i++) {
+		for (int i = 0; i < Math.min(max, l.size()); i++) {
 			YtMusic.Track x = l.get(i);
 			try {
 				JSONObject o = new JSONObject();
@@ -976,7 +981,7 @@ public class MusicFragment extends MainActivityFragment {
 			} catch (Exception ignore) {
 			}
 		}
-		prefs(ctx).edit().putString(RECENT_KEY, a.toString()).apply();
+		return a.toString();
 	}
 
 	// ---- yardımcılar ----
