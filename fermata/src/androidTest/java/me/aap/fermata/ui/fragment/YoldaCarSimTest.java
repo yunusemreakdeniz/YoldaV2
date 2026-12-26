@@ -1140,6 +1140,70 @@ public class YoldaCarSimTest {
 	}
 
 	/** Yeni kurulumda sonradan gelen kartlar destenin başına ekleniyor: sınanan kartlar ilk sayfalarda dursun. */
+	private static boolean hasView(View v, Class<?> k) {
+		if (k.isInstance(v) && v.isShown()) return true;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) if (hasView(g.getChildAt(i), k)) return true;
+		return false;
+	}
+
+	/** Manzaralı kartlar (28 Ara): radar yaklaşırken yol, namazda günün göğü, yakıtta istasyon; yazı kesilmez, düğmeler büyük. */
+	@Test
+	public void manzaraKartlari() {
+		List<String> fails = new ArrayList<>();
+		android.content.SharedPreferences sp = prefs();
+		String deck = sp.getString(YoldaDeckFragment.PREF_DECK, null), look = me.aap.fermata.ui.view.YoldaGlass.style(ctx());
+		try {
+			String[] types = {YoldaDeck.RADAR, YoldaDeck.PRAYER, YoldaDeck.FUEL};
+			YoldaDeck d = new YoldaDeck();
+			List<YoldaDeck.Card> l = new ArrayList<>();
+			for (String t : types) l.add(YoldaDeck.builtIn(t));
+			d.setOrder(l);
+			onlyTheseCards();
+			sp.edit().putString(YoldaDeckFragment.PREF_DECK, d.encode()).commit();
+			for (String[] k : new String[][]{{"859x396", "metal"}, {"800x480", "liquid"}, {"800x384", "classic"}, {"640x480", "lens"}}) {
+				String nm = "manzara_" + k[0] + "_" + k[1];
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView("deck");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(3000);
+				for (int m : new int[]{900, 180}) {
+					onMain(a -> {
+						YoldaRadar.ahead = new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(1, 41, 29, 50, 0, 'r'), m);
+						((YoldaDeckFragment) a.getActiveFragment()).radarChangedForTest();
+						return null;
+					});
+					android.os.SystemClock.sleep(1200);
+					shot(nm + "_0radar" + m);
+				}
+				for (int page = 0; page < 3; page++) {
+					if (page > 0) {
+						int pg = page;
+						onMain(a -> {
+							List<View> in = new ArrayList<>();
+							collectAll(a.getBody(), in);
+							for (View x : in) if ((x instanceof androidx.recyclerview.widget.RecyclerView r) && r.isShown() && (r.getHeight() > 200)) r.smoothScrollToPosition(pg);
+							return null;
+						});
+						android.os.SystemClock.sleep(2500);
+						shot(nm + "_" + page + types[page]);
+					}
+					String why = onMain(a -> cutText(a.getBody()) + small(a.getBody()));
+					if (!why.isEmpty()) fails.add(nm + "/" + types[page] + ": " + why);
+					if ((page == 0) && !onMain(a -> hasView(a.getBody(), me.aap.fermata.ui.view.YoldaScenery.class))) fails.add(nm + ": radar kartında yol yok");
+				}
+				YoldaRadar.ahead = null;
+			}
+		} finally {
+			YoldaRadar.ahead = null;
+			sp.edit().putString(YoldaDeckFragment.PREF_DECK, deck).commit();
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
 	private static void onlyTheseCards() {
 		android.content.SharedPreferences.Editor e = prefs().edit().putBoolean("deck_has_mirror", true).putBoolean("deck_has_nav", true);
 		for (String t : YoldaDeckFragment.LATE) e.putBoolean("deck_has_" + t, true);

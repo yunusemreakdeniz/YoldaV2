@@ -352,7 +352,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Ana karta (seçilmediyse ilk karta) kayarak dön. */
 	public void goHomeTarget() {
 		if ((list == null) || (deck == null) || (deck.size() == 0)) return;
-		list.smoothScrollToPosition(Math.min(homeTarget(), deck.size() - 1));
+		int to = Math.min(homeTarget(), deck.size() - 1), from = centerPosition();
+		list.smoothScrollToPosition(to);
+		androidx.recyclerview.widget.RecyclerView l = list;
+		l.postDelayed(() -> { // o sırada bir kart yenilenirse kayma yarıda kalabiliyor: hiç kımıldamadıysa doğrudan git
+			if ((list == l) && isAdded() && (l.getScrollState() == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE)
+					&& (centerPosition() == from) && (from != to)) scrollToCard(to);
+		}, 900);
 	}
 
 	/** Ortadaki kart ana kart değilse (ve ana kart seçildiyse) true: kapsülde ⌂ görünsün. */
@@ -8437,6 +8443,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	@Nullable
 	private AheadViews aheadViews;
+
+	/** Radar kartının arkasındaki yol (manzaralı kartta). */
+	@Nullable
+	private me.aap.fermata.ui.view.YoldaScenery aheadScene;
 	private boolean aheadShown;
 
 	/** Önde radar varken kart: kalan yol çok büyük, altında yaklaştıkça dolan ince çizgi. Radar yokken eski düzen (null). */
@@ -8447,7 +8457,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!aheadShown) return null;
 		Spec s = new Spec("RADAR ÖNDE");
 		s.act("Radar listesi", R.drawable.yi_radar, false, "Radarları aç", v -> getActivityDelegate().showFragment(R.id.yolda_radar_fragment));
-		int room = room(s);
+		boolean scene = wideCard() && (heroRoom(true) >= 130); // arkada yol, kameranın direği gerçek uzaklığında
+		int room = scene ? heroRoom(true) : room(s);
 		LinearLayout col = vbox(ctx);
 		LinearLayout r = hrow(ctx);
 		r.setGravity(Gravity.BOTTOM);
@@ -8469,6 +8480,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaKit.shrinkable(note);
 		col.addView(note, topLp(-1, -2, dp(6)));
 		s.body = col;
+		aheadScene = null;
+		if (scene) {
+			s.body = sceneryText(ctx, col, null, 0);
+			aheadScene = new me.aap.fermata.ui.view.YoldaScenery(ctx, me.aap.fermata.ui.view.YoldaScenery.RADAR, 1500, 0, 0);
+			scenery(ctx, s, cardOf(YoldaDeck.RADAR), aheadScene);
+		}
 		aheadViews = new AheadViews(num, unit, note, bar);
 		fillAhead();
 		return s;
@@ -8488,6 +8505,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!TextUtils.equals(v.note().getText(), tx)) v.note().setText(tx);
 		v.bar().setColors(0x38FFFFFF, over ? 0xFFFF6B6B : 0xFFFDBA74);
 		v.bar().setProgress(1f - Math.min(1500, ah.meters()) / 1500f);
+		if (aheadScene != null) aheadScene.set(Math.round(ah.meters() / 10f) * 10, lim, over ? 1 : 0);
 	}
 
 	/** Zemin ışığı: radar yaklaşınca amber, sınır aşılınca kırmızı; Pano / Panel / Izgara'da çalan kapağın rengi. */
@@ -9048,12 +9066,87 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return s;
 	}
 
+	/** Kartın arkasına manzara koyar: kart kenardan kenara dolar, başlık yerine gövdenin kendi yazıları görünür. */
+	private Spec scenery(Context ctx, Spec s, YoldaDeck.Card c, me.aap.fermata.ui.view.YoldaScenery sc) {
+		s.hero = true;
+		s.dress = f -> {
+			applyCardBackground(look(c), noble(), noble() ? YoldaStyle.nobleAccent(look(c).c1()) : 0xFFFFFFFF, f); // altta kalan süs çizimi boşa dönmesin
+			sc.rounded(dp(YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26));
+			if (!s.acts.isEmpty()) sc.footer(fit().pad() + dp(Math.max(48, fit().chipH()) + 6));
+			f.addView(sc, 0, new FrameLayout.LayoutParams(-1, -1));
+		};
+		return s;
+	}
+
+	/** Manzaralı kartta yazılar solda, dikeyde ortada; sağı manzaranın. */
+	private View sceneryText(Context ctx, View text, @Nullable View right, int rightDp) {
+		LinearLayout r = hrow(ctx);
+		r.setGravity(Gravity.CENTER_VERTICAL);
+		r.addView(text, new LinearLayout.LayoutParams(Math.round(cardW * 0.45f), -2));
+		r.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
+		if (right != null) r.addView(right, new LinearLayout.LayoutParams(dp(rightDp), -2));
+		return r;
+	}
+
+	/** Akaryakıt kartı: arkada istasyon, solda seçili yakıtın fiyatı, sağda üç yakıtın tabelası (dokun: seç). */
+	@Nullable
+	private Spec fuelScene(Context ctx, YoldaDeck.Card c, YoldaFuel.Prices fp, @Nullable YoldaFuelLocal.Local loc, Spec s) {
+		int room = heroRoom(true), row = Math.min(58, (room - 12) / 3);
+		if (!wideCard() || (row < 44)) return null;
+		String sel = YoldaFuel.type(ctx);
+		LinearLayout board = vbox(ctx);
+		GradientDrawable bg = new GradientDrawable();
+		bg.setCornerRadius(dp(18));
+		bg.setColor(0xD90C0E16);
+		bg.setStroke(Math.max(1, dp(1)), 0x40FFFFFF);
+		board.setBackground(bg);
+		board.setPadding(dp(6), dp(6), dp(6), dp(6));
+		int hot = YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).m() : 0xFFFDBA74;
+		for (String ty : new String[]{"gasoline", "diesel", "lpg"}) {
+			boolean on = ty.equals(sel);
+			String price = YoldaFuel.money((double) YoldaFuelLocal.price(ctx, ty, fp)[0]);
+			LinearLayout r = hrow(ctx);
+			r.setGravity(Gravity.CENTER_VERTICAL);
+			r.setPadding(dp(12), 0, dp(12), 0);
+			TextView n = text(ctx, YoldaFuel.label(ty), 15, true, on ? 0xFF14161C : 0xE6FFFFFF);
+			YoldaKit.shrinkable(n);
+			r.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
+			TextView v = text(ctx, price, 18, true, on ? 0xFF14161C : 0xFFFFFFFF);
+			v.setFontFeatureSettings("tnum");
+			v.setSingleLine(true);
+			r.addView(v);
+			if (on) {
+				GradientDrawable g = new GradientDrawable();
+				g.setCornerRadius(dp(13));
+				g.setColor(hot);
+				r.setBackground(g);
+			}
+			r.setClickable(true);
+			r.setContentDescription(YoldaFuel.label(ty) + " " + price + (on ? ", seçili" : ""));
+			r.setOnClickListener(x -> {
+				YoldaFuel.setType(ctx, ty);
+				refreshCard(YoldaDeck.FUEL);
+			});
+			board.addView(r, new LinearLayout.LayoutParams(-1, dp(row)));
+		}
+		String ch = YoldaFuel.change(fp.changeOf(sel));
+		View t = bigBody(ctx, null, YoldaFuel.money((double) YoldaFuelLocal.price(ctx, sel, fp)[0]), 0xFFFFFFFF,
+				YoldaFuel.label(sel) + ((loc != null) ? (" · " + loc.province()) : ""), ch.isEmpty() ? "Litre fiyatı" : ("Son değişim " + ch + " ₺"),
+				ch.isEmpty() ? 0xCCFFFFFF : (fp.changeOf(sel) > 0) ? 0xFFFCA5A5 : 0xFF86EFAC, room);
+		s.body = sceneryText(ctx, t, board, 186);
+		return scenery(ctx, s, c, new me.aap.fermata.ui.view.YoldaScenery(ctx, me.aap.fermata.ui.view.YoldaScenery.FUEL, YoldaWeather.nightNow() ? 1 : 0));
+	}
+
 	private Spec specFuel(Context ctx, YoldaDeck.Card c) {
 		YoldaFuel.Prices fp = YoldaFuel.cached(ctx);
 		YoldaFuelLocal.Local loc = YoldaFuelLocal.cached(ctx);
 		Spec s = new Spec("AKARYAKIT" + ((loc != null) ? (" · " + up(loc.province())) : ""));
 		s.act("En yakın istasyon", R.drawable.yi_fuel, true, "En yakın benzin istasyonu",
 				v -> NavFragment.navigateTo(ctx, "benzin istasyonu", false));
+		if (fp != null) {
+			Spec sc = fuelScene(ctx, c, fp, loc, s);
+			if (sc != null) return sc;
+		}
 		int room = room(s);
 		if (fp == null) return s;
 		String sel = YoldaFuel.type(ctx);
@@ -9130,6 +9223,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			YoldaInfo.Prayer p = pl.get((k + j) % pl.size());
 			if (l1.length() > 0) l1.append(" · ");
 			l1.append(p.name()).append(' ').append(p.time());
+		}
+		if (wideCard() && (pl.size() == 6) && (heroRoom(true) >= 130)) { // günün göğü: güneş / ay gerçek yerinde
+			float[] m = new float[7];
+			m[0] = now;
+			boolean all = true;
+			for (int j = 0; j < 6; j++) all &= ((m[j + 1] = pl.get(j).minute()) >= 0) && ((j == 0) || (m[j + 1] > m[j]) || (j == 5));
+			if (all) {
+				s.body = sceneryText(ctx, bigBody(ctx, null, spanUnits(YoldaInfo.left(nx, now)), 0xFFFFFFFF, nx.name() + " vaktine · " + nx.time(),
+						l1.toString(), 0xD9FFFFFF, heroRoom(true)), null, 0);
+				return scenery(ctx, s, c, new me.aap.fermata.ui.view.YoldaScenery(ctx, me.aap.fermata.ui.view.YoldaScenery.PRAYER, m));
+			}
 		}
 		s.body = bigBody(ctx, null, spanUnits(YoldaInfo.left(nx, now)), 0xFFFFFFFF, nx.name() + " vaktine kaldı", l1.toString(),
 				0xA6FFFFFF, room);
