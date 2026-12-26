@@ -113,10 +113,10 @@ public final class YoldaGlow extends Drawable {
 			washedAt = 0;
 		}
 		if (go) {
-			sea.step(now, play, false);
+			sea.step(now, play, true); // resim durur, dalga hep akar (kullanıcı isteği 26 Ara): ses yokken yavaş, sesle kabarır
 			beat = play ? sea.swell() : 0f;
 		} else sea.rest(now);
-		if ((washedAt == 0) || (go && play && (now - washedAt >= ((minFrameMs > 0) ? 160 : 100)))) {
+		if ((washedAt == 0) || (go && !holding(now) && (now - washedAt >= (play ? ((minFrameMs > 0) ? 90 : 55) : 140)))) {
 			washedAt = now;
 			lens.wash(sea);
 		}
@@ -187,10 +187,10 @@ public final class YoldaGlow extends Drawable {
 		}
 		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
 		unscheduleSelf(tick);
-		boolean flow = go && (fall || play); // ses ve yağış yokken manzara durur, kare harcanmaz
+		boolean flow = go && (fall || play || (sea != null)); // dalga kapalıysa ve yağış yoksa manzara durur, kare harcanmaz
 		if (flow) steppedAt = now;
 		if (world.fading() || flow) {
-			int gap = (fall && !play) ? Math.max(minFrameMs, 40) : SMOOTH;
+			int gap = (sea == null) && !play && !world.fading() ? Math.max(minFrameMs, 40) : SMOOTH;
 			scheduleSelf(tick, now + (hold ? Math.max(gap, 90) : gap));
 		}
 	}

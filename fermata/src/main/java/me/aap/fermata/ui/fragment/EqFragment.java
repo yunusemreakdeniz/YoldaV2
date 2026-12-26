@@ -136,7 +136,9 @@ public class EqFragment extends MainActivityFragment {
 			});
 			tiles.add(b);
 		}
-		YoldaKit.add(cs[0], new YoldaKit.AutoGrid(ctx, pane ? 108 : 140, 8, tiles), 8);
+		View presets = new YoldaKit.AutoGrid(ctx, pane ? 108 : 140, 8, tiles);
+		if (pane) presets.setTag(R.id.yolda_fit, Boolean.TRUE); // seçilinin ışığı camın kenarına taşmasın, başlıkla aynı hizada başlasın
+		YoldaKit.add(cs[0], presets, 8);
 		YoldaKit.add(cs[0], YoldaKit.note(ctx, R.drawable.yi_mic, YoldaKit.accent(ctx),
 				"Sesle: “rock ekolayzer”, “ses modunu konuşma yap”, “ekolayzeri kapat”"), 12);
 

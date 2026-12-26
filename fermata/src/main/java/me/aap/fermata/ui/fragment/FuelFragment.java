@@ -207,7 +207,7 @@ public class FuelFragment extends MainActivityFragment {
 		View near = YoldaKit.pill(ctx, "En yakın istasyon", YoldaKit.Kind.PRIMARY, R.drawable.yi_nav,
 				v -> NavFragment.navigateTo(ctx, "benzin istasyonu", false));
 		View man = YoldaKit.pill(ctx, hasManual ? ("Pompa: " + YoldaFuel.money(YoldaFuelLocal.manual(ctx, ty0))) : "Fiyat gir",
-				YoldaKit.Kind.GHOST, R.drawable.yi_edit, v -> askManual(ctx, ty0));
+				YoldaKit.Kind.GHOST, me.aap.fermata.ui.view.YoldaPane.wanted(ctx) ? R.drawable.yi_edit : 0, v -> askManual(ctx, ty0)); // dikey telefonda simgeye yer yok, yazı kesiliyordu
 		man.setContentDescription(hasManual ? "Pompadaki fiyat " + YoldaFuel.money(YoldaFuelLocal.manual(ctx, ty0)) + ", değiştir ya da sil"
 				: "Pompadaki " + YoldaFuel.label(ty0).toLowerCase(new Locale("tr")) + " fiyatını gir");
 		YoldaKit.add(col, YoldaKit.actions(ctx, near, man), 16);

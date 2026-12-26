@@ -923,8 +923,7 @@ public class YoldaCarSimTest {
 				if (old > 0) fails.add(k[0] + "/" + k[1] + ": eski sahnede kalan cam " + old);
 				boolean flow = onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(me.aap.fermata.R.id.main_activity)).flowing());
 				if (!onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(me.aap.fermata.R.id.main_activity)).waving())) fails.add(k[0] + "/" + k[1] + ": dalgalar yok");
-				boolean moves = kind.equals(me.aap.fermata.ui.view.YoldaWorld.WAVES) || k[1].equals("sarki") || k[1].equals("yagmur"); // manzara sessizken durur
-				if (flow != (moves && !k[1].equals("radar"))) fails.add(k[0] + "/" + k[1] + (flow ? ": boşuna kare harcıyor" : ": sahne akmıyor"));
+				if (flow == k[1].equals("radar")) fails.add(k[0] + "/" + k[1] + (flow ? ": boşuna kare harcıyor" : ": sahne akmıyor"));
 				onMain(a -> {
 					me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
 					return null;

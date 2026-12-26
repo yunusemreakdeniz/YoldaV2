@@ -141,7 +141,7 @@ public final class YoldaThemePicker extends FrameLayout {
 				YoldaStyle.invalidateBackdrop();
 			});
 			col.addView(note(ctx, YoldaWorld.WAVES.equals(YoldaWorld.kind(ctx)) ? "Camın arkasında ipek gibi akan dalgalar. Rengi temadan ya da çalan kapaktan gelir, sesle kabarır; radar uyarısında durur."
-					: YoldaWorld.on(ctx) ? "Camın arkasında gün batımı ve yol. Rengi temadan ya da çalan kapaktan gelir; müzik çalarken gökte ses dalgası akar."
+					: YoldaWorld.on(ctx) ? "Camın arkasında gün batımı ve yol. Rengi temadan ya da çalan kapaktan gelir. Resim durur, üstünde dalgalar akar ve müzikle kabarır."
 					: metal ? "Camın arkasında metal ışık." : "Camın arkasında temanın ışığı."));
 		}
 		if (metal) metalOptions(ctx);

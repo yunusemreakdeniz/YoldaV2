@@ -46,8 +46,14 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 	/** Temalar ekranında Klasik / Liquid: seçim hemen uygulanır, pencere açık kalır, her iki yönde de. */
 	@Test
 	public void temalardanSecilir() {
+		onMain(a -> a.showFragment(R.id.home_fragment));
+		waitIdle(1500);
+		onMain(a -> { // önceki sınıftan başka görünüm kalmış olabilir: deste kartı ölçülür
+			if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.setHomeView("deck");
+			return null;
+		});
+		waitIdle(1500);
 		onMain(a -> {
-			a.showFragment(R.id.home_fragment);
 			YoldaThemePicker.show(a);
 			return null;
 		});
