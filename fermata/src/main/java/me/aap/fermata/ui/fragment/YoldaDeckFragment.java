@@ -6770,7 +6770,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				+ ". En yüksek " + hl[0] + ", en düşük " + hl[1] + " derece." + (al.isEmpty() ? "" : (" Dikkat: " + al))));
 		pressEffect(ab);
 		boolean metal = YoldaMetal.on(ctx); // metal kartta gökyüzü zemini yok: resim buraya
-		if (metal) ab.addView(new me.aap.fermata.ui.view.YoldaHeroArt.Weather(ctx, w.code(), night), new FrameLayout.LayoutParams(-1, -1));
+		// yağışlı / sisli gökyüzünde yalnız damlalar var, kartın sağı boş kalıyordu: bulut resmi orada da
+		if (metal || me.aap.fermata.ui.view.YoldaHeroArt.wet(w.code())) ab.addView(new me.aap.fermata.ui.view.YoldaHeroArt.Weather(ctx, w.code(), night), new FrameLayout.LayoutParams(-1, -1));
 		LinearLayout.LayoutParams al2 = new LinearLayout.LayoutParams(dp(wide ? Math.min(212, Math.round(top * 1.2f)) : 104), -1);
 		al2.leftMargin = dp(12);
 		tr.addView(ab, al2);
@@ -6924,6 +6925,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (told) { // yalnız açıklaması olan kart da aynı hizada: yazı başlıkla düğmelerin ortasında
 			sub.setPadding(0, 0, 0, 0);
 			sub.setGravity(Gravity.CENTER_VERTICAL);
+			sub.setTextColor(0xFFFFFFFF); // metalde soluk bakır yazı okunmuyordu
 			sub.setLayoutParams(new LinearLayout.LayoutParams(sub.getLayoutParams().width, 0, 1f));
 		}
 		v.addView(mid, new LinearLayout.LayoutParams(-1, 0, told ? 0f : 1f));

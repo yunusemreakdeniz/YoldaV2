@@ -32,6 +32,14 @@ public final class YoldaHeroArt {
 		return Sky.RAIN;
 	}
 
+	/** Yağış ya da sis: canlı gökyüzü bulut çizmez, resim ayrıca konur. */
+	public static boolean wet(int code) {
+		return switch (skyOf(code)) {
+			case RAIN, SNOW, STORM, FOG -> true;
+			default -> false;
+		};
+	}
+
 	/** Güneş / ay, bulut, yağmur, kar, şimşek: hava koduna göre, verilen alana sığar. */
 	@SuppressLint("ViewConstructor")
 	public static final class Weather extends View {
