@@ -943,6 +943,153 @@ public class YoldaCarSimTest {
 		assertTrue("Canlı sahne: " + fails, fails.isEmpty());
 	}
 
+	/**
+	 * Kullanıcı bildirimi (27 Ara): bekleme saatinde gündüz moduna alıp dokununca ana ekran gelmedi. Saniyelik denetim tam
+	 * kapanış anına denk gelince ana ekranı yeniden gizliyordu. Denetim kapanışla aynı anda çalıştırılır.
+	 */
+	@Test
+	public void saatUyaninca() {
+		List<String> fails = new ArrayList<>();
+		android.content.SharedPreferences p = prefs();
+		try {
+			shell("settings put global animator_duration_scale 1");
+			for (String view : new String[]{"tek", "pano"}) for (boolean flip : new boolean[]{true, false}) {
+				String nm = view + (flip ? " gündüz düğmesiyle" : "");
+				carSize("859x396");
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "metal");
+				setCarView(view);
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				me.aap.fermata.ui.view.YoldaIdleClock.setNightMode(ctx(), "on");
+				p.edit().putInt("idle_clock_min", 1).commit();
+				me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+				if (!waitFor(8000, this::clockShown)) {
+					fails.add(nm + ": saat gelmedi");
+					continue;
+				}
+				android.os.SystemClock.sleep(1500);
+				if (flip) {
+					onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.tapNightForTest(a.findViewById(R.id.main_activity)));
+					android.os.SystemClock.sleep(1200);
+				}
+				onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.wakeForTest(a.findViewById(R.id.main_activity)));
+				android.os.SystemClock.sleep(1800);
+				shot("uyan_" + view + (flip ? "_gunduz" : "_gece"));
+				if (clockShown()) fails.add(nm + ": saat kapanmadı");
+				String st = onMain(a -> {
+					View b = a.getBody();
+					float rail = (a.getYoldaRail() == null) ? 1f : a.getYoldaRail().getAlpha();
+					return ((b.getVisibility() == View.VISIBLE) ? "" : "ana ekran gizli kaldı ") + ((b.getAlpha() > .95f) ? "" : "ana ekran saydam " + b.getAlpha())
+							+ ((rail > .95f) ? "" : " sol sütun loş " + rail);
+				});
+				if (!st.isEmpty()) fails.add(nm + ": " + st);
+				p.edit().putInt("idle_clock_min", 0).commit();
+			}
+		} finally {
+			p.edit().putInt("idle_clock_min", 0).remove("idle_clock_night_mode").commit();
+			shell("settings put global animator_duration_scale 0");
+		}
+		assertTrue("Saatten uyanma: " + fails, fails.isEmpty());
+	}
+
+	/** Test kapağı: düz renk değil, gerçek kapak gibi ışıklı ve karanlık yerleri olan resim. */
+	private static android.graphics.Bitmap testCover() {
+		android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(480, 480, android.graphics.Bitmap.Config.ARGB_8888);
+		android.graphics.Canvas c = new android.graphics.Canvas(bm);
+		android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		p.setShader(new android.graphics.LinearGradient(0, 0, 480, 480, new int[]{0xFF1B1440, 0xFFB4452F, 0xFFF2B04A}, null, android.graphics.Shader.TileMode.CLAMP));
+		c.drawRect(0, 0, 480, 480, p);
+		p.setShader(null);
+		p.setColor(0xCC160E2E);
+		c.drawCircle(150, 330, 130, p);
+		p.setColor(0xE6FFE7B0);
+		c.drawCircle(340, 140, 62, p);
+		return bm;
+	}
+
+	/** Kullanıcı isteği (27 Ara): "Şimdi çalıyor" ekranı baştan. Her görünümde sığar, yazı kesilmez, düğmeler 48 dp. */
+	@Test
+	public void simdiCaliyor() {
+		List<String> fails = new ArrayList<>();
+		try {
+			shell("settings put global animator_duration_scale 1");
+			for (String[] k : new String[][]{{"859x396", "metal"}, {"800x480", "liquid"}, {"640x480", "lens"}, {"800x384", "classic"}, {"397x858", "metal"}}) {
+				String nm = k[0] + "_" + k[1];
+				boolean tall = k[0].startsWith("397");
+				if (tall) {
+					shell("wm size 592x1280");
+					shell("wm density 239");
+				} else carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				if (!tall) setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				for (int q = 0; q < 2; q++) {
+					boolean queue = q == 1;
+					onMain(a -> {
+						me.aap.fermata.ui.view.YoldaArt.forTest(testCover(), true);
+						if (!queue) me.aap.fermata.ui.view.YoldaNowPlaying.show(a);
+						else me.aap.fermata.ui.view.YoldaNowPlaying.fillQueueForTest(a);
+						return null;
+					});
+					android.os.SystemClock.sleep(2500);
+					shot("calan_" + nm + (queue ? "_sirali" : ""));
+					String why = onMain(a -> {
+						ViewGroup g = a.findViewById(R.id.main_activity);
+						for (int i = 0; i < g.getChildCount(); i++)
+							if (g.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaNowPlaying n) return small(n);
+						return "ekran açılmadı";
+					});
+					if (!why.isEmpty()) fails.add(nm + (queue ? " sıralı: " : ": ") + why);
+				}
+				onMain(a -> me.aap.fermata.ui.view.YoldaNowPlaying.hide(a));
+				android.os.SystemClock.sleep(900);
+				if (onMain(a -> a.getBody().getVisibility()) != View.VISIBLE) fails.add(nm + ": kapanınca sayfa gelmedi");
+				if (tall) fails.addAll(uprightBar());
+			}
+		} finally {
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
+				return null;
+			});
+			shell("settings put global animator_duration_scale 0");
+		}
+		assertTrue("Şimdi çalıyor: " + fails, fails.isEmpty());
+	}
+
+	/** Dikeyde küçük oynatıcı: ekranın dibinde, iki yanı eşit; listenin son satırı çubuğun üstüne çıkabiliyor (27 Ara). */
+	private List<String> uprightBar() {
+		List<String> fails = new ArrayList<>();
+		for (int page : new int[]{R.id.yolda_menu_fragment, R.id.yolda_music}) {
+			onMain(a -> {
+				a.showFragment(page);
+				a.getControlPanel().setVisibility(View.VISIBLE);
+				return null;
+			});
+			android.os.SystemClock.sleep(3000);
+			shot("cubuk_dikey_" + ((page == R.id.yolda_music) ? "muzik" : "menu"));
+			String s = onMain(a -> {
+				View bar = a.getControlPanel().getYoldaBar();
+				if ((bar == null) || !bar.isShown()) return "çubuk görünmüyor";
+				int[] p = new int[2];
+				bar.getLocationOnScreen(p);
+				android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+				((android.app.Activity) a.getContext()).getWindowManager().getDefaultDisplay().getRealMetrics(m);
+				float d = m.density;
+				int l = Math.round(p[0] / d), r = Math.round((m.widthPixels - p[0] - bar.getWidth()) / d);
+				View host = a.findViewById(R.id.main_activity);
+				int b = Math.round((host.getHeight() - host.getPaddingBottom() - p[1] - bar.getHeight()) / d);
+				return ((Math.abs(l - r) <= 1) ? "" : "yanlar eşit değil " + l + "/" + r + " ") + ((b <= 24) || (page == R.id.yolda_music) ? "" : "altta boşluk " + b + " dp");
+			});
+			if (!s.isEmpty()) fails.add("dikey çubuk: " + s);
+		}
+		return fails;
+	}
+
 	/** Yeni sesli asistan ve uyarı görünümü (26 Ara): araçta ve telefonda ekrana sığar, sol sütunu örtmez, sayfa geri gelir. */
 	@Test
 	public void asistanVeUyari() {
@@ -1017,10 +1164,13 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(900);
 				shot("asistan_" + nm + "_yanit");
+				if (onMain(a -> a.getBody().getAlpha()) > .05f) fails.add(nm + ": yanıtın arkasında sayfa görünüyor");
 				onMain(a -> {
 					me.aap.fermata.ui.view.YoldaAnswerCard.hide(a);
 					return null;
 				});
+				android.os.SystemClock.sleep(900);
+				if (onMain(a -> a.getBody().getAlpha()) < 1f) fails.add(nm + ": yanıt kapandı, sayfa geri gelmedi");
 			}
 		} finally {
 			YoldaRadar.ahead = null;

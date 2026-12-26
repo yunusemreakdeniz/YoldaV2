@@ -106,7 +106,8 @@ public class YoldaLogicTest {
 		assertEquals("0:00", MusicFragment.fmt(0));
 		assertEquals("0:09", MusicFragment.fmt(9));
 		assertEquals("4:11", MusicFragment.fmt(251));
-		assertEquals("61:01", MusicFragment.fmt(3661));
+		assertEquals("1:01:01", MusicFragment.fmt(3661));
+		assertEquals("4:36:43", MusicFragment.fmt(16603));
 	}
 
 	@Test

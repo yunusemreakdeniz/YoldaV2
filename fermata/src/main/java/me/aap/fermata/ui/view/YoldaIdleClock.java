@@ -261,6 +261,12 @@ public final class YoldaIdleClock extends View {
 		Context ctx = getContext();
 		int min = minutes(ctx);
 		long now = SystemClock.elapsedRealtime();
+		// Kapanış sürüyor (0,2 sn): bu arada saat hâlâ "görünür" sayılıyor, denetim az önce geri açılan ana ekranı yeniden
+		// gizliyordu; saat gidince ekran boş kalıyordu (telefon günlüğü 27 Ara 00:55:23, v2-415)
+		if (closingAt != 0) {
+			if (now - closingAt > 700) closed(); // kapanış animasyonu yarıda kaldıysa saat ekranda asılı kalmasın
+			return;
+		}
 		// araç hareket ederken de açılır (kullanıcı isteği: sürüşte de saat; dokunarak uyandırır)
 		String why = (min <= 0) ? "kapalı" : blockReason();
 		if (getVisibility() == VISIBLE) {
@@ -299,6 +305,7 @@ public final class YoldaIdleClock extends View {
 	}
 
 	private void show() {
+		closingAt = 0;
 		me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati açıldı");
 		showSoonUntil = 0;
 		shownAt = SystemClock.elapsedRealtime();
@@ -376,7 +383,7 @@ public final class YoldaIdleClock extends View {
 	void keepBodyHidden() {
 		try {
 			BodyLayout b = a.getBody();
-			if ((getVisibility() != VISIBLE) || (b == null) || (b.getVisibility() != VISIBLE) || holdsPage(b)) return;
+			if ((getVisibility() != VISIBLE) || (closingAt != 0) || (b == null) || (b.getVisibility() != VISIBLE) || holdsPage(b)) return;
 			if (b.getAlpha() > 0.05f) return; // saat açılırken solma sürüyor / gövde gerçekten görünüyor
 			b.setVisibility(INVISIBLE);
 			me.aap.fermata.ui.fragment.YoldaLog.add("Bekleme saati: gövde yeniden görünür olmuştu, gizlendi (siyah şerit kalmasın)");
@@ -465,8 +472,34 @@ public final class YoldaIdleClock extends View {
 		if (b != null) {
 			b.animate().cancel();
 			b.setVisibility(VISIBLE);
-			b.animate().alpha(1f).setDuration(200).start();
+			// sesli asistan açıldığı için kapanıyorsa sayfa çekik kalır, asistan bitince o geri getirir
+			if (VoiceGlowView.held(getParent(), null)) b.setAlpha(0f);
+			else b.animate().alpha(1f).setDuration(200).start();
 		}
+	}
+
+	/** Kapanışın başladığı an (0: kapanmıyor). */
+	private long closingAt;
+
+	private void closed() {
+		if (closingAt == 0) return;
+		closingAt = 0;
+		animate().cancel();
+		setVisibility(GONE);
+		spill(false);
+		BodyLayout b = a.getBody();
+		if ((b != null) && (b.getVisibility() == INVISIBLE) && !YoldaNowPlaying.isShown(a)) b.setVisibility(VISIBLE);
+		YoldaNavStrip.sync(a); // şerit yeniden başlığa / üste
+	}
+
+	/** Testler için: ekrana dokunup saati kapat; aynı anda saniyelik denetim de çalışsın. */
+	public static boolean wakeForTest(@Nullable View host) {
+		YoldaIdleClock c = find(host);
+		if (c == null) return false;
+		c.performClick();
+		c.check();
+		c.keepBodyHidden();
+		return true;
 	}
 
 	@Override
@@ -493,16 +526,13 @@ public final class YoldaIdleClock extends View {
 	}
 
 	private void hide() {
-		if (getVisibility() != VISIBLE) return;
+		if ((getVisibility() != VISIBLE) || (closingAt != 0)) return;
+		closingAt = SystemClock.elapsedRealtime();
 		YoldaGlow gl = YoldaGlow.of(a.findViewById(R.id.main_activity));
 		if (gl != null) gl.setClock(null);
 		applyNight(false);
 		restoreBody();
-		animate().alpha(0f).setDuration(200).withEndAction(() -> {
-			setVisibility(GONE);
-			spill(false);
-			YoldaNavStrip.sync(a); // şerit yeniden başlığa / üste
-		}).start();
+		animate().alpha(0f).setDuration(200).withEndAction(this::closed).start();
 	}
 
 	/** YouTube sayfası Pano'daki küçük ekrana taşındı: saat açıksa sayfa gizli kalmasın (bkz. {@link #keepPageShown}). */

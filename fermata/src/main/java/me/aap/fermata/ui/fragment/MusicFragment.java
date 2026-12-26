@@ -987,6 +987,7 @@ public class MusicFragment extends MainActivityFragment {
 	// ---- yardımcılar ----
 
 	public static String fmt(long s) {
+		if (s >= 3600) return String.format(java.util.Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60); // "276:43" okunmuyordu
 		return (s / 60) + ":" + ((s % 60 < 10) ? "0" : "") + (s % 60);
 	}
 

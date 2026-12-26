@@ -432,6 +432,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		YoldaNowPlaying v = find(g);
 		if (v == null) return false;
 		v.setTag(TAG_KEY, null);
+		v.spill(false);
 		View body = a.getBody();
 		if (body != null) body.setVisibility(VISIBLE);
 		a.applyYoldaRail(); // sütun kapanış boyunca arkada hazır dursun
@@ -488,8 +489,10 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 
 	private final YoldaStyle.Theme t;
 	private final boolean wide;
-	private final ImageView backdrop;
-	private final View dim;
+	private final YoldaAura aura;
+	private final YoldaAura.Vinyl vinyl;
+	/** Kapak ve arkasındaki plak. */
+	private final FrameLayout stand;
 	private final FrameLayout art;
 	private final ImageView cover;
 	private final ImageView coverPh;
@@ -508,7 +511,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 
 	/** Dar ekranda üst satırda dört düğme var: "ŞİMDİ Ç…" diye kesilmesin, kısası yazılır. */
 	private String nowText() {
-		return (YoldaStyle.widthDp(getContext()) < 480) ? "ÇALIYOR" : "ŞİMDİ ÇALIYOR";
+		return wide ? "" : (YoldaStyle.widthDp(getContext()) < 480) ? "ÇALIYOR" : "ŞİMDİ ÇALIYOR"; // yatayda yeri düğmelerin; kapak ve ad zaten söylüyor
 	}
 	private final BusyRing ring;
 	private final LinearLayout body;
@@ -562,65 +565,63 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		setClickable(true); // alttaki ekrana dokunuş geçmesin
 		setBackgroundColor(t.base | 0xFF000000);
 
-		addView(new YoldaStyle.Backdrop(ctx, t), new LayoutParams(-1, -1)); // kapak yokken temanın ışıkları (düz lacivert duruyordu)
-		// Kapaktan bulanık arka plan + karartma (cam hissi)
-		backdrop = new ImageView(ctx);
-		backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
-		backdrop.setAlpha(0f);
-		if (Build.VERSION.SDK_INT >= 31) { // araçta da telefondaki gibi bulanık kapak arka planı
-			backdrop.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(dp(60), dp(60),
-					android.graphics.Shader.TileMode.CLAMP));
-		}
-		if (Build.VERSION.SDK_INT < 31) backdrop.setVisibility(GONE); // bulanıksız kapak arka planı çirkin
-		addView(backdrop, new LayoutParams(-1, -1));
-		View dim = new View(ctx);
-		dim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-				new int[]{(t.base & 0x00FFFFFF) | 0x99000000, (t.base & 0x00FFFFFF) | 0xE6000000}));
-		dim.setAlpha(0.7f); // kapak gelince tam
-		addView(dim, new LayoutParams(-1, -1));
-		this.dim = dim;
+		// Zemin: kapağın renkleri, dalgalar, basla ışıyan hale (kullanıcı isteği 27 Ara: bu ekran da elden geçsin)
+		setClipChildren(false);
+		aura = new YoldaAura(ctx, t, MainActivityDelegate.get(ctx).isCarActivity());
+		addView(aura, new LayoutParams(-1, -1));
 
 		int cut = YoldaStyle.cutoutTop(ctx);
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(wide ? 24 : 20), cut + dp(8), dp(wide ? 24 : 20), dp(wide ? 14 : 24));
+		col.setPadding(dp(wide ? 20 : 20), cut + dp(wide ? 14 : 8), dp(20), dp(wide ? 16 : 24));
+		col.setClipChildren(false);
 		addView(col, new LayoutParams(-1, -1));
 
 		// Üst satır: aşağı ok · etiket
 		LinearLayout top = new LinearLayout(ctx);
 		top.setOrientation(LinearLayout.HORIZONTAL);
 		top.setGravity(Gravity.CENTER_VERTICAL);
-		ImageView down = iconButton(ctx, R.drawable.yi_left, "Geri");
-		down.setBackground(YoldaStyle.glass(ctx, t, 999));
+		ImageView down = iconButton(ctx, wide ? R.drawable.yi_down : R.drawable.yi_left, "Geri");
+		down.setBackground(pane(999));
 		down.setOnClickListener(v -> {
 			MainActivityDelegate a = MainActivityDelegate.get(getContext());
 			hide(a);
 		});
-		top.addView(down, new LinearLayout.LayoutParams(dp(48), dp(48)));
+		if (!wide) top.addView(down, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		// indirme düğmesi geri okunun yanında: sağdaki ★ ve ✕ ile dengeli, yazı ortada kalır
 		downBtn = new YoldaDownloadButton(ctx);
-		downBtn.setBackground(YoldaStyle.glass(ctx, t, 999));
+		downBtn.setBackground(pane(999));
 		downBtn.setVisibility(GONE);
 		LinearLayout.LayoutParams dll = new LinearLayout.LayoutParams(dp(48), dp(48));
 		dll.leftMargin = dp(8);
-		top.addView(downBtn, dll);
+		if (!wide) top.addView(downBtn, dll);
 		label = text(ctx, nowText(), 12 * ts, true, t.muted);
 		label.setLetterSpacing(0.14f);
-		label.setGravity(Gravity.CENTER);
+		label.setGravity(wide ? Gravity.START : Gravity.CENTER);
 		label.setSingleLine(true);
 		label.setEllipsize(TextUtils.TruncateAt.END);
 		top.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
 		// ★ sağ üstte (geri düğmesinin karşısında); kontrol satırına sığmıyordu
 		favBtn = iconButton(ctx, R.drawable.yi_star_border, "Favorilere ekle");
-		favBtn.setBackground(YoldaStyle.glass(ctx, t, 999));
+		favBtn.setBackground(pane(999));
 		favBtn.setOnClickListener(v -> {
 			YoldaStyle.haptic(v);
 			toggleFav();
 		});
+		if (wide) { // yatayda bütün düğmeler sağ üstte: kapak ekranın boyunu kullanır
+			LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(dp(48), dp(48));
+			wl.rightMargin = dp(8);
+			top.addView(downBtn, wl);
+		}
 		top.addView(favBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
+		if (wide) {
+			LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(48), dp(48));
+			bl.leftMargin = dp(8);
+			top.addView(down, bl);
+		}
 		// ✕: çalanı tamamen kapat (durdur, video / Şimdi çalıyor kapanır)
 		ImageView close = iconButton(ctx, R.drawable.yi_close, "Oynatıcıyı kapat");
-		close.setBackground(YoldaStyle.glass(ctx, t, 999));
+		close.setBackground(pane(999));
 		close.setOnClickListener(v -> {
 			YoldaStyle.haptic(v);
 			MainActivityDelegate.get(getContext()).yoldaClosePlayer();
@@ -628,7 +629,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		LinearLayout.LayoutParams cll = new LinearLayout.LayoutParams(dp(48), dp(48));
 		cll.leftMargin = dp(8);
 		top.addView(close, cll);
-		col.addView(top, new LinearLayout.LayoutParams(-1, -2));
+		if (!wide) col.addView(top, new LinearLayout.LayoutParams(-1, -2));
 
 		// Gövde: kapak + bilgiler (yatayda yan yana, dikeyde alt alta)
 		body = new LinearLayout(ctx);
@@ -653,12 +654,19 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		cover = new ImageView(ctx);
 		cover.setAlpha(0f);
 		art.addView(cover, new LayoutParams(-1, -1));
-		body.addView(art, new LinearLayout.LayoutParams(dp(180), dp(180)));
+		stand = new FrameLayout(ctx);
+		stand.setClipChildren(false);
+		vinyl = new YoldaAura.Vinyl(ctx);
+		vinyl.setVisibility(GONE);
+		stand.addView(vinyl, new LayoutParams(dp(160), dp(160), Gravity.CENTER_VERTICAL));
+		stand.addView(art, new LayoutParams(dp(180), dp(180), Gravity.CENTER_VERTICAL));
+		body.addView(stand, new LinearLayout.LayoutParams(dp(180), dp(180)));
 
 		info = new LinearLayout(ctx);
 		info.setOrientation(LinearLayout.VERTICAL);
 		info.setGravity(wide ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.CENTER_HORIZONTAL);
-		title = text(ctx, "", 24 * ts, true, t.ink);
+		title = text(ctx, "", (wide ? 29 : 26) * ts, true, 0xFFFFFFFF);
+		title.setLetterSpacing(-0.015f);
 		title.setMaxLines(2);
 		title.setEllipsize(TextUtils.TruncateAt.END);
 		title.setGravity(wide ? Gravity.START : Gravity.CENTER);
@@ -679,28 +687,30 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
 		llp.rightMargin = dp(8);
 		subRow.addView(live, llp);
-		sub = text(ctx, "", 16 * ts, false, t.muted);
+		sub = text(ctx, "", 17 * ts, false, 0xD9FFFFFF);
 		sub.setSingleLine(true);
 		sub.setEllipsize(TextUtils.TruncateAt.END);
 		subRow.addView(sub, new LinearLayout.LayoutParams(-2, -2));
 		info.addView(subRow, new LinearLayout.LayoutParams(-1, -2));
 
-		// 0:02 ━━━━●──── 3:54 — süreler çubuğun iki yanında, tek satır; geniş dokunma alanı
+		// İlerleme: ses çıkarken dalgalanan çizgi, altında süreler; geniş dokunma alanı
 		times = new LinearLayout(ctx);
-		times.setOrientation(LinearLayout.HORIZONTAL);
-		times.setGravity(Gravity.CENTER_VERTICAL);
-		pos = text(ctx, "0:00", 14 * ts, true, t.ink);
-		pos.setGravity(Gravity.END);
-		pos.setMinWidth(dp(48));
-		dur = text(ctx, "", 14 * ts, false, t.muted);
-		dur.setMinWidth(dp(48));
+		times.setOrientation(LinearLayout.VERTICAL);
+		pos = text(ctx, "0:00", 13 * ts, true, 0xF2FFFFFF);
+		dur = text(ctx, "", 13 * ts, true, 0xBFFFFFFF);
+		dur.setGravity(Gravity.END);
 		seek = new YoldaSeekLine(ctx);
 		seek.setWave(true);
-		times.addView(pos);
-		LinearLayout.LayoutParams sk = new LinearLayout.LayoutParams(0, dp(48), 1f);
-		sk.leftMargin = sk.rightMargin = dp(10);
-		times.addView(seek, sk);
-		times.addView(dur);
+		seek.setLine(.5f, dp(2), dp(5)); // çizgi adla ve sürelerle aynı hizada başlar, biter
+		times.addView(seek, new LinearLayout.LayoutParams(-1, dp(44)));
+		LinearLayout tr = new LinearLayout(ctx); // süreler çizginin altında, iki ucunda
+		for (TextView x : new TextView[]{pos, dur}) {
+			x.setIncludeFontPadding(false);
+			tr.addView(x, new LinearLayout.LayoutParams(0, -2, 1f));
+		}
+		LinearLayout.LayoutParams trl = new LinearLayout.LayoutParams(-1, -2);
+		trl.topMargin = -dp(8);
+		times.addView(tr, trl);
 		LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
 		tlp.topMargin = dp(6);
 		info.addView(times, tlp);
@@ -711,11 +721,11 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		ctl.setGravity(Gravity.CENTER);
 		ctl.setPadding(0, dp(8), 0, 0);
 		ImageView prev = iconButton(ctx, R.drawable.yi_prev, "Önceki");
-		prev.setBackground(YoldaStyle.glass(ctx, t, 999));
+		prev.setBackground(pane(999));
 		prev.setPadding(dp(18), dp(18), dp(18), dp(18));
 		prev.setOnClickListener(v -> cb().onSkipToPrevious());
 		ImageView next = iconButton(ctx, R.drawable.yi_next, "Sonraki");
-		next.setBackground(YoldaStyle.glass(ctx, t, 999));
+		next.setBackground(pane(999));
 		next.setPadding(dp(18), dp(18), dp(18), dp(18));
 		next.setOnClickListener(v -> cb().onSkipToNext());
 		FrameLayout pf = new FrameLayout(ctx);
@@ -726,7 +736,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		GradientDrawable pc = new GradientDrawable();
 		pc.setShape(GradientDrawable.OVAL);
 		pc.setColor(YoldaGlass.primary(ctx, 0xFFFFFFFF));
-		YoldaGlass.paint(play, pc);
+		play.setBackground(pc); // düz: mercekli cam altındaki duvar kâğıdını gösteriyor, kapağın önünde leke gibi duruyordu
 		play.setPadding(dp(24), dp(24), dp(24), dp(24));
 		play.setOnClickListener(v -> {
 			YoldaStyle.haptic(v);
@@ -769,9 +779,6 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		// alçak ekranda (araç, küçük yatay) sığmıyor, alttan taşıyordu: orada satır yok (uyku menüde de var)
 		android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
 		if ((dm.heightPixels / dm.density) < 480) {
-			ops.setVisibility(GONE);
-			// uzun şarkı adı iki satıra inince "Sıradaki" öneriler alttan taşıp görünmüyordu
-			title.setMaxLines(1);
 			// araçta (800x384) "Sıradaki" kartlarının altı yine kesiliyordu (araç fotoğrafı, 20 Ara): denetim satırı
 			// ve aralıklar sıkılaştırılır; dokunma alanları 56 dp ve üstü kalır
 			ctl.setPadding(0, dp(2), 0, 0);
@@ -793,7 +800,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		queueBox.setVisibility(GONE);
 		TextView qt = text(ctx, "SIRADAKİ", 12 * ts, true, t.muted);
 		qt.setLetterSpacing(0.14f);
-		qt.setPadding(dp(4), 0, 0, dp(compact ? 4 : 8));
+		qt.setPadding(0, 0, 0, dp(compact ? 4 : 8));
 		queueBox.addView(qt);
 		HorizontalScrollView hs = new HorizontalScrollView(ctx);
 		hs.setHorizontalScrollBarEnabled(false);
@@ -803,12 +810,20 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		queueBox.addView(hs, new LinearLayout.LayoutParams(-1, -2));
 		info.addView(queueBox, new LinearLayout.LayoutParams(-1, -2));
 
-		LinearLayout.LayoutParams ilp = wide ? new LinearLayout.LayoutParams(0, -2, 1f)
-				: new LinearLayout.LayoutParams(-1, -2);
-		if (wide) ilp.leftMargin = dp(32);
-		else ilp.topMargin = dp(20);
+		LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
+		if (!wide) ilp.topMargin = dp(20);
 		body.setClipChildren(false); // "Sıradaki" yokken oynat düğmesinin ışığı sütunun altında düz çizgiyle kesiliyordu
-		body.addView(info, ilp);
+		if (wide) {
+			LinearLayout side = new LinearLayout(ctx);
+			side.setOrientation(LinearLayout.VERTICAL);
+			side.setClipChildren(false);
+			side.addView(top, new LinearLayout.LayoutParams(-1, -2));
+			side.addView(info, new LinearLayout.LayoutParams(-1, 0, 1f)); // düğmelerin altında kalan boyun ortasında
+			LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -1, 1f);
+			sl.leftMargin = dp(28);
+			body.addView(side, sl);
+		} else body.addView(info, ilp);
+		fits();
 
 		seek.setListener(new YoldaSeekLine.Listener() {
 			@Override
@@ -843,6 +858,36 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		} catch (Throwable ignore) {
 		}
 		post(ticker);
+		spill(true);
+	}
+
+	/** Alçak ekranda "Sıradaki" ile sarma / hız satırı birlikte sığmaz: sıradaki varsa o, yoksa öteki; ad da ona göre. */
+	private void fits() {
+		boolean q = queueBox.getVisibility() == VISIBLE;
+		int v = (compact && q) ? GONE : VISIBLE, lines = (compact && q) ? 1 : 2;
+		if (ops.getVisibility() != v) ops.setVisibility(v);
+		if (title.getMaxLines() != lines) title.setMaxLines(lines);
+	}
+
+	/** Zemin kamera çentiğinin ve hareket çubuğunun altına kadar iner (solda duvar kâğıdından bir şerit kalıyordu). */
+	private void spill(boolean on) {
+		if (!(getParent() instanceof ViewGroup g)) return;
+		g.setClipToPadding(!on);
+		g.setClipChildren(!on);
+		if (on && (aura.getLayoutParams() instanceof LayoutParams lp)) {
+			int l = -g.getPaddingLeft(), tp = -g.getPaddingTop(), r = -g.getPaddingRight(), b = -g.getPaddingBottom();
+			if ((lp.leftMargin == l) && (lp.topMargin == tp) && (lp.rightMargin == r) && (lp.bottomMargin == b)) return;
+			lp.setMargins(l, tp, r, b);
+			aura.setLayoutParams(lp);
+		}
+	}
+
+	/** Bu ekranın düğme camı: duvar kâğıdını değil arkasındaki kapak ışığını gösterir. */
+	private GradientDrawable pane(float radiusDp) {
+		GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x33FFFFFF, 0x1AFFFFFF});
+		g.setCornerRadius(dp((int) radiusDp));
+		g.setStroke(Math.max(1, dp(1)), 0x3DFFFFFF);
+		return g;
 	}
 
 	@Override
@@ -938,6 +983,9 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	}
 
 	private void update() {
+		fits();
+		spill(true);
+		disc();
 		MainActivityDelegate a = MainActivityDelegate.get(getContext());
 		MediaSessionCallback cb = a.getMediaSessionCallback();
 		updateFav(a, cb);
@@ -1002,6 +1050,23 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		setProgress(position(cb), d, !isLive);
 	}
 
+	/** Plak: şarkı çalarken kapağın arkasından çıkar, durunca içeri girer. */
+	private void disc() {
+		YoldaArt.refresh(MainActivityDelegate.get(getContext())); // dalga çalarken oynar, durunca söner
+		boolean on = YoldaArt.playing();
+		if (on) {
+			aura.poke();
+			if (times.getVisibility() == VISIBLE) seek.invalidate();
+		}
+		if (vinyl.getVisibility() != VISIBLE) return;
+		vinyl.tint(aura.tint());
+		float to = on ? art.getWidth() * .27f : art.getWidth() * .05f;
+		if (Math.abs(((vinyl.getTag() instanceof Float f) ? f : -1f) - to) < 1) return;
+		vinyl.setTag(to);
+		if (YoldaMotion.motionOn()) vinyl.animate().translationX(to).setInterpolator(new DecelerateInterpolator(1.6f)).setDuration(700).start();
+		else vinyl.setTranslationX(to);
+	}
+
 	private long lastDur;
 
 	/** Sürükleme sırasında kullanılan süre (YouTube yedeğindeki şarkıda öğe süresi yok). */
@@ -1016,8 +1081,6 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		times.setVisibility(vis);
 		if (d > 0) lastDur = d;
 		if ((d <= 0) || dragging) return;
-		YoldaArt.refresh(MainActivityDelegate.get(getContext())); // dalga çalarken oynar, durunca söner
-		if (YoldaArt.playing()) seek.invalidate();
 		seek.setProgress(Math.min(1f, p / (float) d));
 		pos.setText(MusicFragment.fmt(p / 1000));
 		dur.setText(MusicFragment.fmt(d / 1000));
@@ -1100,8 +1163,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		title.setText(name);
 		sub.setText(subtitle);
 		cover.animate().alpha(0f).setDuration(120).start();
-		backdrop.animate().alpha(0f).setDuration(200).start();
-		dim.animate().alpha(0.7f).setDuration(200).start();
+		if (logoMode) aura.set(null); // şarkıda eskisi, yeni kapak gelene dek kalır
 		GradientDrawable ab;
 		if (logoMode) {
 			ab = new GradientDrawable();
@@ -1131,11 +1193,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		}
 		cover.setImageBitmap(bmp);
 		cover.animate().alpha(1f).setDuration(260).start();
-		if (!logoMode) {
-			backdrop.setImageBitmap(bmp);
-			backdrop.animate().alpha(0.55f).setDuration(400).start();
-			dim.animate().alpha(1f).setDuration(400).start();
-		}
+		if (!logoMode) aura.set(bmp);
 	}
 
 	/** Kapak: ad + ilerleme + düğmeler sığacak en büyük kare; logo ise iç boşluklu. */
@@ -1144,20 +1202,35 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		int bh = body.getHeight();
 		if ((bw <= 0) || (bh <= 0)) return;
 		int c;
+		boolean disc = wide && !logo && (bw >= dp(560)); // plağa yer var
 		if (wide) {
-			c = Math.min(bh - dp(8), (int) (bw * 0.42f));
+			c = Math.min(bh, (int) (bw * (disc ? 0.40f : 0.42f)));
 		} else {
 			info.measure(MeasureSpec.makeMeasureSpec(bw, MeasureSpec.EXACTLY),
 					MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
 			c = Math.min(bw - dp(24), bh - info.getMeasuredHeight() - dp(28));
 		}
-		c = Math.max(dp(96), Math.min(dp(420), c));
-		ViewGroup.LayoutParams lp = art.getLayoutParams();
-		if ((lp.width != c) || (lp.height != c)) {
-			lp.width = c;
-			lp.height = c;
+		c = Math.max(dp(96), Math.min(dp(440), c));
+		int sw = c + (disc ? Math.round(c * .20f) : 0), vs = Math.round(c * .92f);
+		ViewGroup.LayoutParams st = stand.getLayoutParams(), lp = art.getLayoutParams(), vl = vinyl.getLayoutParams();
+		if ((lp.width != c) || (st.width != sw)) {
+			lp.width = lp.height = c;
 			art.setLayoutParams(lp);
+			st.width = sw;
+			st.height = c;
+			stand.setLayoutParams(st);
+			vl.width = vl.height = vs;
+			vinyl.setLayoutParams(vl);
 		}
+		int dv = disc ? VISIBLE : GONE;
+		if (vinyl.getVisibility() != dv) vinyl.setVisibility(dv);
+		int size = c;
+		stand.post(() -> { // ışık kapağın tam arkasında
+			int[] x = new int[2], y = new int[2];
+			art.getLocationInWindow(x);
+			aura.getLocationInWindow(y);
+			aura.cover(x[0] - y[0] + size / 2f, x[1] - y[1] + size / 2f, size);
+		});
 		int pad = logo ? c / 6 : c / 4;
 		coverPh.setPadding(pad, pad, pad, pad);
 		int cp = logo ? c / 8 : 0;
@@ -1180,7 +1253,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 			card.setOrientation(LinearLayout.HORIZONTAL);
 			card.setGravity(Gravity.CENTER_VERTICAL);
 			card.setPadding(dp(6), dp(6), dp(12), dp(6));
-			card.setBackground(YoldaStyle.glass(ctx, t, 16));
+			card.setBackground(pane(16));
 			card.setClickable(true);
 			card.setOnClickListener(v -> {
 				// Müzik denetleyicisi çalar: doğrudan olmazsa YouTube Music sitesine kendisi geçer
@@ -1270,7 +1343,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		c.setSingleLine(true);
 		c.setIncludeFontPadding(false);
 		c.setPadding(0, 0, 0, 0);
-		c.setBackground(YoldaStyle.glass(ctx, YoldaStyle.current(ctx), 999));
+		c.setBackground(pane(999));
 		c.setContentDescription(desc);
 		c.setClickable(true);
 		c.setFocusable(true);

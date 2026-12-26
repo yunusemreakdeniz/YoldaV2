@@ -1020,7 +1020,7 @@ public final class YoldaVoice {
 			List<String> cmds = YoldaActions.commands(ans);
 			if (cmds == null) {
 				me.aap.fermata.ui.view.YoldaAnswerCard.show(a, null, ans);
-				lastFeedback = ans;
+				lastFeedback = lastAnswer = ans;
 				YoldaSpeak.say(a.getContext(), ans);
 				// Sohbet akıcı: yanıt bitince mikrofon kendiliğinden açılır, "Merhaba Yolda" demeden devam edilir.
 				// Sessiz kalınırsa ya da "teşekkürler" denirse kapanır.
@@ -1068,6 +1068,9 @@ public final class YoldaVoice {
 	static final int MAX_FOLLOW_UPS = 8;
 	/** Şu anki dinleme, yanıttan sonra kendiliğinden açılan devam dinlemesi mi. */
 	public static volatile boolean followUp;
+	/** Asistanın son sözü: devam dinlemesinde ekranda kalır. */
+	@androidx.annotation.Nullable
+	public static volatile String lastAnswer;
 	private static volatile long followUpAt;
 	private static int followUps;
 

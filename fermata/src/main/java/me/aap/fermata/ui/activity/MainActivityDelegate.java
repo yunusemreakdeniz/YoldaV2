@@ -2128,6 +2128,12 @@ public class MainActivityDelegate extends ActivityDelegate
 		lp.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
 		lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
 		glow.setElevation(toIntPx(ctx, 40));
+		glow.setLeftInset(voiceInset(cl));
+		cl.addView(glow, lp);
+	}
+
+	/** Asistan sahnesinin başladığı yer: sol sütunun sağ kenarı ({@code cl} içinde, px); sütun yoksa 0. */
+	public int voiceInset(ConstraintLayout cl) {
 		try {
 			me.aap.fermata.ui.view.YoldaRail rail = yoldaRail;
 			if ((rail != null) && rail.isShown() && (rail.getWidth() > 0)) {
@@ -2135,12 +2141,12 @@ public class MainActivityDelegate extends ActivityDelegate
 				cl.getLocationInWindow(hl);
 				rail.getLocationInWindow(rl);
 				int right = rl[0] - hl[0] + rail.getWidth();
-				if ((right > 0) && (right < cl.getWidth() / 2)) glow.setLeftInset(right);
+				if ((right > 0) && (right < cl.getWidth() / 2)) return right;
 			}
 		} catch (Throwable ex) {
 			Log.e(ex, "Sesli asistan: sol menü ölçülemedi");
 		}
-		cl.addView(glow, lp);
+		return 0;
 	}
 
 	private void styleVoiceButton(android.widget.FrameLayout b) {
@@ -3129,7 +3135,19 @@ public class MainActivityDelegate extends ActivityDelegate
 				me.aap.fermata.ui.view.YoldaStyle.VOICE_DP + me.aap.fermata.ui.view.YoldaStyle.VOICE_BOTTOM_DP + 10);
 		// solda sesli / ana sayfa / geri düğmeleri sütunu: çubuk onun sağından başlar (üstlerine binmez)
 		int left = videoMode ? 0 : toIntPx(ctx, me.aap.fermata.ui.view.YoldaStyle.searchLeft(ctx) - 12);
-		int maxW = 0;
+		int maxW = 0, right = toIntPx(ctx, 16);
+		// Dikey telefon: altta düğme yoksa çubuk ekranın dibinde ve kartlarla aynı hizada. Önceden kaldırılmış mikrofonun
+		// yeri boş bırakılıyordu, çubuk listenin ortasında duruyordu (telefon görüntüsü 27 Ara)
+		if (me.aap.fermata.ui.view.YoldaStyle.v5 && !land && !videoMode && (cp.getParent() instanceof View host)) {
+			boolean mic = (voiceButton != null) && (voiceButton.getVisibility() == View.VISIBLE) && (voiceButton.getHeight() > 0)
+					&& (voiceButton.getTop() > host.getHeight() / 2);
+			int input = bottomInputTop(host);
+			if (input > 0) m = host.getHeight() - host.getPaddingBottom() - input + toIntPx(ctx, 8);
+			else if (!mic) m = Math.max(0, toIntPx(ctx, 12) - cp.getPaddingBottom());
+			left = Math.max(0, toIntPx(ctx, 18) - cp.getPaddingLeft());
+			right = Math.max(0, toIntPx(ctx, 18) - cp.getPaddingRight());
+		}
+		roomForBar(!land && !videoMode && (cp.getVisibility() == View.VISIBLE) ? m + cp.getHeight() + toIntPx(ctx, 8) : 0);
 		me.aap.fermata.ui.view.YoldaMiniOrb o = orb;
 		if (land && !videoMode && (o != null) && (o.getVisibility() == View.VISIBLE) && (o.getHeight() > 0)
 				&& (cp.getParent() instanceof View host)) {
@@ -3151,13 +3169,62 @@ public class MainActivityDelegate extends ActivityDelegate
 			left = o.getRight() - host.getPaddingLeft() + toIntPx(ctx, 16);
 			maxW = toIntPx(ctx, 760);
 		}
-		if ((m == floatingBarMargin) && (cl.leftMargin == left) && (cl.matchConstraintMaxWidth == maxW)) return;
+		if ((m == floatingBarMargin) && (cl.leftMargin == left) && (cl.rightMargin == right) && (cl.matchConstraintMaxWidth == maxW)) return;
 		floatingBarMargin = m;
 		cl.bottomMargin = m;
 		cl.leftMargin = left;
+		cl.rightMargin = right;
 		cl.matchConstraintMaxWidth = maxW;
 		cl.horizontalBias = 0f;
 		cp.setLayoutParams(cl);
+	}
+
+	/** Çubuğun altında kalmasın diye alt boşluğu büyütülen liste: {kendi boşluğu, verilen boşluk}. */
+	private final java.util.WeakHashMap<View, int[]> barRoom = new java.util.WeakHashMap<>();
+
+	/** Dikeyde çubuk sayfanın üstünde yüzer: sayfanın son satırı çubuğun üstüne kadar kaydırılabilsin. 0: gerek yok. */
+	private void roomForBar(int px) {
+		if (!me.aap.fermata.ui.view.YoldaStyle.v5 || ((px == 0) && barRoom.isEmpty())) return;
+		ActivityFragment f = getActiveFragment();
+		View list = ((px > 0) && (f != null)) ? pageList(f.getView()) : null;
+		for (java.util.Map.Entry<View, int[]> e : new java.util.ArrayList<>(barRoom.entrySet())) {
+			View v = e.getKey();
+			if ((v == null) || (v == list)) continue;
+			if (v.getPaddingBottom() == e.getValue()[1]) v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), e.getValue()[0]);
+			barRoom.remove(v);
+		}
+		if (list == null) return;
+		int[] r = barRoom.get(list);
+		int own = ((r != null) && (list.getPaddingBottom() == r[1])) ? r[0] : list.getPaddingBottom();
+		int want = Math.max(own, px);
+		if ((r != null) && (r[0] == own) && (r[1] == want) && (list.getPaddingBottom() == want)) return;
+		barRoom.put(list, new int[]{own, want});
+		if (list instanceof ViewGroup g) g.setClipToPadding(false);
+		list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(), want);
+	}
+
+	/** Sayfanın ekranın dibine inen ana listesi (yoksa null). */
+	@Nullable
+	private View pageList(@Nullable View root) {
+		View host = findViewById(R.id.main_activity);
+		if ((root == null) || (host == null)) return null;
+		int[] xy = new int[2];
+		host.getLocationInWindow(xy);
+		int floor = xy[1] + host.getHeight() - host.getPaddingBottom() - toIntPx(getContext(), 60);
+		java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+		q.add(root);
+		while (!q.isEmpty()) {
+			View v = q.poll();
+			if ((v.getVisibility() != View.VISIBLE) || (v.getHeight() == 0)) continue;
+			if ((v instanceof android.widget.ScrollView) || (v instanceof androidx.core.widget.NestedScrollView)
+					|| (v instanceof androidx.recyclerview.widget.RecyclerView) || (v instanceof android.widget.ListView)) {
+				v.getLocationInWindow(xy);
+				if ((v.getWidth() > host.getWidth() / 2) && (xy[1] + v.getHeight() >= floor)) return v;
+				continue;
+			}
+			if ((v instanceof ViewGroup g) && !(v instanceof android.webkit.WebView)) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+		}
+		return null;
 	}
 
 	@Nullable
@@ -4335,6 +4402,7 @@ public class MainActivityDelegate extends ActivityDelegate
 					me.aap.fermata.ui.fragment.YoldaVoice.notUnderstood(MainActivityDelegate.this, cmd);
 			};
 			glow.setOnClickListener(v -> destroy()); // dokununca vazgeç
+			if (me.aap.fermata.ui.fragment.YoldaVoice.followUp) glow.setContext(me.aap.fermata.ui.fragment.YoldaVoice.lastAnswer);
 			addVoicePanel(cl, glow);
 			return true;
 		}

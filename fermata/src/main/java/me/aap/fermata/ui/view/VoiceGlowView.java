@@ -201,6 +201,7 @@ public class VoiceGlowView extends FrameLayout {
 		pill.animate().translationY(0f).setDuration(420).setInterpolator(new DecelerateInterpolator(2.2f)).start();
 		if (getParent() instanceof ViewGroup g) page = g.findViewById(me.aap.fermata.R.id.body_layout);
 		if (page != null) page.animate().alpha(0f).setDuration(220).start(); // sayfa çekilir, zemin ve dalga kalır
+		if (getParent() instanceof ViewGroup g) YoldaAnswerCard.handOver(g); // önceki yanıt yerini dinlemeye bırakır
 	}
 
 	@Override
@@ -214,11 +215,48 @@ public class VoiceGlowView extends FrameLayout {
 		View b = page;
 		page = null;
 		if (b == null) return;
-		if (getParent() instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) // yerine yeni dinleme açıldı: sayfa çekik kalır
-			if ((g.getChildAt(i) instanceof VoiceGlowView v) && (v != this) && (v.page != null)) return;
+		if (held(getParent(), this)) return; // yerine yeni dinleme ya da yanıt açıldı: sayfa çekik kalır
+		bringBack(b);
+	}
+
+	/** Sayfayı başka bir asistan sahnesi (dinleme ya da yanıt) çekili tutuyor mu. */
+	static boolean held(@Nullable android.view.ViewParent host, @Nullable View except) {
+		if (!(host instanceof ViewGroup g)) return false;
+		for (int i = 0; i < g.getChildCount(); i++) {
+			View c = g.getChildAt(i);
+			if (c == except) continue;
+			if ((c instanceof VoiceGlowView v) && (v.page != null)) return true;
+			if ((c instanceof YoldaAnswerCard y) && y.holdsPage()) return true;
+		}
+		return false;
+	}
+
+	static void bringBack(View b) {
 		b.animate().cancel();
 		if (b.isAttachedToWindow() && ValueAnimator.areAnimatorsEnabled()) b.animate().alpha(1f).setDuration(200).start();
 		else b.setAlpha(1f);
+	}
+
+	/** Sahnenin perdesi: sol sütunun yanında yumuşak başlar (düz bir çizgi görünüyordu), altta ve üstte koyulaşır. */
+	static Shader veil(Context ctx, int left, int h) {
+		int b = YoldaStyle.current(ctx).base & 0xFFFFFF;
+		Shader v = new LinearGradient(0, 0, 0, h, new int[]{b | 0xB8000000, b | 0x94000000, b | 0xD9000000},
+				new float[]{0f, .55f, 1f}, Shader.TileMode.CLAMP);
+		if (left <= 0) return v;
+		Shader m = new LinearGradient(left, 0, left + 56 * ctx.getResources().getDisplayMetrics().density, 0, 0x00000000, 0xFF000000,
+				Shader.TileMode.CLAMP);
+		return new android.graphics.ComposeShader(v, m, android.graphics.PorterDuff.Mode.DST_IN);
+	}
+
+	/** Süren sohbette asistanın son sözü durum satırının altında durur: neye yanıt verdiğin belli olsun. */
+	public void setContext(@Nullable String said) {
+		if ((said == null) || said.isBlank()) return;
+		TextView v = text(getContext(), said.trim(), 17, false);
+		v.setTextColor(0xB3FFFFFF);
+		v.setMaxLines(2);
+		v.setEllipsize(TextUtils.TruncateAt.START);
+		v.setPadding(0, dp(2), dp(8), dp(6));
+		pill.addView(v, 1, new LinearLayout.LayoutParams(-1, -2));
 	}
 
 	/** Kapanış: asistan solarken sayfa aynı anda geri gelir. */
@@ -275,9 +313,7 @@ public class VoiceGlowView extends FrameLayout {
 	private void shade() {
 		int w = getWidth(), h = getHeight();
 		if ((w <= 0) || (h <= 0)) return;
-		int b = YoldaStyle.current(getContext()).base & 0xFFFFFF;
-		scrim.setShader(new LinearGradient(0, 0, 0, h, new int[]{b | 0xB8000000, b | 0x94000000, b | 0xD9000000},
-				new float[]{0f, .55f, 1f}, Shader.TileMode.CLAMP));
+		scrim.setShader(veil(getContext(), leftInset, h));
 	}
 
 	@Override

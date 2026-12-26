@@ -90,7 +90,7 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		} catch (Throwable ignore) {
 		}
 		boolean compact = YoldaStyle.compact(ctx) || car;
-		boolean slim = !car && (getResources().getConfiguration().screenWidthDp < 380); // dar telefonda ada yer kalsın ("H…")
+		boolean slim = !car && (getResources().getConfiguration().screenWidthDp < 480); // dik telefonda ada yer kalsın ("Darbuka R…")
 
 		LinearLayout row = new LinearLayout(ctx);
 		row.setOrientation(LinearLayout.HORIZONTAL);
@@ -121,7 +121,7 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		art.addView(cover, new LayoutParams(-1, -1));
 		art.setOnClickListener(v -> openCurrent());
 		art.setElevation(dp(4));
-		row.addView(art, new LinearLayout.LayoutParams(dp(slim ? 42 : compact ? 52 : 58), dp(slim ? 42 : compact ? 52 : 58)));
+		row.addView(art, new LinearLayout.LayoutParams(dp(slim ? 46 : compact ? 52 : 58), dp(slim ? 46 : compact ? 52 : 58)));
 
 		// Ad + alt bilgi
 		LinearLayout txt = new LinearLayout(ctx);
@@ -134,7 +134,12 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		title.setTypeface(Typeface.DEFAULT_BOLD);
 		title.setTextSize(15 * YoldaStyle.textScale(ctx));
 		title.setSingleLine(true);
-		title.setEllipsize(TextUtils.TruncateAt.END);
+		// uzun ad iki kez kayarak tamamı okunur, sonra durur
+		title.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+		title.setMarqueeRepeatLimit(2);
+		title.setSelected(true);
+		title.setHorizontalFadingEdgeEnabled(true);
+		title.setFadingEdgeLength(dp(14));
 		txt.addView(title);
 		LinearLayout subRow = new LinearLayout(ctx);
 		subRow.setOrientation(LinearLayout.HORIZONTAL);
