@@ -7006,6 +7006,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		boolean xl = bigCard() && (room >= 140);
 		int ts = xl ? 29 : lowFx ? 21 : 19, under = (l2 != null) ? 32 : 0;
 		// uzun başlık tek satırda "kurum ve k…" diye kesilmesin: iki satır sığana dek yazı küçülür
+		if ((main.length() > 38) && (l2 != null) && (room - under < 2 * 19 * 1.3f) && (room >= 2 * 19 * 1.3f)) { // alçak kart: başlığın tamamı alt satırdan önemli
+			l2 = null;
+			under = 0;
+		}
 		if ((main.length() > 32) && (room - under >= 2 * 19 * 1.3f)) while ((ts > 19) && (2 * ts * 1.3f > room - under)) ts--;
 		TextView t = text(ctx, main, ts, true, 0xFFFFFFFF);
 		int two = (2 * ts * 1.3f <= room - under) ? 2 : 1;
