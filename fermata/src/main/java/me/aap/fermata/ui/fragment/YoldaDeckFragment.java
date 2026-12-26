@@ -389,7 +389,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/**
 	 * İmza her görünümde sabit bir yerde (içeriğe göre yer değiştirmez):
-	 * Deste: sağ alt · Izgara: son kartın sağ alt köşesi · dikey Pano / Panel: başlıkta (kendi yapılırken eklenir) ·
+	 * Deste: sağ alt · yatay Izgara: son kartın sağ alt köşesi · dikey Pano / Panel / Izgara: başlıkta (kendi yapılırken eklenir) ·
 	 * yatay Pano / Panel: oynatıcı alanının sağ alt köşesi (kendi yapılırken eklenir).
 	 */
 	private void addSignature(Context ctx) {
@@ -409,7 +409,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			root.addView(sig, lp);
 			return;
 		}
-		if (gridBuilt && !railBuilt) { // yerleşimden sonra (satırlar sığdırılınca da): ekranda tam görünen son kart
+		if (gridBuilt && !railBuilt && wideScreen()) { // yerleşimden sonra (satırlar sığdırılınca da): ekranda tam görünen son kart
 			root.post(() -> placeGridSignature(ctx));
 			root.postDelayed(() -> placeGridSignature(ctx), 600);
 			// satırlar geç sığdırılınca (600 ms'den sonra) alt satır sonradan tam görünür oluyordu; imza üst satırda
@@ -1489,6 +1489,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, dp(withRail ? YoldaStyle.TITLE_ROW : 56));
 			hlp.bottomMargin = dp(withRail ? YoldaStyle.GAP : 8);
 			outer.addView(head, 0, hlp);
+			if (gridBuilt) addDashPortraitHeader(ctx, Math.round(dm.widthPixels / dm.density), outer); // dikeyde saat ve imza Panel'deki satırda
 		} else {
 			outer.setPadding(0, 0, 0, 0);
 			sig.setVisibility(View.GONE); // imza sol sütunda
@@ -1517,7 +1518,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (YoldaStyle.v5 && a.isYoldaRailVisible()) {
 			dropBarChips(bar, java.util.Arrays.asList("Ev", "İş", "Benzinlik", "Otopark"));
 			outer.addView(bar, ql);
-		} else outer.addView(barScroll(ctx, bar), ql);
+		} else if (wideScreen()) outer.addView(barScroll(ctx, bar), ql);
+		else {
+			ql.height = dp(64);
+			outer.addView(quickRow(ctx, a), ql);
+		}
 		updatePhoneLive();
 		return outer;
 	}
@@ -2265,12 +2270,19 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			col.addView(bar, bl);
 			return;
 		}
-		LinearLayout chips = hrow(ctx); // dikeyde de aynı düğmeler; sığmayan yana kayar (Izgara gibi)
-		chips.setGravity(Gravity.CENTER_VERTICAL);
-		addPanoPlayerChips(ctx, a, chips);
-		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(64));
 		sl.topMargin = dp(YoldaStyle.GAP);
-		col.addView(barScroll(ctx, chips), sl);
+		col.addView(quickRow(ctx, a), sl);
+	}
+
+	/** Dikeyde dört kısayol: simge üstte, ad altta, eş genişlikte (yana kayan şeritte "TV" ekrandan taşıyordu). */
+	private LinearLayout quickRow(Context ctx, MainActivityDelegate a) {
+		LinearLayout row = hrow(ctx);
+		for (Object[] q : QUICK) {
+			String nm = (String) q[0];
+			quickBtn(ctx, row, (int) q[1], nm, v -> openQuick(a, nm), row.getChildCount() > 0, (int) q[2]);
+		}
+		return row;
 	}
 
 	/**
@@ -2542,7 +2554,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if ((dm.widthPixels / dm.density) < 480) { // dikey telefon (ızgara): başlık sığsın, yalnız levha ve düğmeler
 			phClock.setVisibility(View.GONE);
 			wp.setVisibility(View.GONE);
-			spt.setVisibility(View.GONE);
+			phLimit.setVisibility(View.GONE); // levha ve hız solda, düğmeler sağda
+			phRadar.setTextSize(16);
+			head.removeView(spd);
+			head.addView(spd, 0, new LinearLayout.LayoutParams(-2, dp(52)));
 			hello.setVisibility(View.INVISIBLE); // "Gü / 26 K" diye kesiliyordu; yer tutar, düğmeler sağda kalır
 		}
 		// solda sütun varken saat ve hız orada: başlıkta ikinci kez gösterilmez (araçta iki saat, iki hız vardı)
@@ -2568,7 +2583,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		mic.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(ctx)));
 		LinearLayout.LayoutParams mb = new LinearLayout.LayoutParams(dp(52), dp(52));
 		mb.leftMargin = dp(narrowRight ? 4 : 8);
-		if (!YoldaStyle.homePageBar(ctx) && !(YoldaStyle.v5 && a.isYoldaRailVisible())) head.addView(mic, mb); // solda sütun varsa mikrofon orada (iki mikrofon olmasın)
+		boolean pill = getResources().getConfiguration().screenHeightDp > getResources().getConfiguration().screenWidthDp; // dikeyde altta geniş "Merhaba Yolda" var
+		if (!pill && !YoldaStyle.homePageBar(ctx) && !(YoldaStyle.v5 && a.isYoldaRailVisible())) head.addView(mic, mb); // solda sütun varsa mikrofon orada (iki mikrofon olmasın)
 		return head;
 	}
 

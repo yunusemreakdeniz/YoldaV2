@@ -70,6 +70,7 @@ import me.aap.fermata.ui.activity.MainActivityListener;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.util.Utils;
 import me.aap.utils.app.App;
+import me.aap.utils.ui.view.ToolBarView;
 import me.aap.utils.collection.CollectionUtils;
 import me.aap.utils.function.BooleanSupplier;
 import me.aap.utils.function.Consumer;
@@ -116,7 +117,38 @@ public class SettingsFragment extends MainActivityFragment
 	@Override
 	public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
 													 @Nullable Bundle savedInstanceState) {
-		return inflater.inflate(me.aap.utils.R.layout.pref_list_view, container, false);
+		// başlık öbür sayfalar gibi üstte (yalnız burada altta, araç çubuğunda yazıyordu)
+		Context ctx = inflater.getContext();
+		android.widget.LinearLayout page = new android.widget.LinearLayout(ctx);
+		page.setOrientation(android.widget.LinearLayout.VERTICAL);
+		float d = ctx.getResources().getDisplayMetrics().density;
+		int side = Math.round(me.aap.fermata.ui.view.YoldaStyle.side(ctx) * d);
+		head = new android.widget.FrameLayout(ctx);
+		head.setPadding(side, Math.round(me.aap.fermata.ui.view.YoldaStyle.top(ctx) * d), side, Math.round(8 * d));
+		page.addView(head, new android.widget.LinearLayout.LayoutParams(-1, -2));
+		page.addView(inflater.inflate(me.aap.utils.R.layout.pref_list_view, page, false),
+				new android.widget.LinearLayout.LayoutParams(-1, 0, 1f));
+		headText = null;
+		updateHead();
+		return page;
+	}
+
+	private android.widget.FrameLayout head;
+	private String headText;
+
+	/** Sayfa başlığı: açık bölümün adı. */
+	private void updateHead() {
+		if ((head == null) || !isAdded()) return;
+		String s = String.valueOf(getTitle());
+		if (s.equals(headText)) return;
+		headText = s;
+		head.removeAllViews();
+		head.addView(me.aap.fermata.ui.view.YoldaKit.header(head.getContext(), s, null), new android.widget.FrameLayout.LayoutParams(-1, -2));
+	}
+
+	@Override
+	public ToolBarView.Mediator getToolBarMediator() {
+		return ToolBarView.Mediator.Invisible.instance; // çubukta yalnız ad vardı
 	}
 
 	@Override
@@ -141,6 +173,7 @@ public class SettingsFragment extends MainActivityFragment
 				PreferenceSet p = adapter.getPreferenceSet().find(state.getInt("id", ID_NULL));
 				if (p != null) adapter.setPreferenceSet(p);
 			}
+			updateHead();
 		});
 	}
 
@@ -664,6 +697,7 @@ public class SettingsFragment extends MainActivityFragment
 			@Override
 			public void setPreferenceSet(PreferenceSet set) {
 				super.setPreferenceSet(set);
+				App.get().getHandler().post(SettingsFragment.this::updateHead);
 				a.fireBroadcastEvent(FRAGMENT_CONTENT_CHANGED);
 			}
 		};

@@ -170,10 +170,13 @@ public class WeatherFragment extends MainActivityFragment {
 		// Şimdi: büyük sıcaklık, durum, en yüksek / en düşük; altında üç değer kutusu ve UV / hava kalitesi rozetleri
 		LinearLayout now = YoldaKit.card(ctx, 18, 24);
 		LinearLayout top = YoldaKit.hbox(ctx);
+		boolean narrow = YoldaStyle.widthDp(ctx) < 400; // dar telefonda "10°" yerine "1…" kalıyordu
 		// kartlardaki hava resmiyle aynı çizim (emoji telefondan telefona değişiyordu)
-		top.addView(new me.aap.fermata.ui.view.YoldaHeroArt.Weather(ctx, d.code(), YoldaWeather.nightNow()), new LinearLayout.LayoutParams(dp(84), dp(68)));
+		top.addView(new me.aap.fermata.ui.view.YoldaHeroArt.Weather(ctx, d.code(), YoldaWeather.nightNow()),
+				new LinearLayout.LayoutParams(dp(narrow ? 60 : 84), dp(narrow ? 49 : 68)));
 		LinearLayout bt = YoldaKit.vbox(ctx);
-		TextView temp = YoldaKit.one(ctx, d.temp() + "°", 60, false, t.ink);
+		TextView temp = YoldaKit.one(ctx, d.temp() + "°", narrow ? 48 : 60, false, t.ink);
+		YoldaKit.shrinkable(temp);
 		temp.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
 		bt.addView(temp);
 		// durum ve hissedilen ayrı satırda: dar telefonda "Çisenti · hissedilen" üç satıra bölünüp değer kesiliyordu
@@ -184,7 +187,7 @@ public class WeatherFragment extends MainActivityFragment {
 		YoldaKit.shrinkable(feels);
 		bt.addView(feels, new LinearLayout.LayoutParams(-1, -2));
 		LinearLayout.LayoutParams btl = new LinearLayout.LayoutParams(0, -2, 1f);
-		btl.leftMargin = dp(14);
+		btl.leftMargin = dp(narrow ? 8 : 14);
 		top.addView(bt, btl);
 		if (!d.days().isEmpty()) {
 			YoldaWeather.Day today = d.days().get(0);
