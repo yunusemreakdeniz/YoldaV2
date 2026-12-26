@@ -109,9 +109,13 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		assertEquals(YoldaMetal.LENS, YoldaMetal.kind(ctx()));
 		tap("Metalin camı: Düz metal");
 		assertFalse("Düz metalde zemin camdan geçmez", YoldaGlass.lens(ctx()));
-		assertTrue("Canlı sahne seçili gelir", me.aap.fermata.ui.view.YoldaWorld.on(ctx()));
+		assertEquals("Dalga seçili gelir", me.aap.fermata.ui.view.YoldaWorld.WAVES, me.aap.fermata.ui.view.YoldaWorld.kind(ctx()));
 		tap("Arka plan: Sade ışık");
-		assertFalse("Sade seçilmedi", me.aap.fermata.ui.view.YoldaWorld.on(ctx()));
+		assertFalse("Sade seçilmedi", me.aap.fermata.ui.view.YoldaWorld.backed(ctx()));
+		tap("Arka plan: Hareketli yol");
+		assertTrue("Yol seçilmedi", me.aap.fermata.ui.view.YoldaWorld.on(ctx()));
+		tap("Arka plan: Dalga");
+		assertFalse("Yol kalkmadı", me.aap.fermata.ui.view.YoldaWorld.on(ctx()));
 		tap("Dalgalar: Kapalı");
 		assertEquals(YoldaMetal.OFF, YoldaMetal.waves(ctx()));
 		for (String[] g : YoldaMetal.GAUGES) {
@@ -119,7 +123,6 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 			tap("Hız göstergesi: " + g[1]);
 			assertEquals(g[0], YoldaMetal.gauge(ctx()));
 		}
-		tap("Arka plan: Canlı sahne");
 		tap("Cam görünümü: Klasik");
 		assertFalse("Klasik'e dönülmedi", YoldaGlass.liquid(ctx()));
 		assertEquals("Gösterge seçimi görünümden bağımsız", YoldaMetal.PLAIN, YoldaMetal.gauge(ctx()));
@@ -225,9 +228,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 					String s = onMain(a -> {
 						YoldaRecord r = record(a.findViewById(R.id.main_activity));
 						if (!YoldaGlow.of(a.findViewById(R.id.main_activity)).flowing()) return "dalga akmıyor";
-						if (view.equals("pano")) // canlı yol: plak ufukta doğar
-							return (((YoldaDeckFragment) a.getActiveFragment()).coversForTest() > 0) ? "" : "yolda plak yok";
-						if (view.equals("dash")) return (r == null) ? "plak yok" : r.spinning() ? "" : "plak dönmüyor";
+						if (view.equals("pano") || view.equals("dash")) return (r == null) ? "plak yok" : r.spinning() ? "" : "plak dönmüyor";
 						return "";
 					});
 					if (!s.isEmpty()) errs.add(w[0] + "/" + view + ": " + s);

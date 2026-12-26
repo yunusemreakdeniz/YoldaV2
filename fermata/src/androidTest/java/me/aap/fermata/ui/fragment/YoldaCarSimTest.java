@@ -855,6 +855,18 @@ public class YoldaCarSimTest {
 	/** Canlı sahne: Liquid görünümlerinde gündüz, gece, yağmur, radar uyarısı ve çalan şarkıyla; camlar yeni sahneyi gösterir. */
 	@Test
 	public void canliSahne() {
+		sahne(me.aap.fermata.ui.view.YoldaWorld.LIVE, new String[][]{{"metal", "gunduz"}, {"metal", "gece"}, {"metal", "sarki"}, {"liquid", "gunduz"}, {"liquid", "gece"},
+				{"liquid", "sarki"}, {"liquid", "yagmur"}, {"liquid", "radar"}, {"lens", "gunduz"}, {"lens", "gece"}});
+	}
+
+	/** Kullanıcı isteği (26 Ara): arkada hareketli yol değil ipek dalga; üç Liquid görünümünde sessiz, çalarken ve radar uyarısında. */
+	@Test
+	public void ipekDalga() {
+		sahne(me.aap.fermata.ui.view.YoldaWorld.WAVES, new String[][]{{"metal", "gunduz"}, {"metal", "sarki"}, {"metal", "radar"},
+				{"liquid", "gunduz"}, {"liquid", "sarki"}, {"liquid", "yagmur"}, {"liquid", "radar"}, {"lens", "gunduz"}, {"lens", "sarki"}});
+	}
+
+	private void sahne(String kind, String[][] all) {
 		List<String> fails = new ArrayList<>();
 		android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(300, 300, android.graphics.Bitmap.Config.ARGB_8888);
 		android.graphics.Canvas cv = new android.graphics.Canvas(bm);
@@ -868,8 +880,7 @@ public class YoldaCarSimTest {
 			shell("settings put global animator_duration_scale 1"); // test cihazında animasyonlar kapalı: izler aksın
 			me.aap.fermata.ui.view.YoldaPulse.stopsForTest(List.of("15:30|Randevu|" + YoldaDeck.CALENDAR, "17:00|Yağmur|" + YoldaDeck.WEATHER, "17:03|Akşam|prayer"));
 			carSize("800x384");
-			String[][] all = {{"metal", "gunduz"}, {"metal", "gece"}, {"metal", "sarki"}, {"liquid", "gunduz"}, {"liquid", "gece"},
-					{"liquid", "sarki"}, {"liquid", "yagmur"}, {"liquid", "radar"}, {"lens", "gunduz"}, {"lens", "gece"}};
+			me.aap.fermata.ui.view.YoldaWorld.setKind(ctx(), kind);
 			String at = "";
 			for (String[] k : all) {
 				me.aap.fermata.ui.view.YoldaWorld.nightForTest = k[1].equals("gece");
@@ -907,7 +918,7 @@ public class YoldaCarSimTest {
 				});
 				if (stops != 3) fails.add(k[0] + "/" + k[1] + ": yayda durak " + stops);
 				android.os.SystemClock.sleep(600);
-				shot("sahne_" + k[0] + "_" + k[1]);
+				shot((kind.equals(me.aap.fermata.ui.view.YoldaWorld.LIVE) ? "sahne_" : "dalga_") + k[0] + "_" + k[1]);
 				int old = onMain(a -> me.aap.fermata.ui.view.YoldaLens.stale());
 				if (old > 0) fails.add(k[0] + "/" + k[1] + ": eski sahnede kalan cam " + old);
 				boolean flow = onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(me.aap.fermata.R.id.main_activity)).flowing());
@@ -921,6 +932,7 @@ public class YoldaCarSimTest {
 			}
 		} finally {
 			me.aap.fermata.ui.view.YoldaWorld.nightForTest = null;
+			me.aap.fermata.ui.view.YoldaWorld.setKind(ctx(), me.aap.fermata.ui.view.YoldaWorld.WAVES);
 			me.aap.fermata.ui.view.YoldaPulse.stopsForTest(null);
 			YoldaRadar.ahead = null;
 			shell("settings put global animator_duration_scale 0");
@@ -961,6 +973,7 @@ public class YoldaCarSimTest {
 				if (!why.isEmpty()) fails.add(nm + ": " + why);
 				if (!k[0].equals("800x384")) continue;
 				YoldaDeckFragment.songForTest = new String[]{"Gesi Bağları", "Barış Manço"};
+				me.aap.fermata.ui.view.YoldaRail.songForTest = "Gesi Bağları";
 				onMain(a -> {
 					me.aap.fermata.ui.view.YoldaArt.forTest(bm, true);
 					me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(R.id.main_activity)).invalidateSelf();
@@ -975,7 +988,7 @@ public class YoldaCarSimTest {
 					if (st != null) byDesc(st, "Müzik").performClick();
 					return null;
 				});
-				android.os.SystemClock.sleep(120);
+				android.os.SystemClock.sleep(200);
 				shot("tek_" + nm + "_akis");
 				waitIdle(3500);
 				shot("tek_" + nm + "_muzik");
@@ -990,6 +1003,7 @@ public class YoldaCarSimTest {
 				why = onMain(YoldaCarSimTest::oneGlass);
 				if (!why.isEmpty()) fails.add(nm + " dönüş: " + why);
 				YoldaDeckFragment.songForTest = null;
+				me.aap.fermata.ui.view.YoldaRail.songForTest = null;
 				onMain(a -> {
 					me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
 					((YoldaDeckFragment) a.getActiveFragment()).setHomeView("pano");
@@ -1000,6 +1014,7 @@ public class YoldaCarSimTest {
 			}
 		} finally {
 			YoldaDeckFragment.songForTest = null;
+			me.aap.fermata.ui.view.YoldaRail.songForTest = null;
 			shell("settings put global animator_duration_scale 0");
 			me.aap.fermata.ui.view.YoldaSky.forced = -1;
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);

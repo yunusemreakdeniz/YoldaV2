@@ -109,7 +109,7 @@ public final class YoldaPulse extends LinearLayout {
 		addView(body, new LayoutParams(0, -2, 1f));
 		chevron = YoldaKit.chevron(ctx);
 		addView(chevron);
-		ahead = YoldaWorld.on(ctx) ? new YoldaAhead(ctx) : null;
+		ahead = YoldaWorld.backed(ctx) ? new YoldaAhead(ctx) : null;
 		if (ahead != null) {
 			ahead.setVisibility(GONE);
 			ahead.setClickable(true);

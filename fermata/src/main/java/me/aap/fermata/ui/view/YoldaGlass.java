@@ -50,8 +50,8 @@ public final class YoldaGlass {
 	public static String look(Context ctx) {
 		String s = style(ctx);
 		if (METAL.equals(s)) s += YoldaMetal.toneIndex(ctx) + YoldaMetal.kind(ctx) + '/' + YoldaMetal.waves(ctx);
-		else if (YoldaWorld.on(ctx)) s += YoldaMetal.waves(ctx);
-		return s + '/' + YoldaMetal.gauge(ctx) + '/' + (YoldaWorld.on(ctx) ? YoldaWorld.LIVE : YoldaWorld.PLAIN);
+		else if (YoldaWorld.backed(ctx)) s += YoldaMetal.waves(ctx);
+		return s + '/' + YoldaMetal.gauge(ctx) + '/' + (liquid(ctx) ? YoldaWorld.kind(ctx) : YoldaWorld.PLAIN);
 	}
 
 	/** Liquid görünümlerinden biri mi (renkler ve ana düğmeler ortak). */
@@ -62,7 +62,7 @@ public final class YoldaGlass {
 	/** Zemini tek görüntü olan ve camları ondan örnek alan görünüm ({@link YoldaLens}): Mercekli, Liquid Metal ve arkasında canlı sahne varken Liquid. */
 	public static boolean lens(Context ctx) {
 		String s = style(ctx);
-		return LENS.equals(s) || (METAL.equals(s) && !YoldaMetal.FLAT.equals(YoldaMetal.kind(ctx))) || (LIQUID.equals(s) && YoldaWorld.on(ctx));
+		return LENS.equals(s) || (METAL.equals(s) && !YoldaMetal.FLAT.equals(YoldaMetal.kind(ctx))) || (LIQUID.equals(s) && YoldaWorld.backed(ctx));
 	}
 
 	/** Kenarda ışık bükülsün mü. */
@@ -94,7 +94,7 @@ public final class YoldaGlass {
 		if (!liquid(ctx)) return g;
 		int main = primary(ctx, 0);
 		if ((main != 0) && (g.getColor() != null) && (g.getColor().getDefaultColor() == main)) return accent(ctx, g, main);
-		if (lens(ctx) || (YoldaMetal.flat(ctx) && YoldaWorld.on(ctx))) { // düz metalin saydam düğmeleri de yolun üstünde okunsun
+		if (lens(ctx) || (YoldaMetal.flat(ctx) && YoldaWorld.backed(ctx))) { // düz metalin saydam düğmeleri de yolun üstünde okunsun
 			float d = density(ctx);
 			android.content.res.ColorStateList c = g.getColor();
 			boolean solid = (c != null) && (Color.alpha(c.getDefaultColor()) > 0xC0); // dolu düğme: arkası görünmez

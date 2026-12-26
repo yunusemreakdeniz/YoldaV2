@@ -90,6 +90,23 @@ public final class YoldaOne {
 		v.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x38FFFFFF), null, mask));
 	}
 
+	/** İçinde satırlar olan kabı tek cama çevirir: düğmelerin kendi kutuları kalkar, aralarına ince çizgi gelir. */
+	public static void join(LinearLayout g, boolean car) {
+		for (int i = 0; i < g.getChildCount(); i++) {
+			if (!(g.getChildAt(i) instanceof ViewGroup r)) continue;
+			((LinearLayout.LayoutParams) r.getLayoutParams()).topMargin = 0;
+			for (int j = 0; j < r.getChildCount(); j++) {
+				View v = r.getChildAt(j);
+				int l = v.getPaddingLeft(), t = v.getPaddingTop(), rr = v.getPaddingRight(), b = v.getPaddingBottom();
+				flat(v, 20);
+				v.setPadding(l, t, rr, b);
+				if (v.getLayoutParams() instanceof LinearLayout.LayoutParams x) x.leftMargin = 0;
+			}
+		}
+		paint(g, true);
+		g.setForeground(new Lines(g, false, true));
+	}
+
 	// ---- bölmeler ----
 
 	/** Camın içindeki ince çizgiler: satırların arası ve (istenirse) satırdaki düğmelerin arası; uçları kaybolur. */
@@ -356,6 +373,15 @@ public final class YoldaOne {
 	private static long sourceAt;
 	@Nullable
 	private static ValueAnimator running;
+	/** Son açılan sayfanın büyüdüğü cam: ana sayfaya dönünce cam oraya toplanır. */
+	@Nullable
+	private static int[] back;
+	private static long homeAt;
+
+	/** Ana sayfaya dönülüyor. */
+	public static void homecoming() {
+		homeAt = SystemClock.uptimeMillis();
+	}
 
 	/** Açılacak sayfa bu camdan büyüsün. */
 	public static void flowFrom(View glass, int leftPx) {
@@ -367,10 +393,15 @@ public final class YoldaOne {
 
 	/** Yeni sayfa: dokunulan cam sayfanın boyuna akar, içerik onun içinde belirir. Yapıldıysa true. */
 	static boolean flow(View page) {
-		int[] s = source;
+		long now = SystemClock.uptimeMillis();
+		boolean home = now - homeAt < 900;
+		int[] s = home ? back : source;
+		homeAt = 0;
 		source = null;
+		if (!home && (now - sourceAt > 900)) s = null;
+		back = home ? null : s;
 		if (running != null) running.end();
-		if ((s == null) || (SystemClock.uptimeMillis() - sourceAt > 900) || YoldaMotion.still() || (page.getWidth() == 0)
+		if ((s == null) || YoldaMotion.still() || (page.getWidth() == 0)
 				|| !(page.getParent() instanceof ViewGroup host)) return false;
 		int[] o = new int[2], a = new int[2];
 		page.setTranslationY(0f);
@@ -384,20 +415,21 @@ public final class YoldaOne {
 		GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x47FFFFFF, 0x1FFFFFFF, 0x2EFFFFFF});
 		g.setCornerRadius(RADIUS * d);
 		g.setStroke(Math.max(1, Math.round(1.4f * d)), 0x8CFFFFFF);
-		page.setAlpha(0f);
+		page.setAlpha(home ? 1f : 0f);
 		host.getOverlay().add(g);
 		ValueAnimator an = running = ValueAnimator.ofFloat(0f, 1f);
 		an.setDuration(380);
 		an.setInterpolator(null);
 		an.addUpdateListener(x -> {
-			float t = (float) x.getAnimatedValue(), k = 1 - (float) Math.exp(-7.5f * t) * (1 + 7.5f * t); // taşmadan yetişir
+			float t = (float) x.getAnimatedValue(), e = 1 - (float) Math.exp(-7.5f * t) * (1 + 7.5f * t), k = home ? 1 - e : e; // taşmadan yetişir; dönüşte tersine
 			g.setBounds(Math.round(from[0] + (to[0] - from[0]) * k), Math.round(from[1] + (to[1] - from[1]) * k),
 					Math.round(from[2] + (to[2] - from[2]) * k), Math.round(from[3] + (to[3] - from[3]) * k));
 			g.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, (1 - t) / .45f))));
+			host.invalidate();
+			if (home) return; // ana sayfanın camları kendi sırasıyla gelir
 			float in = Math.max(0f, Math.min(1f, (t - .3f) / .6f));
 			page.setAlpha(in);
 			page.setTranslationY((1 - in) * (1 - in) * 16 * d);
-			host.invalidate();
 		});
 		an.addListener(new AnimatorListenerAdapter() {
 			@Override
@@ -410,5 +442,106 @@ public final class YoldaOne {
 		});
 		an.start();
 		return true;
+	}
+
+	// ---- uçan kapak ----
+
+	/** Ana sayfadaki küçük kapak: sayfa açılınca sol cama, dönünce geri uçar. */
+	@Nullable
+	private static java.lang.ref.WeakReference<View> cover;
+	private static int[] coverAt;
+
+	public static void cover(@Nullable View v) {
+		cover = (v == null) ? null : new java.lang.ref.WeakReference<>(v);
+		if (v == null) coverAt = null;
+	}
+
+	/** Kapağın ana sayfadaki yeri; sayfa gizlenince de bilinir (son görülen yeri). Yoksa null. */
+	@Nullable
+	static int[] coverRect() {
+		View v = (cover == null) ? null : cover.get();
+		int[] r = rect(v);
+		if (r != null) coverAt = r;
+		return coverAt;
+	}
+
+	@Nullable
+	static View coverView() {
+		return (cover == null) ? null : cover.get();
+	}
+
+	/** Görünümün ekrandaki yeri; ekranda değilse null. */
+	@Nullable
+	static int[] rect(@Nullable View v) {
+		if ((v == null) || !v.isShown() || (v.getWidth() == 0)) return null;
+		int[] a = new int[2];
+		v.getLocationOnScreen(a);
+		return new int[]{a[0], a[1], a[0] + v.getWidth(), a[1] + v.getHeight()};
+	}
+
+	/** Kapak bir yerden ötekine yay çizerek uçar; {@code target} uçuş bitene dek saklanır. */
+	static void fly(View root, android.graphics.Bitmap bmp, @Nullable int[] from, View target) {
+		int[] to = rect(target);
+		if ((from == null) || (to == null) || YoldaMotion.still() || !(root instanceof ViewGroup host)) return;
+		int[] o = new int[2];
+		host.getLocationOnScreen(o);
+		float d = root.getResources().getDisplayMetrics().density;
+		Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+		android.graphics.BitmapShader sh = new android.graphics.BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+		p.setShader(sh);
+		p.setShadowLayer(10 * d, 0, 4 * d, 0x80000000);
+		RectF r = new RectF();
+		Matrix m = new Matrix();
+		Drawable art = new Drawable() {
+			@Override
+			public void draw(@NonNull Canvas c) {
+				float k = Math.max(r.width() / bmp.getWidth(), r.height() / bmp.getHeight());
+				m.setScale(k, k);
+				m.postTranslate(r.centerX() - bmp.getWidth() * k / 2, r.centerY() - bmp.getHeight() * k / 2);
+				sh.setLocalMatrix(m);
+				c.drawRoundRect(r, r.width() * .24f, r.width() * .24f, p);
+			}
+
+			@Override
+			public void setAlpha(int a) {
+				p.setAlpha(a);
+			}
+
+			@Override
+			public void setColorFilter(@Nullable ColorFilter cf) {
+			}
+
+			@Override
+			public int getOpacity() {
+				return PixelFormat.TRANSLUCENT;
+			}
+		};
+		art.setBounds(0, 0, host.getWidth(), host.getHeight());
+		host.getOverlay().add(art);
+		target.setAlpha(0f);
+		ValueAnimator an = ValueAnimator.ofFloat(0f, 1f);
+		an.setDuration(520);
+		an.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+		float lift = 34 * d;
+		an.addUpdateListener(x -> {
+			float t = (float) x.getAnimatedValue(), up = (float) Math.sin(Math.PI * t) * lift, big = 1 + .22f * (float) Math.sin(Math.PI * t);
+			float cx = lerp(from[0] + from[2], to[0] + to[2], t) / 2 - o[0], cy = lerp(from[1] + from[3], to[1] + to[3], t) / 2 - o[1] - up;
+			float hw = lerp(from[2] - from[0], to[2] - to[0], t) * big / 2, hh = lerp(from[3] - from[1], to[3] - to[1], t) * big / 2;
+			r.set(cx - hw, cy - hh, cx + hw, cy + hh);
+			art.invalidateSelf();
+			host.invalidate();
+		});
+		an.addListener(new AnimatorListenerAdapter() {
+			@Override
+			public void onAnimationEnd(@NonNull Animator x) {
+				host.getOverlay().remove(art);
+				target.setAlpha(1f);
+			}
+		});
+		an.start();
+	}
+
+	private static float lerp(float a, float b, float t) {
+		return a + (b - a) * t;
 	}
 }

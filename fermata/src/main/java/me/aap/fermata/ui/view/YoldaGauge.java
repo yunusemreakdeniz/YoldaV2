@@ -134,6 +134,7 @@ public final class YoldaGauge extends View {
 		switch (style) {
 			case YoldaMetal.TUBE -> tube();
 			case YoldaMetal.BADGE -> badge();
+			case YoldaMetal.ARC -> arc();
 			default -> drop();
 		}
 	}
@@ -224,6 +225,16 @@ public final class YoldaGauge extends View {
 		at(142, 48, 24);
 	}
 
+	/** Yay: birleşik camın içinde kendi zemini olmayan ince gösterge, yanında tabela. */
+	private void arc() {
+		stroke = 6;
+		arc(body, 53, 51, 40, 140, 260, true);
+		arc(up, 53, 51, 40, 140, 260, true);
+		arc(sign, 138, 49, 33, -90, 359.9f, true);
+		text(53, 46, 60, 36);
+		at(138, 49, 27);
+	}
+
 	private void badge() {
 		body.addCircle(75, 48, 39, Path.Direction.CW);
 		arc(up, 75, 48, 39, 135, 203, true);
@@ -254,7 +265,7 @@ public final class YoldaGauge extends View {
 			c.drawPath(body, p);
 			p.setStyle(Paint.Style.FILL);
 			c.drawCircle(sx, sy, 30, p);
-		} else {
+		} else if (!YoldaMetal.ARC.equals(style)) {
 			p.setStyle(Paint.Style.FILL);
 			p.setColor(frame ? 0x590B090E : 0xCC0B090E);
 			c.drawPath(body, p);

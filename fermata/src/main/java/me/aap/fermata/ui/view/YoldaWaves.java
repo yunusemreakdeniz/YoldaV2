@@ -52,6 +52,7 @@ final class YoldaWaves {
 	void tint(YoldaMetal.Tone t) {
 		tone = t;
 		w0 = 0;
+		stale = true;
 	}
 
 	/** Durağan kalan süre sonradan tek adımda yaşanmasın. */
@@ -86,6 +87,7 @@ final class YoldaWaves {
 		bass = follow(bass, b, dt, 16);
 		mid = follow(mid, m, dt, 7);
 		treble = follow(treble, z, dt, 20);
+		stale = true;
 		phase += dt * ((drift ? 0.35f : 0.35f * on) + on * (1.1f + bass * 2.2f));
 		return live || drift || (on > 0.03f) || (mid > 0.02f);
 	}
@@ -117,6 +119,29 @@ final class YoldaWaves {
 		return (float) Math.sin(v);
 	}
 
+	/** İpek kumaş ({@link YoldaSilk}); ekran ölçüsünde hesaplanır, küçük bulanık görüntüye küçültülerek çizilir. */
+	private final YoldaSilk silk = new YoldaSilk();
+	private float sw, sh;
+	private boolean stale = true;
+
+	private void silk(Canvas c, float w, float h, float px, boolean full) {
+		if ((sw == 0) || (!full && (stale || (w != sw) || (h != sh)))) {
+			if (!full || (sw == 0)) {
+				sw = w;
+				sh = h;
+			}
+			silk.frame(sw, sh, .54f, gain, bass, mid, treble, phase, Math.max(.8f, .75f * px), .78f + .22f * on, tone.hi(), tone.m(), tone.lo());
+			stale = full;
+		}
+		c.save();
+		c.scale(w / sw, h / sh);
+		p.setShader(null);
+		p.setStyle(Paint.Style.FILL);
+		p.setColor(0xFFFFFFFF);
+		c.drawVertices(Canvas.VertexMode.TRIANGLES, silk.at.length, silk.at, 0, null, 0, silk.color, 0, silk.index, 0, silk.index.length, p);
+		c.restore();
+	}
+
 	private float w0, h0;
 	private Shader body;
 	private Shader line, spark;
@@ -136,6 +161,10 @@ final class YoldaWaves {
 	/** {@code full}: gövdeler ve kalın çizgiler (küçük zemin görüntüsü); değilse yalnız keskin çizgiler ve zerreler. */
 	void draw(Canvas c, float w, float h, float px, boolean full) {
 		if ((w <= 0) || (h <= 0)) return;
+		if (!sky && (YoldaWorld.flows() || !c.isHardwareAccelerated())) {
+			silk(c, w, h, px, full);
+			return;
+		}
 		size(w, h);
 		float back = sky ? (.38f + .62f * on) : 1f;
 		if (full && !sky) {

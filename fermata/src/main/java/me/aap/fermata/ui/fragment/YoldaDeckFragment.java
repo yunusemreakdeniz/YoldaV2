@@ -614,6 +614,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Tek Cam kurulu mu (yatay). */
 	private boolean oneBuilt;
+	/** Tek Cam dik telefonda: aynı birleşik camlar alt alta. */
+	private boolean oneTall;
 
 	/** Şu an seçili görünüm: "deck", "pano", "tek", "grid" ya da "dash". */
 	String homeView() {
@@ -902,6 +904,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		gridBuilt = !dashBuilt && gridMode();
 		panoWideBuilt = !gridBuilt && !dashBuilt && panoMode() && wideScreen();
 		oneBuilt = panoWideBuilt && oneMode();
+		oneTall = !panoWideBuilt && !gridBuilt && !dashBuilt && oneMode();
+		YoldaOne.cover(null);
 		oneNow = oneRight = oneDock = null;
 		dashInline = dashBuilt && wideScreen(); // yatay Panel: Şimdi çalıyor kartında canlı önizleme
 		// ana ekranda video küçük pencerede (Pano / yatay Panel); ızgarada tam ekran
@@ -937,13 +941,53 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		addPhoneTopRow(ctx, a, col);
 		addPhoneHero(ctx, a, col);
 		addPhoneNowCard(ctx, a, col, pano);
-		addPhoneDriveRow(ctx, a, col);
-		addPhoneQuickRow(ctx, a, col);
+		if (oneTall) joinPhoneRows(ctx, a, col);
+		else {
+			addPhoneDriveRow(ctx, a, col);
+			addPhoneQuickRow(ctx, a, col);
+		}
 		addPhoneCardsHeader(ctx, col);
-		addPhoneCardTiles(ctx, col, pano);
+		if (oneTall) addPhoneRows(ctx, col);
+		else addPhoneCardTiles(ctx, col, pano);
 		updatePhoneLive();
 		loadPhoneWeather(ctx);
 		return sv;
+	}
+
+	/** Dik Tek Cam: hız, radar ve yol kısayolları tek camda; oynatıcı da aynı camdan. */
+	private void joinPhoneRows(Context ctx, MainActivityDelegate a, LinearLayout col) {
+		View top = col.getChildAt(col.getChildCount() - 1); // geniş oynatıcı
+		YoldaOne.paint(top, true);
+		YoldaOne.Sheen.on(top, 0, false);
+		LinearLayout g = new LinearLayout(ctx);
+		g.setOrientation(LinearLayout.VERTICAL);
+		addPhoneDriveRow(ctx, a, g);
+		addPhoneQuickRow(ctx, a, g);
+		YoldaOne.join(g, false);
+		LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
+		l.topMargin = dp(12);
+		col.addView(g, l);
+	}
+
+	/** Dik Tek Cam: bütün kartlar tek camın satırları; sonda ＋ Kart ekle. */
+	private void addPhoneRows(Context ctx, LinearLayout col) {
+		LinearLayout g = new LinearLayout(ctx);
+		g.setOrientation(LinearLayout.VERTICAL);
+		phoneGen++;
+		phoneTileViews.clear();
+		for (YoldaDeck.Card c : phoneCards(ctx)) {
+			LinearLayout row = hrow(ctx);
+			View t = phoneTile(ctx, c);
+			phoneTileViews.put(c.type(), t);
+			row.addView(t, new LinearLayout.LayoutParams(0, -1, 1f));
+			g.addView(row, new LinearLayout.LayoutParams(-1, dp(74)));
+		}
+		View add = addTile(ctx);
+		YoldaOne.flat(add, 22);
+		g.addView(add, new LinearLayout.LayoutParams(-1, dp(64)));
+		YoldaOne.paint(g, true);
+		g.setForeground(new YoldaOne.Lines(g, false, false));
+		col.addView(g, new LinearLayout.LayoutParams(-1, -2));
 	}
 
 	/** Telefon görünümünün üst satırı: Yolda, görünüm seç, tema, ayarlar. */
@@ -1284,7 +1328,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Izgaradaki kart: renkli simge kutusu, ad, tek satır bilgi; dokun → kartın sayfası. */
 	private View phoneTile(Context ctx, YoldaDeck.Card c) {
 		if (dashBuilt) return dashTile(ctx, c);
-		if (oneBuilt) return oneRow(ctx, c);
+		if (oneBuilt || oneTall) return oneRow(ctx, c);
 		if (panoWideBuilt || gridBuilt) {
 			if (panoWideBuilt && wideTiles.contains(c.key())) return panoWideCard(ctx, c);
 			View p = panoCard(ctx, c);
@@ -1476,11 +1520,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		nb.setStroke(Math.max(1, dp(1)), nk.line());
 		YoldaGlass.paint(now, nb);
 		phRoad = null;
-		if (!panoBuiltWithVideo && !gridBuilt) // canlı yol: çalan şarkının kapağı ufukta, yazı ve düğmeler altta
+		if (!panoBuiltWithVideo && !gridBuilt && !oneBuilt && me.aap.fermata.ui.view.YoldaWorld.on(ctx)) // yalnız "Hareketli yol" seçiliyken: çalan şarkının kapağı ufukta, yazı ve düğmeler altta
 			phRoad = YoldaRoad.player(now, YoldaGlass.liquid(ctx) ? 32 : 26, 76, skyCalm(), a.isCarActivity());
 		if (oneBuilt) {
 			oneNow = now;
-			if (phRoad != null) phRoad.bare(); // arkada canlı sahne varsa oynatıcının kutusu yok
+			now.setBackground(null); // oynatıcının kutusu yok: dalganın üstünde durur
+			now.setPadding(dp(4), dp(2), dp(10), 0);
 		}
 		FrameLayout art = new FrameLayout(ctx);
 		GradientDrawable ag = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -1518,13 +1563,18 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			song.setGravity(Gravity.CENTER_VERTICAL);
 			song.setVisibility(View.GONE);
 			phSongRow = song;
-			now.addView(song, new LinearLayout.LayoutParams(-1, -2));
+			now.addView(song, oneBuilt ? new LinearLayout.LayoutParams(-1, 0, 1f) : new LinearLayout.LayoutParams(-1, -2));
+			if (oneBuilt) song.addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, orr, ob) -> v.post(this::sizeOneCover));
 			FrameLayout slot = new FrameLayout(ctx);
 			slot.setPadding(0, 0, dp(8), 0);
 			slot.setVisibility(View.GONE);
 			slot.addView(line, new FrameLayout.LayoutParams(-1, dp(18), Gravity.CENTER_VERTICAL));
 			phLineSlot = slot;
-			nr.addView(slot, 0, new LinearLayout.LayoutParams(0, -1, 1f));
+			if (oneBuilt) { // ilerleme bütün ende, düğmeler ortada
+				slot.setPadding(0, 0, 0, 0);
+				now.addView(slot, new LinearLayout.LayoutParams(-1, dp(22)));
+				nr.setGravity(Gravity.CENTER);
+			} else nr.addView(slot, 0, new LinearLayout.LayoutParams(0, -1, 1f));
 			phNowRow = nr;
 			now.addView(nr, new LinearLayout.LayoutParams(-1, -2));
 			phOverlay = null;
@@ -1681,6 +1731,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phNowIcon.setImageResource(R.drawable.yi_live);
 		phNowPlate.addView(phNowIcon, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
 		phNowThumb = new ImageView(ctx); // çalan şarkının küçük kapağı (radyoda istasyonun resmi)
+		if (oneBuilt) YoldaOne.cover(phNowThumb);
 		phNowThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
 		phNowThumb.setContentDescription("Çalanın kapağı");
 		phNowThumb.setVisibility(View.GONE);
@@ -1688,11 +1739,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phNowThumb.setOutlineProvider(new android.view.ViewOutlineProvider() {
 			@Override
 			public void getOutline(View v, android.graphics.Outline o) {
-				o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(14));
+				o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(oneBuilt ? 24 : 14));
 			}
 		});
 		GradientDrawable edge = new GradientDrawable();
-		edge.setCornerRadius(dp(14));
+		edge.setCornerRadius(dp(oneBuilt ? 24 : 14));
 		edge.setStroke(Math.max(1, dp(1)), 0x59FFFFFF);
 		phNowThumb.setForeground(edge);
 		phNowPlate.addView(phNowThumb, new FrameLayout.LayoutParams(-1, -1));
@@ -1723,8 +1774,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		paintMain(ctx, phPlay, pb, 0xFFF6F1F4); // ana eylem: açık dolgu, koyu simge
 		phPlay.setImageTintList(ColorStateList.valueOf(mainInk(ctx, 0xFF2A1C33)));
 		phPlay.setPadding(dp(16), dp(16), dp(16), dp(16));
-		LinearLayout.LayoutParams ppl = new LinearLayout.LayoutParams(dp(60), dp(60));
-		ppl.leftMargin = ppl.rightMargin = dp(6);
+		LinearLayout.LayoutParams ppl = new LinearLayout.LayoutParams(dp(oneBuilt ? 66 : 60), dp(oneBuilt ? 66 : 60));
+		ppl.leftMargin = ppl.rightMargin = dp(oneBuilt ? 18 : 6);
 		nr.addView(phPlay, ppl);
 		phNext = nowCtl(ctx, R.drawable.yi_next, "Sonraki", v -> a.getMediaSessionCallback().onSkipToNext());
 		nr.addView(phNext, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -2116,7 +2167,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		});
 		dashRoad = null;
 		// Pano'daki canlı yol burada da: çalan yokken boş kutuda yalnız nota duruyordu
-		if (wide && !panoBuiltWithVideo) dashRoad = YoldaRoad.on(art, 16, YoldaRoad.PLAYER, 0, skyCalm(), a.isCarActivity());
+		if (wide && !panoBuiltWithVideo && me.aap.fermata.ui.view.YoldaWorld.on(ctx)) dashRoad = YoldaRoad.on(art, 16, YoldaRoad.PLAYER, 0, skyCalm(), a.isCarActivity());
 		addDashArtLayers(ctx, a, wide, art);
 		if (wide && !railWanted(ctx)) { // imza: oynatıcı alanının sağ alt köşesinde (v3'te sol sütunda)
 			FrameLayout.LayoutParams sgl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
@@ -3555,7 +3606,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.setClickable(true);
 		f.setContentDescription(c.title());
 		f.setOnClickListener(v -> {
-			if (oneRight != null) YoldaOne.flowFrom(oneRight, 0);
+			YoldaOne.flowFrom((oneRight != null) ? oneRight : v, 0);
 			open(c);
 		});
 		f.setOnLongClickListener(v -> {
@@ -3942,7 +3993,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		boolean dash = dashMode(), grid = !dash && gridMode();
 		boolean wide = wideScreen();
 		boolean pw = !grid && !dash && panoMode() && wide;
-		return (dash != dashBuilt) || (grid != gridBuilt) || (pw != panoWideBuilt) || ((pw && oneMode()) != oneBuilt) || (dash && (wide != dashInline));
+		return (dash != dashBuilt) || (grid != gridBuilt) || (pw != panoWideBuilt) || ((pw && oneMode()) != oneBuilt) || ((!pw && !grid && !dash && oneMode()) != oneTall) || (dash && (wide != dashInline));
 	}
 
 	private void checkStale(String why) {
@@ -4005,7 +4056,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private void addRecord(Context ctx, FrameLayout art) {
 		phRecord = null;
-		if (!YoldaMetal.on(ctx) || ((phRoad != null) && panoWideBuilt && !dashBuilt)) return; // yolda plak ufukta doğar
+		if (!YoldaMetal.on(ctx) || oneBuilt || ((phRoad != null) && panoWideBuilt && !dashBuilt)) return; // yolda plak ufukta doğar
 		phRecord = new YoldaRecord(ctx, getActivityDelegate().isCarActivity());
 		phRecord.setVisibility(View.GONE);
 		FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(-1, -1);
@@ -4046,6 +4097,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phNowThumb.setVisibility((art != null) ? View.VISIBLE : View.GONE);
 		}
 		if (song == (phSongRow.getVisibility() == View.VISIBLE)) return;
+		if (oneBuilt && (phArt != null)) phArt.setVisibility(song ? View.GONE : View.VISIBLE); // yer büyük kapağın
 		LinearLayout to = song ? phSongRow : phNowRow;
 		((ViewGroup) phNowPlate.getParent()).removeView(phNowPlate);
 		((ViewGroup) phNowTexts.getParent()).removeView(phNowTexts);
@@ -4056,7 +4108,29 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phSongRow.setVisibility(song ? View.VISIBLE : View.GONE);
 		phLineSlot.setVisibility(song ? View.VISIBLE : View.GONE);
 		phNowRow.setPadding(0, dp(song ? 4 : 10), 0, 0);
+		if (oneBuilt) {
+			phNowTitle.setTextSize(song ? 25 : 20);
+			phNowTag.setTextSize(song ? 17 : 14);
+			phNowTexts.setPadding(dp(song ? 6 : 0), 0, 0, 0);
+			root.post(this::sizeOneCover);
+		}
 		if (phRoad != null) phRoad.foot(song ? 122 : 76);
+	}
+
+	/** Tek Cam: kapak satırın boyunda bir kare (en çok enin %42'si); simge de onunla büyür. */
+	private void sizeOneCover() {
+		if (!oneBuilt || (phSongRow == null) || (phNowPlate == null) || (phNowPlate.getParent() != phSongRow)) return;
+		int s = Math.min(phSongRow.getHeight() - dp(4), Math.round(phSongRow.getWidth() * .42f));
+		if (s < dp(48)) return;
+		ViewGroup.LayoutParams l = phNowPlate.getLayoutParams();
+		if (l.width == s) return;
+		l.width = l.height = s;
+		phNowPlate.setLayoutParams(l);
+		if (phNowIcon != null) {
+			ViewGroup.LayoutParams il = phNowIcon.getLayoutParams();
+			il.width = il.height = Math.round(s * .42f);
+			phNowIcon.setLayoutParams(il);
+		}
 	}
 
 	private void updatePhoneLive() {
@@ -4554,7 +4628,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// Deste (yığın): video her zaman tam ekran; Pano'dan kalan "küçük pencere" anahtarı kapatılır
 		// (açık kalınca video ekranın sağında dar şeritte açılıyordu)
 		me.aap.fermata.ui.view.BodyLayout.yoldaInline = false;
-		panoWideBuilt = oneBuilt = false;
+		panoWideBuilt = oneBuilt = oneTall = false;
 		showVoiceOrb(true);
 		root.post(this::fixBodyMode);
 		root.postDelayed(this::fixBodyMode, 1500);
@@ -9258,6 +9332,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	@Override
 	public void onHiddenChanged(boolean hidden) {
 		super.onHiddenChanged(hidden);
+		if (!hidden && (oneBuilt || oneTall)) YoldaOne.homecoming();
 		if (!hidden && oneBuilt && (root != null)) root.post(() -> enterOne(false));
 		if (hidden) me.aap.fermata.ui.view.YoldaTubeInline.restore(); // Pano'daki YouTube görüntüsü yerine dönsün
 		showVoiceOrb(hidden || !(panoWideBuilt || gridBuilt || dashBuilt)); // başka sayfada yüzen mikrofon görünür; Izgara / Panel'in kendi mikrofonu var

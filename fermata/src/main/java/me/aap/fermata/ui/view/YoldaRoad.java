@@ -124,31 +124,6 @@ public final class YoldaRoad extends Drawable {
 		return y;
 	}
 
-	/** Tek Cam: oynatıcının kutusu yoktur, sahnenin üstünde durur; yazının arkasında yalnız kenarları eriyen bir gölge vardır. */
-	private boolean bare;
-
-	public YoldaRoad bare() {
-		bare = window;
-		return this;
-	}
-
-	private RadialGradient shadow;
-
-	private void open(Canvas c, boolean play) {
-		if (shadow == null) shadow = new RadialGradient(0, 0, 1, new int[]{0x99000000, 0x80000000, 0x38000000, 0x00000000},
-				new float[]{0f, .45f, .75f, 1f}, Shader.TileMode.CLAMP);
-		float half = Math.max(foot, 60 * d) * .5f;
-		m.setScale(w * .5f, half * 1.3f);
-		m.postTranslate(w * .5f, h - half);
-		shadow.setLocalMatrix(m);
-		p.setStyle(Paint.Style.FILL);
-		p.setColor(0xFF000000);
-		p.setShader(shadow);
-		c.drawRect(0, Math.max(0, h - half * 2.4f), w, h, p);
-		p.setShader(null);
-		if (play) equalizer(c, h * (1 - floor));
-	}
-
 	private final int[] at = new int[2], from = new int[2];
 	private Shader veil;
 	private float veilH, veilFoot;
@@ -243,7 +218,7 @@ public final class YoldaRoad extends Drawable {
 
 	/** Testler için: ufukta kapak görünüyor mu. */
 	public boolean coverShown() {
-		return (kind == PLAYER) && !bare && (YoldaArt.current() != null);
+		return (kind == PLAYER) && (YoldaArt.current() != null);
 	}
 
 	// ---- hesaplar (saf) ----
@@ -513,11 +488,8 @@ public final class YoldaRoad extends Drawable {
 		c.translate(b.left, b.top);
 		c.clipPath(clip);
 		if (window) {
-			if (bare) open(c, play);
-			else {
-				pane(c, play);
-				rim.draw(c);
-			}
+			pane(c, play);
+			rim.draw(c);
 			c.restoreToCount(sv);
 			unscheduleSelf(tick);
 			if (moves && play) scheduleSelf(tick, now + (YoldaGlow.holding(now) ? 100 : car ? 66 : 33));

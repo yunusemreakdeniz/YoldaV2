@@ -60,6 +60,7 @@ public final class YoldaLens {
 		this.bend = bend;
 		this.metal = metal;
 		this.waves = waves;
+		frosted = waves != null; // dalga camın içinden bulanık geçer, yazının arkasında çizgi kalmaz
 	}
 
 	private int w, h;
@@ -135,7 +136,7 @@ public final class YoldaLens {
 		k3 = c3;
 		if (waves != null) {
 			if (still == null) still = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-			paint(still, masks, base, c1, c2, c3, bend ? 0.8f : 0.5f);
+			paint(still, masks, base, c1, c2, c3, 0.16f); // kumaş öne çıksın: durağan kıvrımlar yalnız sezilir
 			flow();
 			return;
 		}

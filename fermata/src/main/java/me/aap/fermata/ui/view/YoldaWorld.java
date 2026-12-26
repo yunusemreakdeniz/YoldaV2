@@ -31,8 +31,9 @@ import me.aap.fermata.ui.fragment.YoldaRadar;
  */
 public final class YoldaWorld {
 	public static final String PREF = "world_bg";
-	public static final String LIVE = "live", PLAIN = "plain";
-	public static final String[][] KINDS = {{LIVE, "Canlı sahne"}, {PLAIN, "Sade ışık"}};
+	/** Dalga (varsayılan, kullanıcı isteği 26 Ara: hareketli yol beğenilmedi), hareketli yol ya da yalnız ışık. Eski "live" kaydı dalga sayılır. */
+	public static final String WAVES = "waves", LIVE = "road", PLAIN = "plain";
+	public static final String[][] KINDS = {{WAVES, "Dalga"}, {PLAIN, "Sade ışık"}, {LIVE, "Hareketli yol"}};
 	/** Resmin en çok kaç noktası olsun (≈2 MB). */
 	private static final int PIXELS = 450_000, FROST = 6;
 	private static final long FADE_MS = 700;
@@ -76,13 +77,19 @@ public final class YoldaWorld {
 		light.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
 	}
 
-	/** Seçili mi: yalnız Liquid görünümlerinde. */
+	/** Camın arkasında canlı bir zemin (dalga ya da yol) var mı: camlar onu bulanık gösterir. */
+	public static boolean backed(Context ctx) {
+		return YoldaGlass.liquid(ctx) && !PLAIN.equals(kind(ctx));
+	}
+
+	/** Hareketli yol seçili mi: yalnız Liquid görünümlerinde. */
 	public static boolean on(Context ctx) {
 		return YoldaGlass.liquid(ctx) && LIVE.equals(kind(ctx));
 	}
 
 	public static String kind(Context ctx) {
-		return PLAIN.equals(YoldaStyle.prefs(ctx).getString(PREF, LIVE)) ? PLAIN : LIVE;
+		String k = YoldaStyle.prefs(ctx).getString(PREF, WAVES);
+		return PLAIN.equals(k) ? PLAIN : LIVE.equals(k) ? LIVE : WAVES;
 	}
 
 	public static void setKind(Context ctx, String k) {

@@ -54,6 +54,12 @@ public final class YoldaRail extends LinearLayout {
 	private final LinearLayout mini;
 	private final TextView miniTitle, miniSub;
 	private final ImageView miniPlay;
+	/** Tek Cam: çalanın kapağı sol camda (ana sayfadan buraya uçar). */
+	private final ImageView miniArt;
+	private boolean wasHome = true;
+	/** Testler: çalan şarkının adı (gerçek ses olmadan). */
+	@Nullable
+	public static volatile String songForTest;
 	private final LinearLayout mic;
 	private final TextView micSub;
 	private final FrameLayout micDot;
@@ -209,6 +215,18 @@ public final class YoldaRail extends LinearLayout {
 		miniSub.setSingleLine(true);
 		miniSub.setEllipsize(TextUtils.TruncateAt.END);
 		mt.addView(miniSub);
+		miniArt = new ImageView(ctx);
+		miniArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		miniArt.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+		miniArt.setClipToOutline(true);
+		miniArt.setOutlineProvider(new android.view.ViewOutlineProvider() {
+			@Override
+			public void getOutline(View v, android.graphics.Outline o) {
+				o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(10));
+			}
+		});
+		miniArt.setVisibility(GONE);
+		mini.addView(miniArt, new LayoutParams(dp(38), dp(38)));
 		LayoutParams ml = new LayoutParams(0, -2, 1f);
 		ml.leftMargin = dp(4);
 		mini.addView(mt, ml);
@@ -354,6 +372,12 @@ public final class YoldaRail extends LinearLayout {
 		miniBg.setCornerRadius(dp(YoldaGlass.liquid(ctx) ? 24 : 16));
 		if (joined) mini.setBackground(null);
 		else YoldaGlass.paint(mini, miniBg);
+		sizeMini();
+		if (joined) {
+			miniPlay.setImageTintList(ColorStateList.valueOf(YoldaStyle.signal(ctx)));
+			YoldaOne.flat(miniPlay, 24);
+			return;
+		}
 		miniPlay.setImageTintList(ColorStateList.valueOf(YoldaGlass.primaryInk(ctx, 0xFF24151F)));
 		GradientDrawable pg = new GradientDrawable();
 		pg.setShape(GradientDrawable.OVAL);
@@ -415,11 +439,18 @@ public final class YoldaRail extends LinearLayout {
 			size(speedBox, -1, s ? 78 : 100);
 			size(speed, -1, s ? 44 : 58);
 			size(sign, s ? 50 : 58, s ? 50 : 58);
-			mini.setPadding(dp(8), dp(s ? 4 : 8), dp(6), dp(s ? 4 : 8));
-			size(miniPlay, s ? 34 : 40, s ? 34 : 40);
+			sizeMini();
 			miniSub.setVisibility(s ? GONE : VISIBLE);
 			updateSpeed();
 		});
+	}
+
+	/** Tek Cam'da oynat düğmesi 48 dp ve simgesi yalın; ötekilerde sütunun boyuna göre. */
+	private void sizeMini() {
+		int s = joined ? 48 : shortRail ? 34 : 40, pp = dp(joined ? 12 : 9), v = dp(joined ? 2 : shortRail ? 4 : 8);
+		size(miniPlay, s, s);
+		miniPlay.setPadding(pp, pp, pp, pp);
+		mini.setPadding(dp(joined ? 12 : 8), v, dp(joined ? 4 : shortRail ? 6 : 8), v);
 	}
 
 	private void size(View v, int wdp, int hdp) {
@@ -456,6 +487,10 @@ public final class YoldaRail extends LinearLayout {
 		int id = a.getActiveFragmentId();
 		// ana sayfa: kart içi (liste / seçici) açıkken değil; o zaman da Geri ve Ana sayfa görünür (çıkılamıyordu)
 		boolean home = (id == R.id.home_fragment) && !a.yoldaHomeInner();
+		if (home != wasHome) {
+			wasHome = home;
+			if (joined) moveCover(home);
+		}
 		int avail = Math.round(menu.getHeight() / getResources().getDisplayMetrics().density);
 		if (avail <= 0) avail = 160; // henüz ölçülmedi: yerleşimden sonra yeniden kurulur
 		Context ctx = getContext();
@@ -543,6 +578,8 @@ public final class YoldaRail extends LinearLayout {
 		return r;
 	}
 
+	@Nullable
+	private YoldaArt.Art shownArt;
 	private String lastClock = "";
 
 	private void updateClock() {
@@ -596,7 +633,7 @@ public final class YoldaRail extends LinearLayout {
 	private YoldaGauge gauge;
 
 	private void pickGauge(Context ctx) {
-		String want = YoldaMetal.gauge(ctx);
+		String want = (joined && !YoldaMetal.gaugePicked(ctx)) ? YoldaMetal.ARC : YoldaMetal.gauge(ctx);
 		boolean plain = YoldaMetal.PLAIN.equals(want);
 		if (plain ? (gauge == null) : ((gauge != null) && gauge.style().equals(want) && gauge.lit(ctx))) return;
 		if (gauge != null) speedBox.removeView(gauge);
@@ -628,13 +665,37 @@ public final class YoldaRail extends LinearLayout {
 		if (gauge != null) gauge.set(spd, lim, estimated, over, radar >= 0, speedSub.getText().toString());
 	}
 
+	/** Kapak ana sayfa ile sol cam arasında uçar. */
+	private void moveCover(boolean toHome) {
+		YoldaArt.Art art = YoldaArt.current();
+		int[] from = toHome ? YoldaOne.rect(miniArt) : YoldaOne.coverRect();
+		updateMini();
+		if ((art == null) || (from == null)) return;
+		View target = toHome ? YoldaOne.coverView() : miniArt;
+		if (target != null) postDelayed(() -> { // yeni yerleşim otursun
+			if (isAttachedToWindow() && (joined)) YoldaOne.fly(getRootView().findViewById(R.id.main_activity), art.bmp(), from, target);
+		}, 60);
+	}
+
 	/** Mini oynatıcı: çalan bir şey var ve görüntü alanda değil (yalnız ses / müzik / radyo). */
 	private void updateMini() {
 		MediaSessionCallback cb = a.getMediaSessionCallback();
 		MediaLib.PlayableItem pi = a.getCurrentPlayable();
 		BodyLayout b = a.getBody();
 		boolean on = (pi != null) && (b != null) && b.isFrameMode() && (cb.isPlaying() || !YoldaNowPlaying.isStopped(cb));
-		if (on) {
+		String fake = songForTest;
+		if (fake != null) on = true;
+		if (joined && wasHome) on = false; // ana sayfada oynatıcı zaten ortada: yer kısayollara
+		if (joined) {
+			YoldaArt.Art art = on ? YoldaArt.current() : null;
+			if (art != shownArt) {
+				shownArt = art;
+				miniArt.setImageBitmap((art == null) ? null : art.bmp());
+			}
+			miniArt.setVisibility((art != null) ? VISIBLE : GONE);
+		} else miniArt.setVisibility(GONE);
+		if (on && (pi == null)) miniTitle.setText(fake);
+		else if (on) {
 			String tt = YoldaNowPlaying.titleOf(cb);
 			miniTitle.setText((tt != null) ? tt : pi.getName());
 			miniSub.setText(pi.isVideo() ? "Yalnız ses · uzun bas: kapat" : "Çalıyor · uzun bas: kapat");

@@ -50,18 +50,21 @@ public final class YoldaGlow extends Drawable {
 	private final YoldaMetal.Tone metal;
 	@Nullable
 	private final YoldaWaves waves;
+	/** Dalganın temadan gelen rengi (metalde kullanılmaz) ve şu an göründüğü renk. */
+	private int waveColor, wavedAs;
 
-	/** Seçili Liquid Metal tonunun zemini. */
-	YoldaGlow(YoldaStyle.Theme t, YoldaMetal.Tone metal, float waveGain, boolean bend) {
+	/** Arkasında ipek dalga akan zemin: Liquid Metal'in tonunda ya da ({@code metal} yoksa) temanın renginde; {@code waveGain} 0: dalga yok. */
+	YoldaGlow(YoldaStyle.Theme t, @Nullable YoldaMetal.Tone metal, float waveGain, boolean bend) {
 		liquid = true;
 		this.metal = metal;
-		waves = (waveGain > 0) ? new YoldaWaves(metal, waveGain) : null;
+		waveColor = (metal != null) ? 0 : YoldaWorld.themeColor(t);
+		waves = (waveGain > 0) ? new YoldaWaves(seaTone(waveColor), waveGain) : null;
 		lens = new YoldaLens(bend, metal, waves);
 		base = t.base | 0xFF000000;
-		c1 = t1 = first1 = t.blobs[0];
-		c2 = t2 = first2 = t.blobs[1];
-		c3 = t.blobs[2];
-		YoldaStyle.glowTint = metal.lo();
+		c1 = t1 = first1 = (metal != null) ? t.blobs[0] : lit(t.blobs[0]);
+		c2 = t2 = first2 = (metal != null) ? t.blobs[1] : lit(t.blobs[1]);
+		c3 = (metal != null) ? t.blobs[2] : lit(t.blobs[2]);
+		if (metal != null) YoldaStyle.glowTint = metal.lo();
 	}
 
 	public YoldaGlow(YoldaStyle.Theme t, boolean liquid, boolean lensOn) {
@@ -93,7 +96,10 @@ public final class YoldaGlow extends Drawable {
 	}
 
 	private YoldaMetal.Tone seaTone(int c) {
-		if (metal != null) return metal;
+		return (metal != null) ? metal : tone(c);
+	}
+
+	private static YoldaMetal.Tone tone(int c) {
 		c |= 0xFF000000;
 		return new YoldaMetal.Tone("", towards(c, 0xFFFFFFFF, .78f), towards(c, 0xFFFFFFFF, .42f), c, c, c);
 	}
@@ -446,7 +452,7 @@ public final class YoldaGlow extends Drawable {
 
 	/** Canlı sahnede dalga var mı (testler). */
 	public boolean waving() {
-		return sea != null;
+		return (sea != null) || (waves != null);
 	}
 
 	/** Dalgalar akıyor mu (testler). */
@@ -455,18 +461,27 @@ public final class YoldaGlow extends Drawable {
 	}
 
 	/**
-	 * Dalgalar: çalan sesle kabarır, ses yokken telefonda yavaşça süzülür, araçta durur. Camların gördüğü görüntü
+	 * Dalgalar: çalan sesle kabarır, ses yokken ağır ağır süzülür (araçta daha seyrek kareyle). Camların gördüğü görüntü
 	 * çizgilerden seyrek yenilenir. Kaydırırken, radar uyarısında ve animasyonlar kapalıyken kare harcanmaz.
 	 */
 	private void drawWaves(Canvas c, Rect bd, long now, boolean motion) {
 		boolean car = minFrameMs > 0, go = motion && drift && !paused && (alert == 0), hold = holding(now);
 		boolean live = go && YoldaArt.playing(), more = false;
-		int gap = live ? (car ? 50 : 33) : 125;
+		int gap = live ? (car ? 50 : 33) : (car ? 80 : 50);
+		worldColor = waveColor;
+		int to = (alert != 0) ? alert : (metal != null) ? 0 : sceneColor(); // uyarıda bütün kumaş uyarının renginde; yoksa çalan kapağın ya da temanın
+		if (to != wavedAs) {
+			boolean ease = go && (metal == null) && (wavedAs != 0) && (far(wavedAs, to) > 24);
+			wavedAs = ease ? towards(wavedAs, to, .14f) : to;
+			waves.tint((alert != 0) ? tone(alert) : seaTone(wavedAs));
+			if (!ease) lens.flow();
+		}
 		if (go && !hold) {
 			if (now - steppedAt >= gap - 6) {
-				more = waves.step(now, live, !car);
+				more = waves.step(now, live, true); // ses yokken de ağır ağır süzülür
+				beat = live ? waves.swell() : 0f;
 				if (more) steppedAt = now;
-				if (more && (now - flowedAt >= (car ? 150 : live ? 66 : 125))) {
+				if (more && (now - flowedAt >= (live ? (car ? 150 : 80) : (car ? 400 : 250)))) {
 					flowedAt = now;
 					lens.flow();
 				}
@@ -477,6 +492,9 @@ public final class YoldaGlow extends Drawable {
 		c.translate(bd.left, bd.top);
 		waves.draw(c, bd.width(), bd.height(), android.content.res.Resources.getSystem().getDisplayMetrics().density, false);
 		c.restore();
+		int scene = YoldaSky.current(); // dalganın önünde yalnız yağan görünür; elle seçilen efekt her zaman
+		if ((scene != YoldaSky.NONE) && (!"auto".equals(YoldaSky.mode) || (scene == YoldaSky.RAIN) || (scene == YoldaSky.STORM) || (scene == YoldaSky.SNOW)))
+			YoldaSky.draw(c, sky, bd, scene, go ? ((now - start) / 1000f) : 0f);
 		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
 		unscheduleSelf(tick);
 		if (more) scheduleSelf(tick, Math.max(now + 8, steppedAt + gap));

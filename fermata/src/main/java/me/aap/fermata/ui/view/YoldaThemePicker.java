@@ -140,14 +140,15 @@ public final class YoldaThemePicker extends FrameLayout {
 				YoldaWorld.setKind(ctx, k);
 				YoldaStyle.invalidateBackdrop();
 			});
-			col.addView(note(ctx, YoldaWorld.on(ctx) ? "Camın arkasında yol, gökyüzü ve ışık izleri. Rengi temadan ya da çalan kapaktan gelir, müzikle parlar, hızınla akar; radar uyarısında durur."
-					: metal ? "Camın arkasında metal ışık ve dalgalar." : "Camın arkasında temanın ışığı."));
+			col.addView(note(ctx, YoldaWorld.WAVES.equals(YoldaWorld.kind(ctx)) ? "Camın arkasında ipek gibi akan dalgalar. Rengi temadan ya da çalan kapaktan gelir, sesle kabarır; radar uyarısında durur."
+					: YoldaWorld.on(ctx) ? "Camın arkasında yol, gökyüzü ve ışık izleri. Rengi temadan ya da çalan kapaktan gelir, müzikle parlar, hızınla akar; radar uyarısında durur."
+					: metal ? "Camın arkasında metal ışık." : "Camın arkasında temanın ışığı."));
 		}
 		if (metal) metalOptions(ctx);
 		else col.addView(note(ctx, (YoldaGlass.LENS.equals(glass) && !YoldaLens.supported())
 				? "Bütün temalarda geçerli. Işığın bükülmesi Android 13 ister; bu telefonda saydam kart ve kalın kenar görünür."
 				: "Bütün temalarda geçerli; rengi seçtiğin temadan alır."));
-		if (!metal && YoldaWorld.on(ctx)) waves(ctx);
+		if (!metal && YoldaWorld.backed(ctx)) waves(ctx);
 
 		gauges(ctx);
 
@@ -338,7 +339,7 @@ public final class YoldaThemePicker extends FrameLayout {
 				: !YoldaMetal.LENS.equals(kind) ? "Dalgalar kartların arkasından yumuşak geçer."
 				: YoldaLens.supported() ? "Dalgalar kartların kenarında bükülür."
 				: "Işığın bükülmesi Android 13 ister; bu telefonda saydam kart ve kalın kenar görünür."));
-		waves(ctx);
+		if (YoldaWorld.backed(ctx)) waves(ctx);
 	}
 
 	/** Sese göre kabaran dalgalar: Liquid Metal'de ve canlı sahnede. */

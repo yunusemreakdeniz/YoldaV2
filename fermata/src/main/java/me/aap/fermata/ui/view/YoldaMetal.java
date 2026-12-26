@@ -24,6 +24,8 @@ public final class YoldaMetal {
 	public static final String LIVE = "live", CALM = "calm", OFF = "off";
 	public static final String[][] WAVES = {{LIVE, "Canlı"}, {CALM, "Sakin"}, {OFF, "Kapalı"}};
 	public static final String PLAIN = "plain", DROP = "drop", FRAME = "frame", TUBE = "tube", BADGE = "badge";
+	/** Tek Cam'ın göstergesi: seçim yapılmadıysa orada bu kullanılır. */
+	static final String ARC = "arc";
 	public static final String[][] GAUGES = {{FRAME, "Çerçeve"}, {DROP, "Damla"}, {TUBE, "Tüp"}, {BADGE, "Rozet"}, {PLAIN, "Sade"}};
 
 	/** Metalin tonları: parlak uç, gövde, gölge, en koyu ve üstüne yazılan mürekkep. */
@@ -100,6 +102,11 @@ public final class YoldaMetal {
 	/** Hız göstergesinin biçimi; seçilmediyse Liquid Metal'de Çerçeve, öteki görünümlerde bugünkü sade düzen. */
 	public static String gauge(Context ctx) {
 		return pick(ctx, PREF_GAUGE, on(ctx) ? FRAME : PLAIN, GAUGES);
+	}
+
+	/** Kullanıcı göstergeyi kendisi seçti mi. */
+	static boolean gaugePicked(Context ctx) {
+		return prefs(ctx).contains(PREF_GAUGE);
 	}
 
 	public static void setGauge(Context ctx, String g) {
