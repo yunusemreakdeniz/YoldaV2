@@ -2445,7 +2445,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		LinearLayout tx = new LinearLayout(ctx);
 		tx.setOrientation(LinearLayout.VERTICAL);
-		TextView ti = fitText(ctx, 17, 12, 1, true, K_TEXT, c.title(), YoldaDeck.shortName(c));
+		TextView ti = fitText(ctx, 17, 10.5f, 1, true, K_TEXT, c.title(), YoldaDeck.shortName(c)); // 640×480'de kutu 92 dp
 		ti.setIncludeFontPadding(false);
 		ti.setGravity(Gravity.CENTER_VERTICAL);
 		tx.addView(ti, new LinearLayout.LayoutParams(-1, Math.round(ti.getTextSize() * 1.3f)));
@@ -3440,8 +3440,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		big.setPadding(0, dp(3), 0, dp(3));
 		tx.addView(big);
 		boolean alert = (g != null) && !g.l2().isEmpty();
-		TextView note = (g != null) ? fitText(ctx, 13, 11, 1, false, alert ? g.color() : K_SUB, alert ? new CharSequence[]{g.l1() + " · " + g.l2(), g.l2(), g.l1()}
-				: new CharSequence[]{g.l1(), YoldaDeck.shortNote(c.type())}) : tileSub(ctx, c, lk, 13);
+		TextView note = (g != null) ? fitText(ctx, 13, 11, 1, false, alert ? g.color() : K_SUB, alert ? new CharSequence[]{g.l1() + " · " + g.l2(), g.l2(), g.l1(), ""}
+				: new CharSequence[]{g.l1(), YoldaDeck.shortNote(c.type()), ""}) : tileSub(ctx, c, lk, 13);
 		note.setIncludeFontPadding(false);
 		tx.addView(note);
 		// iki satıra çıkan uzun ad alçak kartta notu yarım bırakmasın: o zaman not gizlenir
@@ -3505,7 +3505,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.addView(head, new LinearLayout.LayoutParams(-1, -2));
 		f.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1f));
 		// ad ve alt yazı her kartta aynı boyda, aynı çizgide: sığmayan ad kısa adıyla, sığmayan bilgi kısa haliyle yazılır
-		TextView ti = fitText(ctx, 17, 12, 1, true, K_TEXT, c.title(), YoldaDeck.shortName(c));
+		TextView ti = fitText(ctx, 17, 10.5f, 1, true, K_TEXT, c.title(), YoldaDeck.shortName(c)); // 640×480'de kutu 92 dp
 		ti.setIncludeFontPadding(false);
 		ti.setGravity(Gravity.CENTER_VERTICAL);
 		f.addView(ti, new LinearLayout.LayoutParams(-1, Math.round(ti.getTextSize() * 1.3f)));
@@ -7004,9 +7004,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private View textBody(Context ctx, String main, @Nullable CharSequence l2, int l2Color, int room) {
 		LinearLayout col = vbox(ctx);
 		boolean xl = bigCard() && (room >= 140);
-		int ts = xl ? 29 : lowFx ? 21 : 19;
+		int ts = xl ? 29 : lowFx ? 21 : 19, under = (l2 != null) ? 32 : 0;
+		// uzun başlık tek satırda "kurum ve k…" diye kesilmesin: iki satır sığana dek yazı küçülür
+		if ((main.length() > 32) && (room - under >= 2 * 19 * 1.3f)) while ((ts > 19) && (2 * ts * 1.3f > room - under)) ts--;
 		TextView t = text(ctx, main, ts, true, 0xFFFFFFFF);
-		int lines = Math.max(1, Math.min(3, (room - ((l2 != null) ? 24 : 0)) / Math.round(ts * 1.4f)));
+		int two = (2 * ts * 1.3f <= room - under) ? 2 : 1;
+		int lines = Math.max(two, Math.min(3, (room - ((l2 != null) ? 24 : 0)) / Math.round(ts * 1.4f)));
 		t.setMaxLines(lines);
 		t.setEllipsize(TextUtils.TruncateAt.END);
 		col.addView(t);
@@ -10278,6 +10281,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		v.addView(sub);
 		if ((cardScene != null) && wideCard() && !fz.row() && !editing) { // şablonu olmayan kart (Sürüş, Ekle, kanal)
 			sceneSub(sub, fz);
+			if (YoldaDeck.ADD.equals(c.type())) { // altında düğme yok: yazı öbür kartlardaki gibi ortada (altındaki boş alanı alır)
+				((LinearLayout.LayoutParams) sub.getLayoutParams()).height = 0;
+				((LinearLayout.LayoutParams) sub.getLayoutParams()).weight = 100f;
+				sub.setPadding(0, 0, 0, 0);
+				sub.setGravity(Gravity.CENTER_VERTICAL);
+			}
 			cardScene.power(1f).between(dp(fz.pad() + fz.chip() - 4), YoldaDeck.ADD.equals(c.type()) ? 0 : (primaryH(ctx, fz) + dp(fz.pad() + 6)));
 		}
 		fade.add(sub);

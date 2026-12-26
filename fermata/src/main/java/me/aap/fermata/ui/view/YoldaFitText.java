@@ -36,6 +36,11 @@ public final class YoldaFitText extends TextView {
 		return widths.length - 1;
 	}
 
+	private static float width(TextPaint p, CharSequence s, float size) {
+		p.setTextSize(size);
+		return (float) Math.ceil(p.measureText(s, 0, s.length()));
+	}
+
 	@Override
 	protected void onMeasure(int ws, int hs) {
 		int room = MeasureSpec.getSize(ws) - getTotalPaddingLeft() - getTotalPaddingRight();
@@ -47,14 +52,17 @@ public final class YoldaFitText extends TextView {
 			for (int i = 0; i < w.length; i++) w[i] = p.measureText(opts[i], 0, opts[i].length());
 			int n = pick(w, room - 1);
 			if ((n == w.length - 1) && (w[n] == 0)) for (int i = 0; i < n; i++) // boş yazmadan önce küçülterek dene
-				if ((w[i] > 0) && (w[i] * min / base <= room - 2)) {
+				if ((w[i] > 0) && (width(p, opts[i], min) <= room - 1)) {
 					n = i;
 					break;
 				}
 			float size = (w[n] <= room - 1) ? base : Math.max(min, base * (room - 2) / w[n]);
+			// düşük yoğunluklu ekranda harf genişliği tam piksele yuvarlanır: küçülen yazı hesaptan geniş çıkıp yarım kalıyordu
+			while ((size < base) && (size > min) && (width(p, opts[n], size) > room - 1)) size = Math.max(min, size - 0.25f);
+			boolean fits = (w[n] == 0) || (width(p, opts[n], size) <= room);
 			if (!TextUtils.equals(getText(), opts[n])) setText(opts[n]);
 			if (getTextSize() != size) setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
-			int l = (w[n] * size / base > room) ? lines : 1;
+			int l = fits ? 1 : lines;
 			if (getMaxLines() != l) setMaxLines(l);
 		}
 		super.onMeasure(ws, hs);
