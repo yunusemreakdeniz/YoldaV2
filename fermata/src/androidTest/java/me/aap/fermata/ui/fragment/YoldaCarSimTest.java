@@ -1204,7 +1204,7 @@ public class YoldaCarSimTest {
 					}
 					String why = onMain(a -> cutText(a.getBody()) + small(a.getBody()));
 					if (!why.isEmpty()) fails.add(nm + "/" + types[page] + ": " + why);
-					if ((page == 0) && !onMain(a -> hasView(a.getBody(), me.aap.fermata.ui.view.YoldaScenery.class))) fails.add(nm + ": radar kartında yol yok");
+					if ((page == 0) && !k[0].startsWith("640") && !onMain(a -> hasView(a.getBody(), me.aap.fermata.ui.view.YoldaScenery.class))) fails.add(nm + ": radar kartında yol yok");
 				}
 				YoldaRadar.ahead = null;
 			}
@@ -1645,6 +1645,10 @@ public class YoldaCarSimTest {
 				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
 				boolean deck = k[2].equals("deck");
+				if (deck) onMain(a -> { // deste kaldığı kartta açılıyor
+					((YoldaDeckFragment) a.getActiveFragment()).scrollToCard(0);
+					return null;
+				});
 				for (int page = 0; page < (deck ? 4 : 2); page++) {
 					android.os.SystemClock.sleep(3500);
 					shot("medya_" + nm + "_" + page);

@@ -349,16 +349,34 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (homeCardBtn.getVisibility() != vis) homeCardBtn.setVisibility(vis);
 	}
 
+	/** Son kaymanın sırası; parmakla kaydırılınca ya da yeni hedef gelince eski denetim boşa düşer. */
+	private int glide;
+
+	/**
+	 * Karta kayarak git. Uzaktaki karta önce yakınına atlanır: kayma çok kartı birden geçince hedefi aşıp başka kartta
+	 * duruyordu (12 yerine 19. kart, 28 Ara). Yine de varamadıysa doğrudan gidilir.
+	 */
+	private void glideTo(int to) {
+		androidx.recyclerview.widget.RecyclerView l = list;
+		if ((l == null) || (to < 0)) return;
+		int seq = ++glide;
+		int from = centerPosition();
+		if ((from >= 0) && (Math.abs(to - from) > 2) && (l.getLayoutManager() instanceof LinearLayoutManager m)) {
+			m.scrollToPositionWithOffset((to > from) ? (to - 1) : (to + 1), 0);
+			l.post(() -> {
+				if (list == l) l.smoothScrollToPosition(to);
+			});
+		} else l.smoothScrollToPosition(to);
+		l.postDelayed(() -> {
+			if ((glide == seq) && (list == l) && isAdded() && (l.getScrollState() == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE) && (centerPosition() != to))
+				scrollToCard(to);
+		}, 1200);
+	}
+
 	/** Ana karta (seçilmediyse ilk karta) kayarak dön. */
 	public void goHomeTarget() {
 		if ((list == null) || (deck == null) || (deck.size() == 0)) return;
-		int to = Math.min(homeTarget(), deck.size() - 1), from = centerPosition();
-		list.smoothScrollToPosition(to);
-		androidx.recyclerview.widget.RecyclerView l = list;
-		l.postDelayed(() -> { // o sırada bir kart yenilenirse kayma yarıda kalabiliyor: hiç kımıldamadıysa doğrudan git
-			if ((list == l) && isAdded() && (l.getScrollState() == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE)
-					&& (centerPosition() == from) && (from != to)) scrollToCard(to);
-		}, 900);
+		glideTo(Math.min(homeTarget(), deck.size() - 1));
 	}
 
 	/** Ortadaki kart ana kart değilse (ve ana kart seçildiyse) true: kapsülde ⌂ görünsün. */
@@ -866,7 +884,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				YoldaStyle.toast(ctx, "Yakında deprem: " + YoldaQuake.line(q, System.currentTimeMillis()));
 				int i = deck.indexOf(YoldaDeck.QUAKE);
 				if (!phoneBuilt && !editing && (list != null) && (list.getScrollState() == RecyclerView.SCROLL_STATE_IDLE))
-					list.smoothScrollToPosition(i);
+					glideTo(i);
 			});
 			minuteCards(ctx);
 			h.postDelayed(this, 60_000L);
@@ -4557,7 +4575,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if ((deck == null) || (list == null)) return null;
 		int i = centerPosition() + dir;
 		if ((i < 0) || (i >= deck.size())) return null;
-		list.smoothScrollToPosition(i);
+		glideTo(i);
 		return deck.get(i).title();
 	}
 
@@ -4568,7 +4586,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int i = deck.find(spoken);
 		if (i < 0) return null;
 		YoldaDeck.Card c = deck.get(i);
-		list.smoothScrollToPosition(i);
+		glideTo(i);
 		list.postDelayed(() -> {
 			if (isAdded()) open(c);
 		}, 450);
@@ -4598,7 +4616,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if ((deck == null) || (list == null)) return null;
 		int i = deck.find(spoken);
 		if (i < 0) return null;
-		list.smoothScrollToPosition(i);
+		glideTo(i);
 		return deck.get(i).title();
 	}
 
@@ -4717,7 +4735,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	public boolean goHomeCard() {
 		int hc = homeCardIndex();
 		if ((hc < 0) || (list == null)) return false;
-		list.smoothScrollToPosition(hc);
+		glideTo(hc);
 		return true;
 	}
 
@@ -5309,6 +5327,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					me.aap.fermata.ui.view.YoldaGlow.hold(400);
 					showDots();
 				}
+				if (state == RecyclerView.SCROLL_STATE_DRAGGING) glide++;
 				if (state == RecyclerView.SCROLL_STATE_IDLE) {
 					int p = centerPosition();
 					if (p >= 0) prefs(rv.getContext()).edit().putInt(PREF_POS, p).apply();
@@ -7385,7 +7404,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				if (!Double.isNaN(YoldaRadar.lat)) {
 					double m = YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pk[0], pk[1]);
 					big = spanUnits(YoldaDriveCore.distText(m));
-					l1 = "Yürüyerek " + YoldaCardStats.walkMin(m) + " dk · " + ago + " önce";
+					l1 = (m > 8000) ? (ago + " önce park ettin") : ("Yürüyerek " + YoldaCardStats.walkMin(m) + " dk · " + ago + " önce"); // başka şehirdeyken "133252 dk" yazıyordu
 				} else {
 					big = spanUnits(ago);
 					l1 = "park edeli";
@@ -8810,7 +8829,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!Double.isNaN(YoldaRadar.lat)) {
 			double m = YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pk[0], pk[1]);
 			big = spanUnits(YoldaDriveCore.distText(m));
-			l1 = "Yürüyerek " + YoldaCardStats.walkMin(m) + " dk · " + ago + " önce";
+			l1 = (m > 8000) ? (ago + " önce park ettin") : ("Yürüyerek " + YoldaCardStats.walkMin(m) + " dk · " + ago + " önce"); // başka şehirdeyken "133252 dk" yazıyordu
 		} else {
 			big = spanUnits(ago);
 			l1 = "park edeli";
@@ -10980,7 +10999,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					"Tema, Merhaba Yolda, reklam engelleyici ve dahası");
 			case YoldaDeck.ADD -> new Look(0xFFA78BFA, 0xFF5B21B6, R.drawable.yi_add, true, "EKLE",
 					"TV, radyo, YouTube kanalı ya da web sayfası kartı ekle" + ((removedCount() > 0)
-							? (" · kaldırılan " + removedCount() + " kart geri getirilebilir") : ""));
+							? (" · kaldırılan " + removedCount() + " kart da burada") : ""));
 			case YoldaDeck.TV_CHANNEL -> new Look(0xFF2563EB, 0xFF172554, R.drawable.yi_tv, true, "TV KANALI",
 					"Dokun, hemen açılsın");
 			case YoldaDeck.RADIO_CHANNEL, YoldaDeck.RADIO_STREAM -> new Look(0xFFF59E0B, 0xFF9A3412, R.drawable.yi_live,
@@ -11097,7 +11116,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.setOnClickListener(v -> {
 			if (editing) return;
 			if (centerPosition() != pos) { // yandaki karta dokununca önce ortaya gelir
-				list.smoothScrollToPosition(pos);
+				glideTo(pos);
 				return;
 			}
 			open(c);
