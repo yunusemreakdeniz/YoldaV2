@@ -2080,7 +2080,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 		addDashTiles(ctx, wdp, wide, col);
 		if (rail) {
-			View w = railWrap(ctx, a, "Panel", outer);
+			View w = railWrap(ctx, a, outer);
 			updatePhoneLive();
 			return w;
 		}
