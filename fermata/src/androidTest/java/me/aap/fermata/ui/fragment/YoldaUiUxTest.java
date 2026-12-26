@@ -1359,7 +1359,11 @@ public class YoldaUiUxTest {
 		});
 		waitIdle(1500);
 		issues.addAll(audit("simdi_caliyor_arac"));
+		// sol sütun tam örtülüyken gizli, kapanınca geri gelir (arkada açık kalıyordu, 26 Ara)
+		if (onMain(a -> a.getYoldaRail().getVisibility() == View.VISIBLE)) issues.add("Şimdi çalıyor açıkken sütun arkada görünür");
 		onMain(YoldaNowPlaying::hide);
+		waitIdle(1000);
+		if (onMain(a -> a.getYoldaRail().getVisibility() != View.VISIBLE)) issues.add("Şimdi çalıyor kapanınca sütun geri gelmedi");
 		YoldaNowPlaying.clearExpected();
 		assertTrue(fmt(issues), issues.isEmpty());
 	}

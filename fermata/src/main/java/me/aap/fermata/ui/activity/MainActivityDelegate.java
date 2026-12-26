@@ -2679,7 +2679,9 @@ public class MainActivityDelegate extends ActivityDelegate
 				yoldaPageBar.setLayoutParams(hl);
 			}
 		}
-		int vis = show ? VISIBLE : GONE;
+		// "Şimdi çalıyor" açılışını bitirip her yeri örttüyse sütun gizli (gövde de o an gizlenir)
+		boolean covered = (b.getVisibility() == View.INVISIBLE) && me.aap.fermata.ui.view.YoldaNowPlaying.isShown(this);
+		int vis = !show ? GONE : covered ? View.INVISIBLE : VISIBLE;
 		if (r.getVisibility() != vis) r.setVisibility(vis);
 		if (r.getLayoutParams() instanceof ConstraintLayout.LayoutParams rl) {
 			int top = me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, isCarActivity() ? 14 : 18);

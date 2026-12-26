@@ -406,7 +406,9 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		if ((nb != null) && !YoldaStyle.DECK) nb.setVisibility(INVISIBLE); // sesli düğme menüyle birlikte gizlenir
 		View body = a.getBody();
 		if (body != null) v.postDelayed(() -> {
-			if ((v.getTag(TAG_KEY) != null) && v.isAttachedToWindow()) body.setVisibility(INVISIBLE);
+			if ((v.getTag(TAG_KEY) == null) || !v.isAttachedToWindow()) return;
+			body.setVisibility(INVISIBLE);
+			a.applyYoldaRail(); // sol sütun da tamamen örtüldü: arkada boşuna çizilmesin
 		}, 300);
 		v.setAlpha(0f);
 		v.setTranslationY(v.dp(48));
@@ -424,6 +426,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		v.setTag(TAG_KEY, null);
 		View body = a.getBody();
 		if (body != null) body.setVisibility(VISIBLE);
+		a.applyYoldaRail(); // sütun kapanış boyunca arkada hazır dursun
 		v.animate().alpha(0f).translationY(v.dp(48)).setDuration(180).withEndAction(() -> {
 			g.removeView(v);
 			YoldaIdleClock.overlayClosed(a); // bekleme saati açıksa gövde gizli kalsın (siyah şerit)
@@ -777,6 +780,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 				: new LinearLayout.LayoutParams(-1, -2);
 		if (wide) ilp.leftMargin = dp(32);
 		else ilp.topMargin = dp(20);
+		body.setClipChildren(false); // "Sıradaki" yokken oynat düğmesinin ışığı sütunun altında düz çizgiyle kesiliyordu
 		body.addView(info, ilp);
 
 		seek.setListener(new YoldaSeekLine.Listener() {
@@ -822,6 +826,8 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 			try {
 				View b = MainActivityDelegate.get(getContext()).getBody();
 				if (b != null) b.setVisibility(VISIBLE);
+				View r = MainActivityDelegate.get(getContext()).getYoldaRail();
+				if ((r != null) && (r.getVisibility() == INVISIBLE)) r.setVisibility(VISIBLE);
 			} catch (Throwable ignore) {
 			}
 		}
