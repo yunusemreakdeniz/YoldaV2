@@ -769,7 +769,7 @@ public class YoldaCarSimTest {
 	 */
 	@Test
 	public void aracDesteKartlari() {
-		String[][] runs = {{"800x480", me.aap.fermata.ui.view.YoldaGlass.CLASSIC, ""}, {"800x384", me.aap.fermata.ui.view.YoldaGlass.CLASSIC, "384_"}, {"800x384", me.aap.fermata.ui.view.YoldaGlass.METAL, "384_metal_"}};
+		String[][] runs = {{"800x480", me.aap.fermata.ui.view.YoldaGlass.CLASSIC, ""}, {"800x384", me.aap.fermata.ui.view.YoldaGlass.CLASSIC, "384_"}, {"800x384", me.aap.fermata.ui.view.YoldaGlass.LIQUID, "384_liquid_"}, {"800x384", me.aap.fermata.ui.view.YoldaGlass.METAL, "384_metal_"}};
 		List<String> fails = new ArrayList<>();
 		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
 		try {
@@ -804,6 +804,61 @@ public class YoldaCarSimTest {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
 		}
 		assertTrue("Araç destesi: " + fails, fails.isEmpty());
+	}
+
+	/** Pano ve Izgara kutularının hepsi (canlı sahneler) kullanıcının ekranında: yazı yarım kalmaz. */
+	@Test
+	public void kutuSahneleri() {
+		List<String> fails = new ArrayList<>();
+		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
+		try {
+			for (String look : new String[]{me.aap.fermata.ui.view.YoldaGlass.CLASSIC, me.aap.fermata.ui.view.YoldaGlass.LIQUID, me.aap.fermata.ui.view.YoldaGlass.METAL}) {
+				carSize("800x384");
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
+				for (String view : new String[]{"pano", "grid", "dash"}) {
+					setCarView(view);
+					if (scenario != null) scenario.close();
+					scenario = ActivityScenario.launch(MainActivity.class);
+					scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+					waitIdle(7000);
+					String size = wrongSize("800x384");
+					if (!size.isEmpty()) fails.add(size);
+					for (int page = 0; page < (view.equals("pano") ? 9 : 5); page++) {
+						int p = page;
+						boolean more = onMain(a -> {
+							android.widget.ScrollView sv = tallest(a.getBody());
+							if (sv == null) return false;
+							int y = p * Math.round(sv.getHeight() * 0.9f), max = sv.getChildAt(0).getHeight() - sv.getHeight();
+							sv.scrollTo(0, Math.min(y, max));
+							return y < max;
+						});
+						waitIdle(900);
+						shot("kutu_" + look + "_" + view + "_" + page);
+						if (!more) break;
+					}
+				}
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
+		}
+		assertTrue("Kutular: " + fails, fails.isEmpty());
+	}
+
+	/** En çok kayan dikey alan (kart kutuları). */
+	private static android.widget.ScrollView tallest(View root) {
+		List<View> all = new ArrayList<>();
+		collectAll(root, all);
+		android.widget.ScrollView best = null;
+		int most = 0;
+		for (View v : all) {
+			if (!(v instanceof android.widget.ScrollView s) || !s.isShown() || (s.getChildCount() == 0)) continue;
+			int over = s.getChildAt(0).getHeight() - s.getHeight();
+			if (over > most) {
+				most = over;
+				best = s;
+			}
+		}
+		return best;
 	}
 
 	/** Canlı yol: Pano oynatıcısı ve Navigasyon kartı; gündüz, akşam, gece, dönüş, radar; Klasik ve metal. */

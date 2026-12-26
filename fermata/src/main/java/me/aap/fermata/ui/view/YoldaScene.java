@@ -444,9 +444,9 @@ public final class YoldaScene extends Drawable {
 			seg(-60, 0, 60, 0, 1, H, .25);
 			seg(0, -60, 0, 60, 1, H, .25);
 			double a = t * 1.7;
-			for (int i = 0; i < 26; i++) {
-				double q = a - i * .045;
-				seg(0, 0, cos(q) * 59, sin(q) * 59, 3.4, A, .34 * (1 - i / 26.0));
+			for (int i = 0; i < 24; i++) { // taramanın arkasında uzun, sönen iz
+				ink(H, .42 * Math.pow(1 - i / 24.0, 1.6));
+				c.drawArc(-59, -59, 59, 59, (float) Math.toDegrees(a) - 5 * (i + 1), 5.3f, true, p);
 			}
 			seg(0, 0, cos(a) * 60, sin(a) * 60, 2.2, W, .95);
 			for (int i = 0; i < 5; i++) {
@@ -598,10 +598,10 @@ public final class YoldaScene extends Drawable {
 		}
 		if (s.equals("prayer")) { // cami silueti, hilal, yıldızlar
 			for (int i = 0; i < 26; i++) circ(-130 + 240 * rnd(i, 1), -68 + 66 * rnd(i, 2), .7 + rnd(i, 3), W, .35 + .5 * abs(sin(t * .8 + i)));
-			glow(48, -38, 58, 0xFFFFE8B0, .75);
-			mv(56, -58);
-			cb(28, -62, 24, -20, 54, -20);
-			cb(40, -28, 40, -50, 56, -58);
+			glow(84, -42, 50, 0xFFFFE8B0, .75);
+			mv(92, -62);
+			cb(64, -66, 60, -24, 90, -24);
+			cb(76, -32, 76, -54, 92, -62);
 			cl();
 			fillP(0xFFFFF1CF, 1);
 			hills(66, 16, 2, mix(B, 0xFF05060A, .55), .9);
@@ -946,8 +946,12 @@ public final class YoldaScene extends Drawable {
 				if (f <= 0) continue;
 				mv(-34, -37 + l * 19);
 				double len = (l == 3) ? 40 : 66 - 9 * l;
-				for (int i = 0; i <= 40 * f; i++) ln(-34 + i * len / 40, -38 + l * 19 - 4.6 * sin(i * 1.05 + l) * abs(cos(i * .21 + l)));
-				penP(2.3, mix(B, 0xFF1A1020, .35), 1);
+				for (int i = 1; i <= 48 * f; i++) { // sözcükler: aralarında boşluk, yumuşak el yazısı
+						double x = -34 + i * len / 48, y = -38 + l * 19 - (2.4 + 1.6 * rnd(i / 4, l)) * sin(i * .95);
+						if ((i + 5 * l) % 17 < 2) path.moveTo((float) x, (float) y);
+						else ln(x, y);
+					}
+				penP(1.8, mix(B, 0xFF1A1020, .35), .9);
 				px = -34 + f * len;
 				py = -38 + l * 19;
 			}
