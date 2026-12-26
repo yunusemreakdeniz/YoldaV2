@@ -3199,7 +3199,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		int want = Math.max(own, px);
 		if ((r != null) && (r[0] == own) && (r[1] == want) && (list.getPaddingBottom() == want)) return;
 		barRoom.put(list, new int[]{own, want});
-		if (list instanceof ViewGroup g) g.setClipToPadding(false);
+		if (list instanceof android.view.ViewGroup g) g.setClipToPadding(false);
 		list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(), want);
 	}
 
@@ -3222,7 +3222,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				if ((v.getWidth() > host.getWidth() / 2) && (xy[1] + v.getHeight() >= floor)) return v;
 				continue;
 			}
-			if ((v instanceof ViewGroup g) && !(v instanceof android.webkit.WebView)) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+			if ((v instanceof android.view.ViewGroup g) && !(v instanceof android.webkit.WebView)) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
 		}
 		return null;
 	}
