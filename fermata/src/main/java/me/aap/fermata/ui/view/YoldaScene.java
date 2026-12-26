@@ -45,8 +45,10 @@ public final class YoldaScene extends Drawable {
 	private final int turn = born++;
 	/** Kutuların canlanma sırası: her birine bu kadar süre, tur bu kadar kutuluk. */
 	private static final int TURN_MS = 2800, TURNS = 4;
-	private float power = 1f;
-	private Shader side, down;
+	private float power = 1f, headH, headR;
+	private final int t0, t1, t2;
+	private Shader side, down, tint;
+	private final Paint wash = new Paint();
 	private final Path path = new Path(), clip = new Path();
 	private final RectF r = new RectF();
 	private final Matrix m = new Matrix();
@@ -69,6 +71,9 @@ public final class YoldaScene extends Drawable {
 		B = (mt != null) ? mt.lo() : (c2 | 0xFF000000);
 		H = (mt != null) ? mt.hi() : YoldaRoad.mix(A, W, .55f);
 		D = YoldaRoad.mix(B, 0xFF08070B, .78f);
+		t0 = YoldaStyle.alpha(YoldaGlass.deep(A), (mt != null) ? .12f : tile ? .50f : .42f); // camın kendi rengi: yazı okunacak kadar koyu
+		t1 = YoldaStyle.alpha(YoldaGlass.deep(YoldaRoad.mix(A, B, .5f)), (mt != null) ? .04f : .20f);
+		t2 = YoldaStyle.alpha(YoldaGlass.deep(B), (mt != null) ? .18f : tile ? .62f : .55f);
 		p.setStrokeJoin(Paint.Join.ROUND);
 		p.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
 		p.setTextAlign(Paint.Align.CENTER);
@@ -86,6 +91,15 @@ public final class YoldaScene extends Drawable {
 	/** Alttaki düğmelerin boyu: sahne onların üstünde durur. */
 	public YoldaScene foot(float px) {
 		foot = px;
+		onBoundsChange(getBounds());
+		invalidateSelf();
+		return this;
+	}
+
+	/** Gövdesi bütün eni kullanan kart: sahne başlığın sağında, düğmelerin solunda durur. */
+	public YoldaScene head(float heightPx, float rightPx) {
+		headH = heightPx;
+		headR = rightPx;
 		onBoundsChange(getBounds());
 		invalidateSelf();
 		return this;
@@ -121,7 +135,7 @@ public final class YoldaScene extends Drawable {
 	}
 
 	private static final String KINDS = " resume youtube ytch podcast media tv tvch radio radioch stream favs radar park trips "
-			+ "pharmacy fuel fx prayer news status charger notes quickmsg calendar carcare traffic sports quake phone calls mirror web url eq settings add ";
+			+ "pharmacy fuel fx prayer news status charger notes quickmsg calendar carcare traffic sports quake phone calls mirror web url eq settings add music weather ";
 
 	/** Türün sahnesi var mı (testler: hiçbir kart eksik kalmasın). */
 	public static boolean has(String kind) {
@@ -136,8 +150,10 @@ public final class YoldaScene extends Drawable {
 		clip.addRoundRect(r, rad, rad, Path.Direction.CW);
 		float w = b.width(), h = b.height();
 		if ((w <= 0) || (h <= 0)) return;
-		boolean flat = w > h * 1.35f;
+		boolean flat = w > h * 1.35f, head = headH > 0;
+		tint = new LinearGradient(b.left, b.top, b.left + w, b.top + h, new int[]{t0, t1, t2}, new float[]{0f, .45f, 1f}, Shader.TileMode.CLAMP);
 		if (tile) area.set(b.left + w * .34f, b.top + h * .03f, b.right, b.top + h * .62f);
+		else if (head) area.set(b.left + w * .52f, b.top + headH * .06f, b.right - headR, b.top + headH);
 		else if (flat) area.set(b.right - w * SIDE, b.top + h * .05f, b.right - w * .02f, b.bottom - Math.max(foot, h * .05f));
 		else area.set(b.left + w * .08f, b.top + h * .24f, b.right - w * .08f, b.bottom - Math.max(foot, h * .05f));
 		if ((area.width() <= 0) || (area.height() <= 0)) {
@@ -148,10 +164,10 @@ public final class YoldaScene extends Drawable {
 		cx = tile ? (area.right - 102 * k) : area.centerX();
 		cy = area.centerY();
 		// yazılara doğru erime: yatay kartta sola, kutuda ve düğmelerin üstünde aşağıya
-		side = !flat ? null : tile ? fade(b.left + w * .04f, b.left + w * .5f, .15f, false)
+		side = !(flat || head) ? null : head ? fade(b.left + w * .44f, b.left + w * .56f, 0, false) : tile ? fade(b.left + w * .04f, b.left + w * .5f, .15f, false)
 				: fade(b.right - w * (SIDE + .14f), b.right - w * (SIDE - .06f), 0, false);
 		down = tile ? fade(b.top + h * .80f, b.top + h * .48f, .08f, true)
-				: (foot > 0) ? fade(b.bottom - foot * .7f, b.bottom - foot * 1.25f, .12f, true) : null;
+				: head ? fade(b.top + headH * 1.2f, b.top + headH * .92f, .10f, true) : (foot > 0) ? fade(b.bottom - foot * .7f, b.bottom - foot * 1.25f, .12f, true) : null;
 	}
 
 	/** from: sönük uç (low), to: tam görünen uç. */
@@ -188,6 +204,8 @@ public final class YoldaScene extends Drawable {
 		c = canvas;
 		int sv = c.save();
 		c.clipPath(clip);
+		wash.setShader(tint);
+		c.drawRect(b, wash);
 		int lay = c.saveLayerAlpha(b.left, b.top, b.right, b.bottom, Math.round(255 * power)); // sahne yazılara doğru camın içinde erir
 		c.translate(cx, cy);
 		c.scale(k, k);
@@ -1108,6 +1126,50 @@ public final class YoldaScene extends Drawable {
 			}
 			seg(42, 26, 42, 40, 5, H, .9);
 			seg(18, 43, 66, 43, 5, H, .95);
+			return;
+		}
+		if (s.equals("music")) { // notalar saçan plak
+			glow(0, 0, 105, A, .6);
+			circ(0, 0, 58, 0xFF120B14, .96);
+			for (int i = 0; i < 6; i++) ring(0, 0, 27 + i * 5.4, .9, W, .10 + .05 * (i % 2));
+			for (int e = 0; e < 2; e++) { // plağın parlaması yerinde durur
+				arc(0, 0, 42, -62 + e * 180, 34, 27, H, .16);
+				arc(0, 0, 42, -53 + e * 180, 16, 27, W, .14);
+			}
+			ring(0, 0, 58, 1.8, H, .85);
+			push(0, 0, t * 70, 1);
+			circ(0, 0, 22, A, 1);
+			arc(0, 0, 14, 20, 110, 5, W, .55);
+			arc(0, 0, 14, 200, 70, 5, B, .8);
+			pop();
+			circ(0, 0, 3.4, 0xFF120B14, 1);
+			for (int i = 0; i < 4; i++) {
+				double q = frac(t * .16 + i / 4.0), x = -46 - 40 * q + 10 * sin(t * 1.3 + i * 2), y = 30 - 92 * q, a = sin(q * 3.14);
+				push(x, y, 12 * sin(t + i), .8 + .3 * q);
+				glow(0, 0, 18, H, .6 * a);
+				circ(-4, 8, 5, W, a);
+				seg(.4, 8, .4, -12, 2.2, W, a);
+				seg(.4, -12, 9, -7, 3.2, W, a);
+				pop();
+			}
+			return;
+		}
+		if (s.equals("weather")) { // bulutun ardında güneş, ince yağmur
+			glow(22, -22, 95, 0xFFFFD36B, .75);
+			for (int i = 0; i < 12; i++) {
+				double a = i * .5236 + t * .18;
+				seg(22 + cos(a) * 36, -22 + sin(a) * 36, 22 + cos(a) * (44 + 3 * sin(t * 2 + i)), -22 + sin(a) * (44 + 3 * sin(t * 2 + i)), 3, 0xFFFFE29A, .8);
+			}
+			circ(22, -22, 28, 0xFFFFD25E, 1);
+			for (int i = 0; i < 9; i++) {
+				double q = frac(t * .8 + rnd(i, 1)), x = -56 + i * 11;
+				seg(x - 4 * q, 34 + 26 * q, x - 2 - 4 * q, 41 + 26 * q, 2.2, H, .9 * sin(q * 3.14));
+			}
+			double x = 3 * sin(t * .5);
+			circ(-44 + x, 12, 20, 0xFFDCE8F7, 1);
+			circ(-16 + x, -2, 27, 0xFFF4F8FF, 1);
+			circ(14 + x, 10, 21, 0xFFE4EDF9, 1);
+			box(-62 + x, 10, 96, 22, 11, 0xFFE4EDF9, 1);
 			return;
 		}
 		if (s.equals("eq")) { // sese bağlı çubuklar

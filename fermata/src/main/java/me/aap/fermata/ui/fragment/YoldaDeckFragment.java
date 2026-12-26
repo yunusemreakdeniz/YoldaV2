@@ -6732,7 +6732,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (sp.body != null) {
 			sub.setVisibility(View.GONE); // açıklama yerine kartın canlı bilgisi
 			// geniş kartta kısa gövde ortada durur (altı boş kalmasın), uzun gövde zaten doldurur
-			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(sceneBody(c, sp, fz, ctx), sp.hero ? -1 : -2, bigCard() ? Gravity.CENTER_VERTICAL : Gravity.TOP);
+			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(sceneBody(c, sp, sub, fz, ctx), sp.hero ? -1 : -2, bigCard() ? Gravity.CENTER_VERTICAL : Gravity.TOP);
 			bl.topMargin = sp.hero ? 0 : dp(12);
 			mid.addView(sp.body, bl);
 			fade.add(sp.body);
@@ -6860,6 +6860,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			YoldaKit.shrinkable(t);
 			col.addView(t, topLp(-1, -2, dp(4)));
 		}
+		sideBody = col;
 		return col;
 	}
 
@@ -6879,6 +6880,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			YoldaKit.shrinkable(s);
 			col.addView(s, topLp(-1, -2, dp(8)));
 		}
+		sideBody = (main.length() <= 45) ? col : null;
 		return col;
 	}
 
@@ -7735,16 +7737,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (YoldaDeck.NAV.equals(c.type())) YoldaRoad.on(f, radiusDp, YoldaRoad.TILE, 0, skyCalm(), false);
 		if (YoldaDeck.WEATHER.equals(c.type()) && (weather != null))
 			YoldaSkyCard.on(f, weather.code(), YoldaWeather.nightNow(), radiusDp, false, skyCalm());
-		else if (YoldaDeck.MUSIC.equals(c.type())) coverOn(f, radiusDp, YoldaCover.ROW).still();
-		else {
+		else if (!YoldaDeck.NAV.equals(c.type())) {
 			Look lk = look(c);
 			YoldaScene s = YoldaScene.on(f, c.type(), lk.c1(), lk.c2(), radiusDp, true, isCar());
 			if (s != null) s.power(scene);
+			if (YoldaDeck.MUSIC.equals(c.type())) coverOn(f, radiusDp, YoldaCover.ROW).still(); // çalınca kapak plağın üstüne gelir
 		}
 	}
 
 	/** Kutunun sağ üstünde sahnesi var mı: küçük simge ve etiket onun yerinde durmaz. */
-	private static boolean pictured(Context ctx, YoldaDeck.Card c) {
+	private boolean pictured(Context ctx, YoldaDeck.Card c) {
+		if (YoldaDeck.WEATHER.equals(c.type()) && (weather != null)) return YoldaMetal.on(ctx);
 		return YoldaMetal.on(ctx) || YoldaScene.has(c.type());
 	}
 
@@ -9924,7 +9927,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 	}
 
-	/** Kurulan kartın canlı sahnesi (müzik, hava ve yolun kendi büyük resmi var: null). */
+	/** Kurulan kartın canlı sahnesi (gökyüzü, yol ve metal plakta null: onların kendi büyük resmi var). */
 	@Nullable
 	private YoldaScene cardScene;
 
@@ -9937,21 +9940,42 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Gövdeyi sahnenin soluna sığdırır; sığmayan (çok sütunlu) gövdede sahne arkada kısık kalır. */
-	private int sceneBody(YoldaDeck.Card c, Spec sp, Fit fz, Context ctx) {
+	private int sceneBody(YoldaDeck.Card c, Spec sp, TextView sub, Fit fz, Context ctx) {
 		YoldaScene s = cardScene;
 		if (s == null) return -1;
-		if (!sp.acts.isEmpty()) s.foot(primaryH(ctx, fz) + dp(fz.pad() + 6));
-		boolean many = switch (c.type()) { // dört sütun, skor tablosu, kaydırıcılar: bütün genişlik gerekir
-			case YoldaDeck.PHONE, YoldaDeck.SPORTS, YoldaDeck.EQ -> true;
-			default -> false;
-		};
-		if (!wideCard() || many || (cardW < dp(560))) {
+		s.foot(sp.acts.isEmpty() ? 0 : (primaryH(ctx, fz) + dp(fz.pad() + 6)));
+		if (!wideCard()) {
 			s.power((sp.body == null) ? 0.9f : 0.38f);
 			return -1;
 		}
 		s.power(1f);
+		if (sp.hero) { // müzik: yazı solda, düğmeler altta
+			s.foot(dp(fz.pad() + 84));
+			return -1;
+		}
+		if ((sp.body != null) && (sp.body != sideBody)) { // satırlar, ızgara, uzun başlık bütün eni kullanır: sahne başlıkta
+			s.head(dp(fz.pad() + fz.chip() + 14), dp(fz.pad() + ((cardAdd != null) && (cardEdit != null) ? 112 : 58)));
+			return -1;
+		}
+		if (sp.body == null) sceneSub(sub, fz);
+		return sceneTextW(fz);
+	}
+
+	/** Sahnenin solunda yazıya kalan genişlik (px). */
+	private int sceneTextW(Fit fz) {
 		return Math.round(cardW * (1 - YoldaScene.SIDE)) - dp(fz.pad() + 6);
 	}
+
+	/** Açıklama sahnenin solunda durur, gerekirse bir satır daha alır. */
+	private void sceneSub(TextView sub, Fit fz) {
+		sub.setTextSize(21 * YoldaStyle.textScale(sub.getContext()));
+		sub.setMaxLines(4);
+		sub.setLayoutParams(new LinearLayout.LayoutParams(sceneTextW(fz), -2));
+	}
+
+	/** Son kurulan kısa yazılı gövde: yanına sahne sığar. */
+	@Nullable
+	private View sideBody;
 
 	private View buildCard(Context ctx, YoldaDeck.Card c, int pos) {
 		Look lk = look(c);
@@ -9963,7 +9987,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		f.setTag(R.id.yolda_peek_fade, fade);
 		applyCardBackground(lk, noble, accent, f);
 		// müzik, hava ve yolun kendi büyük resmi var
-		cardScene = YoldaScene.on(f, c.type(), lk.c1, lk.c2, YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26, false, isCar());
+		boolean own = (YoldaDeck.WEATHER.equals(c.type()) && (weather != null)) || (YoldaMetal.on(ctx) && YoldaDeck.MUSIC.equals(c.type()));
+		cardScene = own ? null : YoldaScene.on(f, c.type(), lk.c1, lk.c2, YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26, false, isCar());
 		if (cardScene != null) cardScene.power(editing ? 0.35f : fit().row() ? 0.45f : 0.6f); // şablon yer ayırınca açılır
 		f.setElevation(lowFx ? 0 : dp(10));
 		f.setClickable(true);
@@ -10087,6 +10112,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		sub.setPadding(0, dp(10), 0, 0);
 		if (fz.subLines() == 0) sub.setVisibility(View.GONE); // çok alçak kartta alt yazı yerine içerik
 		v.addView(sub);
+		if ((cardScene != null) && wideCard() && !fz.row() && !editing) { // şablonu olmayan kart (Sürüş, Ekle, kanal)
+			sceneSub(sub, fz);
+			cardScene.power(1f).foot(YoldaDeck.ADD.equals(c.type()) ? 0 : (primaryH(ctx, fz) + dp(fz.pad() + 6)));
+		}
 		fade.add(sub);
 		if (YoldaDeck.RADAR.equals(c.type())) {
 			// Satır sayısı sabit: yazı uzayıp kısalınca kart boyu değişmesin (değişince deste yeniden kurulup titriyordu)

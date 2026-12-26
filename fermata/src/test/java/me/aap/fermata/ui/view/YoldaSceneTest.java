@@ -18,7 +18,7 @@ public class YoldaSceneTest {
 		for (Field f : YoldaDeck.class.getDeclaredFields()) {
 			if ((f.getType() != String.class) || !Modifier.isPublic(f.getModifiers()) || !Modifier.isStatic(f.getModifiers())) continue;
 			String type = (String) f.get(null);
-			boolean own = type.equals(YoldaDeck.MUSIC) || type.equals(YoldaDeck.WEATHER) || type.equals(YoldaDeck.NAV); // kapak, gökyüzü, yol
+			boolean own = type.equals(YoldaDeck.NAV); // canlı yol
 			assertEquals(f.getName(), !own, YoldaScene.has(type));
 			n++;
 		}
