@@ -131,7 +131,7 @@ public class TripFragment extends MainActivityFragment {
 				false, t.muted), 8);
 		List<YoldaRadar.TripItem> trips = YoldaRadar.tripItems(ctx);
 		if (trips.isEmpty()) {
-			YoldaKit.add(col, YoldaKit.empty(ctx, me.aap.fermata.R.drawable.yi_car, "Henüz kayıtlı yolculuk yok. Araçla 1 km'den uzun bir yolculuktan sonra özeti burada görünür.",
+			YoldaKit.add(col, YoldaKit.emptyScene(ctx, "trips", "Henüz kayıtlı yolculuk yok. Araçla 1 km'den uzun bir yolculuktan sonra özeti burada görünür.",
 					null), 16);
 			return;
 		}
@@ -166,6 +166,7 @@ public class TripFragment extends MainActivityFragment {
 				}
 			}), 14);
 		}
+		YoldaKit.scene(hero, "trips");
 		YoldaKit.add(cs[0], hero, 0);
 
 		// Değer kutuları (2 × 2)

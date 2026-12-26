@@ -157,12 +157,13 @@ public class NearbyFragment extends MainActivityFragment {
 		t = YoldaStyle.current(ctx);
 		root.removeAllViews();
 		LinearLayout col = YoldaKit.page(root, ctx);
+		String kind = CHARGER.equals(mode) ? "charger" : ROADWORKS.equals(mode) ? "traffic" : "park";
 		int icon = CHARGER.equals(mode) ? R.drawable.yi_ev : ROADWORKS.equals(mode) ? R.drawable.yi_work : R.drawable.yi_parking;
 		int color = CHARGER.equals(mode) ? YoldaKit.GOOD : ROADWORKS.equals(mode) ? YoldaKit.WARN : 0xFF60A5FA;
 		col.addView(YoldaKit.header(ctx, getTitle().toString(), loading ? "Aranıyor…" : (spots.isEmpty() ? "OpenStreetMap · yakınındakiler" : status),
 				YoldaKit.round(ctx, R.drawable.yi_refresh, "Yenile", YoldaKit.Kind.GHOST, 52, v -> load())));
 		if (spots.isEmpty()) {
-			YoldaKit.add(col, YoldaKit.empty(ctx, me.aap.fermata.R.drawable.yi_place, loading ? "Yakındaki yerler aranıyor…" : ((status.isEmpty()) ? "Sonuç yok" : status),
+			YoldaKit.add(col, YoldaKit.emptyScene(ctx, kind, loading ? "Yakındaki yerler aranıyor…" : ((status.isEmpty()) ? "Sonuç yok" : status),
 					loading ? null : YoldaKit.pill(ctx, "Yenile", YoldaKit.Kind.PRIMARY, R.drawable.yi_refresh, v -> load())), 16);
 		} else {
 			YoldaNearby.Spot first = spots.get(0);
@@ -181,6 +182,7 @@ public class NearbyFragment extends MainActivityFragment {
 				YoldaKit.add(hero, in, 4);
 			}
 			YoldaKit.add(hero, YoldaKit.pill(ctx, "Yol tarifi", YoldaKit.Kind.PRIMARY, R.drawable.yi_nav, v -> go(ctx, first)), 14);
+			YoldaKit.scene(hero, kind);
 			YoldaKit.add(cs[0], hero, 0);
 			if (spots.size() > 1) {
 				YoldaKit.add(cs[1], YoldaKit.label(ctx, "Diğerleri · " + (spots.size() - 1)), 0);

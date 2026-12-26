@@ -991,6 +991,50 @@ public class YoldaCarSimTest {
 		innerPages(me.aap.fermata.ui.view.YoldaGlass.LENS);
 	}
 
+	/** Kart sahneli iç sayfalar: namaz, haberler ve (sürüş puanı olan) yolculuk; görüntüler ic_sahne_*. */
+	@Test
+	public void icSayfaSahneleri() {
+		android.content.SharedPreferences rp = ctx().getSharedPreferences(YoldaRadar.PREFS, Context.MODE_PRIVATE);
+		String old = rp.getString("trips", null), was = me.aap.fermata.ui.view.YoldaGlass.look(ctx()), mode = InfoFragment.mode;
+		try {
+			org.json.JSONArray j = new org.json.JSONArray();
+			j.put(trip(System.currentTimeMillis() - 60_000L, 28_000, 91, 1, 0, 40_000));
+			rp.edit().putString("trips", j.toString()).commit();
+			carSize("800x384");
+			setCarView("pano");
+			for (String look : new String[]{me.aap.fermata.ui.view.YoldaGlass.CLASSIC, me.aap.fermata.ui.view.YoldaGlass.LIQUID, me.aap.fermata.ui.view.YoldaGlass.METAL}) {
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				for (String p : new String[]{"prayer", "news", "trip"}) {
+					onMain(a -> {
+						a.showFragment(R.id.home_fragment);
+						return null;
+					});
+					waitIdle(800);
+					onMain(a -> {
+						if (!p.equals("trip")) InfoFragment.mode = p.equals("prayer") ? InfoFragment.PRAYER : InfoFragment.NEWS;
+						a.showFragment(p.equals("trip") ? R.id.yolda_trip_fragment : R.id.yolda_info_fragment);
+						return null;
+					});
+					waitIdle(2500);
+					shot("ic_sahne_" + look + "_" + p);
+				}
+			}
+		} catch (Exception ex) {
+			throw new AssertionError(ex);
+		} finally {
+			InfoFragment.mode = mode;
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
+			android.content.SharedPreferences.Editor e = rp.edit();
+			if (old == null) e.remove("trips");
+			else e.putString("trips", old);
+			e.commit();
+		}
+	}
+
 	private void innerPages(String look) {
 		List<String> fails = new ArrayList<>();
 		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());

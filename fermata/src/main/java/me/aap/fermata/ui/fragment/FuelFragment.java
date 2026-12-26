@@ -113,7 +113,7 @@ public class FuelFragment extends MainActivityFragment {
 				YoldaKit.round(ctx, R.drawable.yi_refresh, loading ? "Yenileniyor" : "Fiyatları yenile", YoldaKit.Kind.GHOST, 48, v -> load(true))));
 
 		if (p == null) {
-			YoldaKit.add(col, YoldaKit.empty(ctx, me.aap.fermata.R.drawable.yi_fuel, loading ? "Fiyatlar alınıyor…" : "Fiyatlar alınamadı. İnternet bağlantısını kontrol et.",
+			YoldaKit.add(col, YoldaKit.emptyScene(ctx, "fuel", loading ? "Fiyatlar alınıyor…" : "Fiyatlar alınamadı. İnternet bağlantısını kontrol et.",
 					loading ? null : YoldaKit.pill(ctx, "Yeniden dene", YoldaKit.Kind.PRIMARY, R.drawable.yi_refresh, v -> load(true))));
 		} else {
 			LinearLayout[] cs = YoldaKit.columns(col, 1f, 1f);

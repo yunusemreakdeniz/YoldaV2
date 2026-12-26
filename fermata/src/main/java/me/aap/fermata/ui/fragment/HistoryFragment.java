@@ -85,7 +85,7 @@ public class HistoryFragment extends MainActivityFragment {
 		List<YoldaPlayHistory.Entry> l = YoldaPlayHistory.all(ctx);
 		col.addView(YoldaKit.header(ctx, "Kaldığın yerden", l.isEmpty() ? "Dinlediklerin burada" : (l.size() + " kayıt")));
 		if (l.isEmpty()) {
-			YoldaKit.add(col, YoldaKit.empty(ctx, me.aap.fermata.R.drawable.yi_history, "Henüz bir şey dinlemedin. Kanal, radyo, şarkı ya da video açınca burada listelenir.", null), 16);
+			YoldaKit.add(col, YoldaKit.emptyScene(ctx, "resume", "Henüz bir şey dinlemedin. Kanal, radyo, şarkı ya da video açınca burada listelenir.", null), 16);
 			return;
 		}
 		long now = System.currentTimeMillis();
@@ -107,6 +107,7 @@ public class HistoryFragment extends MainActivityFragment {
 		YoldaKit.add(hero, YoldaKit.pill(ctx, (first.percent() > 0) ? "Devam et" : "Aç", YoldaKit.Kind.PRIMARY, R.drawable.yi_play,
 				v -> play(a, first)), 14);
 		hero.setContentDescription("Sürdür: " + first.name());
+		YoldaKit.scene(hero, "resume");
 		YoldaKit.add(cs[0], hero, 0);
 		boolean sure = System.currentTimeMillis() - clearAskedAt < 4000;
 		YoldaKit.add(cs[0], YoldaKit.pill(ctx, sure ? "Emin misin? Tekrar dokun" : "Geçmişi temizle", YoldaKit.Kind.DANGER, 0, v -> {

@@ -145,7 +145,11 @@ public class InfoFragment extends MainActivityFragment {
 	}
 
 	private void empty(Context ctx, LinearLayout col) {
-		YoldaKit.add(col, YoldaKit.empty(ctx, loading ? "Yükleniyor…" : "Veri alınamadı. İnternet bağlantısını kontrol et.",
+		YoldaKit.add(col, YoldaKit.emptyScene(ctx, switch (mode) {
+			case PRAYER -> "prayer";
+			case NEWS -> "news";
+			default -> "fx";
+		}, loading ? "Yükleniyor…" : "Veri alınamadı. İnternet bağlantısını kontrol et.",
 				loading ? null : YoldaKit.pill(ctx, "Yenile", YoldaKit.Kind.PRIMARY, R.drawable.yi_refresh, v -> load(true))), 16);
 	}
 
@@ -186,6 +190,7 @@ public class InfoFragment extends MainActivityFragment {
 			YoldaKit.add(hero, YoldaKit.one(ctx, nx.name(), 22, true, t.ink), 6);
 			YoldaKit.add(hero, YoldaKit.big(ctx, nx.time(), "", 56), 4);
 			YoldaKit.add(hero, YoldaKit.one(ctx, YoldaInfo.left(nx, now) + " kaldı", 15, true, YoldaKit.accent(ctx)), 4);
+			YoldaKit.scene(hero, "prayer");
 			YoldaKit.add(cs[0], hero, 0);
 		}
 		java.util.List<View> rows = new java.util.ArrayList<>();

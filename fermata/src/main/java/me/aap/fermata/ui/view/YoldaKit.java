@@ -821,6 +821,67 @@ public final class YoldaKit {
 		return empty(c, 0, text, action);
 	}
 
+	/** Kart türünün iki rengi: iç sayfa, kartıyla aynı renkte açılsın. */
+	private static int[] tones(String kind) {
+		return switch (kind) {
+			case "resume" -> new int[]{0xFFFB923C, 0xFFBE123C};
+			case "fuel" -> new int[]{0xFFFBBF24, 0xFFB45309};
+			case "prayer" -> new int[]{0xFF5EEAD4, 0xFF115E59};
+			case "news" -> new int[]{0xFFF87171, 0xFF7F1D1D};
+			case "fx", "calls" -> new int[]{0xFF4ADE80, 0xFF166534};
+			case "park" -> new int[]{0xFF34D399, 0xFF047857};
+			case "trips" -> new int[]{0xFF818CF8, 0xFF3730A3};
+			case "charger" -> new int[]{0xFF2DD4BF, 0xFF0D9488};
+			case "traffic" -> new int[]{0xFFFCD34D, 0xFFB45309};
+			case "notes" -> new int[]{0xFFFDE68A, 0xFFB45309};
+			default -> new int[]{0xFF38BDF8, 0xFF1E40AF};
+		};
+	}
+
+	private static YoldaScene sceneOn(View v, String kind, int radiusDp) {
+		int[] c = tones(kind);
+		return YoldaScene.on(v, kind, c[0], c[1], radiusDp, false, true); // araç hızında çizim: sayfada tek sahne, yük az
+	}
+
+	/** İç sayfanın öne çıkan kutusuna kartının rengini ve sahnesini koyar; içindekiler eklendikten sonra çağrılır. */
+	public static void scene(LinearLayout hero, String kind) {
+		Context c = hero.getContext();
+		boolean foot = false;
+		for (int i = 0; i < hero.getChildCount(); i++) {
+			View ch = hero.getChildAt(i);
+			if (ch.isClickable()) {
+				foot = true;
+				break;
+			}
+			if (ch.getLayoutParams() instanceof LinearLayout.LayoutParams lp) { // yazılar sahnenin solunda kalır
+				lp.rightMargin = dp(c, 96);
+				ch.setLayoutParams(lp);
+			}
+		}
+		YoldaScene s = sceneOn(hero, kind, 22);
+		if (s != null) s.corner(foot ? dp(c, 80) : 0);
+	}
+
+	/** Boş durum, kartının sahnesiyle: yazı solda, hareketli çizim sağda. */
+	public static LinearLayout emptyScene(Context c, String kind, String text, @Nullable View action) {
+		LinearLayout l = card(c, 18, 22);
+		l.setOrientation(LinearLayout.HORIZONTAL);
+		l.setGravity(Gravity.CENTER_VERTICAL);
+		l.setMinimumHeight(dp(c, 132));
+		LinearLayout tx = vbox(c);
+		tx.addView(text(c, keepLastWords(text), 17, true, theme(c).ink), new LinearLayout.LayoutParams(-1, -2));
+		if (action != null) {
+			LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-2, -2);
+			ap.topMargin = dp(c, 14);
+			tx.addView(action, ap);
+		}
+		l.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f - YoldaScene.CORNER));
+		l.addView(new View(c), new LinearLayout.LayoutParams(0, 1, YoldaScene.CORNER));
+		YoldaScene s = sceneOn(l, kind, 22);
+		if (s != null) s.corner(0);
+		return l;
+	}
+
 	/** Boş durum, üstte sayfanın simgesi: temanın renginde yuvarlak, çevresinde yumuşak ışık. */
 	public static LinearLayout empty(Context c, @DrawableRes int icon, String text, @Nullable View action) {
 		LinearLayout l = card(c, 20, 22);

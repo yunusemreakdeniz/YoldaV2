@@ -46,7 +46,7 @@ public final class YoldaScene extends Drawable {
 	/** Kutuların canlanma sırası: her birine bu kadar süre, tur bu kadar kutuluk. */
 	private static final int TURN_MS = 2800, TURNS = 4;
 	private float power = 1f, headH, headR, roof;
-	private boolean tall;
+	private boolean tall, corner;
 	private boolean wide;
 	private final float text; // kutunun altındaki iki satır yazı (px)
 	private final int t0, t1, t2;
@@ -115,6 +115,12 @@ public final class YoldaScene extends Drawable {
 		return between(topPx, 0);
 	}
 
+	/** İç sayfanın öne çıkan kutusu: sahne en boy oranına bakmadan sağ üstte, alttaki düğmenin üzerinde durur. */
+	public YoldaScene corner(float footPx) {
+		corner = true;
+		return between(0, footPx);
+	}
+
 	/** Gövdesi bütün eni kullanan kart: sahne başlığın sağında, düğmelerin solunda durur. */
 	public YoldaScene head(float heightPx, float rightPx) {
 		headH = heightPx;
@@ -126,6 +132,8 @@ public final class YoldaScene extends Drawable {
 
 	/** Geniş kartta sahneye ayrılan pay: yazılar kalan genişlikte durur. */
 	public static final float SIDE = .40f;
+	/** İç sayfa kutusunda sahnenin payı. */
+	public static final float CORNER = .42f;
 
 	/** Sahneyi görünümün bugünkü zemininin üstüne koyar; türün sahnesi yoksa dokunmaz. */
 	@Nullable
@@ -172,7 +180,8 @@ public final class YoldaScene extends Drawable {
 		boolean flat = w > h * 1.35f, head = headH > 0;
 		tint = new LinearGradient(b.left, b.top, b.left + w, b.top + h, new int[]{t0, t1, t2}, new float[]{0f, .45f, 1f}, Shader.TileMode.CLAMP);
 		float floor = Math.max(h * .42f, Math.min(h * .62f, h - text)); // kutuda yazı burada başlar
-		if (wide) area.set(b.left + w * .56f, b.top + h * .06f, b.right - w * .02f, b.top + h * .94f);
+		if (corner) area.set(b.right - w * CORNER, b.top + h * .05f, b.right - w * .02f, Math.min(b.bottom - Math.max(foot, h * .05f), b.top + w * .5f));
+		else if (wide) area.set(b.left + w * .56f, b.top + h * .06f, b.right - w * .02f, b.top + h * .94f);
 		else if (tile) area.set(b.left + w * .30f, b.top + h * .05f, b.right - w * .03f, b.top + floor);
 		else if (head) area.set(b.left + w * .52f, b.top + headH * .06f, b.right - headR, b.top + headH);
 		else if (flat && tall) area.set(b.right - w * (SIDE + .05f), b.top + Math.max(roof, h * .05f), b.right - w * .015f, b.bottom - h * .04f);
@@ -183,9 +192,14 @@ public final class YoldaScene extends Drawable {
 			return;
 		}
 		k = Math.min(area.width() / 205f, area.height() / (tile ? 130f : 142f));
-		if (flat && !tile && !head && !tall && (roof > 0)) k *= .88f; // geniş çizim sağ üstteki düğmeye değmesin
+		if (flat && !tile && !head && !tall && !corner && (roof > 0)) k *= .88f; // geniş çizim sağ üstteki düğmeye değmesin
 		cx = (tile && !wide) ? (area.right - 102 * k) : (head && !wide) ? Math.max(area.centerX(), area.right - 104 * k) : area.centerX(); // başlıktaki küçük çizim düğmenin yanında
 		cy = area.centerY();
+		if (corner) {
+			side = fade(b.right - w * (CORNER + .02f), b.right - w * (CORNER - .08f), 0, false);
+			down = null;
+			return;
+		}
 		// yazılara doğru erime: yatay kartta sola, kutuda ve düğmelerin üstünde aşağıya
 		if (wide) {
 			side = fade(b.left + w * .44f, b.left + w * .62f, 0, false);
