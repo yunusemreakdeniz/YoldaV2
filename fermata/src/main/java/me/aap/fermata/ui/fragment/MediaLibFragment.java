@@ -55,6 +55,7 @@ import me.aap.fermata.ui.view.MediaItemListViewAdapter;
 import me.aap.fermata.ui.view.MediaItemMenuHandler;
 import me.aap.fermata.ui.view.MediaItemView;
 import me.aap.fermata.ui.view.MediaItemWrapper;
+import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.utils.app.App;
 import me.aap.utils.async.Async;
 import me.aap.utils.async.FutureSupplier;
@@ -99,7 +100,42 @@ public abstract class MediaLibFragment extends MainActivityFragment implements M
 	@Override
 	public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
 													 @Nullable Bundle savedInstanceState) {
-		return inflater.inflate(R.layout.media_items_list_view, container, false);
+		// öbür sayfalar gibi üstte başlık (adı yalnız alttaki araç çubuğunda yazıyordu)
+		Context ctx = inflater.getContext();
+		android.widget.LinearLayout page = new android.widget.LinearLayout(ctx);
+		page.setOrientation(android.widget.LinearLayout.VERTICAL);
+		float d = ctx.getResources().getDisplayMetrics().density;
+		int side = Math.round(YoldaStyle.side(ctx) * d);
+		head = new android.widget.FrameLayout(ctx);
+		head.setPadding(side, Math.round(YoldaStyle.top(ctx) * d), side, 0);
+		page.addView(head, new android.widget.LinearLayout.LayoutParams(-1, -2));
+		View list = inflater.inflate(R.layout.media_items_list_view, page, false);
+		page.addView(list, new android.widget.LinearLayout.LayoutParams(-1, 0, 1f));
+		headText = null;
+		return page;
+	}
+
+	private android.widget.FrameLayout head;
+	private String headText;
+
+	/** Sayfa başlığı: açık klasörün adı; araç çubuğundaki ad görünmez (aynı ad iki yerde durmasın). */
+	private void updateHead(MainActivityDelegate a) {
+		if ((head == null) || !isAdded() || isHidden()) return;
+		CharSequence cs = getTitle();
+		String s = (cs == null) ? "" : cs.toString();
+		if (!s.equals(headText)) {
+			headText = s;
+			head.removeAllViews();
+			head.addView(me.aap.fermata.ui.view.YoldaKit.header(head.getContext(), s, null), new android.widget.FrameLayout.LayoutParams(-1, -2));
+		}
+		View tt = (a.getActiveFragment() == this) ? a.getToolBar().findViewById(me.aap.utils.R.id.tool_bar_title) : null;
+		if (tt != null) tt.setAlpha(0f);
+	}
+
+	@Nullable
+	private MediaItemListView list() {
+		View v = getView();
+		return (v == null) ? null : v.findViewById(R.id.media_items_list_view);
 	}
 
 	@Override
@@ -120,6 +156,7 @@ public abstract class MediaLibFragment extends MainActivityFragment implements M
 			a.getToolBar().addBroadcastListener(this);
 			b.getLib().getPrefs().addBroadcastListener(this);
 			b.addBroadcastListener(this);
+			view.post(() -> updateHead(a));
 			Log.d("MediaLibFragment view created: ", this);
 		});
 	}
@@ -140,7 +177,7 @@ public abstract class MediaLibFragment extends MainActivityFragment implements M
 
 	private void cleanUp(MainActivityDelegate a) {
 		Log.d("Cleaning up fragment: ", this);
-		MediaItemListView v = (MediaItemListView) getView();
+		MediaItemListView v = list();
 		PreferenceStore ap = a.getPrefs();
 		FermataServiceUiBinder b = a.getMediaServiceBinder();
 		ap.removeBroadcastListener(this);
@@ -356,7 +393,7 @@ public abstract class MediaLibFragment extends MainActivityFragment implements M
 
 	@NonNull
 	public MediaItemListView getListView() {
-		return (MediaItemListView) requireView();
+		return Objects.requireNonNull(list());
 	}
 
 	public void discardSelection() {
@@ -390,6 +427,7 @@ public abstract class MediaLibFragment extends MainActivityFragment implements M
 
 	@Override
 	public void onActivityEvent(MainActivityDelegate a, long e) {
+		if ((e == FRAGMENT_CHANGED) || (e == FRAGMENT_CONTENT_CHANGED)) App.get().getHandler().post(() -> updateHead(a)); // araç çubuğu yeni adı aldıktan sonra
 		if (e == MODE_CHANGED) {
 			if (isHidden()) return;
 			MainActivityPrefs store = a.getPrefs();
@@ -417,7 +455,7 @@ public abstract class MediaLibFragment extends MainActivityFragment implements M
 		boolean viewChanged = hasGridViewPref(a, prefs);
 
 		if (viewChanged || hasTextIconSizePref(getMainActivity(), prefs)) {
-			MediaItemListView list = (MediaItemListView) getView();
+			MediaItemListView list = list();
 
 			if (list != null) {
 				Context ctx = getContext();

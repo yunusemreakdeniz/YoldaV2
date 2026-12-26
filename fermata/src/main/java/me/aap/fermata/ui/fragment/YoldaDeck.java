@@ -260,6 +260,25 @@ public final class YoldaDeck {
 		};
 	}
 
+	/** En dar kutuda (640 dp ekran) kısa satır da sığmazsa. */
+	static String tinyNote(String type) {
+		return switch (type) {
+			case YOUTUBE, MUSIC -> "Reklamsız";
+			case TV -> "Kanallar";
+			case RADIO -> "Radyolar";
+			case MEDIA -> "Videolar";
+			case FAVS -> "Listen";
+			case PRAYER -> "Vakitler";
+			case QUICKMSG -> "Hazır";
+			case NOTES -> "Notların";
+			case STATUS -> "Pil";
+			case FX -> "Kurlar";
+			case FUEL -> "Fiyatlar";
+			case PARK -> "Kaydet";
+			default -> shortNote(type);
+		};
+	}
+
 	/** Dar kutunun tek kısa satırı (en çok ~15 harf: yarım kalmadan sığar). */
 	static String shortNote(String type) {
 		return switch (type) {

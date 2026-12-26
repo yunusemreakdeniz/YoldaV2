@@ -536,6 +536,11 @@ public final class YoldaWeather {
 		return emoji(code);
 	}
 
+	/** Günün o saatinde güneş batmış mı (saatler "HH:mm"; bilinmiyorsa gündüz). */
+	public static boolean nightAt(String time, String rise, String set) {
+		return isHm(time) && isHm(rise) && isHm(set) && ((time.compareTo(rise) < 0) || (time.compareTo(set) >= 0));
+	}
+
 	private static boolean isHm(String s) {
 		return (s != null) && (s.length() >= 5) && Character.isDigit(s.charAt(0)) && Character.isDigit(s.charAt(1)) && (s.charAt(2) == ':')
 				&& Character.isDigit(s.charAt(3)) && Character.isDigit(s.charAt(4));

@@ -2040,6 +2040,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(16));
 			}
 		});
+		dashRoad = null;
+		// Pano'daki canlı yol burada da: çalan yokken boş kutuda yalnız nota duruyordu
+		if (wide && !panoBuiltWithVideo) dashRoad = YoldaRoad.on(art, 16, YoldaRoad.PLAYER, 0, skyCalm(), a.isCarActivity());
 		addDashArtLayers(ctx, a, wide, art);
 		if (wide && !railWanted(ctx)) { // imza: oynatıcı alanının sağ alt köşesinde (v3'te sol sütunda)
 			FrameLayout.LayoutParams sgl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
@@ -2172,7 +2175,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		tr.setPadding(0, dp(12), 0, 0);
 		tr.addView(kRound(ctx, R.drawable.yi_prev, "Önceki", false, accent, v -> a.getMediaSessionCallback().onSkipToPrevious()),
 				kRoundLp(48, false));
-		phPlay = kRound(ctx, R.drawable.yi_play, "Oynat / duraklat", true, accent, v -> {
+		phPlay = kRound(ctx, R.drawable.yi_play, "Oynat / duraklat", true, 0xFFF6F1F4, v -> { // Pano'daki ana düğmeyle aynı renk
 			var cb = a.getMediaSessionCallback();
 			if (cb.isPlaying()) cb.onPause();
 			else YoldaNowPlaying.togglePlay(a);
@@ -2268,6 +2271,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Panel çipleri (yatay kayar): Favoriler, Kişiler, Müzik, TV. */
 	private void addDashChips(Context ctx, MainActivityDelegate a, int accent, LinearLayout col) {
+		if (wideScreen()) { // yatayda Pano ve Izgara şeridiyle aynı: eş genişlikte, renkli halkalı düğmeler
+			LinearLayout bar = hrow(ctx);
+			bar.setGravity(Gravity.CENTER_VERTICAL);
+			addPanoPlayerChips(ctx, a, bar);
+			LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
+			bl.topMargin = dp(YoldaStyle.GAP);
+			col.addView(bar, bl);
+			return;
+		}
 		HorizontalScrollView chs = new HorizontalScrollView(ctx);
 		chs.setHorizontalScrollBarEnabled(false);
 		LinearLayout chips = hrow(ctx);
@@ -2571,6 +2583,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (YoldaStyle.v5 && a.isYoldaRailVisible()) {
 			phClock.setVisibility(View.GONE);
 			spd.setVisibility(View.GONE);
+			// tarih ve hava da sütunda: başlıkta öbür ekranlardaki gibi yalnız görünümün adı durur
+			hi.setText(dashBuilt ? "Panel" : gridBuilt ? "Izgara" : "Pano");
+			dl.setVisibility(View.GONE);
+			wp.setVisibility(View.GONE);
 		}
 		// Görünüm · Tema · Ayarlar tek kapsülde (üç ayrı yuvarlak yerine); mikrofon ayrı ve belirgin
 		LinearLayout seg = headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx));
@@ -3354,9 +3370,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		Glance g = glance(ctx, c.type());
 		String note = YoldaDeck.shortNote(c.type()), sub = panoSub(c, lk.sub);
 		int dot = sub.indexOf(" · ");
+		String head = (dot > 0) ? sub.substring(0, dot) : "";
+		if (head.equals(YoldaDeck.shortName(c))) head = ""; // dar kutuda "Yol tarifi / Yol tarifi" yazıyordu
 		boolean alert = (g != null) && !g.l2().isEmpty();
 		TextView v = (g != null) ? fitText(ctx, size, 11, 1, false, alert ? g.color() : K_SUB, g.big() + " · " + (alert ? g.l2() : g.l1()),
-				g.big().toString(), note) : fitText(ctx, size, 11, 1, false, K_SUB, sub, (dot > 0) ? sub.substring(0, dot) : "", note);
+				g.big().toString(), note, YoldaDeck.tinyNote(c.type())) : fitText(ctx, size, 11, 1, false, K_SUB, sub, head, note, YoldaDeck.tinyNote(c.type()));
 		v.setIncludeFontPadding(false);
 		v.setGravity(Gravity.CENTER_VERTICAL);
 		return v;
@@ -4132,6 +4150,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				kg.setCornerRadius(dp(16));
 				kg.setColor(kp().well());
 				YoldaGlass.paintSoft(phNowPlate, kg);
+			}
+			if (dashRoad != null) { // yolun üstünde simge kutusu durmaz
+				phNowPlate.setVisibility(View.GONE);
+				dashRoad.refresh();
 			}
 		} else if ((phNowPlate != null) && (phNowIcon != null)) {
 			int pc = YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).lo() : live ? (vid ? 0xFF3B82F6 : 0xFFF59E0B) : (vid ? 0xFFEF4444 : 0xFFA855F7);
@@ -7895,6 +7917,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Pano oynatıcısının zemini. */
 	@Nullable
 	private YoldaRoad phRoad;
+
+	/** Panel oynatıcısının önizleme alanındaki canlı yol. */
+	@Nullable
+	private YoldaRoad dashRoad;
 
 	/** Testler için: kapağı görünen kart sayısı (destede müzik kartı da sayılır). */
 	int coversForTest() {

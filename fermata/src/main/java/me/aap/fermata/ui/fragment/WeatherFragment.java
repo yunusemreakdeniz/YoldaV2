@@ -170,7 +170,8 @@ public class WeatherFragment extends MainActivityFragment {
 		// Şimdi: büyük sıcaklık, durum, en yüksek / en düşük; altında üç değer kutusu ve UV / hava kalitesi rozetleri
 		LinearLayout now = YoldaKit.card(ctx, 18, 24);
 		LinearLayout top = YoldaKit.hbox(ctx);
-		top.addView(YoldaKit.text(ctx, YoldaWeather.emojiNow(d.code()), 52, false, t.ink));
+		// kartlardaki hava resmiyle aynı çizim (emoji telefondan telefona değişiyordu)
+		top.addView(new me.aap.fermata.ui.view.YoldaHeroArt.Weather(ctx, d.code(), YoldaWeather.nightNow()), new LinearLayout.LayoutParams(dp(84), dp(68)));
 		LinearLayout bt = YoldaKit.vbox(ctx);
 		TextView temp = YoldaKit.one(ctx, d.temp() + "°", 60, false, t.ink);
 		temp.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
@@ -231,8 +232,8 @@ public class WeatherFragment extends MainActivityFragment {
 				TextView hm = YoldaKit.one(ctx, h.time(), 13, false, t.muted);
 				hm.setGravity(Gravity.CENTER);
 				c.addView(hm);
-				TextView ic = YoldaKit.text(ctx, YoldaWeather.emojiAt(h.code(), h.time(), d.sunrise(), d.sunset()), 22, false, t.ink);
-				LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-2, -2);
+				View ic = new me.aap.fermata.ui.view.YoldaHeroArt.Weather(ctx, h.code(), YoldaWeather.nightAt(h.time(), d.sunrise(), d.sunset()));
+				LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(38), dp(30));
 				il.topMargin = dp(4);
 				c.addView(ic, il);
 				TextView tt = YoldaKit.one(ctx, h.temp() + "°", 16, true, t.ink);
@@ -284,7 +285,7 @@ public class WeatherFragment extends MainActivityFragment {
 			LinearLayout r = YoldaKit.hbox(ctx);
 			r.setMinimumHeight(dp(46));
 			r.addView(YoldaKit.one(ctx, name, 15, true, t.ink), new LinearLayout.LayoutParams(dp(92), -2));
-			r.addView(YoldaKit.text(ctx, YoldaWeather.emoji(day.code()), 18, false, t.ink), new LinearLayout.LayoutParams(dp(30), -2));
+			r.addView(new me.aap.fermata.ui.view.YoldaHeroArt.Weather(ctx, day.code(), false), new LinearLayout.LayoutParams(dp(30), dp(24)));
 			TextView mn = YoldaKit.one(ctx, day.min() + "°", 14, false, t.muted);
 			mn.setGravity(Gravity.END);
 			r.addView(mn, new LinearLayout.LayoutParams(dp(36), -2));

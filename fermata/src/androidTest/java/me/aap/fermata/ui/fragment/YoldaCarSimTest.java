@@ -846,6 +846,122 @@ public class YoldaCarSimTest {
 		assertTrue("Kutular: " + fails, fails.isEmpty());
 	}
 
+	private static final String[] ALL_LOOKS = {me.aap.fermata.ui.view.YoldaGlass.CLASSIC, me.aap.fermata.ui.view.YoldaGlass.LIQUID,
+			me.aap.fermata.ui.view.YoldaGlass.METAL};
+	private static final String[] STRIP = {"Favoriler", "Kişiler", "Müzik", "TV"};
+
+	/** Şerit düğmelerinin yeri: "sol-en-yükseklik" (dp), görünümler arasında karşılaştırılır. */
+	private static String strip(MainActivityDelegate a) {
+		List<View> all = new ArrayList<>();
+		collectAll(a.getBody(), all);
+		float d = a.getBody().getResources().getDisplayMetrics().density;
+		StringBuilder b = new StringBuilder();
+		for (String nm : STRIP) {
+			for (View v : all) {
+				if (!v.isShown() || !v.isClickable() || !nm.contentEquals(String.valueOf(v.getContentDescription())) || (v.getHeight() > 60 * d)) continue;
+				int[] at = new int[2];
+				v.getLocationOnScreen(at);
+				b.append(nm).append(' ').append(Math.round(at[0] / d)).append('-').append(Math.round(v.getWidth() / d)).append('-')
+						.append(Math.round(v.getHeight() / d)).append("; ");
+				break;
+			}
+		}
+		return b.toString();
+	}
+
+	/** Kullanıcı isteği (26 Ara): görünümler birbirine uysun. Pano, Izgara ve Panel'de aynı şerit aynı yerde, sahne ve başlık var. */
+	@Test
+	public void gorunumlerUyumlu() {
+		List<String> fails = new ArrayList<>();
+		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
+		try {
+			for (String size : new String[]{"800x384", "640x480"}) {
+				carSize(size);
+				String first = null;
+				for (String look : ALL_LOOKS) {
+					if (size.startsWith("640") && !look.equals(me.aap.fermata.ui.view.YoldaGlass.CLASSIC)) continue;
+					me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
+					for (String view : new String[]{"pano", "grid", "dash"}) {
+						setCarView(view);
+						if (scenario != null) scenario.close();
+						scenario = ActivityScenario.launch(MainActivity.class);
+						scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+						waitIdle(6000);
+						String where = size + " " + look + " " + view;
+						String bad = wrongSize(size);
+						if (!bad.isEmpty()) fails.add(where + ": " + bad);
+						shot("uyum_" + size + "_" + look + "_" + view);
+						String s = onMain(a -> strip(a));
+						if (s.split(";").length < 5) fails.add(where + " şerit eksik: " + s);
+						else if (first == null) first = s;
+						else if (!first.equals(s)) fails.add(where + " şerit farklı: " + s + " / " + first);
+						String cut = onMain(a -> cutTiles(tallest(a.getBody())));
+						if (!cut.isEmpty()) fails.add(where + ": " + cut);
+						String title = view.equals("pano") ? "Pano" : view.equals("grid") ? "Izgara" : "Panel";
+						boolean named = onMain(a -> {
+							List<View> all = new ArrayList<>();
+							collectAll(a.getBody(), all);
+							for (View v : all) if ((v instanceof TextView t) && t.isShown() && title.contentEquals(t.getText())) return true;
+							return false;
+						});
+						if (!named) fails.add(where + ": başlıkta görünümün adı yok");
+					}
+				}
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
+		}
+		assertTrue("Uyum: " + fails, fails.isEmpty());
+	}
+
+	/** Bütün iç sayfalar Liquid'de (Klasik ve metal UiUx / Metal testlerinde): başlık solda ve üstte, aynı yükseklikte. */
+	@Test
+	public void icSayfalarLiquid() {
+		List<String> fails = new ArrayList<>();
+		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
+		try {
+			carSize("800x384");
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.LIQUID);
+			setCarView("pano");
+			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			waitIdle(6000);
+			int[] pages = java.util.Arrays.copyOf(CAR_PAGES, CAR_PAGES.length + 3);
+			pages[CAR_PAGES.length] = R.id.favorites_fragment;
+			pages[CAR_PAGES.length + 1] = R.id.folders_fragment;
+			pages[CAR_PAGES.length + 2] = R.id.playlists_fragment;
+			for (int id : pages) {
+				String name = ctx().getResources().getResourceEntryName(id).replace("_fragment", "").replace("yolda_", "");
+				onMain(a -> {
+					a.showFragment(id);
+					return null;
+				});
+				waitIdle(2500);
+				shot("ic_liquid_" + name);
+				boolean list = (id == R.id.favorites_fragment) || (id == R.id.folders_fragment) || (id == R.id.playlists_fragment);
+				if (!list) continue;
+				String w = onMain(a -> {
+					View v = a.getActiveFragment().getView();
+					if (!(v instanceof ViewGroup g) || (g.getChildCount() < 2)) return "başlık yok";
+					List<View> all = new ArrayList<>();
+					collectAll(g.getChildAt(0), all);
+					for (View x : all) if ((x instanceof TextView t) && t.isShown() && (t.length() > 0)) {
+						int[] at = new int[2];
+						t.getLocationOnScreen(at);
+						View tt = a.getToolBar().findViewById(me.aap.utils.R.id.tool_bar_title);
+						if ((tt != null) && (tt.getAlpha() > 0)) return "ad altta da yazıyor";
+						return (at[1] < 80 * t.getResources().getDisplayMetrics().density) ? "" : ("başlık aşağıda " + at[1]);
+					}
+					return "başlık boş";
+				});
+				if (!w.isEmpty()) fails.add(name + ": " + w);
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
+		}
+		assertTrue("İç sayfalar: " + fails, fails.isEmpty());
+	}
+
 	/** Kutularda "…" ile yarım kalan yazılar (geniş kartın büyük adı sayılmaz: şarkı adı iki satırı aşabilir). */
 	private static String cutTiles(@androidx.annotation.Nullable View grid) {
 		if (grid == null) return "";

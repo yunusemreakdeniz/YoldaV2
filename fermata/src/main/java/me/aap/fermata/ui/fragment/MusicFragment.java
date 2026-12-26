@@ -313,10 +313,10 @@ public class MusicFragment extends MainActivityFragment {
 			if (sel) { // YouTube Music'teki gibi seçili çip beyaz
 				GradientDrawable w = new GradientDrawable();
 				w.setColor(me.aap.fermata.ui.view.YoldaGlass.primary(ctx, 0xF2FFFFFF));
-				w.setCornerRadius(dp(me.aap.fermata.ui.view.YoldaGlass.pick(ctx, 10, 999)));
+				w.setCornerRadius(dp(999));
 				me.aap.fermata.ui.view.YoldaGlass.paint(c, w);
 			} else {
-				c.setBackground(YoldaStyle.glass(ctx, t, me.aap.fermata.ui.view.YoldaGlass.pick(ctx, 10, 999)));
+				c.setBackground(YoldaStyle.glass(ctx, t, 999));
 			}
 			c.setClickable(true);
 			c.setOnClickListener(v -> selectChip(g));
