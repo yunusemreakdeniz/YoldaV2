@@ -496,6 +496,11 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	/** ★ Favorilere ekle / çıkar (şarkı, radyo, kanal). */
 	private ImageView favBtn;
 	private YoldaDownloadButton downBtn;
+
+	/** Dar ekranda üst satırda dört düğme var: "ŞİMDİ Ç…" diye kesilmesin, kısası yazılır. */
+	private String nowText() {
+		return (YoldaStyle.widthDp(getContext()) < 480) ? "ÇALIYOR" : "ŞİMDİ ÇALIYOR";
+	}
 	private final BusyRing ring;
 	private final LinearLayout body;
 	private final LinearLayout info;
@@ -587,7 +592,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		LinearLayout.LayoutParams dll = new LinearLayout.LayoutParams(dp(48), dp(48));
 		dll.leftMargin = dp(8);
 		top.addView(downBtn, dll);
-		label = text(ctx, "ŞİMDİ ÇALIYOR", 12 * ts, true, t.muted);
+		label = text(ctx, nowText(), 12 * ts, true, t.muted);
 		label.setLetterSpacing(0.14f);
 		label.setGravity(Gravity.CENTER);
 		label.setSingleLine(true);
@@ -956,7 +961,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 				fillQueue(a, ex.queue(), ex.index(), true);
 			}
 			live.setVisibility(GONE);
-			label.setText(busy ? busyText().toUpperCase(new java.util.Locale("tr")) : "ŞİMDİ ÇALIYOR");
+			label.setText(busy ? busyText().toUpperCase(new java.util.Locale("tr")) : nowText());
 			long d = Math.max(0, ex.track().durationSec()) * 1000;
 			setProgress(position(cb), d, true);
 			return;
@@ -981,7 +986,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		boolean isLive = (d <= 0) && pi.isStream() && !(pi instanceof YtMusicItem);
 		live.setVisibility(isLive ? VISIBLE : GONE);
 		label.setText(isError(cb) ? "AÇILAMADI · TEKRAR DENEMEK İÇİN ▶" : busy ? busyText().toUpperCase(new java.util.Locale("tr"))
-				: isLive ? "CANLI YAYIN" : "ŞİMDİ ÇALIYOR");
+				: isLive ? "CANLI YAYIN" : nowText());
 		setProgress(position(cb), d, !isLive);
 	}
 
