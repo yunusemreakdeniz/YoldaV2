@@ -2708,7 +2708,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		head.addView(phClock, 0); // saat en solda (ortada boşlukta duruyordu), yanında selam / tarih
 		for (TextView tv : new TextView[]{phClock, hi, phDate, phRadar, phLimit, phWeather}) if (tv != null) legible(tv);
 		phDate.setTextColor(0xFFE5E7EB);
-		hello.setPadding(dp((YoldaStyle.v5 && a.isYoldaRailVisible()) ? 0 : 14), 0, 0, 0);
+		hello.setPadding(dp(((YoldaStyle.v5 && a.isYoldaRailVisible()) || (YoldaStyle.widthDp(ctx) < 360)) ? 0 : 14), 0, 0, 0);
 		// sağ sütun çok darsa (video büyük) saat gizli: saat aracın durum çubuğunda zaten var, düğmeler sığsın
 		if ((dm.widthPixels / dm.density) < 480) { // dikey telefon (ızgara): başlık sığsın, yalnız levha ve düğmeler
 			phClock.setVisibility(View.GONE);
@@ -2716,8 +2716,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phLimit.setVisibility(View.GONE); // levha ve hız solda, düğmeler sağda
 			phRadar.setTextSize(16);
 			head.removeView(spd);
-			head.addView(spd, 0, new LinearLayout.LayoutParams(-2, dp(52)));
-			hello.setPadding(0, 0, 0, 0); // 320 dp'de düğme kapsülü sağdan taşıyordu
+			boolean tiny = YoldaStyle.widthDp(ctx) < 360; // 320 dp'de düğme kapsülü sağdan taşıyordu: hız kalan yere sığar
+			head.addView(spd, 0, tiny ? new LinearLayout.LayoutParams(0, dp(52), 1f) : new LinearLayout.LayoutParams(-2, dp(52)));
+			if (tiny) {
+				hlp.weight = 0;
+				hlp.rightMargin = dp(4);
+				spt.setPadding(dp(5), 0, dp(6), 0);
+				YoldaKit.shrinkable(phRadar);
+			}
 			hello.setVisibility(View.INVISIBLE); // "Gü / 26 K" diye kesiliyordu; yer tutar, düğmeler sağda kalır
 		}
 		// solda sütun varken saat ve hız orada: başlıkta ikinci kez gösterilmez (araçta iki saat, iki hız vardı)
@@ -2729,7 +2735,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// Görünüm · Tema · Ayarlar tek kapsülde (üç ayrı yuvarlak yerine); mikrofon ayrı ve belirgin
 		LinearLayout seg = headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx));
 		LinearLayout.LayoutParams sgp = new LinearLayout.LayoutParams(-2, dp(SEG_DP));
-		sgp.leftMargin = dp((narrowRight || (YoldaStyle.widthDp(ctx) < 360)) ? 2 : 8);
+		sgp.leftMargin = dp(narrowRight ? 4 : 8);
 		head.addView(seg, sgp);
 		ImageView mic = roundButton(ctx, R.drawable.yi_mic, "Merhaba Yolda", v -> a.startVoiceAssistant());
 		GradientDrawable mg = new GradientDrawable();

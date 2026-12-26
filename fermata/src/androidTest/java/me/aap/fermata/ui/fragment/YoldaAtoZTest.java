@@ -1005,6 +1005,14 @@ public class YoldaAtoZTest {
 					assertNotNull("Izgarada olmalı (" + (land ? "yatay" : "dikey") + "): " + desc, v);
 					assertTrue(desc + " en az 48dp", onMain(a -> v.getHeight()) >= Math.round(48 * d) - 1);
 				}
+				// üst düğme kapsülü dar ekranda sağdan taşmasın (320 dp'de son düğme kesikti)
+				View set = onMain(a -> byDescShown(root, "Ayarlar"));
+				int cut = onMain(a -> {
+					View seg = (View) set.getParent();
+					android.graphics.Rect r = new android.graphics.Rect();
+					return seg.getGlobalVisibleRect(r) ? (seg.getWidth() - r.width()) : seg.getWidth();
+				});
+				assertTrue("Üst düğmeler taşmasın (" + (land ? "yatay" : "dikey") + "): " + cut + " px kesik", cut <= 1);
 				shot(land ? "izgara_yatay" : "izgara_dikey");
 			}
 		} finally {

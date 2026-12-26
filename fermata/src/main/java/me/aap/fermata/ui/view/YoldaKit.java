@@ -538,7 +538,11 @@ public final class YoldaKit {
 				p.setTextSize(size);
 			} while ((size > min) && (p.measureText(s, 0, s.length()) > avail));
 			float target = Math.max(min, size);
-			if (target < cur - 0.5f) tv.post(() -> tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, target));
+			String of = s.toString();
+			// bu arada yazı değiştiyse eskisinin boyu verilmez (kısa yazı boşuna küçük kalıyordu)
+			if (target < cur - 0.5f) tv.post(() -> {
+				if (of.contentEquals(tv.getText())) tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, target);
+			});
 		});
 		tv.addTextChangedListener(new android.text.TextWatcher() {
 			private String last = String.valueOf(tv.getText());
