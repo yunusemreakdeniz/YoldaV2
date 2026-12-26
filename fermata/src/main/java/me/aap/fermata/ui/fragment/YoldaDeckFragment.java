@@ -1746,7 +1746,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ScrollView sv = new ScrollView(ctx) {
 			@Override
 			protected void onMeasure(int ws, int hs) {
-				if (MeasureSpec.getMode(hs) == MeasureSpec.EXACTLY) panoRows(grid, MeasureSpec.getSize(hs), cols);
+				if (isAdded() && (MeasureSpec.getMode(hs) == MeasureSpec.EXACTLY)) panoRows(grid, MeasureSpec.getSize(hs), cols);
 				super.onMeasure(ws, hs);
 			}
 		};
