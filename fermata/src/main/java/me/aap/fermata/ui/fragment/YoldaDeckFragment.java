@@ -1502,7 +1502,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ql.topMargin = dp(YoldaStyle.GAP);
 		rootRow.addView(right, new LinearLayout.LayoutParams(0, -1, gridBuilt ? 1f : (1f - nw)));
 		if (rail) { // v3: sol sütun; kısayolların hepsi sütuna sığdıysa alttaki şerit yok
-			View w = railWrap(ctx, a, gridBuilt ? "Izgara" : "Pano", outer);
+			View w = railWrap(ctx, a, outer);
 			if (YoldaStyle.v5 && a.isYoldaRailVisible()) { // Ev, İş, Benzin, Park sol sütunda: şeritte Favoriler, Kişiler, Müzik, TV
 				dropBarChips(bar, java.util.Arrays.asList("Ev", "İş", "Benzinlik", "Otopark"));
 				outer.addView(bar, ql);
@@ -2485,7 +2485,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// yol tarifi varken şerit selamın yerinde (içerik aşağı itilmez)
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(0, -2, 1f);
 		hlp.rightMargin = dp(8);
-		head.addView(me.aap.fermata.ui.view.YoldaNavStrip.titleSlot(a, hello), hlp);
+		// solda sütun varken selam, tarih ve hava orada: burada günün şeridi (görünümün adı bir şey söylemiyordu)
+		head.addView(me.aap.fermata.ui.view.YoldaNavStrip.titleSlot(a,
+				(YoldaStyle.v5 && a.isYoldaRailVisible()) ? pulse(ctx, a) : hello), hlp);
 		// başlık artık tam genişlikte (video + kartların üstünde tek şerit): selam her zaman sığar
 		boolean narrowRight = (dm.widthPixels / dm.density) < 560;
 
@@ -2564,9 +2566,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (YoldaStyle.v5 && a.isYoldaRailVisible()) {
 			phClock.setVisibility(View.GONE);
 			spd.setVisibility(View.GONE);
-			// tarih ve hava da sütunda: başlıkta öbür ekranlardaki gibi yalnız görünümün adı durur
-			hi.setText(dashBuilt ? "Panel" : gridBuilt ? "Izgara" : "Pano");
-			dl.setVisibility(View.GONE);
 			wp.setVisibility(View.GONE);
 		}
 		// Görünüm · Tema · Ayarlar tek kapsülde (üç ayrı yuvarlak yerine); mikrofon ayrı ve belirgin
@@ -2666,7 +2665,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 * v3 yatay iskelet (Pano, Izgara, Panel): solda sabit sütun — saat, tarih, hava, hız, kısayollar, mikrofon ve
 	 * imza; sağda başlık + düğme kapsülü ve içerik. Destenin sol sütunuyla aynı ölçüler.
 	 */
-	private View railWrap(Context ctx, MainActivityDelegate a, String title, View body) {
+	private View railWrap(Context ctx, MainActivityDelegate a, View body) {
 		boolean car = a.isCarActivity();
 		LinearLayout wrap = hrow(ctx);
 		wrap.setPadding(dp(20), YoldaStyle.cutoutTop(ctx) + dp(car ? 12 : 16), dp(16), dp(12));
@@ -2765,13 +2764,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		main.setOrientation(LinearLayout.VERTICAL);
 		LinearLayout top = hrow(ctx);
 		top.setGravity(Gravity.CENTER_VERTICAL);
-		TextView tt = text(ctx, title, 20, true, t.ink);
-		tt.setSingleLine(true);
-		legible(tt);
-		// yol tarifi varken şerit "Pano" yazısının yerinde (üstte ayrı şerit kartları aşağı itiyordu; araç, 13 Ara)
+		// günün şeridi; yol tarifi varken yerini yol şeridi alır (üstte ayrı şerit kartları aşağı itiyordu; araç, 13 Ara)
 		LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(0, -1, 1f);
 		slotLp.rightMargin = dp(10);
-		top.addView(me.aap.fermata.ui.view.YoldaNavStrip.titleSlot(a, tt), slotLp);
+		top.addView(me.aap.fermata.ui.view.YoldaNavStrip.titleSlot(a, pulse(ctx, a)), slotLp);
 		top.addView(headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx)), new LinearLayout.LayoutParams(-2, dp(SEG_DP)));
 		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, dp(52));
 		tl.bottomMargin = dp(10);
@@ -2782,6 +2778,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		wrap.addView(main, ml);
 		railBuilt = true;
 		return wrap;
+	}
+
+	/** Üst satırdaki günün şeridi; kartı ekranda olan bilgiler tekrar edilmez. */
+	private View pulse(Context ctx, MainActivityDelegate a) {
+		java.util.Set<String> on = new java.util.HashSet<>();
+		for (YoldaDeck.Card c : phoneCards(ctx)) on.add(c.type());
+		return new me.aap.fermata.ui.view.YoldaPulse(ctx, a, on);
 	}
 
 	/** "Düzenle" yazısı (kart düzenleme) ve hapın kendisi. */
@@ -3889,7 +3892,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phNowPlate.setVisibility(on ? View.GONE : View.VISIBLE);
 		int vis = on ? View.VISIBLE : View.GONE;
 		if (rec.getVisibility() != vis) rec.setVisibility(vis);
-		if (panoWideBuilt && !dashBuilt && (phArt != null)) {
+		// video yüzeyi sayfanın arkasında: buraya konan cam zemin görüntünün önünde beyaz perde oluyordu (metal görünüm)
+		if (panoWideBuilt && !dashBuilt && !panoBuiltWithVideo && (phArt != null)) {
 			android.graphics.drawable.Drawable want = on ? null : phArtBg;
 			if (phArt.getBackground() != want) phArt.setBackground(want);
 		}
@@ -7872,6 +7876,21 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	static volatile String[] songForTest;
 
 	/** Testler için: radar durumunun değiştiğini bildir. */
+	/** Testler: video kartın içinde oynarken önüne zemin konmuyor mu. */
+	boolean videoClearForTest() {
+		boolean was = panoBuiltWithVideo;
+		android.graphics.drawable.Drawable bg = phArt.getBackground();
+		try {
+			panoBuiltWithVideo = true;
+			phArt.setBackground(null);
+			updateRecord((phRecord != null) ? phRecord : new YoldaRecord(requireContext(), true), true, true);
+			return phArt.getBackground() == null;
+		} finally {
+			panoBuiltWithVideo = was;
+			phArt.setBackground(bg);
+		}
+	}
+
 	void radarChangedForTest() {
 		radarListener.run();
 	}

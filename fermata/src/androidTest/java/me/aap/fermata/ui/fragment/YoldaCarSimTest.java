@@ -962,14 +962,13 @@ public class YoldaCarSimTest {
 						else if (!first.equals(s)) fails.add(where + " şerit farklı: " + s + " / " + first);
 						String cut = onMain(a -> cutTiles(tallest(a.getBody())));
 						if (!cut.isEmpty()) fails.add(where + ": " + cut);
-						String title = view.equals("pano") ? "Pano" : view.equals("grid") ? "Izgara" : "Panel";
 						boolean named = onMain(a -> {
 							List<View> all = new ArrayList<>();
 							collectAll(a.getBody(), all);
-							for (View v : all) if ((v instanceof TextView t) && t.isShown() && title.contentEquals(t.getText())) return true;
+							for (View v : all) if ((v instanceof me.aap.fermata.ui.view.YoldaPulse u) && u.isShown() && (u.getHeight() >= 47) && (u.textForTest().length() > 3)) return true;
 							return false;
 						});
-						if (!named) fails.add(where + ": başlıkta görünümün adı yok");
+						if (!named) fails.add(where + ": başlıkta günün şeridi yok");
 					}
 				}
 			}
@@ -1176,6 +1175,57 @@ public class YoldaCarSimTest {
 		assertTrue("Canlı yol: " + fails, fails.isEmpty());
 	}
 
+	/** Üst satırdaki günün şeridi: bilgiler sırayla gelir, yazılar kesilmez, dokununca sayfası açılır. */
+	@Test
+	public void gununSeridi() {
+		List<String> fails = new ArrayList<>();
+		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
+		var facts = new ArrayList<me.aap.fermata.ui.view.YoldaPulse.Fact>();
+		facts.add(new me.aap.fermata.ui.view.YoldaPulse.Fact("alert", me.aap.fermata.R.drawable.yi_radar, 0xFFFDBA74, "Kuvvetli yağış", "17:00'de · dikkatli sür", ""));
+		facts.add(new me.aap.fermata.ui.view.YoldaPulse.Fact("news", me.aap.fermata.R.drawable.yi_globe, 0xFFF9A8D4, "Kuzey Marmara Otoyolu'nda hafta sonu bakım çalışması yapılacak", "", ""));
+		facts.add(new me.aap.fermata.ui.view.YoldaPulse.Fact("prayer", me.aap.fermata.R.drawable.yi_history, 0xFF86EFAC, "İkindi 15:32", "1 sa 12 dk kaldı", ""));
+		try {
+			for (String look : ALL_LOOKS) for (int i = 0; i < facts.size(); i++) {
+				if ((i > 0) && !look.equals(me.aap.fermata.ui.view.YoldaGlass.METAL)) break;
+				var f = facts.get(i);
+				me.aap.fermata.ui.view.YoldaPulse.forTest(List.of(f));
+				carSize("800x384");
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
+				setCarView("pano");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				shot("serit_" + look + "_" + f.type());
+				String bad = onMain(a -> {
+					List<View> all = new ArrayList<>();
+					collectAll(a.getBody(), all);
+					for (View v : all) if ((v instanceof me.aap.fermata.ui.view.YoldaPulse u) && u.isShown()) {
+						if (!u.textForTest().startsWith(f.title())) return "yazı: " + u.textForTest();
+						List<View> in = new ArrayList<>();
+						collectAll(u, in);
+						for (View w : in) if ((w instanceof TextView t) && t.isShown() && (t.getLayout() != null)
+								&& (t.getLayout().getEllipsisCount(t.getLayout().getLineCount() - 1) > 0)) return "kesik: " + t.getText();
+						u.performClick();
+						return "";
+					}
+					return "şerit yok";
+				});
+				waitIdle(1500);
+				if (!bad.isEmpty()) fails.add(look + " " + f.type() + " " + bad);
+				else {
+					int id = onMain(a -> a.getActiveFragmentId());
+					int want = f.type().equals("alert") ? me.aap.fermata.R.id.yolda_weather_fragment : me.aap.fermata.R.id.yolda_info_fragment;
+					if (id != want) fails.add(look + " " + f.type() + ": dokununca sayfa açılmadı");
+				}
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaPulse.forTest(null);
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
+		}
+		assertTrue("Günün şeridi: " + fails, fails.isEmpty());
+	}
+
 	/** Video ışıması: görüntünün kenar renkleri zemine yayılır, radar uyarısında söner, görüntü bitince kapanır. */
 	@Test
 	public void videoIsimasi() throws Exception {
@@ -1214,6 +1264,8 @@ public class YoldaCarSimTest {
 				float on = onMain(me.aap.fermata.ui.view.YoldaAmbient::levelForTest);
 				if (on < 0.9f) fails.add(look + ": ışık yanmadı " + on);
 				shot("isima_" + look);
+				if (!onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) && d.videoClearForTest()))
+					fails.add(look + ": video oynarken önünde zemin var");
 				onMain(a -> {
 					YoldaRadar.ahead = new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(1, 41, 29, 50, 0, 'r'), 420);
 					if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.radarChangedForTest();

@@ -34,6 +34,8 @@ final class YoldaGlassDial {
 	private float kx, ky, kr;
 	private int kc;
 	private boolean kn;
+	/** Işığın kadrana göre yarıçapı (önizlemede dar: kutusunun kenarında kesilmesin). */
+	private float spread = 1.4f;
 
 	YoldaGlassDial(Context ctx) {
 		d = ctx.getResources().getDisplayMetrics().density;
@@ -53,8 +55,8 @@ final class YoldaGlassDial {
 		kc = accent;
 		kn = night;
 		float g = night ? 0.10f : 0.55f;
-		glow = new RadialGradient(cx, cy, r * 1.32f, new int[]{a(accent, g), a(accent, g), a(accent, g * 0.3f), a(accent, 0)},
-				new float[]{0f, 0.74f, 0.88f, 1f}, Shader.TileMode.CLAMP);
+		glow = new RadialGradient(cx, cy, r * spread, new int[]{a(accent, g), a(accent, g), a(accent, g * 0.45f), a(accent, g * 0.14f), a(accent, 0)},
+				new float[]{0f, 0.98f / spread, (1 + (spread - 1) * 0.3f) / spread, (1 + (spread - 1) * 0.65f) / spread, 1f}, Shader.TileMode.CLAMP);
 		int dark = YoldaKokpitPalette.blend(accent, 0xFF05040A, 0.86f);
 		int light = YoldaKokpitPalette.blend(dark, 0xFFFFFFFF, liquid ? 0.30f : 0.10f);
 		int back = YoldaKokpitPalette.blend(dark, accent, liquid ? 0.45f : 0.20f);
@@ -81,7 +83,7 @@ final class YoldaGlassDial {
 		p.setStyle(Paint.Style.FILL);
 		p.setColor(0xFFFFFFFF);
 		p.setShader(glow);
-		cv.drawCircle(cx, cy, r * 1.32f, p);
+		cv.drawCircle(cx, cy, r * spread, p);
 		if (!night) { // camdan geçen ışık alt kenarın dışına düşer
 			cv.save();
 			cv.translate(cx, cy + r * 1.02f);
@@ -211,6 +213,7 @@ final class YoldaGlassDial {
 		Preview(Context ctx, boolean simple, boolean night) {
 			super(ctx);
 			dial = new YoldaGlassDial(ctx);
+			dial.spread = 1.12f;
 			this.simple = simple;
 			this.night = night;
 			accent = YoldaIdleClock.tint(ctx, night);

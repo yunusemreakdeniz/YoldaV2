@@ -33,7 +33,7 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
  */
 public final class YoldaAmbient {
 	/** Alınan örnek, renk ızgarası ve ışığın resmi. */
-	static final int SW = 64, SH = 36, W = 16, H = 9, GW = 40, GH = 24;
+	static final int SW = 64, SH = 36, W = 16, H = 9, GW = 56, GH = 34;
 	private static final Handler ui = new Handler(Looper.getMainLooper());
 	private static final WeakHashMap<MainActivityDelegate, YoldaAmbient> all = new WeakHashMap<>();
 	@Nullable
@@ -142,11 +142,19 @@ public final class YoldaAmbient {
 		return (Math.round(255 * a) << 24) | (ch(l, r) << 16) | (ch(l, g) << 8) | ch(l, b);
 	}
 
-	private static int ch(float l, float v) {
-		return Math.max(0, Math.min(255, Math.round((l + (v - l) * 1.4f) * 1.25f)));
+	/** Karanlık sahnede ışık kaybolmasın: koyu renk biraz daha açılır, simsiyah yine karanlık kalır. */
+	private static float gain(float l) {
+		return 1.25f + .55f * Math.max(0, Math.min(1, (110 - l) / 80));
 	}
 
-	/** Görüntünün çevresine yayılan ışık: her nokta en yakın kenarın renginde, uzaklaştıkça söner. */
+	private static int ch(float l, float v) {
+		return Math.max(0, Math.min(255, Math.round((l + (v - l) * 1.6f) * gain(l))));
+	}
+
+	/**
+	 * Görüntünün çevresine yayılan ışık: her nokta en yakın kenarın renginde. Kenarın dibinde parlak, uzaklaştıkça hem
+	 * söner hem komşu renklerle karışır (gerçek ışık gibi; uzakta keskin renk şeritleri kalmaz).
+	 */
 	static void spread(float[] c, float vw, float vh, float margin, int[] out) {
 		for (int y = 0; y < GH; y++) {
 			float py = (y + .5f) / GH * (vh + 2 * margin) - margin, v = Math.max(0, Math.min(1, py / vh));
@@ -154,9 +162,20 @@ public final class YoldaAmbient {
 			for (int x = 0; x < GW; x++) {
 				float px = (x + .5f) / GW * (vw + 2 * margin) - margin, u = Math.max(0, Math.min(1, px / vw));
 				float dx = Math.max(0, Math.max(-px, px - vw));
-				float f = Math.max(0, 1 - (float) Math.sqrt(dx * dx + dy * dy) / margin);
-				int k = (Math.round(v * (H - 1)) * W + Math.round(u * (W - 1))) * 3;
-				out[y * GW + x] = vivid(c[k], c[k + 1], c[k + 2], f * f * (3 - 2 * f));
+				float t = Math.min(1, (float) Math.sqrt(dx * dx + dy * dy) / margin), q = 1 - t;
+				float f = .75f * q * q * (3 - 2 * q) + .25f * q * (float) Math.exp(-6 * t);
+				int cx = Math.round(u * (W - 1)), cy = Math.round(v * (H - 1));
+				int nx = (dy > 0) ? Math.round(t * 3) : 0, ny = (dx > 0) ? Math.round(t * 2) : 0, n = 0;
+				float r = 0, g = 0, b = 0;
+				for (int j = Math.max(0, cy - ny); j <= Math.min(H - 1, cy + ny); j++)
+					for (int i = Math.max(0, cx - nx); i <= Math.min(W - 1, cx + nx); i++) {
+						int k = (j * W + i) * 3;
+						r += c[k];
+						g += c[k + 1];
+						b += c[k + 2];
+						n++;
+					}
+				out[y * GW + x] = vivid(r / n, g / n, b / n, f);
 			}
 		}
 	}
@@ -212,7 +231,7 @@ public final class YoldaAmbient {
 				asked = 0;
 			}
 			place(s.view(), main);
-			if (playing && !busy && (now - asked >= (still ? 2500 : car ? 800 : 600) * (long) ((fails > 4) ? 5 : 1))) {
+			if (playing && !busy && (now - asked >= (still ? 2500 : car ? 500 : 400) * (long) ((fails > 4) ? 5 : 1))) {
 				asked = now;
 				busy = true;
 				sample(a, s);
@@ -252,7 +271,7 @@ public final class YoldaAmbient {
 	}
 
 	private static float margin(View v) {
-		return 96 * v.getResources().getDisplayMetrics().density;
+		return 150 * v.getResources().getDisplayMetrics().density;
 	}
 
 	private void place(View v, View main) {
@@ -355,7 +374,7 @@ public final class YoldaAmbient {
 	/** Işığı çizer; {@code x, y}: çizim alanının penceredeki yeri. */
 	void draw(Canvas c, int x, int y) {
 		if (level <= 0) return;
-		p.setAlpha(Math.round(225 * level));
+		p.setAlpha(Math.round(245 * level));
 		c.save();
 		c.translate(-x, -y);
 		c.drawBitmap(light, null, dst, p);

@@ -312,6 +312,7 @@ public final class YoldaIdleClock extends View {
 			setBackground(null);
 		}
 		applyNight(night(getContext()));
+		spill(true);
 		setAlpha(0f);
 		setVisibility(VISIBLE);
 		animate().alpha(1f).setDuration(600).start();
@@ -480,6 +481,17 @@ public final class YoldaIdleClock extends View {
 		super.onDetachedFromWindow();
 	}
 
+	/** Kadranın ışığı çalışma alanının kenarında kesilmesin: saat açıkken sol sütunun altına da taşar. */
+	private void spill(boolean on) {
+		if (getParent() instanceof android.view.ViewGroup g) g.setClipChildren(!on);
+	}
+
+	/** Solarken de ışık taşabilsin (ayrı katmana çizilince görünümün kenarında kesilir). */
+	@Override
+	public boolean hasOverlappingRendering() {
+		return false;
+	}
+
 	private void hide() {
 		if (getVisibility() != VISIBLE) return;
 		YoldaGlow gl = YoldaGlow.of(a.findViewById(R.id.main_activity));
@@ -488,6 +500,7 @@ public final class YoldaIdleClock extends View {
 		restoreBody();
 		animate().alpha(0f).setDuration(200).withEndAction(() -> {
 			setVisibility(GONE);
+			spill(false);
 			YoldaNavStrip.sync(a); // şerit yeniden başlığa / üste
 		}).start();
 	}
