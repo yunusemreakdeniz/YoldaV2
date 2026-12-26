@@ -1740,17 +1740,24 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 * değişince yeniden).
 	 */
 	private void addPanoCards(Context ctx, android.util.DisplayMetrics dm, LinearLayout right) {
-		ScrollView sv = new ScrollView(ctx);
+		LinearLayout grid = new LinearLayout(ctx);
+		int cols = gridBuilt ? gridCols(Math.round(dm.widthPixels / dm.density)) : PANO_COLS[panoSize()];
+		// satır boyu daha ölçülürken kurulur: tahminle çizilip sonra düzelince alt satır bir an kesik görünüyordu
+		ScrollView sv = new ScrollView(ctx) {
+			@Override
+			protected void onMeasure(int ws, int hs) {
+				if (MeasureSpec.getMode(hs) == MeasureSpec.EXACTLY) panoRows(grid, MeasureSpec.getSize(hs), cols);
+				super.onMeasure(ws, hs);
+			}
+		};
 		sv.setVerticalScrollBarEnabled(false);
 		sv.setOnScrollChangeListener((v, x, y, ox, oy) -> me.aap.fermata.ui.view.YoldaGlow.hold(250));
-		LinearLayout grid = new LinearLayout(ctx);
 		grid.setOrientation(LinearLayout.VERTICAL);
 		sv.addView(grid, new ScrollView.LayoutParams(-1, -2));
 		int avail = dm.heightPixels - YoldaStyle.cutoutTop(ctx) - dp(12 + 12 + 56 + 8 + 56 + 8);
 		int rowH = Math.max(dp(112), (avail - dp(YoldaStyle.GAP)) / 2);
 		List<YoldaDeck.Card> cs = new ArrayList<>(phoneCards(ctx));
 		phoneTileViews.clear();
-		int cols = gridBuilt ? gridCols(Math.round(dm.widthPixels / dm.density)) : PANO_COLS[panoSize()];
 		LinearLayout row = null;
 		for (int n = 0; n < cs.size(); n++) {
 			if (n % cols == 0) {
@@ -1775,25 +1782,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (!isAdded()) return; // ekran kapandıktan sonra gelen gecikmeli çağrı
 			int h = sv.getHeight();
 			if (h <= 0) return;
-			// ızgarada alan yetiyorsa 3 satır görünür (kart en az 112 dp)
-			// tek sütunda (büyük video) kartlar 3 satır: iki satırda tek kart dar ve uzun kalıyordu
-			// tek sütunda kartlar 3 satır (sığıyorsa; çok alçak ekranda 2)
-			int rh3 = (h - 2 * dp(YoldaStyle.GAP)) / 3;
-			int rows = ((gridBuilt && (rh3 >= dp(112))) || ((cols == 1) && (rh3 >= dp(84)))) ? 3 : 2; // alçak ekranda (yatay telefon) karo adı kesilmesin
-			// satırlar alana tam sığar: alttaki kart ortadan kesilmez (alt sınır yalnız çok alçak ekranda)
-			int room = h - (rows - 1) * dp(YoldaStyle.GAP);
-			int rh = Math.max(dp(48), room / rows);
-			int rest = Math.max(0, room - rh * rows); // bölünmeden kalan piksel: son görünen satır oynatıcıyla aynı çizgide bitsin
+			int rh = panoRows(grid, h, cols);
 			boolean tight = rh < dp(118); // alçak ekran: simge küçük, alt yazı yok (ad kesiliyordu)
 			panoRowH = rh; // sonradan yenilenen kart da aynı sıkı düzende kurulsun
 			for (int i = 0; i < grid.getChildCount(); i++) {
 				View r = grid.getChildAt(i);
-				ViewGroup.LayoutParams lp = r.getLayoutParams();
-				int want = rh + ((i == rows - 1) ? rest : 0);
-				if (lp.height != want) {
-					lp.height = want;
-					r.setLayoutParams(lp);
-				}
 				if (r instanceof ViewGroup rg) for (int j = 0; j < rg.getChildCount(); j++) {
 					if (tight) panoCardTight(rg.getChildAt(j), rh);
 					hideShortSub(rg.getChildAt(j));
@@ -1806,6 +1799,28 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		sv.addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, orr, ob) -> {
 			if ((b - t2) != (ob - ot)) v.post(fitRows);
 		});
+	}
+
+	/** Pano/Izgara satırlarını [h] boyundaki alana tam sığdırır; satır boyunu döndürür. */
+	private int panoRows(LinearLayout grid, int h, int cols) {
+		// ızgarada alan yetiyorsa 3 satır görünür (kart en az 112 dp)
+		// tek sütunda (büyük video) kartlar 3 satır (sığıyorsa; çok alçak ekranda 2): iki satırda tek kart dar ve uzun kalıyordu
+		int rh3 = (h - 2 * dp(YoldaStyle.GAP)) / 3;
+		int rows = ((gridBuilt && (rh3 >= dp(112))) || ((cols == 1) && (rh3 >= dp(84)))) ? 3 : 2; // alçak ekranda (yatay telefon) karo adı kesilmesin
+		// satırlar alana tam sığar: alttaki kart ortadan kesilmez (alt sınır yalnız çok alçak ekranda)
+		int room = h - (rows - 1) * dp(YoldaStyle.GAP);
+		int rh = Math.max(dp(48), room / rows);
+		int rest = Math.max(0, room - rh * rows); // bölünmeden kalan piksel: son görünen satır oynatıcıyla aynı çizgide bitsin
+		for (int i = 0; i < grid.getChildCount(); i++) {
+			View r = grid.getChildAt(i);
+			ViewGroup.LayoutParams lp = r.getLayoutParams();
+			int want = rh + ((i == rows - 1) ? rest : 0);
+			if (lp.height != want) {
+				lp.height = want;
+				r.setLayoutParams(lp);
+			}
+		}
+		return rh;
 	}
 
 	/** Pano alt şeridindeki yol kısayolları: Ev, İş, Benzinlik, Otopark. */
