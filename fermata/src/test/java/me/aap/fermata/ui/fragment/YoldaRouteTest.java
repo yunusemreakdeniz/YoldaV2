@@ -172,6 +172,30 @@ public class YoldaRouteTest {
 				+ "{\"type\":4,\"length\":0,\"begin_shape_index\":3}]}],\"summary\":{\"time\":" + sec + ".4,\"length\":2.4}}";
 	}
 
+	/** Gidilecek şerit ve çıkış numarası: iki serviste de aynı bitler. */
+	@Test
+	public void seritler() throws Exception {
+		int go = YoldaRoute.LANE_GO, up = YoldaRoute.LANE_THROUGH, sr = YoldaRoute.LANE_SLIGHT_RIGHT;
+		String t = trip(600, false).replace("\"sign\":{", "\"lanes\":[{\"directions\":2},{\"directions\":2},{\"directions\":34,\"valid\":32},{\"directions\":32,\"active\":32}],"
+				+ "\"sign\":{\"exit_number_elements\":[{\"text\":\"K-9\"}],");
+		YoldaRoute.Step s = YoldaRoute.parseValhalla("{\"trip\":" + t + "}", "Ev").get(0).steps().get(1);
+		assertEquals("K-9", s.gate());
+		assertEquals(List.of(up, up, up | sr, sr | go), s.lanes());
+		assertTrue("hepsi aynıysa bilgi vermez", YoldaRoute.valhallaLanes(new org.json.JSONArray("[{\"directions\":2,\"active\":2},{\"directions\":2,\"active\":2}]")).isEmpty());
+		String js = "{\"routes\":[{\"summary\":{\"lengthInMeters\":2000,\"travelTimeInSeconds\":300},"
+				+ "\"legs\":[{\"points\":[{\"latitude\":41.0,\"longitude\":29.0},{\"latitude\":41.0,\"longitude\":29.0119},{\"latitude\":41.009,\"longitude\":29.0119}]}],"
+				+ "\"sections\":[{\"sectionType\":\"LANES\",\"startPointIndex\":0,\"endPointIndex\":1,\"lanes\":[{\"directions\":[\"STRAIGHT\"]},"
+				+ "{\"directions\":[\"SLIGHT_RIGHT\"],\"follow\":\"SLIGHT_RIGHT\"}]}],"
+				+ "\"guidance\":{\"instructions\":[{\"routeOffsetInMeters\":1000,\"maneuver\":\"TAKE_EXIT\",\"street\":\"O-1\",\"signpostText\":\"Levent\",\"exitNumber\":\"9\"},"
+				+ "{\"routeOffsetInMeters\":2000,\"maneuver\":\"ARRIVE\"}]}}]}";
+		List<YoldaRoute.Step> l = YoldaRoute.parseTomTom(js, "İş").get(0).steps();
+		assertEquals(2, l.size());
+		assertEquals("Levent", l.get(0).road());
+		assertEquals("9", l.get(0).gate());
+		assertEquals(List.of(up, sr | go), l.get(0).lanes());
+		assertTrue(l.get(l.size() - 1).lanes().isEmpty());
+	}
+
 	@Test
 	public void valhalla() throws Exception {
 		double[] g = YoldaRoute.shape("_p~iF~ps|U_ulLnnqC_mqNvxq`@"); // Google'ın belgesindeki örnek

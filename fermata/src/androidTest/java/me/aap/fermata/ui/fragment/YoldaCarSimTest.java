@@ -1702,7 +1702,10 @@ public class YoldaCarSimTest {
 		List<YoldaRoute.Plan> plans = new ArrayList<>();
 		for (YoldaRoute.Plan p : YoldaRoute.parseOsrm(js, "Ev")) {
 			double[] a = YoldaRoute.at(p, 1700), b = YoldaRoute.at(p, 5200);
-			plans.add(new YoldaRoute.Plan("Ev", p.pts(), p.cum(), p.meters(), 1440, 130, true, p.steps(),
+			List<YoldaRoute.Step> st = new ArrayList<>(); // levhalı ve şeritli kavşak
+			for (YoldaRoute.Step q : p.steps()) st.add(q.arrive() ? q : new YoldaRoute.Step(q.at(), q.angle(), q.exit(), q.road(), false, "K-15",
+					List.of(YoldaRoute.LANE_LEFT, YoldaRoute.LANE_LEFT | YoldaRoute.LANE_THROUGH, YoldaRoute.LANE_THROUGH | YoldaRoute.LANE_GO, YoldaRoute.LANE_SLIGHT_RIGHT | YoldaRoute.LANE_GO)));
+			plans.add(new YoldaRoute.Plan("Ev", p.pts(), p.cum(), p.meters(), 1440, 130, true, st,
 					List.of(new YoldaRoute.Jam(1250, 1900, 1), new YoldaRoute.Jam(1900, 2300, 2)),
 					List.of(new YoldaRoute.Cam(new YoldaRadarCore.Cam(1, a[0], a[1], 50, -1, 'r'), 1700),
 							new YoldaRoute.Cam(new YoldaRadarCore.Cam(2, b[0], b[1], 70, -1, 'r'), 5200)), 4200, "O-1"));

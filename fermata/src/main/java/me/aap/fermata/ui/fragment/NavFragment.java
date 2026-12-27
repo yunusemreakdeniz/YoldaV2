@@ -114,6 +114,11 @@ public class NavFragment extends MainActivityFragment {
 	@Nullable
 	private ImageView turnIcon;
 	private TextView turnDist, turnRoad, turnThen, eta, left, camPill;
+	/** Otoyol çıkışının numarası ("K-9") ve gidilecek şeritler (sürüşte). */
+	@Nullable
+	private TextView turnGate;
+	@Nullable
+	private me.aap.fermata.ui.view.YoldaLanes lanes;
 	@Nullable
 	private LinearLayout offerBox;
 	@Nullable
@@ -1469,11 +1474,29 @@ public class NavFragment extends MainActivityFragment {
 		turnRoad = YoldaKit.text(ctx, "", 17, true, 0xE6FFFFFF);
 		turnRoad.setMaxLines(2);
 		turnRoad.setEllipsize(TextUtils.TruncateAt.END);
-		tx.addView(turnDist);
+		LinearLayout dr = YoldaKit.hbox(ctx);
+		dr.addView(turnDist);
+		turnGate = YoldaKit.one(ctx, "", 17, true, 0xFFFFFFFF);
+		turnGate.setPadding(dp(10), dp(3), dp(10), dp(3));
+		GradientDrawable gg = new GradientDrawable();
+		gg.setCornerRadius(dp(9));
+		gg.setColor(0xFF12804A); // otoyol levhasının yeşili
+		gg.setStroke(Math.max(1, dp(1)), 0xB3FFFFFF);
+		turnGate.setBackground(gg);
+		turnGate.setVisibility(View.GONE);
+		LinearLayout.LayoutParams gtl = new LinearLayout.LayoutParams(-2, -2);
+		gtl.leftMargin = dp(12);
+		dr.addView(turnGate, gtl);
+		tx.addView(dr);
 		tx.addView(turnRoad);
 		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
 		tl.leftMargin = dp(12);
 		turn.addView(tx, tl);
+		lanes = new me.aap.fermata.ui.view.YoldaLanes(ctx, YoldaMap.glow(ctx));
+		lanes.setVisibility(View.GONE);
+		LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, dp(38));
+		ll.topMargin = dp(6);
+		tx.addView(lanes, ll);
 		col.addView(turn, new LinearLayout.LayoutParams(-1, -2));
 		turnThen = YoldaKit.one(ctx, "", 14, true, 0xFFFFFFFF);
 		turnThen.setPadding(dp(16), dp(8), dp(16), dp(8));
@@ -1641,6 +1664,9 @@ public class NavFragment extends MainActivityFragment {
 		} else if ((mode == Mode.EXPLORE) && mirrors() && typed.isEmpty() && ((input == null) || !input.hasFocus())) show(Mode.MIRROR);
 	}
 
+	/** Şeritler dönüşe bu kadar kala görünür (m). */
+	private static final int LANES_FROM = 1500;
+
 	private void fillDrive() {
 		YoldaRoute.Plan p = YoldaGuide.plan();
 		if ((turnIcon == null) || (p == null) || (map == null)) return;
@@ -1652,7 +1678,19 @@ public class NavFragment extends MainActivityFragment {
 			turnDist.setText("Yeni yol");
 			turnRoad.setText("Yoldan çıktın, yeniden hesaplanıyor");
 			turnThen.setVisibility(View.GONE);
+			if (turnGate != null) turnGate.setVisibility(View.GONE);
+			if (lanes != null) lanes.setVisibility(View.GONE);
 			return;
+		}
+		if (lanes != null) { // şeritler dönüşe yaklaşınca
+			boolean on = (s != null) && !s.lanes().isEmpty() && (s.at() - at < LANES_FROM);
+			if (on) lanes.set(s.lanes());
+			lanes.setVisibility(on ? View.VISIBLE : View.GONE);
+		}
+		if ((s != null) && (turnGate != null)) {
+			turnGate.setText(s.gate());
+			turnGate.setContentDescription("Çıkış " + s.gate());
+			turnGate.setVisibility((s.gate().isEmpty() || (s.at() - at > 3000)) ? View.GONE : View.VISIBLE);
 		}
 		if ((s != null) && (s != shownStep)) {
 			shownStep = s;

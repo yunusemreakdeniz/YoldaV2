@@ -20,9 +20,18 @@ import java.util.Map;
  * Kullanıcının TomTom anahtarı varsa canlı trafikli TomTom, yoksa (ya da yanıt vermezse) açık Valhalla, o da olmazsa OSRM.
  */
 public final class YoldaRoute {
-	/** Dönüş: yolun başından kaç metrede, dönüş açısı (sağ +, sol −, 0 düz, 180 U), dönel kavşakta çıkış, yolun adı. */
-	public record Step(int at, int angle, int exit, String road, boolean arrive) {
+	/**
+	 * Dönüş: yolun başından kaç metrede, dönüş açısı (sağ +, sol −, 0 düz, 180 U), dönel kavşakta çıkış, yolun (levhada
+	 * yazan yerin) adı, otoyol çıkışının numarası ({@code gate}, "K-9") ve şeritler.
+	 */
+	public record Step(int at, int angle, int exit, String road, boolean arrive, String gate, List<Integer> lanes) {
+		public Step(int at, int angle, int exit, String road, boolean arrive) {
+			this(at, angle, exit, road, arrive, "", List.of());
+		}
 	}
+
+	/** Şeridin yönleri ({@link Step#lanes()}: soldan sağa, bit bit) ve gidilecek şeridin işareti. */
+	public static final int LANE_THROUGH = 2, LANE_LEFT = 8, LANE_SLIGHT_LEFT = 16, LANE_SLIGHT_RIGHT = 32, LANE_RIGHT = 64, LANE_UTURN = 256, LANE_GO = 1 << 16;
 
 	/** Sıkışık bölüm (baş ve son metre; ağırlık 1 yavaş, 2 sıkışık). */
 	public record Jam(int from, int to, int level) {
@@ -138,7 +147,8 @@ public final class YoldaRoute {
 		if (key != null) {
 			try {
 				int[] code = new int[1];
-				String s = YoldaTomTom.fetch(tomTomUrl(key, la, lo, to[0], to[1], heading, alts, av), code);
+				String u = tomTomUrl(key, la, lo, to[0], to[1], heading, alts, av), s = YoldaTomTom.fetch(u, code);
+				if (code[0] == 400) s = YoldaTomTom.fetch(u.replace("&sectionType=lanes", ""), code); // şeritsiz de olur
 				YoldaTomTom.onCode(YoldaTomTom.ROUTE, code[0], (code[0] == 200) ? null : s);
 				if (code[0] == 200) out = parseTomTom(s, dest);
 				else {
@@ -194,7 +204,7 @@ public final class YoldaRoute {
 	static String tomTomUrl(String key, double la, double lo, double la2, double lo2, double heading, int alts, Avoid av) throws Exception {
 		return String.format(Locale.ROOT, "https://api.tomtom.com/routing/1/calculateRoute/%.5f,%.5f:%.5f,%.5f/json", la, lo, la2, lo2)
 				+ "?traffic=true&travelMode=car&routeType=fastest&maxAlternatives=" + alts + "&instructionsType=text&language=tr-TR"
-				+ "&sectionType=traffic&sectionType=tollRoad" + tomTomAvoid(av)
+				+ "&sectionType=traffic&sectionType=tollRoad&sectionType=lanes" + tomTomAvoid(av)
 				+ ((heading >= 0) ? ("&vehicleHeading=" + (Math.round(heading) % 360)) : "")
 				+ "&key=" + java.net.URLEncoder.encode(key, "UTF-8");
 	}
@@ -210,7 +220,7 @@ public final class YoldaRoute {
 		if (av.motorway()) opt.put("exclude_highways", true);
 		if (av.ferry()) opt.put("use_ferry", 0);
 		JSONObject q = new JSONObject().put("locations", new JSONArray().put(from).put(new JSONObject().put("lat", la2).put("lon", lo2)))
-				.put("costing", "auto").put("alternates", alts).put("units", "kilometers").put("directions_type", "maneuvers")
+				.put("costing", "auto").put("alternates", alts).put("units", "kilometers").put("directions_type", "maneuvers").put("turn_lanes", true).put("language", "tr-TR")
 				.put("costing_options", new JSONObject().put("auto", opt));
 		return "https://valhalla1.openstreetmap.de/route?json=" + java.net.URLEncoder.encode(q.toString(), "UTF-8");
 	}
@@ -297,8 +307,10 @@ public final class YoldaRoute {
 				boolean arrive = m.startsWith("ARRIVE"), round = m.startsWith("ROUNDABOUT");
 				int ang = tomTomAngle(m);
 				if (!arrive && !round && (ang == 0)) continue;
+				String sign = s.optString("signpostText", "").trim(), gate = s.optString("exitNumber", "").trim();
+				if (!arrive && !round && !sign.isEmpty() && (m.contains("EXIT") || m.contains("KEEP") || m.contains("MOTORWAY"))) road = sign;
 				st.add(new Step((int) Math.round(s.optDouble("routeOffsetInMeters", 0) * total / len), ang,
-						round ? parse(s.optString("roundaboutExitNumber", "0")) : 0, road, arrive));
+						round ? parse(s.optString("roundaboutExitNumber", "0")) : 0, road, arrive, (gate.length() <= 7) ? gate : "", List.of()));
 			}
 			List<Jam> jams = new ArrayList<>();
 			JSONArray se = r.optJSONArray("sections");
@@ -307,6 +319,7 @@ public final class YoldaRoute {
 				JSONObject s = se.getJSONObject(k);
 				int lvl = s.optInt("magnitudeOfDelay", 0), a = s.optInt("startPointIndex", -1), b = s.optInt("endPointIndex", -1);
 				if (s.optString("sectionType").startsWith("TOLL") && (a >= 0) && (b > a) && (b < cum.length)) toll += cum[b] - cum[a];
+				if ("LANES".equals(s.optString("sectionType")) && (b >= 0) && (b < cum.length)) tomTomLanes(st, s.optJSONArray("lanes"), cum[b]);
 				if (!"TRAFFIC".equals(s.optString("sectionType")) || (lvl < 1) || (a < 0) || (b <= a) || (b >= cum.length)) continue;
 				jams.add(new Jam(cum[a], cum[b], (lvl >= 2) ? 2 : 1));
 			}
@@ -353,7 +366,10 @@ public final class YoldaRoute {
 				if ((exit > 0) && (k + 1 < ms.length()) && (ms.getJSONObject(k + 1).optJSONArray("street_names") != null)
 						&& (ms.getJSONObject(k + 1).getJSONArray("street_names").length() > 0)) name = ms.getJSONObject(k + 1).getJSONArray("street_names").getString(0);
 				int at = cum[Math.max(0, Math.min(cum.length - 1, m.optInt("begin_shape_index")))];
-				st.add(new Step(at, arrive ? 0 : ang, exit, !sign.isEmpty() ? sign : !name.isEmpty() ? name : num, arrive));
+				JSONArray no = (m.optJSONObject("sign") == null) ? null : m.getJSONObject("sign").optJSONArray("exit_number_elements");
+				String gate = ((no == null) || (no.length() == 0)) ? "" : no.getJSONObject(0).optString("text").trim();
+				st.add(new Step(at, arrive ? 0 : ang, exit, !sign.isEmpty() ? sign : !name.isEmpty() ? name : num, arrive, (gate.length() <= 7) ? gate : "",
+						valhallaLanes(m.optJSONArray("lanes"))));
 			}
 			JSONObject sum = t.getJSONObject("summary");
 			out.add(new Plan(dest, pts, cum, cum[cum.length - 1], (int) Math.round(sum.getDouble("time")), 0, false, st, new ArrayList<>(),
@@ -381,6 +397,64 @@ public final class YoldaRoute {
 			best = e.getKey();
 		}
 		return best;
+	}
+
+	/** Valhalla'nın şeritleri: yönleri bizimkiyle aynı bitler; gidilecek şerit işaretlenir. Hepsi aynıysa boş (bilgi vermez). */
+	static List<Integer> valhallaLanes(@Nullable JSONArray a) {
+		List<Integer> l = new ArrayList<>();
+		if ((a == null) || (a.length() < 2) || (a.length() > 9)) return l;
+		boolean active = false;
+		for (int i = 0; i < a.length(); i++) active |= a.optJSONObject(i).optInt("active") > 0;
+		int go = 0;
+		for (int i = 0; i < a.length(); i++) {
+			JSONObject o = a.optJSONObject(i);
+			int on = o.optInt(active ? "active" : "valid"), d = lane(o.optInt("directions"));
+			if (on > 0) go++;
+			l.add(d | ((on > 0) ? LANE_GO : 0));
+		}
+		return ((go == 0) || (go == l.size())) ? new ArrayList<>() : l;
+	}
+
+	/** Keskin dönüşler dönüş, katılma şeridi düz sayılır. */
+	private static int lane(int d) {
+		if ((d & 4) != 0) d |= LANE_LEFT;
+		if ((d & 128) != 0) d |= LANE_RIGHT;
+		if ((d & (512 | 1024)) != 0) d |= LANE_THROUGH;
+		d &= LANE_THROUGH | LANE_LEFT | LANE_SLIGHT_LEFT | LANE_SLIGHT_RIGHT | LANE_RIGHT | LANE_UTURN;
+		return (d == 0) ? LANE_THROUGH : d;
+	}
+
+	private static int lane(String s) {
+		if (s.contains("U_TURN")) return LANE_UTURN;
+		if (s.equals("SLIGHT_LEFT")) return LANE_SLIGHT_LEFT;
+		if (s.equals("SLIGHT_RIGHT")) return LANE_SLIGHT_RIGHT;
+		return s.endsWith("LEFT") ? LANE_LEFT : s.endsWith("RIGHT") ? LANE_RIGHT : LANE_THROUGH;
+	}
+
+	/** TomTom'un şerit bölümü {@code end} metrede bitiyor: hemen ardındaki dönüşe yazılır. */
+	private static void tomTomLanes(List<Step> st, @Nullable JSONArray a, int end) {
+		if ((a == null) || (a.length() < 2) || (a.length() > 9)) return;
+		List<Integer> l = new ArrayList<>();
+		int go = 0;
+		for (int i = 0; i < a.length(); i++) {
+			JSONObject o = a.optJSONObject(i);
+			JSONArray d = o.optJSONArray("directions");
+			int v = 0;
+			for (int k = 0; (d != null) && (k < d.length()); k++) v |= lane(d.optString(k));
+			String f = o.optString("follow", "");
+			if (!f.isEmpty()) {
+				v |= LANE_GO;
+				go++;
+			}
+			l.add(((v & ~LANE_GO) == 0) ? (v | LANE_THROUGH) : v);
+		}
+		if ((go == 0) || (go == l.size())) return;
+		for (int i = 0; i < st.size(); i++) {
+			Step s = st.get(i);
+			if (s.at() < end - 60) continue;
+			if (!s.arrive() && (s.at() - end < 400)) st.set(i, new Step(s.at(), s.angle(), s.exit(), s.road(), false, s.gate(), l)); // son bölüm kazanır: dönüşe en yakını
+			return;
+		}
 	}
 
 	/** Levhadaki yönler: en çok ikisi ("Beşiktaş / Karaköy"). */
