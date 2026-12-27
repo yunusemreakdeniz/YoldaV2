@@ -439,7 +439,8 @@ public class YoutubeWebView extends FermataWebView {
 	}
 
 	void pause() {
-		loadUrl("javascript:var v = document.querySelector('video'); if (v != null) v.pause();");
+		// hepsi: YouTube reklamı ayrı videoda oynatıyor, yalnız ilki durunca reklam çalmaya devam ediyordu
+		loadUrl("javascript:document.querySelectorAll('video').forEach(function(v) {if (!v.paused) v.pause();});");
 	}
 
 	void stop() {

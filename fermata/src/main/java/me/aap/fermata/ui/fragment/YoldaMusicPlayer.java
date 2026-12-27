@@ -93,8 +93,24 @@ public final class YoldaMusicPlayer {
 
 	private static void pausePage() {
 		WebView w = web();
-		if (w != null) w.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.pause();})()", null);
+		if (w != null) w.evaluateJavascript(PAUSE_JS, null);
 	}
+
+	/**
+	 * Sayfada birden çok video olabilir: YouTube şarkıdan önceki reklamı ayrı bir videoda oynatıyor. Yalnız ilkine
+	 * bakılınca sesli çalan reklam "duraklatılmış" sanılıyor, düğme ▶ kalıyor, basınca reklam susmuyordu (emülatör
+	 * günlüğü, 27 Ara). Önce ses çıkaran, reklamda durdurulmuşsa o reklam, yoksa ilk video.
+	 */
+	static final String PICK_JS = "var vs=document.querySelectorAll('video'),v=null;"
+			+ "for(var i=0;i<vs.length;i++)if(!vs[i].paused&&!vs[i].ended&&!vs[i].muted){v=vs[i];break;}"
+			+ "if(!v&&document.querySelector('.ad-showing,.ad-interrupting')){var o=window.__yoldaV;"
+			+ "if(o&&o.isConnected&&!o.ended)v=o;}"
+			+ "if(!v)v=vs.length?vs[0]:null;window.__yoldaV=v;";
+
+	/** Sayfada çalan her şeyi durdurur (reklam ayrı videoda olsa da). */
+	static final String PAUSE_JS = "(function(){var vs=document.querySelectorAll('video');"
+			+ "for(var i=0;i<vs.length;i++)if(!vs[i].paused)vs[i].pause();})()";
+
 	/** Son kurtarmanın açtığı saniye. */
 	private static double recoverT;
 	private static int reloads;
@@ -284,7 +300,7 @@ public final class YoldaMusicPlayer {
 			recover("oynat isteği, sayfa yok");
 			return;
 		}
-		String js = "(function(){var v=document.querySelector('video');if(!v)return 'video-yok';"
+		String js = "(function(){" + PICK_JS + "if(!v)return 'video-yok';"
 				+ "if(v.paused||" + playOnly + "){v.muted=false;v.play();return 'oynat';}v.pause();return 'duraklat';})()";
 		w.evaluateJavascript(js, r -> {
 			YoldaLog.add("Müzik (YouTube Music): " + r + " düğmesi");
@@ -721,7 +737,7 @@ public final class YoldaMusicPlayer {
 	 * ses gelmez. Şarkı açıldıktan sonra birkaç kez sesi açıp oynatmayı sürdürür.
 	 */
 	private static void forceSound(String id) {
-		String js = "(function(){if(window.__yoldaEski&&(Date.now()-window.__yoldaEski<7000))return 'eski-sayfa';var v=document.querySelector('video');var p=document.getElementById('movie_player');"
+		String js = "(function(){if(window.__yoldaEski&&(Date.now()-window.__yoldaEski<7000))return 'eski-sayfa';" + PICK_JS + "var p=document.getElementById('movie_player');"
 				+ "try{if(p&&p.unMute)p.unMute();if(p&&p.setVolume)p.setVolume(100);}catch(e){}"
 				+ "var b=document.querySelector('.ytp-unmute,.ytmUnmuteButton,button.unmute-button,.ytm-unmute-button');"
 				+ "if(b)try{b.click();}catch(e){}"
@@ -777,7 +793,7 @@ public final class YoldaMusicPlayer {
 	 * Sayfadaki videonun durumu. "Hâlâ dinliyor musun?" sorusu çıkarsa onaylanır ve çalma sürdürülür
 	 * (yoksa araçta müzik birkaç şarkı sonra kendiliğinden duruyordu).
 	 */
-	private static final String STATE_JS = "(function(){var v=document.querySelector('video');"
+	private static final String STATE_JS = "(function(){" + PICK_JS
 			+ "var m=location.href.match(/[?&]v=([^&#]+)/);var asked=false;"
 			+ "var y=document.querySelector('ytmusic-you-there-renderer');"
 			+ "if(y&&(y.offsetParent!==null)){var b=y.querySelector('button,tp-yt-paper-button,yt-button-renderer');"
@@ -792,7 +808,7 @@ public final class YoldaMusicPlayer {
 			+ "var vid='';try{if(mp&&mp.getVideoData){vid=mp.getVideoData().video_id||'';}}catch(e){}"
 			+ "return {id:m?m[1]:vid,music:location.host.indexOf('music.youtube.com')>=0,"
 			+ "t:v?v.currentTime:-1,d:(v&&isFinite(v.duration))?v.duration:0,e:v?v.ended:false,"
-			+ "p:v?v.paused:true,asked:asked,ad:ad,skipped:skipped};})()";
+			+ "p:v?v.paused:true,asked:asked,ad:ad,skipped:skipped,n:vs.length};})()";
 
 	private static void startTicker() {
 		stopTicker();
@@ -885,7 +901,8 @@ public final class YoldaMusicPlayer {
 			if (!adShown) {
 				adShown = true;
 				adAt = now;
-				YoldaLog.add("Müzik: reklam çalıyor (" + Math.round(d) + " sn), bitince şarkı başlayacak");
+				YoldaLog.add("Müzik: reklam çalıyor (" + Math.round(d) + " sn), bitince şarkı başlayacak" + (paused ? " · duruyor" : "")
+						+ ((o.optInt("n", 1) > 1) ? " · " + o.optInt("n") + " video" : ""));
 				status("Reklam · bitince şarkı başlayacak", false);
 			}
 			lastMoveAt = now;
@@ -965,7 +982,7 @@ public final class YoldaMusicPlayer {
 	public static void stopForOther(String what) {
 		if (!viaWeb || (nowId == null)) return;
 		WebView w = web();
-		if (w != null) w.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.pause();})()", null);
+		if (w != null) w.evaluateJavascript(PAUSE_JS, null);
 		viaWeb = false;
 		nowId = null;
 		seq++;

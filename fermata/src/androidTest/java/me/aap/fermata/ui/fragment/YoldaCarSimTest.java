@@ -1148,6 +1148,52 @@ public class YoldaCarSimTest {
 	}
 
 	/**
+	 * Sayfada iki video varken (şarkı durgun, reklam ayrı videoda sesli) reklam "çalan" sayılır, duraklatılınca yine o
+	 * bulunur; reklam bitince şarkıya dönülür.
+	 */
+	@Test
+	public void sayfadaCalanVideo() {
+		android.webkit.WebView[] w = new android.webkit.WebView[1];
+		java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch(1);
+		androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+			w[0] = new android.webkit.WebView(ctx());
+			w[0].getSettings().setJavaScriptEnabled(true);
+			w[0].setWebViewClient(new android.webkit.WebViewClient() {
+				@Override
+				public void onPageFinished(android.webkit.WebView v, String url) {
+					ready.countDown();
+				}
+			});
+			w[0].loadDataWithBaseURL("https://example.invalid/", "<div id='p' class='ad-showing'><video id='sarki'></video><video id='reklam'></video></div>"
+					+ "<script>function set(id,p){var e=document.getElementById(id);Object.defineProperty(e,'paused',{value:p,configurable:true});}"
+					+ "set('sarki',true);set('reklam',false);</script>", "text/html", "utf-8", null);
+		});
+		try {
+			assertTrue("sayfa yüklenmedi", ready.await(20, java.util.concurrent.TimeUnit.SECONDS));
+			String pick = "(function(){" + YoldaMusicPlayer.PICK_JS + "return v?v.id:'yok';})()";
+			assertEquals("reklam çalıyor", "\"reklam\"", eval(w[0], pick));
+			assertEquals("reklam duraklatıldı", "\"reklam\"", eval(w[0], "set('reklam',true);" + pick));
+			assertEquals("reklam bitti", "\"sarki\"", eval(w[0], "document.getElementById('p').className='';" + pick));
+			assertEquals("şarkı çalıyor", "\"sarki\"", eval(w[0], "set('sarki',false);" + pick));
+		} catch (InterruptedException ex) {
+			throw new AssertionError(ex);
+		} finally {
+			androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(w[0]::destroy);
+		}
+	}
+
+	private static String eval(android.webkit.WebView w, String js) throws InterruptedException {
+		String[] r = {null};
+		java.util.concurrent.CountDownLatch l = new java.util.concurrent.CountDownLatch(1);
+		androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> w.evaluateJavascript(js, x -> {
+			r[0] = x;
+			l.countDown();
+		}));
+		assertTrue("sayfa yanıt vermedi", l.await(10, java.util.concurrent.TimeUnit.SECONDS));
+		return r[0];
+	}
+
+	/**
 	 * ✕ ile kapatılan müzik geri gelmez: sayfa daha yüklenirken ve şarkıdan önceki reklam çalarken kapatılıp ekran yeniden
 	 * kuruluyor. Önceden şarkı kendiliğinden yeniden başlıyordu (emülatör günlüğü, 27 Ara).
 	 */
