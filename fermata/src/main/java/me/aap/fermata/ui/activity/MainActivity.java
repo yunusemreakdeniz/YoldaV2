@@ -221,6 +221,7 @@ public class MainActivity extends SplitCompatActivityBase
 		HttpConnection.connect(o -> o.url(reqUrl), (resp, err) -> {
 			if (err != null) {
 				Log.e(err, "Failed to check updates");
+				me.aap.fermata.ui.fragment.YoldaUpdate.finished();
 				if (manual) App.get().run(() -> me.aap.fermata.ui.view.YoldaStyle.toast(this, "Güncelleme denetlenemedi: internet yok mu?"));
 				return failed(err);
 			}
@@ -228,11 +229,13 @@ public class MainActivity extends SplitCompatActivityBase
 			resp.getPayload((p, perr) -> {
 				if (perr != null) {
 					Log.e(perr, "Failed to read response");
+					me.aap.fermata.ui.fragment.YoldaUpdate.finished();
 					return completedNull();
 				}
 
 				try {
 					String[] pick = me.aap.fermata.ui.fragment.YoldaUpdate.pick(TextUtils.toString(p, UTF_8), current);
+					me.aap.fermata.ui.fragment.YoldaUpdate.checked(this, (pick == null) ? null : pick[0]);
 					if (pick == null) {
 						if (manual) App.get().run(() -> me.aap.fermata.ui.view.YoldaStyle.toast(this,
 								"Yolda güncel" + ((current > 0) ? (" (v2-" + current + ")") : "")));
@@ -242,6 +245,7 @@ public class MainActivity extends SplitCompatActivityBase
 					return completed(new String[]{pick[0] + " · " + pick[2] + " MB", pick[1]});
 				} catch (Exception ex) {
 					Log.e(ex, "Failed to parse response");
+					me.aap.fermata.ui.fragment.YoldaUpdate.finished();
 					return failed(ex);
 				}
 			}).main().onSuccess(res -> {

@@ -2476,6 +2476,99 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	/** Yazı içeriğe göre kesik mi, 48 dp altı dokunma var mı, satır çökmüş mü. */
+	private static String faults(MainActivityDelegate a) {
+		View v = a.getActiveFragment().getView();
+		return collapsed(v) + small(v) + cutText(v);
+	}
+
+	/**
+	 * Yeni Ayarlar (kullanıcı onayı 27 Ara): bütün bölümler her biçimde ve ölçüde açılır, kesik yazı ve küçük dokunma yok;
+	 * Geri önce Ayarlar'ın başına, sonra sayfadan çıkar; alt sayfadan dönünce aynı bölümde kalınır; onarım listesi dolu.
+	 */
+	@Test
+	public void ayarlarSayfalari() {
+		List<String> fails = new ArrayList<>();
+		String[] pages = {YoldaMenuFragment.HOME, YoldaMenuFragment.LOOK, YoldaMenuFragment.VOICE, YoldaMenuFragment.PLAY, YoldaMenuFragment.CAR,
+				YoldaMenuFragment.ACCOUNTS, YoldaMenuFragment.REPAIR, YoldaMenuFragment.NEWS, YoldaMenuFragment.ABOUT, YoldaMenuFragment.PRIVACY,
+				YoldaMenuFragment.LICENSES};
+		try {
+			for (String[] k : new String[][]{{"859x396", "metal", "tek"}, {"800x384", "liquid", "pano"}, {"640x360", "classic", "deck"}, {"360x740", "metal", "deck"}}) {
+				boolean land = !k[0].startsWith("360");
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView(k[2]);
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+				waitIdle(5000);
+				for (String p : pages) {
+					String nm = k[0] + "_" + k[1] + "_" + (p.isEmpty() ? "bas" : p);
+					onMain(a -> {
+						YoldaMenuFragment.open(a, p);
+						return null;
+					});
+					waitIdle(1500);
+					if (!p.equals(onMain(a -> (a.getActiveFragment() instanceof YoldaMenuFragment f) ? f.page() : "sayfa açılmadı"))) fails.add(nm + ": bölüm açılmadı");
+					String why = onMain(YoldaCarSimTest::faults);
+					if (!why.isEmpty()) fails.add(nm + ": " + why);
+					shot("ayar_" + nm);
+				}
+			}
+			// Geri ve kalınan yer
+			String s = onMain(a -> {
+				YoldaMenuFragment.open(a, YoldaMenuFragment.HOME);
+				YoldaMenuFragment f = (YoldaMenuFragment) a.getActiveFragment();
+				byDesc(f.getView(), "Hakkında, Sürüm, lisans, gizlilik").performClick();
+				String r = f.page();
+				byLabel(f.getView(), "Gizlilik").performClick();
+				r += "," + f.page();
+				a.yoldaBack();
+				r += "," + f.page();
+				a.showFragment(R.id.settings_fragment);
+				return r;
+			});
+			if (!"hakkinda,gizlilik,hakkinda".equals(s)) fails.add("gezinme: " + s);
+			waitIdle(1500);
+			shot("ayar_uzman");
+			onMain(a -> {
+				a.yoldaBack();
+				return null;
+			});
+			waitIdle(1500);
+			s = onMain(a -> (a.getActiveFragment() instanceof YoldaMenuFragment f) ? f.page() : String.valueOf(a.getActiveFragment()));
+			if (!"hakkinda".equals(s)) fails.add("Uzman ayarlarından dönünce Hakkında'da kalmalı: " + s);
+			s = onMain(a -> {
+				a.yoldaBack();
+				return (a.getActiveFragment() instanceof YoldaMenuFragment f) ? ("bölüm:" + f.page()) : "çıktı";
+			});
+			if (!"bölüm:".equals(s)) fails.add("Geri Ayarlar'ın başına dönmeli: " + s);
+			s = onMain(a -> {
+				a.yoldaBack();
+				return "";
+			});
+			if (!waitFor(3000, () -> onMain(a -> a.getActiveFragmentId() != R.id.yolda_menu_fragment))) fails.add("başta Geri sayfadan çıkmalı");
+		} finally {
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+			setCarView("deck");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	/** Satırın yazısından dokunulabilir satıra. */
+	private static View byLabel(View v, String text) {
+		if ((v instanceof android.widget.TextView t) && text.contentEquals(t.getText())) {
+			View c = v;
+			while ((c != null) && !c.isClickable()) c = (c.getParent() instanceof View p) ? p : null;
+			return c;
+		}
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			View r = byLabel(g.getChildAt(i), text);
+			if (r != null) return r;
+		}
+		return null;
+	}
+
 	private static boolean hasText(View v) {
 		if (v instanceof android.widget.TextView t) return t.length() > 0;
 		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i))) return true;

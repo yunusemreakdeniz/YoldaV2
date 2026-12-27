@@ -75,7 +75,7 @@ public final class YoldaCarOpen {
 	static void askPermission(MainActivityDelegate a, Runnable done) {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
 		if (a.isCarActivity()) {
-			YoldaStyle.toast(a.getContext(), "İzni telefonda ver: Menü → Araçta kendisi açılsın");
+			YoldaStyle.toast(a.getContext(), "İzni telefonda ver: Ayarlar → Araç");
 			done.run();
 			return;
 		}

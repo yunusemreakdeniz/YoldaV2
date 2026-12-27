@@ -520,7 +520,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 			boolean bt = YoldaCarOpen.hasPermission(ctx);
 			col.addView(step(ctx, bt ? "✓" : "★", "Araçta kendisi açılsın (yakındaki cihazlar)",
 					"Arabaya bağlanınca Yolda araç ekranına kendisi gelir ve son dinlediğin sürer; uygulama kapalı olsa da. "
-							+ "İzin yalnız arabanın Bluetooth'unu fark etmek için. Menü → Araçta kendisi açılsın ile kapatılır.",
+							+ "İzin yalnız arabanın Bluetooth'unu fark etmek için. Ayarlar → Araç bölümünden kapatılır.",
 					bt ? null : "İzni ver", v -> YoldaCarOpen.askPermission(MainActivityDelegate.get(ctx), () -> {
 						if (isAdded()) render();
 					}), bt));

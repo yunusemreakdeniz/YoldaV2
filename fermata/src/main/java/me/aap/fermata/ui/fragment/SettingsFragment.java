@@ -11,10 +11,6 @@ import static me.aap.fermata.media.pref.MediaPrefs.MEDIA_SCANNER_SYSTEM;
 import static me.aap.fermata.media.pref.MediaPrefs.MEDIA_SCANNER_VLC;
 import static me.aap.fermata.media.pref.MediaPrefs.SUB_LANG;
 import static me.aap.fermata.media.pref.MediaPrefs.SUB_SIZE;
-import static me.aap.fermata.ui.activity.MainActivityPrefs.VOICE_CONTROL_LANG;
-import static me.aap.fermata.ui.activity.MainActivityPrefs.VOICE_CONTROL_SUBST;
-import static me.aap.fermata.ui.activity.MainActivityPrefs.VOICE_CONTROl_ENABLED;
-import static me.aap.fermata.ui.activity.MainActivityPrefs.VOICE_CONTROl_FB;
 import static me.aap.utils.ui.UiUtils.ID_NULL;
 import static me.aap.utils.ui.UiUtils.showAlert;
 
@@ -22,7 +18,6 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -31,7 +26,6 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
-import androidx.core.content.FileProvider;
 import androidx.documentfile.provider.DocumentFile;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -54,27 +48,21 @@ import java.util.zip.ZipOutputStream;
 import me.aap.fermata.BuildConfig;
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
-import me.aap.fermata.action.Action;
-import me.aap.fermata.action.Key;
 import me.aap.fermata.addon.AddonInfo;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.FermataAddon;
 import me.aap.fermata.addon.SubGenAddon;
 import me.aap.fermata.media.lib.MediaLib;
-import me.aap.fermata.media.pref.BrowsableItemPrefs;
 import me.aap.fermata.media.pref.MediaLibPrefs;
 import me.aap.fermata.media.pref.MediaPrefs;
-import me.aap.fermata.media.pref.PlaybackControlPrefs;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityListener;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.util.Utils;
 import me.aap.utils.app.App;
 import me.aap.utils.ui.view.ToolBarView;
-import me.aap.utils.collection.CollectionUtils;
 import me.aap.utils.function.BooleanSupplier;
 import me.aap.utils.function.Consumer;
-import me.aap.utils.function.DoubleSupplier;
 import me.aap.utils.function.IntSupplier;
 import me.aap.utils.log.Log;
 import me.aap.utils.misc.ChangeableCondition;
@@ -110,7 +98,7 @@ public class SettingsFragment extends MainActivityFragment
 				return (o.ctitle != null) ? o.ctitle : getResources().getString(o.title);
 			}
 		}
-		return getResources().getString(R.string.settings);
+		return "Uzman ayarları"; // günlük ayarlar Ayarlar sayfasında; burada yalnız ses motoru, video, altyazı ve eklentiler
 	}
 
 	@Nullable
@@ -328,210 +316,10 @@ public class SettingsFragment extends MainActivityFragment
 
 	private PreferenceViewAdapter createAdapter(MainActivityDelegate a) {
 		MediaLibPrefs mediaPrefs = a.getMediaServiceBinder().getLib().getPrefs();
-		int[] timeUnits =
-				new int[]{R.string.time_unit_second, R.string.time_unit_minute,
-						R.string.time_unit_percent};
 		boolean isCar = a.isCarActivityNotMirror();
 		PreferenceSet set = new PreferenceSet();
 		PreferenceSet sub1;
 		PreferenceSet sub2;
-
-		sub1 = set.subSet(o -> o.title = R.string.interface_prefs);
-
-		if (BuildConfig.AUTO && a.isCarActivityNotMirror()) {
-			addAAInterface(a, sub1);
-		} else {
-			if (BuildConfig.AUTO) {
-				addAAInterface(a, sub1.subSet(o -> o.title = R.string.interface_prefs_aa));
-			}
-			addInterface(a, sub1, MainActivityPrefs.THEME_MAIN, MainActivityPrefs.HIDE_BARS,
-					MainActivityPrefs.FULLSCREEN, MainActivityPrefs.SHOW_PG_UP_DOWN, null,
-					MainActivityPrefs.NAV_BAR_POS, MainActivityPrefs.NAV_BAR_SIZE,
-					MainActivityPrefs.TOOL_BAR_SIZE, MainActivityPrefs.CONTROL_PANEL_SIZE,
-					MainActivityPrefs.TEXT_ICON_SIZE);
-		}
-
-		sub1.addBooleanPref(o -> {
-			o.store = mediaPrefs;
-			o.pref = BrowsableItemPrefs.SHOW_TRACK_ICONS;
-			o.title = R.string.show_track_icons;
-		});
-		sub1.addListPref(o -> {
-			o.store = a.getPrefs();
-			o.pref = MainActivityPrefs.LOCALE;
-			o.title = R.string.lang;
-			o.subtitle = R.string.string_format;
-			o.formatSubtitle = true;
-			o.removeDefault = false;
-			o.cmp = String::compareTo;
-			o.stringValues = CollectionUtils.mapToArray(MainActivityPrefs.Lang.getValues(),
-					v -> v.locale.getDisplayName(), String[]::new);
-		});
-
-		sub1 = set.subSet(o -> o.title = R.string.key_bindings);
-		var actions = Action.getAll();
-		var actionNames = new int[actions.size()];
-		var actionOrdinals = new int[actions.size()];
-		for (var action : actions) {
-			actionNames[action.ordinal()] = action.getName();
-			actionOrdinals[action.ordinal()] = action.ordinal();
-		}
-
-		for (var k : Key.getAll()) {
-			sub2 = sub1.subSet(o -> o.ctitle = k.name());
-			sub2.addListPref(o -> {
-				o.store = Key.getPrefs();
-				o.pref = k.getActionPref();
-				o.title = R.string.key_on_click;
-				o.subtitle = R.string.string_format;
-				o.values = actionNames;
-				o.valuesMap = actionOrdinals;
-				o.formatSubtitle = true;
-			});
-			sub2.addListPref(o -> {
-				o.store = Key.getPrefs();
-				o.pref = k.getLongActionPref();
-				o.title = R.string.key_on_long_click;
-				o.subtitle = R.string.string_format;
-				o.values = actionNames;
-				o.valuesMap = actionOrdinals;
-				o.formatSubtitle = true;
-			});
-			sub2.addListPref(o -> {
-				o.store = Key.getPrefs();
-				o.pref = k.getDblActionPref();
-				o.title = R.string.key_on_dbl_click;
-				o.subtitle = R.string.string_format;
-				o.values = actionNames;
-				o.valuesMap = actionOrdinals;
-				o.formatSubtitle = true;
-			});
-		}
-
-
-		sub1 = set.subSet(o -> o.title = R.string.playback_settings);
-		sub1.addBooleanPref(o -> {
-			o.store = mediaPrefs;
-			o.pref = BrowsableItemPrefs.PLAY_NEXT;
-			o.title = R.string.play_next_on_completion;
-		});
-
-		sub1 = set.subSet(o -> o.title = R.string.playback_control);
-
-		sub2 = sub1.subSet(o -> o.title = R.string.rw_ff_click);
-		sub2.addIntPref(o -> {
-			o.store = a.getPlaybackControlPrefs();
-			o.pref = PlaybackControlPrefs.RW_FF_TIME;
-			o.title = R.string.time;
-			o.seekMax = 60;
-		});
-		sub2.addListPref(o -> {
-			o.store = a.getPlaybackControlPrefs();
-			o.pref = PlaybackControlPrefs.RW_FF_TIME_UNIT;
-			o.title = R.string.time_unit;
-			o.subtitle = R.string.time_unit_sub;
-			o.formatSubtitle = true;
-			o.values = timeUnits;
-		});
-
-		sub2 = sub1.subSet(o -> o.title = R.string.rw_ff_long_click);
-		sub2.addIntPref(o -> {
-			o.store = a.getPlaybackControlPrefs();
-			o.pref = PlaybackControlPrefs.RW_FF_LONG_TIME;
-			o.title = R.string.time;
-			o.seekMax = 60;
-		});
-		sub2.addListPref(o -> {
-			o.store = a.getPlaybackControlPrefs();
-			o.pref = PlaybackControlPrefs.RW_FF_LONG_TIME_UNIT;
-			o.title = R.string.time_unit;
-			o.subtitle = R.string.time_unit_sub;
-			o.formatSubtitle = true;
-			o.values = timeUnits;
-		});
-
-		sub2 = sub1.subSet(o -> o.title = R.string.prev_next_long_click);
-		sub2.addIntPref(o -> {
-			o.store = a.getPlaybackControlPrefs();
-			o.pref = PlaybackControlPrefs.PREV_NEXT_LONG_TIME;
-			o.title = R.string.time;
-			o.seekMax = 60;
-		});
-		sub2.addListPref(o -> {
-			o.store = a.getPlaybackControlPrefs();
-			o.pref = PlaybackControlPrefs.PREV_NEXT_LONG_TIME_UNIT;
-			o.title = R.string.time_unit;
-			o.subtitle = R.string.time_unit_sub;
-			o.formatSubtitle = true;
-			o.values = timeUnits;
-		});
-
-		sub1.addBooleanPref(o -> {
-			o.store = a.getPlaybackControlPrefs();
-			o.pref = PlaybackControlPrefs.PLAY_PAUSE_STOP;
-			o.title = R.string.play_pause_stop;
-		});
-
-		sub2 = sub1.subSet(o -> o.title = R.string.video_control);
-		sub2.addIntPref(o -> {
-			o.store = a.getPlaybackControlPrefs();
-			o.pref = PlaybackControlPrefs.VIDEO_CONTROL_START_DELAY;
-			o.title = R.string.video_control_start_delay;
-			o.seekMax = 60;
-		});
-		sub2.addIntPref(o -> {
-			o.store = a.getPlaybackControlPrefs();
-			o.pref = PlaybackControlPrefs.VIDEO_CONTROL_TOUCH_DELAY;
-			o.title = R.string.video_control_touch_delay;
-			o.seekMax = 60;
-		});
-		sub2.addIntPref(o -> {
-			o.store = a.getPlaybackControlPrefs();
-			o.pref = PlaybackControlPrefs.VIDEO_CONTROL_SEEK_DELAY;
-			o.title = R.string.video_control_seek_delay;
-			o.seekMax = 60;
-		});
-
-		if (BuildConfig.AUTO) {
-			sub2.addBooleanPref(o -> {
-				o.store = a.getPlaybackControlPrefs();
-				o.pref = PlaybackControlPrefs.VIDEO_AA_SHOW_STATUS;
-				o.title = R.string.video_aa_show_status;
-			});
-		}
-
-		if (!a.isCarActivityNotMirror()) {
-			sub1 = set.subSet(o -> o.title = R.string.voice_control);
-			sub1.addBooleanPref(o -> {
-				o.title = R.string.enable;
-				o.pref = VOICE_CONTROl_ENABLED;
-				o.store = a.getPrefs();
-			});
-			sub1.addBooleanPref(o -> {
-				o.title = R.string.voice_control_fb;
-				o.subtitle = R.string.voice_control_sub_long;
-				o.pref = VOICE_CONTROl_FB;
-				o.store = a.getPrefs();
-				o.visibility = PrefCondition.create(a.getPrefs(), VOICE_CONTROl_ENABLED);
-			});
-			sub1.addStringPref(o -> {
-				o.title = R.string.voice_control_subst;
-				o.subtitle = R.string.voice_control_subst_sub;
-				o.hint = R.string.voice_control_subst_hint;
-				o.pref = VOICE_CONTROL_SUBST;
-				o.store = a.getPrefs();
-				o.maxLines = 10;
-				o.visibility = PrefCondition.create(a.getPrefs(), VOICE_CONTROl_ENABLED);
-			});
-			sub1.addTtsLocalePref(o -> {
-				o.title = R.string.lang;
-				o.subtitle = me.aap.fermata.R.string.string_format;
-				o.pref = VOICE_CONTROL_LANG;
-				o.store = a.getPrefs();
-				o.formatSubtitle = true;
-				o.visibility = PrefCondition.create(a.getPrefs(), VOICE_CONTROl_ENABLED);
-			});
-		}
 
 		PrefCondition<BooleanSupplier> exoCond =
 				PrefCondition.create(mediaPrefs, MediaLibPrefs.EXO_ENABLED);
@@ -670,33 +458,6 @@ public class SettingsFragment extends MainActivityFragment
 
 		addAddons(set);
 
-		sub1 = set.subSet(o -> o.title = R.string.other);
-		if (!a.isCarActivityNotMirror()) {
-			sub1.addButton(o -> {
-				o.title = R.string.export_prefs;
-				o.subtitle = R.string.export_prefs_sub;
-				o.onClick = () -> exportPrefs(a);
-			});
-			sub1.addButton(o -> {
-				o.title = R.string.import_prefs;
-				o.subtitle = R.string.import_prefs_sub;
-				o.onClick = () -> importPrefs(a);
-			});
-		}
-		if (BuildConfig.AUTO) {
-			sub1.addBooleanPref(o -> {
-				o.store = a.getPrefs();
-				o.pref = MainActivityPrefs.CHECK_UPDATES;
-				o.title = R.string.check_updates;
-			});
-			if (!a.isCarActivityNotMirror()) {
-				sub1.addButton(o -> {
-					o.title = R.string.open_log;
-					o.onClick = () -> openLog(a);
-				});
-			}
-		}
-
 		return new PreferenceViewAdapter(set) {
 			@Override
 			public void setPreferenceSet(PreferenceSet set) {
@@ -705,98 +466,6 @@ public class SettingsFragment extends MainActivityFragment
 				a.fireBroadcastEvent(FRAGMENT_CONTENT_CHANGED);
 			}
 		};
-	}
-
-	private void addAAInterface(MainActivityDelegate a, PreferenceSet ps) {
-		if (BuildConfig.AUTO) {
-			addInterface(a, ps, MainActivityPrefs.THEME_AA, MainActivityPrefs.HIDE_BARS_AA,
-					MainActivityPrefs.FULLSCREEN_AA, MainActivityPrefs.SHOW_PG_UP_DOWN_AA,
-					MainActivityPrefs.USE_DPAD_CURSOR, MainActivityPrefs.NAV_BAR_POS_AA,
-					MainActivityPrefs.NAV_BAR_SIZE_AA, MainActivityPrefs.TOOL_BAR_SIZE_AA,
-					MainActivityPrefs.CONTROL_PANEL_SIZE_AA, MainActivityPrefs.TEXT_ICON_SIZE_AA);
-		}
-	}
-
-	private void addInterface(MainActivityDelegate a, PreferenceSet ps, Pref<IntSupplier> theme,
-														Pref<BooleanSupplier> hideBars, Pref<BooleanSupplier> fullScreen,
-														Pref<BooleanSupplier> pgUpDown, Pref<BooleanSupplier> dpadCursor,
-														Pref<IntSupplier> nbPos, Pref<DoubleSupplier> nbSize,
-														Pref<DoubleSupplier> tbSize, Pref<DoubleSupplier> cpSize,
-														Pref<DoubleSupplier> textIconSize) {
-		ps.addListPref(o -> {
-			o.store = a.getPrefs();
-			o.pref = theme;
-			o.title = R.string.theme;
-			o.subtitle = R.string.theme_sub;
-			o.formatSubtitle = true;
-			o.values = new int[]{R.string.theme_dark, R.string.theme_light, R.string.theme_system,
-					R.string.theme_black, R.string.theme_star_wars, R.string.theme_purple,
-					R.string.theme_classic, R.string.theme_yolda};
-		});
-		ps.addBooleanPref(o -> {
-			o.store = a.getPrefs();
-			o.pref = hideBars;
-			o.title = R.string.hide_bars;
-			o.subtitle = R.string.hide_bars_sub;
-		});
-		ps.addBooleanPref(o -> {
-			o.store = a.getPrefs();
-			o.pref = fullScreen;
-			o.title = R.string.fullscreen_mode;
-		});
-		ps.addBooleanPref(o -> {
-			o.store = a.getPrefs();
-			o.pref = pgUpDown;
-			o.title = R.string.show_pg_up_down;
-		});
-		if (dpadCursor != null) {
-			ps.addBooleanPref(o -> {
-				o.store = a.getPrefs();
-				o.pref = dpadCursor;
-				o.title = R.string.use_dpad_cursor;
-			});
-		}
-		ps.addListPref(o -> {
-			o.store = a.getPrefs();
-			o.pref = nbPos;
-			o.title = R.string.nav_bar_pos;
-			o.subtitle = R.string.nav_bar_pos_sub;
-			o.formatSubtitle = true;
-			o.values = new int[]{R.string.nav_bar_pos_bottom, R.string.nav_bar_pos_left,
-					R.string.nav_bar_pos_right};
-		});
-		ps.addFloatPref(o -> {
-			o.store = a.getPrefs();
-			o.pref = nbSize;
-			o.title = R.string.nav_bar_size;
-			o.scale = 0.05f;
-			o.seekMin = 10;
-			o.seekMax = 40;
-		});
-		ps.addFloatPref(o -> {
-			o.store = a.getPrefs();
-			o.pref = tbSize;
-			o.title = R.string.tool_bar_size;
-			o.scale = 0.05f;
-			o.seekMin = 10;
-			o.seekMax = 40;
-		});
-		ps.addFloatPref(o -> {
-			o.store = a.getPrefs();
-			o.pref = cpSize;
-			o.title = R.string.control_panel_size;
-			o.scale = 0.05f;
-			o.seekMin = 10;
-			o.seekMax = 40;
-		});
-		ps.addFloatPref(o -> {
-			o.store = a.getPrefs();
-			o.pref = textIconSize;
-			o.title = R.string.text_icon_size;
-			o.scale = 0.05f;
-			o.seekMin = 10;
-			o.seekMax = 40;
-		});
 	}
 
 	private void addAddons(PreferenceSet set) {
@@ -812,7 +481,7 @@ public class SettingsFragment extends MainActivityFragment
 		}
 	}
 
-	private void exportPrefs(MainActivityDelegate a) {
+	static void exportPrefs(MainActivityDelegate a) {
 		SimpleDateFormat fmt = new SimpleDateFormat("ddMMyy", Locale.getDefault());
 		String pattern = "Yolda_ayarlar_" + fmt.format(new Date());
 
@@ -866,7 +535,7 @@ public class SettingsFragment extends MainActivityFragment
 			pick.setMode((byte) (FilePickerFragment.FOLDER | FilePickerFragment.WRITABLE));
 			pick.setFileSystem(LocalFileSystem.getInstance());
 			pick.setFileConsumer(res -> {
-				a.showFragment(R.id.settings_fragment);
+				YoldaMenuFragment.open(a, YoldaMenuFragment.ABOUT);
 				if (res == null) return;
 				File dir = res.getLocalFile();
 				if (dir == null) return;
@@ -889,7 +558,7 @@ public class SettingsFragment extends MainActivityFragment
 		}
 	}
 
-	private void exportPrefs(MainActivityDelegate a, OutputStream os, String fileName)
+	private static void exportPrefs(MainActivityDelegate a, OutputStream os, String fileName)
 			throws IOException {
 		Context ctx = a.getContext();
 		File prefsDir = PrefUtils.getSharedPrefsFile(ctx, "fermata").getParentFile();
@@ -934,7 +603,7 @@ public class SettingsFragment extends MainActivityFragment
 		}
 	}
 
-	private void importPrefs(MainActivityDelegate a) {
+	static void importPrefs(MainActivityDelegate a) {
 		if (Utils.isSafSupported(a)) {
 			a.startActivityForResult(
 							() -> new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/zip"))
@@ -969,7 +638,7 @@ public class SettingsFragment extends MainActivityFragment
 			pick.setPattern(Pattern.compile(".+\\.zip"));
 			pick.setFileSystem(LocalFileSystem.getInstance());
 			pick.setFileConsumer(res -> {
-				a.showFragment(R.id.settings_fragment);
+				YoldaMenuFragment.open(a, YoldaMenuFragment.ABOUT);
 				if (res == null) return;
 				File f = res.getLocalFile();
 				if (f == null) return;
@@ -984,7 +653,7 @@ public class SettingsFragment extends MainActivityFragment
 		}
 	}
 
-	private void importPrefs(MainActivityDelegate a, InputStream is) throws IOException {
+	private static void importPrefs(MainActivityDelegate a, InputStream is) throws IOException {
 		Context ctx = a.getContext();
 
 		try (ZipInputStream zis = (SDK_INT >= N) ? new ZipInputStream(is, UTF_8) :
@@ -999,23 +668,6 @@ public class SettingsFragment extends MainActivityFragment
 			if (ctx instanceof Activity) ((Activity) ctx).finishAffinity();
 			else System.exit(0);
 		});
-	}
-
-	private void openLog(MainActivityDelegate a) {
-		try {
-			var i = new Intent(Intent.ACTION_SEND);
-			var app = FermataApplication.get();
-			var f = app.getLogFile();
-			Uri u = (SDK_INT >= Build.VERSION_CODES.N) ?
-					FileProvider.getUriForFile(app, app.getPackageName() + ".FileProvider", f) :
-					Uri.fromFile(f);
-			i.setType("text/plain");
-			i.putExtra(Intent.EXTRA_STREAM, u);
-			a.startActivity(Intent.createChooser(i, app.getString(R.string.open_log)));
-		} catch (Exception err) {
-			Log.e(err);
-			showAlert(a.getContext(), err.getLocalizedMessage());
-		}
 	}
 
 	private final class AddonPrefsBuilder

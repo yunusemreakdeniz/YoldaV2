@@ -1,13 +1,13 @@
 package me.aap.fermata.ui.fragment;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
-import android.graphics.Typeface;
+import android.graphics.Outline;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -20,22 +20,68 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.function.IntConsumer;
+
+import me.aap.fermata.BuildConfig;
 import me.aap.fermata.R;
 import me.aap.fermata.addon.AddonManager;
+import me.aap.fermata.ui.activity.MainActivity;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.view.YoldaIdleClock;
 import me.aap.fermata.ui.view.YoldaKit;
+import me.aap.fermata.ui.view.YoldaMotion;
+import me.aap.fermata.ui.view.YoldaOne;
+import me.aap.fermata.ui.view.YoldaPane;
 import me.aap.fermata.ui.view.YoldaStyle;
-import me.aap.utils.ui.UiUtils;
+import me.aap.fermata.ui.view.YoldaThemePicker;
+import me.aap.fermata.util.Utils;
+import me.aap.utils.ui.fragment.ActivityFragment;
 
 /**
- * Yolda menüsü (alt menüdeki "Menü"): Fermata'nın uzun açılır listesi yerine üç cam grup —
- * Kitaplık · Bağlantılar · Ayarlar. Fermata'nın eski menüsü "Diğer seçenekler"de duruyor.
+ * Ayarlar (kullanıcı onayı 27 Ara): kısayollar ve sekiz bölüm; bölümler aynı sayfanın içinde açılır, Geri bir üst
+ * bölüme döner. Kurulum ve onarım eksikleri bulup düzeltir, Yenilikler sürüm notlarını, Hakkında gizlilik, lisans,
+ * yedek ve tanı işlerini toplar.
  */
 public class YoldaMenuFragment extends MainActivityFragment {
+	/** Bölümler. */
+	public static final String HOME = "", LOOK = "gorunum", VOICE = "ses", PLAY = "oynatma", CAR = "arac", ACCOUNTS = "hesaplar",
+			REPAIR = "onarim", NEWS = "yenilikler", ABOUT = "hakkinda", PRIVACY = "gizlilik", LICENSES = "lisans";
+	static final String SOURCE = "https://github.com/yunusemreakdeniz/YoldaV2";
+	private static final int GOOD = 0xFF9BE3B0, WARN = 0xFFFFC46B;
 
-	private YoldaStyle.Theme t;
+	/** Dışarıdan istenen bölüm; sayfa gösterilince açılır. */
+	@Nullable
+	private static String wanted;
+	/** Son bölüm: Temalar ya da Uzman ayarları gibi alt sayfadan dönünce aynı yerden sürer. */
+	private static final ArrayDeque<String> last = new ArrayDeque<>();
+
+	private final ArrayDeque<String> trail = new ArrayDeque<>();
+	private String page = HOME;
+	private boolean keep;
 	private FrameLayout root;
+
+	/** Ayarları verilen bölümde açar. */
+	public static void open(MainActivityDelegate a, String page) {
+		wanted = page;
+		if ((a.getActiveFragment() instanceof YoldaMenuFragment f) && (f.root != null)) {
+			f.arrive();
+			f.render();
+		} else a.showFragment(R.id.yolda_menu_fragment);
+	}
+
+	/** Açık bölüm (testler). */
+	String page() {
+		return page;
+	}
 
 	@Override
 	public int getFragmentId() {
@@ -44,7 +90,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 
 	@Override
 	public CharSequence getTitle() {
-		return "Menü";
+		return "Ayarlar";
 	}
 
 	@Override
@@ -57,11 +103,59 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		return YoldaNoFab.instance; // yüzen ≡ düğmesi yok
 	}
 
+	@Override
+	public void switchingFrom(@Nullable ActivityFragment from) {
+		super.switchingFrom(from);
+		int id = (from == null) ? 0 : from.getFragmentId();
+		keep = (id == R.id.yolda_theme_fragment) || (id == R.id.settings_fragment) || (id == me.aap.utils.R.id.file_picker)
+				|| (id == R.id.yolda_setup_fragment);
+	}
+
+	/** Hangi bölümle açılacağı: istenen, alt sayfadan dönülüyorsa kalınan, değilse baş sayfa. */
+	private void arrive() {
+		String w = wanted;
+		wanted = null;
+		trail.clear();
+		if (w != null) {
+			if (!HOME.equals(w)) trail.push(HOME);
+			page = w;
+			if (root != null) root.setTag(R.id.yolda_scroll, 0);
+		} else if (keep && !last.isEmpty()) {
+			trail.addAll(last);
+			page = trail.pop();
+		} else page = HOME;
+		keep = false;
+	}
+
+	private void go(String to) {
+		trail.push(page);
+		turn(to);
+	}
+
+	private void turn(String to) {
+		page = to;
+		queue = null;
+		root.setTag(R.id.yolda_scroll, 0); // yeni bölüm baştan başlar
+		render();
+		View v = root.getChildAt(0);
+		if ((v == null) || YoldaMotion.reduced()) return;
+		v.setAlpha(0f);
+		v.animate().alpha(1f).setDuration(160).start();
+	}
+
+	@Override
+	public boolean onBackPressed() {
+		if (HOME.equals(page) || (root == null)) return super.onBackPressed();
+		turn(trail.isEmpty() ? HOME : trail.pop());
+		return true;
+	}
+
 	@Nullable
 	@Override
 	public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
 													 @Nullable Bundle savedInstanceState) {
 		root = new FrameLayout(requireContext());
+		if (HOME.equals(page) || (wanted != null)) arrive(); // tema değişince aynı bölüm yeniden kurulur
 		render();
 		return root;
 	}
@@ -76,6 +170,36 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		}
 	}
 
+	@Override
+	public void onHiddenChanged(boolean hidden) {
+		super.onHiddenChanged(hidden);
+		if (root == null) return;
+		if (hidden) {
+			last.clear();
+			last.addAll(trail);
+			last.push(page);
+			queue = null;
+			return;
+		}
+		arrive();
+		render();
+	}
+
+	/** Sistem ayarından dönüldü: denetimler yenilenir, "Sırayla onar" sıradaki işe geçer. */
+	@Override
+	public void onResume() {
+		super.onResume();
+		if ((root == null) || isHidden() || !REPAIR.equals(page)) return;
+		render();
+		if ((queue != null) && queueScreen) root.postDelayed(this::repairNext, 500);
+	}
+
+	@Override
+	public void onDestroyView() {
+		queue = null;
+		super.onDestroyView();
+	}
+
 	/** Döndürmede (dikey ↔ yatay) ölçüler yeni ekran genişliğine göre baştan hesaplansın. */
 	@Override
 	public void onConfigurationChanged(@NonNull android.content.res.Configuration newConfig) {
@@ -83,413 +207,409 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		if (getView() != null) getView().post(this::render);
 	}
 
-	/** Son kurulan kaydırma alanı: ayar değişince ekran baştan kurulurken yer korunur (başa atıyordu). */
-	private ScrollView lastScroll;
-
 	private void render() {
-		if (!isAdded() || (getContext() == null)) return; // geç gelen çizim: sayfa kapanmışsa çökmesin
+		if (!isAdded() || (getContext() == null) || (root == null)) return; // geç gelen çizim: sayfa kapanmışsa çökmesin
 		Context ctx = requireContext();
-		t = YoldaStyle.current(ctx);
-		int keepY = (lastScroll != null) ? lastScroll.getScrollY() : 0;
-		root.removeAllViews();
-		YoldaStyle.applyScreenBackground(root, t);
 		MainActivityDelegate a = getActivityDelegate();
-		AddonManager am = AddonManager.get();
-		if (me.aap.fermata.ui.view.YoldaPane.wanted(ctx)) {
-			root.removeAllViews();
-			lastScroll = null;
-			paneMenu(ctx, a, am);
-			return;
-		}
-
-		ScrollView scroll = new ScrollView(ctx);
-		scroll.setVerticalScrollBarEnabled(false);
-		LinearLayout col = new LinearLayout(ctx);
-		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(me.aap.fermata.ui.view.YoldaStyle.side(ctx)), dp(me.aap.fermata.ui.view.YoldaStyle.top(ctx)), dp(me.aap.fermata.ui.view.YoldaStyle.side(ctx)), dp(me.aap.fermata.ui.view.YoldaStyle.bottom(ctx)));
-		scroll.addView(col, new ScrollView.LayoutParams(-1, -2));
-		root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-		lastScroll = scroll;
-		if (keepY > 0) scroll.post(() -> scroll.scrollTo(0, keepY));
-
-		TextView title = text(ctx, "Menü", me.aap.fermata.ui.view.YoldaStyle.titleSp(ctx), true);
-		title.setLetterSpacing(-0.025f);
-		if (YoldaStyle.v5Wanted(ctx)) { // başlık satırı bütün sayfalarda aynı yükseklikte
-			title.setMinHeight(dp(YoldaStyle.TITLE_ROW));
-			title.setGravity(Gravity.CENTER_VERTICAL);
-		}
-		col.addView(title);
-
-		boolean wide = ctx.getResources().getConfiguration().screenWidthDp >= 900;
-		LinearLayout groups = new LinearLayout(ctx);
-		groups.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-
-		// araç ekranı ve yatay telefon: kitaplık ve bağlantılar renkli kutular (düz listede yalnız dört satır görünüyordu)
-		tiled = !wide && (ctx.getResources().getConfiguration().screenWidthDp >= 600);
-		LinearLayout lib = libraryGroup(ctx, a), links = linksGroup(ctx, a, am);
-		if (tiled) {
-			tileRows(ctx, lib);
-			tileRows(ctx, links);
-		}
-		tiled = false;
-		LinearLayout[] gs = {lib, links, settingsGroup(ctx, a)};
-		for (int i = 0; i < gs.length; i++) {
-			LinearLayout.LayoutParams lp = wide ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2);
-			if (i > 0) {
-				if (wide) lp.leftMargin = dp(YoldaStyle.gap(ctx, 16));
-				else lp.topMargin = dp(YoldaStyle.gap(ctx, 16));
-			}
-			groups.addView(gs[i], lp);
-		}
-		LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
-		glp.topMargin = dp(YoldaStyle.gap(ctx, (lib.getBackground() == null) ? 8 : 22));
-		col.addView(groups, glp);
-
-		addCarStatus(ctx, a, col);
-	}
-
-	/** Yatay düzende menü: tek cam, bölümler ince çizgilerle ayrılan sıkı hücreler (kitaplık ve bağlantılar tek ekrana sığar). */
-	private void paneMenu(Context ctx, MainActivityDelegate a, AddonManager am) {
-		cells = true;
-		try {
-			LinearLayout col = YoldaKit.page(root, ctx);
-			boolean ready = YoldaInstaller.isCarReady(ctx) && YoldaInstaller.seenInCar(ctx);
-			col.addView(YoldaKit.header(ctx, "Menü", ready ? "Araç modu hazır" : null));
-			if (!ready) addCarStatus(ctx, a, col);
-			section(ctx, col, libraryGroup(ctx, a), 160);
-			section(ctx, col, linksGroup(ctx, a, am), 160);
-			section(ctx, col, settingsGroup(ctx, a), 240);
-			if (ready) addCarStatus(ctx, a, col);
-		} finally {
-			cells = false;
+		root.removeAllViews();
+		switch (page) {
+			case LOOK -> group(ctx, "Görünüm", look(ctx, a));
+			case VOICE -> group(ctx, "Ses ve asistan", voice(ctx, a));
+			case PLAY -> group(ctx, "Oynatma", play(ctx, a));
+			case CAR -> group(ctx, "Araç", car(ctx, a));
+			case ACCOUNTS -> group(ctx, "Hesaplar", accounts(ctx, a));
+			case REPAIR -> repair(ctx, a);
+			case NEWS -> news(ctx, a);
+			case ABOUT -> about(ctx, a);
+			case PRIVACY -> privacy(ctx);
+			case LICENSES -> licenses(ctx);
+			default -> home(ctx, a);
 		}
 	}
 
-	private static void section(Context ctx, LinearLayout col, LinearLayout g, int minCell) {
-		String title = String.valueOf(((TextView) g.getChildAt(0)).getText());
-		java.util.List<View> all = new java.util.ArrayList<>();
-		for (int i = 1; i < g.getChildCount(); i++) all.add(g.getChildAt(i));
-		g.removeAllViews();
-		for (View v : all) me.aap.fermata.ui.view.YoldaPane.kind(v, me.aap.fermata.ui.view.YoldaPane.CARD);
-		YoldaKit.add(col, YoldaKit.label(ctx, title), 14);
-		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, minCell, 0, all), 4);
-	}
+	// ---- baş sayfa ----
 
-	/** Satır yerine ortak camın hücresi üretilsin. */
-	private boolean cells;
+	private void home(Context ctx, MainActivityDelegate a) {
+		LinearLayout col = YoldaKit.page(root, ctx);
+		col.addView(YoldaKit.header(ctx, "Ayarlar", null, YoldaKit.pill(ctx, "Çıkış", YoldaKit.Kind.GHOST, 0, v -> exit(ctx, a))));
 
-	/** Hücre: solda simge, sağda ad ve altında değeri. */
-	private View cell(Context ctx, @DrawableRes int ic, String label, int c1, int c2, View.OnClickListener click) {
-		LinearLayout r = YoldaKit.hbox(ctx);
-		r.setMinimumHeight(dp(54));
-		r.setPadding(dp(14), dp(5), dp(8), dp(5));
-		r.setClickable(true);
-		r.setFocusable(true);
-		r.setContentDescription(label);
-		r.setOnClickListener(v -> {
-			YoldaStyle.haptic(v);
-			click.onClick(v);
-		});
-		FrameLayout d = new FrameLayout(ctx);
-		d.setBackground(YoldaStyle.appIcon(ctx, c1, c2, 11));
-		ImageView iv = new ImageView(ctx);
-		iv.setImageResource(ic);
-		iv.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
-		d.addView(iv, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
-		r.addView(d, new LinearLayout.LayoutParams(dp(36), dp(36)));
-		String s = label.replace(" · dokun: değiştir", "").replace(" · değiştir", "");
-		int cut = s.indexOf(": "), par = s.indexOf(" (");
-		boolean dot = false;
-		if (cut < 0) {
-			cut = s.indexOf(" · ");
-			dot = cut > 0;
-		}
-		if ((par > 0) && ((cut < 0) || (par < cut))) { // "Sesli yanıt (Merhaba Yolda konuşsun): Açık": ayraç içi yer kaplamasın
-			int end = s.indexOf(')', par);
-			if (end > 0) {
-				s = s.substring(0, par) + s.substring(end + 1);
-				if (cut > 0) cut -= end + 1 - par;
-			}
-		}
-		LinearLayout tx = YoldaKit.vbox(ctx);
-		tx.setPadding(dp(10), 0, 0, 0);
-		TextView n = text(ctx, (cut > 0) ? s.substring(0, cut) : s, 15, true);
-		n.setMaxLines(2);
-		n.setEllipsize(android.text.TextUtils.TruncateAt.END);
-		n.setIncludeFontPadding(false);
-		tx.addView(n);
-		if (cut > 0) {
-			TextView v = text(ctx, s.substring(cut + (dot ? 3 : 2)), 13, false);
-			v.setTextColor(0xCCFFFFFF);
-			v.setMaxLines(2);
-			v.setEllipsize(android.text.TextUtils.TruncateAt.END);
-			v.setIncludeFontPadding(false);
-			LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-2, -2);
-			vp.topMargin = dp(2);
-			tx.addView(v, vp);
-		}
-		r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
-		return r;
-	}
-
-	/** Grup kurulurken satır yerine kutu üretilsin. */
-	private boolean tiled;
-
-	/** Grubun kutularını üçerli sıralar; son sırada kalanlar satırı doldurur, grubun kendi camı kalkar. */
-	private void tileRows(Context ctx, LinearLayout g) {
-		java.util.List<View> tiles = new java.util.ArrayList<>();
-		while (g.getChildCount() > 1) {
-			tiles.add(g.getChildAt(1));
-			g.removeViewAt(1);
-		}
-		g.setBackground(null);
-		g.setPadding(0, 0, 0, 0);
-		g.getChildAt(0).setPadding(dp(2), 0, dp(10), dp(8));
-		LinearLayout row = null;
-		for (int i = 0; i < tiles.size(); i++) {
-			if (i % 3 == 0) {
-				row = new LinearLayout(ctx);
-				LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-				if (i > 0) rp.topMargin = dp(10);
-				g.addView(row, rp);
-			}
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(96), 1f);
-			if (i % 3 != 0) lp.leftMargin = dp(10);
-			row.addView(tiles.get(i), lp);
-		}
-	}
-
-	/** Renkli cam kutu: üstte simge, altta ad. */
-	private View tile(Context ctx, @DrawableRes int ic, String label, int c1, int c2, View.OnClickListener click) {
-		LinearLayout r = new LinearLayout(ctx);
-		r.setOrientation(LinearLayout.VERTICAL);
-		r.setGravity(Gravity.CENTER_VERTICAL);
-		r.setPadding(dp(14), 0, dp(12), 0);
-		android.graphics.drawable.Drawable glass = YoldaStyle.glass(ctx, t, 22);
-		if (me.aap.fermata.ui.view.YoldaMetal.on(ctx)) r.setBackground(glass); // metalde tek ton
-		else {
-			android.graphics.drawable.GradientDrawable tint = new android.graphics.drawable.GradientDrawable(
-					android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{YoldaStyle.alpha(c2, 0.46f), YoldaStyle.alpha(c2, 0.10f)});
-			tint.setCornerRadius(dp(22));
-			r.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{tint, glass}));
-			r.setPadding(dp(14), 0, dp(12), 0);
-		}
-		r.setClickable(true);
-		r.setContentDescription(label);
-		r.setOnClickListener(click);
-		me.aap.fermata.ui.view.YoldaMotion.press(r);
-		FrameLayout d = new FrameLayout(ctx);
-		d.setBackground(YoldaStyle.appIcon(ctx, c1, c2, 12));
-		ImageView iv = new ImageView(ctx);
-		iv.setImageResource(ic);
-		iv.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
-		d.addView(iv, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-		r.addView(d, new LinearLayout.LayoutParams(dp(40), dp(40)));
-		int par = label.indexOf(" (");
-		TextView l = text(ctx, (par > 0) ? label.substring(0, par) : label, 16, true);
-		me.aap.fermata.ui.view.YoldaKit.shrinkable(l);
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-		lp.topMargin = dp(8);
-		r.addView(l, lp);
-		return r;
-	}
-
-	/** KİTAPLIK grubu: favoriler, kaldığın yerden, videolar, çalma listeleri, sesli kitaplar. */
-	private LinearLayout libraryGroup(Context ctx, MainActivityDelegate a) {
-		LinearLayout lib = group(ctx, "KİTAPLIK");
-		lib.addView(item(ctx, R.drawable.yi_star, "Favoriler", 0xFFFCD34D, 0xFFF59E0B,
-				v -> a.showFragment(R.id.favorites_fragment)));
-		lib.addView(item(ctx, R.drawable.yi_history, "Kaldığın yerden devam", 0xFFC4B5FD, 0xFF8B5CF6, v -> {
+		List<View> go = new ArrayList<>();
+		go.add(shortcut(ctx, R.drawable.yi_star, "Favoriler", v -> a.showFragment(R.id.favorites_fragment)));
+		go.add(shortcut(ctx, R.drawable.yi_history, "Son çalan", v -> {
 			if (a.hasCurrent()) a.goToCurrent();
-			else me.aap.fermata.ui.view.YoldaStyle.toast(ctx, "Henüz bir şey izlemedin");
+			else YoldaStyle.toast(ctx, "Henüz bir şey çalmadın");
 		}));
-		lib.addView(item(ctx, R.drawable.yi_movie, "Videolar", 0xFFA5B4FC, 0xFF6366F1,
-				v -> a.showFragment(R.id.folders_fragment)));
-		lib.addView(item(ctx, R.drawable.yi_list, "Çalma listeleri", 0xFFF9A8D4, 0xFFEC4899,
-				v -> a.showFragment(R.id.playlists_fragment)));
-		// Sesli kitap (Mola'dan): telefondaki ses kitabı klasörleri; kaldığı yerden sürer, Şimdi çalıyor'da hız,
-		// 15 / 30 sn sarma ve uyku zamanlayıcısı
-		lib.addView(item(ctx, R.drawable.yi_music, "Sesli kitaplar" /* uzun açıklama dar ekranda "Sesli kitaplar ·" diye kesiliyordu */, 0xFFFDE68A, 0xFFB45309, v -> {
-			YoldaStyle.toast(ctx, "Kitabın klasörünü seç; kaldığın yerden sürer. Hız ve uyku Şimdi çalıyor'da");
-			a.showFragment(R.id.folders_fragment);
-		}));
-		return lib;
+		go.add(shortcut(ctx, R.drawable.yi_movie, "Dosyalar", v -> a.showFragment(R.id.folders_fragment)));
+		go.add(shortcut(ctx, R.drawable.yi_list, "Listeler", v -> a.showFragment(R.id.playlists_fragment)));
+		if (AddonManager.get().hasAddon(R.id.web_browser_fragment))
+			go.add(shortcut(ctx, R.drawable.yi_globe, "Tarayıcı", v -> a.showFragment(R.id.web_browser_fragment)));
+		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 96, 8, go), 8);
+
+		int bad = YoldaChecks.problems(YoldaChecks.all(ctx));
+		int build = YoldaUpdate.buildNumber(BuildConfig.VERSION_NAME);
+		String newer = YoldaUpdate.newer(ctx, build), v2 = (build > 0) ? ("v2-" + build) : "Deneme sürümü";
+		int sleep = sleepLeft();
+		List<View> cells = new ArrayList<>();
+		cells.add(cell(ctx, R.drawable.yi_palette, "Görünüm", YoldaStyle.isAuto(ctx) ? "Gündüz ve gece otomatik"
+				: (YoldaStyle.label(ctx) + (a.isCarActivity() ? "" : (" · " + YoldaDeckFragment.homeViewName(homeView(ctx))))), 0, LOOK));
+		cells.add(cell(ctx, R.drawable.yi_mic, "Ses ve asistan", YoldaWake.isEnabled(ctx) ? "Merhaba Yolda açık" : "Merhaba Yolda kapalı", 0, VOICE));
+		cells.add(cell(ctx, R.drawable.yi_play, "Oynatma", YoldaStyle.videoQualityLabel(YoldaStyle.videoQuality(ctx))
+				+ ((sleep > 0) ? (" · uyku " + sleep + " dk") : " · uyku kapalı"), 0, PLAY));
+		cells.add(cell(ctx, R.drawable.yi_car, "Araç", (YoldaCarOpen.isEnabled(ctx) && YoldaCarOpen.hasPermission(ctx))
+				? "Kendisi açılır" : "Elle açılır", 0, CAR));
+		cells.add(cell(ctx, R.drawable.yi_key, "Hesaplar", connected(ctx), 0, ACCOUNTS));
+		cells.add(cell(ctx, R.drawable.yi_wrench, "Kurulum ve onarım", (bad == 0) ? "Her şey yolunda" : (bad + " konu ilgini istiyor"),
+				(bad == 0) ? GOOD : WARN, REPAIR));
+		cells.add(cell(ctx, R.drawable.yi_spark, "Yenilikler", (newer != null) ? (newer + " hazır") : (v2
+				+ ((YoldaUpdate.checkedAt(ctx) > 0) ? " · güncel" : "")), (newer != null) ? WARN : GOOD, NEWS));
+		cells.add(cell(ctx, R.drawable.yi_info, "Hakkında", "Sürüm, lisans, gizlilik", 0, ABOUT));
+		int w = ctx.getResources().getConfiguration().screenWidthDp;
+		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, Math.max(130, w / 7), 10, cells).even(), 12);
 	}
 
-	/** BAĞLANTILAR grubu: navigasyon, yol çalışmaları, telefon, tarayıcı, kanal listesi ve Xtream Codes. */
-	private LinearLayout linksGroup(Context ctx, MainActivityDelegate a, AddonManager am) {
-		LinearLayout links = group(ctx, "BAĞLANTILAR");
-		links.addView(item(ctx, R.drawable.yi_nav, "Navigasyon", 0xFF5EEAD4, 0xFF0D9488,
-				v -> a.showFragment(R.id.yolda_nav_fragment)));
-		links.addView(item(ctx, R.drawable.yi_car, "Yol çalışmaları (yakında, 30 km)", 0xFFFDE68A, 0xFFD97706, v -> {
-			NearbyFragment.mode = NearbyFragment.ROADWORKS;
-			a.showFragment(R.id.yolda_nearby_fragment);
+	private View shortcut(Context ctx, @DrawableRes int icon, String name, View.OnClickListener click) {
+		TextView b = YoldaKit.pill(ctx, name, YoldaKit.Kind.GHOST, icon, click);
+		b.setTextSize(YoldaStyle.type(14) * YoldaStyle.textScale(ctx));
+		b.setPadding(dp(10), 0, dp(10), 0);
+		b.setCompoundDrawablePadding(dp(6));
+		android.graphics.drawable.Drawable d = b.getCompoundDrawablesRelative()[0];
+		if (d != null) {
+			d.setBounds(0, 0, dp(18), dp(18));
+			b.setCompoundDrawablesRelative(d, null, null, null);
+		}
+		return b;
+	}
+
+	/** Bölüm kutusu: yuvarlak simge, adı, o anki durumu. Uyarı varsa simgenin köşesinde nokta. */
+	private View cell(Context ctx, @DrawableRes int icon, String name, String state, int color, String to) {
+		LinearLayout b = YoldaKit.card(ctx, 10, 22);
+		b.setGravity(Gravity.CENTER);
+		b.setClickable(true);
+		b.setFocusable(true);
+		b.setContentDescription(name + ", " + state);
+		b.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			go(to);
+		});
+		int h = ctx.getResources().getConfiguration().screenHeightDp;
+		b.setMinimumHeight(dp(YoldaPane.wanted(ctx) ? Math.max(96, Math.min(160, (h - 164) / 2)) : 124));
+		FrameLayout f = new FrameLayout(ctx);
+		f.addView(roundIcon(ctx, icon, 0, 44), new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
+		if (color == WARN) {
+			View dot = new View(ctx);
+			dot.setBackground(YoldaKit.fill(ctx, WARN, 999));
+			f.addView(dot, new FrameLayout.LayoutParams(dp(11), dp(11), Gravity.TOP | Gravity.END));
+		}
+		b.addView(f, new LinearLayout.LayoutParams(dp(48), dp(48)));
+		TextView n = YoldaKit.text(ctx, name, 16, true, YoldaKit.theme(ctx).ink);
+		n.setGravity(Gravity.CENTER);
+		n.setMaxLines(2);
+		n.setIncludeFontPadding(false);
+		b.addView(n, top(6));
+		TextView s = YoldaKit.text(ctx, state, 13, false, (color != 0) ? color : YoldaKit.theme(ctx).muted);
+		s.setGravity(Gravity.CENTER);
+		s.setMaxLines(2);
+		s.setIncludeFontPadding(false);
+		b.addView(s, top(4));
+		return b;
+	}
+
+	private void exit(Context ctx, MainActivityDelegate a) {
+		a.createDialogBuilder(ctx).setTitle("Yolda kapansın mı?")
+				.setMessage("Çalan da durur.")
+				.setPositiveButton("Kapat", (d, w) -> {
+					a.getMediaSessionCallback().onStop();
+					a.finish();
+					if (a.isCarActivityNotMirror()) a.getHandler().postDelayed(() -> System.exit(0), 500);
+				}).setNegativeButton("Vazgeç", null).show();
+	}
+
+	private static String connected(Context ctx) {
+		List<String> l = new ArrayList<>();
+		if (YoldaGemini.isEnabled(ctx)) l.add("Gemini");
+		if (YoldaTomTom.isEnabled(ctx)) l.add("TomTom");
+		return l.isEmpty() ? "Gemini, TomTom, IPTV" : (String.join(", ", l) + " bağlı");
+	}
+
+	// ---- ortak parçalar ----
+
+	private LinearLayout.LayoutParams top(int topDp) {
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+		lp.topMargin = dp(topDp);
+		return lp;
+	}
+
+	/** Saydam yuvarlak zeminde simge; {@code color} 0: temanın yumuşak vurgusu. */
+	private static View roundIcon(Context ctx, @DrawableRes int icon, int color, int sizeDp) {
+		FrameLayout f = new FrameLayout(ctx);
+		android.graphics.drawable.GradientDrawable g = (android.graphics.drawable.GradientDrawable) YoldaKit.fill(ctx, 0x1FFFFFFF, 999);
+		g.setStroke(Math.max(1, YoldaKit.dp(ctx, 1)), 0x33FFFFFF);
+		f.setBackground(g);
+		ImageView iv = new ImageView(ctx);
+		iv.setImageResource(icon);
+		iv.setImageTintList(ColorStateList.valueOf((color != 0) ? color
+				: YoldaKokpitPalette.blend(YoldaStyle.signal(ctx) | 0xFF000000, 0xFFFFFFFF, .35f)));
+		int s = YoldaKit.dp(ctx, sizeDp * .54f);
+		f.addView(iv, new FrameLayout.LayoutParams(s, s, Gravity.CENTER));
+		f.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+		return f;
+	}
+
+	private static void lead(Context ctx, LinearLayout row, @DrawableRes int icon, int color) {
+		LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(YoldaKit.dp(ctx, 40), YoldaKit.dp(ctx, 40));
+		ip.rightMargin = YoldaKit.dp(ctx, 12);
+		row.addView(roundIcon(ctx, icon, color, 40), 0, ip);
+	}
+
+	/** Ayar satırı: simge, ad ve altında değeri, sağda ok ya da verilen öğe. */
+	private static LinearLayout line(Context ctx, @DrawableRes int icon, int color, String name, @Nullable String state,
+																	 @Nullable View right, @Nullable View.OnClickListener click) {
+		LinearLayout r = YoldaKit.row(ctx, 0, 0, name, state, (right != null) ? right : (click != null) ? YoldaKit.chevron(ctx) : null, click);
+		lead(ctx, r, icon, color);
+		if ((color != 0) && (r.getChildAt(1) instanceof ViewGroup tl) && (tl.getChildAt(1) instanceof TextView s)) s.setTextColor(color);
+		return r;
+	}
+
+	/** Anahtarlı satır: bütün satır dokununca değişir. */
+	private LinearLayout flip(Context ctx, @DrawableRes int icon, String name, String state, boolean on, Runnable toggle) {
+		LinearLayout r = YoldaKit.switchRow(ctx, name, state, on, () -> {
+			toggle.run();
+			render();
+		});
+		lead(ctx, r, icon, 0);
+		return r;
+	}
+
+	/** Seçenekli satır: dokununca seçenekler tek pencerede. */
+	private View choice(Context ctx, @DrawableRes int icon, String name, String[] options, int sel, IntConsumer pick) {
+		return line(ctx, icon, 0, name, options[sel], null, v -> getActivityDelegate().createDialogBuilder(ctx).setTitle(name)
+				.setSingleChoiceItems(options, sel, (d, w) -> {
+					d.dismiss();
+					pick.accept(w);
+					if (isAdded()) render();
+				}).setNegativeButton("Vazgeç", null).show());
+	}
+
+	/** Bölüm sayfası: genişse iki sütun, darsa alt alta. */
+	private void group(Context ctx, String title, List<View> rows) {
+		LinearLayout col = YoldaKit.page(root, ctx);
+		col.addView(YoldaKit.header(ctx, title, null));
+		if ((ctx.getResources().getConfiguration().screenWidthDp < 720) || (rows.size() < 3)) YoldaKit.add(col, YoldaKit.list(ctx, rows), 14);
+		else halves(ctx, col, rows);
+	}
+
+	private static void halves(Context ctx, LinearLayout col, List<View> rows) {
+		int half = (rows.size() + 1) / 2;
+		LinearLayout[] c = YoldaKit.columns(col, 1, 1, 480);
+		c[0].addView(YoldaKit.list(ctx, rows.subList(0, half)));
+		c[1].addView(YoldaKit.list(ctx, rows.subList(half, rows.size())));
+	}
+
+	private static SharedPreferences prefs(Context ctx) {
+		return ctx.getApplicationContext().getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE);
+	}
+
+	// ---- Görünüm ----
+
+	private static final String[] VIEWS = {"deck", "pano", YoldaOne.KEY, "grid", "dash"};
+
+	private static String homeView(Context ctx) {
+		SharedPreferences p = prefs(ctx);
+		return p.getBoolean("dash_view", false) ? "dash" : p.getBoolean("grid_view", false) ? "grid" : YoldaOne.on(ctx, false) ? YoldaOne.KEY
+				: p.getBoolean("pano_view", false) ? "pano" : "deck";
+	}
+
+	private List<View> look(Context ctx, MainActivityDelegate a) {
+		List<View> l = new ArrayList<>();
+		String theme = YoldaStyle.isAuto(ctx) ? ("Gündüz " + YoldaStyle.THEMES[YoldaStyle.dayTheme(ctx)].name + ", gece "
+				+ YoldaStyle.THEMES[YoldaStyle.nightTheme(ctx)].name) : YoldaStyle.label(ctx);
+		l.add(line(ctx, R.drawable.yi_palette, 0, "Tema", theme, null, v -> YoldaThemePicker.show(a)));
+		if (!a.isCarActivity()) { // araçta ana ekrandaki görünüm düğmesiyle
+			String cur = homeView(ctx);
+			String[] names = new String[VIEWS.length];
+			int sel = 0;
+			for (int i = 0; i < VIEWS.length; i++) {
+				names[i] = YoldaDeckFragment.homeViewName(VIEWS[i]);
+				if (VIEWS[i].equals(cur)) sel = i;
+			}
+			int was = sel;
+			l.add(choice(ctx, R.drawable.yi_grid, "Ana ekran", names, sel, w -> {
+				if (w == was) return;
+				String n = VIEWS[w];
+				boolean one = YoldaOne.KEY.equals(n);
+				prefs(ctx).edit().remove("phone_view").putBoolean(YoldaOne.PREF, one).putBoolean("pano_view", one || "pano".equals(n))
+						.putBoolean("grid_view", "grid".equals(n)).putBoolean("dash_view", "dash".equals(n)).apply();
+				a.showFragment(R.id.home_fragment); // seçilen görünüm hemen görünsün
+			}));
+		}
+		int idle = YoldaIdleClock.minutes(ctx);
+		l.add(line(ctx, R.drawable.yi_clock, 0, "Bekleme saati", (idle == 0) ? "Kapalı" : (idle + " dakika dokunulmazsa · "
+				+ (YoldaIdleClock.simpleFace(ctx) ? "sade" : "klasik")), null, v -> showClockDialog(ctx)));
+		boolean calm = YoldaMotion.reduced();
+		l.add(flip(ctx, R.drawable.yi_spark, "Animasyonları azalt", "Kapaklar ve ışık kalır, süs hareketleri durur", calm,
+				() -> YoldaMotion.setReduced(ctx, !calm)));
+		return l;
+	}
+
+	// ---- Ses ve asistan ----
+
+	private List<View> voice(Context ctx, MainActivityDelegate a) {
+		List<View> l = new ArrayList<>();
+		boolean wake = YoldaWake.isEnabled(ctx);
+		l.add(flip(ctx, R.drawable.yi_mic, "Merhaba Yolda", "Adını söyleyince dinler", wake, () -> YoldaWake.setEnabled(a, !wake)));
+		if (wake) l.add(choice(ctx, R.drawable.yi_locate, "Duyarlılık", new String[]{"Sıkı: yanlışlıkla uyanmaz", "Normal: daha kolay duyar"},
+				YoldaWake.isStrict(ctx) ? 0 : 1, w -> YoldaWake.setStrict(ctx, w == 0)));
+		boolean speak = YoldaSpeak.isEnabled(ctx);
+		l.add(flip(ctx, R.drawable.yi_volume, "Sesli yanıt", "Yanıtları konuşarak söyler", speak, () -> {
+			YoldaSpeak.setEnabled(ctx, !speak);
+			if (!speak) YoldaSpeak.say(ctx, "Sesli yanıt açık");
 		}));
-		links.addView(item(ctx, R.drawable.yi_phone, "Telefonu kullan", 0xFF86EFAC, 0xFF16A34A,
-				v -> HomeFragment.phone(ctx)));
-		if (am.hasAddon(R.id.web_browser_fragment))
-			links.addView(item(ctx, R.drawable.yi_globe, "Tarayıcı", 0xFF93C5FD, 0xFF2563EB,
-					v -> a.showFragment(R.id.web_browser_fragment)));
-		if (am.hasAddon(R.id.tv_fragment))
-			links.addView(item(ctx, R.drawable.yi_add, "Kanal listesi ekle", 0xFFFDA4AF, 0xFFE11D48, v -> {
+		if (speak) l.add(choice(ctx, R.drawable.yi_history, "Konuşma hızı", YoldaSpeak.PACE_NAMES, YoldaSpeak.pace(ctx), w -> {
+			YoldaSpeak.setPace(ctx, w);
+			YoldaSpeak.say(ctx, "Yolun açık olsun, bundan sonra bu hızda konuşacağım.");
+		}));
+		if (YoldaGemini.isEnabled(ctx)) {
+			boolean gv = YoldaGeminiVoice.setting(ctx);
+			l.add(flip(ctx, R.drawable.yi_spark, "Doğal ses", "Yanıtlar Gemini'nin sesiyle", gv, () -> {
+				YoldaGeminiVoice.set(ctx, !gv);
+				if (!gv) YoldaSpeak.say(ctx, "Merhaba, artık böyle konuşacağım.");
+			}));
+		}
+		boolean mr = YoldaMessages.isEnabled(ctx);
+		l.add(flip(ctx, R.drawable.yi_bell, "Mesajları sesli oku", mr ? "Gelen mesajlar araçta okunur" : "“Mesajı oku” deyince son mesaj okunur", mr,
+				() -> YoldaMessages.setEnabled(ctx, !mr)));
+		return l;
+	}
+
+	// ---- Oynatma ----
+
+	private static int sleepLeft() {
+		if (YoldaVoice.sleepAt == 0) return 0;
+		return (int) ((Math.max(0, YoldaVoice.sleepAt - android.os.SystemClock.elapsedRealtime()) + 59_999) / 60_000);
+	}
+
+	private List<View> play(Context ctx, MainActivityDelegate a) {
+		List<View> l = new ArrayList<>();
+		String[] q = YoldaStyle.VIDEO_QUALITIES, qn = new String[q.length];
+		String cur = YoldaStyle.videoQuality(ctx);
+		int qs = 0;
+		for (int i = 0; i < q.length; i++) {
+			qn[i] = YoldaStyle.videoQualityLabel(q[i]);
+			if (q[i].equals(cur)) qs = i;
+		}
+		l.add(choice(ctx, R.drawable.yi_tv, "Video kalitesi", qn, qs, w -> YoldaStyle.setVideoQuality(ctx, q[w])));
+		int left = sleepLeft();
+		int[] opts = {0, 15, 30, 45, 60, 90};
+		String[] names = new String[opts.length];
+		int sel = 0;
+		for (int i = 0; i < opts.length; i++) {
+			names[i] = (opts[i] == 0) ? "Kapalı" : (opts[i] + " dakika");
+			if ((left > 0) && (opts[i] >= left) && (sel == 0)) sel = i;
+		}
+		int on = sel;
+		l.add(line(ctx, R.drawable.yi_clock, 0, "Uyku zamanlayıcısı", (left > 0) ? (left + " dakika sonra durur") : "Kapalı", null,
+				v -> a.createDialogBuilder(ctx).setTitle("Uyku zamanlayıcısı").setSingleChoiceItems(names, on, (d, w) -> {
+					d.dismiss();
+					if (opts[w] == 0) YoldaVoice.cancelSleep();
+					else YoldaVoice.sleep(a, opts[w]);
+					if (isAdded()) render();
+				}).setNegativeButton("Vazgeç", null).show()));
+		boolean ads = prefs(ctx).getBoolean("adblock", true);
+		l.add(flip(ctx, R.drawable.yi_shield, "Reklam engelleyici", "Açık sayfalar yenilenince etkili olur", ads,
+				() -> prefs(ctx).edit().putBoolean("adblock", !ads).apply()));
+		return l;
+	}
+
+	// ---- Araç ----
+
+	private List<View> car(Context ctx, MainActivityDelegate a) {
+		List<View> l = new ArrayList<>();
+		if (BuildConfig.AUTO) {
+			boolean on = YoldaCarOpen.isEnabled(ctx) && YoldaCarOpen.hasPermission(ctx);
+			l.add(flip(ctx, R.drawable.yi_play, "Araçta kendisi açılsın", (YoldaCarOpen.isEnabled(ctx) && !on) ? "Yakındaki cihazlar izni gerekli"
+					: "Arabaya bağlanınca ekrana gelir", on, () -> YoldaCarOpen.toggle(a, () -> {
+						if (isAdded()) render();
+					})));
+		}
+		boolean co = YoldaCarOff.isOn(ctx);
+		l.add(flip(ctx, R.drawable.yi_car, "Araçtan inince durdur", "Bağlantı kesilince telefondan çalmaz", co, () -> YoldaCarOff.set(ctx, !co)));
+		l.add(line(ctx, R.drawable.yi_grid, 0, "Direksiyon tuşları", "Önceki, sonraki ve oynat ne yapsın", null, v -> showKeys(ctx)));
+		boolean wOn = YoldaWelcome.isOn(ctx);
+		String wn = YoldaWelcome.name(ctx);
+		l.add(line(ctx, R.drawable.yi_person, 0, "Sesli karşılama", wOn ? ((YoldaWelcome.once(ctx) ? "Günde bir kez" : "Her bağlanışta")
+				+ (wn.isEmpty() ? "" : (" · " + wn))) : "Kapalı", null, v -> {
+			String[] names = {"Kapalı", "Günde bir kez", "Her bağlanışta"};
+			a.createDialogBuilder(ctx).setTitle("Sesli karşılama")
+					.setSingleChoiceItems(names, !wOn ? 0 : YoldaWelcome.once(ctx) ? 1 : 2, (d, w) -> {
+						d.dismiss();
+						YoldaWelcome.set(ctx, w != 0, null, w != 2);
+						if ((w != 0) && YoldaWelcome.name(ctx).isEmpty()) askWelcomeName(ctx);
+						if (isAdded()) render();
+					})
+					.setNeutralButton(wn.isEmpty() ? "İsim ekle" : "İsmi değiştir", (d, w) -> askWelcomeName(ctx))
+					.setNegativeButton("Vazgeç", null).show();
+		}));
+		int so = YoldaStyle.shellOffset(ctx), at = 0;
+		for (int i = 0; i < YoldaStyle.SHELL_OFFSETS.length; i++) if (YoldaStyle.SHELL_OFFSETS[i] == so) at = i;
+		l.add(choice(ctx, R.drawable.yi_left, "Sol düğmelerin yeri", new String[]{"Kenarda", "İçeride", "Daha içeride"}, at, w -> {
+			prefs(ctx).edit().putInt(YoldaStyle.PREF_SHELL_OFFSET, YoldaStyle.SHELL_OFFSETS[w]).apply();
+			a.updateYoldaShell();
+		}));
+		return l;
+	}
+
+	// ---- Hesaplar ----
+
+	private List<View> accounts(Context ctx, MainActivityDelegate a) {
+		List<View> l = new ArrayList<>();
+		boolean gem = YoldaGemini.isEnabled(ctx);
+		l.add(key(ctx, R.drawable.yi_spark, "Gemini", gem ? "Bağlı: sohbet ve bilgi soruları" : "Bağlı değil, anahtar gir", gem, false,
+				() -> me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_gemini_key, R.drawable.yi_edit).onSuccess(k -> {
+					if ((k == null) || k.trim().isEmpty()) return;
+					YoldaGemini.setKey(ctx, k);
+					YoldaStyle.toast(ctx, "Gemini deneniyor…");
+					YoldaGemini.ask(ctx, "Tek kısa cümleyle merhaba de.", ans -> {
+						YoldaStyle.toast(ctx, "Gemini bağlandı: " + ans);
+						if (isAdded()) render();
+					}, err -> {
+						YoldaStyle.toast(ctx, err);
+						if (isAdded()) render();
+					});
+				}), () -> YoldaGemini.setKey(ctx, null)));
+		boolean tt = YoldaTomTom.isEnabled(ctx), ttBad = tt && YoldaTomTom.keyBad;
+		l.add(key(ctx, R.drawable.yi_radar, "TomTom", ttBad ? "Anahtar geçersiz" : tt ? "Bağlı: hız sınırı ve trafik"
+				: "Bağlı değil, anahtar gir", tt, ttBad,
+				() -> me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_tomtom_key, R.drawable.yi_edit).onSuccess(k -> {
+					if ((k == null) || k.trim().isEmpty()) return;
+					YoldaTomTom.setKey(ctx, k);
+					YoldaStyle.toast(ctx, "TomTom anahtarı kaydedildi");
+					if (isAdded()) render();
+				}), () -> YoldaTomTom.setKey(ctx, null)));
+		if (AddonManager.get().hasAddon(R.id.tv_fragment)) {
+			l.add(line(ctx, R.drawable.yi_list, 0, "Kanal listesi", "M3U adresi ya da dosyası ekle", null, v -> {
 				ChannelsFragment.bypassOnce();
 				a.showFragment(R.id.tv_fragment);
 			}));
-		if (am.hasAddon(R.id.tv_fragment)) // Xtream Codes (Mola'dan): sunucu + kullanıcı + şifre
-			links.addView(item(ctx, R.drawable.yi_tv, "Xtream Codes ekle (IPTV)", 0xFFC4B5FD, 0xFF7C3AED,
-					v -> YoldaXtream.ask(a)));
-		return links;
-	}
-
-	/** AYARLAR grubu: görünüm, bağlantı anahtarları, oynatma, ses ve tanı ayarları. */
-	private LinearLayout settingsGroup(Context ctx, MainActivityDelegate a) {
-		LinearLayout set = group(ctx, "AYARLAR");
-		addDisplaySettings(ctx, a, set);
-		addApiKeySettings(ctx, set);
-		// Uygulama içi güncelleme (Mola'dan): GitHub'daki daha yeni Yolda APK'sını bulur, onaylanınca indirip kurar
-		int build = YoldaUpdate.buildNumber(me.aap.fermata.BuildConfig.VERSION_NAME);
-		set.addView(item(ctx, R.drawable.yi_refresh, "Güncellemeleri denetle" + ((build > 0) ? (" · şu an v2-" + build) : ""),
-				0xFFBBF7D0, 0xFF16A34A, v -> {
-					YoldaStyle.toast(ctx, "Yeni sürüm aranıyor…");
-					me.aap.fermata.ui.activity.MainActivity m = me.aap.fermata.ui.activity.MainActivity.getActiveInstance();
-					if (m != null) m.checkUpdates(true);
-				}));
-		// Direksiyon tuşları (Mola'dan): önceki / sonraki / oynat tuşlarının dokunma, çift dokunma, uzun basma eylemi
-		set.addView(item(ctx, R.drawable.yi_car, "Direksiyon tuşları · önceki, sonraki, oynat", 0xFFFED7AA, 0xFFEA580C,
-				v -> showKeys(ctx)));
-		addPlaybackSettings(ctx, a, set);
-		if (me.aap.fermata.BuildConfig.AUTO) {
-			set.addView(item(ctx, R.drawable.yi_car, YoldaCarOpen.label(ctx), 0xFFBBF7D0, 0xFF16A34A,
-					v -> YoldaCarOpen.toggle(a, this::render)));
+			l.add(line(ctx, R.drawable.yi_tv, 0, "Xtream Codes", "Sunucu, kullanıcı adı ve şifreyle IPTV", null, v -> YoldaXtream.ask(a)));
 		}
-		// Temalar: renk örnekleriyle seçim; tek tema ya da gündüz / gece otomatik (araçta farlara, telefonda gün batımına göre)
-		boolean autoTheme = YoldaStyle.isAuto(ctx);
-		String tl = autoTheme ? ("Tema: ☀ " + YoldaStyle.THEMES[YoldaStyle.dayTheme(ctx)].name + " / 🌙 "
-				+ YoldaStyle.THEMES[YoldaStyle.nightTheme(ctx)].name) : ("Tema: " + YoldaStyle.label(ctx));
-		set.addView(item(ctx, R.drawable.yi_palette, tl, 0xFFDDD6FE, 0xFF7C3AED,
-				v -> me.aap.fermata.ui.view.YoldaThemePicker.show(a)));
-		boolean calm = me.aap.fermata.ui.view.YoldaMotion.reduced();
-		set.addView(item(ctx, R.drawable.yi_music, "Animasyonları azalt: " + (calm ? "Açık" : "Kapalı"), 0xFFA5F3FC, 0xFF0E7490, v -> {
-			me.aap.fermata.ui.view.YoldaMotion.setReduced(ctx, !calm); // kapaklar ve ışık kalır, süs hareketleri durur
-			render();
-		}));
-		// Bekleme saati: ana ekranda bir süre dokunulmazsa çalışma alanında analog saat (varsayılan kapalı)
-		// tek satır; süre, saat yüzü ve gece kısık tek pencerede (önceden üç satır, her dokunuş bir sonrakine)
-		int idle = me.aap.fermata.ui.view.YoldaIdleClock.minutes(ctx);
-		set.addView(item(ctx, R.drawable.timer, "Bekleme saati: " + ((idle == 0) ? "Kapalı" : (idle + " dk dokunulmazsa · "
-						+ (me.aap.fermata.ui.view.YoldaIdleClock.simpleFace(ctx) ? "sade" : "klasik"))),
-				0xFFFDE68A, 0xFFB45309, v -> showClockDialog(ctx)));
-		addVoiceSettings(ctx, a, set);
-		set.addView(item(ctx, R.drawable.yi_history, "Tanı günlüğü", 0xFFFECACA, 0xFFDC2626, v -> showLog(ctx, a)));
-		set.addView(item(ctx, R.drawable.yi_settings, "Gelişmiş ayarlar · ayarları yedekle / geri yükle", 0xFFE2E8F0, 0xFF64748B,
-				v -> a.showFragment(R.id.settings_fragment)));
-		set.addView(item(ctx, R.drawable.yi_grid, "Diğer seçenekler", 0xFFBAE6FD, 0xFF0284C7,
-				v -> getNavBarMediator().showMenu(a)));
-		return set;
-	}
-
-	/** Video kalitesi, ana ekran görünümü (yalnız telefonda) ve sol düğmelerin yeri. */
-	private void addDisplaySettings(Context ctx, MainActivityDelegate a, LinearLayout set) {
-		// Video kalitesi (veri kullanımı): dokundukça 360 → 480 → 720 → 1080 → Otomatik
-		set.addView(item(ctx, R.drawable.yi_tv, "Video kalitesi: " + YoldaStyle.videoQualityLabel(YoldaStyle.videoQuality(ctx))
-				+ " · değiştir", 0xFFFECACA, 0xFFDC2626, v -> {
-			YoldaStyle.nextVideoQuality(ctx);
-			render();
-		}));
-		// Görünüm: ana ekranda deste, Pano, Izgara ya da Panel (araçta görünüm düğmesiyle)
-		if (!a.isCarActivity()) {
-			android.content.SharedPreferences hp = ctx.getApplicationContext().getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE);
-			boolean panoV = hp.getBoolean("pano_view", false), gridV = hp.getBoolean("grid_view", false),
-					dashV = hp.getBoolean("dash_view", false);
-			String curV = dashV ? "dash" : gridV ? "grid" : me.aap.fermata.ui.view.YoldaOne.on(ctx, false) ? me.aap.fermata.ui.view.YoldaOne.KEY : panoV ? "pano" : "deck";
-			set.addView(item(ctx, R.drawable.yi_grid, "Görünüm: " + YoldaDeckFragment.homeViewName(curV)
-							+ " · değiştir (Deste → Pano → Tek Cam → Izgara → Panel)", 0xFFBAE6FD, 0xFF0284C7, v -> {
-						String nx = YoldaDeckFragment.nextHomeView(curV, false);
-						boolean one = me.aap.fermata.ui.view.YoldaOne.KEY.equals(nx);
-						hp.edit().remove("phone_view").putBoolean(me.aap.fermata.ui.view.YoldaOne.PREF, one).putBoolean("pano_view", one || "pano".equals(nx)).putBoolean("grid_view", "grid".equals(nx))
-								.putBoolean("dash_view", "dash".equals(nx)).apply();
-						a.showFragment(R.id.home_fragment);
-					}));
-		}
-		// Sol düğmelerin (geri, ana sayfa, mikrofon) yeri: araç ekranında solda başka bir uygulamanın şeridi varsa içeri al
-		int so = YoldaStyle.shellOffset(ctx);
-		set.addView(item(ctx, R.drawable.yi_left, "Sol düğmelerin yeri: " + ((so == 0) ? "Kenarda" : (so == 40) ? "İçeride" : "Daha içeride")
-						+ " · dokun: değiştir", 0xFFE2E8F0, 0xFF475569, v -> {
-					int n = YoldaStyle.nextShellOffset(so);
-					ctx.getApplicationContext().getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE).edit()
-							.putInt(YoldaStyle.PREF_SHELL_OFFSET, n).apply();
-					a.updateYoldaShell();
-					render();
-				}));
-	}
-
-	/**
-	 * İsteğe bağlı servis anahtarları: Gemini (ve doğal sesi), TomTom hız sınırı. Basılı tutunca bağlantı
-	 * kaldırılır.
-	 */
-	private void addApiKeySettings(Context ctx, LinearLayout set) {
-		// Gemini: Yolda'nın anlamadığı sorular, sohbet ve bilgi soruları (anahtar yalnız bu telefonda saklanır)
-		boolean gem = YoldaGemini.isEnabled(ctx);
-		Runnable gemEnter = () -> me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_gemini_key, R.drawable.yi_edit)
-						.onSuccess(k -> {
-							if ((k == null) || k.trim().isEmpty()) return;
-							YoldaGemini.setKey(ctx, k);
-							YoldaStyle.toast(ctx, "Gemini deneniyor…");
-							YoldaGemini.ask(ctx, "Tek kısa cümleyle merhaba de.", ans -> {
-								YoldaStyle.toast(ctx, "Gemini bağlandı: " + ans);
-								if (isAdded()) render();
-							}, err -> {
-								YoldaStyle.toast(ctx, err);
-								if (isAdded()) render();
-							});
-						});
-		Runnable gemRemove = () -> {
-			YoldaGemini.setKey(ctx, null);
-			YoldaStyle.toast(ctx, "Gemini bağlantısı kaldırıldı");
-			if (isAdded()) render();
-		};
-		set.addView(keyItem(ctx, R.drawable.yi_mic, "Gemini yapay zekâ", gem ? "Bağlı · dokun: değiştir ya da kaldır" : "Bağlı değil — anahtar gir",
-				0xFFBFDBFE, 0xFF2563EB, gem, gemEnter, gemRemove));
-		if (gem) { // Gemini doğal sesi (Mola'dan): Merhaba Yolda yanıtları Gemini'nin sesiyle
-			boolean gv = YoldaGeminiVoice.setting(ctx);
-			set.addView(item(ctx, R.drawable.yi_mic, "Doğal ses (Gemini): " + (gv ? "Açık" : "Kapalı") + " · dokun: değiştir",
-					0xFFE9D5FF, 0xFF9333EA, v -> {
-						YoldaGeminiVoice.set(ctx, !gv);
-						YoldaStyle.toast(ctx, gv ? "Yanıtlar telefonun sesiyle okunacak" : "Yanıtlar Gemini'nin doğal sesiyle okunacak");
-						if (!gv) YoldaSpeak.say(ctx, "Merhaba, artık böyle konuşacağım.");
-						render();
-					}));
-		}
-		// TomTom: haritada sınırı yazılı olmayan yollarda hız sınırı (isteğe bağlı, kullanıcının ücretsiz anahtarı)
-		boolean tt = YoldaTomTom.isEnabled(ctx);
-		Runnable ttEnter = () -> me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_tomtom_key, R.drawable.yi_edit)
-				.onSuccess(k -> {
-					if ((k == null) || k.trim().isEmpty()) return;
-					YoldaTomTom.setKey(ctx, k);
-					YoldaStyle.toast(ctx, "TomTom anahtarı kaydedildi: sınırı yazılı olmayan yollarda kullanılacak");
-					if (isAdded()) render();
-				});
-		Runnable ttRemove = () -> {
-			YoldaTomTom.setKey(ctx, null);
-			YoldaStyle.toast(ctx, "TomTom bağlantısı kaldırıldı");
-			if (isAdded()) render();
-		};
-		set.addView(keyItem(ctx, R.drawable.yi_radar, "TomTom hız sınırı", tt ? (YoldaTomTom.keyBad ? "Anahtar geçersiz — dokun: değiştir ya da kaldır"
-				: "Bağlı · dokun: değiştir ya da kaldır") : "Bağlı değil — anahtar gir", 0xFFFDE68A, 0xFFD97706, tt, ttEnter, ttRemove));
+		return l;
 	}
 
 	/**
 	 * Anahtar satırı. Anahtar yokken dokununca girilir; varken dokunmak da basılı tutmak da önce sorar
 	 * (Değiştir / Kaldır / Vazgeç): anahtar yanlışlıkla silinmesin.
 	 */
-	private View keyItem(Context ctx, @DrawableRes int icon, String name, String state, int fg, int bg, boolean has,
-											 Runnable enter, Runnable remove) {
+	private View key(Context ctx, @DrawableRes int icon, String name, String state, boolean has, boolean bad, Runnable enter, Runnable remove) {
 		Runnable ask = () -> getActivityDelegate().createDialogBuilder(ctx).setTitle(name)
-				.setMessage("Bu telefonda kayıtlı " + name.split(" ")[0] + " anahtarı ne yapılsın?")
+				.setMessage("Bu telefonda kayıtlı " + name + " anahtarı ne yapılsın?")
 				.setPositiveButton("Değiştir", (d, w) -> enter.run())
-				.setNeutralButton("Kaldır", (d, w) -> remove.run())
+				.setNeutralButton("Kaldır", (d, w) -> {
+					remove.run();
+					YoldaStyle.toast(ctx, name + " bağlantısı kaldırıldı");
+					if (isAdded()) render();
+				})
 				.setNegativeButton("Vazgeç", null).show();
-		View v = item(ctx, icon, name + ": " + state, fg, bg, x -> (has ? ask : enter).run());
+		View v = line(ctx, icon, bad ? WARN : 0, name, state, null, x -> (has ? ask : enter).run());
 		if (has) v.setOnLongClickListener(x -> {
 			ask.run();
 			return true;
@@ -497,166 +617,353 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		return v;
 	}
 
-	/** Uyku zamanlayıcısı, mesajları sesli okuma, araçtan inince durdurma ve sesli karşılama. */
-	private void addPlaybackSettings(Context ctx, MainActivityDelegate a, LinearLayout set) {
-		// Uyku zamanlayıcısı (Mola'dan): dokun Kapalı → 15 → 30 → 60 dk → Kapalı; kuruluyken kalan süre
-		long left = (YoldaVoice.sleepAt == 0) ? 0 : Math.max(0, YoldaVoice.sleepAt - android.os.SystemClock.elapsedRealtime());
-		int leftMin = (int) ((left + 59_999) / 60_000);
-		set.addView(item(ctx, R.drawable.yi_history, "Uyku zamanlayıcısı: " + ((leftMin > 0) ? (leftMin + " dk kaldı") : "Kapalı"),
-				0xFFC7D2FE, 0xFF4F46E5, v -> { // tek seferde seç (önceden her dokunuş bir sonrakine geçiyordu)
-					int[] opts = {0, 15, 30, 45, 60, 90};
-					String[] names = new String[opts.length];
-					int sel = 0;
-					for (int i = 0; i < opts.length; i++) {
-						names[i] = (opts[i] == 0) ? "Kapalı" : (opts[i] + " dakika");
-						if ((leftMin > 0) && (opts[i] >= leftMin) && (sel == 0)) sel = i;
-					}
-					getActivityDelegate().createDialogBuilder(ctx).setTitle("Uyku zamanlayıcısı")
-							.setSingleChoiceItems(names, sel, (d, w) -> {
-								d.dismiss();
-								if (opts[w] == 0) {
-									YoldaVoice.cancelSleep();
-									YoldaStyle.toast(ctx, "Uyku zamanlayıcısı kapatıldı");
-								} else {
-									YoldaVoice.sleep(a, opts[w]);
-									YoldaStyle.toast(ctx, opts[w] + " dakika sonra oynatma duracak");
-								}
-								if (isAdded()) render();
-							}).setNegativeButton("Vazgeç", null).show();
-				}));
-		// Gelen mesajları araçta sesli okuma: aç / kapat (önceden her mesaj okunuyordu, kapatılamıyordu)
-		boolean mr = YoldaMessages.isEnabled(ctx);
-		set.addView(item(ctx, R.drawable.yi_phone, "Mesajları sesli oku: " + (mr ? "Açık" : "Kapalı") + " · dokun: değiştir",
-				0xFFBBF7D0, 0xFF15803D, v -> {
-					YoldaMessages.setEnabled(ctx, !mr);
-					YoldaStyle.toast(ctx, mr ? "Mesajlar okunmayacak (\"mesajı oku\" deyince son mesaj okunur)" : "Gelen mesajlar araçta okunacak");
-					render();
-				}));
-		// Araçtan inince durdur (Mola'dan): bağlantı kesilince telefonun hoparlöründen çalmaya devam etmesin
-		boolean co = YoldaCarOff.isOn(ctx);
-		set.addView(item(ctx, R.drawable.yi_car, "Araçtan inince durdur: " + (co ? "Açık" : "Kapalı") + " · dokun: değiştir",
-				0xFFBAE6FD, 0xFF0369A1, v -> {
-					YoldaCarOff.set(ctx, !co);
-					YoldaStyle.toast(ctx, co ? "Bağlantı kesilince çalmaya devam eder" : "Android Auto bağlantısı kesilince oynatma durur");
-					render();
-				}));
-		// Sesli karşılama (Mola'dan): araca bağlanınca selam; dokun aç / kapat, basılı tut: isim ve günde bir kez
-		boolean wOn = YoldaWelcome.isOn(ctx);
-		String wn = YoldaWelcome.name(ctx);
-		View wi = item(ctx, R.drawable.yi_mic, "Sesli karşılama: " + (wOn ? ("Açık" + (wn.isEmpty() ? "" : (" · " + wn))
-						+ (YoldaWelcome.once(ctx) ? " · günde bir" : " · her bağlanışta")) : "Kapalı"),
-				0xFFFBCFE8, 0xFFDB2777, v -> { // tek seferde seç; isim de aynı pencereden
-					String[] names = {"Kapalı", "Günde bir kez", "Her bağlanışta"};
-					int sel = !wOn ? 0 : YoldaWelcome.once(ctx) ? 1 : 2;
-					getActivityDelegate().createDialogBuilder(ctx).setTitle("Sesli karşılama")
-							.setSingleChoiceItems(names, sel, (d, w) -> {
-								d.dismiss();
-								YoldaWelcome.set(ctx, w != 0, null, w != 2);
-								YoldaStyle.toast(ctx, (w == 0) ? "Sesli karşılama kapatıldı" : (w == 1)
-										? "Araca bağlanınca günde bir kez karşılanacaksın" : "Her bağlanışta karşılanacaksın");
-								if ((w != 0) && YoldaWelcome.name(ctx).isEmpty()) askWelcomeName(ctx);
-								if (isAdded()) render();
-							})
-							.setNeutralButton(wn.isEmpty() ? "İsim ekle" : "İsmi değiştir", (d, w) -> askWelcomeName(ctx))
-							.setNegativeButton("Vazgeç", null).show();
-				});
-		wi.setOnLongClickListener(v -> {
-			askWelcomeName(ctx);
-			return true;
-		});
-		set.addView(wi);
-	}
+	// ---- Kurulum ve onarım ----
 
-	/** Sesli komut, reklam engelleyici, "Merhaba Yolda" uyandırma ve hassasiyeti, sesli yanıt. */
-	private void addVoiceSettings(Context ctx, MainActivityDelegate a, LinearLayout set) {
-		set.addView(item(ctx, R.drawable.yi_mic, "Sesli komut", 0xFFA7F3D0, 0xFF059669, v -> a.startVoiceAssistant()));
-		android.content.SharedPreferences yp = ctx.getApplicationContext()
-				.getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE);
-		boolean ads = yp.getBoolean("adblock", true);
-		set.addView(item(ctx, R.drawable.yi_close, "Reklam engelleyici: " + (ads ? "Açık" : "Kapalı"),
-				0xFFFDE68A, 0xFFD97706, v -> {
-					yp.edit().putBoolean("adblock", !ads).apply();
-					me.aap.fermata.ui.view.YoldaStyle.toast(ctx, ads ? "Reklam engelleyici kapatıldı"
-							: "Reklam engelleyici açıldı; açık sayfalar yenilenince etkili olur");
-					render();
-				}));
-		boolean wake = YoldaWake.isEnabled(ctx);
-		set.addView(item(ctx, R.drawable.yi_mic, "“Merhaba Yolda” ile uyandır: " + (wake ? "Açık" : "Kapalı"),
-				0xFFBBF7D0, 0xFF16A34A, v -> {
-					YoldaWake.setEnabled(a, !wake);
-					render();
-				}));
-		if (wake) { // yanlış uyanma çoksa sıkı (varsayılan), uyanmıyorsa normal
-			boolean strict = YoldaWake.isStrict(ctx);
-			set.addView(item(ctx, R.drawable.yi_mic, "“Merhaba Yolda” hassasiyeti: " + (strict ? "Sıkı (yanlış uyanmaz)" : "Normal (daha duyarlı)"),
-					0xFFBBF7D0, 0xFF16A34A, v -> {
-						YoldaWake.setStrict(ctx, !strict);
-						render();
-					}));
+	/** "Sırayla onar" sürerken bu turda denenen işler; sürmüyorsa null. */
+	@Nullable
+	private Set<String> queue;
+	/** Sıradaki iş başka bir ekranda: dönünce sürer. */
+	private boolean queueScreen;
+	private static final String NOT_IN_CAR = "Arabadayken düzeltilemiyor: telefonda Ayarlar → Kurulum ve onarım";
+
+	private void repairNext() {
+		if ((queue == null) || !isAdded() || isHidden() || !REPAIR.equals(page)) return;
+		List<YoldaChecks.Check> all = YoldaChecks.all(requireContext());
+		YoldaChecks.Check c = YoldaChecks.next(all, queue);
+		if (c == null) {
+			queue = null;
+			render();
+			YoldaStyle.toast(requireContext(), (YoldaChecks.problems(all) == 0) ? "Her şey yolunda"
+					: "Kalan konular listede; istediğin zaman onarabilirsin");
+			return;
 		}
-		boolean speak = YoldaSpeak.isEnabled(ctx);
-		set.addView(item(ctx, R.drawable.yi_mic, "Sesli yanıt (Merhaba Yolda konuşsun): " + (speak ? "Açık" : "Kapalı"),
-				0xFFDDD6FE, 0xFF7C3AED, v -> {
-					YoldaSpeak.setEnabled(ctx, !speak);
-					if (!speak) YoldaSpeak.say(ctx, "Sesli yanıt açık");
-					render();
-				}));
-		if (speak) set.addView(item(ctx, R.drawable.yi_mic, "Konuşma hızı: " + YoldaSpeak.PACE_NAMES[YoldaSpeak.pace(ctx)] + " · dokun: değiştir",
-				0xFFDDD6FE, 0xFF7C3AED, v -> {
-					YoldaSpeak.setPace(ctx, (YoldaSpeak.pace(ctx) + 1) % YoldaSpeak.PACE_NAMES.length);
-					YoldaSpeak.say(ctx, "Yolun açık olsun, bundan sonra bu hızda konuşacağım.");
-					render();
-				}));
+		Set<String> q = queue;
+		q.add(c.id());
+		queueScreen = c.screen();
+		YoldaChecks.repair(getActivityDelegate(), c, () -> root.postDelayed(() -> {
+			if (!isAdded() || (queue != q)) return;
+			render();
+			repairNext();
+		}, 300));
 	}
 
-	/** Araç modu durumu kutusu (hazır / Android Auto adımları kaldı / kurulu değil); dokununca kurulum ekranı. */
-	private void addCarStatus(Context ctx, MainActivityDelegate a, LinearLayout col) {
-		boolean ok = YoldaInstaller.isCarReady(ctx) && YoldaInstaller.seenInCar(ctx);
-		LinearLayout st = new LinearLayout(ctx);
-		st.setOrientation(LinearLayout.HORIZONTAL);
-		st.setGravity(Gravity.CENTER_VERTICAL);
-		st.setPadding(dp(18), dp(16), dp(18), dp(16));
-		st.setBackground(YoldaStyle.glass(ctx, t, 22));
-		me.aap.fermata.ui.view.YoldaPane.kind(st, me.aap.fermata.ui.view.YoldaPane.CARD);
-		st.setClickable(true);
-		st.setOnClickListener(v -> YoldaSetupFragment.openWizard(a));
-		TextView stt = text(ctx, ok
-				? "Araç modu hazır ✓  Araçta Yolda kendi tasarımıyla açılır."
-				: (YoldaInstaller.isCarReady(ctx)
-				? "Kurulum tamam; Android Auto adımları kaldı. Dokun: kontrol listesi."
-				: "Araç modu kurulu değil — araçta düz liste çıkar. Dokun: araç modunu kur."), 15, true);
-		stt.setTextColor(ok ? 0xFFB9F6CA : 0xFFFFD180);
-		st.addView(stt, new LinearLayout.LayoutParams(0, -2, 1f));
-		ImageView chev = new ImageView(ctx);
-		chev.setImageResource(R.drawable.yi_chevron);
-		chev.setImageTintList(android.content.res.ColorStateList.valueOf(0x99FFFFFF));
-		st.addView(chev, new LinearLayout.LayoutParams(dp(22), dp(22)));
-		LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(-1, -2);
-		stlp.topMargin = dp(16);
-		col.addView(st, stlp);
+	private void repair(Context ctx, MainActivityDelegate a) {
+		List<YoldaChecks.Check> all = YoldaChecks.sorted(YoldaChecks.all(ctx));
+		int bad = YoldaChecks.problems(all), ok = 0;
+		for (YoldaChecks.Check c : all) if (c.level() == YoldaChecks.OK) ok++;
+		LinearLayout[] p = YoldaKit.split(root, ctx, YoldaKit.header(ctx, "Kurulum ve onarım", null), .36f, .64f);
+		LinearLayout l = p[0];
+		l.setGravity(Gravity.CENTER_HORIZONTAL);
+		LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(96), dp(96));
+		rp.topMargin = dp(8);
+		l.addView(new Ring(ctx, ok, ok + bad), rp);
+		l.addView(center(ctx, (bad == 0) ? "Her şey yolunda" : (bad + " konu ilgini istiyor"), 16, true, YoldaKit.theme(ctx).ink), top(12));
+		l.addView(center(ctx, "Az önce denetlendi", 13, false, YoldaKit.theme(ctx).muted), top(3));
+		spring(ctx, l);
+		if (bad > 0) l.addView(wide(YoldaKit.pill(ctx, "Sırayla onar", YoldaKit.Kind.PRIMARY, R.drawable.yi_wrench, v -> {
+			if (a.isCarActivity()) {
+				YoldaStyle.toast(ctx, NOT_IN_CAR);
+				return;
+			}
+			queue = new HashSet<>();
+			repairNext();
+		})), top(0));
+		else l.addView(wide(YoldaKit.pill(ctx, "Yeniden denetle", YoldaKit.Kind.GHOST, R.drawable.yi_refresh, v -> {
+			render();
+			YoldaStyle.toast(ctx, "Denetlendi");
+		})), top(0));
+		l.addView(wide(YoldaKit.pill(ctx, "Telefonla kurulum", YoldaKit.Kind.GHOST, R.drawable.yi_phone, v -> YoldaSetupFragment.openWizard(a))), top(8));
+
+		List<View> rows = new ArrayList<>();
+		for (YoldaChecks.Check c : all) {
+			boolean fix = c.level() == YoldaChecks.FIX;
+			View right;
+			if (c.level() == YoldaChecks.OK) {
+				ImageView iv = new ImageView(ctx);
+				iv.setImageResource(R.drawable.yi_check);
+				iv.setImageTintList(ColorStateList.valueOf(0xFF0C2A16));
+				iv.setPadding(dp(5), dp(5), dp(5), dp(5));
+				iv.setBackground(YoldaKit.fill(ctx, GOOD, 999));
+				iv.setLayoutParams(new LinearLayout.LayoutParams(dp(26), dp(26)));
+				right = iv;
+			} else {
+				right = YoldaKit.pill(ctx, fix ? "Onar" : "Aç", fix ? YoldaKit.Kind.PRIMARY : YoldaKit.Kind.GHOST, 0, v -> {
+					queue = null;
+					YoldaChecks.repair(a, c, () -> {
+						if (isAdded()) render();
+					});
+				});
+				right.setContentDescription(c.name() + ": " + (fix ? "onar" : "aç"));
+			}
+			LinearLayout r = line(ctx, c.icon(), fix ? WARN : 0, c.name(), c.state(), right, null);
+			if (c.level() == YoldaChecks.OK) r.setContentDescription(c.name() + ", tamam");
+			rows.add(r);
+		}
+		p[1].addView(YoldaKit.list(ctx, rows));
 	}
 
-	private LinearLayout group(Context ctx, String title) {
-		LinearLayout g = new LinearLayout(ctx);
-		g.setOrientation(LinearLayout.VERTICAL);
-		g.setPadding(dp(12), dp(12), dp(12), dp(12));
-		g.setBackground(YoldaStyle.glass(ctx, t, 28));
-		TextView tt = text(ctx, title, 12, true);
-		tt.setTextColor(me.aap.fermata.ui.view.YoldaStyle.TEXT_2);
-		tt.setLetterSpacing(0.1f);
-		tt.setPadding(dp(10), dp(6), dp(10), dp(8));
-		g.addView(tt);
-		return g;
+	private static TextView center(Context ctx, String s, float sp, boolean bold, int color) {
+		TextView t = YoldaKit.text(ctx, s, sp, bold, color);
+		t.setGravity(Gravity.CENTER);
+		return t;
 	}
 
-	@SuppressLint("ClickableViewAccessibility")
+	/** Araya giren boşluk: yan yana düzende altındaki düğmeleri sütunun dibine iter. */
+	private void spring(Context ctx, LinearLayout l) {
+		l.addView(new View(ctx), new LinearLayout.LayoutParams(1, dp(14)));
+		l.addView(new View(ctx), new LinearLayout.LayoutParams(1, 0, 1f));
+	}
+
+	/** Sol sütunun düğmesi: bütün en, yazı sığmazsa küçülür. */
+	private static TextView wide(TextView b) {
+		int p = YoldaKit.dp(b.getContext(), 12);
+		b.setPadding(p, 0, p, 0);
+		YoldaKit.shrinkable(b);
+		return b;
+	}
+
+	/** Tamamlanan / toplam halkası. */
+	private static final class Ring extends View {
+		private final int ok, all;
+		private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		private final android.graphics.RectF r = new android.graphics.RectF();
+
+		Ring(Context ctx, int ok, int all) {
+			super(ctx);
+			this.ok = ok;
+			this.all = Math.max(1, all);
+			setContentDescription(all + " denetimden " + ok + " tanesi tamam");
+		}
+
+		@Override
+		protected void onDraw(@NonNull android.graphics.Canvas c) {
+			float w = getWidth(), h = getHeight(), sw = w * .062f;
+			r.set(sw, sw, w - sw, h - sw);
+			p.setStyle(android.graphics.Paint.Style.STROKE);
+			p.setStrokeWidth(sw);
+			p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+			p.setColor(0x2BFFFFFF);
+			c.drawOval(r, p);
+			p.setColor(GOOD);
+			c.drawArc(r, -90, 360f * ok / all, false, p);
+			p.setStyle(android.graphics.Paint.Style.FILL);
+			p.setColor(0xFFFFFFFF);
+			p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+			p.setTextAlign(android.graphics.Paint.Align.CENTER);
+			p.setTextSize(w * .26f);
+			android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+			c.drawText(ok + "/" + all, w / 2, h / 2 - (fm.ascent + fm.descent) / 2, p);
+		}
+	}
+
+	// ---- Yenilikler ----
+
+	/** Güncelleme aranıyor (düğme beklerken yeniden basılmasın). */
+	private boolean searching;
+
+	private void news(Context ctx, MainActivityDelegate a) {
+		int build = YoldaUpdate.buildNumber(BuildConfig.VERSION_NAME);
+		String newer = YoldaUpdate.newer(ctx, build);
+		long at = YoldaUpdate.checkedAt(ctx);
+		LinearLayout[] p = YoldaKit.split(root, ctx, YoldaKit.header(ctx, "Yenilikler", null), .36f, .64f);
+		LinearLayout l = p[0];
+		l.setGravity(Gravity.CENTER_HORIZONTAL);
+		TextView n = center(ctx, (build > 0) ? String.valueOf(build) : "2.0", 44, true, YoldaKit.theme(ctx).ink);
+		n.setIncludeFontPadding(false);
+		n.setLetterSpacing(-.03f);
+		l.addView(n, top(6));
+		l.addView(center(ctx, (build > 0) ? "Kurulu sürüm" : "Deneme sürümü", 13, false, YoldaKit.theme(ctx).muted), top(2));
+		l.addView(center(ctx, (newer != null) ? (newer + " hazır") : (at > 0) ? "✓ Yolda güncel" : "Henüz bakılmadı", 16, true,
+				(newer != null) ? WARN : (at > 0) ? GOOD : YoldaKit.theme(ctx).ink), top(12));
+		if (at > 0) {
+			Locale tr = new Locale("tr");
+			String day = new SimpleDateFormat("d MMMM", tr).format(new Date(at)), today = new SimpleDateFormat("d MMMM", tr).format(new Date());
+			l.addView(center(ctx, "Son bakış: " + (day.equals(today) ? "bugün" : day) + " " + new SimpleDateFormat("HH:mm", tr).format(new Date(at)),
+					13, false, YoldaKit.theme(ctx).muted), top(3));
+		}
+		spring(ctx, l);
+		l.addView(wide(YoldaKit.pill(ctx, searching ? "Aranıyor…" : (newer != null) ? "Güncelle" : "Güncelleme ara", YoldaKit.Kind.PRIMARY,
+				(newer != null) ? R.drawable.yi_download : R.drawable.yi_refresh, v -> search(ctx, a))), top(0));
+		boolean auto = a.getPrefs().getBooleanPref(MainActivityPrefs.CHECK_UPDATES);
+		l.addView(YoldaKit.switchRow(ctx, "Açılışta kendisi baksın", null, auto, () -> {
+			a.getPrefs().applyBooleanPref(MainActivityPrefs.CHECK_UPDATES, !auto);
+			render();
+		}), top(4));
+
+		List<View> rows = new ArrayList<>();
+		for (YoldaNews.Note x : YoldaNews.forBuild(build)) {
+			LinearLayout b = YoldaKit.vbox(ctx);
+			b.setPadding(0, dp(10), 0, dp(12));
+			LinearLayout h = YoldaKit.hbox(ctx);
+			h.addView(YoldaKit.one(ctx, "v2-" + x.build(), 18, true, YoldaKit.theme(ctx).ink));
+			if (!x.date().isEmpty()) {
+				TextView d = YoldaKit.one(ctx, x.date(), 13, false, YoldaKit.theme(ctx).muted);
+				d.setPadding(dp(10), 0, 0, 0);
+				h.addView(d);
+			}
+			if (x.build() == build) {
+				TextView k = YoldaKit.one(ctx, "Kurulu", 12, true, 0xFF0C2A16);
+				k.setShadowLayer(0, 0, 0, 0);
+				k.setBackground(YoldaKit.fill(ctx, GOOD, 999));
+				k.setPadding(dp(9), dp(2), dp(9), dp(2));
+				LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(-2, -2);
+				kp.leftMargin = dp(10);
+				h.addView(k, kp);
+			}
+			b.addView(h);
+			for (String s : x.items()) {
+				LinearLayout r = YoldaKit.hbox(ctx);
+				r.setGravity(Gravity.TOP);
+				View dot = new View(ctx);
+				dot.setBackground(YoldaKit.fill(ctx, YoldaStyle.signal(ctx) | 0xFF000000, 999));
+				LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(dp(5), dp(5));
+				op.topMargin = dp(8);
+				op.rightMargin = dp(10);
+				r.addView(dot, op);
+				r.addView(YoldaKit.text(ctx, s, 14, false, YoldaKit.theme(ctx).ink), new LinearLayout.LayoutParams(0, -2, 1f));
+				b.addView(r, top(5));
+			}
+			rows.add(b);
+		}
+		p[1].addView(YoldaKit.list(ctx, rows));
+	}
+
+	private void search(Context ctx, MainActivityDelegate a) {
+		if (searching) return;
+		MainActivity m = a.isCarActivityNotMirror() ? null : MainActivity.getActiveInstance();
+		if (m == null) {
+			YoldaStyle.toast(ctx, "Güncelleme telefonda aranır: telefonda Ayarlar → Yenilikler");
+			return;
+		}
+		searching = true;
+		java.lang.ref.WeakReference<YoldaMenuFragment> me = new java.lang.ref.WeakReference<>(this);
+		Runnable end = () -> {
+			YoldaMenuFragment f = me.get();
+			if ((f == null) || !f.searching) return;
+			f.searching = false;
+			if (NEWS.equals(f.page) && !f.isHidden()) f.render();
+		};
+		YoldaUpdate.onChecked = end;
+		root.postDelayed(end, 20_000); // yanıt hiç gelmezse düğme geri gelsin
+		render();
+		m.checkUpdates(true);
+	}
+
+	// ---- Hakkında ----
+
+	private void about(Context ctx, MainActivityDelegate a) {
+		int build = YoldaUpdate.buildNumber(BuildConfig.VERSION_NAME);
+		LinearLayout[] p = YoldaKit.split(root, ctx, YoldaKit.header(ctx, "Hakkında", null), .36f, .64f);
+		LinearLayout l = p[0];
+		l.setGravity(Gravity.CENTER_HORIZONTAL);
+		ImageView logo = new ImageView(ctx);
+		logo.setImageResource(R.drawable.launcher);
+		logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		logo.setClipToOutline(true);
+		logo.setOutlineProvider(new android.view.ViewOutlineProvider() {
+			@Override
+			public void getOutline(View v, Outline o) {
+				o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getWidth() * .24f);
+			}
+		});
+		logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+		LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(dp(84), dp(84));
+		gp.topMargin = dp(8);
+		l.addView(logo, gp);
+		l.addView(center(ctx, "Yolda", 24, true, YoldaKit.theme(ctx).ink), top(8));
+		l.addView(center(ctx, "Müzik, yol ve ses tek ekranda", 13, false, YoldaKit.theme(ctx).muted), top(1));
+		TextView sig = center(ctx, "Akdeniz", 26, false, 0xD9FFFFFF);
+		try {
+			sig.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.yolda_signature));
+		} catch (Throwable ignore) {
+		}
+		sig.setTag("yolda_signature");
+		sig.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+		l.addView(sig, top(6));
+		spring(ctx, l);
+		boolean car = a.isCarActivityNotMirror();
+		if (!car) l.addView(wide(YoldaKit.pill(ctx, "Yolda'yı paylaş", YoldaKit.Kind.GHOST, R.drawable.yi_send,
+				v -> share(a, "Yolda: araç ekranında müzik, yol ve ses tek yerde\n" + SOURCE + "/releases"))), top(0));
+
+		List<View> rows = new ArrayList<>();
+		String date = (build > 0) ? YoldaNews.forBuild(build).get(0).date() : "";
+		rows.add(line(ctx, R.drawable.yi_spark, 0, "Sürüm 2.0" + ((build > 0) ? (" · v2-" + build) : ""),
+				date.isEmpty() ? "Yenilikleri gör" : (date + " · yenilikleri gör"), null, v -> go(NEWS)));
+		rows.add(line(ctx, R.drawable.yi_shield, 0, "Gizlilik", "Neler telefonda kalır, neler internete gider", null, v -> go(PRIVACY)));
+		rows.add(line(ctx, R.drawable.yi_code, 0, "Açık kaynak ve lisanslar", "GPLv3, kullanılan kitaplıklar", null, v -> go(LICENSES)));
+		if (!car) rows.add(line(ctx, R.drawable.yi_save, 0, "Yedekle ve geri yükle", "Ayarların, favorilerin, kartların", null,
+				v -> a.createDialogBuilder(ctx).setTitle("Yedekle ve geri yükle")
+						.setMessage("Yedek tek bir dosyadır. Gemini ve TomTom anahtarların yedeğe girmez. Geri yükleyince Yolda yeniden açılır.")
+						.setPositiveButton("Yedekle", (d, w) -> SettingsFragment.exportPrefs(a))
+						.setNeutralButton("Geri yükle", (d, w) -> SettingsFragment.importPrefs(a))
+						.setNegativeButton("Vazgeç", null).show()));
+		rows.add(line(ctx, R.drawable.yi_send, 0, "Sorun bildir", "Tanı günlüğünü kopyala ya da gönder", null, v -> showLog(ctx, a)));
+		rows.add(line(ctx, R.drawable.yi_settings, 0, "Uzman ayarları", "Ses motoru, gecikme, altyazı", null, v -> a.showFragment(R.id.settings_fragment)));
+		p[1].addView(YoldaKit.list(ctx, rows));
+	}
+
+	private static void share(MainActivityDelegate a, String text) {
+		try {
+			a.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Gönder"));
+		} catch (Exception ex) {
+			YoldaStyle.toast(a.getContext(), "Paylaşma penceresi açılamadı");
+		}
+	}
+
+	/** Bilgi sayfası satırı: ad ve altında bütün metni (kesilmez). */
+	private static View info(Context ctx, @DrawableRes int icon, String name, String text) {
+		LinearLayout r = line(ctx, icon, 0, name, text, null, null);
+		if ((r.getChildAt(1) instanceof ViewGroup tl) && (tl.getChildAt(1) instanceof TextView s)) s.setMaxLines(Integer.MAX_VALUE);
+		return r;
+	}
+
+	private void privacy(Context ctx) {
+		LinearLayout col = YoldaKit.page(root, ctx);
+		col.addView(YoldaKit.header(ctx, "Gizlilik", "Yolda'nın kendi sunucusu yok, hesap açman gerekmez"));
+		YoldaKit.add(col, YoldaKit.label(ctx, "Telefonda kalır"), 14);
+		YoldaKit.add(col, YoldaKit.list(ctx,
+				info(ctx, R.drawable.yi_mic, "Merhaba Yolda", "Uyandırma sözünü telefon kendisi dinler; bunun için ses hiçbir yere gönderilmez."),
+				info(ctx, R.drawable.yi_person, "Rehber, mesajlar ve takvim", "Yalnız arama, sesli okuma ve Takvim kartı için bakılır."),
+				info(ctx, R.drawable.yi_star, "Favoriler, notlar ve geçmiş", "Ayarların, Gemini ve TomTom anahtarların, tanı günlüğün de burada durur.")), 4);
+		YoldaKit.add(col, YoldaKit.label(ctx, "İnternete gider"), 14);
+		YoldaKit.add(col, YoldaKit.list(ctx,
+				info(ctx, R.drawable.yi_locate, "Konumun", "Harita, yol tarifi, hava durumu, trafik ve yakındaki yerler için o hizmetlere sorulur."),
+				info(ctx, R.drawable.yi_volume, "Sesli komutların", "Komutunu telefonun konuşma tanıma hizmeti (çoğu telefonda Google) yazıya çevirir."),
+				info(ctx, R.drawable.yi_spark, "Gemini'ye sorduğun sorular", "Yalnız kendi anahtarını girdiysen Google'a gider."),
+				info(ctx, R.drawable.yi_play, "İzlediklerin ve dinlediklerin", "YouTube, radyo ve TV yayınları kendi sitelerinden açılır; o sitelerin kuralları geçerlidir."),
+				info(ctx, R.drawable.yi_refresh, "Güncelleme denetimi", "Yeni sürüm GitHub'a sorulur; kim olduğun gönderilmez.")), 4);
+	}
+
+	private void licenses(Context ctx) {
+		LinearLayout col = YoldaKit.page(root, ctx);
+		col.addView(YoldaKit.header(ctx, "Açık kaynak ve lisanslar", null));
+		YoldaKit.add(col, YoldaKit.list(ctx, line(ctx, R.drawable.yi_code, 0, "Yolda", "GPLv3 · Andrey Pavlenko'nun açık kaynak çalışması üzerine kuruldu",
+				null, v -> Utils.openUrl(ctx, SOURCE)), line(ctx, R.drawable.yi_info, 0, "GPLv3 metni", "Kullanma, değiştirme ve dağıtma koşulları", null,
+				v -> Utils.openUrl(ctx, "https://www.gnu.org/licenses/gpl-3.0.html"))), 14);
+		String[][] libs = {{"NewPipe Extractor", "Team NewPipe · GPLv3"}, {"libVLC", "VideoLAN · LGPL 2.1"},
+				{"Vosk", "Alpha Cephei · Apache 2.0"}, {"Media3 ve AndroidX", "Google · Apache 2.0"},
+				{"Material Components", "Google · Apache 2.0"}, {"Shizuku API", "RikkaApps · MIT"}, {"JNA", "Apache 2.0 / LGPL 2.1"},
+				{"smbj", "Apache 2.0"}, {"JSch", "BSD"}, {"Bouncy Castle", "MIT"},
+				{"Harita ve adresler", "© OpenStreetMap katkıcıları (ODbL), OSRM, Photon"}, {"Hava durumu", "Open-Meteo (CC BY 4.0)"},
+				{"Herr Von Muellerhoff", "İmza yazısı · SIL OFL 1.1"}};
+		List<View> rows = new ArrayList<>();
+		for (String[] x : libs) {
+			LinearLayout r = YoldaKit.row(ctx, 0, 0, x[0], x[1], null, null);
+			r.setMinimumHeight(dp(52));
+			rows.add(r);
+		}
+		YoldaKit.add(col, YoldaKit.label(ctx, "Kullanılanlar"), 14);
+		if (ctx.getResources().getConfiguration().screenWidthDp < 720) YoldaKit.add(col, YoldaKit.list(ctx, rows), 4);
+		else halves(ctx, col, rows);
+	}
+
 	/** Tanı günlüğü: çökmeler ve açılışlar; kopyalanıp gönderilebilir. */
 	private void showLog(Context ctx, MainActivityDelegate a) {
 		String log = YoldaLog.read(ctx);
 		if (log.isEmpty()) log = "Kayıt yok. Bir sorun yaşadıktan sonra burayı yeniden aç.";
 		else if (log.length() > 6000) log = "…" + log.substring(log.length() - 6000);
 		String text = log;
-		a.createDialogBuilder(ctx)
+		var b = a.createDialogBuilder(ctx)
 				.setTitle("Tanı günlüğü")
 				.setMessage(text)
 				.setButtonsOnTop() // uzun günlükte Kopyala en altta kalıyordu
@@ -664,10 +971,11 @@ public class YoldaMenuFragment extends MainActivityFragment {
 					android.content.ClipboardManager cm =
 							(android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
 					if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Yolda günlüğü", text));
-					me.aap.fermata.ui.view.YoldaStyle.toast(ctx, "Kopyalandı; mesaj olarak gönderebilirsin");
+					YoldaStyle.toast(ctx, "Kopyalandı; mesaj olarak gönderebilirsin");
 				})
-				.setNegativeButton("Temizle", (d, w) -> YoldaLog.clear(ctx))
-				.show();
+				.setNegativeButton("Temizle", (d, w) -> YoldaLog.clear(ctx));
+		if (!a.isCarActivityNotMirror()) b.setNeutralButton("Gönder", (d, w) -> share(a, text));
+		b.show();
 	}
 
 	/** Direksiyondaki / kulaklıktaki medya tuşları ve Yolda'da en çok işe yarayan eylemler. */
@@ -917,65 +1225,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		});
 	}
 
-	private View item(Context ctx, @DrawableRes int ic, String label, int c1, int c2, View.OnClickListener click) {
-		if (cells) return cell(ctx, ic, label, c1, c2, click);
-		if (tiled) return tile(ctx, ic, label, c1, c2, click);
-		LinearLayout r = new LinearLayout(ctx);
-		r.setOrientation(LinearLayout.HORIZONTAL);
-		r.setGravity(Gravity.CENTER_VERTICAL);
-		r.setPadding(dp(10), 0, dp(10), 0);
-		r.setClickable(true);
-		r.setOnClickListener(click);
-		r.setOnTouchListener((v, e) -> {
-			int act = e.getActionMasked();
-			if (act == MotionEvent.ACTION_DOWN) v.setBackground(YoldaStyle.selected(ctx, 18));
-			else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) v.setBackground(null);
-			return false;
-		});
-		FrameLayout d = new FrameLayout(ctx);
-		d.setBackground(YoldaStyle.appIcon(ctx, c1, c2, 12));
-		ImageView iv = new ImageView(ctx);
-		iv.setImageResource(ic);
-		iv.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
-		d.addView(iv, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-		r.addView(d, new LinearLayout.LayoutParams(dp(40), dp(40)));
-		TextView l = text(ctx, label, 16, true);
-		l.setPadding(dp(14), 0, 0, 0);
-		int cut = label.indexOf(": ");
-		if (cut < 0) cut = label.indexOf(" · ");
-		if (cut > 0) { // "Tema: Gece": ad üstte, değeri altında soluk (uzun satır yarıda kalıyordu)
-			boolean dot = label.startsWith(" · ", cut);
-			android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(label.substring(0, dot ? cut : (cut + 1)));
-			int st = sb.length();
-			sb.append('\n').append(label.substring(cut + (dot ? 3 : 2)));
-			sb.setSpan(new android.text.style.RelativeSizeSpan(0.82f), st, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-			sb.setSpan(new android.text.style.ForegroundColorSpan(0xB3FFFFFF), st, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-			l.setText(sb);
-			l.setMaxLines(2);
-			l.setEllipsize(android.text.TextUtils.TruncateAt.END);
-			l.setIncludeFontPadding(false);
-			r.setContentDescription(label);
-		} else l.setMaxLines(1);
-		r.addView(l, new LinearLayout.LayoutParams(0, -2, 1f));
-		ImageView ch = new ImageView(ctx);
-		ch.setImageResource(R.drawable.yi_chevron);
-		ch.setImageTintList(ColorStateList.valueOf(0x99FFFFFF));
-		r.addView(ch, new LinearLayout.LayoutParams(dp(20), dp(20)));
-		r.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(58)));
-		return r;
-	}
-
-	private TextView text(Context ctx, String s, float size, boolean bold) {
-		TextView tv = new TextView(ctx);
-		tv.setText(s);
-		tv.setTextSize(me.aap.fermata.ui.view.YoldaStyle.type(size) * me.aap.fermata.ui.view.YoldaStyle.textScale(ctx)); // araçta küçük
-		tv.setTextColor(0xFFFFFFFF);
-		tv.setTypeface(bold ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.DEFAULT);
-		tv.setShadowLayer(dp(6), 0, dp(1), 0x40000000);
-		return tv;
-	}
-
 	private int dp(int v) {
-		return Math.round(v * requireContext().getResources().getDisplayMetrics().density);
+		return Math.round(v * YoldaKit.density(this));
 	}
 }

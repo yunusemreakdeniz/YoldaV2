@@ -247,6 +247,53 @@ public final class YoldaKit {
 		return col;
 	}
 
+	/**
+	 * İki bölümlü sayfa: solda özet ve düğmeler (yerinde durur), sağda kayan liste. Dar ve dikey ekranda alt alta tek
+	 * sütun. Döner: [sol, sağ].
+	 */
+	public static LinearLayout[] split(FrameLayout root, Context c, View head, float lw, float rw) {
+		if (!YoldaPane.wanted(c) || (c.getResources().getConfiguration().screenWidthDp < 720)) {
+			LinearLayout col = page(root, c), l = card(c, 16, 22), r = new PageCol(c);
+			col.addView(head);
+			add(col, l);
+			add(col, r);
+			return new LinearLayout[]{l, r};
+		}
+		YoldaStyle.applyScreenBackground(root, theme(c));
+		int side = dp(c, YoldaStyle.side(c)), pad = dp(c, YoldaPane.SIDE), bottom = dp(c, 14);
+		LinearLayout all = vbox(c), row = hbox(c);
+		all.setPadding(0, dp(c, YoldaStyle.top(c)), 0, 0);
+		LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+		hp.leftMargin = hp.rightMargin = side;
+		all.addView(head, hp);
+		ScrollView ls = new ScrollView(c);
+		ls.setFillViewport(true); // boşluk düğmeleri sütunun dibine iter
+		ls.setVerticalScrollBarEnabled(false);
+		YoldaPane.soften(ls);
+		LinearLayout l = vbox(c);
+		l.setPadding(side, 0, pad, bottom);
+		ls.addView(l, new ScrollView.LayoutParams(-1, -2));
+		row.addView(ls, new LinearLayout.LayoutParams(0, -1, lw));
+		YoldaPane.Rule rule = new YoldaPane.Rule(c);
+		View line = new View(c) {
+			@Override
+			protected void onDraw(@androidx.annotation.NonNull android.graphics.Canvas cv) {
+				rule.down(cv, getWidth() / 2f, 0, getHeight());
+			}
+		};
+		row.addView(line, new LinearLayout.LayoutParams(dp(c, 2), -1));
+		ScrollView rs = new PageScroll(c, root);
+		LinearLayout r = new PageCol(c);
+		r.setPadding(pad, 0, side, bottom);
+		rs.addView(r, new ScrollView.LayoutParams(-1, -2));
+		row.addView(rs, new LinearLayout.LayoutParams(0, -1, rw));
+		LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, 0, 1f);
+		rp.topMargin = dp(c, YoldaStyle.GAP);
+		all.addView(row, rp);
+		root.addView(all, new FrameLayout.LayoutParams(-1, -1));
+		return new LinearLayout[]{l, r};
+	}
+
 	/** Başlık satırı: başlık + alt satır, sağda eylem(ler). */
 	public static View header(Context c, String title, @Nullable String sub, @Nullable View... actions) {
 		LinearLayout row = new HeadRow(c);

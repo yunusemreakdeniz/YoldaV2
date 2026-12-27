@@ -1,0 +1,62 @@
+package me.aap.fermata.ui.fragment;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** Kurulum ve onarım sırası, sürüm notları ve "yeni sürüm var" bilgisi. */
+public class YoldaChecksTest {
+	private static YoldaChecks.Check c(String id, int level) {
+		return new YoldaChecks.Check(id, 0, id, "", level, false);
+	}
+
+	private final List<YoldaChecks.Check> all = List.of(c("arac", YoldaChecks.FIX), c("aa", YoldaChecks.OK), c("ekran", YoldaChecks.EXTRA),
+			c("konum", YoldaChecks.FIX), c("arama", YoldaChecks.FIX));
+
+	@Test
+	public void sorunlarOnce() {
+		StringBuilder b = new StringBuilder();
+		for (YoldaChecks.Check x : YoldaChecks.sorted(all)) b.append(x.id()).append(' ');
+		assertEquals("arac konum arama ekran aa ", b.toString());
+		assertEquals(3, YoldaChecks.problems(all));
+	}
+
+	@Test
+	public void siraylaOnar() {
+		Set<String> tried = new HashSet<>();
+		StringBuilder b = new StringBuilder();
+		for (YoldaChecks.Check x; (x = YoldaChecks.next(all, tried)) != null; ) {
+			b.append(x.id()).append(' ');
+			tried.add(x.id());
+		}
+		assertEquals("Araç kurulumu en sonda, isteğe bağlılar sorulmaz", "konum arama arac ", b.toString());
+	}
+
+	@Test
+	public void surumNotlari() {
+		int newest = YoldaNews.ALL.get(0).build();
+		assertEquals(newest, YoldaNews.forBuild(newest).get(0).build());
+		assertEquals("Notu olmayan sürüm de listenin başında", newest + 3, YoldaNews.forBuild(newest + 3).get(0).build());
+		assertEquals("Kuruludan yeni not gösterilmez", newest - 1, YoldaNews.forBuild(newest - 1).get(0).build());
+		assertEquals(YoldaNews.ALL, YoldaNews.forBuild(0));
+		int last = Integer.MAX_VALUE;
+		for (YoldaNews.Note n : YoldaNews.ALL) {
+			assertTrue("Yeniden eskiye", n.build() < last);
+			last = n.build();
+		}
+	}
+
+	@Test
+	public void yeniSurum() {
+		assertEquals("v2-430", YoldaUpdate.newer("v2-430", 426));
+		assertNull(YoldaUpdate.newer("v2-426", 426));
+		assertNull(YoldaUpdate.newer(null, 426));
+		assertNull("Numarasız derleme", YoldaUpdate.newer("v2-430", 0));
+	}
+}

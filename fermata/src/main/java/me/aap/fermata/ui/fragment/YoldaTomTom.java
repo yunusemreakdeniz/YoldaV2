@@ -262,7 +262,7 @@ public final class YoldaTomTom {
 					keyBad = true;
 					YoldaLog.add("TomTom anahtarı geçersiz (" + code[0] + "): anahtar yeniden girilene kadar sorulmayacak");
 					me.aap.utils.app.App.get().getHandler().post(() ->
-							YoldaStyle.toast(ctx, "TomTom anahtarı geçersiz: Menü → Ayarlar'dan yeniden gir"));
+							YoldaStyle.toast(ctx, "TomTom anahtarı geçersiz: Ayarlar → Hesaplar'dan yeniden gir"));
 				} else if (code[0] == 429) {
 					backoffUntil = System.currentTimeMillis() + BACKOFF_429_MS;
 					YoldaLog.add("TomTom kotası doldu (429): 1 saat sorulmayacak");

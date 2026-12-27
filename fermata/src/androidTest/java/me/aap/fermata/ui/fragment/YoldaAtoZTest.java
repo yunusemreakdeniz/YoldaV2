@@ -565,9 +565,12 @@ public class YoldaAtoZTest {
 	public void anahtarSormadanSilinmez() {
 		YoldaTomTom.setKey(ctx(), "deneme-anahtari");
 		try {
-			onMain(a -> a.showFragment(R.id.yolda_menu_fragment));
+			onMain(a -> {
+				YoldaMenuFragment.open(a, YoldaMenuFragment.ACCOUNTS);
+				return null;
+			});
 			waitIdle(1200);
-			View row = onMain(a -> clickableAncestor(byTextPrefix(a.getActiveFragment().getView(), "TomTom hız sınırı:")));
+			View row = onMain(a -> clickableAncestor(byTextPrefix(a.getActiveFragment().getView(), "TomTom")));
 			assertNotNull("TomTom satırı olmalı", row);
 			onMain(a -> row.performClick());
 			waitIdle(700);
@@ -2715,9 +2718,12 @@ public class YoldaAtoZTest {
 	@Test
 	public void taniGunluguKopyalaUstte() {
 		for (int i = 0; i < 120; i++) YoldaLog.add("Deneme satırı " + i + ": tanı günlüğü uzun olsun");
-		onMain(a -> a.showFragment(R.id.yolda_menu_fragment));
+		onMain(a -> {
+			YoldaMenuFragment.open(a, YoldaMenuFragment.ABOUT);
+			return null;
+		});
 		waitIdle(1500);
-		View item = onMain(a -> clickableOf(byText(a.getActiveFragment().getView(), "Tanı günlüğü")));
+		View item = onMain(a -> clickableOf(byText(a.getActiveFragment().getView(), "Sorun bildir")));
 		assertNotNull("Tanı günlüğü satırı olmalı", item);
 		onMain(a -> item.performClick());
 		waitIdle(1500);

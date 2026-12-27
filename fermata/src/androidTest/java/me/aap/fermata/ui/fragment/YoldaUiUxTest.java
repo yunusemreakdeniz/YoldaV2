@@ -1136,7 +1136,10 @@ public class YoldaUiUxTest {
 	/** Menüde aşağıdaki bir ayar değişince sayfa başa atmaz (ekran yeniden kurulurken kaydırma yeri korunur). */
 	@Test
 	public void ayarDegisinceBasaAtmaz() {
-		onMain(a -> a.showFragment(R.id.yolda_menu_fragment));
+		onMain(a -> {
+			YoldaMenuFragment.open(a, YoldaMenuFragment.VOICE);
+			return null;
+		});
 		waitIdle(1500);
 		int y0 = onMain(a -> {
 			ScrollView sv = firstScroll(a.getActiveFragment().getView());
@@ -1146,8 +1149,8 @@ public class YoldaUiUxTest {
 		Assume.assumeTrue("Menü kaydırılacak kadar uzun değil", y0 > 0);
 		for (int k = 0; k < 2; k++) { // iki kez: ayar eski hâline döner
 			waitIdle(400);
-			assertTrue("Reklam engelleyici satırı bulunmalı", onMain(a -> {
-				View v = textContaining(a.getActiveFragment().getView(), "Reklam engelleyici");
+			assertTrue("Mesajları sesli oku satırı bulunmalı", onMain(a -> {
+				View v = textContaining(a.getActiveFragment().getView(), "Mesajları sesli oku");
 				while ((v != null) && !v.isClickable()) v = (View) v.getParent();
 				return (v != null) && v.performClick();
 			}));

@@ -13,7 +13,44 @@ import org.json.JSONObject;
 public final class YoldaUpdate {
 	public static final String RELEASES = "https://api.github.com/repos/yunusemreakdeniz/YoldaV2/releases?per_page=10";
 
+	/** Denetim bitince (Yenilikler sayfası açıkken) ana iş parçacığında çağrılır. */
+	@Nullable
+	static volatile Runnable onChecked;
+
 	private YoldaUpdate() {
+	}
+
+	private static android.content.SharedPreferences prefs(android.content.Context ctx) {
+		return ctx.getApplicationContext().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, android.content.Context.MODE_PRIVATE);
+	}
+
+	/** Denetim tamamlandı; {@code tag}: bulunan yeni sürüm, yoksa null. */
+	public static void checked(android.content.Context ctx, @Nullable String tag) {
+		prefs(ctx).edit().putLong("update_at", System.currentTimeMillis()).putString("update_tag", tag).apply();
+		finished();
+	}
+
+	/** Denetim bitti (ulaşılamadıysa kayıt değişmez). */
+	public static void finished() {
+		Runnable r = onChecked;
+		onChecked = null;
+		if (r != null) me.aap.utils.app.App.get().run(r);
+	}
+
+	/** Son başarılı denetim; hiç yoksa 0. */
+	static long checkedAt(android.content.Context ctx) {
+		return prefs(ctx).getLong("update_at", 0);
+	}
+
+	/** Son denetimde bulunan, kuruludan yeni sürüm ("v2-430"); yoksa null. */
+	@Nullable
+	static String newer(android.content.Context ctx, int build) {
+		return newer(prefs(ctx).getString("update_tag", null), build);
+	}
+
+	@Nullable
+	static String newer(@Nullable String tag, int build) {
+		return ((build > 0) && (tagNumber(tag) > build)) ? tag : null;
 	}
 
 	/** "2.0.2-yolda.224" → 224; Yolda derlemesi değilse 0. */

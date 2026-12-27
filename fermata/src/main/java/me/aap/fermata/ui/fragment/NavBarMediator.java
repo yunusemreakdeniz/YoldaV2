@@ -4,8 +4,6 @@ import static android.view.View.FOCUS_DOWN;
 import static android.view.View.FOCUS_LEFT;
 import static android.view.View.FOCUS_RIGHT;
 import static android.view.View.FOCUS_UP;
-import static me.aap.fermata.BuildConfig.VERSION_CODE;
-import static me.aap.fermata.BuildConfig.VERSION_NAME;
 import static me.aap.utils.collection.CollectionUtils.newLinkedHashSet;
 import static me.aap.utils.ui.UiUtils.isVisible;
 import static me.aap.utils.ui.UiUtils.showInfo;
@@ -19,7 +17,6 @@ import android.view.View;
 
 import androidx.annotation.IdRes;
 import androidx.annotation.Nullable;
-import androidx.core.text.HtmlCompat;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -45,17 +42,14 @@ import me.aap.utils.holder.IntHolder;
 import me.aap.utils.log.Log;
 import me.aap.utils.pref.PreferenceStore;
 import me.aap.utils.pref.PreferenceStore.Pref;
-import me.aap.utils.ui.UiUtils;
 import me.aap.utils.ui.activity.ActivityDelegate;
 import me.aap.utils.ui.fragment.ActivityFragment;
-import me.aap.utils.ui.fragment.GenericFragment;
 import me.aap.utils.ui.menu.OverlayMenu;
 import me.aap.utils.ui.menu.OverlayMenuItem;
 import me.aap.utils.ui.view.NavBarItem;
 import me.aap.utils.ui.view.NavBarView;
 import me.aap.utils.ui.view.NavButtonView;
 import me.aap.utils.ui.view.PrefNavBarMediator;
-import me.aap.utils.ui.view.ScalableTextView;
 import me.aap.utils.ui.view.ToolBarView;
 
 /**
@@ -284,23 +278,10 @@ public class NavBarMediator extends PrefNavBarMediator
 			return true;
 		} else if (itemId == R.id.nav_about) {
 			MainActivityDelegate a = MainActivityDelegate.get(item.getContext());
-			if (!(a.showFragment(me.aap.utils.R.id.generic_fragment) instanceof GenericFragment f))
-				return false;
-			f.setTitle(item.getContext().getString(R.string.about));
-			f.setContentProvider(g -> {
-				Context ctx = g.getContext();
-				ScalableTextView v = new ScalableTextView(ctx);
-				String url = "https://github.com/yunusemreakdeniz/YoldaV2";
-				String html = ctx.getString(R.string.about_html, VERSION_NAME, VERSION_CODE, url);
-				int pad = UiUtils.toIntPx(ctx, 10);
-				v.setPadding(pad, pad, pad, pad);
-				v.setText(HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_LEGACY));
-				v.setOnClickListener(t -> openUrl(t.getContext(), url));
-				g.addView(v);
-			});
+			YoldaMenuFragment.open(a, YoldaMenuFragment.ABOUT);
 			return true;
 		} else if (itemId == R.id.settings_fragment) {
-			MainActivityDelegate.get(item.getContext()).showFragment(R.id.settings_fragment);
+			YoldaMenuFragment.open(MainActivityDelegate.get(item.getContext()), YoldaMenuFragment.HOME);
 			return true;
 		} else if (itemId == R.id.nav_exit) {
 			MainActivityDelegate a = MainActivityDelegate.get(item.getContext());
