@@ -45,7 +45,7 @@ public final class YoldaScene extends Drawable {
 	private final int turn = born++;
 	/** Kutuların canlanma sırası: her birine bu kadar süre, tur bu kadar kutuluk. */
 	private static final int TURN_MS = 2800, TURNS = 4;
-	private float power = 1f, headH, headR, roof;
+	private float power = 1f, headH, headR, roof, endR;
 	private boolean tall, corner;
 	private boolean wide;
 	/** Süs çiziminin yerine kartın gerçek verisi. */
@@ -141,6 +141,14 @@ public final class YoldaScene extends Drawable {
 		return this;
 	}
 
+	/** Alçak kart: en sağdaki düğmenin payı; çizim onun soluna çekilir (› çizimin üstüne biniyordu). */
+	public YoldaScene end(float rightPx) {
+		endR = rightPx;
+		onBoundsChange(getBounds());
+		invalidateSelf();
+		return this;
+	}
+
 	/** Alt düğmesi yazının altında biten kart: sahne sağda, başlıktan kartın altına dek bütün boyu kullanır. */
 	public YoldaScene tall(float topPx) {
 		tall = true;
@@ -217,6 +225,7 @@ public final class YoldaScene extends Drawable {
 		else if (tile) area.set(b.left + w * .30f, b.top + h * .05f, b.right - w * .03f, b.top + floor);
 		else if (head) area.set(b.left + w * .52f, b.top + headH * .06f, b.right - headR, b.top + headH);
 		else if (flat && tall) area.set(b.right - w * (SIDE + .05f), b.top + Math.max(roof, h * .05f), b.right - w * .015f, b.bottom - h * .04f);
+		else if (flat && (endR > 0)) area.set(b.right - endR - w * .30f, b.top + h * .05f, b.right - endR, b.bottom - h * .05f);
 		else if (flat) area.set(b.right - w * SIDE, b.top + Math.max(roof, h * .05f), b.right - w * .02f, b.bottom - Math.max(foot, h * .05f));
 		else area.set(b.left + w * .08f, b.top + h * .24f, b.right - w * .08f, b.bottom - Math.max(foot, h * .05f));
 		if (live != null) liveBox(b, floor);

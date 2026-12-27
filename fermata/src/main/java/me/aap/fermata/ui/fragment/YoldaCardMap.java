@@ -102,11 +102,19 @@ final class YoldaCardMap extends FrameLayout {
 				ic = R.drawable.yi_ev;
 				l.addAll(all.subList(0, Math.min(chip ? 1 : 5, all.size())));
 			}
+			case YoldaDeck.QUAKE -> { // küçük yerde sismograf kalır
+				List<YoldaQuake.Quake> q = YoldaQuake.cached();
+				if (chip || q.isEmpty()) return null;
+				ic = R.drawable.yi_live;
+				l.add(new YoldaNearby.Spot(q.get(0).region(), q.get(0).lat(), q.get(0).lon(), 0, ""));
+			}
 			default -> {
 				return null;
 			}
 		}
-		return new YoldaCardMap(ctx, null, l, ic, chip);
+		YoldaCardMap m = new YoldaCardMap(ctx, null, l, ic, chip);
+		if (YoldaDeck.QUAKE.equals(type)) m.map.setReach(6); // 300 km'ye dek: merkez ve sen birlikte
+		return m;
 	}
 
 	YoldaCardMap rounded(float radiusPx) {
@@ -190,7 +198,7 @@ final class YoldaCardMap extends FrameLayout {
 		if (me != null) map.setMe(me[0], me[1], me[2]);
 		boolean w = wide();
 		float l = chip ? px(9) : w ? getWidth() * .5f : px(36), r = px(chip ? 9 : 36), b = footer + px(chip ? 7 : 22),
-				t = chip ? px(17) : w ? px(74) : Math.max(px(56), (getHeight() - footer) * .52f);
+				t = chip ? px(17) : w ? Math.max(px(56), Math.min(px(96), getHeight() - b - px(70))) : Math.max(px(56), (getHeight() - footer) * .52f);
 		if (dest == null) {
 			if (placed) return;
 			placed = true;

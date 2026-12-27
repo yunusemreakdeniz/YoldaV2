@@ -7167,7 +7167,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		pressEffect(ab);
 		boolean metal = YoldaMetal.on(ctx); // metal kartta gökyüzü zemini yok: resim buraya
 		// yağışlı / sisli gökyüzünde yalnız damlalar var, kartın sağı boş kalıyordu: bulut resmi orada da
-		if (metal || me.aap.fermata.ui.view.YoldaHeroArt.wet(w.code())) ab.addView(new me.aap.fermata.ui.view.YoldaHeroArt.Weather(ctx, w.code(), night), new FrameLayout.LayoutParams(-1, -1));
+		boolean land = metal && wide; // geniş metal kartta gök, güneş / ay ve sırtlar kenardan kenara
+		if (!land && (metal || me.aap.fermata.ui.view.YoldaHeroArt.wet(w.code()))) ab.addView(new me.aap.fermata.ui.view.YoldaHeroArt.Weather(ctx, w.code(), night), new FrameLayout.LayoutParams(-1, -1));
 		LinearLayout.LayoutParams al2 = new LinearLayout.LayoutParams(dp(wide ? Math.min(212, Math.round(top * 1.2f)) : 104), -1);
 		al2.leftMargin = dp(12);
 		tr.addView(ab, al2);
@@ -7205,7 +7206,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		Spec s = new Spec(null);
 		s.hero = true;
 		s.body = col;
-		if (!metal) s.dress = f -> YoldaSkyCard.on(f, w.code(), night, YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26, true, skyCalm());
+		if (land) {
+			me.aap.fermata.ui.view.YoldaScenery sc = new me.aap.fermata.ui.view.YoldaScenery(ctx, me.aap.fermata.ui.view.YoldaScenery.WEATHER, night ? 1 : 0, w.code());
+			scenery(ctx, s, c, sc.footer(dp(((hh > 0) ? (hh + 14) : 0) + fit().pad())));
+		} else if (!metal) s.dress = f -> YoldaSkyCard.on(f, w.code(), night, YoldaGlass.liquid(ctx) ? YoldaGlass.CARD_RADIUS : 26, true, skyCalm());
 		return s;
 	}
 
@@ -7411,8 +7415,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				label = "Aracın burada";
 				if (!Double.isNaN(YoldaRadar.lat)) {
 					double m = YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pk[0], pk[1]);
-					big = spanUnits(YoldaDriveCore.distText(m));
-					l1 = (m > 8000) ? (ago + " önce park ettin") : ("Yürüyerek " + YoldaCardStats.walkMin(m) + " dk · " + ago + " önce"); // başka şehirdeyken "133252 dk" yazıyordu
+					big = (m < 30) ? "Yanında" : spanUnits(YoldaDriveCore.distText(m)); // "0 m · Yürüyerek 1 dk" yazıyordu
+					l1 = ((m > 8000) || (m < 30)) ? (ago + " önce park ettin") : ("Yürüyerek " + YoldaCardStats.walkMin(m) + " dk · " + ago + " önce"); // başka şehirdeyken "133252 dk" yazıyordu
 				} else {
 					big = spanUnits(ago);
 					l1 = "park edeli";
@@ -7457,6 +7461,21 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				s.act("Git", R.drawable.yi_nav, true, "Yol tarifi: " + s0.name(), v -> NavFragment.navigateTo(ctx, geo(s0.lat(), s0.lon()), false));
 				s.act("Liste", R.drawable.yi_list, false, "Yakındaki şarj istasyonları", v -> open(c));
 			}
+			case YoldaDeck.QUAKE -> { // merkez üssü ve sen aynı haritada
+				List<YoldaQuake.Quake> qs = YoldaQuake.cached();
+				if (qs.isEmpty()) return null;
+				YoldaQuake.Quake q = qs.get(0);
+				long now = System.currentTimeMillis();
+				label = "Son deprem · " + YoldaQuake.ago(q.timeMs(), now);
+				big = YoldaQuake.mag(q);
+				l1 = q.region();
+				l2 = Math.round(q.distKm()) + " km uzakta · " + Math.round(q.depthKm()) + " km derin";
+				c2 = YoldaQuake.color(q);
+				s.act("Liste", R.drawable.yi_list, true, "Son depremlerin listesi", v -> showQuakes(ctx));
+				s.act("Dinle", R.drawable.yi_volume, false, "Son depremi sesli söyle", v -> YoldaSpeak.sayAlways(ctx, YoldaQuake.mag(q)
+						+ " büyüklüğünde, " + q.region() + ", " + Math.round(q.distKm()) + " kilometre uzakta, "
+						+ YoldaQuake.ago(q.timeMs(), System.currentTimeMillis())));
+			}
 			default -> {
 				return null;
 			}
@@ -7480,19 +7499,20 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		TextView t1 = text(ctx, l1, wide ? 19 : 17, true, 0xFFFFFFFF);
 		t1.setSingleLine(true);
 		t1.setEllipsize(TextUtils.TruncateAt.END);
-		if (YoldaDeck.TRAFFIC.equals(type) || YoldaDeck.PARK.equals(type)) YoldaKit.shrinkable(t1);
+		if (YoldaDeck.TRAFFIC.equals(type) || YoldaDeck.PARK.equals(type) || YoldaDeck.QUAKE.equals(type)) YoldaKit.shrinkable(t1);
 		col.addView(t1, topLp(-1, -2, dp(4)));
 		if ((l2 != null) && !l2.isEmpty() && (fit >= (wide ? 150 : 170))) {
 			TextView t2 = text(ctx, l2, 16, true, c2);
 			t2.setSingleLine(true);
 			t2.setEllipsize(TextUtils.TruncateAt.END);
+			if (YoldaDeck.QUAKE.equals(type)) YoldaKit.shrinkable(t2);
 			col.addView(t2, topLp(-1, -2, dp(2)));
 		}
 		col.setContentDescription(label + ", " + big + ", " + l1 + (((l2 == null) || l2.isEmpty()) ? "" : (", " + l2)));
 		if (wide) { // yazı solda; sağ üstte harita seçimi
 			FrameLayout two = new FrameLayout(ctx);
 			two.addView(col, new FrameLayout.LayoutParams(Math.round(cardW * 0.44f), -1, Gravity.START));
-			two.addView(mapSwitch(ctx), new FrameLayout.LayoutParams(dp(164), dp(52), Gravity.END | Gravity.TOP));
+			if (!YoldaDeck.QUAKE.equals(type)) two.addView(mapSwitch(ctx), new FrameLayout.LayoutParams(dp(164), dp(52), Gravity.END | Gravity.TOP));
 			s.body = two;
 		} else s.body = col;
 		s.dress = f -> {
@@ -7537,8 +7557,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			case YoldaDeck.CALENDAR -> specCalendar(ctx, a, c);
 			case YoldaDeck.CARCARE -> specCarCare(ctx);
 			case YoldaDeck.TRAFFIC -> mapOr(ctx, a, c, () -> specTraffic(ctx, a));
-			case YoldaDeck.SPORTS -> specSports(ctx, c);
-			case YoldaDeck.QUAKE -> specQuake(ctx);
+			case YoldaDeck.SPORTS -> sportsOr(ctx, c);
+			case YoldaDeck.QUAKE -> mapOr(ctx, a, c, () -> specQuake(ctx));
 			case YoldaDeck.PHONE -> specPhone(ctx, a);
 			case YoldaDeck.CALLS -> specCalls(ctx, a);
 			case YoldaDeck.MIRROR -> specMirror(ctx, a, c);
@@ -8616,6 +8636,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		radarListener.run();
 	}
 
+	/** Hava, spor ve deprem kartlarını eldeki (denemede verilen) bilgiyle yeniler. */
+	@androidx.annotation.VisibleForTesting
+	void sceneryForTest(@Nullable YoldaWeather.Now w) {
+		if (w != null) weather = w;
+		for (String t : new String[]{YoldaDeck.WEATHER, YoldaDeck.SPORTS, YoldaDeck.QUAKE}) refreshCard(t);
+	}
+
 	private YoldaCover coverOn(View v, int radiusDp, int kind) {
 		YoldaCover c = YoldaCover.on(v, radiusDp, kind);
 		if (YoldaMetal.on(v.getContext())) return c; // metalde kapak kartı doldurmaz, plağın ortasında döner
@@ -8836,8 +8863,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		String l1;
 		if (!Double.isNaN(YoldaRadar.lat)) {
 			double m = YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pk[0], pk[1]);
-			big = spanUnits(YoldaDriveCore.distText(m));
-			l1 = (m > 8000) ? (ago + " önce park ettin") : ("Yürüyerek " + YoldaCardStats.walkMin(m) + " dk · " + ago + " önce"); // başka şehirdeyken "133252 dk" yazıyordu
+			big = (m < 30) ? "Yanında" : spanUnits(YoldaDriveCore.distText(m));
+			l1 = ((m > 8000) || (m < 30)) ? (ago + " önce park ettin") : ("Yürüyerek " + YoldaCardStats.walkMin(m) + " dk · " + ago + " önce"); // başka şehirdeyken "133252 dk" yazıyordu
 		} else {
 			big = spanUnits(ago);
 			l1 = "park edeli";
@@ -9497,14 +9524,83 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return s;
 	}
 
+	private Spec sportsOr(Context ctx, YoldaDeck.Card c) {
+		Spec s = null;
+		try {
+			s = stadium(ctx, c);
+		} catch (Throwable ex) { // sahne kurulamazsa eski düzen
+			YoldaLog.add("Stadyumlu kart kurulamadı: " + ex);
+		}
+		return (s != null) ? s : specSports(ctx, c);
+	}
+
+	private void askTeam(Context ctx) {
+		askText("Tuttuğun takım", "Ör. Galatasaray (boş: hepsi)", t -> {
+			YoldaSports.setTeam(ctx, t);
+			refreshCard(YoldaDeck.SPORTS);
+		});
+	}
+
+	/** Spor kartı: arkada gece maçı, ortada skor tabelası (dokun: sesli), altında öbür maç. */
+	@Nullable
+	private Spec stadium(Context ctx, YoldaDeck.Card c) {
+		int room = heroRoom(true);
+		if (!wideCard() || (room < 130)) return null;
+		List<YoldaSports.Match>[] ms = YoldaSports.matches(ctx, false);
+		boolean played = !ms[0].isEmpty();
+		YoldaSports.Match m = played ? ms[0].get(0) : !ms[1].isEmpty() ? ms[1].get(0) : null;
+		if (m == null) return null;
+		int fit = Math.round(room / Math.max(1f, getResources().getConfiguration().fontScale * YoldaStyle.textScale(ctx)));
+		Spec s = new Spec(null);
+		s.act("Tüm maçlar", R.drawable.yi_list, true, "Sonuçlar ve fikstür", v -> open(c));
+		String tm = YoldaSports.team(ctx);
+		s.act("Takımım", R.drawable.yi_star, false, (tm == null) ? "Takımını seç" : ("Takım: " + tm + " · değiştir"), v -> askTeam(ctx));
+		LinearLayout col = vbox(ctx);
+		col.setGravity(Gravity.CENTER);
+		TextView tl = text(ctx, "Süper Lig · " + (played ? "son maç" : "sıradaki") + (m.date().isEmpty() ? "" : (" · " + dayLabel(m.date()))), 16, false, 0xE6FFFFFF);
+		tl.setGravity(Gravity.CENTER);
+		YoldaKit.shrinkable(tl);
+		col.addView(tl, new LinearLayout.LayoutParams(-1, -2));
+		LinearLayout sc = hrow(ctx);
+		sc.setGravity(Gravity.CENTER_VERTICAL);
+		int bh = Math.max(56, Math.min(84, Math.round(fit * .46f)));
+		sc.addView(teamText(ctx, m.home(), Gravity.END | Gravity.CENTER_VERTICAL), new LinearLayout.LayoutParams(0, dp(bh), 1f));
+		TextView mid = text(ctx, played ? (m.hs() + " – " + m.as()) : (m.time().isEmpty() ? "–" : m.time()), Math.round(bh * .56f), true, 0xFFFFFFFF);
+		mid.setSingleLine(true);
+		mid.setGravity(Gravity.CENTER);
+		mid.setIncludeFontPadding(false);
+		mid.setFontFeatureSettings("tnum");
+		mid.setPadding(dp(20), 0, dp(20), 0);
+		GradientDrawable bg = new GradientDrawable();
+		bg.setCornerRadius(dp(20));
+		bg.setColor(0xD90C0E16);
+		bg.setStroke(Math.max(1, dp(1)), 0x40FFFFFF);
+		mid.setBackground(bg);
+		LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, dp(bh));
+		ml.leftMargin = ml.rightMargin = dp(16);
+		sc.addView(mid, ml);
+		sc.addView(teamText(ctx, m.away(), Gravity.START | Gravity.CENTER_VERTICAL), new LinearLayout.LayoutParams(0, dp(bh), 1f));
+		col.addView(sc, topLp(-1, -2, dp(8)));
+		YoldaSports.Match other = played ? ((ms[0].size() > 1) ? ms[0].get(1) : (!ms[1].isEmpty() ? ms[1].get(0) : null))
+				: ((ms[1].size() > 1) ? ms[1].get(1) : null);
+		if ((other != null) && (fit >= bh + 64)) {
+			TextView ot = text(ctx, other.line(), 16, true, 0xE6FFFFFF);
+			ot.setGravity(Gravity.CENTER);
+			YoldaKit.shrinkable(ot);
+			col.addView(ot, topLp(-1, -2, dp(10)));
+		}
+		col.setContentDescription(m.line());
+		col.setClickable(true);
+		col.setOnClickListener(v -> YoldaSpeak.sayAlways(ctx, m.line()));
+		s.body = col;
+		return scenery(ctx, s, c, new me.aap.fermata.ui.view.YoldaScenery(ctx, me.aap.fermata.ui.view.YoldaScenery.SPORTS));
+	}
+
 	private Spec specSports(Context ctx, YoldaDeck.Card c) {
 		List<YoldaSports.Match>[] ms = YoldaSports.matches(ctx, false);
 		String tm = YoldaSports.team(ctx);
 		withActions(ctx, null, null, null, (tm == null) ? "Takımını seç" : ("Takım: " + tm + " · değiştir"),
-				() -> askText("Tuttuğun takım", "Ör. Galatasaray (boş: hepsi)", t -> {
-					YoldaSports.setTeam(ctx, t);
-					refreshCard(YoldaDeck.SPORTS);
-				}));
+				() -> askTeam(ctx));
 		boolean played = !ms[0].isEmpty();
 		YoldaSports.Match m = played ? ms[0].get(0) : !ms[1].isEmpty() ? ms[1].get(0) : null;
 		Spec s = new Spec((m == null) ? "SPOR · SÜPER LİG" : played ? ("SON MAÇ · " + up(dayLabel(m.date()))) : ("SIRADAKİ · " + up(dayLabel(m.date()))));
@@ -11284,6 +11380,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (YoldaDeck.RADAR.equals(c.type())) {
 				LinearLayout acts = radarActions(ctx, fz);
 				head.addView(acts, head.getChildCount() - 1, new LinearLayout.LayoutParams(-2, -2));
+				if (cardScene != null) cardScene.power(.2f); // düğmeler çizimin üstünde
 				return f;
 			}
 			lowRow = true;
@@ -11308,7 +11405,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				head.addView(rp, rpl);
 				fade.add(rp);
 			}
-			head.addView(openButton(ctx, c, noble, accent, fz), openLp(fz));
+			LinearLayout.LayoutParams opl = openLp(fz);
+			head.addView(openButton(ctx, c, noble, accent, fz), opl);
+			if (cardScene != null) { // › çizimin, sayı da çizimin üstüne biniyordu
+				if ((gv != null) || (rp != null)) cardScene.live(ctx, null, lk.c1).power(.2f);
+				else cardScene.end(dp(18) + opl.width + opl.leftMargin);
+			}
 			return f;
 		}
 		if (!editing) { // tasarım şablonu (Yığın 01–33): etiket, gövde, alt düğmeler; ＋ / ✎ başlıkta

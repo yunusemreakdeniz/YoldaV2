@@ -80,6 +80,12 @@ public final class YoldaQuake {
 	private YoldaQuake() {
 	}
 
+	@androidx.annotation.VisibleForTesting
+	static void setForTest(List<Quake> l) {
+		last = l;
+		lastAt = System.currentTimeMillis();
+	}
+
 	/** Saklanan son liste (ağ isteği yapmaz). */
 	public static List<Quake> cached() {
 		return last;

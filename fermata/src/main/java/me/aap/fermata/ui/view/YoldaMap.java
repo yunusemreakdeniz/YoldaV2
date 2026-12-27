@@ -409,13 +409,20 @@ public final class YoldaMap extends View {
 	}
 
 	/** Yerleri göster ve yakındakileri (bulunulan yerle) içine al. */
+	/** Tek yer gösterilirken bulunulan yer de sığdırılsın mı: derece olarak en çok bu kadar uzaksa. */
+	private double reach = .35;
+
+	public void setReach(double deg) {
+		reach = deg;
+	}
+
 	public void setSpots(List<YoldaNearby.Spot> list, @Nullable Drawable icon, float l, float t, float r, float b) {
 		spots = list;
 		spotIcon = icon;
 		chosen = null;
 		if (!list.isEmpty()) {
 			boolean me = !Double.isNaN(meLat) // çok uzaktaki tek yer (ör. başka şehirdeki park): ikisini sığdırınca harita boş deniz oluyordu
-					&& ((list.size() > 1) || (Math.hypot(list.get(0).lat() - meLat, list.get(0).lon() - meLon) < .35));
+					&& ((list.size() > 1) || (Math.hypot(list.get(0).lat() - meLat, list.get(0).lon() - meLon) < reach));
 			double x0 = me ? wx(meLon) : 1, x1 = me ? x0 : 0, y0 = me ? wy(meLat) : 1, y1 = me ? y0 : 0;
 			for (int i = 0; i < Math.min(8, list.size()); i++) {
 				double x = wx(list.get(i).lon()), y = wy(list.get(i).lat());

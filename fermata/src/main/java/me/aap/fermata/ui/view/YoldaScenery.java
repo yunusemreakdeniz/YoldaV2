@@ -20,12 +20,12 @@ import java.util.Random;
 
 /**
  * Kartı kenardan kenara dolduran manzara: Namaz'da günün o anki göğü, güneşin / ayın gerçek yeri ve cami; Akaryakıt'ta
- * istasyon; Radar'da yol, kameranın direği gerçek uzaklığında. Resim durur (yalnız veri değişince yeniden çizilir), yazı
+ * istasyon; Radar'da yol, kameranın direği gerçek uzaklığında; Hava'da (metal) o anki gök; Spor'da stadyum. Resim durur (yalnız veri değişince yeniden çizilir), yazı
  * solda, manzaranın asıl parçası sağdadır. Metal görünümde renkler seçilen madene döner.
  */
 @SuppressLint("ViewConstructor")
 public final class YoldaScenery extends View {
-	public static final int PRAYER = 1, FUEL = 2, RADAR = 3;
+	public static final int PRAYER = 1, FUEL = 2, RADAR = 3, WEATHER = 4, SPORTS = 5;
 
 	private final int kind;
 	private final float den;
@@ -33,7 +33,7 @@ public final class YoldaScenery extends View {
 	private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Path path = new Path();
 	private final RectF o = new RectF();
-	/** Namaz: şu an ve altı vakit (dakika). Radar: uzaklık (m), sınır, aşıldı mı (0/1). Akaryakıt: gece mi (0/1). */
+	/** Namaz: şu an ve altı vakit (dakika). Radar: uzaklık (m), sınır, aşıldı mı (0/1). Akaryakıt: gece mi (0/1). Hava: gece mi, hava kodu. */
 	private float[] v;
 	private float foot;
 
@@ -79,12 +79,15 @@ public final class YoldaScenery extends View {
 		switch (kind) {
 			case PRAYER -> prayer(c, w, h);
 			case FUEL -> fuel(c, w, h);
+			case WEATHER -> weather(c, w, h);
+			case SPORTS -> stadium(c, w, h);
 			default -> radar(c, w, h);
 		}
 		// yazının arkası: soldan sağa ve düğmelerin altında koyulaşır
 		p.setAlpha(255);
 		p.setStyle(Paint.Style.FILL);
-		p.setShader(new LinearGradient(0, 0, w * .68f, 0, new int[]{0xB3080A10, 0x73080A10, 0x00080A10}, new float[]{0, .55f, 1}, Shader.TileMode.CLAMP));
+		if (kind == SPORTS) p.setShader(new LinearGradient(0, 0, 0, h, 0x59080A10, 0x40080A10, Shader.TileMode.CLAMP)); // skor ortada
+		else p.setShader(new LinearGradient(0, 0, w * .68f, 0, new int[]{0xB3080A10, 0x73080A10, 0x00080A10}, new float[]{0, .55f, 1}, Shader.TileMode.CLAMP));
 		c.drawRect(0, 0, w, h, p);
 		p.setShader(new LinearGradient(0, h * .5f, 0, h, 0x00080A10, 0x99080A10, Shader.TileMode.CLAMP));
 		c.drawRect(0, h * .5f, w, h, p);
@@ -205,18 +208,211 @@ public final class YoldaScenery extends View {
 			c.drawCircle(x, y, rr, p);
 		} else {
 			glow(c, x, y, 56 * den, 0xFFC9D6FF, .5f);
-			path.rewind();
-			path.addCircle(x, y, rr, Path.Direction.CW);
-			Path cut = new Path();
-			cut.addCircle(x + rr * .52f, y - rr * .22f, rr * .86f, Path.Direction.CW);
-			path.op(cut, Path.Op.DIFFERENCE);
-			p.setColor(t(0xFFF3F0E2));
-			c.drawPath(path, p);
+			moon(c, x, y, rr);
 		}
 		int far = YoldaRoad.mix(s[1], 0xFF0A0E1C, day ? .42f : .55f), near = YoldaRoad.mix(s[1], 0xFF080B16, day ? .72f : .82f);
 		hills(c, w, h, hor + 2 * den, 26 * den, 1.3f, far);
 		mosque(c, w * .76f, hor + 6 * den, Math.min(hor * .62f, w * .20f), near, dark > 0);
 		hills(c, w, h, hor + 16 * den, 14 * den, 4.2f, near);
+	}
+
+	private void moon(Canvas c, float x, float y, float r) {
+		path.rewind();
+		path.addCircle(x, y, r, Path.Direction.CW);
+		Path cut = new Path();
+		cut.addCircle(x + r * .52f, y - r * .22f, r * .86f, Path.Direction.CW);
+		path.op(cut, Path.Op.DIFFERENCE);
+		p.setStyle(Paint.Style.FILL);
+		p.setColor(t(0xFFF3F0E2));
+		c.drawPath(path, p);
+	}
+
+	// ---- Hava ----
+
+	/** O anki gök: açıkta güneş / ay, buluta göre bulutlar, yağışta damla ya da kar, altta sırtlar ve gece şehrin ışıkları. */
+	private void weather(Canvas c, int w, int h) {
+		boolean night = (v.length > 0) && (v[0] > 0);
+		YoldaHeroArt.Sky k = YoldaHeroArt.skyOf((v.length > 1) ? Math.round(v[1]) : 0);
+		boolean clear = (k == YoldaHeroArt.Sky.CLEAR) || (k == YoldaHeroArt.Sky.PARTLY), wet = !clear && (k != YoldaHeroArt.Sky.CLOUD);
+		int top, low;
+		if (night) {
+			top = clear ? 0xFF070B1E : 0xFF0B0F1C;
+			low = clear ? 0xFF31407C : 0xFF2B3550;
+		} else {
+			top = clear ? 0xFF2465A8 : wet ? 0xFF2E3B52 : 0xFF45566E;
+			low = clear ? 0xFF9CC7E4 : wet ? 0xFF6E7E95 : 0xFF93A3B5;
+		}
+		float hor = h - foot * .62f, open = h - foot, x = w * .82f, y = Math.max(open * .46f, 34 * den), r = Math.max(16 * den, Math.min(34 * den, open * .22f));
+		sky(c, w, h, top, low);
+		if (night && clear) stars(c, w, hor, .9f);
+		if (clear) {
+			if (night) {
+				glow(c, x, y, r * 4.4f, 0xFFC9D6FF, .5f);
+				moon(c, x, y, r);
+			} else {
+				glow(c, x, y, r * 5.2f, 0xFFFFE0A6, .9f);
+				p.setStyle(Paint.Style.FILL);
+				p.setColor(t(0xFFFFF4DA));
+				c.drawCircle(x, y, r, p);
+			}
+		}
+		int cl = night ? 0xFF8A97BE : wet ? 0xFFB4BFCE : 0xFFF6F9FD, cd = night ? 0xFF3A4668 : wet ? 0xFF5E6C82 : 0xFFB4C4D6;
+		if (k == YoldaHeroArt.Sky.PARTLY) {
+			cloud(c, x - r * 1.05f, y + r * .95f, r * 1.05f, cl, cd, .94f);
+			cloud(c, x + r * 2f, y + r * .1f, r * .62f, cl, cd, .7f);
+		} else if (!clear) {
+			cloud(c, w * .58f, y - r * .5f, r * .8f, cl, cd, .55f);
+			cloud(c, w * .94f, y - r * .35f, r * .95f, cl, cd, .7f);
+			cloud(c, w * .77f, y + r * .15f, r * 1.4f, cl, cd, .96f);
+		}
+		hills(c, w, h, hor, 34 * den, 2.1f, YoldaRoad.mix(low, 0xFF0A0E1C, night ? .52f : .40f));
+		if (k == YoldaHeroArt.Sky.FOG) for (int i = 0; i < 4; i++) { // sırtların önünde yatay sis
+			float fy = hor - (34 - i * 16) * den;
+			p.setStyle(Paint.Style.FILL);
+			p.setShader(new LinearGradient(0, fy, 0, fy + 26 * den, al(t(cl), .34f), al(t(cl), 0), Shader.TileMode.CLAMP));
+			c.drawRect(0, fy, w, fy + 26 * den, p);
+			p.setShader(null);
+		}
+		hills(c, w, h, hor + 20 * den, 22 * den, 5.3f, YoldaRoad.mix(low, 0xFF080B16, night ? .82f : .66f));
+		Random n = new Random(11);
+		if (night) for (int i = 0; i < 46; i++) { // uzaktaki şehir
+			p.setStyle(Paint.Style.FILL);
+			p.setColor(al(t(0xFFFFD08A), .35f + .55f * n.nextFloat()));
+			c.drawCircle(w * (.44f + .56f * n.nextFloat()), hor + (6 + 16 * n.nextFloat()) * den, (.7f + .8f * n.nextFloat()) * den, p);
+		}
+		if ((k == YoldaHeroArt.Sky.RAIN) || (k == YoldaHeroArt.Sky.STORM)) {
+			p.setStyle(Paint.Style.STROKE);
+			p.setStrokeCap(Paint.Cap.ROUND);
+			for (int i = 0; i < 90; i++) {
+				float px = w * (.40f + .62f * n.nextFloat()), py = y + (h - y) * n.nextFloat(), s = (7 + 9 * n.nextFloat()) * den;
+				p.setStrokeWidth((.8f + .7f * n.nextFloat()) * den);
+				p.setColor(al(t(0xFFCFE3F7), .22f + .4f * n.nextFloat()));
+				c.drawLine(px, py, px - s * .28f, py + s, p);
+			}
+			p.setStrokeCap(Paint.Cap.BUTT);
+			p.setStyle(Paint.Style.FILL);
+		} else if (k == YoldaHeroArt.Sky.SNOW) {
+			p.setStyle(Paint.Style.FILL);
+			for (int i = 0; i < 80; i++) {
+				p.setColor(al(0xFFFFFFFF, .35f + .5f * n.nextFloat()));
+				c.drawCircle(w * (.40f + .60f * n.nextFloat()), y + (h - y) * n.nextFloat(), (1 + 1.6f * n.nextFloat()) * den, p);
+			}
+		}
+		if (k == YoldaHeroArt.Sky.STORM) {
+			float bx = w * .76f, by = y + r * .7f, bs = r * 1.5f;
+			glow(c, bx, by + bs * .5f, bs * 1.8f, 0xFFFFE9A8, .6f);
+			path.rewind();
+			path.moveTo(bx + bs * .16f, by);
+			path.lineTo(bx - bs * .24f, by + bs * .56f);
+			path.lineTo(bx + bs * .01f, by + bs * .56f);
+			path.lineTo(bx - bs * .14f, by + bs);
+			path.lineTo(bx + bs * .30f, by + bs * .40f);
+			path.lineTo(bx + bs * .05f, by + bs * .40f);
+			path.close();
+			p.setColor(t(0xFFFFE27A));
+			c.drawPath(path, p);
+		}
+	}
+
+	/** Kabarık bulut: {@code s} büyük topun yarıçapı, üstü açık altı koyu. */
+	private void cloud(Canvas c, float cx, float cy, float s, int light, int dark, float a) {
+		path.rewind();
+		o.set(cx - s * 1.9f, cy - s * .05f, cx + s * 1.9f, cy + s * .85f);
+		path.addRoundRect(o, s * .45f, s * .45f, Path.Direction.CW);
+		path.addCircle(cx - s * .95f, cy + s * .05f, s * .62f, Path.Direction.CW);
+		path.addCircle(cx + s * .05f, cy - s * .25f, s, Path.Direction.CW);
+		path.addCircle(cx + s * 1.05f, cy + s * .08f, s * .66f, Path.Direction.CW);
+		p.setStyle(Paint.Style.FILL);
+		p.setShader(new LinearGradient(0, cy - s * 1.25f, 0, cy + s * .85f, al(t(light), a), al(t(dark), a), Shader.TileMode.CLAMP));
+		c.drawPath(path, p);
+		p.setShader(null);
+	}
+
+	// ---- Spor ----
+
+	/** Gece maçı: tribün, iki ışık direği, perspektifte çizgili saha; skor kartın kendi yazısıdır. */
+	private void stadium(Canvas c, int w, int h) {
+		float hor = h * .46f, cx = w / 2f;
+		sky(c, w, hor, 0xFF060A1A, 0xFF1D2A4C);
+		stars(c, w, hor * .7f, .5f);
+		// tribün: iki kat, seyircinin ışıkları
+		Random n = new Random(23);
+		for (int i = 0; i < 2; i++) {
+			float ty = hor * (.52f + .22f * i);
+			path.rewind();
+			path.moveTo(0, ty - h * .07f);
+			path.quadTo(cx, ty + h * .07f, w, ty - h * .07f);
+			path.lineTo(w, hor + 2 * den);
+			path.lineTo(0, hor + 2 * den);
+			path.close();
+			p.setStyle(Paint.Style.FILL);
+			p.setColor(t((i == 0) ? 0xFF141B33 : 0xFF1C2644));
+			c.drawPath(path, p);
+			for (int j = 0; j < 150; j++) {
+				float fx = n.nextFloat(), curve = h * (.28f * fx * (1 - fx) - .07f);
+				p.setColor(al(t(0xFFE9EEFF), .08f + .3f * n.nextFloat()));
+				c.drawCircle(fx * w, ty + curve + (5 + 26 * n.nextFloat()) * den, (.7f + .6f * n.nextFloat()) * den, p);
+			}
+		}
+		// saha: önümüzde genişleyen çim, sırayla açık koyu biçilmiş
+		float tl = w * .16f, tr = w * .84f, bl = -w * .22f, br = w * 1.22f;
+		for (int i = 0; i < 10; i++) {
+			float a = i / 10f, b = (i + 1) / 10f;
+			path.rewind();
+			path.moveTo(tl + (tr - tl) * a, hor);
+			path.lineTo(tl + (tr - tl) * b + 1, hor);
+			path.lineTo(bl + (br - bl) * b + 1, h);
+			path.lineTo(bl + (br - bl) * a, h);
+			path.close();
+			boolean odd = (i % 2) == 0;
+			p.setShader(new LinearGradient(0, hor, 0, h, t(odd ? 0xFF2B8A52 : 0xFF237645), t(odd ? 0xFF135030 : 0xFF0F4328), Shader.TileMode.CLAMP));
+			c.drawPath(path, p);
+		}
+		p.setShader(new LinearGradient(0, hor, 0, h, t(0xFF1B5A37), t(0xFF0A2E1B), Shader.TileMode.CLAMP)); // saha dışı
+		for (int i = -1; i <= 1; i += 2) {
+			path.rewind();
+			path.moveTo((i < 0) ? 0 : w, hor);
+			path.lineTo((i < 0) ? tl : tr, hor);
+			path.lineTo((i < 0) ? bl : br, h);
+			path.lineTo((i < 0) ? 0 : w, h);
+			path.close();
+			c.save();
+			c.clipRect(0, hor, w, h);
+			c.drawPath(path, p);
+			c.restore();
+		}
+		p.setShader(null);
+		p.setStyle(Paint.Style.STROKE);
+		p.setStrokeWidth(1.6f * den);
+		p.setColor(0x8CFFFFFF);
+		c.drawLine(tl, hor + den, tr, hor + den, p);
+		c.drawLine(tl, hor, bl, h, p);
+		c.drawLine(tr, hor, br, h, p);
+		c.drawLine(cx, hor, cx, h, p);
+		o.set(cx - w * .17f, hor + (h - hor) * .20f, cx + w * .17f, hor + (h - hor) * .72f);
+		c.drawOval(o, p);
+		p.setStyle(Paint.Style.FILL);
+		// ışık direkleri ve sahaya düşen ışık
+		for (int i = -1; i <= 1; i += 2) {
+			float lx = cx + i * w * .40f, ly = Math.max(20 * den, h * .10f), u = Math.max(13 * den, h * .055f);
+			int beam = t(0xFFEAF2FF);
+			path.rewind();
+			path.moveTo(lx - u, ly);
+			path.lineTo(lx + u, ly);
+			path.lineTo(cx - i * w * .06f, h * .92f);
+			path.lineTo(cx + i * w * .52f, h * .92f);
+			path.close();
+			p.setShader(new LinearGradient(0, ly, 0, h * .92f, al(beam, .26f), al(beam, .02f), Shader.TileMode.CLAMP));
+			c.drawPath(path, p);
+			p.setShader(null);
+			glow(c, lx, ly, u * 4.2f, 0xFFDCE8FF, .75f);
+			p.setColor(t(0xFF2A3352));
+			c.drawRect(lx - 1.6f * den, ly, lx + 1.6f * den, hor * .72f, p);
+			o.set(lx - u * 1.15f, ly - u * .62f, lx + u * 1.15f, ly + u * .62f);
+			c.drawRoundRect(o, 3 * den, 3 * den, p);
+			p.setColor(t(0xFFFFFFFF));
+			for (int a = 0; a < 8; a++) c.drawCircle(lx + ((a % 4) - 1.5f) * u * .52f, ly + ((a / 4) - .5f) * u * .56f, u * .17f, p);
+		}
 	}
 
 	/** Cami: büyük kubbe, yarım kubbeler, iki minare; {@code u} minarenin boyu. Gece şerefe ve pencereler yanar. */

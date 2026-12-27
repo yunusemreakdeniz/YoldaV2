@@ -1261,6 +1261,90 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	/** Hava (metalde gök), spor (stadyum) ve deprem (harita) kartları: yazı kesilmez, düğmeler büyük, sahne kurulur. */
+	@Test
+	public void manzaraKartlari2() {
+		List<String> fails = new ArrayList<>();
+		android.content.SharedPreferences sp = prefs(), ss = ctx().getSharedPreferences("yolda_sports", android.content.Context.MODE_PRIVATE);
+		String deck = sp.getString(YoldaDeckFragment.PREF_DECK, null), look = me.aap.fermata.ui.view.YoldaGlass.style(ctx());
+		String past = ss.getString("past", null), next = ss.getString("next", null);
+		long at = ss.getLong("at", 0);
+		List<YoldaQuake.Quake> qs = YoldaQuake.cached();
+		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
+		boolean gps = YoldaRadar.ignoreGps;
+		try {
+			YoldaRadar.ignoreGps = true;
+			String[] types = {YoldaDeck.WEATHER, YoldaDeck.SPORTS, YoldaDeck.QUAKE};
+			YoldaDeck d = new YoldaDeck();
+			List<YoldaDeck.Card> l = new ArrayList<>();
+			for (String t : types) l.add(YoldaDeck.builtIn(t));
+			d.setOrder(l);
+			onlyTheseCards();
+			sp.edit().putString(YoldaDeckFragment.PREF_DECK, d.encode()).commit();
+			ss.edit().putString("past", "{\"events\":[{\"strHomeTeam\":\"Trabzonspor\",\"strAwayTeam\":\"Fatih Karagümrük\",\"intHomeScore\":\"3\",\"intAwayScore\":\"1\",\"dateEvent\":\"2026-12-21\"}]}")
+					.putString("next", "{\"events\":[{\"strHomeTeam\":\"Gaziantep\",\"strAwayTeam\":\"Galatasaray\",\"dateEvent\":\"2027-01-15\",\"strTime\":\"17:00:00\"}]}")
+					.putLong("at", System.currentTimeMillis()).commit();
+			int[] codes = {0, 2, 63, 75, 95, 45};
+			int turn = 0;
+			for (String[] k : new String[][]{{"859x396", "metal"}, {"800x480", "liquid"}, {"800x384", "metal"}, {"800x384", "classic"}, {"640x480", "lens"}}) {
+				String nm = "manzara2_" + k[0] + "_" + k[1];
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView("deck");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(3000);
+				onMain(a -> {
+					((YoldaDeckFragment) a.getActiveFragment()).scrollToCard(0);
+					return null;
+				});
+				waitIdle(800);
+				for (int j = 0; j < (("metal".equals(k[1])) ? 3 : 1); j++) { // metalde havanın üç hali
+					int code = codes[turn++ % codes.length];
+					onMain(a -> {
+						YoldaRadar.lat = 41.01;
+						YoldaRadar.lon = 28.98;
+						YoldaQuake.setForTest(List.of(new YoldaQuake.Quake("deneme", 4.6, 40.12, 27.90, 11, System.currentTimeMillis() - 5 * 60_000L, "Marmara Denizi", 134)));
+						List<YoldaWeather.Hour> hs = new ArrayList<>();
+						for (int i = 0; i < 8; i++) hs.add(new YoldaWeather.Hour(String.format(java.util.Locale.ROOT, "%02d:00", 10 + i), 14 - i, code));
+						((YoldaDeckFragment) a.getActiveFragment()).sceneryForTest(new YoldaWeather.Now(14, code, 9, "Kadıköy", hs));
+						return null;
+					});
+					android.os.SystemClock.sleep(2500);
+					shot(nm + "_0weather" + code);
+				}
+				for (int page = 0; page < 3; page++) {
+					if (page > 0) {
+						int pg = page;
+						onMain(a -> {
+							List<View> in = new ArrayList<>();
+							collectAll(a.getBody(), in);
+							for (View x : in) if ((x instanceof androidx.recyclerview.widget.RecyclerView r) && r.isShown() && (r.getHeight() > 200)) r.smoothScrollToPosition(pg);
+							return null;
+						});
+						android.os.SystemClock.sleep((page == 2) ? 6000 : 2500); // harita karoları insin
+						shot(nm + "_" + page + types[page]);
+					}
+					String why = onMain(a -> cutText(a.getBody()) + small(a.getBody()));
+					if (!why.isEmpty()) fails.add(nm + "/" + types[page] + ": " + why);
+					if (k[0].startsWith("640")) continue;
+					if ((page == 1) && !onMain(a -> hasView(a.getBody(), me.aap.fermata.ui.view.YoldaScenery.class))) fails.add(nm + ": spor kartında stadyum yok");
+					if ((page == 2) && !onMain(a -> hasView(a.getBody(), YoldaCardMap.class))) fails.add(nm + ": deprem kartında harita yok");
+				}
+			}
+		} finally {
+			YoldaRadar.lat = la;
+			YoldaRadar.lon = lo;
+			YoldaRadar.ignoreGps = gps;
+			YoldaQuake.setForTest(qs);
+			ss.edit().putString("past", past).putString("next", next).putLong("at", at).commit();
+			sp.edit().putString(YoldaDeckFragment.PREF_DECK, deck).commit();
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
 	private static void onlyTheseCards() {
 		android.content.SharedPreferences.Editor e = prefs().edit().putBoolean("deck_has_mirror", true).putBoolean("deck_has_nav", true);
 		for (String t : YoldaDeckFragment.LATE) e.putBoolean("deck_has_" + t, true);
