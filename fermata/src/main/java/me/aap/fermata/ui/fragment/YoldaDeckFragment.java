@@ -3851,6 +3851,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (((url == null) || url.isEmpty()) && (id == null)) return null;
 		View v = imageTile(ctx, (id == null) ? url : null, id, dp(46), id != null, null, null);
 		v.setClickable(false); // dokunuş satırın
+		if (YoldaDeck.RADIO.equals(type) && (v instanceof ViewGroup g) && (g.getChildAt(0) instanceof ImageView ph))
+			ph.setImageResource(R.drawable.yi_live); // logosu olmayan istasyonda televizyon simgesi duruyordu
 		v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 		return v;
 	}
@@ -4315,6 +4317,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		if (song == (phSongRow.getVisibility() == View.VISIBLE)) return;
 		if (oneBuilt && (phArt != null)) phArt.setVisibility(song ? View.GONE : View.VISIBLE); // yer büyük kapağın
+		else if ((phArt != null) && (phArt.getParent() instanceof LinearLayout card)) {
+			// alçak telefon ekranı: iki satırdan artan yer ince bir şeritti, imza ve düğmeler içinde kesiliyordu
+			boolean low = song && (getResources().getConfiguration().screenHeightDp < 350);
+			phArt.setVisibility(low ? View.GONE : View.VISIBLE);
+			card.setGravity(low ? Gravity.CENTER_VERTICAL : Gravity.TOP);
+		}
 		LinearLayout to = song ? phSongRow : phNowRow;
 		((ViewGroup) phNowPlate.getParent()).removeView(phNowPlate);
 		((ViewGroup) phNowTexts.getParent()).removeView(phNowTexts);
