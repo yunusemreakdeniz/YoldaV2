@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,21v-6c0,-3 -6,-3 -6,-7V4M12,15c0,-3 6,-3 6,-7V4M3,7l3,-3l3,3M15,7l3,-3l3,3" />
+<!-- Phosphor Icons, path-duotone (MIT) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="240" android:viewportHeight="240">
+    <group android:translateX="-8" android:translateY="-8">
+        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.30" android:pathData="M224 200a24 24 0 1 1-24-24a24 24 0 0 1 24 24" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M200 168a32.06 32.06 0 0 0-31 24H72a32 32 0 0 1 0-64h96a40 40 0 0 0 0-80H72a8 8 0 0 0 0 16h96a24 24 0 0 1 0 48H72a48 48 0 0 0 0 96h97a32 32 0 1 0 31-40m0 48a16 16 0 1 1 16-16a16 16 0 0 1-16 16" />
+    </group>
 </vector>

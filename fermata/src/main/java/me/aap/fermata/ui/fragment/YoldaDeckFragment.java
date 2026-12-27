@@ -11072,7 +11072,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					resumeText());
 			case YoldaDeck.FAVS -> new Look(0xFFFACC15, 0xFFB45309, R.drawable.yi_star, true, "FAVORİLER",
 					favSubtitle());
-			case YoldaDeck.WEATHER -> new Look(0xFF38BDF8, 0xFF1E40AF, R.drawable.yi_globe, true,
+			case YoldaDeck.WEATHER -> new Look(0xFF38BDF8, 0xFF1E40AF, R.drawable.yi_weather, true,
 					((weather != null) && !weather.place().isEmpty()) ? weather.place().toUpperCase(new java.util.Locale("tr")) : "HAVA DURUMU",
 					(weather == null) ? "Hava durumu alınıyor…"
 							: !YoldaWeather.driveAlert(weather).isEmpty() ? ("⚠ " + YoldaWeather.driveAlert(weather) + " · " + weather.place())
@@ -11083,9 +11083,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					pharmacySubtitle());
 			case YoldaDeck.RADAR -> new Look(0xFFFB923C, 0xFFC2410C, R.drawable.yi_radar, true, "RADAR · PARK · YOLCULUK",
 					radarSubtitle());
-			case YoldaDeck.TRAFFIC -> new Look(0xFFFCD34D, 0xFFB45309, R.drawable.yi_nav, true, "TRAFİK", trafficLine());
+			case YoldaDeck.TRAFFIC -> new Look(0xFFFCD34D, 0xFFB45309, R.drawable.yi_traffic, true, "TRAFİK", trafficLine());
 			case YoldaDeck.SPORTS -> new Look(0xFF6EE7B7, 0xFF065F46, R.drawable.yi_star, true, "SPOR · SÜPER LİG", sportsLine());
-			case YoldaDeck.QUAKE -> new Look(0xFFFDBA74, 0xFF9A3412, R.drawable.yi_globe, true, "SON DEPREMLER · 300 KM", quakeLine());
+			case YoldaDeck.QUAKE -> new Look(0xFFFDBA74, 0xFF9A3412, R.drawable.yi_quake, true, "SON DEPREMLER · 300 KM", quakeLine());
 			case YoldaDeck.MEDIA -> new Look(0xFFF9A8D4, 0xFF9D174D, R.drawable.yi_movie, true, "MEDYA", mediaLine());
 			case YoldaDeck.PODCAST -> new Look(0xFFC4B5FD, 0xFF5B21B6, R.drawable.yi_mic, true, "PODCAST", podcastLine());
 			case YoldaDeck.CALENDAR -> new Look(0xFF93C5FD, 0xFF1D4ED8, R.drawable.yi_list, true, "TAKVİM", calendarLine());
@@ -11098,7 +11098,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			case YoldaDeck.FX -> new Look(0xFF4ADE80, 0xFF166534, R.drawable.yi_currency, true, "DÖVİZ · ALTIN", infoLine(YoldaDeck.FX));
 			case YoldaDeck.PRAYER -> new Look(0xFF5EEAD4, 0xFF115E59, R.drawable.yi_history, true, "NAMAZ VAKİTLERİ",
 					infoLine(YoldaDeck.PRAYER));
-			case YoldaDeck.NEWS -> new Look(0xFFF87171, 0xFF7F1D1D, R.drawable.yi_globe, true, "SON DAKİKA", infoLine(YoldaDeck.NEWS));
+			case YoldaDeck.NEWS -> new Look(0xFFF87171, 0xFF7F1D1D, R.drawable.yi_news, true, "SON DAKİKA", infoLine(YoldaDeck.NEWS));
 			case YoldaDeck.EQ -> new Look(0xFFC084FC, 0xFF6B21A8, R.drawable.equalizer, true, "SES",
 					"Ses ayarı: " + me.aap.fermata.media.engine.YoldaEq.current(requireContext()) + " · sesle: “rock ekolayzer”");
 			case YoldaDeck.FUEL -> new Look(0xFFFBBF24, 0xFFB45309, R.drawable.yi_fuel, true, "AKARYAKIT", fuelLine());

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Menü simgesi: seçiliyken tam dolu -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/yi_on_music" android:state_selected="true" />
+    <item android:drawable="@drawable/yi_music" />
+</selector>

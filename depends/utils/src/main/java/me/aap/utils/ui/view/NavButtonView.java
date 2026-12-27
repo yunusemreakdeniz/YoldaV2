@@ -102,7 +102,7 @@ public class NavButtonView extends LinearLayoutCompat {
 			i.setScaleType(ImageView.ScaleType.FIT_CENTER);
 			i.setPadding(0, 0, 0, 0);
 			setGravity(Gravity.CENTER);
-			i.setAlpha(selected ? 1f : 0.62f);
+			i.setAlpha(selected ? 1f : 0.8f); // çizgi simgeler soluk kalmasın; seçili olan zaten dolu
 			setBackground((selected && (selectedBackground != null)) ? selectedBackground.apply(getContext()) : null);
 			return;
 		}

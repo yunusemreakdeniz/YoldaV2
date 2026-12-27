@@ -436,15 +436,15 @@ final class YoldaMapLabels {
 	private Bitmap poi(YoldaVector.Label l) {
 		font(12, false, ink.poi);
 		int color = 0xFF6B7688;
-		@DrawableRes int ic = R.drawable.yi_place;
+		@DrawableRes int ic = R.drawable.yi_f_place;
 		switch (l.type) {
 			case "fuel":
 				color = 0xFFE0762B;
-				ic = R.drawable.yi_fuel;
+				ic = R.drawable.yi_f_fuel;
 				break;
 			case "charging_station":
 				color = 0xFF1FA463;
-				ic = R.drawable.yi_ev;
+				ic = R.drawable.yi_f_ev;
 				break;
 			case "hospital":
 			case "doctors":
@@ -454,25 +454,28 @@ final class YoldaMapLabels {
 				break;
 			case "pharmacy":
 				color = 0xFFD9434B;
-				ic = R.drawable.yi_pharmacy;
+				ic = R.drawable.yi_f_pharmacy;
 				break;
 			case "cafe":
 				color = 0xFFC98232;
-				ic = R.drawable.yi_coffee;
+				ic = R.drawable.yi_f_coffee;
 				break;
 			case "restaurant":
 			case "fast_food":
 			case "bakery":
 			case "bar":
 				color = 0xFFC98232;
-				ic = R.drawable.yi_food;
+				ic = R.drawable.yi_f_food;
 				break;
 			case "parking":
 				color = 0xFF3A78D6;
-				ic = R.drawable.yi_parking;
+				ic = R.drawable.yi_f_parking;
 				break;
 			case "railway":
 			case "tram":
+				color = 0xFF3A78D6;
+				ic = R.drawable.yi_f_train;
+				break;
 			case "ferry_terminal":
 				color = 0xFF3A78D6;
 				break;

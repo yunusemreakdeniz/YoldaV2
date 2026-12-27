@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phosphor Icons, pulse-bold (MIT) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="260" android:viewportHeight="260">
+    <group android:translateX="2" android:translateY="2">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M244 128a12 12 0 0 1-12 12h-24.58l-36.69 73.37A12 12 0 0 1 160 220h-.6a12 12 0 0 1-10.61-7.72L95 71.15L66.92 133A12 12 0 0 1 56 140H24a12 12 0 0 1 0-24h24.27l36.81-81a12 12 0 0 1 22.13.7l54.28 142.46l27.78-55.56A12 12 0 0 1 200 116h32a12 12 0 0 1 12 12" />
+    </group>
+</vector>

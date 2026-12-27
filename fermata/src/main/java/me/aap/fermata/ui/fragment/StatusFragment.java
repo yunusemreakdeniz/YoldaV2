@@ -200,8 +200,8 @@ public class StatusFragment extends MainActivityFragment {
 
 		// Hızlı ayarlar
 		YoldaKit.add(cs[1], YoldaKit.label(ctx, "Hızlı ayarlar"), 0);
-		Object[][] qs = {{"Wi-Fi", Settings.Panel.ACTION_WIFI, R.drawable.yi_globe, "Ağ seç, aç/kapat"},
-				{"İnternet", Settings.Panel.ACTION_INTERNET_CONNECTIVITY, R.drawable.yi_live, "Mobil veri ve Wi-Fi"},
+		Object[][] qs = {{"Wi-Fi", Settings.Panel.ACTION_WIFI, R.drawable.yi_wifi, "Ağ seç, aç/kapat"},
+				{"İnternet", Settings.Panel.ACTION_INTERNET_CONNECTIVITY, R.drawable.yi_globe, "Mobil veri ve Wi-Fi"},
 				{"Ses", Settings.Panel.ACTION_VOLUME, R.drawable.yi_volume, "Medya, arama, bildirim"},
 				{"Bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS, R.drawable.yi_car, "Araç ve kulaklık"},
 				{"Rahatsız etmeyin", Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS, R.drawable.yi_close, "Sürerken bildirimleri sustur"},

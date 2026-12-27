@@ -1166,7 +1166,7 @@ public class CardPageFragment extends MainActivityFragment {
 	private View mediaTile(Context ctx, MainActivityDelegate a, YoldaMedia.Item it) {
 		String len = photos ? "" : YoldaMedia.dur(it.durMs());
 		boolean photo = photos;
-		LinearLayout l = (LinearLayout) tile(ctx, it.name(), it.folder(), null, null, photo ? R.drawable.yi_camera : R.drawable.yi_movie, false, () -> {
+		LinearLayout l = (LinearLayout) tile(ctx, it.name(), it.folder(), null, null, photo ? R.drawable.yi_photo : R.drawable.yi_movie, false, () -> {
 			if (photo) {
 				openPhoto(a, it);
 				return;

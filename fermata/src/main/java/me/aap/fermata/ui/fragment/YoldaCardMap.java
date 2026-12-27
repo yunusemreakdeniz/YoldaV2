@@ -83,7 +83,7 @@ final class YoldaCardMap extends FrameLayout {
 	@Nullable
 	static YoldaCardMap of(Context ctx, String type, @Nullable String dest, boolean chip) {
 		List<YoldaNearby.Spot> l = new ArrayList<>();
-		int ic = R.drawable.yi_place;
+		int ic = R.drawable.yi_f_place;
 		switch (type) {
 			case YoldaDeck.TRAFFIC -> {
 				if ((dest == null) || (YoldaGuide.me() == null)) return null;
@@ -92,25 +92,25 @@ final class YoldaCardMap extends FrameLayout {
 			case YoldaDeck.PARK -> {
 				double[] pk = YoldaRadar.park(ctx);
 				if (pk == null) return null;
-				ic = R.drawable.yi_parking;
+				ic = R.drawable.yi_f_parking;
 				l.add(new YoldaNearby.Spot("Park yeri", pk[0], pk[1], 0, ""));
 			}
 			case YoldaDeck.PHARMACY -> {
 				YoldaPharmacy.Near n = YoldaPharmacy.nearest(ctx);
 				if (n == null) return null;
-				ic = R.drawable.yi_pharmacy;
+				ic = R.drawable.yi_f_pharmacy;
 				l.add(new YoldaNearby.Spot(n.name(), n.lat(), n.lon(), 0, ""));
 			}
 			case YoldaDeck.CHARGER -> {
 				List<YoldaNearby.Spot> all = NearbyFragment.lastChargers;
 				if (all.isEmpty()) return null;
-				ic = R.drawable.yi_ev;
+				ic = R.drawable.yi_f_ev;
 				l.addAll(all.subList(0, Math.min(chip ? 1 : 5, all.size())));
 			}
 			case YoldaDeck.QUAKE -> { // küçük yerde sismograf kalır
 				List<YoldaQuake.Quake> q = YoldaQuake.cached();
 				if (chip || q.isEmpty()) return null;
-				ic = R.drawable.yi_live;
+				ic = R.drawable.yi_quake;
 				l.add(new YoldaNearby.Spot(q.get(0).region(), q.get(0).lat(), q.get(0).lon(), 0, ""));
 			}
 			default -> {

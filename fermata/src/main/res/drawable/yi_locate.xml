@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M12,8a4,4 0,1 1,0 8a4,4 0,0 1,0 -8zM11,1h2v3.1A8,8 0,0 1,19.9 11H23v2h-3.1A8,8 0,0 1,13 19.9V23h-2v-3.1A8,8 0,0 1,4.1 13H1v-2h3.1A8,8 0,0 1,11 4.1zM12,6a6,6 0,1 0,0 12a6,6 0,1 0,0 -12z" />
+<!-- Phosphor Icons, gps-fix-duotone (MIT) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="240" android:viewportHeight="240">
+    <group android:translateX="-8" android:translateY="-8">
+        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.30" android:pathData="M128 48a80 80 0 1 0 80 80a80 80 0 0 0-80-80m0 112a32 32 0 1 1 32-32a32 32 0 0 1-32 32" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M240 120h-24.37A88.13 88.13 0 0 0 136 40.37V16a8 8 0 0 0-16 0v24.37A88.13 88.13 0 0 0 40.37 120H16a8 8 0 0 0 0 16h24.37A88.13 88.13 0 0 0 120 215.63V240a8 8 0 0 0 16 0v-24.37A88.13 88.13 0 0 0 215.63 136H240a8 8 0 0 0 0-16m-112 80a72 72 0 1 1 72-72a72.08 72.08 0 0 1-72 72m0-112a40 40 0 1 0 40 40a40 40 0 0 0-40-40m0 64a24 24 0 1 1 24-24a24 24 0 0 1-24 24" />
+    </group>
 </vector>

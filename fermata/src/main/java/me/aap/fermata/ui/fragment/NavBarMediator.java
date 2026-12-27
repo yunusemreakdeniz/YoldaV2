@@ -73,15 +73,15 @@ public class NavBarMediator extends PrefNavBarMediator
 		Context ctx = nb.getContext();
 		// Yolda: her zaman ilk düğme ana sayfa
 		boolean glass = me.aap.fermata.ui.view.YoldaStyle.glassActive;
-		items.add(create(ctx, R.id.home_fragment, glass ? R.drawable.yi_home_fill : R.drawable.yolda_home, R.string.yolda_home, true));
+		items.add(create(ctx, R.id.home_fragment, glass ? R.drawable.yi_tab_home : R.drawable.yolda_home, R.string.yolda_home, true));
 		// Yolda: ikinci düğme kart görünümlü kanallar (Fermata'nın klasör menüsü yerine)
 		if (amgr.hasAddon(R.id.tv_fragment))
-			items.add(create(ctx, R.id.yolda_channels_fragment, glass ? R.drawable.yi_tv : R.drawable.yolda_tv, R.string.yolda_channels, true));
+			items.add(create(ctx, R.id.yolda_channels_fragment, glass ? R.drawable.yi_tab_tv : R.drawable.yolda_tv, R.string.yolda_channels, true));
 		// Yolda Cam: oval kapsülde sabit beş düğme — Ana sayfa · TV · YouTube · Müzik · Menü
 		if (me.aap.fermata.ui.view.YoldaStyle.glassActive) {
 			if (amgr.hasAddon(R.id.youtube_fragment))
-				items.add(create(ctx, R.id.yolda_youtube, R.drawable.yi_youtube, R.string.yolda_youtube, true));
-			items.add(create(ctx, R.id.yolda_music, R.drawable.yi_music, R.string.yolda_music, true));
+				items.add(create(ctx, R.id.yolda_youtube, R.drawable.yi_tab_youtube, R.string.yolda_youtube, true));
+			items.add(create(ctx, R.id.yolda_music, R.drawable.yi_tab_music, R.string.yolda_music, true));
 			// Menü artık ana sayfanın üstünde (ayarlar simgesi)
 			return items;
 		}

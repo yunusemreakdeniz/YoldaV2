@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M6,2.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM12,2.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM18,2.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM6,8.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM12,8.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM18,8.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM6,14.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM12,14.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM18,14.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM12,19.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z" />
+<!-- Phosphor Icons, dots-nine-bold (MIT) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="240" android:viewportHeight="240">
+    <group android:translateX="-8" android:translateY="-8">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M76 60a16 16 0 1 1-16-16a16 16 0 0 1 16 16m52-16a16 16 0 1 0 16 16a16 16 0 0 0-16-16m68 32a16 16 0 1 0-16-16a16 16 0 0 0 16 16M60 112a16 16 0 1 0 16 16a16 16 0 0 0-16-16m68 0a16 16 0 1 0 16 16a16 16 0 0 0-16-16m68 0a16 16 0 1 0 16 16a16 16 0 0 0-16-16M60 180a16 16 0 1 0 16 16a16 16 0 0 0-16-16m68 0a16 16 0 1 0 16 16a16 16 0 0 0-16-16m68 0a16 16 0 1 0 16 16a16 16 0 0 0-16-16" />
+    </group>
 </vector>

@@ -588,7 +588,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		YoldaTomTom.check(ctx, false, () -> { // eskiden kalan "geçersiz" kaydı sayfa açılınca kendiliğinden yenilensin
 			if (isAdded() && !isHidden()) render();
 		});
-		l.add(key(ctx, R.drawable.yi_radar, "TomTom", tt ? YoldaTomTom.summary() : "Bağlı değil, anahtar gir", tt, tt && YoldaTomTom.trouble(),
+		l.add(key(ctx, R.drawable.yi_nav, "TomTom", tt ? YoldaTomTom.summary() : "Bağlı değil, anahtar gir", tt, tt && YoldaTomTom.trouble(),
 				() -> me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_tomtom_key, R.drawable.yi_edit).onSuccess(k -> {
 					if ((k == null) || k.trim().isEmpty()) return;
 					YoldaTomTom.setKey(ctx, k);
@@ -599,7 +599,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 					});
 				}), () -> YoldaTomTom.setKey(ctx, null)));
 		if (tt) { // anahtar geçerli mi, hangi hizmeti çalışıyor: tahmin ettirmeden yazar
-			int[] ic = {R.drawable.yi_shield, R.drawable.yi_routes, R.drawable.yi_live};
+			int[] ic = {R.drawable.yi_gauge, R.drawable.yi_routes, R.drawable.yi_traffic};
 			for (int i = 0; i < ic.length; i++) {
 				LinearLayout r = line(ctx, ic[i], YoldaTomTom.bad(i) ? WARN : 0, YoldaTomTom.title(i), YoldaTomTom.status(i), null, null);
 				full(r);
@@ -983,7 +983,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				v -> Utils.openUrl(ctx, "https://www.gnu.org/licenses/gpl-3.0.html"))), 14);
 		String[][] libs = {{"NewPipe Extractor", "Team NewPipe · GPLv3"}, {"libVLC", "VideoLAN · LGPL 2.1"},
 				{"Vosk", "Alpha Cephei · Apache 2.0"}, {"Media3 ve AndroidX", "Google · Apache 2.0"},
-				{"Material Components", "Google · Apache 2.0"}, {"Shizuku API", "RikkaApps · MIT"}, {"JNA", "Apache 2.0 / LGPL 2.1"},
+				{"Material Components", "Google · Apache 2.0"}, {"Shizuku API", "RikkaApps · MIT"}, {"JNA", "Apache 2.0 / LGPL 2.1"}, {"Phosphor Icons (simgeler)", "MIT"},
 				{"smbj", "Apache 2.0"}, {"JSch", "BSD"}, {"Bouncy Castle", "MIT"},
 				{"Harita ve adresler", "© OpenStreetMap katkıcıları (ODbL), OpenFreeMap © OpenMapTiles, Valhalla (FOSSGIS), OSRM, Photon"}, {"Hava durumu", "Open-Meteo (CC BY 4.0)"},
 				{"Herr Von Muellerhoff", "İmza yazısı · SIL OFL 1.1"}};

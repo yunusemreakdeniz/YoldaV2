@@ -1,7 +1,8 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-	android:width="24dp"
-	android:height="24dp"
-	android:viewportWidth="24"
-	android:viewportHeight="24">
-	<path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M12,3a9,9 0,1 0,0 18a9,9 0,0 0,0 -18zM11,7h2v4.6l3.3,2l-1,1.7L11,12.7z" />
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phosphor Icons, clock-duotone (MIT) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="240" android:viewportHeight="240">
+    <group android:translateX="-8" android:translateY="-8">
+        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.30" android:pathData="M224 128a96 96 0 1 1-96-96a96 96 0 0 1 96 96" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M128 24a104 104 0 1 0 104 104A104.11 104.11 0 0 0 128 24m0 192a88 88 0 1 1 88-88a88.1 88.1 0 0 1-88 88m64-88a8 8 0 0 1-8 8h-56a8 8 0 0 1-8-8V72a8 8 0 0 1 16 0v48h48a8 8 0 0 1 8 8" />
+    </group>
 </vector>
