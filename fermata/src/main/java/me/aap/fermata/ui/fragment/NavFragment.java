@@ -1096,6 +1096,7 @@ public class NavFragment extends MainActivityFragment {
 		ScrollView sv = new ScrollView(ctx);
 		sv.setVerticalFadingEdgeEnabled(true);
 		sv.setFadingEdgeLength(dp(18));
+		sv.setVerticalScrollBarEnabled(false); // mesafelerin üstüne biniyordu; altta solma yeter
 		sv.addView(content);
 		return sv;
 	}
@@ -1969,9 +1970,9 @@ public class NavFragment extends MainActivityFragment {
 		else offerBox.addView(YoldaKit.text(ctx, (p.via().isEmpty() ? "" : (p.via() + (wide() ? " · " : "\n"))) + (wide() ? (YoldaRoute.dist(p.meters()) + " · ") : "") + "varış " + YoldaRoute.arrive(p.seconds())
 				+ ((paid == null) ? "" : p.paid() ? " · ücretli" : " · ücretsiz"), 15, false, 0xE6FFFFFF));
 		LinearLayout b = YoldaKit.hbox(ctx);
-		TextView yes = YoldaKit.pill(ctx, stop ? "Durak ekle" : "Bu yola geç", YoldaKit.Kind.PRIMARY, 0, v -> YoldaGuide.accept(ctx));
+		TextView yes = YoldaKit.pill(ctx, stop ? "Ekle" : "Bu yola geç", YoldaKit.Kind.PRIMARY, 0, v -> YoldaGuide.accept(ctx));
 		yes.setPadding(dp(10), 0, dp(10), 0);
-		b.addView(yes, new LinearLayout.LayoutParams(0, dp(52), 1.5f));
+		b.addView(yes, new LinearLayout.LayoutParams(0, dp(52), stop ? 1 : 1.5f));
 		LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(0, dp(52), 1f);
 		kl.leftMargin = dp(8);
 		b.addView(YoldaKit.pill(ctx, stop ? "Vazgeç" : "Kal", YoldaKit.Kind.GHOST, 0, v -> YoldaGuide.refuse()), kl);
