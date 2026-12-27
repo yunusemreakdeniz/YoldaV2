@@ -689,7 +689,7 @@ public class YoldaPlaybackTest {
 	private <T> T onMain(Fn<T> fn) {
 		AtomicReference<T> ref = new AtomicReference<>();
 		AtomicReference<RuntimeException> fail = new AtomicReference<>();
-		scenario.onActivity(act -> {
+		YoldaIdle.run(scenario, act -> {
 			try {
 				ref.set(fn.apply(MainActivityDelegate.get(act)));
 			} catch (RuntimeException ex) {
@@ -715,12 +715,12 @@ public class YoldaPlaybackTest {
 	}
 
 	private static void waitIdle(long ms) {
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 		try {
 			Thread.sleep(ms);
 		} catch (InterruptedException ignore) {
 		}
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 	}
 
 	/** Dosyanın içindeki kapak her okumada yeni kopya gelse de ana sayfa kendini sonsuza dek yenilemez (donuyordu). */

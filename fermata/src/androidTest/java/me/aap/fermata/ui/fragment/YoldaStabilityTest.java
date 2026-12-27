@@ -414,14 +414,14 @@ public class YoldaStabilityTest {
 			int id = some[round % some.length];
 			onMain(a -> a.showFragment(id));
 			waitIdle(1000);
-			scenario.onActivity(act -> old.add(new java.lang.ref.WeakReference<>(act)));
+			YoldaIdle.run(scenario, act -> old.add(new java.lang.ref.WeakReference<>(act)));
 			scenario.recreate();
 			waitIdle(2500);
 			long used = usedMb();
 			if (round == 3) first = used;
 			last = used;
 			Object[] cur = new Object[1];
-			scenario.onActivity(act -> cur[0] = act);
+			YoldaIdle.run(scenario, act -> cur[0] = act);
 			for (int k = 0; k < 4; k++) {
 				Runtime.getRuntime().gc();
 				System.runFinalization();
@@ -870,7 +870,7 @@ public class YoldaStabilityTest {
 	private <T> T onMain(Fn<T> fn) {
 		AtomicReference<T> ref = new AtomicReference<>();
 		AtomicReference<RuntimeException> fail = new AtomicReference<>();
-		scenario.onActivity(act -> {
+		YoldaIdle.run(scenario, act -> {
 			try {
 				ref.set(fn.apply(MainActivityDelegate.get(act)));
 			} catch (RuntimeException ex) {
@@ -899,9 +899,9 @@ public class YoldaStabilityTest {
 	}
 
 	private static void waitIdle(long ms) {
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 		sleep(ms);
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 	}
 
 	private static Context ctx() {

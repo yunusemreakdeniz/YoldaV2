@@ -347,7 +347,7 @@ public class YoldaAtoZTest {
 			return null;
 		});
 		assertFalse("Küçük pencere bitmeli", onMain(MainActivityDelegate::isYoldaPip));
-		scenario.onActivity(act -> {
+		YoldaIdle.run(scenario, act -> {
 		});
 		InstrumentationRegistry.getInstrumentation().getUiAutomation().performGlobalAction(
 				android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
@@ -445,7 +445,7 @@ public class YoldaAtoZTest {
 			}));
 			View setb = onMain(a -> byDesc(a.getActiveFragment().getView(), "Ayarlar"));
 			assertNotNull("Ayarlar düğmesi tema düğmesinin yanında olmalı", setb);
-			scenario.onActivity(x -> themeAct = x); // tıklamadan önce (sonra animasyon bitmesi beklenmesin)
+			YoldaIdle.run(scenario, x -> themeAct = x); // tıklamadan önce (sonra animasyon bitmesi beklenmesin)
 			// Dokununca tema seçimi açılır; basılı tutunca sıradaki tema
 			onMain(a -> btn.performClick());
 			assertTrue("Dokununca tema seçimi açılmalı", waitFor(3000, () -> onMain(a ->
@@ -723,7 +723,7 @@ public class YoldaAtoZTest {
 			}
 			shot("pano_gorunumu");
 			// Yatay (araç ekranı gibi): solda Şimdi çalıyor, sağda kartlar, altta Ev · İş · Benzinlik · Otopark
-			scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			waitIdle(3000);
 			View wroot = onMain(a -> ((android.app.Activity) a.getContext()).getWindow().getDecorView());
 			for (String d : new String[]{"Oynat / duraklat", "Benzinlik", "Otopark", "Görünüm seç", "Hava durumu"}) {
@@ -735,7 +735,7 @@ public class YoldaAtoZTest {
 			}
 			shot("pano_yatay");
 		} finally {
-			scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+			YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			waitIdle(1500);
 			onMain(a -> {
 				call(deck(a), "setHomeView", "deck");
@@ -939,7 +939,7 @@ public class YoldaAtoZTest {
 			call(deck(a), "setHomeView", "pano");
 			return null;
 		});
-		scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(3000);
 		try {
 			onMain(a -> {
@@ -989,7 +989,7 @@ public class YoldaAtoZTest {
 				a.getBody().setMode(me.aap.fermata.ui.view.BodyLayout.Mode.FRAME);
 				return null;
 			});
-			scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+			YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			waitIdle(1500);
 		}
 	}
@@ -1000,7 +1000,7 @@ public class YoldaAtoZTest {
 		float d = ctx().getResources().getDisplayMetrics().density;
 		try {
 			for (boolean land : new boolean[]{true, false}) {
-				scenario.onActivity(act -> act.setRequestedOrientation(land
+				YoldaIdle.run(scenario, act -> act.setRequestedOrientation(land
 						? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 						: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 				waitIdle(2000);
@@ -1034,7 +1034,7 @@ public class YoldaAtoZTest {
 				call(deck(a), "setHomeView", "deck");
 				return null;
 			});
-			scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+			YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			waitIdle(1500);
 		}
 	}
@@ -1045,7 +1045,7 @@ public class YoldaAtoZTest {
 		float d = ctx().getResources().getDisplayMetrics().density;
 		try {
 			for (boolean land : new boolean[]{true, false}) {
-				scenario.onActivity(act -> act.setRequestedOrientation(land
+				YoldaIdle.run(scenario, act -> act.setRequestedOrientation(land
 						? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 						: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 				waitIdle(2000);
@@ -1106,7 +1106,7 @@ public class YoldaAtoZTest {
 				call(deck(a), "setHomeView", "deck");
 				return null;
 			});
-			scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+			YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			waitIdle(1500);
 		}
 	}
@@ -1121,7 +1121,7 @@ public class YoldaAtoZTest {
 			call(deck(a), "setHomeView", "pano");
 			return null;
 		});
-		scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(2000);
 		try {
 			// uygulamanın kendi yolu (YouTube ana sayfasında videoya dokunma): oynatıcı sayfasında aç
@@ -1174,7 +1174,7 @@ public class YoldaAtoZTest {
 				a.showFragment(R.id.home_fragment);
 				return null;
 			});
-			scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+			YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			waitIdle(1500);
 		}
 	}
@@ -1242,7 +1242,7 @@ public class YoldaAtoZTest {
 			a.showFragment(R.id.home_fragment);
 			return null;
 		});
-		scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+		YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 		waitIdle(1500);
 	}
 
@@ -1253,7 +1253,7 @@ public class YoldaAtoZTest {
 			call(deck(a), "setHomeView", "pano");
 			return null;
 		});
-		scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(3000);
 		try {
 			playTestStream();
@@ -1286,7 +1286,7 @@ public class YoldaAtoZTest {
 			call(deck(a), "setHomeView", "dash");
 			return null;
 		});
-		scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(3000);
 		try {
 			playTestStream();
@@ -1339,7 +1339,7 @@ public class YoldaAtoZTest {
 	public void gorunumEkranOlcusuneUyar() {
 		try {
 			for (String view : new String[]{"dash", "pano"}) {
-				scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+				YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 				waitIdle(2000);
 				onMain(a -> {
 					call(deck(a), "setHomeView", view);
@@ -1347,7 +1347,7 @@ public class YoldaAtoZTest {
 					return null;
 				});
 				waitIdle(2000);
-				scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				// dönüş gelmeden viewStale zaten false: yalnız onu beklemek yarışa açıktı, yatay düzenin kurulması beklenir
 				String wideField = "dash".equals(view) ? "dashInline" : "panoWideBuilt";
 				assertTrue(view + ": yatay düzen kurulmalı", waitFor(8000, () -> onMain(a ->
@@ -1431,7 +1431,7 @@ public class YoldaAtoZTest {
 				call(deck(a), "setHomeView", "pano");
 				return null;
 			});
-			scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			waitIdle(3500);
 			View root = onMain(a -> ((android.app.Activity) a.getContext()).getWindow().getDecorView());
 			View tile = onMain(a -> byDescExact(root, "YouTube"));
@@ -1499,7 +1499,7 @@ public class YoldaAtoZTest {
 					a.showFragment(R.id.home_fragment);
 					return null;
 				});
-				scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(3000);
 				// hatayı canlandır: video kipinden dönüşte olduğu gibi araç çubuğu ana ekranda görünür kalsın
 				onMain(a -> {
@@ -1645,7 +1645,7 @@ public class YoldaAtoZTest {
 		try {
 			for (boolean land : new boolean[]{false, true})
 			for (String view : new String[]{"deck", "grid", "dash", "pano"}) {
-				scenario.onActivity(act -> act.setRequestedOrientation(land
+				YoldaIdle.run(scenario, act -> act.setRequestedOrientation(land
 						? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 						: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 				waitIdle(1500);
@@ -1691,7 +1691,7 @@ public class YoldaAtoZTest {
 				assertEquals(name + ": yeniden kurulan deste", "", off);
 			}
 		} finally {
-			scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+			YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
 			stopAll("deck");
 		}
 	}
@@ -1790,7 +1790,7 @@ public class YoldaAtoZTest {
 			call(deck(a), "setHomeView", "pano");
 			return null;
 		});
-		scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(3000);
 		try {
 			onMain(a -> {
@@ -1858,7 +1858,7 @@ public class YoldaAtoZTest {
 				a.getMediaSessionCallback().onStop();
 				return null;
 			});
-			scenario.onActivity(act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+			YoldaIdle.run(scenario, act -> act.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			waitIdle(1500);
 			onMain(a -> {
 				call(deck(a), "setHomeView", "deck");
@@ -2902,7 +2902,7 @@ public class YoldaAtoZTest {
 	private <T> T onMain(Fn<T> fn) {
 		AtomicReference<T> ref = new AtomicReference<>();
 		AtomicReference<RuntimeException> fail = new AtomicReference<>();
-		scenario.onActivity(act -> {
+		YoldaIdle.run(scenario, act -> {
 			try {
 				ref.set(fn.apply(MainActivityDelegate.get(act)));
 			} catch (RuntimeException ex) {
@@ -2928,12 +2928,12 @@ public class YoldaAtoZTest {
 	}
 
 	private static void waitIdle(long ms) {
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 		try {
 			Thread.sleep(ms);
 		} catch (InterruptedException ignore) {
 		}
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 	}
 
 	private static android.content.SharedPreferences prefs() {

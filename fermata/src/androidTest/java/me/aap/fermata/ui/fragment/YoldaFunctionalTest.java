@@ -123,12 +123,12 @@ public class YoldaFunctionalTest {
 
 	@Test
 	public void dondurmedeEkranlarYenidenKurulur() {
-		scenario.onActivity(act -> act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, act -> act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(2000);
 		onMain(a -> a.showFragment(R.id.yolda_music));
 		waitIdle(1000);
 		assertNotNull(onMain(a -> a.getActiveFragment().getView()));
-		scenario.onActivity(act -> act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+		YoldaIdle.run(scenario, act -> act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 		waitIdle(2000);
 		onMain(a -> a.showFragment(R.id.home_fragment));
 		waitIdle(1000);
@@ -636,7 +636,7 @@ public class YoldaFunctionalTest {
 	private <T> T onMain(Fn<T> fn) {
 		AtomicReference<T> ref = new AtomicReference<>();
 		AtomicReference<RuntimeException> fail = new AtomicReference<>();
-		scenario.onActivity(act -> {
+		YoldaIdle.run(scenario, act -> {
 			try {
 				ref.set(fn.apply(MainActivityDelegate.get(act)));
 			} catch (RuntimeException ex) {
@@ -648,12 +648,12 @@ public class YoldaFunctionalTest {
 	}
 
 	private static void waitIdle(long ms) {
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 		try {
 			Thread.sleep(ms);
 		} catch (InterruptedException ignore) {
 		}
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 	}
 
 	private static Context ctx() {

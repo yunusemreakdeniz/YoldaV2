@@ -678,7 +678,7 @@ public class YoldaTelefonTest {
 				mirroring(form.equals("arac") ? 1 : 0);
 				launch();
 				if (form.equals("dik")) {
-					scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+					YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 					SystemClock.sleep(3000);
 				}
 				for (String type : CardPageFragment.MODES) {
@@ -810,7 +810,7 @@ public class YoldaTelefonTest {
 		List<String> fails = new ArrayList<>();
 		for (String form : new String[]{"yatay", "dik"}) {
 			if (form.equals("dik")) {
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 				SystemClock.sleep(3500);
 			}
 			for (String glass : new String[]{YoldaGlass.METAL, YoldaGlass.LIQUID}) {
@@ -936,7 +936,7 @@ public class YoldaTelefonTest {
 	private void launch() {
 		if (scenario != null) scenario.close();
 		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		SystemClock.sleep(5000);
 	}
 
@@ -1154,7 +1154,7 @@ public class YoldaTelefonTest {
 	private <T> T onMain(Fn<T> fn) {
 		AtomicReference<T> ref = new AtomicReference<>();
 		AtomicReference<RuntimeException> fail = new AtomicReference<>();
-		scenario.onActivity(act -> {
+		YoldaIdle.run(scenario, act -> {
 			try {
 				ref.set(fn.apply(MainActivityDelegate.get(act)));
 			} catch (RuntimeException ex) {

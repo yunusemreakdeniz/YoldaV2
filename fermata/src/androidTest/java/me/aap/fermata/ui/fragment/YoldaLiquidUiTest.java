@@ -83,7 +83,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 	@Test
 	public void hizGostergesiCamda() {
 		try {
-			scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			shell("wm size 640x1066"); // araç: 800×480 dp (yatay)
 			shell("wm density 213");
 			waitIdle(2500);
@@ -118,7 +118,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 			});
 		} finally {
 			YoldaGlass.setStyle(ctx(), style());
-			scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
 			shell("wm size reset");
 			shell("wm density reset");
 			waitIdle(1500);
@@ -161,7 +161,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 			eta.put("Deneme Mahallesi", new YoldaTraffic.Eta(32, 18.4, 6, true));
 			for (String size : new String[]{"640x1066", "640x1280"}) {
 				boolean car = size.equals("640x1066");
-				scenario.onActivity(a -> a.setRequestedOrientation(car ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(car ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 						: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 				shell("wm size " + size);
 				shell("wm density " + (car ? 213 : 256));
@@ -210,7 +210,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 			np.edit().putString("nav_home", oldHome).commit();
 			eta.remove("Deneme Mahallesi");
 			YoldaGlass.setStyle(ctx(), style());
-			scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
 			shell("wm size reset");
 			shell("wm density reset");
 			waitIdle(1500);

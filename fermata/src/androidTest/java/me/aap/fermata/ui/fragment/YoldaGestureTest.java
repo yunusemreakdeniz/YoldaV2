@@ -71,7 +71,7 @@ public class YoldaGestureTest {
 		ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).edit()
 				.putBoolean("wake_enabled", false).commit();
 		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(2500);
 	}
 
@@ -310,7 +310,7 @@ public class YoldaGestureTest {
 					y0 + (y1 - y0) * f, 0));
 		}
 		inject(ui, MotionEvent.obtain(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x1, y1, 0));
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 	}
 
 	private static void inject(android.app.UiAutomation ui, MotionEvent e) {
@@ -377,7 +377,7 @@ public class YoldaGestureTest {
 	private <T> T onMain(Fn<T> fn) {
 		AtomicReference<T> ref = new AtomicReference<>();
 		AtomicReference<RuntimeException> fail = new AtomicReference<>();
-		scenario.onActivity(act -> {
+		YoldaIdle.run(scenario, act -> {
 			try {
 				ref.set(fn.apply(MainActivityDelegate.get(act)));
 			} catch (RuntimeException ex) {
@@ -398,12 +398,12 @@ public class YoldaGestureTest {
 	}
 
 	private static void waitIdle(long ms) {
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 		try {
 			Thread.sleep(ms);
 		} catch (InterruptedException ignore) {
 		}
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 	}
 
 	private static Context ctx() {

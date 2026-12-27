@@ -113,7 +113,7 @@ public class YoldaCarSimTest {
 		for (int i = 0; i < 8; i++) {
 			setCarView(CAR_VIEWS[i % CAR_VIEWS.length]);
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			waitIdle(3000);
 			int page = pages[i % pages.length];
 			onMain(a -> {
@@ -157,7 +157,7 @@ public class YoldaCarSimTest {
 			for (String view : new String[]{"pano", "grid"}) {
 				setCarView(view);
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
 				String why = wrongSize(size) + onMain(a -> alignment(a, "pano".equals(view)));
 				shot("arac_hiza_" + view + "_" + size);
@@ -192,7 +192,7 @@ public class YoldaCarSimTest {
 			for (String view : new String[]{"pano", "grid", "dash", "deck"}) {
 				setCarView(view);
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
 				String why = wrongSize(size) + onMain(a -> spacing(a, "deck".equals(view), "pano".equals(view) || "grid".equals(view)));
 				shot("arac_bosluk_" + view + "_" + size);
@@ -295,7 +295,7 @@ public class YoldaCarSimTest {
 			setCarView(view);
 			if (scenario != null) scenario.close();
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			waitIdle(5000);
 			onMain(a -> {
 				((YoldaDeckFragment) a.getActiveFragment()).startEditing();
@@ -356,7 +356,7 @@ public class YoldaCarSimTest {
 	public void destedeDuzenlemeSurer() {
 		setCarView("deck");
 		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(5000);
 		onMain(a -> {
 			((YoldaDeckFragment) a.getActiveFragment()).startEditing();
@@ -437,7 +437,7 @@ public class YoldaCarSimTest {
 	public void panelAcikkenYenidenKurulum() {
 		setCarView("pano");
 		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(5000);
 		for (String m : new String[]{"rebuildPhone", "rebuildHome"}) {
 			onMain(a -> {
@@ -564,7 +564,7 @@ public class YoldaCarSimTest {
 			setCarView(view);
 			YoldaLog.clear(ctx());
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			// açılıştan hemen sonra (bekçiden önce) ve bekçiden sonra iki kez bak
 			waitIdle(1500);
 			String early = state();
@@ -636,7 +636,7 @@ public class YoldaCarSimTest {
 	public void sesliAsistanTasarimi() {
 		setCarView("deck");
 		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(6000);
 		onMain(a -> { // sol menülü düzen: iç sayfa
 			a.showFragment(R.id.yolda_music);
@@ -702,7 +702,7 @@ public class YoldaCarSimTest {
 	public void aractaIcSayfadanDonus() {
 		setCarView("deck");
 		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(6000);
 		onMain(a -> {
 			a.showFragment(R.id.yolda_menu_fragment);
@@ -738,7 +738,7 @@ public class YoldaCarSimTest {
 	public void aractaIcSayfalar() {
 		setCarView("deck");
 		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(6000);
 		List<String> fails = new ArrayList<>();
 		for (int id : CAR_PAGES) {
@@ -786,7 +786,7 @@ public class YoldaCarSimTest {
 				setCarView("deck");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(8000);
 				String size = wrongSize(run[0]);
 				if (!size.isEmpty()) fails.add(size);
@@ -826,7 +826,7 @@ public class YoldaCarSimTest {
 					setCarView(view);
 					if (scenario != null) scenario.close();
 					scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-					scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+					YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 					waitIdle(7000);
 					String size = wrongSize("800x384");
 					if (!size.isEmpty()) fails.add(size);
@@ -898,7 +898,7 @@ public class YoldaCarSimTest {
 					setCarView("pano");
 					if (scenario != null) scenario.close();
 					scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-					scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+					YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 					waitIdle(4000);
 				}
 				onMain(a -> {
@@ -965,7 +965,7 @@ public class YoldaCarSimTest {
 				setCarView(view);
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
 				me.aap.fermata.ui.view.YoldaIdleClock.setNightMode(ctx(), "on");
 				p.edit().putInt("idle_clock_min", 1).commit();
@@ -1038,7 +1038,7 @@ public class YoldaCarSimTest {
 				setCarView(k[0]);
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
 				Runnable open = () -> onMain(a -> {
 					me.aap.fermata.ui.view.YoldaOne.flowFrom(a.getYoldaRail(), 0);
@@ -1140,7 +1140,7 @@ public class YoldaCarSimTest {
 				if (!tall) setCarView("tek");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
 				for (int q = 0; q < 2; q++) {
 					boolean queue = q == 1;
@@ -1229,7 +1229,7 @@ public class YoldaCarSimTest {
 				setCarView(k[0]);
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(8000);
 				shot("bosta_" + nm);
 				if (onMain(a -> hasView(a.findViewById(R.id.main_activity), me.aap.fermata.ui.view.YoldaQualityPill.class))) fails.add(nm + ": video düğmeleri ana sayfanın üstünde");
@@ -1316,7 +1316,7 @@ public class YoldaCarSimTest {
 			String nm = wait + " ms sonra ✕";
 			if (scenario != null) scenario.close();
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			waitIdle(5000);
 			onMain(a -> {
 				MusicFragment.playTracks(a, List.of(tr), 0);
@@ -1330,7 +1330,7 @@ public class YoldaCarSimTest {
 			if (waitFor(12_000, YoldaCarSimTest.this::musicKeepsOn)) fails.add(nm + ": müzik geri geldi");
 			scenario.close();
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			waitIdle(4000);
 			if (waitFor(15_000, YoldaCarSimTest.this::musicKeepsOn))
 				fails.add(nm + ": ekran yeniden kurulunca müzik kendi başladı");
@@ -1375,7 +1375,7 @@ public class YoldaCarSimTest {
 				setCarView("deck");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(3000);
 				onMain(a -> { // deste kaldığı kartta açılıyor
 					((YoldaDeckFragment) a.getActiveFragment()).scrollToCard(0);
@@ -1449,7 +1449,7 @@ public class YoldaCarSimTest {
 				setCarView("deck");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(3000);
 				onMain(a -> {
 					((YoldaDeckFragment) a.getActiveFragment()).scrollToCard(0);
@@ -1533,7 +1533,7 @@ public class YoldaCarSimTest {
 				if (!tall) setCarView("tek");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
 				// uyarı: uzakta turuncu ve canlı, yakında kırmızı, geçince yeşil; mesafesiz cümle
 				alertShot(nm, "uzak", new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(7, 41, 29, 70, 0, 'r'), 420), 96, "500 metre sonra radar, hız sınırı 70", false, 'r', fails);
@@ -1653,7 +1653,7 @@ public class YoldaCarSimTest {
 				setCarView(k[2]);
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
 				for (int page = 0; page < (k[2].equals("deck") ? 4 : 3); page++) {
 					android.os.SystemClock.sleep(1800); // açılış canlandırması bitsin
@@ -1749,7 +1749,7 @@ public class YoldaCarSimTest {
 				if (!tall) setCarView("tek");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
 				onMain(a -> {
 					YoldaGuide.feed(a.getContext(), s0[0], s0[1], 0, -1);
@@ -1939,7 +1939,7 @@ public class YoldaCarSimTest {
 				if (!tall) setCarView("tek");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
 				for (Object[] pg : pages) {
 					String nm = "sahne_" + k[0] + "_" + k[1] + "_" + pg[0];
@@ -2001,7 +2001,7 @@ public class YoldaCarSimTest {
 				setCarView("tek");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
 				onMain(a -> {
 					YoldaMapsNav.simulate("300 m", "Atatürk Caddesi'ne sağa dönün", "18 dk · 12 km · Varış 14:32");
@@ -2105,7 +2105,7 @@ public class YoldaCarSimTest {
 				setCarView(k[2]);
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
 				boolean deck = k[2].equals("deck");
 				if (deck) onMain(a -> { // deste kaldığı kartta açılıyor
@@ -2207,7 +2207,7 @@ public class YoldaCarSimTest {
 				setCarView(k[2]);
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(3000);
 				onMain(a -> {
 					YoldaGuide.feed(a.getContext(), s0[0], s0[1], 0, -1);
@@ -2247,7 +2247,7 @@ public class YoldaCarSimTest {
 				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(4000);
 				onMain(a -> {
 					YoldaGuide.feed(a.getContext(), s0[0], s0[1], 0, -1);
@@ -2336,7 +2336,7 @@ public class YoldaCarSimTest {
 				YoldaDeckFragment.songForTest = new String[]{"Gesi Bağları", "Barış Manço"};
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(4000);
 				onMain(a -> {
 					me.aap.fermata.ui.view.YoldaArt.forTest(testCover(), true);
@@ -2548,7 +2548,7 @@ public class YoldaCarSimTest {
 				setCarView("tek");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
 				onMain(a -> {
 					YoldaMapsNav.reset();
@@ -2688,7 +2688,7 @@ public class YoldaCarSimTest {
 						new YoldaCalls.Contact("Ayşe Su", "05550000002", null)));
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
 				for (int id : new int[]{R.id.yolda_contacts_fragment, R.id.yolda_nearby_fragment, R.id.yolda_radar_fragment,
 						R.id.yolda_channels_fragment, R.id.yolda_theme_fragment, R.id.yolda_menu_fragment, R.id.yolda_card_fragment}) {
@@ -2767,7 +2767,7 @@ public class YoldaCarSimTest {
 				setCarView(k[2]);
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 				waitIdle(5000);
 				for (String p : pages) {
 					String nm = k[0] + "_" + k[1] + "_" + (p.isEmpty() ? "bas" : p);
@@ -2844,7 +2844,7 @@ public class YoldaCarSimTest {
 				Sampler smp = new Sampler();
 				smp.start();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
 				long block = smp.end(k + (first ? " ilk" : ""));
 				if (!first && (block > 3000)) fails.add(k + ": tek takılma " + block + " ms");
@@ -2925,7 +2925,7 @@ public class YoldaCarSimTest {
 			setCarView("tek");
 			if (scenario != null) scenario.close();
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			waitIdle(6000);
 			me.aap.utils.async.FutureSupplier<List<me.aap.fermata.media.lib.MediaLib.PlayableItem>> f = onMain(a -> a.getLib().getItem("TV")
 					.then(root -> ((me.aap.fermata.media.lib.MediaLib.BrowsableItem) root).getPlayableChildren(true)));
@@ -3058,7 +3058,7 @@ public class YoldaCarSimTest {
 				setCarView("tek");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
 				String mola = "2 saattir ara vermeden sürüyorsun. Bir mola iyi gelir", hava = "Yağmur başladı, yol kaygan olabilir. Takip mesafeni artır ve hızını düşür",
 						radar = "500 metre sonra radar, hız sınırı 70";
@@ -3231,7 +3231,7 @@ public class YoldaCarSimTest {
 				setCarView("tek");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
 				for (int i = 0; i < 40; i++) {
 					if (onMain(a -> me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(R.id.main_activity)).settled())) break;
@@ -3308,7 +3308,7 @@ public class YoldaCarSimTest {
 				setCarView("tek");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(4000);
 				for (String view : new String[]{"tek", "pano", "grid", "dash", "deck"}) {
 					onMain(a -> {
@@ -3439,7 +3439,7 @@ public class YoldaCarSimTest {
 				setCarView("pano");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
 				me.aap.fermata.ui.view.YoldaIdleClock.setNightMode(ctx(), "off");
 				p.edit().putInt("idle_clock_min", 1).commit();
@@ -3524,7 +3524,7 @@ public class YoldaCarSimTest {
 						setCarView(view);
 						if (scenario != null) scenario.close();
 						scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-						scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+						YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 						waitIdle(6000);
 						String where = size + " " + look + " " + view;
 						String bad = wrongSize(size);
@@ -3579,7 +3579,7 @@ public class YoldaCarSimTest {
 				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
 				for (String p : new String[]{"prayer", "news", "trip"}) {
 					onMain(a -> {
@@ -3637,7 +3637,7 @@ public class YoldaCarSimTest {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), look);
 			setCarView("pano");
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			waitIdle(6000);
 			int[] pages = java.util.Arrays.copyOf(CAR_PAGES, CAR_PAGES.length + 4);
 			pages[CAR_PAGES.length] = R.id.favorites_fragment;
@@ -3764,7 +3764,7 @@ public class YoldaCarSimTest {
 					setCarView(view);
 					if (scenario != null) scenario.close();
 					scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-					scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+					YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 					waitIdle(8000);
 					String size = wrongSize("800x384");
 					if (!size.isEmpty()) fails.add(size);
@@ -3825,7 +3825,7 @@ public class YoldaCarSimTest {
 				setCarView("pano");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(6000);
 				shot("serit_" + look + "_" + f.type());
 				String bad = onMain(a -> {
@@ -3874,7 +3874,7 @@ public class YoldaCarSimTest {
 				setCarView("pano");
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(7000);
 				boolean ok = onMain(a -> {
 					android.widget.FrameLayout art = (a.getActiveFragment() instanceof YoldaDeckFragment d) ? d.artForTest() : null;
@@ -3959,7 +3959,7 @@ public class YoldaCarSimTest {
 		try {
 			setCarView("deck");
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-			scenario.onActivity(x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			waitIdle(8000);
 			int pos = onMain(x -> {
 				if (!(x.getActiveFragment() instanceof YoldaDeckFragment d)) return -1;
@@ -4024,7 +4024,7 @@ public class YoldaCarSimTest {
 		for (String view : CAR_VIEWS) {
 			setCarView(view);
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-			scenario.onActivity(x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			waitIdle(10_000); // açılış, ağ, ilk çizimler otursun
 			java.util.Map<String, long[]> by = new java.util.HashMap<>();
 			long[] tot = new long[2];
@@ -4180,7 +4180,7 @@ public class YoldaCarSimTest {
 		carSize("800x400");
 		setCarView("deck");
 		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-		scenario.onActivity(x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(8000);
 		int pos = onMain(x -> {
 			if (!(x.getActiveFragment() instanceof YoldaDeckFragment d)) return -1;
@@ -4290,7 +4290,7 @@ public class YoldaCarSimTest {
 		try {
 			setCarView("deck");
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-			scenario.onActivity(x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			waitIdle(8000);
 			int pos = onMain(x -> {
 				if (!(x.getActiveFragment() instanceof YoldaDeckFragment d)) return -1;
@@ -4525,7 +4525,7 @@ public class YoldaCarSimTest {
 	private <T> T onMain(Fn<T> fn) {
 		AtomicReference<T> ref = new AtomicReference<>();
 		AtomicReference<RuntimeException> fail = new AtomicReference<>();
-		scenario.onActivity(act -> {
+		YoldaIdle.run(scenario, act -> {
 			try {
 				ref.set(fn.apply(MainActivityDelegate.get(act)));
 			} catch (RuntimeException ex) {
@@ -4565,12 +4565,12 @@ public class YoldaCarSimTest {
 	}
 
 	private static void waitIdle(long ms) {
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 		try {
 			Thread.sleep(ms);
 		} catch (InterruptedException ignore) {
 		}
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 	}
 
 	private static void forceAll(View v) {

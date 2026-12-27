@@ -96,7 +96,7 @@ public class YoldaUiUxTest {
 	 * eskiden kullanılan 1600x800 yatay istenmeden 320×400 dp dikey, istenince 400×320 dp açılıyordu (26 Ara).
 	 */
 	void aracEkrani() {
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		shell("wm size 640x1280");
 		shell("wm density 256");
 		android.content.res.Configuration c = null;
@@ -125,7 +125,7 @@ public class YoldaUiUxTest {
 	@Test
 	public void anahtarSatiriOlcusuKorunur() {
 		AtomicReference<String> err = new AtomicReference<>();
-		scenario.onActivity(a -> {
+		YoldaIdle.run(scenario, a -> {
 			float d = a.getResources().getDisplayMetrics().density;
 			android.widget.LinearLayout r = me.aap.fermata.ui.view.YoldaKit.switchRow(a, "Deneme", "alt satır", true, () -> {});
 			r.measure(View.MeasureSpec.makeMeasureSpec(Math.round(400 * d), View.MeasureSpec.EXACTLY),
@@ -188,7 +188,7 @@ public class YoldaUiUxTest {
 	 */
 	@Test
 	public void sesliAsistanTasarimi() {
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 		waitIdle(1500);
 		onMain(a -> {
 			a.showFragment(R.id.home_fragment);
@@ -243,7 +243,7 @@ public class YoldaUiUxTest {
 	/** Dik telefonda internet yokken: uyarı yazısı ve "Yeniden dene" kesilmez (27 Ara: "Yeniden…" yazıyordu). */
 	@Test
 	public void dikeyInternetYok() {
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 		waitIdle(1500);
 		onMain(a -> a.showFragment(me.aap.fermata.R.id.yolda_weather_fragment));
 		waitIdle(3000);
@@ -258,7 +258,7 @@ public class YoldaUiUxTest {
 
 	@Test
 	public void dikeyEkranlar() {
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 		waitIdle(1500);
 		auditAll("dikey");
 		// dikey ana sayfa: kabuk yok (sol üstte kapsül / ⌂ yok), kartlar alttaki Hey Yolda'nın altına girmez
@@ -304,7 +304,7 @@ public class YoldaUiUxTest {
 
 	@Test
 	public void yatayEkranlar() {
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(2000);
 		auditAll("yatay");
 		// dar yatay ana sayfa: yüzen kabuk yok, solda sabit sütun (hız göstergesi + mikrofon)
@@ -335,7 +335,7 @@ public class YoldaUiUxTest {
 	@Test
 	public void simdiCaliyorSiradakiAractaSigar() {
 		try {
-			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			shell("wm size 614x1280"); // doğal (dikey) yön; 256 dpi ile 384×800 dp
 			shell("wm density 256");
 			waitIdle(3000);
@@ -373,7 +373,7 @@ public class YoldaUiUxTest {
 		try {
 			// emülatör ekranı 1280×640 px (daha büyüğü kırpılıyor): dp ölçüsü yoğunlukla elde edilir
 			for (String[] sz : new String[][]{{"800x480", "640x1066", "213"}, {"800x400", "640x1280", "256"}}) { // wm size: doğal (dikey) yön
-				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				shell("wm size " + sz[1]);
 				shell("wm density " + sz[2]);
 				waitIdle(2500);
@@ -426,7 +426,7 @@ public class YoldaUiUxTest {
 	 */
 	@Test
 	public void yolSeridiPanoBasligindaVeSaatte() {
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		shell("wm size 800x1280");
 		shell("wm density 160");
 		waitIdle(3000);
@@ -505,7 +505,7 @@ public class YoldaUiUxTest {
 	/** Bekleme saati: ayar açıkken ana ekranda süre dolunca çalışma alanında saat; dokununca kapanır; kapalıyken gelmez. */
 	@Test
 	public void beklemeSaati() {
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		shell("wm size 640x1066");
 		shell("wm density 213");
 		waitIdle(3000);
@@ -603,7 +603,7 @@ public class YoldaUiUxTest {
 			// son satır dikey telefon: dar alanda kapaksız şerit, küçük düğmeler; yan yana yerine şerit
 			for (String[] sz : new String[][]{{"800x384", "614x1280", "256"}, {"800x480", "640x1066", "213"}, {"dikey", "640x1280", "280"}}) {
 				boolean portrait = "dikey".equals(sz[0]);
-				scenario.onActivity(a -> a.setRequestedOrientation(portrait ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(portrait ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 						: ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				shell("wm size " + sz[1]);
 				shell("wm density " + sz[2]);
@@ -690,7 +690,7 @@ public class YoldaUiUxTest {
 			shell("wm density " + (land ? 256 : 320));
 			if (scenario != null) scenario.close();
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-			scenario.onActivity(a -> a.setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			waitIdle(4000);
 			for (int id : new int[]{R.id.web_browser_fragment, R.id.favorites_fragment, R.id.playlists_fragment,
 					R.id.folders_fragment, R.id.yolda_menu_fragment, R.id.settings_fragment}) {
@@ -767,7 +767,7 @@ public class YoldaUiUxTest {
 			mp.edit().putString("ytm_recent", "[{\"u\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\",\"t\":\"Yaz Rüzgârı\",\"a\":\"Deneme Grubu\",\"d\":231,\"i\":\"https://example.com/x.jpg\"}]").commit();
 			for (String[] sz : new String[][]{{"arac", "640x1066", "213"}, {"genis", "720x1600", "320"}, {"dikey", "640x1280", "280"}}) {
 				boolean portrait = "dikey".equals(sz[0]);
-				scenario.onActivity(a -> a.setRequestedOrientation(portrait ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(portrait ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 						: ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				shell("wm size " + sz[1]);
 				shell("wm density " + sz[2]);
@@ -848,7 +848,7 @@ public class YoldaUiUxTest {
 				if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.setHomeView(was[0]);
 				return null;
 			});
-			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
 			shell("wm size reset");
 			shell("wm density reset");
 			waitIdle(1500);
@@ -859,7 +859,7 @@ public class YoldaUiUxTest {
 	@Test
 	public void v5SutunVeAlan() {
 		List<String> all = new ArrayList<>();
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		shell("wm size 640x1066");
 		shell("wm density 213");
 		waitIdle(3000);
@@ -1031,7 +1031,7 @@ public class YoldaUiUxTest {
 	 */
 	@Test
 	public void yatayGenisTelefon() {
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		shell("wm size 1080x2340");
 		shell("wm density 420");
 		waitIdle(3000);
@@ -1234,7 +1234,7 @@ public class YoldaUiUxTest {
 	@Test
 	public void buyukYazi() {
 		shell("settings put system font_scale 1.3");
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(3000);
 		onMain(a -> a.showFragment(R.id.yolda_menu_fragment));
 		waitIdle(800);
@@ -1257,7 +1257,7 @@ public class YoldaUiUxTest {
 	 */
 	@Test
 	public void ekranAyarlariDegisinceBosKalmaz() {
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		shell("wm size 1080x2340");
 		shell("wm density 420");
 		waitIdle(3000);
@@ -1268,7 +1268,7 @@ public class YoldaUiUxTest {
 		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 		waitIdle(3000);
 		shell("settings put system font_scale 1.3");
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(3000);
 		onMain(a -> a.showFragment(R.id.yolda_menu_fragment));
 		waitIdle(800);
@@ -1338,7 +1338,7 @@ public class YoldaUiUxTest {
 	/** Her tema (canlı, Asil, Yumuşak) kart destesinde denetlenir; ekran görüntüleri kaydedilir. */
 	@Test
 	public void temalarDeste() {
-		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		android.content.SharedPreferences p = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS,
 				android.content.Context.MODE_PRIVATE);
 		List<String> all = new ArrayList<>();
@@ -1487,7 +1487,7 @@ public class YoldaUiUxTest {
 				} else {
 					shell("wm size reset");
 					shell("wm density reset");
-					scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+					YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 				}
 				waitIdle(3000);
 				onMain(a -> {
@@ -1641,7 +1641,7 @@ public class YoldaUiUxTest {
 			if (mode.equals("arac")) { // araç ekranı yatay
 				aracEkrani();
 				waitIdle(3000);
-			} else scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+			} else YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			onMain(a -> {
 				a.showFragment(R.id.yolda_contacts_fragment);
 				return null;
@@ -2007,7 +2007,7 @@ public class YoldaUiUxTest {
 	<T> T onMain(Fn<T> fn) {
 		AtomicReference<T> ref = new AtomicReference<>();
 		AtomicReference<RuntimeException> fail = new AtomicReference<>();
-		scenario.onActivity(act -> {
+		YoldaIdle.run(scenario, act -> {
 			try {
 				ref.set(fn.apply(MainActivityDelegate.get(act)));
 			} catch (RuntimeException ex) {
@@ -2062,11 +2062,11 @@ public class YoldaUiUxTest {
 	}
 
 	static void waitIdle(long ms) {
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 		try {
 			Thread.sleep(ms);
 		} catch (InterruptedException ignore) {
 		}
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 	}
 }

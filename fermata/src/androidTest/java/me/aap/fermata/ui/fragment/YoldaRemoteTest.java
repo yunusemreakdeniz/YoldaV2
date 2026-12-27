@@ -261,7 +261,7 @@ public class YoldaRemoteTest {
 		waitIdle(2500);
 		String dik = onMain(a -> touches(YoldaRemote.find(a)));
 		shot("kumanda_dik");
-		scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		try {
 			assertTrue("Yatay düzen kurulmalı", waitFor(12_000, () -> onMain(a -> {
 				YoldaRemote r = YoldaRemote.find(a);
@@ -278,9 +278,9 @@ public class YoldaRemoteTest {
 			String yan = onMain(a -> touches(YoldaRemote.find(a)));
 			assertTrue("Dik: " + dik + " Yatay: " + yan, (dik + yan).isEmpty());
 		} finally {
-			scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			waitIdle(2500);
-			scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
 		}
 	}
 
@@ -589,7 +589,7 @@ public class YoldaRemoteTest {
 	private <T> T onMain(Fn<T> fn) {
 		AtomicReference<T> ref = new AtomicReference<>();
 		AtomicReference<Throwable> fail = new AtomicReference<>();
-		scenario.onActivity(act -> {
+		YoldaIdle.run(scenario, act -> {
 			try {
 				ref.set(fn.apply(MainActivityDelegate.get(act)));
 			} catch (Throwable ex) {
@@ -613,12 +613,12 @@ public class YoldaRemoteTest {
 	}
 
 	private static void waitIdle(long ms) {
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 		try {
 			Thread.sleep(ms);
 		} catch (InterruptedException ignore) {
 		}
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 	}
 
 	private static Context ctx() {

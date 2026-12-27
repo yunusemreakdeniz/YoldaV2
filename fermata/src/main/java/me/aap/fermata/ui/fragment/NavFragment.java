@@ -1245,12 +1245,36 @@ public class NavFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		p.removeAllViews();
 		p.addView(head(ctx, "Yol üstünde", this::alongClose));
-		String[] names = new String[ALONG.length];
-		for (int i = 0; i < names.length; i++) names[i] = KINDS[ALONG[i]].title();
+		LinearLayout names = YoldaKit.hbox(ctx); // simge üstte, adı altta: dar panelde yazı kesilmesin
+		for (int i = 0; i < ALONG.length; i++) {
+			int k = i;
+			boolean on = i == alongKind;
+			Kind kd = KINDS[ALONG[i]];
+			LinearLayout t = YoldaKit.vbox(ctx);
+			t.setGravity(Gravity.CENTER);
+			GradientDrawable g = new GradientDrawable();
+			g.setCornerRadius(dp(16));
+			g.setColor(on ? YoldaStyle.alpha(accent(ctx), .30f) : 0x1FFFFFFF);
+			if (on) g.setStroke(dp(2), accent(ctx));
+			t.setBackground(g);
+			t.addView(icon(ctx, kd.icon(), on ? accent(ctx) : 0xFFFFFFFF), new LinearLayout.LayoutParams(dp(24), dp(24)));
+			TextView nm = YoldaKit.one(ctx, kd.title(), 13, true, 0xFFFFFFFF);
+			nm.setGravity(Gravity.CENTER);
+			t.addView(nm, new LinearLayout.LayoutParams(-1, -2));
+			t.setContentDescription(kd.title() + (on ? ", seçili" : ""));
+			t.setClickable(true);
+			t.setOnClickListener(v -> {
+				YoldaStyle.haptic(v);
+				alongFind(k);
+			});
+			LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, dp(56), 1f);
+			if (i > 0) tl.leftMargin = dp(6);
+			names.addView(t, tl);
+		}
 		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
 		sl.topMargin = dp(6);
 		sl.bottomMargin = dp(6);
-		p.addView(YoldaKit.segmented(ctx, names, alongKind, this::alongFind), sl);
+		p.addView(names, sl);
 		LinearLayout l = YoldaKit.vbox(ctx);
 		p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
 		YoldaRoute.Stop now = (mode == Mode.DRIVE) ? YoldaGuide.pending() : via;
@@ -1771,6 +1795,7 @@ public class NavFragment extends MainActivityFragment {
 		if (!along) over.addView(camPill, wide ? at(-2, dp(52), Gravity.BOTTOM | Gravity.END, 0, 0, m, bot + dp(16))
 				: at(-2, dp(52), Gravity.BOTTOM | Gravity.START, m, 0, 0, bot + dp(64)));
 		map.setCredit(0, bot - dp(8));
+		map.setCover(0);
 		map.drive(p, YoldaGuide::position);
 		fillDrive();
 	}
@@ -1898,7 +1923,7 @@ public class NavFragment extends MainActivityFragment {
 			turnIcon.setContentDescription(YoldaRoute.verb(s));
 			map.setTurn(s);
 			YoldaRoute.Step t = YoldaRoute.next(p, s.at());
-			boolean soon = (t != null) && (t.at() - s.at() < 350) && !s.arrive();
+			boolean soon = (t != null) && (t.at() - s.at() < 350) && !s.arrive() && (!along || wide()); // dar ekranda yeri panelin
 			turnThen.setTag(soon);
 			turnThen.setVisibility((soon && (shownOffer == null)) ? View.VISIBLE : View.GONE);
 			if (soon) {
@@ -1928,6 +1953,8 @@ public class NavFragment extends MainActivityFragment {
 		shownOffer = o;
 		offerBox.removeAllViews();
 		offerBox.setVisibility((o == null) ? View.GONE : View.VISIBLE);
+		float cover = dp(24) + Math.min(dp(380), root.getWidth() - dp(88));
+		map.setCover(((o == null) || !wide() || (root.getWidth() - cover < dp(110))) ? 0 : cover);
 		if (o == null) {
 			turnThen.setVisibility(Boolean.TRUE.equals(turnThen.getTag()) ? View.VISIBLE : View.GONE);
 			return;

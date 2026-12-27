@@ -207,7 +207,7 @@ public class YoldaPharmacyTest {
 
 	private String status() {
 		AtomicReference<String> r = new AtomicReference<>("");
-		scenario.onActivity(act -> {
+		YoldaIdle.run(scenario, act -> {
 			if (MainActivityDelegate.get(act).getActiveFragment() instanceof PharmacyFragment f)
 				r.set(String.valueOf(f.statusText()));
 		});
@@ -292,7 +292,7 @@ public class YoldaPharmacyTest {
 	private <T> T onMain(Fn<T> fn) {
 		AtomicReference<T> ref = new AtomicReference<>();
 		AtomicReference<RuntimeException> fail = new AtomicReference<>();
-		scenario.onActivity(act -> {
+		YoldaIdle.run(scenario, act -> {
 			try {
 				ref.set(fn.apply(MainActivityDelegate.get(act)));
 			} catch (RuntimeException ex) {
@@ -313,12 +313,12 @@ public class YoldaPharmacyTest {
 	}
 
 	private static void waitIdle(long ms) {
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 		try {
 			Thread.sleep(ms);
 		} catch (InterruptedException ignore) {
 		}
-		InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+		YoldaIdle.idle();
 	}
 
 	private static Context ctx() {

@@ -510,6 +510,16 @@ public final class YoldaMap extends View {
 	}
 
 	/** Kaynak yazısı sağdan / alttan bu kadar içeride dursun (px): üstüne düğme binmesin. */
+	/** Sürüşte aracın ekrandaki yeri (yumuşak izler). */
+	private float driveX = Float.NaN, driveY = Float.NaN, coverLeft;
+
+	/** Sürerken soldan bu kadarı (px) kartla kapalı: araç sağındaki boşluğa kayar (0: kart yok). */
+	public void setCover(float left) {
+		if (coverLeft == left) return;
+		coverLeft = left;
+		invalidate();
+	}
+
 	public void setCredit(float right, float bottom) {
 		creditX = right;
 		footer = bottom;
@@ -828,8 +838,18 @@ public final class YoldaMap extends View {
 			to.zoom = driveZoom;
 			to.rot = (float) driveRot;
 			to.tilt = 48;
-			to.fx = getWidth() / 2f;
-			to.fy = getHeight() * .74f;
+			int h = getHeight(); // araç açık panelin ve kartın altında kalmaz, boş yere kayar
+			float fx = (coverLeft + getWidth() - creditX) / 2f, fy = (footer > h * .3f) ? Math.max(h * .3f, h - footer - 26 * d) : h * ((coverLeft > 0) ? .62f : .74f);
+			if (Float.isNaN(driveX)) {
+				driveX = fx;
+				driveY = fy;
+			}
+			float ease = 1 - (float) Math.exp(-dt * 5);
+			driveX += (fx - driveX) * ease;
+			driveY += (fy - driveY) * ease;
+			to.fx = driveX;
+			to.fy = driveY;
+			move |= (Math.abs(fx - driveX) > 1) || (Math.abs(fy - driveY) > 1);
 			move |= (Math.abs(diff) > .4) || (Math.abs(want - driveZoom) > .02);
 		}
 		if (animMs > 0) {

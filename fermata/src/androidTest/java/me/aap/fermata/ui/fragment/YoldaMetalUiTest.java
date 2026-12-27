@@ -190,14 +190,14 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 	}
 
 	private void carScreen() {
-		scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		shell("wm size 640x1066"); // araç: 800×480 dp (yatay)
 		shell("wm density 213");
 		waitIdle(2500);
 	}
 
 	private void resetScreen() {
-		scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
 		shell("wm size reset");
 		shell("wm density reset");
 		waitIdle(1500);

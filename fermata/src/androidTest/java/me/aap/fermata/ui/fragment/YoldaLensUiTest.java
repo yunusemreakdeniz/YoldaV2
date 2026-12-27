@@ -72,7 +72,7 @@ public class YoldaLensUiTest extends YoldaLiquidUiTest {
 	}
 
 	private void yatay() {
-		scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		waitIdle(2000);
 	}
 
