@@ -4404,6 +4404,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		restNow = ((title == null) && (pi == null) && (songForTest == null)) ? resumeTarget(ctx) : null;
 		if (restNow != null) title = restNow.name();
 		boolean music = YoldaNowPlaying.isMusic(cb); // YouTube sayfasında çalan şarkı: video penceresi değil, küçük kapak ve ad
+		// şarkının sayfası tam ekran kipini açık bırakabiliyor: ‹, HD ve ✕ ana sayfanın üstüne binmesin
+		if (music && a.isVideoMode() && isResumed() && !isHidden() && (a.getBody() != null) && a.getBody().isFrameMode()) a.setVideoMode(false, null);
 		restCover(a, title, pi, music);
 		String[] fake = songForTest;
 		if (fake != null) title = fake[0];

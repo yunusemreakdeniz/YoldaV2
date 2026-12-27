@@ -1695,6 +1695,7 @@ public class YoldaCarSimTest {
 						me.aap.fermata.ui.view.YoldaStage s = stage(a);
 						StringBuilder b = new StringBuilder(inside(s, a.getYoldaRail())).append(small(s));
 						if (ch) b.append(cutText(s));
+						b.append(seams(s));
 						if (spinning(a.findViewById(R.id.main_activity))) b.append("dönen halka görünüyor ");
 						return b.toString();
 					});
@@ -2130,6 +2131,55 @@ public class YoldaCarSimTest {
 		android.view.MotionEvent e = android.view.MotionEvent.obtain(t, t, act, v.getWidth() * f, v.getHeight() / 2f, 0);
 		v.dispatchTouchEvent(e);
 		e.recycle();
+	}
+
+	/** Sahne sayfanın camına karışır: zemini opak değil, ışığında ve resimlerinde birden kesilen kenar yok (27 Ara). */
+	private static String seams(me.aap.fermata.ui.view.YoldaStage s) {
+		StringBuilder b = new StringBuilder();
+		View back = s.back();
+		int w = back.getWidth(), h = back.getHeight();
+		if ((w <= 0) || (h <= 0)) return "zemin ölçülmedi ";
+		android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+		try {
+			back.draw(new android.graphics.Canvas(bm));
+		} catch (IllegalArgumentException ex) { // resim ekran kartı belleğinde: yazılımla çizilemez
+			android.util.Log.i("SAHNE", "zemin ölçülemedi: " + ex.getMessage());
+			return "";
+		}
+		int[] px = new int[w * h];
+		bm.getPixels(px, 0, w, 0, 0, w, h);
+		bm.recycle();
+		long sum = 0;
+		int jump = 0, jx = 0, jy = 0, low = 0;
+		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+			int a = px[y * w + x] >>> 24;
+			sum += a;
+			if (y == h - 1) low = Math.max(low, a);
+			int d = Math.max((x > 0) ? Math.abs(a - (px[y * w + x - 1] >>> 24)) : 0, (y > 0) ? Math.abs(a - (px[(y - 1) * w + x] >>> 24)) : 0);
+			if (d > jump) {
+				jump = d;
+				jx = x;
+				jy = y;
+			}
+		}
+		long mean = sum / px.length;
+		if (mean > 190) b.append("zemin opak (").append(mean).append(") ");
+		if (low > 190) b.append("altta opak (").append(low).append(") ");
+		if (jump > 12) b.append("zeminde kesik kenar ").append(jump).append(" @").append(jx).append(',').append(jy).append(' ');
+		View reel = s.findViewWithTag("sahne");
+		if (reel.isHorizontalFadingEdgeEnabled() && (reel.getWidth() > 0) && (reel.getHeight() > 0)) {
+			w = reel.getWidth();
+			h = reel.getHeight();
+			bm = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+			reel.draw(new android.graphics.Canvas(bm));
+			int side = 0, end = 0;
+			for (int y = 0; y < h; y++) side = Math.max(side, Math.max(bm.getPixel(0, y) >>> 24, bm.getPixel(w - 1, y) >>> 24));
+			for (int x = 0; x < w; x++) end = Math.max(end, bm.getPixel(x, h - 1) >>> 24);
+			bm.recycle();
+			if (side > 24) b.append("yandaki resim kesik (").append(side).append(") ");
+			if (end > 40) b.append("yansıma altta kesik (").append(end).append(") ");
+		}
+		return b.toString();
 	}
 
 	/** Ekranın ortasındaki karttaki sahne. */
