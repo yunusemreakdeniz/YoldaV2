@@ -575,7 +575,8 @@ public class YoldaTelefonTest {
 	/** Açık sayfada adı (ya da başı) verilen öğeye dokunur. */
 	private void click(String desc) {
 		String why = onMain(a -> {
-			View v = startDesc(a.getActiveFragment().getView(), desc);
+			View v = byDesc(a.getActiveFragment().getView(), desc); // önce tam ad: "Fenerbahçe" maç satırı değil takım
+			if ((v == null) || !v.isClickable()) v = startDesc(a.getActiveFragment().getView(), desc);
 			if (v == null) return desc + " yok";
 			v.performClick();
 			return "";

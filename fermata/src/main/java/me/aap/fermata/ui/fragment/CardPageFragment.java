@@ -100,6 +100,14 @@ public class CardPageFragment extends MainActivityFragment {
 		}
 	}
 
+	static void openEdit(MainActivityDelegate a, String type) {
+		open(a, type);
+		CardPageFragment p = (live == null) ? null : live.get();
+		if ((p == null) || !p.isAdded() || p.isHidden()) return;
+		p.editing = true;
+		p.render();
+	}
+
 	/** Araç bakımında bir kalemin tarihi: sayfa o satırın düzenleyicisi açık gelir. */
 	static void openCare(MainActivityDelegate a, String key) {
 		open(a, YoldaDeck.CARCARE);

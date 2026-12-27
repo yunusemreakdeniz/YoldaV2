@@ -94,10 +94,16 @@ public final class YoldaThemePicker extends FrameLayout {
 		LinearLayout[] cs = YoldaKit.columns(page, 0.40f, 0.60f);
 		preview(ctx, cs[0], two);
 		col = cs[1];
-		YoldaKit.add(col, YoldaKit.segmented(ctx, TABS, tab, i -> {
+		LinearLayout seg = YoldaKit.segmented(ctx, TABS, tab, i -> {
 			tab = i;
 			render();
-		}), 0);
+		});
+		for (int i = 0; i < seg.getChildCount(); i++) if (seg.getChildAt(i) instanceof TextView tv) { // dar telefonda "Görünüm" kesiliyordu
+			tv.setPadding(dp(3), 0, dp(3), 0);
+			YoldaKit.shrinkable(tv);
+			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tv, 11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+		}
+		YoldaKit.add(col, seg, 0);
 		switch (tab) {
 			case COLOR -> colors(ctx);
 			case SPEED -> gauges(ctx);
@@ -136,7 +142,7 @@ public final class YoldaThemePicker extends FrameLayout {
 			ip.rightMargin = dp(12);
 			song.addView(YoldaKit.iconTile(ctx, R.drawable.yi_music, YoldaGlass.primary(ctx, YoldaKit.accent(ctx)) | 0xFF000000, 44), ip);
 			LinearLayout st = YoldaKit.vbox(ctx);
-			st.addView(YoldaKit.one(ctx, "Şarkının adı", 16, true, 0xFFFFFFFF));
+			st.addView(YoldaKit.one(ctx, "Şarkı adı", 16, true, 0xFFFFFFFF));
 			st.addView(YoldaKit.one(ctx, "Sanatçı", 14, false, 0xCCFFFFFF));
 			song.addView(st, new LinearLayout.LayoutParams(0, -2, 1f));
 			View play = YoldaKit.round(ctx, R.drawable.yi_play, "", YoldaKit.Kind.PRIMARY, 48, null);

@@ -7961,7 +7961,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		List<YoldaPodcast.Show> subs = YoldaPodcast.subscriptions(ctx);
 		Spec s = new Spec(subs.isEmpty() ? "PODCAST" : (subs.size() + " ABONELİK"));
 		withActions(ctx, null, "Podcast ara", () -> page(YoldaDeck.PODCAST), subs.isEmpty() ? null : "Abonelikleri düzenle",
-				subs.isEmpty() ? null : () -> page(YoldaDeck.PODCAST));
+				subs.isEmpty() ? null : () -> edit(YoldaDeck.PODCAST));
 		if (subs.isEmpty()) {
 			s.act("Podcast ara", R.drawable.yi_search, true, "Podcast ara", v -> page(YoldaDeck.PODCAST));
 			return s;
@@ -8096,7 +8096,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		List<YoldaDeck.Card> fl = YoldaFavs.load(ctx);
 		Spec s = new Spec(fl.isEmpty() ? "FAVORİLER" : (fl.size() + " FAVORİ"));
 		withActions(ctx, null, "Favori ekle", this::showFavAddMenu, fl.isEmpty() ? null : "Favorileri düzenle",
-				fl.isEmpty() ? null : () -> page(YoldaDeck.FAVS));
+				fl.isEmpty() ? null : () -> edit(YoldaDeck.FAVS));
 		if (fl.isEmpty()) {
 			s.act("Favori ekle", R.drawable.yi_star, true, "Favori ekle", v -> showFavAddMenu());
 			return s;
@@ -9324,7 +9324,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			l.add(t);
 			YoldaQuickMsg.savePresets(ctx, l);
 			refreshCard(YoldaDeck.QUICKMSG);
-		}), "Hazır cevapları düzenle", () -> page(YoldaDeck.QUICKMSG));
+		}), "Hazır cevapları düzenle", () -> edit(YoldaDeck.QUICKMSG));
 		s.act((who == null) ? "Varınca haber ver" : "Varınca haberi kapat", R.drawable.yi_nav, false,
 				(who == null) ? "Varınca haber ver" : ("Varınca " + who + " için hatırlatmayı kapat"), v -> {
 					if (YoldaQuickMsg.arrivalNotice(ctx) != null) {
@@ -11881,7 +11881,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			row.addView(imageTile(ctx, s.art(), null, tile, false, s.name(), v -> playLatestEpisode(a, s)), tileLp(tile));
 		}
 		return withActions(ctx, (row.getChildCount() == 0) ? null : scroll(ctx, row), "Podcast ara", () -> page(YoldaDeck.PODCAST),
-				subs.isEmpty() ? null : "Abonelikleri düzenle", subs.isEmpty() ? null : () -> page(YoldaDeck.PODCAST));
+				subs.isEmpty() ? null : "Abonelikleri düzenle", subs.isEmpty() ? null : () -> edit(YoldaDeck.PODCAST));
 	}
 
 	/** Takvim kartı: sıradaki etkinlikler: dokun → konumu varsa yol tarifi, yoksa okunur */
@@ -11958,7 +11958,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			l.add(s);
 			YoldaQuickMsg.savePresets(ctx, l);
 			refreshCard(YoldaDeck.QUICKMSG);
-		}), "Hazır cevapları düzenle", () -> page(YoldaDeck.QUICKMSG));
+		}), "Hazır cevapları düzenle", () -> edit(YoldaDeck.QUICKMSG));
 	}
 
 	/** Notlar kartı: sıradaki hatırlatmalar ve son notlar (dokun: okunur), sesli not ekle */
@@ -12655,7 +12655,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		boolean any = !YoldaFavs.load(ctx).isEmpty();
 		return withActions(ctx, scroll(ctx, row), "Favori ekle", this::showFavAddMenu,
-				any ? "Favorileri düzenle" : null, any ? () -> page(YoldaDeck.FAVS) : null);
+				any ? "Favorileri düzenle" : null, any ? () -> edit(YoldaDeck.FAVS) : null);
 	}
 
 	/** Merhaba Yolda "favorileri aç". */
@@ -13247,6 +13247,11 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Kartın kendi sayfası. */
+	/** Karttaki ✎: sayfa doğrudan düzenleme kipinde açılır (önceden sayfada ✎'e bir daha basmak gerekiyordu). */
+	private void edit(String type) {
+		CardPageFragment.openEdit(getActivityDelegate(), type);
+	}
+
 	private void page(String type) {
 		CardPageFragment.open(getActivityDelegate(), type);
 	}

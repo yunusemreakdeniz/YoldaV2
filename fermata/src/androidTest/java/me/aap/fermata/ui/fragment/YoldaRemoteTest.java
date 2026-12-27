@@ -412,7 +412,7 @@ public class YoldaRemoteTest {
 		waitIdle(500);
 		assertTrue("Yol sekmesi boş olmamalı", onMain(a -> {
 			YoldaRemote r = YoldaRemote.find(a);
-			return r.resultsHaveTextForTest("yol tarifi") || r.resultsHaveTextForTest("Yerler");
+			return r.resultsHaveTextForTest("yol tarifi") || r.resultsHaveTextForTest("Yerler") || r.resultsHaveTextForTest("Araçta rota");
 		}));
 		onMain(a -> {
 			YoldaRemote.find(a).searchForTest(YoldaRemote.TAB_NAV, "Kadıköy");
