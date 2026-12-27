@@ -155,7 +155,8 @@ public final class YoldaStage extends FrameLayout {
 
 	private int height(int w, int h) {
 		boolean land = w >= dp(440);
-		if (land) return Math.max(dp(150), Math.min(dp(330), h - dp(30)));
+		// yol şeridi alanı daraltınca sahne sığmıyor, "Çal" arama kutusunun altında kalıyordu: alan kadar olur
+		if (land) return (h < dp(180)) ? Math.max(dp(96), Math.min(dp(150), h)) : Math.min(dp(330), h - dp(30));
 		return Math.max(dp(230), Math.min(Math.round(w * 1.12f), Math.round(h * .62f)));
 	}
 
@@ -271,6 +272,8 @@ public final class YoldaStage extends FrameLayout {
 		int g = (mid && (kind != CINEMA)) ? Gravity.CENTER_HORIZONTAL : Gravity.START;
 		texts.setGravity(g);
 		for (TextView t : new TextView[]{tag, title, sub}) t.setGravity(g);
+		tiny = wide && !bare && (h < dp(138)); // çok alçak: yalnız ad ve düğmeler
+		labels();
 		title.setMaxLines((low || dial) ? 1 : 2);
 		titleSp = YoldaStyle.type(low ? 22 : dial ? 30 : 27) * YoldaStyle.textScale(getContext());
 		titleW = ((lp.width > 0) ? lp.width : w - lp.leftMargin) - lp.rightMargin;
@@ -292,6 +295,13 @@ public final class YoldaStage extends FrameLayout {
 		super.onDetachedFromWindow();
 		removeCallbacks(watch);
 		reel.stop();
+	}
+
+	private boolean tiny;
+
+	private void labels() {
+		tag.setVisibility((tiny || (tag.length() == 0)) ? GONE : VISIBLE);
+		sub.setVisibility((tiny || (sub.length() == 0)) ? GONE : VISIBLE);
 	}
 
 	private float titleSp;
@@ -327,12 +337,11 @@ public final class YoldaStage extends FrameLayout {
 			shown = i;
 			Item it = items.get(i);
 			tag.setText((it.tag() == null) ? "" : it.tag().toUpperCase(new Locale("tr")));
-			tag.setVisibility((it.tag() == null) ? GONE : VISIBLE);
 			title.setText(tidy(it.title()));
 			fitTitle();
 			boolean none = (it.sub() == null) || it.sub().isEmpty();
 			sub.setText(none ? "" : it.sub());
-			sub.setVisibility(none ? GONE : VISIBLE);
+			labels();
 			reel.setContentDescription("Öne çıkan: " + it.title());
 			refresh();
 		}
@@ -741,7 +750,8 @@ public final class YoldaStage extends FrameLayout {
 
 		private void fitAbove() {
 			if (wide || (texts.getHeight() <= 0)) return;
-			int text = tag.getHeight() + title.getLineHeight() * title.getMaxLines() + sub.getLineHeight() + buttons.getHeight() + dp(8 + 14 + 11);
+			float full = titleSp * getResources().getDisplayMetrics().scaledDensity / Math.max(1, title.getTextSize()); // küçülen adda resim büyümesin
+			int text = tag.getHeight() + Math.round(title.getLineHeight() * full) * title.getMaxLines() + sub.getLineHeight() + buttons.getHeight() + dp(8 + 14 + 11);
 			float a = Math.max(dp(48), words.getBottom() - text - dp(8 + 6));
 			if (Math.abs(a - above) < 2) return;
 			above = a;
@@ -883,6 +893,7 @@ public final class YoldaStage extends FrameLayout {
 
 		/** Radyo kadranı: büyük bir tekerleğin üst kenarı; istasyonlar çentik, ortada ışıklı ibre. */
 		private void dial(Canvas c, int n) {
+			if (tiny) return; // kadrana yer yok: ad ve ‹ Dinle ›
 			float w = getWidth(), h = getHeight(), cx = w / 2, st = stepPx();
 			float below = buttons.getHeight() + dp(12), above = Math.min(h * .45f, title.getBottom() + dp(8));
 			if (sub.getVisibility() == VISIBLE) above = Math.min(h * .5f, sub.getBottom() + dp(6));

@@ -1590,6 +1590,69 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	/** Yol tarifi şeridi alanı daraltınca da sahnenin düğmesi tam görünür, arama kutusunun altında kalmaz (27 Ara). */
+	@Test
+	public void sahneYolSeridiyle() {
+		List<String> fails = new ArrayList<>();
+		try {
+			for (String[] k : new String[][]{{"800x384", "metal"}, {"859x396", "liquid"}}) {
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				onMain(a -> {
+					YoldaMapsNav.simulate("300 m", "Atatürk Caddesi'ne sağa dönün", "18 dk · 12 km · Varış 14:32");
+					return null;
+				});
+				for (int pg = 0; pg < 4; pg++) {
+					int page = pg;
+					String nm = "sahne_serit_" + k[0] + "_" + new String[]{"radyo", "tv", "youtube", "muzik"}[pg];
+					onMain(a -> {
+						if (page < 2) ChannelsFragment.openSegment(a, page == 0);
+						else a.showFragment((page == 2) ? R.id.yolda_youtube : R.id.yolda_music);
+						return null;
+					});
+					boolean ok = waitFor(15_000, () -> onMain(a -> {
+						me.aap.fermata.ui.view.YoldaStage s = stage(a);
+						return (s != null) && s.isShown() && s.readyForTest();
+					}));
+					android.os.SystemClock.sleep(1500);
+					shot(nm);
+					if (!ok) {
+						if (page < 2) fails.add(nm + ": sahne yok");
+						continue;
+					}
+					String why = onMain(a -> {
+						if (!me.aap.fermata.ui.view.YoldaNavStrip.isShown()) return "yol şeridi yok";
+						View b = byDesc(stage(a), (page == 0) ? "Dinle" : (page == 3) ? "Çal" : "İzle");
+						if (b == null) return "düğme yok";
+						android.graphics.Rect r = new android.graphics.Rect();
+						if (!b.getGlobalVisibleRect(r) || (r.height() < b.getHeight() - 2)) return "düğme kesik " + r.height() + "/" + b.getHeight();
+						List<View> all = new ArrayList<>();
+						collectAll(a.getActiveFragment().getView(), all);
+						for (View v : all) {
+							if (!(v instanceof android.widget.EditText) || !v.isShown()) continue;
+							android.graphics.Rect q = new android.graphics.Rect();
+							if (v.getGlobalVisibleRect(q) && android.graphics.Rect.intersects(r, q)) return "düğme arama kutusunun altında";
+						}
+						return "";
+					});
+					if (!why.isEmpty()) fails.add(nm + ": " + why);
+				}
+			}
+		} finally {
+			onMain(a -> {
+				YoldaMapsNav.reset();
+				return null;
+			});
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
 	/** Ana ekrandaki TV, Radyo, YouTube ve Müzik kartları: destede sahne, Pano ve Tek Cam'da kendi resimleri; yazılar kesilmez. */
 	@Test
 	public void medyaKartlari() {
