@@ -209,7 +209,8 @@ public final class YoldaStationTile extends FrameLayout {
 		for (float sp = max; ; sp -= 1) {
 			p.setTextSize(sp * d);
 			boolean ok = true;
-			for (String s : name.split("\\s+")) ok &= p.measureText(s) <= w;
+			for (String s : name.split(" ")) // Android'de \\s bölünmez boşluğu da ayırıyor: "TRT FM" iki sözcük sayılıp "TRT F / M" bölünüyordu
+				 ok &= p.measureText(s) <= w;
 			if (ok) {
 				StaticLayout sl = StaticLayout.Builder.obtain(name, 0, name.length(), p, w).setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build();
 				ok = (sl.getLineCount() <= 2) && (sl.getHeight() <= h);
