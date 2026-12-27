@@ -164,7 +164,7 @@ public final class YoldaData {
 				: ("Mobil veri sınırına ulaşıldı: " + size(used) + ". Mobil veride video 360p oynayacak. Sürdürmek için Telefon durumu kartında Devam et");
 		YoldaLog.add("Veri: " + msg);
 		YoldaAlertLog.add(app, 'd', msg, YoldaRadar.lat, YoldaRadar.lon);
-		me.aap.fermata.ui.view.YoldaStyle.toast(app, "📶 " + msg);
-		YoldaSpeak.sayAlways(app, msg);
+		if (!YoldaRadar.notice(msg, 'd')) me.aap.fermata.ui.view.YoldaStyle.toast(app, "📶 " + msg);
+		YoldaSpeak.sayAlert(app, msg, false);
 	}
 }

@@ -41,7 +41,9 @@ import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.media.yt.YtMusic;
 import me.aap.fermata.media.yt.YtMusicItem;
+import me.aap.fermata.media.yt.YtOffline;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.YoldaDownloadButton;
 import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaNowPlaying;
 import me.aap.fermata.ui.view.YoldaSeekLine;
@@ -318,6 +320,9 @@ public final class YoldaRemote extends FrameLayout {
 
 	// ---- görünüm ----
 
+	/** Çalan şarkının indirme düğmesi (şarkı değilse gizli). */
+	private YoldaDownloadButton nowDl;
+
 	private YoldaRemote(MainActivityDelegate p, @Nullable YoldaRemote old) {
 		super(p.getContext());
 		phone = p;
@@ -431,6 +436,11 @@ public final class YoldaRemote extends FrameLayout {
 		sk.leftMargin = sk.rightMargin = YoldaKit.dp(c, 6);
 		times.addView(seek, sk);
 		times.addView(durTxt);
+		nowDl = new YoldaDownloadButton(c).ghost(); // çalan şarkıyı indir
+		LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(b48, b48);
+		dlp.leftMargin = YoldaKit.dp(c, 8);
+		times.addView(nowDl, dlp);
+		nowDl.bind(null);
 		times.setVisibility(GONE);
 		LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
 		tlp.topMargin = YoldaKit.dp(c, 6);
@@ -552,7 +562,8 @@ public final class YoldaRemote extends FrameLayout {
 		refreshNow();
 		if ((old != null) && old.queueMode) {
 			showQueue();
-		} else if ((old != null) && (old.shown != null) && (old.shownTab == tab) && old.shownQuery.equals(query())) {
+		} else if ((old != null) && (old.shown != null) && (old.shownTab == tab) && old.shownQuery.equals(query())
+				&& (query().length() >= 2)) {
 			if (tab == TAB_VIDEO) showVideos(old.shown);
 			else showSongs(old.shown, old.shownTitle);
 		} else {
@@ -674,6 +685,7 @@ public final class YoldaRemote extends FrameLayout {
 			return;
 		}
 		String title = null, sub = null;
+		YtMusic.Track song = null;
 		boolean playing = false;
 		String img = null;
 		int icon = R.drawable.yi_music;
@@ -682,6 +694,7 @@ public final class YoldaRemote extends FrameLayout {
 			playing = cb.isPlaying();
 			MediaLib.PlayableItem pi = c.getCurrentPlayable();
 			YtMusic.Track tr = (YoldaMusicPlayer.playingViaYoutube() || (pi instanceof YtMusicItem)) ? YoldaMusicPlayer.current() : null;
+			song = tr;
 			if (tr != null) {
 				title = tr.title();
 				sub = (tr.artist() != null) ? tr.artist() : "Müzik";
@@ -706,6 +719,7 @@ public final class YoldaRemote extends FrameLayout {
 		if (!sub.contentEquals(nowSub.getText())) nowSub.setText(sub);
 		if (at >= iconHold) showPlayIcon(playing);
 		showCover(c, img, icon, title);
+		nowDl.bind(song);
 		String[] fe = favEntry(c);
 		// favoriler kayıttan yalnız çalan değişince (ya da ★ basılınca) okunur
 		String fk = (fe != null) ? (fe[0] + '\n' + fe[2]) : null;
@@ -1091,8 +1105,14 @@ public final class YoldaRemote extends FrameLayout {
 		seq++;
 		if (tab == TAB_MUSIC) {
 			List<YtMusic.Track> rec = MusicFragment.recent(getContext());
-			if (rec.isEmpty()) message("Şarkı ya da sanatçı adını yaz, araçta çalsın");
-			else showSongs(rec.subList(0, Math.min(rec.size(), 12)), "Son dinlenenler");
+			List<YtMusic.Track> off = YtOffline.list();
+			if (rec.isEmpty() && off.isEmpty()) {
+				message("Şarkı ya da sanatçı adını yaz, araçta çalsın");
+				return;
+			}
+			results.removeAllViews();
+			if (!rec.isEmpty()) addSongs(rec.subList(0, Math.min(rec.size(), 12)), "Son dinlenenler");
+			if (!off.isEmpty()) addSongs(off, "İndirilenler");
 		} else if (tab == TAB_VIDEO) {
 			message("YouTube'da aramak istediğin videoyu yaz; seçtiğin video araç ekranında açılır");
 		} else if (tab == TAB_NAV) {
@@ -1289,6 +1309,7 @@ public final class YoldaRemote extends FrameLayout {
 		YoldaLog.add("Kumanda: favori araçta açılıyor: " + f.title());
 		boolean ok;
 		try {
+			YoldaNowPlaying.keepScreen();
 			ok = YoldaDeckFragment.openFavorite(c, f);
 		} catch (Throwable ex) {
 			YoldaLog.add("Kumanda: favori açılamadı: " + ex);
@@ -1480,24 +1501,29 @@ public final class YoldaRemote extends FrameLayout {
 	}
 
 	private void showSongs(List<YtMusic.Track> list, String title) {
+		results.removeAllViews();
+		addSongs(list, title);
+		keep(list, title);
+	}
+
+	private void addSongs(List<YtMusic.Track> list, String title) {
 		Context c = getContext();
 		List<YtMusic.Track> l = new ArrayList<>(list.subList(0, Math.min(list.size(), 20)));
-		results.removeAllViews();
 		section(title);
 		List<View> rows = new ArrayList<>();
 		for (int i = 0; i < l.size(); i++) {
 			int k = i;
 			YtMusic.Track tr = l.get(i);
-			LinearLayout right = YoldaKit.hbox(c);
-			right.addView(YoldaKit.round(c, R.drawable.yi_add, "Sıraya ekle: " + tr.title(), YoldaKit.Kind.GHOST, 48,
-					v -> enqueue(tr)));
+			LinearLayout right = YoldaKit.hbox(c); // satıra dokununca araçta çalar; sağda indir ve sıraya ekle
+			YoldaDownloadButton dl = new YoldaDownloadButton(c).ghost();
+			dl.bind(tr);
+			right.addView(dl, new LinearLayout.LayoutParams(YoldaKit.dp(c, 48), YoldaKit.dp(c, 48)));
 			LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(YoldaKit.dp(c, 48), YoldaKit.dp(c, 48));
 			pp.leftMargin = YoldaKit.dp(c, 8);
-			right.addView(YoldaKit.round(c, R.drawable.yi_play, "Araçta çal: " + tr.title(), YoldaKit.Kind.ACCENT, 48,
-					v -> playSong(l, k)), pp);
+			right.addView(YoldaKit.round(c, R.drawable.yi_add, "Sıraya ekle: " + tr.title(), YoldaKit.Kind.GHOST, 48,
+					v -> enqueue(tr)), pp);
 			rows.add(YoldaKit.row(c, R.drawable.yi_music, YoldaKit.accent(c), tr.title(), songSub(tr), right, v -> playSong(l, k)));
 		}
-		keep(list, title);
 		for (int i = 0; i < rows.size(); i++) art(rows.get(i), l.get(i).thumb(), i);
 		results.addView(YoldaKit.list(c, rows), new LinearLayout.LayoutParams(-1, -2));
 	}
@@ -1614,6 +1640,7 @@ public final class YoldaRemote extends FrameLayout {
 		}
 		YtMusic.Track tr = list.get(idx);
 		YoldaLog.add("Kumanda: şarkı araçta açılıyor: " + tr.title());
+		YoldaNowPlaying.keepScreen(); // araçtaki sayfa değişmesin
 		MusicFragment.playTracks(c, list, idx);
 		sent("“" + tr.title() + "” araçta çalıyor", c, tr.title());
 	}
@@ -1664,6 +1691,7 @@ public final class YoldaRemote extends FrameLayout {
 		}
 		YoldaLog.add("Kumanda: kanal araçta açılıyor: " + pi.getName());
 		try {
+			if (!pi.isVideo()) YoldaNowPlaying.keepScreen();
 			if (c.getBody() != null) c.getBody().playItem(pi);
 			else c.getMediaSessionCallback().playItem(pi, 0);
 			sent("“" + pi.getName() + "” araçta açılıyor", c, pi.getName());
@@ -1786,6 +1814,19 @@ public final class YoldaRemote extends FrameLayout {
 	@VisibleForTesting
 	void toggleFavForTest() {
 		toggleFav();
+	}
+
+	/** Şarkı satırlarındaki indirme düğmesi sayısı. */
+	@VisibleForTesting
+	int downloadsForTest() {
+		return countDownloads(results);
+	}
+
+	private static int countDownloads(View v) {
+		if (v instanceof YoldaDownloadButton) return (v.getVisibility() == VISIBLE) ? 1 : 0;
+		int n = 0;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) n += countDownloads(g.getChildAt(i));
+		return n;
 	}
 
 	@VisibleForTesting

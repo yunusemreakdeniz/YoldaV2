@@ -279,9 +279,9 @@ public final class YoldaNavStrip extends LinearLayout {
 		setGravity(Gravity.CENTER_VERTICAL);
 		setPadding(dp(8), 0, dp(10), 0);
 		GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{
-				androidx.core.graphics.ColorUtils.blendARGB(th.base | 0xFF000000, th.accent | 0xFF000000, 0.16f) & 0xF2FFFFFF,
-				androidx.core.graphics.ColorUtils.blendARGB(th.base | 0xFF000000, 0xFFFFFFFF, 0.06f) & 0xF2FFFFFF});
-		g.setCornerRadius(dp(20));
+				androidx.core.graphics.ColorUtils.blendARGB(th.base | 0xFF000000, th.accent | 0xFF000000, 0.22f) & 0xC4FFFFFF,
+				androidx.core.graphics.ColorUtils.blendARGB(th.base | 0xFF000000, 0xFFFFFFFF, 0.08f) & 0x9CFFFFFF});
+		g.setCornerRadius(dp(999)); // yanındaki üst kapsül gibi tam yuvarlak cam
 		g.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
 		YoldaGlass.paint(this, g);
 		setClickable(true);
@@ -296,7 +296,7 @@ public final class YoldaNavStrip extends LinearLayout {
 		int ap = dp(8);
 		arrow.setPadding(ap, ap, ap, ap);
 		GradientDrawable ab = new GradientDrawable();
-		ab.setCornerRadius(dp(14));
+		ab.setCornerRadius(dp(999));
 		ab.setColor(YoldaStyle.alpha(th.accent, 0.28f));
 		YoldaGlass.paintSoft(arrow, ab);
 		arrow.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -326,7 +326,7 @@ public final class YoldaNavStrip extends LinearLayout {
 		rb.setColor(0xFFFDBA74);
 		radar.setBackground(rb);
 		addView(radar, new LayoutParams(-2, dp(inSlot ? 32 : 36)));
-		if (inSlot) setPadding(dp(6), 0, dp(8), 0);
+		if (inSlot) setPadding(dp(5), 0, dp(10), 0);
 	}
 
 	/** Şerit sayfanın üst payının içinde (sayfa kendi payını alıyorsa onun altında). */

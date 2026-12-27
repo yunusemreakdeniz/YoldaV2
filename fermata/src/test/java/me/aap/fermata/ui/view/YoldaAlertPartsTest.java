@@ -25,6 +25,20 @@ public class YoldaAlertPartsTest {
 		is("Okul bölgesi, yavaşla", -1, "Okul bölgesi, yavaşla", 0);
 	}
 
+	/** Aynı anda gelen uyarılar: önemli olan öne geçer, eşit olan bekler; bekleyen mesafe uyarısı bayatlar. */
+	@Test
+	public void sira() {
+		YoldaAlertOverlay.Note mola = new YoldaAlertOverlay.Note("mola", false, 'f', 0), hava = new YoldaAlertOverlay.Note("hava", false, 'w', 0),
+				radar = new YoldaAlertOverlay.Note("500", false, 'r', 0), yakin = new YoldaAlertOverlay.Note("150", true, 'r', 0),
+				kasis = new YoldaAlertOverlay.Note("kasis", false, 'h', 0);
+		org.junit.Assert.assertTrue(YoldaAlertOverlay.interrupts(mola, radar));
+		org.junit.Assert.assertTrue(YoldaAlertOverlay.interrupts(radar, yakin));
+		org.junit.Assert.assertFalse(YoldaAlertOverlay.interrupts(mola, hava));
+		org.junit.Assert.assertFalse(YoldaAlertOverlay.interrupts(radar, kasis));
+		org.junit.Assert.assertTrue(hava.fresh(20_000));
+		org.junit.Assert.assertFalse(kasis.fresh(6_000));
+	}
+
 	/** Dar yol şeridi: varış satırı kesilmez, kısalır. */
 	@Test
 	public void dardaVaris() {

@@ -1978,7 +1978,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		if (!(i instanceof me.aap.fermata.media.radio.YoldaStreamItem) || (yoldaAltUrl == null)
 				|| !yoldaAltUrl.equals(((me.aap.fermata.media.radio.YoldaStreamItem) i).getStreamUrl()))
 			yoldaAltName = yoldaAltUrl = null; // başka bir şey açıldı: yedek deneme zinciri biter
-		if (i instanceof me.aap.fermata.media.radio.YoldaStreamItem) { // TV / radyo: sitedeki şarkı dursun
+		// TV / radyo / dosya: sitedeki şarkı dursun. Yalnız internet radyosunda yapılıyordu; TV kanalı açıkken aracın
+		// önceki / sonraki tuşları kanal yerine arkadaki şarkıyı değiştiriyordu (araç, 27 Ara)
+		if (!(i instanceof me.aap.fermata.media.yt.YtMusicItem) && !(i instanceof me.aap.fermata.media.lib.ExtPlayable)) {
 			try {
 				me.aap.fermata.ui.fragment.YoldaMusicPlayer.stopForOther("yayın");
 			} catch (Throwable ignore) {

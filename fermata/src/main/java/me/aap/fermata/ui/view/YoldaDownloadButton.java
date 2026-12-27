@@ -42,6 +42,12 @@ public final class YoldaDownloadButton extends androidx.appcompat.widget.AppComp
 		refresh();
 	}
 
+	/** Yanındaki yuvarlak düğmelerle aynı cam zemin (telefon kumandası). */
+	public YoldaDownloadButton ghost() {
+		YoldaKit.ghostBg(this);
+		return this;
+	}
+
 	/** Düğmenin şarkısı; null ise düğme gizlenir. */
 	public void bind(@Nullable YtMusic.Track t) {
 		if ((t != null) && (track != null) && t.id().equals(track.id())) return;

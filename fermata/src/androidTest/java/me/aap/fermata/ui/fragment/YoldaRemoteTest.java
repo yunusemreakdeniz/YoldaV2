@@ -160,8 +160,11 @@ public class YoldaRemoteTest {
 		boolean found = waitFor(45_000, () -> onMain(a -> YoldaRemote.find(a).rowsForTest() > 0));
 		Assume.assumeTrue("Şarkı araması sonuç vermedi (ağ)", found);
 		shot("kumanda_sarki_sonuc");
+		assertTrue("Şarkı satırlarında indirme düğmesi olmalı", onMain(a -> YoldaRemote.find(a).downloadsForTest() > 0));
+		onMain(a -> me.aap.fermata.ui.view.YoldaNowPlaying.hide(a));
 		assertTrue(onMain(a -> YoldaRemote.find(a).clickFirstForTest()));
 		assertTrue("Şarkı hedefte açılmalı", waitFor(10_000, () -> YoldaMusicPlayer.nowPlayingId() != null));
+		assertFalse("Kumandadan seçilen şarkı araçta büyük oynatıcıyı açmamalı", onMain(me.aap.fermata.ui.view.YoldaNowPlaying::isShown));
 		assertTrue("Telefonda onay", onMain(a -> YoldaRemote.find(a).sentForTest().toString().contains("araçta çalıyor")));
 	}
 

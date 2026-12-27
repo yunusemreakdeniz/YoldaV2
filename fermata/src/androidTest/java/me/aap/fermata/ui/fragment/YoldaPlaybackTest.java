@@ -219,6 +219,52 @@ public class YoldaPlaybackTest {
 		return n;
 	}
 
+	/**
+	 * TV açıkken aracın önceki / sonraki tuşları kanal değiştirir (kullanıcı 27 Ara: arkadaki şarkı değişiyordu). Önce
+	 * YouTube Music'te şarkı çalarken kanala geçilir, sonra tuşa basılır.
+	 */
+	@Test
+	public void tvAcikkenTusKanalDegistirir() throws Exception {
+		MediaLib.PlayableItem tv = channel("TRT 1");
+		java.lang.reflect.Field broken = YoldaMusicPlayer.class.getDeclaredField("directBrokenAt");
+		broken.setAccessible(true);
+		YoldaMusicPlayer.markDirectBroken("test"); // şarkı site yolundan çalsın
+		try {
+			onMain(a -> {
+				YoldaMusicPlayer.play(a, List.of(new YtMusic.Track("https://music.youtube.com/watch?v=cpp69ghR1IM", "Şımarık", "Tarkan", null, 236),
+						new YtMusic.Track("https://music.youtube.com/watch?v=Bz5kYwfLgPk", "Dudu", "Tarkan", null, 278)), 0, false);
+				return null;
+			});
+			assertTrue("Şarkı site yolunda olmalı", YoldaMusicPlayer.playingViaYoutube());
+			waitIdle(4000);
+			onMain(a -> {
+				a.getBody().playItem(tv);
+				return null;
+			});
+			assertFalse("Kanal açılınca müziğin sırası bırakılmalı", YoldaMusicPlayer.playingViaYoutube());
+			waitIdle(3000);
+			onMain(a -> {
+				a.getMediaSessionCallback().onSkipToNext();
+				return null;
+			});
+			String was = tv.getId();
+			boolean moved = waitFor(20_000, () -> onMain(a -> {
+				MediaLib.PlayableItem op = me.aap.fermata.media.service.MediaSessionCallback.yoldaOpeningItem();
+				MediaLib.PlayableItem now = (op != null) ? op : a.getCurrentPlayable();
+				return (now != null) && now.isStream() && !was.equals(now.getId());
+			}));
+			Log.i(TAG, "Tuştan sonra: " + onMain(a -> String.valueOf(a.getCurrentPlayable())));
+			assertFalse("Tuş müziği başlatmamalı", YoldaMusicPlayer.playingViaYoutube());
+			assertTrue("Tuş sonraki kanala geçmeli", moved);
+		} finally {
+			broken.setLong(null, 0);
+			onMain(a -> {
+				a.getControlPanel().closePlayer();
+				return null;
+			});
+		}
+	}
+
 	/** Kanal değişince oynatıcı çubuğunda yeni kanalın adı hemen görünür (çalmaya başlamasını beklemeden). */
 	@Test
 	public void kanalDegisinceAdHemenGuncellenir() {

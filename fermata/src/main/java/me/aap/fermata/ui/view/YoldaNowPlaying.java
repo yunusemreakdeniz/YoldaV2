@@ -427,7 +427,16 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		show(a);
 	}
 
+	private static volatile long keepUntil;
+
+	/** Telefon kumandasından açılan içerik: araçtaki sayfa olduğu gibi kalsın, büyük oynatıcı kendiliğinden açılmasın. */
+	public static void keepScreen() {
+		keepUntil = android.os.SystemClock.elapsedRealtime() + 2500;
+	}
+
 	public static void show(MainActivityDelegate a) {
+		// tam ekran video varken müzik açıldıysa ekranda duran görüntü kalırdı: o durumda oynatıcı gelir
+		if ((android.os.SystemClock.elapsedRealtime() < keepUntil) && !a.yoldaVideoOnScreen()) return;
 		View host = a.findViewById(R.id.main_activity);
 		if (!(host instanceof ConstraintLayout cl)) return;
 		if (find(cl) != null) return;

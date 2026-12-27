@@ -140,8 +140,8 @@ public final class YoldaWeatherWatch {
 		} catch (Throwable ex) {
 			YoldaLog.add("Hava bildirimi gönderilemedi: " + ex);
 		}
-		YoldaStyle.toast(app, "🌦 " + msg);
+		if (!YoldaRadar.notice(msg, 'w')) YoldaStyle.toast(app, "🌦 " + msg);
 		YoldaAlertLog.add(app, 'w', msg, YoldaRadar.lat, YoldaRadar.lon); // uyarı geçmişi
-		if (YoldaRadar.voice(app)) YoldaSpeak.sayAlways(app, msg);
+		if (YoldaRadar.voice(app)) YoldaSpeak.sayAlert(app, msg, false);
 	}
 }

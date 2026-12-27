@@ -740,22 +740,30 @@ public final class YoldaRadar {
 		YoldaAlertLog.add(ctx, kind, text, lat, lon); // uyarı geçmişi
 		YoldaLog.add("Radar uyarısı: " + text);
 		beep(urgent);
-		if (!screenAlert(text, urgent)) YoldaStyleToast.show(ctx, "⚠ " + text);
-		if (voice(ctx)) App.get().getHandler().postDelayed(() -> YoldaSpeak.sayAlways(ctx, text), 350);
+		if (!screenAlert(text, urgent, kind)) YoldaStyleToast.show(ctx, "⚠ " + text);
+		if (voice(ctx)) App.get().getHandler().postDelayed(() -> YoldaSpeak.sayAlert(ctx, text, urgent), 350);
+	}
+
+	/**
+	 * Hava ve veri uyarısı da sürüş uyarılarıyla aynı camda ve sırayla (önceden altta ayrı bir yazıydı, radar uyarısıyla
+	 * aynı anda iki yazı çıkıyordu). @return açık ekran varsa true
+	 */
+	public static boolean notice(String text, char kind) {
+		return screenAlert(text, false, kind);
 	}
 
 	/**
 	 * Radar uyarısı her ekranda: kenarlarda kırmızı ışık, ortada uyarı kartı (5 sn, ✕ ile kapanır). Hız sınırı
 	 * soldaki göstergede kalır. @return gösterildiyse true
 	 */
-	private static boolean screenAlert(String text, boolean urgent) {
+	private static boolean screenAlert(String text, boolean urgent, char kind) {
 		boolean shown = false;
 		for (Context c : liveUis()) { // açık her ekranda (araç ve telefon)
 			try {
 				me.aap.fermata.ui.activity.MainActivityDelegate a = me.aap.fermata.ui.activity.MainActivityDelegate.get(c);
 				App.get().getHandler().post(() -> {
 					try {
-						me.aap.fermata.ui.view.YoldaAlertOverlay.show(a, "⚠ " + text, urgent);
+						me.aap.fermata.ui.view.YoldaAlertOverlay.show(a, "⚠ " + text, urgent, kind);
 					} catch (Throwable ex) {
 						Log.e(ex, "Radar uyarısı gösterilemedi");
 					}

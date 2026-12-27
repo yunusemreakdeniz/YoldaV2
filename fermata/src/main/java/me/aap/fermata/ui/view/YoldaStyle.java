@@ -687,7 +687,7 @@ public final class YoldaStyle {
 	/** @param holdMs ekranda kalma süresi */
 	public static void toast(Context ctx, String text, long holdMs) {
 		// tema değişince ekran yeniden kuruluyor: yazı o bittikten sonra eklensin
-		me.aap.utils.app.App.get().getHandler().postDelayed(() -> toastNow(ctx, text, holdMs), 120);
+		me.aap.utils.app.App.get().getHandler().postDelayed(() -> toastNow(ctx, text, holdMs, 0), 120);
 	}
 
 	/** Son bilgi yazısını gösteren ekran: arka plandan (hava uyarısı, servis) gelen yazı da ona düşer. */
@@ -698,8 +698,9 @@ public final class YoldaStyle {
 		lastHost = new java.lang.ref.WeakReference<>(a);
 	}
 
-	private static void toastNow(Context ctx0, String text, long holdMs) {
+	private static void toastNow(Context ctx0, String text, long holdMs, int waited) {
 		try {
+			boolean own = true;
 			me.aap.fermata.ui.activity.MainActivityDelegate a;
 			var df = (ctx0.getApplicationContext() == ctx0) ? null // uygulama bağlamında arama yapma (hata günlüğü basıyor)
 					: me.aap.fermata.ui.activity.MainActivityDelegate.getActivityDelegate(ctx0);
@@ -709,8 +710,15 @@ public final class YoldaStyle {
 			} else {
 				a = lastHost.get(); // uygulama bağlamı (servis): açık ekran varsa ona
 				if (a == null) return;
+				own = false;
 			}
 			if (a == null) return;
+			// kullanıcının dokunuşuna yanıt değilse sırasını bekler: ekranda uyarı ya da yeni çıkmış bir yazı varken binmesin
+			if (!own && (waited < 40) && (YoldaAlertOverlay.isShown(a)
+					|| (android.os.SystemClock.elapsedRealtime() - lastToastAt < 1500))) {
+				me.aap.utils.app.App.get().getHandler().postDelayed(() -> toastNow(ctx0, text, holdMs, waited + 1), 500);
+				return;
+			}
 			Context ctx = a.getContext();
 			View host = a.findViewById(me.aap.fermata.R.id.main_activity);
 			if (!(host instanceof androidx.constraintlayout.widget.ConstraintLayout cl)) return;

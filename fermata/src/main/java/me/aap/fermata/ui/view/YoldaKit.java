@@ -672,6 +672,11 @@ public final class YoldaKit {
 		return YoldaGlass.primaryInk(c, PRIMARY_INK);
 	}
 
+	/** Yuvarlak ikincil düğmenin zemini. */
+	static void ghostBg(View v) {
+		YoldaGlass.show(v, kindBg(v.getContext(), Kind.GHOST));
+	}
+
 	private static Drawable kindBg(Context c, Kind k) {
 		return switch (k) {
 			case PRIMARY -> primaryFill(c, 999);

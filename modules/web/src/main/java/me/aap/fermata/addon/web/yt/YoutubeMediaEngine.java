@@ -113,7 +113,17 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		web.videoPlaying();
 	}
 
+	/**
+	 * Oynatıcıda artık başka bir şey var mı. Eski sayfa susturulunca gönderdiği "durdu" haberi, yerine açılan inmiş
+	 * şarkıyı duraklatıyordu (araç günlüğü 27 Ara 18:50).
+	 */
+	private boolean replaced() {
+		MediaEngine now = cb.getEngine();
+		return (now != null) && (now != this) && !((now instanceof YoutubeMediaEngine ye) && (ye.web == web));
+	}
+
 	void ended() {
+		if (replaced()) return;
 		current = end;
 		qualityUrl = null;
 		cb.onEngineEnded(this);
@@ -128,6 +138,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	}
 
 	void paused() {
+		if (replaced()) return;
 		ignorePause = true;
 		cb.onPause();
 		ignorePause = false;

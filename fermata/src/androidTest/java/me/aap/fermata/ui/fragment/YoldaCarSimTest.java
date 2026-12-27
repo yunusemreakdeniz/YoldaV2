@@ -2379,6 +2379,117 @@ public class YoldaCarSimTest {
 		return b.toString();
 	}
 
+	private static String alertState(MainActivityDelegate a) {
+		me.aap.fermata.ui.view.YoldaAlertOverlay o = alertView(a);
+		return ((o == null) || !me.aap.fermata.ui.view.YoldaAlertOverlay.isShown(a)) ? "" : o.stateForTest();
+	}
+
+	private static int[] alertBox(MainActivityDelegate a) {
+		View c = alertView(a).getChildAt(0);
+		return new int[]{c.getLeft(), c.getTop(), c.getWidth(), c.getHeight()};
+	}
+
+	/**
+	 * Üst üste gelen uyarılar (kullanıcı 27 Ara): aynı camda sırayla okunur, önemli olan öne geçer; cam ana sayfada ve
+	 * sütunun gizli olduğu tam alanda aynı yerde ve aynı boyda. Yol tarifi şeridi hap biçiminde.
+	 */
+	@Test
+	public void uyarilarSirayla() {
+		List<String> fails = new ArrayList<>();
+		boolean gps = YoldaRadar.ignoreGps;
+		try {
+			shell("settings put global animator_duration_scale 1");
+			YoldaRadar.ignoreGps = true;
+			for (String[] k : new String[][]{{"870x402", "liquid"}, {"800x384", "metal"}}) {
+				String nm = k[0] + "_" + k[1];
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				String mola = "2 saattir ara vermeden sürüyorsun. Bir mola iyi gelir", hava = "Yağmur başladı, yol kaygan olabilir. Takip mesafeni artır ve hızını düşür",
+						radar = "500 metre sonra radar, hız sınırı 70";
+				String[] st = onMain(a -> {
+					YoldaRadar.ahead = null;
+					YoldaRadar.speed = 60;
+					String[] r = new String[3];
+					me.aap.fermata.ui.view.YoldaAlertOverlay.show(a, mola, false, 'f');
+					me.aap.fermata.ui.view.YoldaAlertOverlay.show(a, hava, false, 'w');
+					r[0] = alertState(a);
+					me.aap.fermata.ui.view.YoldaAlertOverlay.show(a, radar, false, 'r');
+					r[1] = alertState(a);
+					int n = 0;
+					ViewGroup g = a.findViewById(R.id.main_activity);
+					for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaAlertOverlay) n++;
+					r[2] = String.valueOf(n);
+					return r;
+				});
+				if (!st[0].equals(mola + " +1")) fails.add(nm + ": hava uyarısı molanın sırasını beklemeli: " + st[0]);
+				if (!st[1].equals(radar + " +2")) fails.add(nm + ": radar öne geçmeli, ikisi beklemeli: " + st[1]);
+				if (!"1".equals(st[2])) fails.add(nm + ": ekranda tek uyarı camı olmalı: " + st[2]);
+				android.os.SystemClock.sleep(900);
+				int[] w0 = onMain(YoldaCarSimTest::alertBox);
+				if (!waitFor(9000, () -> onMain(YoldaCarSimTest::alertState).startsWith(mola))) fails.add(nm + ": kesilen mola uyarısı geri gelmedi: " + onMain(YoldaCarSimTest::alertState));
+				if (!waitFor(9000, () -> onMain(YoldaCarSimTest::alertState).startsWith(hava))) fails.add(nm + ": hava uyarısı sırası gelince çıkmadı: " + onMain(YoldaCarSimTest::alertState));
+				android.os.SystemClock.sleep(600);
+				int[] w1 = onMain(a -> (alertView(a) == null) ? null : alertBox(a));
+				shot("uyari_sira_" + nm);
+				if (w1 != null) {
+					if (!java.util.Arrays.equals(w0, w1)) fails.add(nm + ": uyarı camı aynı boyda kalmalı " + java.util.Arrays.toString(w0) + " / " + java.util.Arrays.toString(w1));
+					String cut = onMain(a -> (alertView(a) == null) ? "" : cutText(alertView(a)));
+					if (!cut.isEmpty()) fails.add(nm + ": " + cut);
+				}
+				if (!waitFor(12_000, () -> onMain(YoldaCarSimTest::alertState).isEmpty())) fails.add(nm + ": uyarılar bitince cam kapanmalı");
+				// tam alan: sol sütun gizli, uyarı yine aynı yerde
+				onMain(a -> {
+					a.showFragment(R.id.yolda_radar_fragment);
+					return null;
+				});
+				waitIdle(2000);
+				onMain(a -> {
+					a.setYoldaAreaFull(true);
+					return null;
+				});
+				waitIdle(1200);
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaAlertOverlay.show(a, radar, false, 'r');
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				int[] w2 = onMain(a -> (alertView(a) == null) ? null : alertBox(a));
+				shot("uyari_tam_alan_" + nm);
+				if ((w2 != null) && !java.util.Arrays.equals(w0, w2)) fails.add(nm + ": tam alanda uyarı başka boyda " + java.util.Arrays.toString(w0) + " / " + java.util.Arrays.toString(w2));
+				onMain(a -> {
+					if (alertView(a) != null) alertView(a).dismiss();
+					a.setYoldaAreaFull(false);
+					a.showFragment(R.id.home_fragment);
+					YoldaMapsNav.simulate("350 m", "Sola dön · Kuşdili Caddesi", "21 dk · 6,7 km · varış 14:24");
+					return null;
+				});
+				waitIdle(2500);
+				shot("yol_hap_" + nm);
+				onMain(a -> {
+					a.showFragment(R.id.yolda_radar_fragment);
+					return null;
+				});
+				waitIdle(2500);
+				shot("yol_hap_sayfa_" + nm);
+				onMain(a -> {
+					YoldaMapsNav.reset();
+					YoldaMapsNav.simulateRemoved();
+					return null;
+				});
+			}
+		} finally {
+			YoldaRadar.ignoreGps = gps;
+			YoldaRadar.ahead = null;
+			YoldaRadar.speed = -1;
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
 	private void alertShot(String nm, String tag, YoldaRadarCore.Ahead ah, int speed, String text, boolean urgent, char kind, List<String> fails) {
 		onMain(a -> {
 			YoldaRadar.ahead = ah;

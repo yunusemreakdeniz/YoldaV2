@@ -51,6 +51,31 @@ public final class YoldaAlertOverlay extends FrameLayout {
 	private static final int[] LIGHT = {0xFFFFAA3C, 0xFFFF4A3C, 0xFF4ADE80, 0xFF60A5FA};
 	private static final int[][] FILL = {{0xFFC2761C, 0xFF5C3310}, {0xFFD7352A, 0xFF7C1512}, {0xFF2C9A5A, 0xFF11492B}, {0xFF2E6FC4, 0xFF143563}};
 
+	/** Sırada bekleyen uyarı varken okunan uyarının ekranda kaldığı en az süre. */
+	private static final long READ_MS = 3500;
+
+	/** Bir uyarı: cümlesi, acil mi, türü ({@link YoldaRadar#alertKind}; w hava, d veri) ve geldiği an. */
+	record Note(String text, boolean urgent, char kind, long at) {
+		/** Önem: 3 acil, 2 yol (radar, ortalama hız, bölge, tehlike), 1 bilgi (mola, hava, veri). */
+		int rank() {
+			return urgent ? 3 : switch (kind) {
+				case 'f', 'w', 'd' -> 1;
+				default -> 2;
+			};
+		}
+
+		/** Bekleyen uyarı hâlâ anlamlı mı: "500 metre sonra" birkaç saniyede geçer, bilgi bir dakika bekleyebilir. */
+		boolean fresh(long now) {
+			return now - at < ((rank() == 1) ? 60_000 : 5_000);
+		}
+	}
+
+	/** Yeni uyarı ekrandakinin yerine hemen geçsin mi (yoksa sıraya girer): daha önemliyse ya da ikisi de radarsa. */
+	@VisibleForTesting
+	static boolean interrupts(Note now, Note next) {
+		return (next.rank() > now.rank()) || ((next.kind() == 'r') && (now.kind() == 'r'));
+	}
+
 	/** Uyarı cümlesinin parçaları: kalan yol (-1 bilinmiyor), ne olduğu, sınır (0 yok). */
 	record Parts(int meters, String what, int limit) {
 	}
@@ -94,7 +119,10 @@ public final class YoldaAlertOverlay extends FrameLayout {
 	private Shader top, bottom, left, right;
 	private int shaded;
 	private Parts parts;
-	private boolean urgent, passed;
+	private Note note;
+	/** Ekrandaki okunurken gelenler: aynı camda sırayla gösterilir, üst üste binmez. */
+	private final java.util.ArrayDeque<Note> waiting = new java.util.ArrayDeque<>();
+	private boolean passed;
 	private long shownAt;
 	/** Canlı izlenen radar (yoksa Long.MIN_VALUE) ve gösterilen kalan yol. */
 	private long cam = Long.MIN_VALUE;
@@ -116,16 +144,21 @@ public final class YoldaAlertOverlay extends FrameLayout {
 	}
 
 	public static boolean show(MainActivityDelegate a, String text, boolean urgent) {
+		return show(a, text, urgent, YoldaRadar.alertKind);
+	}
+
+	public static boolean show(MainActivityDelegate a, String text, boolean urgent, char kind) {
+		Note n = new Note(text, urgent, kind, SystemClock.uptimeMillis());
 		View host = a.findViewById(R.id.main_activity);
 		if (!(host instanceof ConstraintLayout cl)) return false;
 		YoldaAlertOverlay old = find(cl);
-		if (old != null) { // yenisi geldi: aynı camda bilgi değişir, süre yeniden başlar
-			old.bind(text, urgent);
+		if (old != null) {
+			old.offer(n);
 			return true;
 		}
 		YoldaAlertOverlay v = new YoldaAlertOverlay(a, cl);
 		v.setTag(TAG_KEY, Boolean.TRUE);
-		v.bind(text, urgent);
+		v.bind(n);
 		ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, 0);
 		lp.startToStart = lp.endToEnd = lp.topToTop = lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
 		v.setElevation(v.dp(50)); // videonun ve kapsülün üstünde
@@ -134,10 +167,50 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		return true;
 	}
 
-	/** Araçta sol sütunun sağ kenarı (px): hız ve sınır göstergesi örtülmez. */
+	/** Ekranda bir uyarı varken gelen: önemliyse hemen yerine geçer, değilse sırasını bekler. */
+	private void offer(Note n) {
+		long now = SystemClock.uptimeMillis(), seen = now - shownAt;
+		if (n.text().equals(note.text())) { // aynı uyarı: süresi yeniden başlar
+			bind(n);
+			return;
+		}
+		for (Note w : waiting) if (w.text().equals(n.text())) return;
+		boolean over = interrupts(note, n);
+		if (over || passed || ((seen >= READ_MS) && waiting.isEmpty() && !near())) {
+			if (over && (note.rank() == 1) && (seen < READ_MS)) waiting.addFirst(note); // okunamadan kesildi: sonra yine
+			bind(n);
+			return;
+		}
+		waiting.addLast(n);
+		while (waiting.size() > 3) waiting.removeFirst();
+		removeCallbacks(close);
+		postDelayed(close, Math.max(0, READ_MS - seen));
+	}
+
+	/** Sıradaki geçerli uyarı; yoksa cam kapanır. */
+	private void finish() {
+		long now = SystemClock.uptimeMillis();
+		for (Note n = waiting.pollFirst(); n != null; n = waiting.pollFirst()) {
+			if (!n.fresh(now)) continue;
+			bind(n);
+			return;
+		}
+		dismiss();
+	}
+
+	/** Test: ekrandaki uyarı ve bekleyen sayısı. */
+	@VisibleForTesting
+	public String stateForTest() {
+		return note.text() + " +" + waiting.size();
+	}
+
+	/**
+	 * Araçta sol sütunun sağ kenarı (px): hız ve sınır göstergesi örtülmez. Sütun gizliyken de (tam ekran video, tam
+	 * alan) aynı yer bırakılır: uyarı bir geniş bir dar çıkıyordu, artık her ekranda aynı yerde ve aynı boyda.
+	 */
 	private static int leftOf(MainActivityDelegate a, View host) {
 		View r = a.getYoldaRail();
-		if ((r == null) || !r.isShown() || (r.getWidth() <= 0)) return 0;
+		if ((r == null) || (r.getWidth() <= 0) || !(r.isShown() || YoldaStyle.v5Wanted(host.getContext()))) return 0;
 		int[] h = new int[2], l = new int[2];
 		host.getLocationInWindow(h);
 		r.getLocationInWindow(l);
@@ -175,7 +248,9 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		card = new LinearLayout(ctx);
 		card.setOrientation(LinearLayout.VERTICAL);
 		card.setClickable(true);
-		card.setOnClickListener(v -> dismiss());
+		card.setOnClickListener(v -> finish());
+		card.setGravity(Gravity.CENTER_VERTICAL);
+		if (roomy) card.setMinimumHeight(box + dp(56)); // yol çizgisi olan ve olmayan uyarı aynı boyda
 		card.setPadding(dp(16), dp(12), dp(8), dp(12));
 		bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, fill);
 		bg.setCornerRadius(dp(32));
@@ -232,7 +307,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		x.setImageTintList(ColorStateList.valueOf(0xE6FFFFFF));
 		x.setPadding(dp(14), dp(14), dp(14), dp(14));
 		x.setContentDescription("Uyarıyı kapat");
-		x.setOnClickListener(v -> dismiss());
+		x.setOnClickListener(v -> finish());
 		row.addView(x, new LinearLayout.LayoutParams(dp(52), dp(52)));
 		card.addView(row, new LinearLayout.LayoutParams(-1, -2));
 
@@ -272,11 +347,18 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		post(live);
 	}
 
-	private void bind(String text, boolean urgent) {
-		this.urgent = urgent;
+	private void bind(Note n) {
+		boolean change = (note != null) && !n.text().equals(note.text());
+		note = n;
+		String text = n.text();
+		boolean urgent = n.urgent();
 		passed = false;
 		parts = parse(text);
-		char kind = YoldaRadar.alertKind;
+		char kind = n.kind();
+		if (change) { // yazı yumuşakça değişsin
+			card.getChildAt(0).setAlpha(.2f);
+			card.getChildAt(0).animate().alpha(1f).setDuration(220).start();
+		}
 		YoldaRadarCore.Ahead ah = (kind == 'r') ? YoldaRadar.ahead : null;
 		cam = (ah != null) ? ah.cam().id() : Long.MIN_VALUE;
 		meters = (ah != null) ? ah.meters() : parts.meters();
@@ -289,14 +371,17 @@ public final class YoldaAlertOverlay extends FrameLayout {
 			case 'r', 'a' -> R.drawable.yi_radar;
 			case 'f' -> R.drawable.yi_coffee;
 			case 'z' -> R.drawable.yi_person;
+			case 'w' -> R.drawable.yi_rain;
+			case 'd' -> R.drawable.yi_globe;
 			default -> R.drawable.yi_car;
 		});
 		card.setContentDescription("Uyarı: " + text.replace("⚠", "").trim());
-		paintTone((kind == 'f') ? BLUE : (urgent ? RED : AMBER), shownAt != 0);
+		paintTone((n.rank() == 1) ? BLUE : (urgent ? RED : AMBER), shownAt != 0);
 		words();
+		invalidate(); // kenar ışığı bilgi yazısından sonra gelen radarda yeniden başlasın
 		shownAt = SystemClock.uptimeMillis();
 		removeCallbacks(close);
-		postDelayed(close, SHOW_MS);
+		postDelayed(close, waiting.isEmpty() ? SHOW_MS : READ_MS);
 	}
 
 	private void words() {
@@ -315,9 +400,10 @@ public final class YoldaAlertOverlay extends FrameLayout {
 			small.setText("");
 		}
 		boolean phrase = !passed && !dist;
-		boolean slim = slow.getParent() == null; // dar ekran: cümle kesilmesin, daha küçük ve dört satıra kadar
-		big.setMaxLines(phrase ? (slim ? 4 : 2) : 1);
-		big.setTextSize(phrase ? (slim ? 19 : 24) : ((slow.getParent() != null) ? 40 : 32));
+		boolean slim = slow.getParent() == null;
+		int len = what.length(), step = (len <= 56) ? 0 : (len <= 105) ? 1 : 2; // uzun cümle kesilmesin: küçülür, satırı artar
+		big.setMaxLines(!phrase ? 1 : slim ? (4 + step * 2) : (2 + step));
+		big.setTextSize(!phrase ? (slim ? 32 : 40) : slim ? (19 - step * 2) : (24 - step * 3.5f));
 		small.setVisibility((small.length() > 0) ? VISIBLE : GONE);
 		road.setVisibility((dist && !passed) ? VISIBLE : GONE);
 		road.set(1f - meters / Math.max(1f, from));
@@ -334,7 +420,8 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		YoldaRadarCore.Ahead ah = YoldaRadar.ahead;
 		if ((ah == null) || (ah.cam().id() != cam)) {
 			if (meters > 150) { // yol değişti, radar artık önde değil
-				dismiss();
+				cam = Long.MIN_VALUE;
+				finish();
 				return;
 			}
 			passed = true;
@@ -351,12 +438,14 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		words();
 	}
 
+	/** Radarın dibinde: uyarı radar geçilene dek yerini bırakmaz. */
+	private boolean near() {
+		return !passed && (cam != Long.MIN_VALUE) && (meters <= 200) && (SystemClock.uptimeMillis() - shownAt < NEAR_MAX_MS);
+	}
+
 	private void timeUp() {
-		if (!passed && (cam != Long.MIN_VALUE) && (meters <= 200) && (SystemClock.uptimeMillis() - shownAt < NEAR_MAX_MS)) {
-			postDelayed(close, 400);
-			return;
-		}
-		dismiss();
+		if (near()) postDelayed(close, 400);
+		else finish();
 	}
 
 	private void paintTone(int t, boolean anim) {
@@ -394,6 +483,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 	public void dismiss() {
 		if (getTag(TAG_KEY) == null) return;
 		setTag(TAG_KEY, null);
+		waiting.clear();
 		removeCallbacks(close);
 		removeCallbacks(live);
 		card.animate().translationY(-dp(150)).scaleX(.9f).setDuration(240).setInterpolator(new DecelerateInterpolator()).start();
@@ -414,7 +504,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 	protected void onDraw(@NonNull Canvas c) {
 		super.onDraw(c);
 		int w = getWidth(), h = getHeight();
-		if ((w <= 0) || (h <= 0)) return;
+		if ((w <= 0) || (h <= 0) || (note == null) || (note.rank() == 1)) return; // bilgi yazısı bütün ekranı ışıtmaz
 		float s = Math.min(dp(64), Math.min(w, h) * .16f);
 		int key = light ^ (w * 31 + h);
 		if ((top == null) || (shaded != key)) {

@@ -102,6 +102,27 @@ public final class YoldaSpeak {
 		speakNow(ctx, text);
 	}
 
+	/** Son sesli uyarı ve anı: ikinci uyarı birincinin sözünü kesmesin. */
+	private static volatile String alertText;
+	private static volatile long alertAt;
+
+	/** Sürüş uyarısı: acil olan hemen, öteki okunmakta olan uyarı bitince (en çok 6 sn bekler) söylenir. */
+	public static void sayAlert(Context ctx, String text, boolean urgent) {
+		sayAlert(ctx, text, urgent, android.os.SystemClock.elapsedRealtime());
+	}
+
+	private static void sayAlert(Context ctx, String text, boolean urgent, long asked) {
+		long now = android.os.SystemClock.elapsedRealtime();
+		boolean alertOn = isSpeaking() && (alertText != null) && (alertText.equals(spokenText) || (now - alertAt < 1500));
+		if (!urgent && alertOn && (now - asked < 6000)) {
+			App.get().getHandler().postDelayed(() -> sayAlert(ctx, text, false, asked), 300);
+			return;
+		}
+		alertText = text;
+		alertAt = now;
+		sayAlways(ctx, text);
+	}
+
 	private static void speakNow(Context ctx, String text) {
 		markBusy(); // telefonun sesi başlayana dek de konuşuyor sayılır
 		Context app = ctx.getApplicationContext();
