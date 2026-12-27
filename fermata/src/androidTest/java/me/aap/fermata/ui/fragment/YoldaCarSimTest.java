@@ -2555,6 +2555,88 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	/**
+	 * Ana sayfanın ilk çizimi (27 Ara: 859 dp genişlikte emülatörde 7-10 sn sürüyordu, 800'de 2 sn): ana iş parçacığı
+	 * 50 ms'de bir örneklenir, takılmanın yeri günlüğe yazılır; aynı ekran ikinci kez açılırken uzun takılma olmamalı.
+	 */
+	@Test
+	public void anaSayfaIlkCizim() {
+		List<String> fails = new ArrayList<>();
+		try {
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "metal");
+			setCarView("tek");
+			for (String k : new String[]{"859x396", "800x384", "859x396", "870x402"}) {
+				carSize(k);
+				if (scenario != null) scenario.close();
+				boolean first = scenario == null;
+				Sampler smp = new Sampler();
+				smp.start();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				long block = smp.end(k + (first ? " ilk" : ""));
+				if (!first && (block > 3000)) fails.add(k + ": tek takılma " + block + " ms");
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+			setCarView("deck");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	/** Ana iş parçacığını örnekler: en uzun takılma ve o sırada en çok görülen yerler. */
+	private static final class Sampler extends Thread {
+		private final java.util.Map<String, Integer> top = new java.util.HashMap<>(), deep = new java.util.HashMap<>();
+		private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+		private volatile long beat = android.os.SystemClock.uptimeMillis();
+		private volatile boolean stop;
+		private long worst;
+		private int n;
+
+		@Override
+		public void run() {
+			Runnable tick = () -> beat = android.os.SystemClock.uptimeMillis();
+			while (!stop) {
+				main.postAtFrontOfQueue(tick);
+				try {
+					Thread.sleep(50);
+				} catch (InterruptedException ex) {
+					return;
+				}
+				long busy = android.os.SystemClock.uptimeMillis() - beat;
+				worst = Math.max(worst, busy);
+				if (busy < 150) continue;
+				n++;
+				StackTraceElement[] st = android.os.Looper.getMainLooper().getThread().getStackTrace();
+				java.util.Set<String> seen = new java.util.HashSet<>();
+				boolean near = true;
+				for (StackTraceElement e : st) {
+					if (!e.getClassName().startsWith("me.aap.")) continue;
+					String at = e.getClassName().substring(e.getClassName().lastIndexOf('.') + 1) + "." + e.getMethodName() + ":" + e.getLineNumber();
+					if (near) top.merge(at + " ← " + st[0].getMethodName(), 1, Integer::sum);
+					near = false;
+					if (seen.add(at)) deep.merge(at, 1, Integer::sum);
+				}
+				if (near) top.merge("(Android) " + st[0].getClassName() + "." + st[0].getMethodName() + (st.length > 12 ? (" ← " + st[12].getClassName() + "." + st[12].getMethodName()) : ""), 1, Integer::sum);
+			}
+		}
+
+		long end(String name) {
+			stop = true;
+			try {
+				join(2000);
+			} catch (InterruptedException ignore) {
+			}
+			android.util.Log.i("Yolda", "ÖRNEK " + name + ": en uzun takılma " + worst + " ms, " + n + " meşgul örnek");
+			for (java.util.Map<String, Integer> m : List.of(top, deep)) {
+				List<java.util.Map.Entry<String, Integer>> l = new ArrayList<>(m.entrySet());
+				l.sort((x, y) -> y.getValue() - x.getValue());
+				for (int i = 0; i < Math.min(28, l.size()); i++) android.util.Log.i("Yolda", "ÖRNEK " + name + ((m == top) ? " uç " : " geçen ") + l.get(i).getValue() + " " + l.get(i).getKey());
+			}
+			return worst;
+		}
+	}
+
 	/** Satırın yazısından dokunulabilir satıra. */
 	private static View byLabel(View v, String text) {
 		if ((v instanceof android.widget.TextView t) && text.contentEquals(t.getText())) {
