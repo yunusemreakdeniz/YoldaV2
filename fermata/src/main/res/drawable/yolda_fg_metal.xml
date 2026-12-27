@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Liquid Metal açılışının logosu: Yolda simgesinin tek renkli çizimi, metal zemine koyu -->
+<!-- Yolda simgesinin gümüş hâli: Liquid Metal açılışında -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FF17110F" android:fillType="evenOdd" android:pathData="M36.2,60.2A24.5,24.5 0,1 1,71.8 60.2C65,60 60,60.3 54,60.3S43,60 36.2,60.2ZM47.6,32.2Q44.6,30.5 44.6,34V54Q44.6,57.5 47.6,55.8L65,45.9Q68,44 65,42.1Z" />
-    <path android:fillColor="#FF17110F"  android:pathData="M0,68C22,62.5 38,63.6 49.2,63.9L21,108H0Z" />
-    <path android:fillColor="#FF17110F"  android:pathData="M108,64.5C90,61.5 72,63.4 58.8,63.9L87,108H108Z" />
-    <path android:fillColor="#FF17110F"  android:pathData="M53.4,66H54.6L54.9,69.2H53.1ZM52.9,72.4H55.1L55.7,77.4H52.3ZM52,81.4H56L57,90H51Z" />
+    <path android:pathData="M36.4,35C36.4,48.6 54,48.6 54,62.4V74.4" android:strokeWidth="12.2" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="36" android:startY="30" android:endX="54" android:endY="80"><item android:offset="0" android:color="#F0C3CAD6" /><item android:offset="0.5" android:color="#E09AA2B0" /><item android:offset="1" android:color="#D077808F" /></gradient></aapt:attr>
+    </path>
+    <path android:pathData="M33,35.4C33,49 50.4,51 50.4,62.6V73.6" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="54" android:startY="30" android:endX="54" android:endY="76"><item android:offset="0" android:color="#D0FFFFFF" /><item android:offset="0.5" android:color="#50FFFFFF" /><item android:offset="1" android:color="#10FFFFFF" /></gradient></aapt:attr>
+    </path>
+    <path android:pathData="M71.6,35C71.6,48.6 54,48.6 54,62.4V74.4" android:strokeWidth="12.2" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="72" android:startY="30" android:endX="54" android:endY="80"><item android:offset="0" android:color="#FAFFFFFF" /><item android:offset="0.5" android:color="#E6F4F6FA" /><item android:offset="1" android:color="#D8C3CAD6" /></gradient></aapt:attr>
+    </path>
+    <path android:pathData="M68.2,35C68.2,45.6 55.6,48.6 51.6,56" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="54" android:startY="30" android:endX="54" android:endY="76"><item android:offset="0" android:color="#D0FFFFFF" /><item android:offset="0.5" android:color="#50FFFFFF" /><item android:offset="1" android:color="#10FFFFFF" /></gradient></aapt:attr>
+    </path>
 </vector>

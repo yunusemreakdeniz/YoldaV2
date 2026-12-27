@@ -32,7 +32,7 @@ import me.aap.fermata.ui.view.YoldaStyle;
 
 /**
  * TV ve radyo kanallarının tek düzenleyicisi: kartın içinden ("Kanalları düzenle") ve Kanallar sayfasındaki
- * "Düzenle"den aynı pencere açılır. Her satırda ≡ sürükle, ▲ ▼ taşı, ★ favori, ada dokun gizle / göster.
+ * "Düzenle"den aynı ekran, sayfanın içinde açılır (Geri kapatır). Her satırda ≡ sürükle, ▲ ▼ taşı, ★ favori, ada dokun gizle / göster.
  * Her değişiklik hemen kaydedilir; kart, Kanallar sayfası ve kanal atlama aynı sırayı izler.
  */
 public final class YoldaChannelEditor {
@@ -50,40 +50,42 @@ public final class YoldaChannelEditor {
 		return out;
 	}
 
-	/** Düzenleyiciyi aç. items: o türün bütün kanalları; changed: her değişiklikten sonra (kart / sayfa yenilensin). */
-	public static void show(MainActivityDelegate a, boolean radio, List<MediaLib.PlayableItem> items, Runnable changed) {
+	private static final String TAG = "kanal_duzenleyici";
+
+	/** Açık düzenleyiciyi kaldırır; açık değilse false. */
+	static boolean close(ViewGroup page) {
+		View v = page.findViewWithTag(TAG);
+		if (v == null) return false;
+		((ViewGroup) v.getParent()).removeView(v);
+		return true;
+	}
+
+	/**
+	 * Düzenleyiciyi sayfanın içinde açar (sol sütun yerinde kalır). items: o türün bütün kanalları; changed: her
+	 * değişiklikten sonra (kart / sayfa yenilensin); close: ✕ düğmesi.
+	 */
+	static View show(MainActivityDelegate a, FrameLayout page, boolean radio, List<MediaLib.PlayableItem> items, Runnable changed, Runnable close) {
 		Context ctx = a.getContext();
-		if (items.isEmpty()) {
-			YoldaStyle.toast(ctx, "Kanal listesi henüz yüklenmedi");
-			return;
-		}
-		// araçta etkinlik android.app.Activity değil (CarActivity): dönüşüm çöküyordu
-		var act = a.getAppActivity();
-		ViewGroup host = act.findViewById(android.R.id.content);
-		if (host == null) return;
 		YoldaStyle.Theme t = YoldaStyle.current(ctx);
 		float d = ctx.getResources().getDisplayMetrics().density;
 		List<MediaLib.PlayableItem> work = new ArrayList<>(items);
 		YoldaChannelOrder.sort(work, YoldaChannelOrder.order(ctx), MediaLib.PlayableItem::getId);
 
 		FrameLayout scrim = new FrameLayout(ctx);
-		scrim.setBackgroundColor(0xB3000000);
+		scrim.setTag(TAG);
 		scrim.setClickable(true);
+		scrim.setElevation(dp(d, 28));
 		LinearLayout panel = new LinearLayout(ctx);
 		panel.setOrientation(LinearLayout.VERTICAL);
 		panel.setPadding(dp(d, 16), dp(d, 12), dp(d, 12), dp(d, 12));
 		GradientDrawable bg = new GradientDrawable();
-		bg.setCornerRadius(dp(d, 24));
-		bg.setColor((t.base & 0x00FFFFFF) | 0xF7000000); // opak: satırlar okunsun
-		bg.setStroke(Math.max(1, dp(d, 1)), 0x4DFFFFFF);
+		boolean stage = YoldaStyle.v5Wanted(ctx); // çalışma alanının köşesi yuvarlak; öteki düzende ekran kenarı
+		bg.setCornerRadius(stage ? dp(d, 24) : 0);
+		bg.setColor(t.base | 0xFF000000); // opak: satırlar okunsun
 		me.aap.fermata.ui.view.YoldaGlass.paint(panel, bg);
 		panel.setClickable(true);
-		FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(-1, -1);
-		int m = dp(d, 16);
-		plp.setMargins(m, m + YoldaStyle.cutoutTop(ctx), m, m);
-		scrim.addView(panel, plp);
-		Runnable close = () -> host.removeView(scrim);
-		scrim.setOnClickListener(v -> close.run());
+		if (!stage) panel.setPadding(dp(d, 16), dp(d, YoldaStyle.top(ctx)), dp(d, 12), dp(d, 12));
+		scrim.addView(panel, new FrameLayout.LayoutParams(-1, -1));
 
 		LinearLayout head = new LinearLayout(ctx);
 		head.setGravity(Gravity.CENTER_VERTICAL);
@@ -133,7 +135,7 @@ public final class YoldaChannelEditor {
 					if (e.getActionMasked() == MotionEvent.ACTION_DOWN) th[0].startDrag(h);
 					return false;
 				});
-				r.addView(grip, new LinearLayout.LayoutParams(dp(d, 44), dp(d, 52)));
+				r.addView(grip, new LinearLayout.LayoutParams(dp(d, 48), dp(d, 52)));
 				TextView n = text(ctx, (i + 1) + ".  " + pi.getName() + (hidden ? "  · gizli" : ""), 17, !hidden, hidden ? YoldaStyle.TEXT_3 : t.ink);
 				n.setSingleLine(true);
 				n.setEllipsize(TextUtils.TruncateAt.END);
@@ -235,7 +237,8 @@ public final class YoldaChannelEditor {
 			}
 		});
 		th[0].attachToRecyclerView(rv);
-		host.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+		page.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+		return scrim;
 	}
 
 	private static int dp(float d, int v) {

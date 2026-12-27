@@ -1,9 +1,7 @@
 package me.aap.fermata.ui.fragment;
 
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Typeface;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -242,11 +240,8 @@ public class InfoFragment extends MainActivityFragment {
 			r.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
 			if (!n.link().isEmpty()) {
 				View open = YoldaKit.round(ctx, R.drawable.yi_globe, "Haberi aç", YoldaKit.Kind.GHOST, 44, v -> {
-					try {
-						startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(n.link())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-					} catch (Throwable ex) {
-						YoldaStyle.toast(ctx, "Haber açılamadı");
-					}
+					YoldaStyle.haptic(v);
+					HomeFragment.openWeb(getActivityDelegate(), n.link()); // Yolda'nın kendi tarayıcısı: Geri haberlere döner
 				});
 				LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(YoldaKit.dp(ctx, 44), YoldaKit.dp(ctx, 44));
 				op.leftMargin = YoldaKit.dp(ctx, 10);

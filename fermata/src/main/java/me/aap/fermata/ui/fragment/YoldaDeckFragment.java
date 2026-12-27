@@ -5710,13 +5710,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		playItem(a, me.aap.fermata.media.radio.YoldaStreamItem.createVideo(a.getLib(), it.uri().toString(), it.name()));
 	}
 
-	void openPhoto(Context ctx, YoldaMedia.Item it) {
-		try {
-			startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(it.uri(), "image/*")
-					.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
-		} catch (Throwable ex) {
-			YoldaStyle.toast(ctx, "Fotoğraf açılamadı");
-		}
+	void openPhoto(YoldaMedia.Item it) {
+		CardPageFragment.openPhoto(getActivityDelegate(), it);
 	}
 
 	// ---- Podcast ----
@@ -5980,10 +5975,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void showOrderEditor(Context ctx, boolean radio) {
 		// Tek düzenleyici: Kanallar sayfasındaki "Düzenle" ile aynı pencere (sırala, favori, gizle)
 		List<MediaLib.PlayableItem> target = radio ? radioChannels : tvChannels;
-		YoldaChannelEditor.show(getActivityDelegate(), radio, target, () -> {
+		if (target.isEmpty()) {
+			YoldaStyle.toast(ctx, "Kanal listesi henüz yüklenmedi");
+			return;
+		}
+		closeOverlay();
+		overlay = YoldaChannelEditor.show(getActivityDelegate(), root, radio, target, () -> {
 			YoldaChannelOrder.sort(target, YoldaChannelOrder.order(ctx), MediaLib.PlayableItem::getId);
 			refreshCard(radio ? YoldaDeck.RADIO : YoldaDeck.TV);
-		});
+		}, this::closeOverlay);
+		railRefresh();
 	}
 
 	/**
@@ -11858,7 +11859,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return scroll(ctx, row);
 	}
 
-	/** Medya kartı: son videolar (▶ oynatıcıda), telefonda son fotoğraflar (galeride) */
+	/** Medya kartı: son videolar (▶ oynatıcıda), telefonda son fotoğraflar */
 	private View mediaCardContent(Context ctx, MainActivityDelegate a, int tile) {
 		LinearLayout row = hrow(ctx);
 		if (!YoldaMedia.hasPermission(ctx)) {
@@ -11867,7 +11868,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		for (YoldaMedia.Item it : YoldaMedia.videosCached(ctx, 6)) row.addView(mediaTile(ctx, it, tile, true, v -> playLocalVideo(a, it)), tileLp(tile));
 		if (!a.isCarActivity()) for (YoldaMedia.Item it : YoldaMedia.photosCached(ctx, 6))
-			row.addView(mediaTile(ctx, it, tile, false, v -> openPhoto(ctx, it)), tileLp(tile));
+			row.addView(mediaTile(ctx, it, tile, false, v -> openPhoto(it)), tileLp(tile));
 		return (row.getChildCount() == 0) ? null : scroll(ctx, row);
 	}
 

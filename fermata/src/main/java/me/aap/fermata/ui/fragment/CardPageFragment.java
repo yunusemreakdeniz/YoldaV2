@@ -79,6 +79,11 @@ public class CardPageFragment extends MainActivityFragment {
 	private boolean photos;
 	@Nullable
 	private String folder;
+	/** Tam ekran bakılan fotoğraf (null: ızgara). */
+	@Nullable
+	private YoldaMedia.Item photo;
+	private boolean bare;
+	private int photoSeq;
 	// takvim
 	private List<YoldaCalendar.Event> events = new ArrayList<>();
 
@@ -104,6 +109,17 @@ public class CardPageFragment extends MainActivityFragment {
 		p.careDate = Calendar.getInstance();
 		long due = YoldaCarCare.due(p.requireContext(), key);
 		if (due >= 0) p.careDate.setTimeInMillis(due);
+		p.render();
+	}
+
+	/** Fotoğraf uygulamanın içinde açılır (galeri uygulamasına gidilmez); Geri ızgaraya döner. */
+	static void openPhoto(MainActivityDelegate a, YoldaMedia.Item it) {
+		open(a, YoldaDeck.MEDIA);
+		CardPageFragment p = (live == null) ? null : live.get();
+		if ((p == null) || !p.isAdded() || p.isHidden()) return;
+		p.photos = true;
+		p.photo = it;
+		p.bare = false;
 		p.render();
 	}
 
@@ -194,6 +210,11 @@ public class CardPageFragment extends MainActivityFragment {
 	public boolean onBackPressed() {
 		YoldaDeckFragment d = deck();
 		if ((d != null) && d.closeSheet(root)) return true;
+		if (photo != null) {
+			photo = null;
+			render();
+			return true;
+		}
 		if (editing || (careKey != null) || (show != null) || (found != null)) { // önce sayfanın kendi içinde geri
 			if (show != null) show = null; // aramadan açıldıysa sonuçlara döner
 			else reset();
@@ -212,6 +233,7 @@ public class CardPageFragment extends MainActivityFragment {
 		found = null;
 		query = failed = "";
 		folder = null;
+		photo = null;
 	}
 
 	/** Bölüm değişince sayfa baştan başlar (aynı yerde yeniden çizimde kaydırma korunur). */
@@ -287,6 +309,10 @@ public class CardPageFragment extends MainActivityFragment {
 		View keep = (d == null) ? null : d.sheetView(root); // açık yazı kutusu yenilemede kapanmasın
 		root.removeAllViews();
 		drawn = mode;
+		if (YoldaDeck.MEDIA.equals(mode) && (photo != null)) {
+			viewer(ctx, photo);
+			return;
+		}
 		LinearLayout col = YoldaKit.page(root, ctx);
 		switch (mode) {
 			case YoldaDeck.QUAKE -> quakes(ctx, col);
@@ -1056,14 +1082,89 @@ public class CardPageFragment extends MainActivityFragment {
 		YoldaKit.add(col, YoldaKit.gridN(ctx, cols(ctx, photos ? 130 : 170), 12, cells));
 	}
 
+	/** Fotoğraf: bütün sayfa; kaydırınca ya da oklarla öteki, dokununca düğmeler gizlenir / görünür. */
+	@android.annotation.SuppressLint("ClickableViewAccessibility")
+	private void viewer(Context ctx, YoldaMedia.Item it) {
+		List<YoldaMedia.Item> l = new ArrayList<>();
+		for (YoldaMedia.Item x : YoldaMedia.photosCached(ctx, 120)) if ((folder == null) || folder.equals(x.folder())) l.add(x);
+		int at = -1;
+		for (int i = 0; i < l.size(); i++) if (l.get(i).uri().equals(it.uri())) at = i;
+		int k = at;
+		int g = YoldaKit.dp(ctx, 12), b48 = YoldaKit.dp(ctx, 52);
+		FrameLayout f = new FrameLayout(ctx);
+		f.setBackground(YoldaKit.fill(ctx, 0xFF000000, YoldaStyle.v5Wanted(ctx) ? 24 : 0));
+		f.setClipToOutline(true);
+		ImageView img = new ImageView(ctx);
+		img.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		img.setContentDescription("Fotoğraf: " + it.name());
+		f.addView(img, new FrameLayout.LayoutParams(-1, -1));
+		List<View> over = new ArrayList<>();
+		TextView name = YoldaKit.one(ctx, it.name() + ((k >= 0) ? ("  ·  " + (k + 1) + " / " + l.size()) : ""), 15, true, 0xFFFFFFFF);
+		name.setGravity(Gravity.CENTER);
+		name.setPadding(YoldaKit.dp(ctx, 14), 0, YoldaKit.dp(ctx, 14), 0);
+		name.setBackground(YoldaKit.fill(ctx, 0x99000000, 18));
+		FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-2, YoldaKit.dp(ctx, 36), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+		np.setMargins(g, 0, g, g);
+		f.addView(name, np);
+		over.add(name);
+		int top = g + (YoldaStyle.v5Wanted(ctx) ? 0 : YoldaStyle.cutoutTop(ctx));
+		View x = YoldaKit.round(ctx, R.drawable.yi_close, "Fotoğrafı kapat", YoldaKit.Kind.GHOST, 52, v -> onBackPressed());
+		FrameLayout.LayoutParams xp = new FrameLayout.LayoutParams(b48, b48, Gravity.TOP | Gravity.END);
+		xp.setMargins(0, top, g, 0);
+		f.addView(x, xp);
+		over.add(x);
+		java.util.function.IntConsumer go = d -> {
+			int to = k + d;
+			if ((k < 0) || (to < 0) || (to >= l.size())) return;
+			photo = l.get(to);
+			render();
+		};
+		for (int d : new int[]{-1, 1}) {
+			if ((k < 0) || (k + d < 0) || (k + d >= l.size())) continue;
+			View b = YoldaKit.round(ctx, (d < 0) ? R.drawable.yi_left : R.drawable.yi_chevron, (d < 0) ? "Önceki fotoğraf" : "Sonraki fotoğraf",
+					YoldaKit.Kind.GHOST, 52, v -> go.accept(d));
+			FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(b48, b48, Gravity.CENTER_VERTICAL | ((d < 0) ? Gravity.START : Gravity.END));
+			bp.setMargins(g, 0, g, 0);
+			f.addView(b, bp);
+			over.add(b);
+		}
+		for (View v : over) v.setVisibility(bare ? View.INVISIBLE : View.VISIBLE);
+		float[] down = new float[2];
+		f.setOnTouchListener((v, e) -> {
+			if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+				down[0] = e.getX();
+				down[1] = e.getY();
+			} else if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+				float dx = e.getX() - down[0], dy = e.getY() - down[1];
+				if ((Math.abs(dx) > YoldaKit.dp(ctx, 48)) && (Math.abs(dx) > Math.abs(dy) * 1.5f)) go.accept((dx < 0) ? 1 : -1);
+				else if (Math.hypot(dx, dy) < YoldaKit.dp(ctx, 12)) {
+					bare = !bare;
+					for (View o : over) o.setVisibility(bare ? View.INVISIBLE : View.VISIBLE);
+				}
+			}
+			return true;
+		});
+		root.addView(f, new FrameLayout.LayoutParams(-1, -1));
+		int my = ++photoSeq, max = Math.max(720, Math.max(root.getWidth(), root.getHeight()));
+		Context app = ctx.getApplicationContext();
+		CheckedSupplier<android.graphics.Bitmap, Throwable> job = () -> YoldaMedia.photo(app, it.uri(), max);
+		App.get().execute(job).onCompletion((bmp, err) -> App.get().getHandler().post(() -> {
+			if ((my != photoSeq) || !isAdded()) return;
+			if (bmp != null) img.setImageBitmap(bmp);
+			else name.setText("Fotoğraf açılamadı");
+		}));
+	}
+
 	private View mediaTile(Context ctx, MainActivityDelegate a, YoldaMedia.Item it) {
 		String len = photos ? "" : YoldaMedia.dur(it.durMs());
 		boolean photo = photos;
 		LinearLayout l = (LinearLayout) tile(ctx, it.name(), it.folder(), null, null, photo ? R.drawable.yi_camera : R.drawable.yi_movie, false, () -> {
+			if (photo) {
+				openPhoto(a, it);
+				return;
+			}
 			YoldaDeckFragment d = deck();
-			if (d == null) return;
-			if (photo) d.openPhoto(ctx, it);
-			else d.playLocalVideo(a, it);
+			if (d != null) d.playLocalVideo(a, it);
 		});
 		FrameLayout f = (FrameLayout) l.getChildAt(0);
 		if (!len.isEmpty()) {

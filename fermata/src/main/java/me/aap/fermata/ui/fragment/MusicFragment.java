@@ -419,7 +419,6 @@ public class MusicFragment extends MainActivityFragment {
 			if (!got.isEmpty()) {
 				shelves = got;
 				shelvesAt = System.currentTimeMillis();
-				drawHome(ctx, got, false);
 			} else if (!YtOffline.list().isEmpty()) { // internet yok: indirilenler gösterilir
 				chip = OFFLINE;
 				showChips();
@@ -434,7 +433,7 @@ public class MusicFragment extends MainActivityFragment {
 			return;
 		}
 		List<me.aap.utils.async.FutureSupplier<List<YtMusic.Track>>> l = new ArrayList<>();
-		for (String q : asks.get(i)) l.add(YtMusic.search(q));
+		for (String q : asks.get(i)) l.add(YtMusic.suggest(q));
 		YoutubeHomeFragment.gather(l, lists -> {
 			if (!isAdded() || (seq != requestSeq)) return;
 			java.util.Set<String> seen = new java.util.HashSet<>();
@@ -443,7 +442,9 @@ public class MusicFragment extends MainActivityFragment {
 			List<YtMusic.Track> songs = YtPicks.songs(lists, seen, (lists.size() > 4) ? 2 : 4, 12);
 			if (!songs.isEmpty()) {
 				got.add(new Shelf(names.get(i), songs));
-				drawHome(ctx, got, true);
+				if (got.size() == 1) drawHome(ctx, got, true);
+				else fillShelf(ctx, section(ctx, names.get(i), null), songs, null); // yalnız yeni raf: her seferinde hepsi kurulunca ekran duraklıyordu
+				if (got.size() == 2) homeStage(ctx, got);
 			} else if (got.isEmpty() && (i > 0)) { // iki istek de boş: bağlantı yok, ötekiler beklenmez
 				fillHome(ctx, seq, names, asks, got, names.size());
 				return;
@@ -458,11 +459,16 @@ public class MusicFragment extends MainActivityFragment {
 		if (!recent.isEmpty()) fillShelf(ctx, section(ctx, "Son dinlediklerin", null), recent, null);
 		for (Shelf s : list) fillShelf(ctx, section(ctx, s.title(), null), s.list(), null);
 		if (loading && list.isEmpty()) section(ctx, HOME, null); // "Yükleniyor…"
+		homeStage(ctx, list);
+	}
+
+	private void homeStage(Context ctx, List<Shelf> list) {
+		List<YtMusic.Track> recent = recent(ctx);
 		List<YtMusic.Track> top = new ArrayList<>(recent.subList(0, Math.min(4, recent.size())));
 		int heard = top.size();
 		for (int i = 0; (i < 12) && (top.size() < 14); i++) // sahnede rafların başları sırayla
 			for (Shelf s : list.subList(0, Math.min(2, list.size()))) if ((i < s.list().size()) && (top.size() < 14)) top.add(s.list().get(i));
-		if (!top.isEmpty() && (!loading || (list.size() <= 1))) fillStage(top, heard, HOME);
+		if (!top.isEmpty()) fillStage(top, heard, HOME);
 	}
 
 	/** Ruh hâli: o günün sanatçılarından karışık liste. */
@@ -475,7 +481,7 @@ public class MusicFragment extends MainActivityFragment {
 		LinearLayout s = section(ctx, mood, null);
 		status.setText("Aranıyor…");
 		List<me.aap.utils.async.FutureSupplier<List<YtMusic.Track>>> l = new ArrayList<>();
-		for (String q : YtPicks.pick(pool, System.currentTimeMillis() / 86_400_000L, 5)) l.add(YtMusic.search(q));
+		for (String q : YtPicks.pick(pool, System.currentTimeMillis() / 86_400_000L, 5)) l.add(YtMusic.suggest(q));
 		YoutubeHomeFragment.gather(l, lists -> {
 			if (!isAdded() || (seq != requestSeq)) return;
 			List<YtMusic.Track> songs = YtPicks.songs(lists, new java.util.HashSet<>(), 6, 24);
@@ -703,6 +709,7 @@ public class MusicFragment extends MainActivityFragment {
 		r.setGravity(Gravity.CENTER_VERTICAL);
 		r.setPadding(dp(6), dp(7), dp(6), dp(7));
 		r.setBackground(playing ? YoldaStyle.selected(ctx, 14) : rowBg(ctx));
+		r.setTag(new Mark(tr.id(), on -> r.setBackground(on ? YoldaStyle.selected(ctx, 14) : rowBg(ctx))));
 		r.setClickable(true);
 		r.setOnClickListener(v -> play(queue, idx));
 
@@ -788,15 +795,14 @@ public class MusicFragment extends MainActivityFragment {
 		img.setScaleType(ImageView.ScaleType.CENTER_CROP);
 		img.setVisibility(View.GONE);
 		f.addView(img, new FrameLayout.LayoutParams(-1, -1));
-		if (playing) {
-			View dim = new View(ctx);
-			dim.setBackgroundColor(0x66000000);
-			f.addView(dim, new FrameLayout.LayoutParams(-1, -1));
-			ImageView p = new ImageView(ctx);
-			p.setImageResource(R.drawable.yi_play);
-			p.setColorFilter(0xFFFFFFFF);
-			f.addView(p, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
-		}
+		ImageView p = new ImageView(ctx);
+		p.setImageResource(R.drawable.yi_play);
+		p.setColorFilter(0xFFFFFFFF);
+		p.setBackgroundColor(0x66000000);
+		p.setScaleType(ImageView.ScaleType.CENTER);
+		p.setVisibility(playing ? View.VISIBLE : View.GONE);
+		f.addView(p, new FrameLayout.LayoutParams(-1, -1));
+		f.setTag(new Mark(tr.id(), on -> p.setVisibility(on ? View.VISIBLE : View.GONE)));
 		if (tr.thumb() != null) {
 			getActivityDelegate().getLib().getBitmap(tr.thumb(), true, true).main().onCompletion((bmp, err) -> {
 				if (!isAdded() || (bmp == null)) return;
@@ -913,22 +919,21 @@ public class MusicFragment extends MainActivityFragment {
 
 	private void refresh() {
 		if (stage != null) stage.refresh();
-		if (OFFLINE.equals(chip)) {
-			showDownloads();
-			return;
-		}
-		if (HOME.equals(chip) && listTracks.isEmpty() && !shelves.isEmpty() && (shelvesAt > 0)) { // çalan şarkı değişti: işareti ve "son dinlediklerin" yenilensin
-			if (System.currentTimeMillis() - shelvesAt < FRESH_MS) drawHome(requireContext(), shelves, false); // raflar gelirken dokunma
-			return;
-		}
-		if (!listTracks.isEmpty() && (listTitle != null)) {
-			// yalnız "çalıyor" işaretini güncellemek için ızgarayı yeniden çiz (ağ isteği yok)
-			Context ctx = requireContext();
-			content.removeAllViews();
-			LinearLayout s = section(ctx, listTitle, null);
-			dropLoading(s);
-			s.addView(trackGrid(ctx, new ArrayList<>(listTracks)));
-		}
+		if (content == null) return;
+		mark(content, playingId());
+	}
+
+	/** Kapağın / satırın "çalıyor" işareti. */
+	private record Mark(String id, java.util.function.Consumer<Boolean> set) {
+	}
+
+	/**
+	 * Çalan şarkı değişti: yalnız işaretler yer değiştirir. Önceden bütün sayfa yeniden kuruluyor, tam şarkı başlarken
+	 * ekran ve ses duraklayabiliyordu.
+	 */
+	private static void mark(View v, @Nullable String id) {
+		if (v.getTag() instanceof Mark m) m.set().accept(m.id().equals(id));
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) mark(g.getChildAt(i), id);
 	}
 
 	@Nullable

@@ -553,6 +553,14 @@ public final class YoldaVoice {
 				YoldaSpeak.setEnabled(ctx, true);
 				reply(a, "Sesli yanıt açık");
 			}
+			case SPEAK_FAST, SPEAK_SLOW, SPEAK_NORMAL -> {
+				int p = YoldaSpeak.pace(ctx);
+				int n = (it.kind() == Kind.SPEAK_NORMAL) ? 1 : (it.kind() == Kind.SPEAK_FAST) ? p + 1 : p - 1;
+				boolean edge = (n < 0) || (n >= YoldaSpeak.PACE_NAMES.length);
+				if (!edge) YoldaSpeak.setPace(ctx, n);
+				reply(a, edge ? ((n < 0) ? "Zaten en sakin hızımda konuşuyorum" : "Zaten en hızlı hâlimle konuşuyorum")
+						: "Tamam, bundan sonra böyle konuşacağım");
+			}
 			case RADAR_ON, RADAR_OFF -> {
 				boolean on = it.kind() == Kind.RADAR_ON;
 				YoldaRadar.setEnabled(ctx, on);

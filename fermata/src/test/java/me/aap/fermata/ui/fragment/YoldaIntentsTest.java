@@ -138,6 +138,10 @@ public class YoldaIntentsTest {
 		kind(Kind.THEME_AUTO, "otomatik tema");
 		kind(Kind.SPEAK_OFF, "sesli yanıtı kapat");
 		kind(Kind.SPEAK_ON, "sesli yanıtı aç");
+		kind(Kind.SPEAK_FAST, "daha hızlı konuş");
+		kind(Kind.SPEAK_FAST, "çok yavaş konuşuyorsun");
+		kind(Kind.SPEAK_SLOW, "biraz yavaş konuş");
+		kind(Kind.SPEAK_NORMAL, "normal hızda konuş");
 	}
 
 	// ---- navigasyon ----

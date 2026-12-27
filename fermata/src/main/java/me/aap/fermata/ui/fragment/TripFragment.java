@@ -1,9 +1,7 @@
 package me.aap.fermata.ui.fragment;
 
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Typeface;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -155,16 +153,11 @@ public class TripFragment extends MainActivityFragment {
 		YoldaKit.add(hero, YoldaKit.big(ctx, String.format(tr, "%.1f", r.meters() / 1000f), "km", 56), 10);
 		YoldaKit.add(hero, YoldaKit.one(ctx, r.isLong() ? "Uzun yolculuk · geçmişte kalıcı tutulur" : "Kısa yolculuk", 13, false, t.muted), 4);
 		if (!Double.isNaN(r.startLat()) && !Double.isNaN(r.endLat())) {
-			YoldaKit.add(hero, YoldaKit.pill(ctx, "Rotayı haritada göster", YoldaKit.Kind.PRIMARY, R.drawable.yi_nav, v -> {
-				try {
-					Uri u = Uri.parse(String.format(Locale.ROOT,
-							"https://www.google.com/maps/dir/?api=1&origin=%.6f,%.6f&destination=%.6f,%.6f",
-							r.startLat(), r.startLon(), r.endLat(), r.endLon()));
-					startActivity(new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-				} catch (Throwable ex) {
-					YoldaStyle.toast(ctx, "Harita açılamadı");
-				}
-			}), 14);
+			// varılan yerin yakınındaysan dönüş yolu, değilse varılan yer; Yolda'nın haritasında açılır
+			boolean there = YoldaRadar.hasFix() && (YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, r.endLat(), r.endLon()) < 500);
+			YoldaKit.add(hero, YoldaKit.pill(ctx, there ? "Başladığın yere dön" : "Vardığın yere git", YoldaKit.Kind.PRIMARY, R.drawable.yi_nav, v ->
+					NavFragment.openPlace(getActivityDelegate(), there ? r.startLat() : r.endLat(), there ? r.startLon() : r.endLon(),
+							there ? "Yolculuğun başladığı yer" : "Yolculuğun vardığı yer")), 14);
 		}
 		YoldaKit.scene(hero, "trips");
 		YoldaKit.add(cs[0], hero, 0);

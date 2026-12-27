@@ -54,7 +54,9 @@ import me.aap.utils.log.Log;
  * kanal arar; seçilen ARAÇ ekranında açılır (aynı uygulama, aynı süreç: araç etkinliğine doğrudan verilir).
  * <p>
  * Telefonun kendi sayfa düzenine dokunmaz: etkinliğin kökünün üstüne ayrı bir katman olarak eklenir, "Telefon
- * görünümü" yalnız bu katmanı kaldırır. Zemini her zaman opak (cam temada ortak zemin saydamdır; kumanda saydam
+ * görünümü" yalnız bu katmanı kaldırır. Oynatıcı yerinde sabit durur, yalnız liste kayar; yatay tutulunca oynatıcı
+ * solda, arama ve liste sağda. Araç ekranı kısa süre kaybolursa (tema değişimi, yeniden bağlanma) kapanmaz, bekler.
+ * Zemini her zaman opak (cam temada ortak zemin saydamdır; kumanda saydam
  * kalsaydı alttaki sayfa ya da boş ekran görünürdü).
  */
 @SuppressLint("ViewConstructor")
@@ -63,6 +65,9 @@ public final class YoldaRemote extends FrameLayout {
 	private static WeakReference<MainActivityDelegate> phoneRef = new WeakReference<>(null);
 	/** Kullanıcı "Telefon görünümü"ne geçti: araç yeniden bağlanana kadar kumanda kendiliğinden açılmaz. */
 	private static boolean dismissed;
+	/** Araç ekranı bu andan beri yok (0: var). Bu süre dolmadan kumanda kapanmaz: araç ekranı yeniden kurulurken kapanıp açılıyordu. */
+	private static long lostAt;
+	static final long GRACE_MS = 6000;
 	/** Testler için: emülatörde ikinci (araç) etkinlik yok, hedef olarak bu kullanılır. */
 	@VisibleForTesting
 	static volatile MainActivityDelegate testCar;
@@ -73,14 +78,29 @@ public final class YoldaRemote extends FrameLayout {
 	private static final String[] TABS_SHORT = {"Müzik", "Video", "TV", "Yol", "Favori"};
 
 	private final MainActivityDelegate phone;
-	private final LinearLayout col, results;
+	private final LinearLayout results;
+	private final ScrollView list;
 	private final FrameLayout tabsBox;
 	private final EditText input;
-	private final TextView nowTitle, nowSub, sentNote;
-	private final ImageView playBtn, favBtn, cover, micBtn;
+	private final TextView nowTitle, nowSub, sentNote, status;
+	private final ImageView playBtn, favBtn, cover, micBtn, clearBtn, queueBtn;
 	private final LinearLayout times;
+	private final View head, controls;
 	private final YoldaSeekLine seek;
-	private final TextView posTxt, durTxt, volTxt, queueRow;
+	private final TextView posTxt, durTxt;
+	/** Kurulduğu ekran ve görünüm (yön, genişlik, tema, cam): değişince kumanda aynı yerinden yeniden kurulur. */
+	private final String sig;
+	private final boolean wide;
+	/** Klavye açıkken (dik telefonda) oynatıcı küçülür, sonuçlara yer kalır. */
+	private boolean typing;
+	/** Son gösterilen şarkı / video sonuçları: ekran dönünce yeniden aranmaz. */
+	@Nullable
+	private List<YtMusic.Track> shown;
+	private String shownTitle = "", shownQuery = "";
+	private int shownTab = -1;
+	/** Ses düğmesine basınca düzey kısa süre alt satırda yazar. */
+	private String volShown = "";
+	private long volUntil, iconHold;
 	private int tab = TAB_MUSIC;
 	private int seq;
 	/** Sonuç alanında sıra gösteriliyor (sekmeden bağımsız). */
@@ -108,6 +128,7 @@ public final class YoldaRemote extends FrameLayout {
 			try {
 				MainActivityDelegate c = car();
 				if (c != null) updateProgress(c);
+				fit();
 				if ((tab == TAB_NAV) && !queueMode && (rec == null) && input.getText().toString().trim().isEmpty()) {
 					String k = guideKey(YoldaMapsNav.guide());
 					if (!k.equals(guideKey)) showDefault();
@@ -121,6 +142,7 @@ public final class YoldaRemote extends FrameLayout {
 	@Nullable
 	private List<MediaLib.PlayableItem> channels;
 	private final Runnable debounce = () -> search(false);
+	private final Runnable hideNote = this::dropNote;
 
 	// ---- bağlama ----
 
@@ -170,10 +192,16 @@ public final class YoldaRemote extends FrameLayout {
 			if (p.isCarActivity()) return;
 			boolean alive = car() != null;
 			YoldaRemote r = find(p);
+			long now = android.os.SystemClock.elapsedRealtime();
+			if (alive) lostAt = 0;
+			else if (lostAt == 0) lostAt = now;
 			if (alive && !dismissed) {
 				if (r == null) show(p);
+				else if (!r.sig.equals(sig(p)) && (r.rec == null) && !r.seek.isDragging()) swap(p, r);
 				else r.refreshNow();
 				showPill(p, false);
+			} else if (!alive && !dismissed && (r != null) && (now - lostAt < GRACE_MS)) {
+				r.refreshNow(); // bekliyor: başlıkta yazar, araç dönünce kaldığı yerden
 			} else {
 				if (r != null) hide(p);
 				showPill(p, alive); // telefon görünümünde: kumandaya dönmek için küçük düğme
@@ -181,6 +209,47 @@ public final class YoldaRemote extends FrameLayout {
 		} catch (Throwable ex) { // kumanda hiçbir durumda telefon ekranını bozmasın
 			YoldaLog.add("Kumanda hatası: " + ex);
 		}
+	}
+
+	/** Geri tuşu: önce dinleme, klavye, sıra ve arama kapanır; sonra uygulama arka plana (araçtaki yayın sürer). */
+	public static boolean onBack(MainActivityDelegate p) {
+		YoldaRemote r = find(p);
+		if (r == null) return false;
+		if (!r.back() && (p.getContext() instanceof android.app.Activity a)) a.moveTaskToBack(true);
+		return true;
+	}
+
+	private boolean back() {
+		if (rec != null) stopVoice();
+		else if (input.hasFocus() && keyboardShown()) hideKeyboard();
+		else if (queueMode) {
+			queueMode = false;
+			showTabs();
+			search(false);
+		} else if (input.length() > 0) {
+			clearQuery();
+		} else {
+			return false;
+		}
+		return true;
+	}
+
+	private static String sig(MainActivityDelegate p) {
+		Context c = p.getContext();
+		android.content.res.Configuration f = c.getResources().getConfiguration();
+		return f.orientation + "|" + f.screenWidthDp + "|" + f.fontScale + "|" + YoldaStyle.index(c) + "|" + me.aap.fermata.ui.view.YoldaGlass.look(c);
+	}
+
+	/** Ekran döndü ya da görünüm değişti: aynı sekme, yazı ve sonuçlarla yeniden kur. */
+	private static void swap(MainActivityDelegate p, YoldaRemote r) {
+		if (!(r.getParent() instanceof ViewGroup g)) return;
+		r.hideKeyboard();
+		int i = g.indexOfChild(r);
+		ViewGroup.LayoutParams lp = r.getLayoutParams();
+		YoldaRemote n = new YoldaRemote(p, r);
+		n.setElevation(r.getElevation());
+		g.removeView(r);
+		g.addView(n, i, lp);
 	}
 
 	@Nullable
@@ -201,7 +270,7 @@ public final class YoldaRemote extends FrameLayout {
 	private static void show(MainActivityDelegate p) {
 		View host = p.findViewById(R.id.main_activity);
 		if (!(host instanceof ConstraintLayout cl)) return;
-		YoldaRemote r = new YoldaRemote(p);
+		YoldaRemote r = new YoldaRemote(p, null);
 		ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, 0);
 		lp.startToStart = lp.endToEnd = lp.topToTop = lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
 		r.setElevation(YoldaKit.dp(p.getContext(), 40));
@@ -249,57 +318,94 @@ public final class YoldaRemote extends FrameLayout {
 
 	// ---- görünüm ----
 
-	private YoldaRemote(MainActivityDelegate p) {
+	private YoldaRemote(MainActivityDelegate p, @Nullable YoldaRemote old) {
 		super(p.getContext());
 		phone = p;
+		sig = sig(p);
 		Context c = getContext();
 		YoldaStyle.Theme t = YoldaKit.theme(c);
+		android.content.res.Configuration cfg = c.getResources().getConfiguration();
+		wide = (cfg.screenWidthDp >= 560) && (cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE);
 		setBackgroundColor(t.base | 0xFF000000); // her zaman opak
+		// temanın duran zemini; klavye açılınca yeniden çizilmesin diye yüksekliği sabit
+		addView(new YoldaStyle.Backdrop(c, t), new LayoutParams(-1, c.getResources().getDisplayMetrics().heightPixels));
 		setClickable(true); // alttaki sayfaya dokunuş geçmesin
 		setFocusable(true);
+		setFocusableInTouchMode(true); // odak kutuda değil burada: klavye kendiliğinden açılmaz
+		setDescendantFocusability(FOCUS_BEFORE_DESCENDANTS);
 
-		ScrollView sv = new ScrollView(c);
-		sv.setVerticalScrollBarEnabled(false);
-		sv.setFillViewport(true);
-		col = YoldaKit.vbox(c);
-		int side = YoldaKit.dp(c, 18);
-		col.setPadding(side, YoldaKit.dp(c, 20), side, YoldaKit.dp(c, 40));
-		sv.addView(col, new ScrollView.LayoutParams(-1, -2));
-		addView(sv, new LayoutParams(-1, -1));
+		LinearLayout page = wide ? YoldaKit.hbox(c) : YoldaKit.vbox(c);
+		page.setGravity(Gravity.TOP);
+		int side = YoldaKit.dp(c, 14), top = YoldaKit.dp(c, 10);
+		page.setPadding(side, top, side, top);
+		addView(page, new LayoutParams(-1, -1));
+		LinearLayout player = page, find = page; // dik telefonda alt alta
+		if (wide) {
+			player = YoldaKit.vbox(c);
+			find = YoldaKit.vbox(c);
+			page.addView(player, new LinearLayout.LayoutParams(0, -1, 0.42f));
+			LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(0, -1, 0.58f);
+			fp.leftMargin = YoldaKit.dp(c, 14);
+			page.addView(find, fp);
+		}
 
-		// dar telefonda uzun etiket başlığı "Araç k…" diye kesiyordu: orada kısa etiket
-		boolean narrow = c.getResources().getConfiguration().screenWidthDp < 420;
-		View phoneView = YoldaKit.pill(c, narrow ? "Telefon" : "Telefon görünümü", YoldaKit.Kind.GHOST, R.drawable.yi_phone, v -> {
+		// başlık: durum satırı araçta ne olduğunu söyler; sağda telefonun kendi görünümüne geçiş
+		LinearLayout hd = YoldaKit.hbox(c);
+		hd.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout ht = YoldaKit.vbox(c);
+		ht.addView(YoldaKit.one(c, "Araç kumandası", 20, true, t.ink), new LinearLayout.LayoutParams(-1, -2));
+		status = YoldaKit.one(c, "Araç ekranına bağlı", 13, false, t.muted);
+		ht.addView(status, new LinearLayout.LayoutParams(-1, -2));
+		hd.addView(ht, new LinearLayout.LayoutParams(0, -2, 1f));
+		TextView phoneView = YoldaKit.pill(c, "Telefon", YoldaKit.Kind.GHOST, R.drawable.yi_phone, v -> {
 			dismissed = true;
 			YoldaLog.add("Kumanda: telefon görünümüne geçildi");
 			sync(phone);
 		});
-		col.addView(YoldaKit.header(c, "Araç kumandası", "Araç ekranına bağlı", phoneView));
+		phoneView.setContentDescription("Telefon görünümü");
+		phoneView.setMinHeight(0);
+		phoneView.setMinimumHeight(0);
+		hd.addView(phoneView, new LinearLayout.LayoutParams(-2, YoldaKit.dp(c, 48)));
+		head = hd;
+		player.addView(hd, new LinearLayout.LayoutParams(-1, YoldaKit.dp(c, 50)));
 
-		// araçta çalan: kapak, ad, favori; ilerleme; düğmeler; ses; sıra
+		// araçta çalan: kapak, ad, favori, sıra; ilerleme; düğmeler
 		LinearLayout now = YoldaKit.card(c, 14, 20);
-		now.addView(YoldaKit.label(c, "Araçta çalıyor"));
+		now.setGravity(Gravity.CENTER_VERTICAL);
 		LinearLayout info = YoldaKit.hbox(c);
 		info.setGravity(Gravity.CENTER_VERTICAL);
+		int cs = YoldaKit.dp(c, wide ? 72 : 56);
 		cover = new ImageView(c);
 		cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
 		cover.setBackground(YoldaKit.fill(c, 0x33FFFFFF, 14));
 		cover.setClipToOutline(true);
 		cover.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-		info.addView(cover, new LinearLayout.LayoutParams(YoldaKit.dp(c, 56), YoldaKit.dp(c, 56)));
+		info.addView(cover, new LinearLayout.LayoutParams(cs, cs));
 		LinearLayout names = YoldaKit.vbox(c);
-		nowTitle = YoldaKit.one(c, "", 18, true, t.ink);
+		nowTitle = YoldaKit.text(c, "", 17, true, t.ink);
+		nowTitle.setMaxLines(wide ? 2 : 1);
+		nowTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
 		names.addView(nowTitle, new LinearLayout.LayoutParams(-1, -2));
 		nowSub = YoldaKit.one(c, "", 13, false, t.muted);
-		names.addView(nowSub, new LinearLayout.LayoutParams(-1, -2));
+		LinearLayout.LayoutParams nsp = new LinearLayout.LayoutParams(-1, -2);
+		nsp.topMargin = YoldaKit.dp(c, 2);
+		names.addView(nowSub, nsp);
 		LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, -2, 1f);
-		np.leftMargin = np.rightMargin = YoldaKit.dp(c, 12);
+		np.leftMargin = YoldaKit.dp(c, 12);
+		np.rightMargin = YoldaKit.dp(c, 6);
 		info.addView(names, np);
-		favBtn = YoldaKit.round(c, R.drawable.yi_star_border, "Favorilere ekle", YoldaKit.Kind.GHOST, 44, v -> toggleFav());
-		info.addView(favBtn, new LinearLayout.LayoutParams(YoldaKit.dp(c, 44), YoldaKit.dp(c, 44)));
-		LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
-		ilp.topMargin = YoldaKit.dp(c, 10);
-		now.addView(info, ilp);
+		int b48 = YoldaKit.dp(c, 48);
+		favBtn = YoldaKit.round(c, R.drawable.yi_star_border, "Favorilere ekle", YoldaKit.Kind.GHOST, 48, v -> toggleFav());
+		info.addView(favBtn, new LinearLayout.LayoutParams(b48, b48));
+		queueBtn = YoldaKit.round(c, R.drawable.yi_list, "Sıradakiler", YoldaKit.Kind.GHOST, 48, v -> {
+			if (queueMode) back();
+			else showQueue();
+		});
+		queueBtn.setVisibility(GONE);
+		LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(b48, b48);
+		qp.leftMargin = YoldaKit.dp(c, 6);
+		info.addView(queueBtn, qp);
+		now.addView(info, new LinearLayout.LayoutParams(-1, -2));
 
 		times = YoldaKit.hbox(c);
 		times.setGravity(Gravity.CENTER_VERTICAL);
@@ -319,7 +425,7 @@ public final class YoldaRemote extends FrameLayout {
 			}
 		});
 		times.addView(posTxt);
-		LinearLayout.LayoutParams sk = new LinearLayout.LayoutParams(0, YoldaKit.dp(c, 40), 1f);
+		LinearLayout.LayoutParams sk = new LinearLayout.LayoutParams(0, YoldaKit.dp(c, 48), 1f);
 		sk.leftMargin = sk.rightMargin = YoldaKit.dp(c, 6);
 		times.addView(seek, sk);
 		times.addView(durTxt);
@@ -328,52 +434,30 @@ public final class YoldaRemote extends FrameLayout {
 		tlp.topMargin = YoldaKit.dp(c, 6);
 		now.addView(times, tlp);
 
+		// tek sıra: sesi kıs, önceki, oynat, sonraki, sesi aç
 		LinearLayout ctl = YoldaKit.hbox(c);
-		ctl.setGravity(Gravity.CENTER);
-		ImageView prev = YoldaKit.round(c, R.drawable.yi_prev, "Önceki", YoldaKit.Kind.GHOST, 52, v -> control(-1));
-		playBtn = YoldaKit.round(c, R.drawable.yi_play, "Oynat", YoldaKit.Kind.PRIMARY, 56, v -> control(0));
-		ImageView next = YoldaKit.round(c, R.drawable.yi_next, "Sonraki", YoldaKit.Kind.GHOST, 52, v -> control(1));
-		ctl.addView(prev);
-		LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(YoldaKit.dp(c, 56), YoldaKit.dp(c, 56));
-		mp.leftMargin = mp.rightMargin = YoldaKit.dp(c, 18);
-		ctl.addView(playBtn, mp);
-		ctl.addView(next);
+		ctl.setGravity(Gravity.CENTER_VERTICAL);
+		playBtn = YoldaKit.round(c, R.drawable.yi_play, "Oynat", YoldaKit.Kind.PRIMARY, 60, v -> control(0));
+		View[] bs = {volBtn(c, R.drawable.yi_minus, "Sesi kıs", -1),
+				YoldaKit.round(c, R.drawable.yi_prev, "Önceki", YoldaKit.Kind.GHOST, 52, v -> control(-1)), playBtn,
+				YoldaKit.round(c, R.drawable.yi_next, "Sonraki", YoldaKit.Kind.GHOST, 52, v -> control(1)),
+				volBtn(c, R.drawable.yi_add, "Sesi aç", 1)};
+		for (int i = 0; i < bs.length; i++) {
+			if (i > 0) ctl.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+			ctl.addView(bs[i]);
+		}
+		controls = ctl;
 		LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
-		cp.topMargin = YoldaKit.dp(c, 8);
+		cp.topMargin = YoldaKit.dp(c, wide ? 12 : 8);
 		now.addView(ctl, cp);
-
-		// araç sesi
-		LinearLayout vol = YoldaKit.hbox(c);
-		vol.setGravity(Gravity.CENTER_VERTICAL);
-		View down = YoldaKit.pill(c, "−", YoldaKit.Kind.GHOST, R.drawable.yi_volume, v -> volume(-1));
-		down.setContentDescription("Sesi kıs");
-		vol.addView(down, new LinearLayout.LayoutParams(-2, YoldaKit.dp(c, 44)));
-		volTxt = YoldaKit.one(c, "", 13, true, t.muted);
-		volTxt.setGravity(Gravity.CENTER);
-		vol.addView(volTxt, new LinearLayout.LayoutParams(0, -2, 1f));
-		View up = YoldaKit.pill(c, "+", YoldaKit.Kind.GHOST, R.drawable.yi_volume, v -> volume(1));
-		up.setContentDescription("Sesi aç");
-		vol.addView(up, new LinearLayout.LayoutParams(-2, YoldaKit.dp(c, 44)));
-		LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
-		vp.topMargin = YoldaKit.dp(c, 12);
-		now.addView(vol, vp);
-
-		// sıradakiler
-		queueRow = YoldaKit.one(c, "", 14, true, t.ink);
-		queueRow.setBackground(YoldaKit.fill(c, 0x1FFFFFFF, 14));
-		queueRow.setPadding(YoldaKit.dp(c, 14), 0, YoldaKit.dp(c, 14), 0);
-		queueRow.setGravity(Gravity.CENTER_VERTICAL);
-		queueRow.setClickable(true);
-		queueRow.setFocusable(true);
-		queueRow.setOnClickListener(v -> showQueue());
-		queueRow.setVisibility(GONE);
-		LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(-1, YoldaKit.dp(c, 44));
-		qp.topMargin = YoldaKit.dp(c, 10);
-		now.addView(queueRow, qp);
-		add(now, 16);
+		LinearLayout.LayoutParams nw = wide ? new LinearLayout.LayoutParams(-1, 0, 1f) : new LinearLayout.LayoutParams(-1, -2);
+		nw.topMargin = YoldaKit.dp(c, 8);
+		player.addView(now, nw);
 
 		tabsBox = new FrameLayout(c);
-		add(tabsBox, 16);
+		LinearLayout.LayoutParams tbp = new LinearLayout.LayoutParams(-1, -2);
+		tbp.topMargin = wide ? 0 : YoldaKit.dp(c, 10);
+		find.addView(tabsBox, tbp);
 
 		// arama kutusu
 		LinearLayout box = YoldaKit.hbox(c);
@@ -411,37 +495,122 @@ public final class YoldaRemote extends FrameLayout {
 			@Override
 			public void afterTextChanged(Editable s) {
 				removeCallbacks(debounce);
+				clearBtn.setVisibility((s.length() > 0) ? VISIBLE : GONE);
 				if (rec != null) return; // sesle aramada kutu boşaltılırken aranmasın
-				postDelayed(debounce, ((tab == TAB_TV) || (tab == TAB_FAVS)) ? 150 : (tab == TAB_NAV) ? 450 : 900);
+				postDelayed(debounce, ((tab == TAB_TV) || (tab == TAB_FAVS)) ? 150 : (tab == TAB_NAV) ? 450 : 700);
 			}
 		});
 		LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(0, YoldaKit.dp(c, 52), 1f);
 		ip.leftMargin = YoldaKit.dp(c, 8);
 		box.addView(input, ip);
-		micBtn = YoldaKit.round(c, R.drawable.yi_mic, "Sesle ara", YoldaKit.Kind.GHOST, 40, v -> toggleVoice());
-		LinearLayout.LayoutParams mcp = new LinearLayout.LayoutParams(YoldaKit.dp(c, 40), YoldaKit.dp(c, 40));
-		mcp.rightMargin = YoldaKit.dp(c, 6);
-		box.addView(micBtn, mcp);
-		box.addView(YoldaKit.pill(c, "Ara", YoldaKit.Kind.PRIMARY, 0, v -> search(true)),
-				new LinearLayout.LayoutParams(-2, YoldaKit.dp(c, 44)));
-		add(box, 12);
+		clearBtn = plain(c, R.drawable.yi_close, "Aramayı temizle", v -> clearQuery());
+		clearBtn.setVisibility(GONE);
+		box.addView(clearBtn, new LinearLayout.LayoutParams(b48, b48));
+		micBtn = plain(c, R.drawable.yi_mic, "Sesle ara", v -> toggleVoice());
+		box.addView(micBtn, new LinearLayout.LayoutParams(b48, b48));
+		LinearLayout.LayoutParams bxp = new LinearLayout.LayoutParams(-1, -2);
+		bxp.topMargin = YoldaKit.dp(c, 8);
+		find.addView(box, bxp);
+		input.setOnFocusChangeListener((v, f) -> postDelayed(this::fit, 250));
 
-		sentNote = YoldaKit.text(c, "", 14, true, YoldaKit.accent(c));
-		sentNote.setVisibility(GONE);
-		add(sentNote, 10);
-
+		// yalnız burası kayar; bilgi satırı listenin üstünde belirir, listeyi itmez
+		FrameLayout area = new FrameLayout(c);
+		list = new ScrollView(c);
+		list.setVerticalScrollBarEnabled(false);
+		list.setFillViewport(true);
 		results = YoldaKit.vbox(c);
-		add(results, 8);
+		results.setPadding(0, 0, 0, YoldaKit.dp(c, 12));
+		list.addView(results, new ScrollView.LayoutParams(-1, -2));
+		area.addView(list, new LayoutParams(-1, -1));
+		sentNote = YoldaKit.text(c, "", 14, true, 0xFFFFFFFF);
+		sentNote.setMaxLines(3);
+		sentNote.setGravity(Gravity.CENTER);
+		sentNote.setBackground(YoldaKit.fill(c, 0xF2202430, 18));
+		sentNote.setPadding(YoldaKit.dp(c, 16), YoldaKit.dp(c, 12), YoldaKit.dp(c, 16), YoldaKit.dp(c, 12));
+		sentNote.setElevation(YoldaKit.dp(c, 6));
+		sentNote.setVisibility(GONE);
+		sentNote.setOnClickListener(v -> v.setVisibility(GONE));
+		LayoutParams np2 = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+		np2.bottomMargin = YoldaKit.dp(c, 8);
+		area.addView(sentNote, np2);
+		LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, 0, 1f);
+		ap.topMargin = YoldaKit.dp(c, 4);
+		find.addView(area, ap);
 
+		if (old != null) { // ekran döndü / görünüm değişti: kaldığı yerden
+			tab = old.tab;
+			channels = old.channels;
+			channelNorm = old.channelNorm;
+			input.setText(old.input.getText());
+			removeCallbacks(debounce);
+		}
 		showTabs();
 		refreshNow();
-		showDefault();
+		if ((old != null) && old.queueMode) {
+			showQueue();
+		} else if ((old != null) && (old.shown != null) && (old.shownTab == tab) && old.shownQuery.equals(query())) {
+			if (tab == TAB_VIDEO) showVideos(old.shown);
+			else showSongs(old.shown, old.shownTitle);
+		} else {
+			search(false);
+		}
 	}
 
-	private void add(View v, int topDp) {
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-		lp.topMargin = YoldaKit.dp(getContext(), topDp);
-		col.addView(v, lp);
+	private ImageView volBtn(Context c, int icon, String desc, int dir) {
+		ImageView b = YoldaKit.round(c, icon, desc, YoldaKit.Kind.GHOST, 48, v -> volume(dir));
+		android.os.Handler h = App.get().getHandler();
+		Runnable[] rep = new Runnable[1];
+		rep[0] = () -> { // basılı tutunca sürer
+			if (!b.isPressed() || !b.isAttachedToWindow()) return;
+			volume(dir);
+			h.postDelayed(rep[0], 220);
+		};
+		b.setOnLongClickListener(v -> {
+			rep[0].run();
+			return true;
+		});
+		return b;
+	}
+
+	/** Arama kutusunun içindeki zeminsiz düğme. */
+	private static ImageView plain(Context c, int icon, String desc, View.OnClickListener click) {
+		ImageView b = YoldaKit.round(c, icon, desc, YoldaKit.Kind.GHOST, 48, click);
+		b.setBackground(null);
+		return b;
+	}
+
+	private String query() {
+		return input.getText().toString().trim();
+	}
+
+	private void clearQuery() {
+		input.setText("");
+		removeCallbacks(debounce);
+		search(false);
+	}
+
+	private boolean keyboardShown() {
+		var in = androidx.core.view.ViewCompat.getRootWindowInsets(this);
+		return (in != null) && in.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
+	}
+
+	/** Dik telefonda yazarken oynatıcının düğmeleri ve başlık çekilir: klavyenin üstünde sonuçlara yer kalsın. */
+	private void fit() {
+		boolean on = !wide && input.hasFocus() && keyboardShown();
+		if (on == typing) return;
+		typing = on;
+		head.setVisibility(on ? GONE : VISIBLE);
+		controls.setVisibility(on ? GONE : VISIBLE);
+		times.setVisibility((!on && (progDur > 0)) ? VISIBLE : GONE);
+	}
+
+	@Override
+	protected void onSizeChanged(int w, int h, int ow, int oh) {
+		super.onSizeChanged(w, h, ow, oh);
+		post(this::fit);
+		if ((ow > 0) && (w != ow)) post(() -> { // ekran döndü: 2 sn'lik denetimi bekleme
+			if (isAttachedToWindow()) sync(phone);
+		});
 	}
 
 	private void showTabs() {
@@ -458,6 +627,7 @@ public final class YoldaRemote extends FrameLayout {
 		LinearLayout seg = YoldaKit.segmented(getContext(), narrow ? TABS_SHORT : TABS, queueMode ? -1 : tab, pick);
 		for (int i = 0; i < seg.getChildCount(); i++) {
 			if (!(seg.getChildAt(i) instanceof TextView tv)) continue;
+			tv.getLayoutParams().height = YoldaKit.dp(getContext(), 48);
 			YoldaKit.shrinkable(tv); // tek satır ama yatay kaymaz: otomatik küçülme çalışsın
 			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tv, 11, 15, 1,
 					android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -486,6 +656,8 @@ public final class YoldaRemote extends FrameLayout {
 	@Override
 	protected void onDetachedFromWindow() {
 		removeCallbacks(tick);
+		removeCallbacks(debounce);
+		removeCallbacks(hideNote);
 		stopVoice();
 		super.onDetachedFromWindow();
 	}
@@ -493,7 +665,10 @@ public final class YoldaRemote extends FrameLayout {
 	/** Araçta çalanı ve oynat / duraklat simgesini güncelle. */
 	void refreshNow() {
 		MainActivityDelegate c = car();
-		if (c == null) return;
+		if (c == null) {
+			setStatus("Araç ekranı bekleniyor…");
+			return;
+		}
 		String title = null, sub = null;
 		boolean playing = false;
 		String img = null;
@@ -516,18 +691,16 @@ public final class YoldaRemote extends FrameLayout {
 		} catch (Throwable ex) {
 			Log.w("Kumanda: çalan okunamadı: ", ex);
 		}
+		setStatus((title == null) ? "Araç ekranına bağlı" : playing ? "Araçta çalıyor" : "Araçta duraklatıldı");
 		if (title == null) {
 			title = "Çalan yok"; // dar telefonda "Araçta bir şey…" diye kesiliyordu
 			sub = "Aşağıdan bir şey seç";
 		}
 		if (!title.contentEquals(nowTitle.getText())) nowTitle.setText(title);
+		long at = android.os.SystemClock.elapsedRealtime();
+		if (at < volUntil) sub = volShown; // ses düğmesine az önce basıldı
 		if (!sub.contentEquals(nowSub.getText())) nowSub.setText(sub);
-		int pIcon = playing ? R.drawable.yi_pause : R.drawable.yi_play;
-		if (pIcon != playIcon) {
-			playIcon = pIcon;
-			playBtn.setImageResource(pIcon);
-			playBtn.setContentDescription(playing ? "Duraklat" : "Oynat");
-		}
+		if (at >= iconHold) showPlayIcon(playing);
 		showCover(c, img, icon, title);
 		String[] fe = favEntry(c);
 		// favoriler kayıttan yalnız çalan değişince (ya da ★ basılınca) okunur
@@ -553,6 +726,18 @@ public final class YoldaRemote extends FrameLayout {
 		updateVolume();
 		updateQueueRow(c);
 		updateProgress(c);
+	}
+
+	private void setStatus(String s) {
+		if (!s.contentEquals(status.getText())) status.setText(s);
+	}
+
+	private void showPlayIcon(boolean playing) {
+		int pIcon = playing ? R.drawable.yi_pause : R.drawable.yi_play;
+		if (pIcon == playIcon) return;
+		playIcon = pIcon;
+		playBtn.setImageResource(pIcon);
+		playBtn.setContentDescription(playing ? "Duraklat" : "Oynat");
 	}
 
 	/** Kapak (şarkıda) ya da tür simgesi (kanal, radyo, boşta). */
@@ -597,7 +782,7 @@ public final class YoldaRemote extends FrameLayout {
 		}
 		progDur = d;
 		progWeb = web;
-		int vis = (d > 0) ? VISIBLE : GONE;
+		int vis = ((d > 0) && !typing) ? VISIBLE : GONE;
 		if (times.getVisibility() != vis) times.setVisibility(vis);
 		if ((d <= 0) || seek.isDragging()) return;
 		seek.setProgress(Math.min(1f, p / (float) d));
@@ -648,6 +833,9 @@ public final class YoldaRemote extends FrameLayout {
 			YoldaLog.add("Kumanda: ses değiştirilemedi: " + ex);
 		}
 		updateVolume();
+		volUntil = android.os.SystemClock.elapsedRealtime() + 1800;
+		nowSub.setText(volShown);
+		postDelayed(this::refreshNow, 1850);
 	}
 
 	private static int volumePct(AudioManager am) {
@@ -658,7 +846,8 @@ public final class YoldaRemote extends FrameLayout {
 	private void updateVolume() {
 		AudioManager am = audio();
 		String s = (am == null) ? "" : ("Ses %" + volumePct(am));
-		if (!s.contentEquals(volTxt.getText())) volTxt.setText(s);
+		if (s.equals(volShown)) return;
+		volShown = s;
 	}
 
 	// ---- favori ----
@@ -707,17 +896,12 @@ public final class YoldaRemote extends FrameLayout {
 		YoldaMusicPlayer.Queue q = YoldaMusicPlayer.queueOf(c);
 		int n = (q == null) ? 0 : (q.list().size() - q.index() - 1);
 		if ((n <= 0) || (q.index() < 0)) {
-			if (queueRow.getVisibility() != GONE) queueRow.setVisibility(GONE);
+			if (queueBtn.getVisibility() != GONE) queueBtn.setVisibility(GONE);
 			return;
 		}
-		StringBuilder sb = new StringBuilder("Sırada ").append(n).append(" şarkı · ");
-		for (int i = q.index() + 1; (i < q.list().size()) && (i <= q.index() + 2); i++) {
-			if (i > q.index() + 1) sb.append(", ");
-			sb.append(q.list().get(i).title());
-		}
-		String s = sb.append("  ›").toString();
-		if (!s.contentEquals(queueRow.getText())) queueRow.setText(s);
-		if (queueRow.getVisibility() != VISIBLE) queueRow.setVisibility(VISIBLE);
+		String s = "Sıradakiler, " + n + " şarkı";
+		if (!s.contentEquals((queueBtn.getContentDescription() == null) ? "" : queueBtn.getContentDescription())) queueBtn.setContentDescription(s);
+		if (queueBtn.getVisibility() != VISIBLE) queueBtn.setVisibility(VISIBLE);
 	}
 
 	/** Sonuç alanında sıra: dokun çal, ↑ ↓ ile yer değiştir, ✕ ile çıkar. */
@@ -728,6 +912,7 @@ public final class YoldaRemote extends FrameLayout {
 			return;
 		}
 		seq++;
+		if (!queueMode) list.scrollTo(0, 0);
 		queueMode = true;
 		showTabs();
 		hideKeyboard();
@@ -752,7 +937,7 @@ public final class YoldaRemote extends FrameLayout {
 			} else {
 				LinearLayout r = YoldaKit.hbox(ctx);
 				if (i > q.index() + 1) r.addView(qBtn(ctx, R.drawable.yi_up, "Yukarı al: " + tr.title(), v -> moveQueued(tr, k, -1)), qlp(ctx, false));
-				if (i < l.size() - 1) r.addView(qBtn(ctx, R.drawable.yi_down, "Aşağı al: " + tr.title(), v -> moveQueued(tr, k, 1)), qlp(ctx, r.getChildCount() > 0));
+				if (wide && (i < l.size() - 1)) r.addView(qBtn(ctx, R.drawable.yi_down, "Aşağı al: " + tr.title(), v -> moveQueued(tr, k, 1)), qlp(ctx, r.getChildCount() > 0));
 				r.addView(qBtn(ctx, R.drawable.yi_close, "Sıradan çıkar: " + tr.title(), v -> removeQueued(tr, k)), qlp(ctx, r.getChildCount() > 0));
 				right = r;
 				click = v -> playFromQueue(tr, k);
@@ -763,12 +948,12 @@ public final class YoldaRemote extends FrameLayout {
 	}
 
 	private static ImageView qBtn(Context c, int icon, String desc, View.OnClickListener click) {
-		return YoldaKit.round(c, icon, desc, YoldaKit.Kind.GHOST, 38, click);
+		return YoldaKit.round(c, icon, desc, YoldaKit.Kind.GHOST, 48, click);
 	}
 
 	private static LinearLayout.LayoutParams qlp(Context c, boolean gap) {
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(YoldaKit.dp(c, 38), YoldaKit.dp(c, 38));
-		if (gap) lp.leftMargin = YoldaKit.dp(c, 6);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(YoldaKit.dp(c, 48), YoldaKit.dp(c, 48));
+		if (gap) lp.leftMargin = YoldaKit.dp(c, 4);
 		return lp;
 	}
 
@@ -835,6 +1020,10 @@ public final class YoldaRemote extends FrameLayout {
 		}
 		MediaSessionCallback cb = c.getMediaSessionCallback();
 		try {
+			if (dir == 0) { // simge parmağın altında hemen değişsin; gerçek durum az sonra okunur
+				showPlayIcon(!cb.isPlaying());
+				iconHold = android.os.SystemClock.elapsedRealtime() + 650;
+			}
 			if (dir < 0) cb.onSkipToPrevious();
 			else if (dir > 0) cb.onSkipToNext();
 			else if (cb.isPlaying()) cb.onPause();
@@ -844,6 +1033,7 @@ public final class YoldaRemote extends FrameLayout {
 		} catch (Throwable ex) {
 			YoldaLog.add("Kumanda: düğme çalışmadı: " + ex);
 		}
+		if (dir != 0) postDelayed(this::refreshNow, 150);
 		postDelayed(this::refreshNow, 700);
 		postDelayed(this::refreshNow, 2000);
 	}
@@ -852,8 +1042,9 @@ public final class YoldaRemote extends FrameLayout {
 
 	private void search(boolean explicit) {
 		removeCallbacks(debounce);
-		String q = input.getText().toString().trim();
+		String q = query();
 		int my = ++seq;
+		list.scrollTo(0, 0);
 		queueMode = false;
 		if (tab == TAB_TV) {
 			showChannels(q, my);
@@ -966,8 +1157,8 @@ public final class YoldaRemote extends FrameLayout {
 
 	private View placeRow(Context c, int icon, String title, @Nullable String sub, String dest) {
 		LinearLayout box = YoldaKit.hbox(c); // satır sağ öğeyi wrap_content ekler: yuvarlak düğme kutuda sabit ölçüde
-		box.addView(YoldaKit.round(c, R.drawable.yi_nav, "Araçta yol tarifi: " + title, YoldaKit.Kind.ACCENT, 44,
-				v -> navigate(dest, title)), new LinearLayout.LayoutParams(YoldaKit.dp(c, 44), YoldaKit.dp(c, 44)));
+		box.addView(YoldaKit.round(c, R.drawable.yi_nav, "Araçta yol tarifi: " + title, YoldaKit.Kind.ACCENT, 48,
+				v -> navigate(dest, title)), new LinearLayout.LayoutParams(YoldaKit.dp(c, 48), YoldaKit.dp(c, 48)));
 		return YoldaKit.row(c, icon, YoldaKit.accent(c), title, sub, box, v -> navigate(dest, title));
 	}
 
@@ -1235,6 +1426,12 @@ public final class YoldaRemote extends FrameLayout {
 	private void note(String s) {
 		sentNote.setText(s);
 		sentNote.setVisibility(VISIBLE);
+		removeCallbacks(hideNote);
+		postDelayed(hideNote, 6000);
+	}
+
+	private void dropNote() {
+		sentNote.setVisibility(GONE);
 	}
 
 	private void message(String text) {
@@ -1250,6 +1447,33 @@ public final class YoldaRemote extends FrameLayout {
 		results.addView(l, lp);
 	}
 
+	private void keep(List<YtMusic.Track> l, String title) {
+		shown = l;
+		shownTitle = title;
+		shownTab = tab;
+		shownQuery = query();
+	}
+
+	/**
+	 * Satırın simgesi yerine kapak: resimler satırlar kurulduktan sonra sırayla istenir (araç ekranı aynı ana iş
+	 * parçacığında: toplu yükleme onu takmasın); satır bu arada değiştiyse vazgeçilir.
+	 */
+	private void art(View row, @Nullable String url, int order) {
+		if ((url == null) || !(((ViewGroup) row).getChildAt(0) instanceof FrameLayout tile) || !(tile.getChildAt(0) instanceof ImageView iv)) return;
+		postDelayed(() -> {
+			MainActivityDelegate c = car();
+			if (!row.isAttachedToWindow() || (c == null)) return;
+			c.getLib().getBitmap(url, true, true).main().onCompletion((bmp, err) -> {
+				if ((bmp == null) || !row.isAttachedToWindow()) return;
+				iv.setImageTintList(null);
+				iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+				iv.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+				iv.setImageBitmap(bmp);
+				tile.setClipToOutline(true);
+			});
+		}, 60 + 45L * order);
+	}
+
 	private void showSongs(List<YtMusic.Track> list, String title) {
 		Context c = getContext();
 		List<YtMusic.Track> l = new ArrayList<>(list.subList(0, Math.min(list.size(), 20)));
@@ -1260,14 +1484,16 @@ public final class YoldaRemote extends FrameLayout {
 			int k = i;
 			YtMusic.Track tr = l.get(i);
 			LinearLayout right = YoldaKit.hbox(c);
-			right.addView(YoldaKit.round(c, R.drawable.yi_add, "Sıraya ekle: " + tr.title(), YoldaKit.Kind.GHOST, 44,
+			right.addView(YoldaKit.round(c, R.drawable.yi_add, "Sıraya ekle: " + tr.title(), YoldaKit.Kind.GHOST, 48,
 					v -> enqueue(tr)));
-			LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(YoldaKit.dp(c, 44), YoldaKit.dp(c, 44));
+			LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(YoldaKit.dp(c, 48), YoldaKit.dp(c, 48));
 			pp.leftMargin = YoldaKit.dp(c, 8);
-			right.addView(YoldaKit.round(c, R.drawable.yi_play, "Araçta çal: " + tr.title(), YoldaKit.Kind.ACCENT, 44,
+			right.addView(YoldaKit.round(c, R.drawable.yi_play, "Araçta çal: " + tr.title(), YoldaKit.Kind.ACCENT, 48,
 					v -> playSong(l, k)), pp);
 			rows.add(YoldaKit.row(c, R.drawable.yi_music, YoldaKit.accent(c), tr.title(), songSub(tr), right, v -> playSong(l, k)));
 		}
+		keep(list, title);
+		for (int i = 0; i < rows.size(); i++) art(rows.get(i), l.get(i).thumb(), i);
 		results.addView(YoldaKit.list(c, rows), new LinearLayout.LayoutParams(-1, -2));
 	}
 
@@ -1283,22 +1509,25 @@ public final class YoldaRemote extends FrameLayout {
 		Context c = getContext();
 		results.removeAllViews();
 		section("Videolar");
-		boolean narrow = c.getResources().getConfiguration().screenWidthDp < 420;
+		boolean narrow = wide || (c.getResources().getConfiguration().screenWidthDp < 420);
 		List<View> rows = new ArrayList<>();
 		for (YtMusic.Track tr : list.subList(0, Math.min(list.size(), 20))) {
 			// dar telefonda geniş "Araçta aç" düğmesi başlığı "The…" diye kesiyordu: orada şarkılardaki gibi yuvarlak düğme
 			View open;
 			if (narrow) {
 				LinearLayout box = YoldaKit.hbox(c); // satır sağ öğeyi wrap_content ekler: yuvarlak düğme kutuda sabit ölçüde
-				box.addView(YoldaKit.round(c, R.drawable.yi_play, "Araçta aç: " + tr.title(), YoldaKit.Kind.ACCENT, 44,
-						v -> playVideo(tr)), new LinearLayout.LayoutParams(YoldaKit.dp(c, 44), YoldaKit.dp(c, 44)));
+				box.addView(YoldaKit.round(c, R.drawable.yi_play, "Araçta aç: " + tr.title(), YoldaKit.Kind.ACCENT, 48,
+						v -> playVideo(tr)), new LinearLayout.LayoutParams(YoldaKit.dp(c, 48), YoldaKit.dp(c, 48)));
 				open = box;
 			} else {
 				open = YoldaKit.pill(c, "Araçta aç", YoldaKit.Kind.ACCENT, R.drawable.yi_play, v -> playVideo(tr));
 				open.setContentDescription("Araçta aç: " + tr.title());
 			}
-			rows.add(YoldaKit.row(c, R.drawable.yi_youtube, 0xFFFF4E45, tr.title(), songSub(tr), open, v -> playVideo(tr)));
+			View row = YoldaKit.row(c, R.drawable.yi_youtube, 0xFFFF4E45, tr.title(), songSub(tr), open, v -> playVideo(tr));
+			art(row, tr.thumb(), rows.size());
+			rows.add(row);
 		}
+		keep(list, "");
 		results.addView(YoldaKit.list(c, rows), new LinearLayout.LayoutParams(-1, -2));
 	}
 
@@ -1418,8 +1647,7 @@ public final class YoldaRemote extends FrameLayout {
 			sent("“" + tr.title() + "” araçta açılıyor", c, tr.title());
 		} catch (Throwable ex) {
 			YoldaLog.add("Kumanda: video açılamadı: " + ex);
-			sentNote.setText("Video araçta açılamadı");
-			sentNote.setVisibility(VISIBLE);
+			note("Video araçta açılamadı");
 		}
 	}
 
@@ -1436,15 +1664,13 @@ public final class YoldaRemote extends FrameLayout {
 			sent("“" + pi.getName() + "” araçta açılıyor", c, pi.getName());
 		} catch (Throwable ex) {
 			YoldaLog.add("Kumanda: kanal açılamadı: " + ex);
-			sentNote.setText("Kanal araçta açılamadı");
-			sentNote.setVisibility(VISIBLE);
+			note("Kanal araçta açılamadı");
 		}
 	}
 
 	/** Gönderildi: telefonda onay satırı, araçta kısa bildirim. */
 	private void sent(String phoneText, MainActivityDelegate c, String what) {
-		sentNote.setText(phoneText);
-		sentNote.setVisibility(VISIBLE);
+		note(phoneText);
 		try {
 			YoldaStyle.toast(c.getContext(), "Telefondan: " + what);
 		} catch (Throwable ignore) {
@@ -1456,6 +1682,7 @@ public final class YoldaRemote extends FrameLayout {
 	/** Araç ekranı bu arada kapandı. */
 	private void gone() {
 		YoldaLog.add("Kumanda: araç ekranı bağlı değil");
+		note("Araç ekranı şu an bağlı değil, bekleniyor");
 		sync(phone);
 	}
 
@@ -1558,7 +1785,7 @@ public final class YoldaRemote extends FrameLayout {
 
 	@VisibleForTesting
 	CharSequence volumeForTest() {
-		return volTxt.getText();
+		return volShown;
 	}
 
 	@VisibleForTesting
@@ -1580,8 +1807,24 @@ public final class YoldaRemote extends FrameLayout {
 
 	@VisibleForTesting
 	static void resetForTest() {
+		lostAt = 0;
 		testCar = null;
 		dismissed = false;
+	}
+
+	@VisibleForTesting
+	int tabNowForTest() {
+		return tab;
+	}
+
+	@VisibleForTesting
+	String queryForTest() {
+		return query();
+	}
+
+	@VisibleForTesting
+	CharSequence statusForTest() {
+		return status.getText();
 	}
 
 	@VisibleForTesting

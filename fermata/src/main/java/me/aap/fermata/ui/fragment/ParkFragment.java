@@ -155,9 +155,13 @@ public class ParkFragment extends MainActivityFragment {
 				});
 			} else {
 				timer = YoldaKit.row(ctx, R.drawable.yi_history, YoldaKit.accent(ctx), "Park süresi hatırlatıcı",
-						"Ücretli parkta süre dolmadan haber ver", YoldaKit.one(ctx, "Kur", 15, true, YoldaKit.accent(ctx)), v -> askTimer(ctx));
+						"Ücretli parkta süre dolmadan haber ver", YoldaKit.one(ctx, timing ? "Vazgeç" : "Kur", 15, true, YoldaKit.accent(ctx)), v -> {
+							timing = !timing;
+							render();
+						});
 			}
 			YoldaKit.add(cs[0], YoldaKit.list(ctx, timer), 12);
+			if (timing && (pr == null)) YoldaKit.add(cs[0], timerChoices(ctx), 8);
 		} else {
 			cs[0].addView(YoldaKit.emptyScene(ctx, "park", "Aracın yeri henüz kayıtlı değil. Park edince “Buraya park ettim”e dokun ya da "
 					+ "kendiliğinden kaydetmeyi aç.", null));
@@ -218,17 +222,25 @@ public class ParkFragment extends MainActivityFragment {
 		render();
 	}
 
-	private void askTimer(Context ctx) {
-		String[] names = {"30 dakika", "1 saat", "1,5 saat", "2 saat", "3 saat"};
-		int[] mins = {30, 60, 90, 120, 180};
-		getActivityDelegate().createDialogBuilder(ctx).setTitle("Park süresi ne zaman doluyor?")
-				.setSingleChoiceItems(names, -1, (d, i) -> {
-					d.dismiss();
-					YoldaAnswers.cancelReminder(ctx, YoldaAnswers.PARK_MSG);
-					YoldaAnswers.remind(ctx, mins[i], "Park süren doluyor");
-					YoldaStyle.toast(ctx, names[i] + " sonra hatırlatılacak");
-					render();
-				}).show();
+	/** "Kur"a dokunuldu: süreler satırın altında (açılır pencere yok). */
+	private boolean timing;
+
+	private View timerChoices(Context ctx) {
+		String[] names = {"30 dakika", "1 saat", "1,5 saat", "2 saat", "3 saat", "4 saat"};
+		int[] mins = {30, 60, 90, 120, 180, 240};
+		List<View> l = new ArrayList<>();
+		for (int i = 0; i < names.length; i++) {
+			String n = names[i];
+			int m = mins[i];
+			l.add(YoldaKit.pill(ctx, n, YoldaKit.Kind.GHOST, 0, v -> {
+				timing = false;
+				YoldaAnswers.cancelReminder(ctx, YoldaAnswers.PARK_MSG);
+				YoldaAnswers.remind(ctx, m, "Park süren doluyor");
+				YoldaStyle.toast(ctx, n + " sonra hatırlatılacak");
+				render();
+			}));
+		}
+		return YoldaKit.gridN(ctx, 3, 8, l);
 	}
 
 	private static void share(Context ctx, double[] pk) {

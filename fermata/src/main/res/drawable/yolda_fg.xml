@@ -1,19 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Yolda simgesi: ufukta doğan güneş aynı zamanda oynat düğmesi; önünde yol. 108x108, güneş ve oynat güvenli alanda. -->
+<!-- Yolda simgesi (Cam Y): camdan iki yol birleşip tek yola akar. 108x108, güvenli alanda. Aynı çizim YoldaSplash içinde de var. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M29.5,45a24.5,24.5 0,1 0,49.0 0a24.5,24.5 0,1 0,-49.0 0z" >
-        <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="54" android:startY="20.5" android:endX="54" android:endY="69.5"><item android:offset="0" android:color="#FFF0A6" /><item android:offset="0.5" android:color="#FFC05A" /><item android:offset="1" android:color="#FF7A55" /></gradient></aapt:attr>
+    <path android:pathData="M36.4,35C36.4,48.6 54,48.6 54,62.4V74.4" android:strokeWidth="12.2" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="36" android:startY="30" android:endX="54" android:endY="80"><item android:offset="0" android:color="#F07FE3FF" /><item android:offset="0.5" android:color="#E04FA8FF" /><item android:offset="1" android:color="#D03F6FF5" /></gradient></aapt:attr>
     </path>
-    <path android:fillColor="#FF4A1580"  android:pathData="M47.6,32.2Q44.6,30.5 44.6,34V54Q44.6,57.5 47.6,55.8L65,45.9Q68,44 65,42.1Z" />
-    <path android:pathData="M0,66C20,59.5 38,61.5 54,62S90,58.5 108,63.5V108H0Z" >
-        <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="54" android:startY="60" android:endX="54" android:endY="108"><item android:offset="0" android:color="#3A1A6B" /><item android:offset="0.45" android:color="#1C0F42" /><item android:offset="1" android:color="#0E0728" /></gradient></aapt:attr>
+    <path android:pathData="M33,35.4C33,49 50.4,51 50.4,62.6V73.6" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="54" android:startY="30" android:endX="54" android:endY="76"><item android:offset="0" android:color="#D0FFFFFF" /><item android:offset="0.5" android:color="#50FFFFFF" /><item android:offset="1" android:color="#10FFFFFF" /></gradient></aapt:attr>
     </path>
-    <path android:pathData="M50.8,61.9H57.2L84,108H24Z" >
-        <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="54" android:startY="61" android:endX="54" android:endY="108"><item android:offset="0" android:color="#FFB26B" /><item android:offset="0.22" android:color="#B8447F" /><item android:offset="0.55" android:color="#4A2380" /><item android:offset="1" android:color="#2A1558" /></gradient></aapt:attr>
+    <path android:pathData="M71.6,35C71.6,48.6 54,48.6 54,62.4V74.4" android:strokeWidth="12.2" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="72" android:startY="30" android:endX="54" android:endY="80"><item android:offset="0" android:color="#FAFFFFFF" /><item android:offset="0.5" android:color="#E6E6EFFF" /><item android:offset="1" android:color="#D8A9C2FF" /></gradient></aapt:attr>
     </path>
-    <path android:pathData="M50.8,61.9L51.5,61.9L25.9,108H24ZM57.2,61.9H56.5L82.1,108H84Z" >
-        <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="54" android:startY="61" android:endX="54" android:endY="108"><item android:offset="0" android:color="#FFE0A0" /><item android:offset="1" android:color="#26FF8A5C" /></gradient></aapt:attr>
+    <path android:pathData="M68.2,35C68.2,45.6 55.6,48.6 51.6,56" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="54" android:startY="30" android:endX="54" android:endY="76"><item android:offset="0" android:color="#D0FFFFFF" /><item android:offset="0.5" android:color="#50FFFFFF" /><item android:offset="1" android:color="#10FFFFFF" /></gradient></aapt:attr>
     </path>
-    <path android:fillColor="#FFFFFFFF"  android:pathData="M53.4,66H54.6L54.9,69.2H53.1ZM52.9,72.4H55.1L55.7,77.4H52.3ZM52,81.4H56L57,90H51Z" />
 </vector>

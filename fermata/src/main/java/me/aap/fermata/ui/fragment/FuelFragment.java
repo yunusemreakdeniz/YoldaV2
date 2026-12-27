@@ -142,6 +142,7 @@ public class FuelFragment extends MainActivityFragment {
 				r.setOnClickListener(v -> {
 					YoldaStyle.haptic(v);
 					YoldaFuel.setType(ctx, ty);
+					draft = Double.NaN;
 					render();
 				});
 				YoldaKit.add(types, r, YoldaStyle.gap(ctx, 8));
@@ -207,10 +208,15 @@ public class FuelFragment extends MainActivityFragment {
 		View near = YoldaKit.pill(ctx, "En yakın istasyon", YoldaKit.Kind.PRIMARY, R.drawable.yi_nav,
 				v -> NavFragment.navigateTo(ctx, "benzin istasyonu", false));
 		View man = YoldaKit.pill(ctx, hasManual ? ("Pompa: " + YoldaFuel.money(YoldaFuelLocal.manual(ctx, ty0))) : "Fiyat gir",
-				YoldaKit.Kind.GHOST, me.aap.fermata.ui.view.YoldaPane.wanted(ctx) ? R.drawable.yi_edit : 0, v -> askManual(ctx, ty0)); // dikey telefonda simgeye yer yok, yazı kesiliyordu
+				YoldaKit.Kind.GHOST, me.aap.fermata.ui.view.YoldaPane.wanted(ctx) ? R.drawable.yi_edit : 0, v -> {
+					draft = !Double.isNaN(draft) ? Double.NaN : hasManual ? YoldaFuelLocal.manual(ctx, ty0)
+							: (p != null) ? (double) YoldaFuelLocal.price(ctx, ty0, p)[0] : 45;
+					render();
+				}); // dikey telefonda simgeye yer yok, yazı kesiliyordu
 		man.setContentDescription(hasManual ? "Pompadaki fiyat " + YoldaFuel.money(YoldaFuelLocal.manual(ctx, ty0)) + ", değiştir ya da sil"
 				: "Pompadaki " + YoldaFuel.label(ty0).toLowerCase(new Locale("tr")) + " fiyatını gir");
 		YoldaKit.add(col, YoldaKit.actions(ctx, near, man), 16);
+		if (!Double.isNaN(draft)) YoldaKit.add(col, pumpEditor(ctx, ty0, hasManual), 10);
 
 		// Kaynak (lisans gereği görünür)
 		TextView srcNote = YoldaKit.text(ctx, "İl / ilçe benzin ve motorin: Opet'in fiyat servisi (alınamazsa ortalama). Ortalama ve LPG: "
@@ -218,18 +224,37 @@ public class FuelFragment extends MainActivityFragment {
 		YoldaKit.add(col, srcNote, 16);
 	}
 
-	private void askManual(Context ctx, String ty0) {
-		me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_fuel_price, R.drawable.yi_fuel).onSuccess(s -> {
-			if (s == null) return;
-			String q = s.trim().replace(',', '.');
-			double val = Double.NaN;
-			try {
-				if (!q.isEmpty()) val = Double.parseDouble(q);
-			} catch (NumberFormatException ignore) {
-			}
-			YoldaFuelLocal.setManual(ctx, ty0, val);
-			render();
-		});
+	/** Girilmekte olan pompa fiyatı; giriş kapalıyken NaN. */
+	private double draft = Double.NaN;
+
+	/** Pompadaki fiyat: yazmadan, bilinen fiyattan başlayıp − / + ile (açılır pencere yok). */
+	private View pumpEditor(Context ctx, String ty0, boolean has) {
+		LinearLayout c = YoldaKit.card(ctx);
+		c.addView(YoldaKit.label(ctx, "Pompadaki fiyat · " + YoldaFuel.label(ty0)));
+		TextView v = YoldaKit.one(ctx, YoldaFuel.money(draft), 34, true, t.ink);
+		v.setGravity(android.view.Gravity.CENTER);
+		YoldaKit.add(c, v, 6);
+		java.util.List<View> l = new java.util.ArrayList<>();
+		for (int by : new int[]{-100, -10, 10, 100}) {
+			String s = ((by < 0) ? "−" : "+") + ((Math.abs(by) == 100) ? "1 ₺" : "10 kr");
+			View b = YoldaKit.pill(ctx, s, YoldaKit.Kind.GHOST, 0, x -> {
+				draft = Math.max(1, Math.round(draft * 100 + by) / 100.0);
+				v.setText(YoldaFuel.money(draft));
+			});
+			b.setContentDescription((by < 0) ? ("Fiyatı azalt: " + s.substring(1)) : ("Fiyatı artır: " + s.substring(1)));
+			l.add(b);
+		}
+		YoldaKit.add(c, YoldaKit.gridN(ctx, 4, 8, l), 10);
+		View save = YoldaKit.pill(ctx, "Kaydet", YoldaKit.Kind.PRIMARY, R.drawable.yi_check, x -> setPump(ctx, ty0, draft));
+		YoldaKit.add(c, has ? YoldaKit.actions(ctx, save, YoldaKit.pill(ctx, "Sil", YoldaKit.Kind.DANGER, 0, x -> setPump(ctx, ty0, Double.NaN)))
+				: YoldaKit.actions(ctx, save), 10);
+		return c;
+	}
+
+	private void setPump(Context ctx, String ty0, double val) {
+		YoldaFuelLocal.setManual(ctx, ty0, val);
+		draft = Double.NaN;
+		render();
 	}
 
 	private static String fmt(double v) {

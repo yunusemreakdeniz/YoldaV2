@@ -65,7 +65,7 @@ public final class YoldaGeminiVoice {
 	 * üretmeye çalıştı" diye reddediyor; açık "seslendir" talimatıyla yalnız okunacak kısım okunur.
 	 */
 	static String sayPrompt(String text) {
-		return "Aşağıdaki metni hiçbir şey eklemeden, doğal bir Türkçeyle seslendir:\n" + text;
+		return "Aşağıdaki metni hiçbir şey eklemeden, doğal, akıcı ve canlı bir Türkçeyle seslendir:\n" + text;
 	}
 
 	/** Hata yanıtındaki açıklama (tanı günlüğü için, en çok 160 harf); yoksa boş. */
@@ -145,25 +145,26 @@ public final class YoldaGeminiVoice {
 				fallback.accept(text);
 			}
 		}, FIRST_DEADLINE_MS);
-		java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newSingleThreadExecutor();
+		// iki iş parçacığı: biri çalınırken sıradaki iki parça birden hazırlanır (kısa cümleden sonra bekleme olmasın)
+		java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(2);
+		float pace = YoldaSpeak.PACE_GEMINI[YoldaSpeak.pace(app)];
 		new Thread(() -> {
 			AudioManager am = app.getSystemService(AudioManager.class);
 			AudioFocusRequest focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
 					.setAudioAttributes(attrs()).build();
 			boolean focused = false;
+			Out out = null;
 			try {
-				java.util.concurrent.Future<byte[]> next = ex.submit(() -> fetch(key, parts.get(0)));
+				java.util.List<java.util.concurrent.Future<byte[]>> next = new java.util.ArrayList<>();
+				next.add(ex.submit(() -> fetch(key, parts.get(0))));
 				for (int i = 0; i < parts.size(); i++) {
 					byte[] pcm;
 					try {
-						pcm = next.get();
+						pcm = next.get(i).get();
 					} catch (Throwable e) {
 						pcm = null;
 					}
-					if (i + 1 < parts.size()) { // çalarken sıradaki hazırlansın
-						String np = parts.get(i + 1);
-						next = ex.submit(() -> fetch(key, np));
-					}
+					next.set(i, null); // çalınan parça bellekte kalmasın
 					if (i == 0) {
 						if (pcm == null) {
 							if (state.compareAndSet(0, 2)) {
@@ -176,6 +177,7 @@ public final class YoldaGeminiVoice {
 						YoldaLog.add("Gemini sesi " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms'de başladı ("
 								+ parts.size() + " parça)");
 					} else if (pcm == null) { // kalan kısım telefonun sesiyle
+						if (out != null) out.finish(gen0); // önceki parçanın sonu kesilmesin
 						String rest = String.join(" ", parts.subList(i, parts.size()));
 						YoldaLog.add("Gemini sesi " + (i + 1) + ". parçada alınamadı: kalanı telefonun sesi okuyor");
 						hold(android.os.SystemClock.elapsedRealtime());
@@ -184,15 +186,23 @@ public final class YoldaGeminiVoice {
 						return;
 					}
 					if (stopGen != gen0) return; // bu arada "dur" denildi
+					while ((next.size() < parts.size()) && (next.size() <= i + 2)) {
+						String np = parts.get(next.size());
+						next.add(ex.submit(() -> fetch(key, np)));
+					}
 					if (!focused && (am != null)) { // bütün parçalar boyunca müzik kısık kalsın (parça arasında açılmasın)
 						am.requestAudioFocus(focus);
 						focused = true;
 					}
-					YoldaSpeak.markBusy(); // çalarken de konuşuyor
-					play(pcm);
+					if (out == null) out = new Out(pace);
+					if (!out.write(trim(pcm), gen0)) return;
 				}
+				if (out != null) out.finish(gen0);
+			} catch (Throwable e) {
+				YoldaLog.add("Gemini sesi çalınamadı: " + e.getClass().getSimpleName());
 			} finally {
 				ex.shutdownNow();
+				if (out != null) out.release();
 				if (focused) am.abandonAudioFocusRequest(focus);
 				if (state.get() == 1) YoldaSpeak.done(); // Gemini sesi bitti: bekleyen mikrofon açılışı şimdi
 			}
@@ -274,29 +284,82 @@ public final class YoldaGeminiVoice {
 				.setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
 	}
 
-	/** Bir parçayı çal (ses odağı çağıranda); "dur" denince hemen biter. */
-	private static void play(byte[] pcm) {
-		AudioTrack t = null;
-		try {
+	/** Parçanın başında / sonunda kalacak en çok sessizlik (ms): cümle arası doğal bir nefes kadar. */
+	static final int HEAD_MS = 40, TAIL_MS = 140;
+
+	/** Baştaki ve sondaki uzun sessizliği kırp: model her parçaya yarım saniyeyi bulan boşluk ekliyor. */
+	static byte[] trim(byte[] pcm) {
+		int n = pcm.length / 2, first = -1, last = -1;
+		for (int i = 0; i < n; i++) {
+			int v = (short) ((pcm[2 * i] & 0xFF) | (pcm[2 * i + 1] << 8));
+			if (Math.abs(v) > 350) {
+				if (first < 0) first = i;
+				last = i;
+			}
+		}
+		if (first < 0) return pcm; // hep sessiz: dokunma
+		int from = Math.max(0, first - RATE * HEAD_MS / 1000);
+		int to = Math.min(n, last + 1 + RATE * TAIL_MS / 1000);
+		return ((from == 0) && (to == n)) ? pcm : java.util.Arrays.copyOfRange(pcm, from * 2, to * 2);
+	}
+
+	/**
+	 * Bütün parçaların aktığı tek ses çıkışı: önceden her parça ayrı bir oynatıcıyla çalınıyor, aralarda duyulur
+	 * boşluk kalıyordu. Hız sesin perdesini değiştirmeden uygulanır.
+	 */
+	private static final class Out {
+		private final AudioTrack t;
+		private final float speed;
+		private long frames;
+
+		Out(float pace) {
+			int min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
 			t = new AudioTrack.Builder().setAudioAttributes(attrs())
 					.setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE)
 							.setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-					.setBufferSizeInBytes(pcm.length).setTransferMode(AudioTrack.MODE_STATIC).build();
-			t.write(pcm, 0, pcm.length);
-			int g = stopGen;
+					.setBufferSizeInBytes(Math.max(min * 2, RATE / 2)).setTransferMode(AudioTrack.MODE_STREAM).build();
+			float s = 1f;
+			if (pace != 1f) try {
+				t.setPlaybackParams(new android.media.PlaybackParams().setSpeed(pace).setPitch(1f)
+						.setAudioFallbackMode(android.media.PlaybackParams.AUDIO_FALLBACK_MODE_DEFAULT));
+				s = pace;
+			} catch (Throwable ignore) { // bu cihaz hızlandıramıyor: doğal hızında
+			}
+			speed = s;
 			current = t;
 			t.play();
-			long end = System.currentTimeMillis() + pcm.length * 1000L / (RATE * 2L) + 120;
-			while ((System.currentTimeMillis() < end) && (g == stopGen)) Thread.sleep(40);
-		} catch (Throwable ex) {
-			YoldaLog.add("Gemini sesi çalınamadı: " + ex.getClass().getSimpleName());
-		} finally {
-			current = null;
-			if (t != null) try {
+		}
+
+		/** Sesi sıraya yaz; "dur" denince false. */
+		boolean write(byte[] pcm, int gen) {
+			int block = RATE / 5; // ~100 ms
+			for (int i = 0; i < pcm.length; ) {
+				if (gen != stopGen) return false;
+				YoldaSpeak.markBusy(); // çalarken de konuşuyor
+				int w = t.write(pcm, i, Math.min(block, pcm.length - i));
+				if (w <= 0) return false;
+				i += w;
+				frames += w / 2;
+			}
+			return gen == stopGen;
+		}
+
+		/** Yazılan sesin sonuna dek bekle. */
+		void finish(int gen) throws InterruptedException {
+			long left = frames - (t.getPlaybackHeadPosition() & 0xFFFFFFFFL);
+			long end = android.os.SystemClock.elapsedRealtime() + (long) (Math.max(0, left) * 1000 / (RATE * speed)) + 400;
+			while ((gen == stopGen) && ((t.getPlaybackHeadPosition() & 0xFFFFFFFFL) < frames)
+					&& (android.os.SystemClock.elapsedRealtime() < end)) Thread.sleep(20);
+			if (gen == stopGen) Thread.sleep(60); // ses donanımındaki son kırıntı
+		}
+
+		void release() {
+			if (current == t) current = null;
+			try {
 				t.stop();
-				t.release();
 			} catch (Throwable ignore) {
 			}
+			t.release();
 		}
 	}
 }

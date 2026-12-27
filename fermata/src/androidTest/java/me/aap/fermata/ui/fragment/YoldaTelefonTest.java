@@ -62,7 +62,8 @@ public class YoldaTelefonTest {
 	@Before
 	public void start() {
 		MainActivityDelegate.skipSetupThisRun = true;
-		for (String p : new String[]{"RECORD_AUDIO", "POST_NOTIFICATIONS", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"}) {
+		for (String p : new String[]{"RECORD_AUDIO", "POST_NOTIFICATIONS", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION",
+				"READ_EXTERNAL_STORAGE", "READ_MEDIA_AUDIO", "READ_MEDIA_VIDEO", "READ_MEDIA_IMAGES"}) { // izin penceresi ekranı örtüyordu
 			try {
 				ui().grantRuntimePermission(ctx().getPackageName(), "android.permission." + p);
 			} catch (Exception ignore) {

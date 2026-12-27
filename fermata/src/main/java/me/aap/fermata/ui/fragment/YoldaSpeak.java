@@ -44,6 +44,36 @@ public final class YoldaSpeak {
 		prefs(ctx).edit().putBoolean(PREF_REPLY, on).apply();
 	}
 
+	private static final String PREF_PACE = "voice_pace";
+	/** Konuşma hızları: adı, telefonun sesi ve Gemini sesi için çarpan. */
+	public static final String[] PACE_NAMES = {"Sakin", "Normal", "Hızlı"};
+	static final float[] PACE_TTS = {1.1f, 1.35f, 1.6f};
+	static final float[] PACE_GEMINI = {1f, 1.18f, 1.35f};
+
+	/** Seçili konuşma hızı ({@link #PACE_NAMES} sırası), varsayılan Normal. */
+	public static int pace(Context ctx) {
+		return Math.max(0, Math.min(PACE_NAMES.length - 1, prefs(ctx).getInt(PREF_PACE, 1)));
+	}
+
+	public static void setPace(Context ctx, int p) {
+		prefs(ctx).edit().putInt(PREF_PACE, Math.max(0, Math.min(PACE_NAMES.length - 1, p))).apply();
+	}
+
+	/**
+	 * Okunuşu akıtan küçük düzeltmeler: süs işaretleri virgül olur (motor onları okumaya çalışıp duraksıyordu),
+	 * uzunluk değişmez ki okunan kelime yazıda doğru yerde parlasın.
+	 */
+	static String fluent(String text) {
+		StringBuilder b = new StringBuilder(text);
+		for (int i = 0; i < b.length(); i++) {
+			char c = b.charAt(i);
+			if ((c == '·') || (c == '•') || (c == '|') || (c == '—')) b.setCharAt(i, ',');
+			else if ((c == '\n') && (i > 0) && (".!?,:;…".indexOf(b.charAt(i - 1)) >= 0)) b.setCharAt(i, ' ');
+			else if ((c == '*') || (c == '#') || (c == '_')) b.setCharAt(i, ' ');
+		}
+		return b.toString();
+	}
+
 	/** Motoru önceden hazırla (ilk yanıt gecikmesin). */
 	public static void warmUp(Context ctx) {
 		if (isEnabled(ctx)) init(ctx.getApplicationContext());
@@ -103,7 +133,6 @@ public final class YoldaSpeak {
 			int r = tts.setLanguage(tr);
 			if ((r == TextToSpeech.LANG_MISSING_DATA) || (r == TextToSpeech.LANG_NOT_SUPPORTED))
 				YoldaLog.add("Sesli yanıt: Türkçe ses paketi yok, varsayılan dil kullanılıyor");
-			tts.setSpeechRate(1.08f);
 			preferLocalVoice(tts);
 			tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
 					.setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
@@ -224,7 +253,8 @@ public final class YoldaSpeak {
 					}).build();
 			am.requestAudioFocus(focus);
 		}
-		tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "yolda-" + System.nanoTime());
+		tts.setSpeechRate(PACE_TTS[pace(app)]); // her okumada: ayar değişince hemen geçerli
+		tts.speak(fluent(text), TextToSpeech.QUEUE_FLUSH, null, "yolda-" + System.nanoTime());
 	}
 
 	private static void abandon(Context app) {

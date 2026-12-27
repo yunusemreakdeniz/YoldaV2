@@ -215,14 +215,114 @@ public class YoldaRemoteTest {
 		onMain(a -> {
 			YoldaRemote.testCar = null;
 			YoldaRemote.sync(a);
+			assertNotNull("Kısa kopmada kumanda kapanmamalı", YoldaRemote.find(a));
+			assertTrue("Beklediğini yazmalı", YoldaRemote.find(a).statusForTest().toString().contains("bekleniyor"));
 			return null;
 		});
-		waitIdle(500);
+		assertTrue("Kumanda kapanmalı", waitFor(YoldaRemote.GRACE_MS + 5000, () -> onMain(a -> YoldaRemote.find(a) == null)));
 		onMain(a -> {
-			assertNull("Kumanda kapanmalı", YoldaRemote.find(a));
 			assertFalse("Düğme olmamalı", YoldaRemote.pillShownForTest(a));
 			return null;
 		});
+	}
+
+	/** Araç ekranı kısa süre kaybolup dönünce (tema değişimi, yeniden bağlanma) kumanda aynı kalır, yazı silinmez. */
+	@Test
+	public void kisaKopmadaKalir() {
+		YoldaRemote r = open();
+		onMain(a -> {
+			YoldaRemote.find(a).searchForTest(YoldaRemote.TAB_TV, "trt");
+			YoldaRemote.testCar = null;
+			YoldaRemote.sync(a);
+			return null;
+		});
+		waitIdle(2500);
+		onMain(a -> {
+			YoldaRemote.testCar = a;
+			YoldaRemote.sync(a);
+			assertTrue("Aynı kumanda sürmeli", YoldaRemote.find(a) == r);
+			assertEquals("trt", r.queryForTest());
+			assertFalse("Durum yenilenmeli", r.statusForTest().toString().contains("bekleniyor"));
+			return null;
+		});
+	}
+
+	/** Ekran dönünce sekme ve arama kalır; yatayda da her düğme ekranda ve en az 48 dp. */
+	@Test
+	public void ekranDonunceSurer() {
+		open();
+		onMain(a -> {
+			YoldaRemote.find(a).searchForTest(YoldaRemote.TAB_TV, "trt");
+			return null;
+		});
+		waitIdle(2500);
+		String dik = onMain(a -> touches(YoldaRemote.find(a)));
+		shot("kumanda_dik");
+		scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		try {
+			assertTrue("Yatay düzen kurulmalı", waitFor(12_000, () -> onMain(a -> {
+				YoldaRemote r = YoldaRemote.find(a);
+				return (r != null) && (r.getWidth() > r.getHeight());
+			})));
+			waitIdle(3000);
+			shot("kumanda_yatay");
+			onMain(a -> {
+				YoldaRemote r = YoldaRemote.find(a);
+				assertEquals("Sekme kalmalı", YoldaRemote.TAB_TV, r.tabNowForTest());
+				assertEquals("Yazı kalmalı", "trt", r.queryForTest());
+				return null;
+			});
+			String yan = onMain(a -> touches(YoldaRemote.find(a)));
+			assertTrue("Dik: " + dik + " Yatay: " + yan, (dik + yan).isEmpty());
+		} finally {
+			scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+			waitIdle(2500);
+			scenario.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+		}
+	}
+
+	/** Geri tuşu arkadaki sayfayı değil kumandayı ilgilendirir: önce sıra, sonra arama kapanır. */
+	@Test
+	public void geriTusu() {
+		open();
+		onMain(a -> {
+			int page = a.getActiveFragmentId();
+			YoldaRemote r = YoldaRemote.find(a);
+			r.searchForTest(YoldaRemote.TAB_TV, "trt");
+			r.showQueueForTest();
+			a.onBackPressed();
+			assertFalse("Önce sıra kapanmalı", r.queueShownForTest());
+			assertEquals("trt", r.queryForTest());
+			a.onBackPressed();
+			assertEquals("Sonra arama temizlenmeli", "", r.queryForTest());
+			assertTrue("Kumanda açık kalmalı", YoldaRemote.find(a) == r);
+			assertEquals("Arkadaki sayfa değişmemeli", page, a.getActiveFragmentId());
+			return null;
+		});
+	}
+
+	/** 48 dp'den küçük ya da kumandanın dışına taşan düğmeler (kayan listenin içindekiler taşabilir). */
+	private static String touches(YoldaRemote r) {
+		StringBuilder b = new StringBuilder();
+		touches(r, r, r.getResources().getDisplayMetrics().density, false, b);
+		return b.toString();
+	}
+
+	private static void touches(View v, YoldaRemote root, float d, boolean scrolled, StringBuilder b) {
+		if (!v.isShown()) return;
+		if ((v != root) && v.isClickable()) {
+			String n = (v.getContentDescription() != null) ? v.getContentDescription().toString() : v.getClass().getSimpleName();
+			if ((v.getWidth() < 47.5f * d) || (v.getHeight() < 47.5f * d))
+				b.append(n).append(' ').append(Math.round(v.getWidth() / d)).append('x').append(Math.round(v.getHeight() / d)).append("; ");
+			int[] p = new int[2], q = new int[2];
+			v.getLocationOnScreen(p);
+			root.getLocationOnScreen(q);
+			boolean out = (p[0] < q[0]) || (p[0] + v.getWidth() > q[0] + root.getWidth())
+					|| (!scrolled && ((p[1] < q[1]) || (p[1] + v.getHeight() > q[1] + root.getHeight())));
+			if (out) b.append(n).append(" ekran dışında; ");
+		}
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++)
+			touches(g.getChildAt(i), root, d, scrolled || (v instanceof android.widget.ScrollView), b);
 	}
 
 	/** Etkinlik yeniden kurulunca (tema, dönme) kumanda kendiliğinden yeniden açılır, boş değil. */

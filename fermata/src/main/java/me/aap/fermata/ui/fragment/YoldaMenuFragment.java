@@ -601,6 +601,12 @@ public class YoldaMenuFragment extends MainActivityFragment {
 					if (!speak) YoldaSpeak.say(ctx, "Sesli yanıt açık");
 					render();
 				}));
+		if (speak) set.addView(item(ctx, R.drawable.yi_mic, "Konuşma hızı: " + YoldaSpeak.PACE_NAMES[YoldaSpeak.pace(ctx)] + " · dokun: değiştir",
+				0xFFDDD6FE, 0xFF7C3AED, v -> {
+					YoldaSpeak.setPace(ctx, (YoldaSpeak.pace(ctx) + 1) % YoldaSpeak.PACE_NAMES.length);
+					YoldaSpeak.say(ctx, "Yolun açık olsun, bundan sonra bu hızda konuşacağım.");
+					render();
+				}));
 	}
 
 	/** Araç modu durumu kutusu (hazır / Android Auto adımları kaldı / kurulu değil); dokununca kurulum ekranı. */

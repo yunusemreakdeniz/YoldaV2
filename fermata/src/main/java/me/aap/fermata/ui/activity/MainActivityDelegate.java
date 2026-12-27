@@ -1255,6 +1255,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	@Override
 	public void onBackPressed() {
+		if (me.aap.fermata.ui.fragment.YoldaRemote.onBack(this)) return; // telefon kumandası: arkadaki sayfa kapanmasın
 		if (me.aap.fermata.ui.view.YoldaNowPlaying.hide(this)) return; // önce "Şimdi çalıyor" kapanır
 		BodyLayout b = getBody();
 		if (yoldaV5Full && videoMode) { // v5: tam ekrandan alana dön (video sürer)
@@ -3824,51 +3825,16 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (getAppActivity().findViewById(R.id.main_activity) instanceof ConstraintLayout host) showYoldaSplash(host);
 	}
 
-	/** Yolda açılışı (telefonda ve araçta): logo büyüyerek gelir, "Yolda" yazısı, sonra yumuşak geçiş. */
+	/** Yolda açılışı (telefonda ve araçta): Cam Y çizilir, üstünden ışık akar, "Yolda" yazısı ve dalgalar. */
 	private void showYoldaSplash(ConstraintLayout host) {
 		if (yoldaSplashShown) return;
 		yoldaSplashShown = true;
 		Context ctx = host.getContext();
-		android.widget.FrameLayout s = new android.widget.FrameLayout(ctx);
-		// Liquid Metal: zemin, simge ve yazı seçili metalin tonunda
+		// Liquid Metal: zemin, yollar ve yazı seçili metalin tonunda
 		me.aap.fermata.ui.view.YoldaMetal.Tone mt = (me.aap.fermata.ui.view.YoldaStyle.glassActive && me.aap.fermata.ui.view.YoldaMetal.on(ctx)) ? me.aap.fermata.ui.view.YoldaMetal.tone(ctx) : null;
-		s.setBackgroundColor((mt != null) ? 0xFF120E12 : 0xFF0B0E2A);
-		s.setClickable(true);
-		android.widget.LinearLayout box = new android.widget.LinearLayout(ctx);
-		box.setOrientation(android.widget.LinearLayout.VERTICAL);
-		box.setGravity(Gravity.CENTER);
-		android.widget.ImageView logo = new android.widget.ImageView(ctx);
-		android.graphics.drawable.Drawable fg = (mt != null) ? androidx.appcompat.content.res.AppCompatResources.getDrawable(ctx, R.drawable.yolda_fg_metal) : null;
-		if (fg != null) {
-			logo.setImageDrawable(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
-					new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-							new int[]{mt.hi(), mt.m(), mt.lo()}), fg}));
-		} else {
-			logo.setImageResource(R.drawable.launcher);
-		}
-		int ls = toIntPx(ctx, 132);
-		logo.setOutlineProvider(new android.view.ViewOutlineProvider() {
-			@Override
-			public void getOutline(View v, android.graphics.Outline o) {
-				o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getWidth() * 0.26f);
-			}
-		});
-		logo.setClipToOutline(true);
-		logo.setElevation(toIntPx(ctx, 12));
-		box.addView(logo, new android.widget.LinearLayout.LayoutParams(ls, ls));
-		android.widget.TextView name = new android.widget.TextView(ctx);
-		name.setText("Yolda");
-		name.setTextColor((mt != null) ? mt.hi() : 0xFFFFFFFF);
-		name.setTextSize(36);
-		name.setLetterSpacing(-0.02f);
-		name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-		name.setPadding(0, toIntPx(ctx, 22), 0, 0);
-		name.setGravity(Gravity.CENTER);
-		// Dikey LinearLayout varsayılanı tam genişlik verip yazıyı sola yaslıyordu; ortala
-		android.widget.LinearLayout.LayoutParams nlp = new android.widget.LinearLayout.LayoutParams(-2, -2);
-		nlp.gravity = Gravity.CENTER_HORIZONTAL;
-		box.addView(name, nlp);
-		s.addView(box, new android.widget.FrameLayout.LayoutParams(-1, -1));
+		// Android 12+ telefonda sistem açılışı aynı Y'yi zaten gösterdi: yeniden çizilmez, oradan sürer
+		boolean drawIn = isCarActivity() || (VERSION.SDK_INT < VERSION_CODES.S);
+		me.aap.fermata.ui.view.YoldaSplash s = new me.aap.fermata.ui.view.YoldaSplash(ctx, mt, drawIn);
 		ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, 0);
 		lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
 		lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
@@ -3876,14 +3842,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
 		s.setElevation(toIntPx(ctx, 50));
 		host.addView(s, lp);
-		logo.setScaleX(0.82f);
-		logo.setScaleY(0.82f);
-		logo.setAlpha(0f);
-		name.setAlpha(0f);
-		logo.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(520)
-				.setInterpolator(new android.view.animation.OvershootInterpolator(1.2f)).start();
-		name.animate().alpha(1f).setStartDelay(220).setDuration(420).start();
-		s.animate().alpha(0f).setStartDelay(1250).setDuration(380).withEndAction(() -> host.removeView(s)).start();
+		s.play(() -> host.removeView(s));
 	}
 
 	private void init() {

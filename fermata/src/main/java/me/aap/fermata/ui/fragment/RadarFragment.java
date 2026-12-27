@@ -1,10 +1,8 @@
 package me.aap.fermata.ui.fragment;
 
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -350,12 +348,8 @@ public class RadarFragment extends MainActivityFragment {
 		}
 		row.setContentDescription(what + ", " + meters(n.meters()) + ". Haritada göstermek için dokun");
 		row.setOnClickListener(v -> {
-			try {
-				startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(String.format(Locale.ROOT, "geo:%.5f,%.5f?q=%.5f,%.5f(Radar)",
-						n.cam().lat(), n.cam().lon(), n.cam().lat(), n.cam().lon()))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-			} catch (Exception ex) {
-				YoldaStyle.toast(ctx, "Harita uygulaması bulunamadı");
-			}
+			YoldaStyle.haptic(v);
+			NavFragment.openPlace(getActivityDelegate(), n.cam().lat(), n.cam().lon(), what);
 		});
 		return row;
 	}
@@ -406,12 +400,8 @@ public class RadarFragment extends MainActivityFragment {
 		if (e.hasPlace()) {
 			row.setClickable(true);
 			row.setOnClickListener(v -> {
-				try {
-					Uri u = Uri.parse(String.format(Locale.ROOT, "geo:%.6f,%.6f?q=%.6f,%.6f", e.lat(), e.lon(), e.lat(), e.lon()));
-					ctx.startActivity(new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-				} catch (Throwable ex) {
-					YoldaStyle.toast(ctx, "Harita açılamadı");
-				}
+				YoldaStyle.haptic(v);
+				NavFragment.openPlace(getActivityDelegate(), e.lat(), e.lon(), e.kindLabel() + " · " + when);
 			});
 		}
 		if (me.aap.fermata.ui.view.YoldaPane.wanted(ctx)) { // ortak camda satırlar ince çizgiyle ayrılır

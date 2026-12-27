@@ -306,6 +306,30 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		}
 	}
 
+	/** Açılış ekranı metal olmayan görünümde: renkli Cam Y, yazı ve dalgalar; kendiliğinden kalkar. */
+	@Test
+	public void acilisRenkli() {
+		shell("settings put global animator_duration_scale 1");
+		String style = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
+		try {
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+			waitIdle(1500);
+			int before = onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount());
+			onMain(a -> {
+				a.splashForTest();
+				return null;
+			});
+			assertEquals("Açılış ekranı gelmedi", before + 1, (int) onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount()));
+			android.os.SystemClock.sleep(900);
+			screenshot("acilis_renkli");
+			waitIdle(3500);
+			assertEquals("Açılış ekranı kalkmadı", before, (int) onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount()));
+		} finally {
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "metal");
+			shell("settings put global animator_duration_scale 0");
+		}
+	}
+
 	private void acilis() {
 		waitIdle(1500);
 		int before = onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount());

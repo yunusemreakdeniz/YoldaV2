@@ -48,6 +48,7 @@ public class ChannelsFragment extends MainActivityFragment {
 	private static final String TV_ROOT = "TV";
 	private static final String ALL = "Tümü";
 	private static final String FAV = "Favoriler";
+	private static final String RECENT = "Son açılanlar";
 
 	private final List<MediaLib.PlayableItem> items = new ArrayList<>();
 	private final List<String> groups = new ArrayList<>();
@@ -147,9 +148,6 @@ public class ChannelsFragment extends MainActivityFragment {
 		cap.setGravity(Gravity.CENTER_VERTICAL);
 		cap.setPadding(dp(3), 0, dp(3), 0);
 		cap.setBackground(YoldaStyle.glass(ctx, t, 999));
-		ImageView rec = capButton(ctx, R.drawable.yi_history, "Son açılanlar");
-		rec.setOnClickListener(v -> showRecentMenu(v, a));
-		cap.addView(rec, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		ImageView adv = capButton(ctx, R.drawable.yi_add, "Kanal listesi ekle");
 		adv.setOnClickListener(v -> {
 			bypassOnce();
@@ -169,7 +167,10 @@ public class ChannelsFragment extends MainActivityFragment {
 		edit.setOnClickListener(v -> { // tek düzenleyici (TV / Radyo kartındakiyle aynı): sırala, favori, gizle
 			List<MediaLib.PlayableItem> mine = new ArrayList<>();
 			for (MediaLib.PlayableItem pi : items) if (radio == RADIO_GROUP.equals(groupOf(pi))) mine.add(pi);
-			YoldaChannelEditor.show(a, radio, mine, this::showGrid);
+			if ((getView() instanceof FrameLayout page) && !mine.isEmpty()) {
+				YoldaChannelEditor.close(page);
+				YoldaChannelEditor.show(a, page, radio, mine, this::showGrid, () -> YoldaChannelEditor.close(page));
+			}
 		});
 		cap.addView(edit, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-2, dp(52));
@@ -228,8 +229,6 @@ public class ChannelsFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
 		hlp.topMargin = dp(YoldaStyle.gap(ctx, carUi ? 8 : 12));
 		col.addView(hs, hlp);
-
-		// Son açılanlar artık üstteki kapsülde menü (↺): şerit kanallara yer bırakır
 
 		ScrollView scroll = new ScrollView(ctx);
 		YoldaPane.soften(scroll);
@@ -308,6 +307,17 @@ public class ChannelsFragment extends MainActivityFragment {
 
 	private EditText searchView;
 
+	/** Geri: önce açık düzenleyici, sonra arama satırı kapanır. */
+	@Override
+	public boolean onBackPressed() {
+		if ((getView() instanceof FrameLayout page) && YoldaChannelEditor.close(page)) return true;
+		if ((searchView != null) && (searchView.getVisibility() == View.VISIBLE)) {
+			toggleSearch();
+			return true;
+		}
+		return super.onBackPressed();
+	}
+
 	/** Ekrana dönünce "Oynatılıyor" işareti çalan kanala göre yenilensin. */
 	@Override
 	public void onHiddenChanged(boolean hidden) {
@@ -365,6 +375,7 @@ public class ChannelsFragment extends MainActivityFragment {
 				for (MediaLib.PlayableItem pi : items) g.add(groupOf(pi));
 				groups.clear();
 				groups.add(ALL);
+				groups.add(RECENT); // açılır menü yerine sayfanın kendi sekmesi
 				groups.add(FAV);
 				groups.addAll(g);
 				if (err2 != null) Log.e(err2, "Kanallar okunamadı");
@@ -386,7 +397,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		chips.removeAllViews();
 		for (String g : groups) {
 			if (RADIO_GROUP.equals(g)) continue; // Radyo ayrı segmentte
-			if (radio && !ALL.equals(g) && !FAV.equals(g)) continue;
+			if (radio && !ALL.equals(g) && !FAV.equals(g) && !RECENT.equals(g)) continue;
 			boolean on = g.equals(group);
 			TextView c = text(ctx, g, 15, true, on ? YoldaStrip.ink(ctx) : 0xFFFFFFFF);
 			c.setClickable(true);
@@ -413,51 +424,6 @@ public class ChannelsFragment extends MainActivityFragment {
 		b.setClickable(true);
 		b.setFocusable(true);
 		return b;
-	}
-
-	/** ↺ Son açılanlar: o türde (TV / radyo) son açtığın kanallar, düğmenin altında cam menüde. */
-	private void showRecentMenu(View anchor, MainActivityDelegate a) {
-		Context ctx = anchor.getContext();
-		List<String> ids = YoldaPlayHistory.recentIds(YoldaPlayHistory.all(ctx), radio ? "Radyo" : "TV", 8);
-		LinearLayout box = new LinearLayout(ctx);
-		box.setOrientation(LinearLayout.VERTICAL);
-		box.setPadding(dp(8), dp(8), dp(8), dp(8));
-		box.setBackground(YoldaStyle.menuPanel(ctx));
-		TextView h = text(ctx, "Son açılanlar", 13, true, YoldaStyle.TEXT_2);
-		h.setPadding(dp(12), dp(4), dp(12), dp(6));
-		box.addView(h);
-		android.widget.PopupWindow pw = new android.widget.PopupWindow(box, dp(280), ViewGroup.LayoutParams.WRAP_CONTENT, true);
-		for (String id : ids) {
-			MediaLib.PlayableItem pi = null;
-			for (MediaLib.PlayableItem x : items) if (x.getId().equals(id)) pi = x;
-			if (pi == null) continue;
-			MediaLib.PlayableItem fp = pi;
-			TextView c = text(ctx, pi.getName(), 16, true, t.ink);
-			c.setSingleLine(true);
-			c.setEllipsize(android.text.TextUtils.TruncateAt.END);
-			c.setGravity(Gravity.CENTER_VERTICAL);
-			c.setPadding(dp(12), 0, dp(12), 0);
-			c.setMinHeight(dp(48));
-			android.util.TypedValue tv = new android.util.TypedValue();
-			ctx.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
-			c.setBackgroundResource(tv.resourceId);
-			c.setClickable(true);
-			c.setContentDescription("Son açılan: " + pi.getName());
-			c.setOnClickListener(v -> {
-				pw.dismiss();
-				a.getBody().playItem(fp);
-			});
-			box.addView(c, new LinearLayout.LayoutParams(-1, dp(48)));
-		}
-		if (box.getChildCount() == 1) {
-			TextView e = text(ctx, "Henüz açılan " + (radio ? "radyo" : "kanal") + " yok", 15, false, t.muted);
-			e.setPadding(dp(12), dp(8), dp(12), dp(12));
-			box.addView(e);
-		}
-		pw.setElevation(dp(16));
-		pw.setOutsideTouchable(true);
-		pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-		pw.showAsDropDown(anchor, -dp(120), dp(6));
 	}
 
 	private me.aap.fermata.ui.view.YoldaStage stage;
@@ -525,21 +491,31 @@ public class ChannelsFragment extends MainActivityFragment {
 		MainActivityDelegate a = getActivityDelegate();
 		MediaLib.Favorites favs = a.getLib().getFavorites();
 		List<MediaLib.PlayableItem> shown = new ArrayList<>();
+		List<String> last = RECENT.equals(group) ? YoldaPlayHistory.recentIds(YoldaPlayHistory.all(ctx), radio ? "Radyo" : "TV", 24) : null;
 		for (MediaLib.PlayableItem pi : items) {
 			if (radio != RADIO_GROUP.equals(groupOf(pi))) continue; // TV | Radyo segmenti
 			if (FAV.equals(group)) {
 				if (!favs.isFavoriteItem(pi)) continue;
+			} else if (last != null) {
+				if (!last.contains(pi.getId())) continue;
 			} else if (!ALL.equals(group) && !group.equals(groupOf(pi))) continue;
 			if (!query.isEmpty() && !norm(pi.getName()).contains(query)) continue;
 			if (!editing && isHidden(ctx, pi.getName())) continue; // gizlenenler yalnız düzenlerken görünür
 			shown.add(pi);
 		}
+		if (last != null) shown.sort(java.util.Comparator.comparingInt(x -> last.indexOf(x.getId()))); // en son açılan başta
 		status.setText(items.isEmpty() ? "Kanal bulunamadı" : editing
 				? "Düzenleme: ★ favori yap · ✕ gizle · + geri getir"
 				: (shown.size() + (ctx.getResources().getConfiguration().screenWidthDp < 480 ? " yayın" : " yayın · resmi adresler"))); // dar ekranda başlık düğmeleri yer kaplıyor, ek açıklama kesiliyordu
 		grid.removeAllViews();
 		builtSig = gridSig(ctx);
 		fillStage(ctx, a, shown);
+		if (shown.isEmpty() && !items.isEmpty()) {
+			String none = !query.isEmpty() ? "Bu adla " + (radio ? "radyo" : "kanal") + " yok"
+					: (last != null) ? "Henüz açtığın " + (radio ? "radyo" : "kanal") + " yok" : FAV.equals(group)
+					? "Henüz favori yok. Kalemle düzenleyip yıldıza dokun." : "Burada gösterilecek yayın yok";
+			grid.addView(me.aap.fermata.ui.view.YoldaKit.empty(ctx, none, null), new LinearLayout.LayoutParams(-1, -2));
+		}
 
 		boolean car = a.isCarActivity();
 		int cols = car ? Math.max(3, Math.min(5, YoldaStyle.widthDp(ctx) / 190))
@@ -581,7 +557,7 @@ public class ChannelsFragment extends MainActivityFragment {
 	private static final long GRID_STEP_MS = 48;
 
 	/** Karo yüksekliği: yatay telefonda ve araçta iki sıra tam görünür. */
-	private static final int TILE_H = 116;
+	private static final int TILE_H = 108;
 
 	/** [from, to) arasındaki kanal kartlarını satırlara ekler (from, cols'un katı); sonda son satırı doldurur. */
 	private void addCards(Context ctx, MainActivityDelegate a, List<MediaLib.PlayableItem> shown, int cols, boolean car, int from, int to) {

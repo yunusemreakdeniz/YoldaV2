@@ -105,7 +105,7 @@ public final class YtMusic {
 
 	private static <T> FutureSupplier<List<T>> run(String what, java.util.concurrent.Callable<List<T>> c) {
 		Promise<List<T>> p = new Promise<>();
-		App.get().getExecutor().submit(() -> {
+		QUIET.submit(() -> {
 			try {
 				init();
 				p.complete(c.call());
@@ -117,9 +117,34 @@ public final class YtMusic {
 		return p;
 	}
 
+	/**
+	 * Öneri istekleri: en çok ikisi birden ve arka plan önceliğinde. Bir raf 7 arama istiyor; hepsi birden normal
+	 * öncelikte çalışınca çalan müziği ve ekranı takıltabilirdi.
+	 */
+	private static final java.util.concurrent.ExecutorService QUIET = quiet();
+
+	private static java.util.concurrent.ExecutorService quiet() {
+		java.util.concurrent.ThreadPoolExecutor e = new java.util.concurrent.ThreadPoolExecutor(2, 2, 20, java.util.concurrent.TimeUnit.SECONDS,
+				new java.util.concurrent.LinkedBlockingQueue<>(), r -> new Thread(() -> {
+			android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+			r.run();
+		}, "yolda-oneri"));
+		e.allowCoreThreadTimeOut(true);
+		return e;
+	}
+
+	/** Öneri rafı için şarkı araması: çalan müziği bekletmez. */
+	public static FutureSupplier<List<Track>> suggest(String query) {
+		return search(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS, QUIET);
+	}
+
 	private static FutureSupplier<List<Track>> search(String query, String filter) {
+		return search(query, filter, App.get().getExecutor());
+	}
+
+	private static FutureSupplier<List<Track>> search(String query, String filter, java.util.concurrent.ExecutorService on) {
 		Promise<List<Track>> p = new Promise<>();
-		App.get().getExecutor().submit(() -> {
+		on.submit(() -> {
 			try {
 				init();
 				SearchExtractor ex = ServiceList.YouTube.getSearchExtractor(query,

@@ -50,7 +50,6 @@ import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.fermata.ui.view.YoldaTurn;
 import me.aap.utils.app.App;
 import me.aap.utils.log.Log;
-import me.aap.utils.ui.UiUtils;
 
 /**
  * Yolda navigasyon (baştan yenilendi, tasarım onayı 26 Ara): harita sayfanın tamamı, düğmeler üstünde yüzer.
@@ -209,6 +208,11 @@ public class NavFragment extends MainActivityFragment {
 		return (YoldaRouteRadars.parseLatLon(dest) != null) ? "Seçilen yer" : dest;
 	}
 
+	/** Bir noktayı seçili haritada göster (radar, yolculuk ucu…): uygulamadan çıkılmaz. */
+	static void openPlace(MainActivityDelegate a, double lat, double lon, String name) {
+		openOwn(a, String.format(java.util.Locale.ROOT, "%.6f,%.6f", lat, lon), name);
+	}
+
 	/** Paylaşılan yer (Haritalar → Paylaş → Yolda). */
 	static void openShared(MainActivityDelegate a, String dest, @Nullable String name) {
 		sharedGo = dest.trim();
@@ -288,6 +292,12 @@ public class NavFragment extends MainActivityFragment {
 		if (map != null) {
 			if ((sugBox != null) && (sugBox.getVisibility() == View.VISIBLE) && (input != null)) {
 				typed = "";
+				saving = null;
+				show(Mode.EXPLORE);
+				return true;
+			}
+			if (saving != null) {
+				saving = null;
 				show(Mode.EXPLORE);
 				return true;
 			}
@@ -353,6 +363,7 @@ public class NavFragment extends MainActivityFragment {
 	private void live(boolean on) {
 		if ((live == on) || (root == null)) return;
 		live = on;
+		saving = null;
 		if (on) {
 			YoldaGuide.addListener(guide);
 			YoldaMapsNav.addListener(maps);
@@ -442,6 +453,7 @@ public class NavFragment extends MainActivityFragment {
 		if ((over == null) || (map == null)) return;
 		Context ctx = requireContext();
 		mode = m;
+		if (m != Mode.EXPLORE) saving = null;
 		over.removeAllViews();
 		input = null;
 		sugBox = null;
@@ -669,11 +681,12 @@ public class NavFragment extends MainActivityFragment {
 		LinearLayout s = YoldaKit.hbox(ctx);
 		s.setPadding(dp(18), 0, dp(6), 0);
 		glass(s, 28);
-		s.addView(icon(ctx, R.drawable.yi_search, 0xE6FFFFFF), new LinearLayout.LayoutParams(dp(24), dp(24)));
+		s.addView(icon(ctx, (saving == null) ? R.drawable.yi_search : "nav_home".equals(saving[0]) ? R.drawable.yi_home_fill : R.drawable.yi_work,
+				0xE6FFFFFF), new LinearLayout.LayoutParams(dp(24), dp(24)));
 		EditText e = getActivityDelegate().createEditText(ctx);
 		input = e;
 		e.setSingleLine();
-		e.setHint("Nereye gidelim?");
+		e.setHint((saving == null) ? "Nereye gidelim?" : placeHint(saving[1]));
 		e.setTextSize(18);
 		e.setTextColor(0xFFFFFFFF);
 		e.setHintTextColor(0xCCFFFFFF);
@@ -686,9 +699,16 @@ public class NavFragment extends MainActivityFragment {
 			return go;
 		});
 		s.addView(e, new LinearLayout.LayoutParams(0, -1, 1f));
-		ImageView go = YoldaKit.round(ctx, R.drawable.yi_nav, "Yol tarifi", YoldaKit.Kind.PRIMARY, 48, v -> typedGo());
+		ImageView go = YoldaKit.round(ctx, (saving == null) ? R.drawable.yi_nav : R.drawable.yi_check, (saving == null) ? "Yol tarifi" : "Adresi kaydet",
+				YoldaKit.Kind.PRIMARY, 48, v -> typedGo());
 		go.setVisibility(View.GONE);
 		s.addView(go);
+		if (saving != null) s.addView(YoldaKit.round(ctx, R.drawable.yi_close, "Vazgeç", YoldaKit.Kind.GHOST, 48, v -> {
+			hideKeyboard();
+			saving = null;
+			typed = "";
+			show(Mode.EXPLORE);
+		}));
 		e.setOnFocusChangeListener((v, on) -> {
 			if (on && (e.length() < 2)) suggest(ctx, "");
 		});
@@ -715,11 +735,11 @@ public class NavFragment extends MainActivityFragment {
 		if (input == null) return;
 		String d = input.getText().toString().trim();
 		if (d.isEmpty()) {
-			me.aap.fermata.ui.view.YoldaStyle.toast(requireContext(), "Önce nereye gideceğini yaz");
+			me.aap.fermata.ui.view.YoldaStyle.toast(requireContext(), (saving == null) ? "Önce nereye gideceğini yaz" : "Önce adresi yaz");
 			return;
 		}
 		hideKeyboard();
-		go(d, d, true);
+		picked(d, d);
 	}
 
 	private void hideKeyboard() {
@@ -808,13 +828,38 @@ public class NavFragment extends MainActivityFragment {
 		return c;
 	}
 
+	/** Ev / İş adresi giriliyor: {anahtar, ad}; sayfanın kendi arama kutusu ve önerileri kullanılır, pencere açılmaz. */
+	@Nullable
+	private String[] saving;
+
 	private void setPlace(Context ctx, String key, String title) {
-		UiUtils.queryText(ctx, R.string.yolda_nav_dest, R.drawable.yi_nav).onSuccess(addr -> {
-			if ((addr == null) || addr.trim().isEmpty()) return;
-			prefs(ctx).edit().putString(key, addr.trim()).apply();
-			me.aap.fermata.ui.view.YoldaStyle.toast(ctx, title + " kaydedildi: " + addr.trim());
-			if (live && (mode == Mode.EXPLORE)) show(Mode.EXPLORE);
-		});
+		saving = new String[]{key, title};
+		typed = "";
+		show(Mode.EXPLORE);
+		EditText e = input;
+		if (e != null) e.postDelayed(() -> {
+			if (isAdded() && (getActivityDelegate() != null) && e.isAttachedToWindow())
+				me.aap.fermata.ui.view.YoldaSearchMic.activate(getActivityDelegate(), e);
+		}, 250);
+	}
+
+	/** Yazılan ya da önerilerden seçilen yer: adres giriliyorsa kaydedilir, değilse yol tarifi başlar. */
+	private void picked(String dest, String name) {
+		String[] s = saving;
+		if (s == null) {
+			go(dest, name, true);
+			return;
+		}
+		saving = null;
+		typed = "";
+		Context ctx = requireContext();
+		prefs(ctx).edit().putString(s[0], dest).apply();
+		me.aap.fermata.ui.view.YoldaStyle.toast(ctx, s[1] + " adresi kaydedildi: " + name);
+		show(Mode.EXPLORE);
+	}
+
+	private static String placeHint(String title) {
+		return title + " adresini yaz";
 	}
 
 	// ---- yazdıkça yer önerileri ----
@@ -933,7 +978,7 @@ public class NavFragment extends MainActivityFragment {
 		if (!d.isEmpty()) r.addView(YoldaKit.one(ctx, d, 14, true, YoldaStyle.TEXT_2));
 		r.setOnClickListener(v -> {
 			hideKeyboard();
-			go(s.dest(), s.title(), true);
+			picked(s.dest(), s.title());
 		});
 		return r;
 	}

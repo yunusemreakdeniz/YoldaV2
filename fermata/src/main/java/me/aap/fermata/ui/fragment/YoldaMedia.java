@@ -106,6 +106,14 @@ public final class YoldaMedia {
 				: String.format(java.util.Locale.ROOT, "%d:%02d", m, sec);
 	}
 
+	/** Fotoğraf, en çok {@code max} piksel kenarla (arka planda çağır): 50 MP'lik resim belleği doldurmasın. */
+	static Bitmap photo(Context ctx, Uri uri, int max) throws java.io.IOException {
+		return android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(ctx.getContentResolver(), uri), (d, info, s) -> {
+			int w = info.getSize().getWidth(), h = info.getSize().getHeight(), big = Math.max(w, h);
+			if (big > max) d.setTargetSize(Math.max(1, w * max / big), Math.max(1, h * max / big));
+		});
+	}
+
 	/** Küçük resim (arka planda çağır; Android 10+), alınamazsa null. */
 	@Nullable
 	public static Bitmap thumbnail(Context ctx, Uri uri) {
