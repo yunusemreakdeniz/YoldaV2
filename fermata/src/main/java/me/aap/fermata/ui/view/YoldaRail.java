@@ -81,6 +81,7 @@ public final class YoldaRail extends LinearLayout {
 		@Override
 		public void run() {
 			if (++ticks % 30 == 0) lastClock = ""; // hava yazısı yarım dakikada bir yenilensin
+			if ((ticks % 300 == 0) && isShown()) askWeather();
 			updateClock();
 			updateMini();
 			refresh(); // sayfa değişimi kaçırılsa da (kart içi açıldı / kapandı) menü doğru kalsın; değişmediyse iş yok
@@ -523,6 +524,7 @@ public final class YoldaRail extends LinearLayout {
 		YoldaRadar.addListener(radarListener);
 		removeCallbacks(tick);
 		post(tick);
+		askWeather();
 		updateSpeed();
 		refresh();
 	}
@@ -645,9 +647,35 @@ public final class YoldaRail extends LinearLayout {
 		if (c.equals(lastClock)) return;
 		lastClock = c;
 		clock.setText(c);
-		String d = new SimpleDateFormat("d MMMM EEEE", new Locale("tr")).format(now);
-		YoldaWeather.Now w = YoldaWeather.cachedNow();
-		date.setText((w == null) ? d : (d + " · " + w.temp() + "°"));
+		Locale tr = new Locale("tr");
+		String d = new SimpleDateFormat("d MMMM EEEE", tr).format(now);
+		YoldaWeather.Now w = (YoldaWeather.cachedNow() != null) ? YoldaWeather.cachedNow() : wx;
+		if (w == null) {
+			date.setText(d);
+			return;
+		}
+		String deg = w.temp() + "°", tail = " · " + YoldaWeather.emojiNow(w.code()) + " " + deg;
+		android.text.TextPaint p = new android.text.TextPaint(date.getPaint());
+		p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14, getResources().getDisplayMetrics()));
+		// uzun gün adında ay kısalır ("24 Ara Perşembe"): yazı küçülmesin, derece kesilmesin
+		if (p.measureText(d + tail) > dp(widthDp(getContext())) * .97f) d = new SimpleDateFormat("d MMM EEEE", tr).format(now);
+		android.text.SpannableString s = new android.text.SpannableString(d + tail);
+		int at = s.length() - deg.length();
+		s.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), at, s.length(), 0);
+		s.setSpan(new android.text.style.ForegroundColorSpan(YoldaStyle.current(getContext()).ink), at, s.length(), 0);
+		date.setText(s);
+	}
+
+	/** Son alınan hava (internet yokken saklanan). */
+	@Nullable
+	private YoldaWeather.Now wx;
+
+	/** Hava yalnız hava kartı açılınca isteniyordu: kart yokken tarihin yanında derece hiç çıkmıyordu. Taze ise istek yapılmaz. */
+	private void askWeather() {
+		YoldaWeather.get(getContext()).main().onSuccess(n -> {
+			wx = n;
+			if (isAttachedToWindow()) weatherChanged();
+		});
 	}
 
 	/** Hava yeni geldi: hemen yaz (dakikayı beklemeden). */

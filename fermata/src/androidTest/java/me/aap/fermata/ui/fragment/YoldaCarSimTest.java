@@ -2630,6 +2630,16 @@ public class YoldaCarSimTest {
 				same(out, (i + 1) + ". kısayol satırı / sağdaki satır", span(menu.getChildAt(i))[0], span(grid.getChildAt(n - 2 + i))[0]);
 			View play = byDesc(row, "Oynat / duraklat"), cover = byDesc(row, "Çalanın kapağı: oynatıcıyı aç"), date = ((ViewGroup) rail.getChildAt(0)).getChildAt(1);
 			if (span(date)[1] > g[0]) out.append("tarih sol cama biniyor; ");
+			if ((YoldaWeather.cachedNow() != null) && !((TextView) date).getText().toString().contains("°")) out.append("tarihin yanında hava yok; ");
+			View pen = byDesc(outer, "Kartları düzenle");
+			if ((pen != null) && (sv.getWidth() >= 180 * d)) { // kullanıcı isteği 27 Ara: üst kapsül altındaki camla aynı genişlikte
+				View cap = (View) pen.getParent();
+				int[] c = new int[2], q = new int[2];
+				cap.getLocationOnScreen(c);
+				sv.getLocationOnScreen(q);
+				same(out, "üst kapsül solu / sağ cam solu", c[0], q[0]);
+				same(out, "üst kapsül sağı / sağ cam sağı", c[0] + cap.getWidth(), q[0] + sv.getWidth());
+			}
 			if ((play != null) && play.isShown()) {
 				int[] p = span(play), l = span(grid.getChildAt(n - 1));
 				if (Math.abs(p[0] + p[1] - l[0] - l[1]) > 6) out.append("oynat düğmesi son satırın ortasında değil; ");
