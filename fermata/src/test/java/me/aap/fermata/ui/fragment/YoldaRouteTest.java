@@ -142,4 +142,118 @@ public class YoldaRouteTest {
 		assertEquals("24 saat açık", l.get(1).info());
 		assertEquals("Benzin", l.get(2).name());
 	}
+
+	// ---- seçenekler, ücretli yol, trafik ----
+
+	/** Noktaları servisin sıkıştırılmış biçimine çevirir (6 basamak). */
+	private static String encode(double... p) {
+		StringBuilder b = new StringBuilder();
+		long[] last = new long[2];
+		for (int i = 0; i < p.length; i++) {
+			long v = Math.round(p[i] * 1e6), d = v - last[i % 2];
+			last[i % 2] = v;
+			long e = (d < 0) ? ~(d << 1) : (d << 1);
+			while (e >= 0x20) {
+				b.append((char) ((0x20 | (e & 0x1f)) + 63));
+				e >>= 5;
+			}
+			b.append((char) (e + 63));
+		}
+		return b.toString();
+	}
+
+	private static String trip(int sec, boolean toll) {
+		String shape = encode(41.0, 29.0, 41.0, 29.0119, 41.009, 29.0119, 41.009, 29.0238).replace("\\", "\\\\").replace("\"", "\\\"");
+		return "{\"legs\":[{\"shape\":\"" + shape + "\",\"maneuvers\":["
+				+ "{\"type\":1,\"length\":0.4,\"begin_shape_index\":0,\"street_names\":[\"Birinci Sokak\"]},"
+				+ "{\"type\":15,\"length\":1.0,\"begin_shape_index\":1,\"street_names\":[\"34-11\",\"Bağdat Caddesi\"]},"
+				+ "{\"type\":20,\"length\":1.0,\"begin_shape_index\":2,\"street_names\":[\"O-1\"]" + (toll ? ",\"toll\":true" : "")
+				+ ",\"sign\":{\"exit_toward_elements\":[{\"text\":\"Beşiktaş\"},{\"text\":\"Karaköy\"},{\"text\":\"Edirne\"}]}},"
+				+ "{\"type\":4,\"length\":0,\"begin_shape_index\":3}]}],\"summary\":{\"time\":" + sec + ".4,\"length\":2.4}}";
+	}
+
+	@Test
+	public void valhalla() throws Exception {
+		double[] g = YoldaRoute.shape("_p~iF~ps|U_ulLnnqC_mqNvxq`@"); // Google'ın belgesindeki örnek
+		assertEquals(6, g.length);
+		assertEquals(3.85, g[0], 1e-9);
+		assertEquals(-12.02, g[1], 1e-9);
+		assertEquals(4.3252, g[4], 1e-9);
+		assertEquals(-12.6453, g[5], 1e-9);
+
+		List<YoldaRoute.Plan> l = YoldaRoute.parseValhalla("{\"trip\":" + trip(600, true) + ",\"alternates\":[{\"trip\":" + trip(700, false) + "}]}", "Ev");
+		assertEquals(2, l.size());
+		YoldaRoute.Plan p = l.get(0);
+		assertEquals(600, p.seconds());
+		assertEquals(3000, p.meters(), 30);
+		assertTrue(p.paid());
+		assertEquals(1000, p.toll());
+		assertFalse(l.get(1).paid());
+		assertEquals(3, p.steps().size());
+		assertEquals("yol numarası değil adı söylenir", "Bağdat Caddesi", p.steps().get(0).road());
+		assertEquals(-90, p.steps().get(0).angle());
+		assertEquals(1000, p.steps().get(0).at(), 15);
+		assertEquals("ayrımda levhadaki yön", "Beşiktaş / Karaköy", p.steps().get(1).road());
+		assertTrue(p.steps().get(2).arrive());
+		assertTrue(YoldaRoute.parseValhalla("{\"error\":\"No path\"}", "Ev").isEmpty());
+	}
+
+	private static YoldaRoute.Plan with(int sec, int toll) throws Exception {
+		YoldaRoute.Plan p = plan();
+		return new YoldaRoute.Plan("Ev", p.pts(), p.cum(), p.meters(), sec, 0, true, p.steps(), List.of(), List.of(), toll, "O-4");
+	}
+
+	@Test
+	public void secenekler() throws Exception {
+		List<YoldaRoute.Plan> l = List.of(with(2000, 9000), with(1500, 8000), with(9000, 0));
+		List<YoldaRoute.Plan> t = YoldaRoute.tidy(l, false);
+		assertEquals("en hızlı başta, çok dolambaçlı olan yok", 2, t.size());
+		assertEquals(1500, t.get(0).seconds());
+		assertEquals("yol kapatıldıysa servisin sırası", 2000, YoldaRoute.tidy(l, true).get(0).seconds());
+		assertTrue(YoldaRoute.needsFree(t));
+		List<YoldaRoute.Plan> f = YoldaRoute.withFree(t, List.of(with(3000, 0)));
+		assertEquals(3, f.size());
+		assertEquals("Ücretli", NavFragment.tileNote(f, 0));
+		assertEquals("Ücretsiz", NavFragment.tileNote(f, 2));
+		assertFalse("ücretsizi zaten var", YoldaRoute.needsFree(f));
+		assertEquals("ücretsizi de ücretliyse eklenmez", 2, YoldaRoute.withFree(t, List.of(with(3000, 7000))).size());
+		assertEquals("En hızlı", NavFragment.tileNote(t, 0));
+		assertEquals("+8 dk", NavFragment.tileNote(t, 1));
+		assertFalse("ücreti bilinmeyen yol ücretli sayılmaz", YoldaRoute.needsFree(List.of(with(900, -1))));
+		assertNull(NavFragment.toll(with(900, -1), true));
+		assertEquals("Ücretli yol · 8,0 km", NavFragment.toll(with(900, 8000), false));
+		assertEquals("Ücretsiz yol", NavFragment.toll(with(900, 0), true));
+	}
+
+	@Test
+	public void kapatilanYollar() throws Exception {
+		YoldaRoute.Avoid av = new YoldaRoute.Avoid(true, false, true);
+		assertEquals("tf", av.letters());
+		String u = YoldaRoute.tomTomUrl("a b", 41, 29, 40, 30, 93.4, 2, av);
+		assertTrue(u, u.contains("&avoid=tollRoads&avoid=ferries") && u.contains("maxAlternatives=2") && u.contains("vehicleHeading=93") && u.contains("key=a+b"));
+		assertFalse(YoldaRoute.tomTomUrl("k", 41, 29, 40, 30, -1, 0, YoldaRoute.Avoid.NONE).contains("avoid"));
+		String v = java.net.URLDecoder.decode(YoldaRoute.valhallaUrl(41, 29, 40, 30, -1, 2, av), "UTF-8");
+		assertTrue(v, v.contains("\"use_tolls\":0") && v.contains("\"use_ferry\":0") && !v.contains("exclude_highways") && !v.contains("heading"));
+	}
+
+	@Test
+	public void trafikYoklamasi() throws Exception {
+		assertFalse(YoldaGuide.dueCheck(1_000_000, 800_000, 9000, false));
+		assertTrue(YoldaGuide.dueCheck(1_100_000, 800_000, 9000, false));
+		assertFalse("hedefe az kaldı", YoldaGuide.dueCheck(1_100_000, 800_000, 2000, false));
+		assertFalse("başka iş sürüyor", YoldaGuide.dueCheck(1_100_000, 800_000, 9000, true));
+		assertFalse("2 dakika için sorulmaz", YoldaGuide.worth(120, 900, -1, 0));
+		assertTrue(YoldaGuide.worth(200, 900, -1, 0));
+		assertFalse("uzun yolda 4 dakika az", YoldaGuide.worth(240, 7200, -1, 0));
+		assertFalse("az önce geri çevrildi", YoldaGuide.worth(300, 1800, 60_000, 280));
+		assertTrue("fark açıldı", YoldaGuide.worth(480, 1800, 60_000, 280));
+		assertTrue(YoldaGuide.worth(300, 1800, 16 * 60_000, 280));
+		assertEquals("6 dk daha hızlı yol", NavFragment.difference(355));
+		assertEquals("4 dk daha uzun yol", NavFragment.difference(-240));
+		assertEquals("Aynı sürede başka yol", NavFragment.difference(12));
+		YoldaRoute.Plan p = plan();
+		assertEquals("aynı yol", 0, YoldaGuide.current(p, 200, List.of(p)));
+		String js = OSRM.replace("[29.0119,41.009]", "[29.0238,41.0]");
+		assertEquals("kalanı başka yol", -1, YoldaGuide.current(p, 1000, YoldaRoute.parseOsrm(js, "Ev")));
+	}
 }

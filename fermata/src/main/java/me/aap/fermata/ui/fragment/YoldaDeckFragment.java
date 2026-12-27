@@ -937,7 +937,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			me.aap.fermata.ui.view.BodyLayout b = a.getBody();
 			if (b == null) return;
 			// kullanıcı videoyu büyüttü: küçük pencereye geri alma (TV büyütülünce hemen küçülüyordu)
-			if (b.isVideoMode() && me.aap.fermata.ui.view.BodyLayout.yoldaUserFull) return;
+			if (b.isVideoMode() && a.yoldaUserFull) return;
 			var eng = a.getMediaSessionCallback().getEngine();
 			var src = (eng != null) ? eng.getSource() : null;
 			// yatay Pano: çalan (ya da duraklatılmış) video varsa kartın alanında görünür; kanal ekranından dönünce
@@ -960,6 +960,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 	}
 
+	/** Bu ekranda (telefon ve araç ayrı) video ana ekrandaki kartın alanında mı oynasın. */
+	private void inlineVideo(boolean on) {
+		try {
+			getActivityDelegate().yoldaInlineVideo = on;
+		} catch (Throwable ex) {
+			YoldaLog.add("Video kartı ayarı: " + ex);
+		}
+	}
+
 	private boolean wideScreen() {
 		android.content.res.Configuration c = getResources().getConfiguration(); // dönüşte güncel boyut
 		return (c.screenWidthDp > c.screenHeightDp) && (c.screenWidthDp >= 560);
@@ -977,7 +986,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		oneRows = oneLast = 0;
 		dashInline = dashBuilt && wideScreen(); // yatay Panel: Şimdi çalıyor kartında canlı önizleme
 		// ana ekranda video küçük pencerede (Pano / yatay Panel); ızgarada tam ekran
-		me.aap.fermata.ui.view.BodyLayout.yoldaInline = panoWideBuilt || dashInline;
+		inlineVideo(panoWideBuilt || dashInline);
 		if (gridBuilt || dashBuilt) { // önceki görünümden kalan alanlar burada yok
 			phNowTitle = phNowTag = phPark = phWeatherPlace = null;
 			phNowIcon = null;
@@ -1548,7 +1557,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private boolean userFullVideo() {
 		try {
 			me.aap.fermata.ui.view.BodyLayout b = getActivityDelegate().getBody();
-			return (b != null) && b.isVideoMode() && me.aap.fermata.ui.view.BodyLayout.yoldaUserFull;
+			return (b != null) && b.isVideoMode() && getActivityDelegate().yoldaUserFull;
 		} catch (Throwable ex) {
 			return false;
 		}
@@ -4931,7 +4940,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaStyle.applyScreenBackground(root, t);
 		// Deste (yığın): video her zaman tam ekran; Pano'dan kalan "küçük pencere" anahtarı kapatılır
 		// (açık kalınca video ekranın sağında dar şeritte açılıyordu)
-		me.aap.fermata.ui.view.BodyLayout.yoldaInline = false;
+		inlineVideo(false);
 		panoWideBuilt = oneBuilt = oneTall = false;
 		showVoiceOrb(true);
 		root.post(this::fixBodyMode);
@@ -10573,7 +10582,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		me.aap.fermata.ui.view.YoldaTubeInline.restore();
 		showVoiceOrb(true);
 		placeInlineVideo(null);
-		me.aap.fermata.ui.view.BodyLayout.yoldaInline = false;
+		inlineVideo(false);
 		if (root != null) root.removeCallbacks(phoneLater);
 		if (root != null) root.removeCallbacks(hideJump); // sayfa kapanırken bekleyen şerit kapatma çalışmasın
 		me.aap.utils.app.App.get().getHandler().removeCallbacks(quakeTick); // kapanan ekranı bir dakika daha tutmasın

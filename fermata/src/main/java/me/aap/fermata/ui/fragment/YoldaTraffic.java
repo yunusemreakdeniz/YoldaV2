@@ -75,6 +75,11 @@ public final class YoldaTraffic {
 		return t + " · " + String.format(new Locale("tr"), (e.km() < 10) ? "%.1f km" : "%.0f km", e.km());
 	}
 
+	/** Yol seçenekleri değişti: süreler yeniden sorulsun. */
+	static synchronized void forget() {
+		cache.clear();
+	}
+
 	/** Bulunduğun yerden hedefe süre (arka planda çağır), bilinmiyorsa null. */
 	@Nullable
 	public static synchronized Eta eta(String dest) throws Exception {
@@ -86,10 +91,11 @@ public final class YoldaTraffic {
 		if (to == null) return null;
 		Eta e = null;
 		String key = YoldaTomTom.takeKey(me.aap.utils.app.App.get());
+		YoldaRoute.Avoid av = YoldaRoute.avoid(me.aap.utils.app.App.get());
 		if (key != null) {
 			try {
 				int[] code = new int[1];
-				String body = YoldaTomTom.fetch(tomTomUrl(key, la, lo, to[0], to[1]), code);
+				String body = YoldaTomTom.fetch(tomTomUrl(key, la, lo, to[0], to[1]) + YoldaRoute.tomTomAvoid(av), code);
 				if (code[0] == 200) e = parseTomTom(body);
 				else {
 					YoldaTomTom.onCode(code[0]);
@@ -98,6 +104,10 @@ public final class YoldaTraffic {
 			} catch (Throwable ex) {
 				YoldaLog.add("TomTom trafiğe ulaşılamadı: " + ex.getClass().getSimpleName());
 			}
+		}
+		if ((e == null) && !av.letters().isEmpty()) { // OSRM yol kapatamaz
+			var l = YoldaRoute.parseValhalla(YoldaInfo.get(YoldaRoute.valhallaUrl(la, lo, to[0], to[1], -1, 0, av), YoldaInfo.APP_UA), dest);
+			if (!l.isEmpty()) e = new Eta(Math.round(l.get(0).seconds() / 60f), l.get(0).meters() / 1000.0);
 		}
 		if (e == null) e = parseOsrm(YoldaInfo.get(String.format(Locale.ROOT,
 				"https://router.project-osrm.org/route/v1/driving/%.5f,%.5f;%.5f,%.5f?overview=false", lo, la, to[1], to[0])));

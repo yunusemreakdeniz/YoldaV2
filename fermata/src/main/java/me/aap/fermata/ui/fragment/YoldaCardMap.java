@@ -45,6 +45,11 @@ final class YoldaCardMap extends FrameLayout {
 	private static final Map<String, Known> routes = new ConcurrentHashMap<>();
 	private static final java.util.Set<String> asking = ConcurrentHashMap.newKeySet();
 
+	/** Yol seçenekleri değişti: yollar yeniden sorulsun. */
+	static void forget() {
+		routes.clear();
+	}
+
 	private final YoldaMap map;
 	private final boolean chip;
 	/** Yol hedefi; yer gösteriliyorsa null. */

@@ -1705,8 +1705,11 @@ public class YoldaCarSimTest {
 			plans.add(new YoldaRoute.Plan("Ev", p.pts(), p.cum(), p.meters(), 1440, 130, true, p.steps(),
 					List.of(new YoldaRoute.Jam(1250, 1900, 1), new YoldaRoute.Jam(1900, 2300, 2)),
 					List.of(new YoldaRoute.Cam(new YoldaRadarCore.Cam(1, a[0], a[1], 50, -1, 'r'), 1700),
-							new YoldaRoute.Cam(new YoldaRadarCore.Cam(2, b[0], b[1], 70, -1, 'r'), 5200))));
+							new YoldaRoute.Cam(new YoldaRadarCore.Cam(2, b[0], b[1], 70, -1, 'r'), 5200)), 4200, "O-1"));
 		}
+		// ücretsiz seçenek: aynı yolun uzun süreli hâli (varsa ikinci yol)
+		YoldaRoute.Plan fr = plans.get(plans.size() - 1);
+		plans.add(new YoldaRoute.Plan("Ev", fr.pts(), fr.cum(), fr.meters(), 4320, 0, true, fr.steps(), List.of(), List.of(), 0, "Harem Sahil Yolu"));
 		YoldaRoute.Plan p = plans.get(0);
 		double[] s0 = YoldaRoute.at(p, 0);
 		List<YoldaNearby.Spot> spots = new ArrayList<>();
@@ -1751,6 +1754,12 @@ public class YoldaCarSimTest {
 				android.os.SystemClock.sleep(4500);
 				navShot(nm + "_3onizleme", "PREVIEW", fails);
 				onMain(a -> {
+					nav(a).tuneForTest(true);
+					return null;
+				});
+				android.os.SystemClock.sleep(700);
+				navShot(nm + "_3secenek", "PREVIEW", fails);
+				onMain(a -> {
 					a.yoldaBack();
 					return null;
 				});
@@ -1770,6 +1779,31 @@ public class YoldaCarSimTest {
 					android.os.SystemClock.sleep(1000);
 				}
 				navShot(nm + "_4surus", "DRIVE", fails);
+				// trafik yoklaması: ikinci yol 6 dakika kısa çıktı; kart sığar, kabul edilince yol değişir
+				YoldaRoute.Plan quick = new YoldaRoute.Plan("Ev", fr.pts(), fr.cum(), fr.meters(), 1000, 0, true, fr.steps(), List.of(), List.of(), 0, "Harem Sahil Yolu");
+				onMain(a -> {
+					YoldaGuide.found(a.getContext(), List.of(p, quick), 0, 1440, false);
+					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 905)[0], YoldaRoute.at(p, 905)[1], 14, -1);
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				if (YoldaGuide.offer() == null) fails.add(nm + ": hızlı yol önerilmedi");
+				navShot(nm + "_4oneri", "DRIVE", fails);
+				onMain(a -> {
+					YoldaGuide.refuse();
+					YoldaGuide.found(a.getContext(), List.of(p, quick), 0, 1440, false);
+					return null;
+				});
+				if (YoldaGuide.offer() != null) fails.add(nm + ": geri çevrilen yol hemen yeniden önerildi");
+				boolean moved = onMain(a -> {
+					YoldaGuide.found(a.getContext(), List.of(p, quick), 0, 1440, true);
+					YoldaGuide.accept(a.getContext());
+					boolean ok = YoldaGuide.plan() == quick;
+					YoldaGuide.start(a.getContext(), p, "Ev"); // sınamanın kalanı ilk yolda
+					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 890)[0], YoldaRoute.at(p, 890)[1], 14, -1);
+					return ok;
+				});
+				if (!moved) fails.add(nm + ": önerilen yola geçilmedi");
 				if (!onMain(a -> YoldaGuide.active() && (Math.abs(YoldaGuide.progress() - 890) < 40))) fails.add(nm + ": konum yola oturmadı " + YoldaGuide.progress());
 				onMain(a -> a.showFragment(R.id.home_fragment));
 				android.os.SystemClock.sleep(1800);

@@ -48,6 +48,10 @@ public final class YoldaMap extends View {
 
 		/** Basılı tutulan yer. */
 		void onHold(double lat, double lon);
+
+		/** Soluk çizilen başka yol seçeneğine dokunuldu. */
+		default void onRoute(YoldaRoute.Plan p) {
+		}
 	}
 
 	/** Sürüşte aracın yeri: {enlem, boylam, yön, yolun metresi, hız m/sn}; bilinmiyorsa null. */
@@ -118,7 +122,9 @@ public final class YoldaMap extends View {
 
 	private double meLat = Double.NaN, meLon = Double.NaN, meHead = -1;
 	@Nullable
-	private Line main, alt;
+	private Line main;
+	/** Diğer seçenekler (soluk). */
+	private List<Line> alts = new ArrayList<>();
 	private boolean driving;
 	@Nullable
 	private YoldaRoute.Step turn;
@@ -218,8 +224,13 @@ public final class YoldaMap extends View {
 					bd = r;
 					best = s;
 				}
-				if (best != null) YoldaMap.this.events.onSpot(best);
-				return best != null;
+				if (best != null) {
+					YoldaMap.this.events.onSpot(best);
+					return true;
+				}
+				YoldaRoute.Plan p = altAt(e.getX(), e.getY());
+				if (p != null) YoldaMap.this.events.onRoute(p);
+				return p != null;
 			}
 		});
 		pinch = new ScaleGestureDetector(ctx, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -382,11 +393,11 @@ public final class YoldaMap extends View {
 		start(animate ? 700 : 0);
 	}
 
-	/** Yolları göster ({@code other}: ikinci seçenek, soluk); harita ikisini de içine alır. Kenar payları px. */
-	public void setRoute(@Nullable YoldaRoute.Plan plan, @Nullable YoldaRoute.Plan other, float l, float t, float r, float b) {
+	/** Yolları göster ({@code others}: diğer seçenekler, soluk); harita hepsini içine alır. Kenar payları px. */
+	public void setRoute(@Nullable YoldaRoute.Plan plan, @Nullable List<YoldaRoute.Plan> others, float l, float t, float r, float b) {
 		boolean fresh = (main == null) || (main.plan != plan);
 		if (fresh) main = (plan == null) ? null : new Line(plan);
-		alt = (other == null) ? null : new Line(other);
+		alts = lines(others);
 		driving = false;
 		turn = null;
 		passed = -1;
@@ -394,8 +405,9 @@ public final class YoldaMap extends View {
 		follow(null);
 		if (plan != null) {
 			double x0 = 1, x1 = 0, y0 = 1, y1 = 0;
-			for (Line n : new Line[]{main, alt}) {
-				if (n == null) continue;
+			List<Line> all = new ArrayList<>(alts);
+			all.add(main);
+			for (Line n : all) {
 				for (int i = 0; i < n.x.length; i++) {
 					x0 = Math.min(x0, n.x[i]);
 					x1 = Math.max(x1, n.x[i]);
@@ -406,6 +418,46 @@ public final class YoldaMap extends View {
 			fit(x0, y0, x1, y1, l, t, r, b);
 		}
 		invalidate();
+	}
+
+	private static List<Line> lines(@Nullable List<YoldaRoute.Plan> l) {
+		List<Line> out = new ArrayList<>();
+		if (l != null) for (YoldaRoute.Plan p : l) out.add(new Line(p));
+		return out;
+	}
+
+	/** Sürerken önerilen yol soluk çizilir (null: kaldır). */
+	public void setOffer(@Nullable YoldaRoute.Plan p) {
+		if ((p == null) ? alts.isEmpty() : ((alts.size() == 1) && (alts.get(0).plan == p))) return;
+		alts = lines((p == null) ? null : List.of(p));
+		invalidate();
+	}
+
+	/** Dokunulan yerdeki soluk seçenek (yoksa null); {@code x, y} görünümde px. Yalnız kuşbakışı haritada. */
+	@Nullable
+	private YoldaRoute.Plan altAt(float x, float y) {
+		if (driving || (main == null)) return null;
+		double[] w = world(x, y);
+		double px = w[0], py = w[1], r = 26 * d / size(cur.zoom);
+		if (near(main, px, py) < r / 2) return null;
+		Line best = null;
+		for (Line n : alts) {
+			double v = near(n, px, py);
+			if (v >= r) continue;
+			r = v;
+			best = n;
+		}
+		return (best == null) ? null : best.plan;
+	}
+
+	private static double near(Line n, double x, double y) {
+		double m = Double.MAX_VALUE;
+		for (int i = 0; i < n.x.length - 1; i++) {
+			double dx = n.x[i + 1] - n.x[i], dy = n.y[i + 1] - n.y[i], l = dx * dx + dy * dy;
+			double t = (l == 0) ? 0 : Math.max(0, Math.min(1, ((x - n.x[i]) * dx + (y - n.y[i]) * dy) / l));
+			m = Math.min(m, Math.hypot(x - n.x[i] - dx * t, y - n.y[i] - dy * t));
+		}
+		return m;
 	}
 
 	/** Yerleri göster ve yakındakileri (bulunulan yerle) içine al. */
@@ -460,7 +512,7 @@ public final class YoldaMap extends View {
 	/** Sürüş: harita araçla birlikte akar, öne eğilir. */
 	public void drive(YoldaRoute.Plan plan, Follow f) {
 		if ((main == null) || (main.plan != plan)) main = new Line(plan);
-		alt = null;
+		alts = new ArrayList<>();
 		spots = new ArrayList<>();
 		chosen = null;
 		driving = true;
@@ -474,7 +526,8 @@ public final class YoldaMap extends View {
 
 	/** Rota bilinmeden sürüş (tarifi Google Haritalar veriyor): harita araçla akar, yol çizgisi yok. */
 	public void roam(Follow f) {
-		main = alt = null;
+		main = null;
+		alts = new ArrayList<>();
 		turn = null;
 		spots = new ArrayList<>();
 		chosen = null;
@@ -797,6 +850,11 @@ public final class YoldaMap extends View {
 		int total = main.plan.meters();
 		if (driving) {
 			double pm = perMeter(cur.zoom, cur.y), at = Math.max(0, passed), reach = at + Math.max(getHeight(), getWidth()) * 3.2 / Math.max(.01, pm);
+			for (Line n : alts) { // daha hızlı yol önerisi
+				trace(n, 0, Math.min(n.plan.meters(), reach));
+				stroke(c, 0x66000000, 11 * d);
+				stroke(c, 0xFF4ADE80, 7 * d);
+			}
 			trace(main, at, Math.min(total, reach));
 			stroke(c, YoldaStyle.alpha(accent, .20f), 30 * d);
 			stroke(c, YoldaStyle.alpha(accent, .34f), 21 * d);
@@ -810,8 +868,8 @@ public final class YoldaMap extends View {
 			return false;
 		}
 		float p = YoldaMotion.motionOn() ? Math.min(1, (now - routeAt) / 1100f) : 1, e = 1 - (float) Math.pow(1 - p, 3);
-		if (alt != null) {
-			trace(alt, 0, alt.plan.meters());
+		for (Line n : alts) {
+			trace(n, 0, n.plan.meters());
 			stroke(c, YoldaStyle.alpha(0xFF000000, .4f * e), 8 * d);
 			stroke(c, YoldaStyle.alpha(YoldaKokpitPalette.blend(light, 0xFF808080, .6f), e), 5 * d);
 		}

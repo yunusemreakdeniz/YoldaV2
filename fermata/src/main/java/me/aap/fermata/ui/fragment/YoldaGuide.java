@@ -51,6 +51,23 @@ public final class YoldaGuide {
 	private static YoldaRoute.Step saidStep;
 	private static int saidLevel;
 
+	/**
+	 * Canlı trafik (TomTom anahtarı varsa): yol {@link #CHECK} arayla yeniden sorulur; süre ve sıkışık yerler tazelenir,
+	 * belirgin hızlı başka yol varsa önerilir. Yol kullanıcı onaylamadan değişmez.
+	 */
+	private static final long CHECK = 5 * 60_000, OFFER = 45_000, QUIET = 15 * 60_000;
+	private static final String FASTER = "nav_faster";
+
+	/** Önerilen yol: şimdikinden kaç saniye kısa (eksi: uzun); {@code asked}: kullanıcı kendi istedi. */
+	public record Offer(YoldaRoute.Plan plan, int gain, boolean asked) {
+	}
+
+	@Nullable
+	private static Offer offer;
+	private static long checkAt, refusedAt;
+	private static int refusedGain;
+	private static boolean looking;
+
 	private static int watchers;
 	@Nullable
 	private static LocationManager lm;
@@ -142,7 +159,9 @@ public final class YoldaGuide {
 		saidStep = null;
 		saidLevel = 0;
 		fixAt = 0;
-		routeAt = SystemClock.elapsedRealtime();
+		routeAt = checkAt = SystemClock.elapsedRealtime();
+		offer = null;
+		refusedAt = 0;
 		YoldaMapsNav.onDestination(name);
 		if (!was) watch(ctx, true);
 		YoldaLog.add((quiet ? "Yol tarifi: Haritalar'daki yolculuk Yolda'da da başladı, " : "Yol tarifi: Yolda başladı, ") + YoldaRoute.dist(p.meters()) + ", " + YoldaRoute.time(p.seconds())
@@ -166,6 +185,7 @@ public final class YoldaGuide {
 
 	private static void end() {
 		plan = null;
+		offer = null;
 		offRoute = follow = false;
 		watch(App.get(), false);
 	}
@@ -259,7 +279,7 @@ public final class YoldaGuide {
 			offLat = la;
 			offLon = lo;
 			offHead = head;
-			if (++off >= 3) reroute(ctx, la, lo);
+			if (++off >= 3) reroute(ctx, la, lo, head);
 			publish(ctx);
 			changed();
 			return;
@@ -275,11 +295,170 @@ public final class YoldaGuide {
 			return;
 		}
 		announce(ctx, p);
+		if (dueCheck(SystemClock.elapsedRealtime(), checkAt, left(), follow || busy || looking || (offer != null))
+				&& YoldaTomTom.isEnabled(ctx) && !YoldaTomTom.keyBad) look(ctx, la, lo, head, false);
 		publish(ctx);
 		changed();
 	}
 
-	private static void reroute(Context ctx, double la, double lo) {
+	// ---- trafik ve başka yollar ----
+
+	/** Trafik yeniden sorulsun mu: 5 dakikada bir, hedefe 3 km'den çok varken. */
+	static boolean dueCheck(long now, long last, int left, boolean busy) {
+		return !busy && (left > 3000) && (now - last >= CHECK);
+	}
+
+	/** Öneriye değer mi: en az 3 dakika ve yolun yüzde 8'i; geri çevrildiyse 15 dakika ancak 3 dakika daha kazandırırsa. */
+	static boolean worth(int gain, int seconds, long sinceRefused, int refusedGain) {
+		if (gain < Math.max(180, seconds * .08)) return false;
+		return (sinceRefused < 0) || (sinceRefused > QUIET) || (gain >= refusedGain + 180);
+	}
+
+	public static boolean suggests(Context ctx) {
+		return ctx.getApplicationContext().getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE).getBoolean(FASTER, true);
+	}
+
+	static void suggest(Context ctx, boolean on) {
+		ctx.getApplicationContext().getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE).edit().putBoolean(FASTER, on).apply();
+	}
+
+	/** Bekleyen öneri (yoksa null). */
+	@Nullable
+	public static Offer offer() {
+		return offer;
+	}
+
+	/** Başka yollar aranıyor mu. */
+	public static boolean looking() {
+		return looking;
+	}
+
+	/** Kullanıcı sürerken başka yol istedi. */
+	public static void others(Context ctx) {
+		double[] m = me();
+		if (!active() || looking || busy || (m == null)) return;
+		look(ctx, m[0], m[1], m[2], true);
+		changed();
+	}
+
+	private static void look(Context ctx, double la, double lo, double head, boolean asked) {
+		YoldaRoute.Plan old = plan;
+		if (old == null) return;
+		checkAt = SystemClock.elapsedRealtime();
+		looking = true;
+		int from = at, was = seconds(), n = old.pts().length;
+		String to = String.format(java.util.Locale.ROOT, "%.6f,%.6f", old.pts()[n - 2], old.pts()[n - 1]);
+		Context app = ctx.getApplicationContext();
+		NET.submit(() -> {
+			List<YoldaRoute.Plan> l = null;
+			int cur = -1;
+			try {
+				l = YoldaRoute.fetch(app, to, la, lo, head, 2);
+				cur = current(old, from, l);
+			} catch (Throwable ex) {
+				YoldaLog.add("Yol tarifi: trafik sorulamadı, " + ex.getClass().getSimpleName());
+			}
+			List<YoldaRoute.Plan> res = l;
+			int c = cur;
+			App.get().getHandler().post(() -> {
+				looking = false;
+				if ((plan == old) && !offRoute) found(app, res, c, was, asked);
+				changed();
+			});
+		});
+	}
+
+	/** Seçeneklerden hangisi sürülen yol (yoksa -1). */
+	static int current(YoldaRoute.Plan old, int from, List<YoldaRoute.Plan> l) {
+		int best = -1;
+		double max = .85;
+		for (int i = 0; i < l.size(); i++) {
+			double s = YoldaRoute.same(old, from, l.get(i));
+			if (s < max) continue;
+			max = s;
+			best = i;
+		}
+		return best;
+	}
+
+	/** Yanıt geldi: sürülen yol tazelenir, gerekirse başka yol önerilir (ana iş parçacığında). */
+	@VisibleForTesting
+	static void found(Context ctx, @Nullable List<YoldaRoute.Plan> l, int cur, int was, boolean asked) {
+		YoldaRoute.Plan now = null, best = null;
+		if (l != null) for (int i = 0; i < l.size(); i++) {
+			YoldaRoute.Plan p = l.get(i);
+			if (i == cur) now = p;
+			else if ((best == null) || (p.seconds() < best.seconds())) best = p;
+		}
+		int secs = (now != null) ? now.seconds() : was;
+		if ((now != null) && now.live()) refresh(now);
+		if (best == null) {
+			if (asked) YoldaStyle.toast(ctx, (l == null) ? "Başka yol sorulamadı · internetini kontrol et" : "Buradan başka uygun yol yok");
+			return;
+		}
+		int gain = secs - best.seconds();
+		long since = (refusedAt == 0) ? -1 : (SystemClock.elapsedRealtime() - refusedAt);
+		if (!asked && (!best.live() || !suggests(ctx) || !worth(gain, secs, since, refusedGain))) return;
+		Offer o = offer = new Offer(best, gain, asked);
+		YoldaLog.add("Yol tarifi: başka yol " + (asked ? "gösterildi, " : "önerildi, ") + (gain / 60) + " dk fark, " + best.via());
+		if (!asked) say(ctx, "Trafik yoğun. " + Math.round(gain / 60f) + " dakika daha hızlı bir yol var"
+				+ (best.paid() ? ", ücretli" : "") + ". Geçmek istersen ekrana dokun.");
+		App.get().getHandler().postDelayed(() -> {
+			if (offer == o) refuse();
+		}, OFFER);
+	}
+
+	/** Aynı yolun taze süresi ve trafiği: ses ve ekran bölünmeden yerine geçer. */
+	private static void refresh(YoldaRoute.Plan p) {
+		double[] m = me();
+		plan = p;
+		at = (m == null) ? 0 : YoldaRoute.snap(p, m[0], m[1], -1).at();
+		off = 0;
+		shown = -1;
+		YoldaRoute.Step s = YoldaRoute.next(p, at);
+		if (s != null) level(s, s.at() - at);
+	}
+
+	/** Önerilen yola geç. */
+	public static void accept(Context ctx) {
+		Offer o = offer;
+		if (o == null) return;
+		offer = null;
+		YoldaLog.add("Yol tarifi: önerilen yola geçildi");
+		change(ctx, o.plan());
+		changed();
+	}
+
+	/** Bu yolda kal. */
+	public static void refuse() {
+		Offer o = offer;
+		if (o == null) return;
+		offer = null;
+		if (!o.asked()) {
+			refusedAt = SystemClock.elapsedRealtime();
+			refusedGain = o.gain();
+		}
+		changed();
+	}
+
+	/** Sürerken başka yola geç: konum yeniden oturur, ilk dönüş söylenir. */
+	private static void change(Context ctx, YoldaRoute.Plan p) {
+		double[] m = me();
+		plan = p;
+		at = (m == null) ? 0 : YoldaRoute.snap(p, m[0], m[1], -1).at();
+		off = 0;
+		shown = -1;
+		fixAt = 0;
+		offRoute = false;
+		saidStep = null;
+		routeAt = SystemClock.elapsedRealtime();
+		YoldaRoute.Step s = YoldaRoute.next(p, at);
+		say(ctx, "Yeni yol. " + ((s != null) ? YoldaRoute.say(s, round(s.at() - at)) : ""));
+		if (s != null) level(s, s.at() - at);
+		publish(ctx);
+	}
+
+	private static void reroute(Context ctx, double la, double lo, double head) {
 		long now = SystemClock.elapsedRealtime();
 		YoldaRoute.Plan old = plan;
 		if (busy || (old == null) || (now - routeAt < AGAIN)) return;
@@ -292,7 +471,7 @@ public final class YoldaGuide {
 		NET.submit(() -> {
 			List<YoldaRoute.Plan> l = null;
 			try {
-				l = YoldaRoute.fetch(app, to, la, lo);
+				l = YoldaRoute.fetch(app, to, la, lo, head, 0);
 			} catch (Throwable ex) {
 				YoldaLog.add("Yol tarifi: yeni yol alınamadı, " + ex.getClass().getSimpleName());
 			}
@@ -303,16 +482,9 @@ public final class YoldaGuide {
 					changed();
 					return;
 				}
-				plan = p;
-				at = off = 0;
-				shown = -1;
-				fixAt = 0;
-				offRoute = false;
-				saidStep = null;
-				YoldaRoute.Step s = YoldaRoute.next(p, 0);
-				say(app, "Yeni yol. " + ((s != null) ? YoldaRoute.say(s, round(s.at())) : ""));
-				if (s != null) level(s, s.at());
-				publish(app);
+				offer = null;
+				checkAt = SystemClock.elapsedRealtime();
+				change(app, p);
 				changed();
 			});
 		});

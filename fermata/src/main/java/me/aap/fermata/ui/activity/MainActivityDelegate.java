@@ -426,7 +426,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				b.setVisibility(VISIBLE);
 				fix = ((fix == null) ? "" : fix + ", ") + "gövde gizliydi";
 			}
-			if ((b != null) && b.isVideoMode() && !BodyLayout.yoldaUserFull) {
+			if ((b != null) && b.isVideoMode() && !yoldaUserFull) {
 				var cb = getMediaSessionCallback();
 				var eng = cb.getEngine();
 				var src = (eng != null) ? eng.getSource() : null;
@@ -917,7 +917,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			// Küçük pencere → tam ekran (ikisi de video kipi): geri / ✕ düğmeleri yeniden hesaplanmalı;
 			// önceden burada dönülüyordu, tam ekranda geri düğmesi bazen hiç gelmiyordu
 			if (videoMode) {
-				boolean inl = me.aap.fermata.ui.view.BodyLayout.yoldaInline && (getBody() != null)
+				boolean inl = yoldaInlineVideo && (getBody() != null)
 						&& getBody().isBothMode() && (getActiveFragmentId() == R.id.home_fragment);
 				showYoldaBack(!inl);
 				me.aap.fermata.ui.view.YoldaQualityPill.update(this);
@@ -938,7 +938,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			if (cp != null) cp.disableVideoMode();
 		}
 		// Pano'daki küçük video penceresinde tam ekran düğmeleri (geri, kanallar) Pano'nun üstüne binmesin
-		boolean inline = videoMode && me.aap.fermata.ui.view.BodyLayout.yoldaInline && (getBody() != null)
+		boolean inline = videoMode && yoldaInlineVideo && (getBody() != null)
 				&& getBody().isBothMode() && (getActiveFragmentId() == R.id.home_fragment);
 		showYoldaBack(videoMode && !inline);
 		me.aap.fermata.ui.view.YoldaQualityPill.update(this); // video izlerken sağ üstte kalite düğmesi
@@ -1094,7 +1094,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		BodyLayout b = getBody();
 		// Yolda: video oynarken başka ekrana geçince gövde bölünmez (kartlar yarım ekrana düşüp küçülüyordu);
 		// ses sürer, videoya üstteki "▶ çalan" düğmesiyle dönülür. Bölünmüş ekran yalnız bilerek açılınca.
-		if (b.isVideoMode()) b.setMode(me.aap.fermata.ui.view.YoldaStyle.DECK && !BodyLayout.yoldaSplit
+		if (b.isVideoMode()) b.setMode(me.aap.fermata.ui.view.YoldaStyle.DECK && !yoldaSplitOn
 				? BodyLayout.Mode.FRAME : BodyLayout.Mode.BOTH);
 		if (me.aap.fermata.ui.view.YoldaCarKeyboard.isOpen()) me.aap.fermata.ui.view.YoldaCarKeyboard.hide(); // ekran değişti
 		int prev = getActiveFragmentId();
@@ -1263,7 +1263,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			return;
 		}
 		if ((b != null) && (b.isVideoMode() || b.isBothMode())) { // tam ekran / bölünmüş videodan çık: yayın sürer
-			BodyLayout.yoldaSplit = false;
+			yoldaSplitOn = false;
 			b.setMode(BodyLayout.Mode.FRAME);
 			return;
 		}
@@ -1673,7 +1673,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		BodyLayout b = getBody();
 		if (b == null) return;
 		if (b.isBothMode()) {
-			BodyLayout.yoldaSplit = false;
+			yoldaSplitOn = false;
 			b.enlarge();
 			updateSplitButton();
 			return;
@@ -1694,7 +1694,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		String url = recent.isEmpty() ? "https://www.google.com/maps"
 				: "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + Uri.encode(recent.get(0));
 		me.aap.fermata.ui.view.YoldaStyle.webNoToolbar = true;
-		BodyLayout.yoldaSplit = true;
+		yoldaSplitOn = true;
 		b.setMode(BodyLayout.Mode.BOTH);
 		Object f = showFragment(R.id.web_browser_fragment);
 		if (f != null) {
@@ -2553,6 +2553,15 @@ public class MainActivityDelegate extends ActivityDelegate
 	public boolean yoldaHomeInner() {
 		return (getActiveFragment() instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d) && d.hasInner();
 	}
+
+	// Telefon ve araç ekranı aynı işlemde birlikte açık: bunlar ortak (static) iken telefonun ana ekranı kurulunca ya da
+	// kapanınca araçtaki video kartının ayarı da değişiyordu.
+	/** Kullanıcı video + harita bölünmüş ekranını açtı (tarayıcı ekranındayken korunur). */
+	public boolean yoldaSplitOn;
+	/** Yatay Pano açık: ana ekranda çalan video tam ekran yerine kartın alanında oynar. */
+	public boolean yoldaInlineVideo;
+	/** Kullanıcı videoyu kendisi büyüttü: ana ekranın yenilemesi onu küçük pencereye geri almasın. */
+	public boolean yoldaUserFull;
 
 	/** v5: çalışma alanı tam ekran (sütun gizli; tarayıcı vb. için). Soldaki dil ya da Geri ile eski haline döner. */
 	private boolean yoldaAreaFull;
@@ -3750,8 +3759,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		boolean waze = ctx.getApplicationContext().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS,
 				Context.MODE_PRIVATE).getBoolean("nav_waze", false);
 		android.content.pm.PackageManager pm = ctx.getPackageManager();
-		Intent want = new Intent(Intent.ACTION_VIEW, Uri.parse(recent.isEmpty() ? "geo:0,0?q="
-				: ("google.navigation:q=" + Uri.encode(recent.get(0)))))
+		Intent want = new Intent(Intent.ACTION_VIEW, recent.isEmpty() ? Uri.parse("geo:0,0?q=")
+				: me.aap.fermata.ui.fragment.NavFragment.googleNav(ctx, recent.get(0)))
 				.setPackage(waze ? "com.waze" : "com.google.android.apps.maps").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 		Intent any = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 		// Önce harita uygulaması var mı: yoksa küçük pencereye hiç geçilmez (geçip mağazaya düşünce pencere odak

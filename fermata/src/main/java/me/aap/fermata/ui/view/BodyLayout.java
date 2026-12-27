@@ -83,13 +83,6 @@ public class BodyLayout extends SplitLayout
 		return getMode() == Mode.VIDEO;
 	}
 
-	/** Yolda: kullanıcı video + harita bölünmüş ekranını açtı (tarayıcı ekranındayken korunur). */
-	public static boolean yoldaSplit;
-	/**
-	 * Yolda yatay Pano açık: ana ekrana dönülünce çalan video tam ekran yerine sağda küçük pencerede oynar
-	 * (Pano kartları solda kalır). Pano kurulurken açılır, kapanınca kapanır.
-	 */
-	public static boolean yoldaInline;
 	/** Küçük pencerede videonun genişliği (ekranın oranı). */
 	static final float INLINE_VIDEO = 0.36f;
 
@@ -166,12 +159,12 @@ public class BodyLayout extends SplitLayout
 
 	/** Yatay Pano ana ekranda mı (video başlarsa tam ekran yerine küçük pencere). */
 	private boolean inlineHome(MainActivityDelegate a) {
-		return yoldaInline && !isPortrait() && (a.getActiveFragmentId() == me.aap.fermata.R.id.home_fragment);
+		return a.yoldaInlineVideo && !isPortrait() && (a.getActiveFragmentId() == me.aap.fermata.R.id.home_fragment);
 	}
 
 	/** Ana ekranda çalan video küçük pencerede gösterilebilir mi. */
 	private boolean inlineVideo(MainActivityDelegate a) {
-		if (!yoldaInline || isPortrait() || (a.getActiveFragmentId() != me.aap.fermata.R.id.home_fragment)) return false;
+		if (!a.yoldaInlineVideo || isPortrait() || (a.getActiveFragmentId() != me.aap.fermata.R.id.home_fragment)) return false;
 		MediaSessionCallback cb = a.getMediaSessionCallback();
 		MediaEngine eng = cb.getEngine();
 		MediaLib.PlayableItem i = (eng != null) ? eng.getSource() : null;
@@ -182,26 +175,20 @@ public class BodyLayout extends SplitLayout
 		return getMode() == Mode.BOTH;
 	}
 
-	/**
-	 * Kullanıcı videoyu kendisi büyüttü (küçük pencereye dokundu / Şimdi çalıyor / tam ekran düğmesi): ana ekranın
-	 * yenilemesi onu küçük pencereye geri almasın. Video kipinden çıkınca kalkar.
-	 */
-	public static boolean yoldaUserFull;
-
 	/** Videoyu kullanıcı isteğiyle tam ekran yap. */
 	public void enlarge() {
 		setMode(Mode.VIDEO);
-		yoldaUserFull = true;
+		getActivity().yoldaUserFull = true;
 	}
 
 	public void setMode(Mode mode) {
 		// v5 (sabit sütun + alan): bölünmüş görünüm yok; video alanda ya da tam ekranda (Pano kartı hariç). Bölünmüş
 		// kip sahneyi ikiye ayırıp solda soluk deste bırakıyordu.
 		if ((mode == Mode.BOTH) && YoldaStyle.v5(getContext()) && !inlineHome(getActivity())) { // Pano kartı (alan ölçülmeden önce de) hariç
-			yoldaSplit = false;
+			getActivity().yoldaSplitOn = false;
 			mode = Mode.VIDEO;
 		}
-		if (mode != Mode.VIDEO) yoldaUserFull = false;
+		if (mode != Mode.VIDEO) getActivity().yoldaUserFull = false;
 		this.mode = mode;
 		boolean inlineCard = (mode == Mode.BOTH) && (yoldaInlineRect != null) && inlineHome(getActivity());
 		if (!inlineCard) restoreInline(); // video kartın alanında değilse eski yerine
@@ -235,7 +222,7 @@ public class BodyLayout extends SplitLayout
 				getSplitHandle().setVisibility(VISIBLE);
 				getSwipeRefresh().setVisibility(VISIBLE);
 				lp.guidePercent = a.getPrefs().getFloatPref(getSplitPercentPref(isPortrait()));
-				if (yoldaInline && !isPortrait() && (a.getActiveFragmentId() == me.aap.fermata.R.id.home_fragment)) {
+				if (a.yoldaInlineVideo && !isPortrait() && (a.getActiveFragmentId() == me.aap.fermata.R.id.home_fragment)) {
 					getSplitLine().setVisibility(GONE);
 					getSplitHandle().setVisibility(GONE);
 					if (yoldaInlineRect != null) { // Pano kartının video alanında; sayfa tam genişlik
@@ -300,11 +287,11 @@ public class BodyLayout extends SplitLayout
 			b.getMediaSessionCallback().removeBroadcastListener(this);
 		} else if (e == FRAGMENT_CHANGED) {
 			// Yolda bölünmüş ekran: video + haritayı (tarayıcı) yan yana tutar; tarayıcıya geçiş onu kapatmasın
-			if (yoldaSplit && (a.getActiveFragmentId() == me.aap.fermata.R.id.web_browser_fragment)) {
+			if (a.yoldaSplitOn && (a.getActiveFragmentId() == me.aap.fermata.R.id.web_browser_fragment)) {
 				if (!isBothMode()) setMode(Mode.BOTH);
 				return;
 			}
-			yoldaSplit = false;
+			a.yoldaSplitOn = false;
 			if (inlineVideo(a)) { // Pano'ya dönüldü, video oynuyor: küçük pencerede sürsün
 				if (!isBothMode()) setMode(Mode.BOTH);
 				return;

@@ -262,7 +262,7 @@ public class ControlPanelView extends ConstraintLayout
 		if ((mask & MASK_VIDEO_MODE) != 0) disableVideoMode();
 		BodyLayout b = a.getBody();
 		// kapatınca gövde her zaman tam ekran liste (bölünmüş kalınca kartlar küçük kalıyordu)
-		BodyLayout.yoldaSplit = false;
+		a.yoldaSplitOn = false;
 		if ((b != null) && (b.isVideoMode() || b.isBothMode())) b.setMode(BodyLayout.Mode.FRAME);
 		YoldaNowPlaying.clearExpected();
 		YoldaNowPlaying.hide(a);

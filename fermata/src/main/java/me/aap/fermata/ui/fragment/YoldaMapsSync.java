@@ -110,7 +110,7 @@ final class YoldaMapsSync {
 					double air = YoldaRadarCore.dist(me[0], me[1], to[0], to[1]);
 					if ((air > left * 1.03 + 150) || (air < left * .25)) continue; // kuş uçuşu tutmuyor: yol hiç sorulmaz
 					boolean sure = e.getKey().equals(known);
-					for (YoldaRoute.Plan p : YoldaRoute.fetch(app, String.format(Locale.ROOT, "%.6f,%.6f", to[0], to[1]), me[0], me[1])) {
+					for (YoldaRoute.Plan p : YoldaRoute.options(app, String.format(Locale.ROOT, "%.6f,%.6f", to[0], to[1]), me[0], me[1])) {
 						int d = fits(p, left, g.meters(), g.street());
 						if ((d < 0) && sure && (Math.abs(p.meters() - left) < Math.max(600, left * .2))) d = 0;
 						if ((d < 0) || (d >= bd)) continue;

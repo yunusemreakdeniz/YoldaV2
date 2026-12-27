@@ -538,6 +538,9 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		boolean safe = me.aap.fermata.ui.view.YoldaSafe.isOn(ctx);
 		l.add(flip(ctx, R.drawable.yi_shield, "Sürüş güvenliği", (safe && !YoldaRadar.hasPermission(ctx)) ? "Konum izni gerekli"
 				: "Sürerken görüntü kapanır, ses sürer", safe, () -> me.aap.fermata.ui.view.YoldaSafe.set(ctx, !safe)));
+		boolean paid = !YoldaRoute.avoid(ctx).toll();
+		l.add(flip(ctx, R.drawable.yi_currency, "Ücretli yollar", paid ? "Yol tarifi kullanabilir" : "Yol tarifi ücretsiz yolu seçer", paid,
+				() -> YoldaRoute.setAvoid(ctx, YoldaRoute.NO_TOLL, paid)));
 		l.add(line(ctx, R.drawable.yi_grid, 0, "Direksiyon tuşları", "Önceki, sonraki ve oynat ne yapsın", null, v -> showKeys(ctx)));
 		boolean wOn = YoldaWelcome.isOn(ctx);
 		String wn = YoldaWelcome.name(ctx);
@@ -949,7 +952,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				{"Vosk", "Alpha Cephei · Apache 2.0"}, {"Media3 ve AndroidX", "Google · Apache 2.0"},
 				{"Material Components", "Google · Apache 2.0"}, {"Shizuku API", "RikkaApps · MIT"}, {"JNA", "Apache 2.0 / LGPL 2.1"},
 				{"smbj", "Apache 2.0"}, {"JSch", "BSD"}, {"Bouncy Castle", "MIT"},
-				{"Harita ve adresler", "© OpenStreetMap katkıcıları (ODbL), OSRM, Photon"}, {"Hava durumu", "Open-Meteo (CC BY 4.0)"},
+				{"Harita ve adresler", "© OpenStreetMap katkıcıları (ODbL), Valhalla (FOSSGIS), OSRM, Photon"}, {"Hava durumu", "Open-Meteo (CC BY 4.0)"},
 				{"Herr Von Muellerhoff", "İmza yazısı · SIL OFL 1.1"}};
 		List<View> rows = new ArrayList<>();
 		for (String[] x : libs) {
