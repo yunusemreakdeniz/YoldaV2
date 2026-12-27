@@ -401,7 +401,7 @@ public class RadarFragment extends MainActivityFragment {
 			row.setClickable(true);
 			row.setOnClickListener(v -> {
 				YoldaStyle.haptic(v);
-				NavFragment.openPlace(getActivityDelegate(), e.lat(), e.lon(), e.kindLabel() + " · " + when);
+				NavFragment.openPlace(me.aap.fermata.ui.activity.MainActivityDelegate.get(v.getContext()), e.lat(), e.lon(), e.kindLabel() + " · " + when);
 			});
 		}
 		if (me.aap.fermata.ui.view.YoldaPane.wanted(ctx)) { // ortak camda satırlar ince çizgiyle ayrılır
