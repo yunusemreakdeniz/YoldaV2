@@ -5349,8 +5349,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 			@Override
 			public void onDraw(@NonNull android.graphics.Canvas c, @NonNull RecyclerView rv, @NonNull RecyclerView.State st) {
-				if (!YoldaGlass.liquid(rv.getContext())) return;
-				float d = getResources().getDisplayMetrics().density;
+				if ((getContext() == null) || !YoldaGlass.liquid(rv.getContext())) return; // sayfa ayrılırken son kez çizilebilir: çöküyordu
+				float d = rv.getResources().getDisplayMetrics().density;
 				for (int i = 0; i < rv.getChildCount(); i++) {
 					View ch = rv.getChildAt(i);
 					int pos = rv.getChildAdapterPosition(ch);
