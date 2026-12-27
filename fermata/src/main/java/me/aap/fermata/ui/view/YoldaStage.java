@@ -272,6 +272,7 @@ public final class YoldaStage extends FrameLayout {
 		int g = (mid && (kind != CINEMA)) ? Gravity.CENTER_HORIZONTAL : Gravity.START;
 		texts.setGravity(g);
 		for (TextView t : new TextView[]{tag, title, sub}) t.setGravity(g);
+		crowded = !wide && (kind == COVERS) && (h < dp(260)); // iki satırlık ad etiketi kapağın üstüne itiyordu (640x480)
 		tiny = wide && !bare && (h < dp(138)); // çok alçak: yalnız ad ve düğmeler
 		labels();
 		title.setMaxLines((low || dial) ? 1 : 2);
@@ -297,10 +298,10 @@ public final class YoldaStage extends FrameLayout {
 		reel.stop();
 	}
 
-	private boolean tiny;
+	private boolean tiny, crowded;
 
 	private void labels() {
-		tag.setVisibility((tiny || (tag.length() == 0)) ? GONE : VISIBLE);
+		tag.setVisibility((tiny || crowded || (tag.length() == 0)) ? GONE : VISIBLE);
 		sub.setVisibility((tiny || (sub.length() == 0)) ? GONE : VISIBLE);
 	}
 
