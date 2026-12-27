@@ -990,6 +990,8 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		List<View> rows = new ArrayList<>();
 		for (String[] x : libs) {
 			LinearLayout r = YoldaKit.row(ctx, 0, 0, x[0], x[1], null, null);
+			if ((r.getChildAt(0) instanceof ViewGroup tl) && (tl.getChildAt(1) instanceof TextView s)) s.setMaxLines(Integer.MAX_VALUE);
+			full(r);
 			r.setMinimumHeight(dp(52));
 			rows.add(r);
 		}

@@ -1305,12 +1305,26 @@ public final class YoldaMap extends View {
 	}
 
 	/** Harita verisinin kaynağı (lisans gereği hep görünür). */
+	private float creditY;
+
 	private void credit(Canvas c, int w, int h) {
 		if (!credit) return;
 		ink.setTextAlign(Paint.Align.RIGHT);
 		ink.setTextSize(10 * d);
 		ink.setColor(day ? 0xB3202430 : 0xA6FFFFFF);
-		c.drawText("© OpenMapTiles © OpenStreetMap", w - creditX - 12 * d, h - footer - 5 * d, ink);
+		String s = "© OpenMapTiles © OpenStreetMap";
+		float right = w - creditX - 12 * d, left = right - ink.measureText(s);
+		creditY = h - footer - 5 * d;
+		if (cover != null) for (int i = 0; i < cover.getChildCount(); i++) covers(cover.getChildAt(i), v -> { // dar ekranda alttaki çubuk örtmesin
+			cr.set(0, 0, v.getWidth(), v.getHeight());
+			try {
+				cover.offsetDescendantRectToMyCoords(v, cr);
+			} catch (IllegalArgumentException ex) { // bu sırada kaldırıldı
+				return;
+			}
+			if ((cr.height() < h / 4) && (cr.left < right) && (cr.right > left) && (cr.top < creditY) && (cr.bottom > creditY - 10 * d)) creditY = cr.top - 6 * d;
+		});
+		c.drawText(s, right, creditY, ink);
 		ink.setTextAlign(Paint.Align.CENTER);
 	}
 }
