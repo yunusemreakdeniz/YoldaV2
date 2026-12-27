@@ -502,7 +502,7 @@ public final class YoldaStyle {
 	/** Arama kutusunun soldan boşluğu (dp): telefonda sesli asistan düğmesinin sağında başlar. */
 	/** Arama kutusunun sol boşluğu: araçta gövde zaten sol sütunun sağından başlıyor. */
 	public static int searchLeft(Context ctx) {
-		return sideRail(ctx) ? 16 : searchLeftDp();
+		return sideRail(ctx) ? 16 : searchLeftDp(ctx);
 	}
 
 	/**
@@ -510,7 +510,7 @@ public final class YoldaStyle {
 	 * düğmeler kanal kartlarının, menü satırlarının üstüne binmez). Dikey telefonda düğmeler içeriğin üstünde yüzer.
 	 */
 	public static boolean sideRail(Context ctx) {
-		if (!DECK || v5) return false;
+		if (!DECK || v5(ctx)) return false;
 		try {
 			if (me.aap.fermata.ui.activity.MainActivityDelegate.get(ctx).isCarActivity()) return true;
 		} catch (Throwable ignore) {
@@ -784,9 +784,13 @@ public final class YoldaStyle {
 
 	/**
 	 * v5 düzeni açık mı: solda sabit sütun (YoldaRail), sağda tek çalışma alanı; kabuk (yüzen sesli / geri / ana
-	 * sayfa düğmeleri) yok. Yatay ve en az 720 dp (araç ekranı).
+	 * sayfa düğmeleri) yok. Yatay ve en az 720 dp (araç ekranı). Her ekran kendi ölçüsüne bakar: önceden telefonla araç
+	 * arasında ortak tutuluyordu, telefon dikeyde yenilenince araçta sayfaların soluna boşluk giriyor, navigasyon yarım
+	 * açılıyordu (araç fotoğrafı, 27 Ara).
 	 */
-	public static volatile boolean v5;
+	public static boolean v5(Context ctx) {
+		return glassActive && v5Wanted(ctx);
+	}
 
 	/** Ekran v5 düzenine uygun mu (yatay, en az 720 dp genişlik). */
 	public static boolean v5Wanted(Context ctx) {
@@ -815,8 +819,8 @@ public final class YoldaStyle {
 		return DECK && (c.screenWidthDp > c.screenHeightDp) && !v5Wanted(ctx);
 	}
 
-	public static int searchLeftDp() {
-		if (v5) return YoldaPane.SIDE;
+	public static int searchLeftDp(Context ctx) {
+		if (v5(ctx)) return YoldaPane.SIDE;
 		if (pageBar) return 12; // v5 / sayfa çubuğu: kabuk yok, alanın kendi kenarı
 		if (DECK) return 16 + shellOffsetDp + VOICE_DP + 12; // V2: sesli düğmenin sağında, aynı hizada (araçta gövde zaten kaydırılmış)
 		return railMode ? 18 : 22; // sesli asistan artık alt menünün yanında
@@ -1247,7 +1251,7 @@ public final class YoldaStyle {
 
 	/** Alt menü + sesli asistan düğmesinin altında içerik kalmasın diye alt boşluk (dp). */
 	public static int bottom(android.content.Context c) {
-		if (v5) return YoldaPane.SIDE;
+		if (v5(c)) return YoldaPane.SIDE;
 		if (pageBar) return 16; // sayfa çubuğu yanda / üstte: altta yüzen düğme yok (kurulumda içeriğe yer kalmıyordu)
 		return 100; // v5: altta yüzen düğme / çubuk yok
 	}

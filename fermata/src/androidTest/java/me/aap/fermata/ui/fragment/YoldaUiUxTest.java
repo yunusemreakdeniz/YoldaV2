@@ -313,7 +313,7 @@ public class YoldaUiUxTest {
 			return null;
 		});
 		waitIdle(2000);
-		if (!me.aap.fermata.ui.view.YoldaStyle.v5) {
+		if (!onMain(a -> me.aap.fermata.ui.view.YoldaStyle.v5(a.getContext()))) {
 			assertTrue("Dar yatay ana sayfada solda sütun olmalı", onMain(a -> (a.getYoldaPageBar() != null) && a.getYoldaPageBar().isShown()));
 			assertTrue("Dar yatay ana sayfada yüzen kapsül olmamalı", onMain(a -> (a.getYoldaDock() == null) || !a.getYoldaDock().isShown()));
 		}
@@ -876,7 +876,7 @@ public class YoldaUiUxTest {
 				View body = act.findViewById(R.id.body_layout);
 				float d = act.getResources().getDisplayMetrics().density;
 				StringBuilder err = new StringBuilder();
-				if (!me.aap.fermata.ui.view.YoldaStyle.v5) err.append("v5 açık değil; ");
+				if (!me.aap.fermata.ui.view.YoldaStyle.v5(a.getContext())) err.append("v5 açık değil; ");
 				if ((r == null) || (r.getVisibility() != View.VISIBLE)) return err.append("sütun görünmüyor").toString();
 				if (rect(body).left < rect(r).right - 2) err.append("alan sütunun üstüne biniyor; ");
 				View mic = r.getMicButton();

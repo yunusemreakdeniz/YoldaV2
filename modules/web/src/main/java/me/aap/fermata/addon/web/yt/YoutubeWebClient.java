@@ -22,6 +22,7 @@ public class YoutubeWebClient extends FermataWebClient {
 		String h = request.getUrl().getHost();
 		if ((h != null) && h.endsWith("music.youtube.com")) return false;
 		if (!isYoutubeUri(request.getUrl())) {
+			if (!request.hasGesture()) return !own(h); // dokunmadan: sayfanın kendi yönlendirmesi
 			MainActivityDelegate a = MainActivityDelegate.get(view.getContext());
 
 			try {
@@ -36,5 +37,20 @@ public class YoutubeWebClient extends FermataWebClient {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Dokunmadan gelen yönlendirme: YouTube, girişsiz açılışta kısa bir Google hesap / izin denetimine gidip döner.
+	 * Tarayıcı sayfasına taşınınca şarkının yüklemesi iptal oluyor, müzik hiç başlamıyor, tarayıcı da kendiliğinden
+	 * açılıyordu (emülatör günlüğü, 27 Ara). Google'ınki sayfada sürer; başka yere giden (reklam) yok sayılır.
+	 */
+	private static boolean own(@androidx.annotation.Nullable String host) {
+		boolean ok = google(host);
+		me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: sayfa kendisi " + host + " adresine yöneldi, " + (ok ? "sayfada sürüyor" : "yok sayıldı"));
+		return ok;
+	}
+
+	static boolean google(@androidx.annotation.Nullable String host) {
+		return (host != null) && host.toLowerCase(java.util.Locale.ROOT).matches("(.+\\.)?google\\.[a-z]{2,3}(\\.[a-z]{2})?");
 	}
 }

@@ -223,7 +223,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int chipH = Math.max(minTap, Math.min(wideCard() ? 68 : lowFx ? 80 : 72, bottom)); // çipler: yer varsa büyük (en az 56 / araçta 64)
 		int big = compact ? 32 : small ? 40 : 52;
 		// Çok alçak kart (yatay telefon, çubuk açık): tek satır — simge, ad, "Aç" yan yana; içerik şeridi yok
-		if (h < (YoldaStyle.v5 ? 118 : 150)) { // v5: alan daha alçak; içerik ancak çok alçakta gizlenir (kart boş görünüyordu)
+		if (h < (v5() ? 118 : 150)) { // v5: alan daha alçak; içerik ancak çok alçakta gizlenir (kart boş görünüyordu)
 			int rp = (h < 90) ? 8 : 12;
 			int inner = Math.max(36, h - 2 * rp);
 			return new Fit(true, true, rp, Math.min(44, inner), (h < 90) ? 18 : 22, 0, 0, 0, Math.min(48, inner),
@@ -404,7 +404,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		s.setClickable(false);
 		s.setFocusable(false);
 		s.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-		if (YoldaStyle.v5) s.setVisibility(View.GONE); // v5: imza tek yerde, sol sütunda saatin yanında
+		if (v5()) s.setVisibility(View.GONE); // v5: imza tek yerde, sol sütunda saatin yanında
 		return s;
 	}
 
@@ -452,7 +452,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Izgara: imza, ekranda tamamen görünen kartların en altta / en sağdakinde (kaydırılmadan görünen son kart). */
 	private void placeGridSignature(Context ctx) {
-		if (!isAdded() || !gridBuilt || (root == null) || YoldaStyle.v5) return; // ekran kapandıysa (gecikmeli çağrı); v5: imza sütunda
+		if (!isAdded() || !gridBuilt || (root == null) || v5()) return; // ekran kapandıysa (gecikmeli çağrı); v5: imza sütunda
 		View best = null;
 		int bb = -1, br = -1;
 		android.graphics.Rect r = new android.graphics.Rect();
@@ -1576,7 +1576,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout outer = new LinearLayout(ctx);
 		outer.setOrientation(LinearLayout.VERTICAL);
 		// sol sütun varken alt şerit "Merhaba Yolda" ile aynı çizgide biter
-		boolean withRail = YoldaStyle.v5 && a.isYoldaRailVisible();
+		boolean withRail = v5() && a.isYoldaRailVisible();
 		int side = dp(withRail ? YoldaStyle.INSET : 16);
 		outer.setPadding(side, dp(withRail ? YoldaStyle.TOP : 8), side, dp(8)); // yatayda üstte durum çubuğu payı gereksiz (boşluk kalıyordu)
 		LinearLayout rootRow = hrow(ctx);
@@ -1695,7 +1695,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		rootRow.addView(right, new LinearLayout.LayoutParams(0, -1, gridBuilt ? 1f : (1f - nw)));
 		if (rail) { // v3: sol sütun; kısayolların hepsi sütuna sığdıysa alttaki şerit yok
 			View w = railWrap(ctx, a, outer);
-			if (YoldaStyle.v5 && a.isYoldaRailVisible()) { // Ev, İş, Benzin, Park sol sütunda: şeritte Favoriler, Kişiler, Müzik, TV
+			if (v5() && a.isYoldaRailVisible()) { // Ev, İş, Benzin, Park sol sütunda: şeritte Favoriler, Kişiler, Müzik, TV
 				dropBarChips(bar, java.util.Arrays.asList("Ev", "İş", "Benzinlik", "Otopark"));
 				outer.addView(bar, ql);
 			} else if (railShortcuts < 4) { // şeritte yalnız sol sütuna sığmayan kısayollar: tekrar ve kesik ad yok
@@ -1707,7 +1707,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		// v5 sol sütunda Ev / İş / Benzinlik / Otopark zaten var: şeritte tekrarı altı düğmeyi sıkıştırıp adları
 		// "S…", "B…" diye kesiyordu
-		if (YoldaStyle.v5 && a.isYoldaRailVisible()) {
+		if (v5() && a.isYoldaRailVisible()) {
 			dropBarChips(bar, java.util.Arrays.asList("Ev", "İş", "Benzinlik", "Otopark"));
 			outer.addView(bar, ql);
 		} else if (wideScreen()) outer.addView(barScroll(ctx, bar), ql);
@@ -2241,7 +2241,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout outer = new LinearLayout(ctx);
 		outer.setOrientation(LinearLayout.VERTICAL);
 		// zemin yok: arkada hava durumu ve mevsim sahnesi (Pano gibi) görünsün; kartlar kendi koyu yüzeyinde okunur
-		boolean withRail = YoldaStyle.v5 && a.isYoldaRailVisible(); // sol sütunlu düzen: ortak boşluklar
+		boolean withRail = v5() && a.isYoldaRailVisible(); // sol sütunlu düzen: ortak boşluklar
 		if (withRail) outer.setPadding(dp(YoldaStyle.INSET), dp(YoldaStyle.TOP), dp(YoldaStyle.INSET), 0);
 		else outer.setPadding(dp(16), YoldaStyle.cutoutTop(ctx) + dp(8), dp(16), 0);
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, dp(withRail ? YoldaStyle.TITLE_ROW : 56));
@@ -2295,7 +2295,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// dikeyde küçük kare: yanında üç düğme (48 + 56 + 48) kesilmeden sığsın
 		int effW = railWanted(ctx) ? (wdp - 230) : wdp; // sol sütun varsa içerik alanı daha dar
 		// v5 sabit sol sütun (araç): içerik alanı sütun kadar dar; yoksa "Son açılanlar" sığmayıp harf harf kırılıyordu
-		if (!railWanted(ctx) && YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible()) effW = wdp - 210;
+		if (!railWanted(ctx) && v5() && getActivityDelegate().isYoldaRailVisible()) effW = wdp - 210;
 		// sol sütunda TV önizlemesi küçük kalıyordu (içerik alanının dörtte biri): %40'a, en çok 380 dp'ye büyür
 		int artWdp = wide ? Math.min(railWanted(ctx) ? 380 : 300, Math.round(effW * (railWanted(ctx) ? 0.40f : 0.30f))) : 56;
 		int artW = dp(artWdp);
@@ -2741,7 +2741,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		hlp.rightMargin = dp(8);
 		// solda sütun varken selam, tarih ve hava orada: burada günün şeridi (görünümün adı bir şey söylemiyordu)
 		head.addView(me.aap.fermata.ui.view.YoldaNavStrip.titleSlot(a,
-				(YoldaStyle.v5 && a.isYoldaRailVisible()) ? pulse(ctx, a) : hello), hlp);
+				(v5() && a.isYoldaRailVisible()) ? pulse(ctx, a) : hello), hlp);
 		// başlık artık tam genişlikte (video + kartların üstünde tek şerit): selam her zaman sığar
 		boolean narrowRight = (dm.widthPixels / dm.density) < 560;
 
@@ -2805,7 +2805,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		head.addView(phClock, 0); // saat en solda (ortada boşlukta duruyordu), yanında selam / tarih
 		for (TextView tv : new TextView[]{phClock, hi, phDate, phRadar, phLimit, phWeather}) if (tv != null) legible(tv);
 		phDate.setTextColor(0xFFE5E7EB);
-		hello.setPadding(dp(((YoldaStyle.v5 && a.isYoldaRailVisible()) || (YoldaStyle.widthDp(ctx) < 360)) ? 0 : 14), 0, 0, 0);
+		hello.setPadding(dp(((v5() && a.isYoldaRailVisible()) || (YoldaStyle.widthDp(ctx) < 360)) ? 0 : 14), 0, 0, 0);
 		// sağ sütun çok darsa (video büyük) saat gizli: saat aracın durum çubuğunda zaten var, düğmeler sığsın
 		if ((dm.widthPixels / dm.density) < 480) { // dikey telefon (ızgara): başlık sığsın, yalnız levha ve düğmeler
 			phClock.setVisibility(View.GONE);
@@ -2824,7 +2824,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			hello.setVisibility(View.INVISIBLE); // "Gü / 26 K" diye kesiliyordu; yer tutar, düğmeler sağda kalır
 		}
 		// solda sütun varken saat ve hız orada: başlıkta ikinci kez gösterilmez (araçta iki saat, iki hız vardı)
-		if (YoldaStyle.v5 && a.isYoldaRailVisible()) {
+		if (v5() && a.isYoldaRailVisible()) {
 			phClock.setVisibility(View.GONE);
 			spd.setVisibility(View.GONE);
 			wp.setVisibility(View.GONE);
@@ -2844,7 +2844,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams mb = new LinearLayout.LayoutParams(dp(52), dp(52));
 		mb.leftMargin = dp(narrowRight ? 4 : 8);
 		boolean pill = getResources().getConfiguration().screenHeightDp > getResources().getConfiguration().screenWidthDp; // dikeyde altta geniş "Merhaba Yolda" var
-		if (!pill && !YoldaStyle.homePageBar(ctx) && !(YoldaStyle.v5 && a.isYoldaRailVisible())) head.addView(mic, mb); // solda sütun varsa mikrofon orada (iki mikrofon olmasın)
+		if (!pill && !YoldaStyle.homePageBar(ctx) && !(v5() && a.isYoldaRailVisible())) head.addView(mic, mb); // solda sütun varsa mikrofon orada (iki mikrofon olmasın)
 		return head;
 	}
 
@@ -3016,7 +3016,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		mr.addView(sig, sl);
 		side.addView(mr);
 		wrap.addView(side, new LinearLayout.LayoutParams(dp(car ? 176 : 196), -1));
-		if (YoldaStyle.v5) { // v5: sütun etkinlikte; alanın kendi kenar payı
+		if (v5()) { // v5: sütun etkinlikte; alanın kendi kenar payı
 			side.setVisibility(View.GONE);
 			wrap.setPadding(dp(YoldaStyle.INSET), dp(YoldaStyle.TOP), dp(YoldaStyle.INSET), dp(YoldaStyle.INSET));
 		}
@@ -3036,7 +3036,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		main.addView(top, tl);
 		main.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
 		LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -1, 1f);
-		ml.leftMargin = YoldaStyle.v5 ? 0 : dp(18);
+		ml.leftMargin = v5() ? 0 : dp(18);
 		wrap.addView(main, ml);
 		railBuilt = true;
 		return wrap;
@@ -3075,7 +3075,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 * yuvasının yeri. Cam çok darsa (düğme parmağa küçük kalır) dokunulmaz, false döner.
 	 */
 	private boolean matchCapsule(Context ctx, MainActivityDelegate a, LinearLayout row, LinearLayout.LayoutParams title, LinearLayout seg) {
-		if (!oneBuilt || !YoldaStyle.v5 || !a.isYoldaRailVisible()) return false;
+		if (!oneBuilt || !v5() || !a.isYoldaRailVisible()) return false;
 		float now = ONE_NOW[panoSize()];
 		float glass = (1 - now) * (YoldaStyle.widthDp(ctx) - me.aap.fermata.ui.view.YoldaRail.widthDp(ctx) - 22
 				- YoldaStyle.BODY_LEFT - YoldaStyle.BODY_RIGHT - 2 * YoldaStyle.INSET) - YoldaStyle.GAP;
@@ -4200,9 +4200,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** v5 düzenini kurulmadan önce belirle (etkinlikteki sütunla aynı karar) ve kurulduğu hali hatırla. */
 	private void syncV5(Context ctx) {
-		if (YoldaStyle.glassActive) YoldaStyle.v5 = YoldaStyle.v5Wanted(ctx);
-		builtV5 = YoldaStyle.v5;
-		builtRail = YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible();
+		builtV5 = YoldaStyle.v5(ctx);
+		builtRail = builtV5 && getActivityDelegate().isYoldaRailVisible();
 	}
 
 	/** Etkinlik v5 düzenini açtı / kapattı: görünüm uymuyorsa yeniden kur. */
@@ -4235,7 +4234,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	public void v5Changed() {
-		if (root != null) root.post(() -> checkStale("v5 düzeni " + (YoldaStyle.v5 ? "açıldı" : "kapandı")));
+		if (root != null) root.post(() -> checkStale("v5 düzeni " + (v5() ? "açıldı" : "kapandı")));
+	}
+
+	/** Bu ekranda v5 düzeni açık mı (sayfa ekrandan ayrıldıysa kurulduğundaki). */
+	private boolean v5() {
+		Context c = getContext();
+		return (c == null) ? builtV5 : YoldaStyle.v5(c);
 	}
 
 	/** Kurulduğunda v5 düzeni açık mıydı (açılıp kapanınca yeniden kurulur). */
@@ -4245,16 +4250,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	boolean viewStale() {
 		if ((getContext() == null) || (root == null)) return false;
-		if (builtV5 != YoldaStyle.v5) return true;
+		if (builtV5 != v5()) return true;
 		// sütun sonradan göründü / kalktı (araç ekranı açılırken sayfa sütundan önce kuruluyordu: Pano'da ikinci
 		// saat ve hız, Izgara'da kesik kısayollar kalıyordu)
-		if (builtRail != (YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible())) return true;
+		if (builtRail != (v5() && getActivityDelegate().isYoldaRailVisible())) return true;
 		if (phoneMode() != phoneBuilt) return true;
 		if (!phoneBuilt) { // Deste: yön değişince sol sütun / üst satır düzeni
 			Context c = getContext();
 			boolean side = deckSideWanted(c);
 			if ((deckSide != null) && ((deckSide.getVisibility() == View.GONE)
-					!= (YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible()))) return true; // sütun etkinliğe geçti / kalktı
+					!= (v5() && getActivityDelegate().isYoldaRailVisible()))) return true; // sütun etkinliğe geçti / kalktı
 			boolean portrait = getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE;
 			boolean narrow = !getActivityDelegate().isCarActivity() && !side && portrait && (YoldaStyle.widthDp(c) < 600);
 			return (side != (deckSide != null)) || (narrow != narrowHeader);
@@ -4958,7 +4963,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			side.setPadding(dp(20), YoldaStyle.cutoutTop(ctx) + dp(car ? 12 : 18), dp(4), 0);
 			wrap.addView(side, new LinearLayout.LayoutParams(dp(car ? 176 : 196), -1));
 			// v5: sabit sütun etkinlikte (tek yerde); ama yalnız BU etkinlikte sütun varsa (v5 telefonla ortak)
-			if (YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible()) side.setVisibility(View.GONE);
+			if (v5() && getActivityDelegate().isYoldaRailVisible()) side.setVisibility(View.GONE);
 			wrap.addView(col, new LinearLayout.LayoutParams(0, -1, 1f));
 			col.setClipChildren(true); // kartlar sol sütunun altına taşmasın (solda mavi şerit görünüyordu)
 			col.setClipToPadding(true);
@@ -4971,7 +4976,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Deste, sabit sol sütunun yanında mı (ortak boşluklar uygulanır). */
 	private boolean railDeck() {
-		return YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible();
+		return v5() && getActivityDelegate().isYoldaRailVisible();
 	}
 
 	/**
@@ -5052,7 +5057,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		deckSpeedDropped = false;
 		// v5 sol sütun görünürken (araçta Pano / Izgara) saat, tarih, hava ve hız zaten sütunda: üst satırda
 		// ikinci kopyası yer kaplayıp kartları (Kaynak kutusu) eziyordu
-		if ((deckSide == null) && !narrowHeader && YoldaStyle.v5 && getActivityDelegate().isYoldaRailVisible()) {
+		if ((deckSide == null) && !narrowHeader && v5() && getActivityDelegate().isYoldaRailVisible()) {
 			clock.setVisibility(View.GONE);
 			date.setVisibility(View.GONE);
 			wxHidden = true;
@@ -5204,7 +5209,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		playing.setGravity(Gravity.CENTER_VERTICAL);
 		playing.setPadding(dp(16), 0, dp(18), 0);
 		// dar ekranda ve araçta (hız hapı da var) yalnız simge: üst satır taşmasın (ayarlar düğmesi kesiliyordu)
-		pillIconOnly = car || YoldaStyle.v5 || (YoldaStyle.widthDp(ctx) < ((deckSide != null) ? 840 : 600)); // sol sütun varsa satır dar: uzun ad Tema ve Ayarlar'ı taşırıyordu
+		pillIconOnly = car || v5() || (YoldaStyle.widthDp(ctx) < ((deckSide != null) ? 840 : 600)); // sol sütun varsa satır dar: uzun ad Tema ve Ayarlar'ı taşırıyordu
 		playing.setMaxWidth(dp(car ? 340 : 260));
 		if (pillIconOnly) {
 			playing.setPadding(0, 0, 0, 0);
@@ -5510,7 +5515,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			nw = w - 2 * dp(YoldaStyle.INSET);
 			nh = h;
 		}
-		if (YoldaStyle.v5 && !soloDeck()) { // v5: kart biraz küçük, sağda ve solda komşu kartlar az görünür
+		if (v5() && !soloDeck()) { // v5: kart biraz küçük, sağda ve solda komşu kartlar az görünür
 			// dar çalışma alanında (araç, <560 dp) kart alanın çoğu: %68'de başlık kesiliyordu ("DEVAM…", "Kaldığın y…")
 			nw = Math.min(Math.round(w * ((w < dp(560)) ? 0.86f : 0.68f)), dp(460));
 			nh = Math.min(h - dp(6), dp(526)); // alanın neredeyse tamamı: kart alttaki göstergeye yakın (arada boşluk kalmasın)
@@ -5586,7 +5591,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		boolean railed = railDeck();
 		if (!railed) topRow.setPadding((deckSide != null) ? dp(8) : dp(22), YoldaStyle.cutoutTop(ctx) + dp(sh ? 2 : 12), dp(18), 0);
 		if (clockView != null) clockView.setTextSize((deckSide != null) ? (sh ? 34 : 40) : (sh ? 22 : 28));
-		if ((dots != null) && (deckSide == null)) dots.setPadding(0, dp((sh || YoldaStyle.v5) ? 0 : 6), 0, dp(sh ? 4 : 14));
+		if ((dots != null) && (deckSide == null)) dots.setPadding(0, dp((sh || v5()) ? 0 : 6), 0, dp(sh ? 4 : 14));
 		if (list != null) {
 			ViewGroup.LayoutParams lp = list.getLayoutParams();
 			if (lp instanceof LinearLayout.LayoutParams llp) {
@@ -11267,7 +11272,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// olağan boy); simge kutuyu daha çok doldurur (renkli simge %72, marka logosu %66)
 		int chipDp = fz.row() ? fz.chip() : (fz.chip() + 8);
 		// dar telefon (dikey, <380 dp): simge kutusu küçülür, ad iki satıra inebilir ("Kaldı…" diye kesiliyordu)
-		boolean narrowCard = !YoldaStyle.v5 && (YoldaStyle.widthDp(ctx) < 380);
+		boolean narrowCard = !v5() && (YoldaStyle.widthDp(ctx) < 380);
 		if (narrowCard) chipDp = Math.min(chipDp, 48);
 		int icn = Math.round(chipDp * (lk.tint ? 0.72f : 0.66f));
 		chip.addView(ic, new FrameLayout.LayoutParams(dp(icn), dp(icn), Gravity.CENTER));
@@ -13711,7 +13716,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Dikey telefon (uzun kart): yazılı çip şeritleri sarılır. */
 	private static boolean flowWanted(Context ctx) {
 		android.content.res.Configuration c = ctx.getResources().getConfiguration();
-		return !YoldaStyle.v5 && (c.screenHeightDp > c.screenWidthDp) && (c.screenHeightDp >= 560);
+		return !v5() && (c.screenHeightDp > c.screenWidthDp) && (c.screenHeightDp >= 560);
 	}
 
 	private LinearLayout.LayoutParams tileLp(int tile) {

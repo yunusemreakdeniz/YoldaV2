@@ -2607,7 +2607,7 @@ public class YoldaCarSimTest {
 									y = p[1];
 									if (hasText(v)) o.append(n).append(" yazılı; ");
 								}
-							} else if (full && me.aap.fermata.ui.view.YoldaStyle.v5) {
+							} else if (full && me.aap.fermata.ui.view.YoldaStyle.v5(a.getContext())) {
 								if ((tab == null) || !tab.isShown()) o.append("sütunu geri getiren dil yok; ");
 								else o.append(small(tab));
 							}
@@ -4323,7 +4323,7 @@ public class YoldaCarSimTest {
 			android.content.res.Configuration c = a.getContext().getResources().getConfiguration();
 			b.append("ekran ").append(c.screenWidthDp).append('x').append(c.screenHeightDp).append(" dp");
 			b.append(" · araç ").append(a.isCarActivity());
-			b.append(" · cam ").append(YoldaStyle.glassActive).append(" · v5 ").append(YoldaStyle.v5);
+			b.append(" · cam ").append(YoldaStyle.glassActive).append(" · v5 ").append(YoldaStyle.v5(a.getContext()));
 			View rail = a.getYoldaRail();
 			b.append(" · sütun ").append((rail == null) ? "yok" : (rail.isShown() ? ("görünür " + rail.getWidth() + "px") : "gizli"));
 			b.append(" · kabuk ").append(shellVisible(a) ? "görünür" : "gizli");

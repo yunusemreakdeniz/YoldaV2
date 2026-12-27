@@ -59,7 +59,7 @@ public final class YoldaDialPad extends FrameLayout {
 				v = new YoldaDialPad(a);
 				v.setTag(TAG_KEY, Boolean.TRUE);
 				ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, 0);
-				int anchor = YoldaStyle.v5 ? R.id.body_layout : ConstraintLayout.LayoutParams.PARENT_ID;
+				int anchor = YoldaStyle.v5(a.getContext()) ? R.id.body_layout : ConstraintLayout.LayoutParams.PARENT_ID;
 				lp.startToStart = lp.endToEnd = lp.topToTop = lp.bottomToBottom = anchor;
 				v.setElevation(v.dp(28)); // arama ekranının (30) altında: arama gelirse o üstte görünür
 				cl.addView(v, lp);
@@ -169,7 +169,7 @@ public final class YoldaDialPad extends FrameLayout {
 		View shade = new View(ctx); // yazılar her temada okunaklı kalsın
 		shade.setBackgroundColor(0x2E000000);
 		addView(shade, new LayoutParams(-1, -1));
-		if (YoldaStyle.v5) {
+		if (YoldaStyle.v5(a.getContext())) {
 			setOutlineProvider(new android.view.ViewOutlineProvider() {
 				@Override
 				public void getOutline(View v, android.graphics.Outline o) {
@@ -180,9 +180,9 @@ public final class YoldaDialPad extends FrameLayout {
 		}
 		// ilk tahmin: tuş takımının kaplayacağı alana göre; asıl karar ölçülünce (onMeasure), ekran dönerse yeniden kurulur
 		Configuration cfg = getResources().getConfiguration();
-		View area = a.findViewById(YoldaStyle.v5 ? R.id.body_layout : R.id.main_activity);
+		View area = a.findViewById(YoldaStyle.v5(a.getContext()) ? R.id.body_layout : R.id.main_activity);
 		float dn = getResources().getDisplayMetrics().density;
-		float aw = ((area != null) && (area.getWidth() > 0)) ? area.getWidth() / dn : cfg.screenWidthDp - (YoldaStyle.v5 ? 200 : 0);
+		float aw = ((area != null) && (area.getWidth() > 0)) ? area.getWidth() / dn : cfg.screenWidthDp - (YoldaStyle.v5(a.getContext()) ? 200 : 0);
 		float ah = ((area != null) && (area.getHeight() > 0)) ? area.getHeight() / dn : cfg.screenHeightDp;
 		boolean wide0 = isWide(aw, ah);
 

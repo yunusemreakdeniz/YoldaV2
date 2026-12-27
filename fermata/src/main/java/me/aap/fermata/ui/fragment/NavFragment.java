@@ -442,7 +442,7 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Altta yüzen düğmeler (dikey telefon) varken onların üstü. */
 	private int footer() {
-		return dp((YoldaStyle.v5 || YoldaStyle.pageBar) ? 12 : (YoldaStyle.VOICE_BOTTOM_DP + YoldaStyle.VOICE_DP + 12));
+		return dp((YoldaStyle.v5(requireContext()) || YoldaStyle.pageBar) ? 12 : (YoldaStyle.VOICE_BOTTOM_DP + YoldaStyle.VOICE_DP + 12));
 	}
 
 	private int header() {

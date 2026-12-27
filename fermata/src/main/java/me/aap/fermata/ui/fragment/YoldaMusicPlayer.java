@@ -643,7 +643,7 @@ public final class YoldaMusicPlayer {
 		// kurulabilir: yeniden dene (son denemede yalnız sayfa hâlâ boşsa)
 		long[] at = {800, 2500, 5000, 8000};
 		for (int i = 0; i < at.length; i++) {
-			boolean onlyEmpty = i >= 2;
+			boolean onlyEmpty = i >= 2, at2500 = i == 1;
 			handler().postDelayed(() -> {
 				if (!id.equals(nowId) || !viaWeb) return;
 				MainActivityDelegate cur = act();
@@ -656,11 +656,19 @@ public final class YoldaMusicPlayer {
 				boolean noWeb = !(t instanceof Fragment fr) || (webOf(fr) == null) || pageRenewed;
 				if (!noWeb || (t instanceof Fragment fr2) && (webOf(fr2) != null)) pageRenewed = false;
 				String u = urlOf(t);
-				boolean other = (u != null) && !u.contains(id) && !onlyEmpty;
+				// yükleme isteği kaybolmuş: adres yok ve sayfa bir şey yüklemiyor (yüklüyor olsa ilerleme 100 olmaz)
+				WebView idle = noWeb ? null : webOf((Fragment) t);
+				boolean lost = (idle != null) && (at2500 || onlyEmpty) && (closedAt == 0) && ((u == null) || u.equals("about:blank")) && (idle.getProgress() >= 100);
+				boolean other = (u != null) && !u.contains(id) && !onlyEmpty && !lost;
 				if (noWeb) {
 					YoldaLog.add("Müzik: sayfa görünümü yeni kuruldu, şarkı yükleniyor");
 					openedAt = SystemClock.elapsedRealtime();
 					loadInto(t, url);
+				} else if (lost) {
+					YoldaLog.add("Müzik: sayfa boş kalmış, şarkı yeniden yükleniyor");
+					openedAt = SystemClock.elapsedRealtime();
+					loadInto(t, url);
+					forceSound(id);
 				} else if (other) {
 					// adres ana sayfa olsa da şarkı küçük oynatıcıda çalıyor ya da yeni sayfa hâlâ yükleniyor olabilir:
 					// sayfaya sorulur (önceden çalan şarkı bir saniye sonra yeniden yükleniyor, sesi de açılmıyordu)

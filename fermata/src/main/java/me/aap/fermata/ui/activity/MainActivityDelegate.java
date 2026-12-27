@@ -1412,7 +1412,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			cl.addView(v, new ConstraintLayout.LayoutParams(s, s));
 		}
 		if (yoldaBack.getId() == View.NO_ID) yoldaBack.setId(View.generateViewId());
-		boolean row = me.aap.fermata.ui.view.YoldaStyle.v5; // dar ekranda yanında "Navigasyonla böl" var: altında durur
+		boolean row = me.aap.fermata.ui.view.YoldaStyle.v5(getContext()); // dar ekranda yanında "Navigasyonla böl" var: altında durur
 		int id = yoldaBack.getId(), un = ConstraintLayout.LayoutParams.UNSET, gap = toIntPx(getContext(), 10);
 		if ((v.getLayoutParams() instanceof ConstraintLayout.LayoutParams l) && ((l.startToEnd != (row ? id : un)) || (l.startToStart != (row ? un : id)))) {
 			l.startToEnd = row ? id : un;
@@ -1656,7 +1656,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			yoldaSplit = v;
 		}
 		updateSplitButton();
-		if (me.aap.fermata.ui.view.YoldaStyle.v5) yoldaSplit.setVisibility(GONE);
+		if (me.aap.fermata.ui.view.YoldaStyle.v5(getContext())) yoldaSplit.setVisibility(GONE);
 		else if (yoldaSplit.getVisibility() == GONE) yoldaSplit.setVisibility(View.INVISIBLE); // v5'te bölünmüş görünüm yok
 	}
 
@@ -1744,7 +1744,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			tl.bottomToTop = unset;
 			tl.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
 			tl.verticalBias = 1f;
-			tl.leftMargin = toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp() + toolbarBarPad()); // solunda sesli düğme / sayfa çubuğu
+			tl.leftMargin = toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp(getContext()) + toolbarBarPad()); // solunda sesli düğme / sayfa çubuğu
 			tl.bottomMargin = toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.VOICE_BOTTOM_DP);
 			// oynatıcı gizliyken de aynı boşluk (önceki zincirde çubuk ekranın altından ~20dp taşıyordu)
 			tl.goneBottomMargin = tl.bottomMargin;
@@ -1855,7 +1855,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		int top = (yolda ? 0 : yoldaTopTop) + yoldaNavStripPad;
 		int left = (me.aap.fermata.ui.view.YoldaStyle.sideRail(getContext()) && yolda && (id != R.id.home_fragment)
 				&& !videoMode && !yoldaPageBarOn) // sayfa çubuğu varken kabuk payı yok (içerik çubuğun yanında)
-				? toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp() - 8) : 0;
+				? toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp(getContext()) - 8) : 0;
 		int bottom = toolbarCover();
 		if ((body.getPaddingTop() != top) || (body.getPaddingLeft() != left) || (body.getPaddingBottom() != bottom))
 			body.setPadding(left, top, body.getPaddingRight(), bottom);
@@ -2242,7 +2242,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	@Nullable
 	public View getYoldaVoiceButton() {
-		if (me.aap.fermata.ui.view.YoldaStyle.v5 && (yoldaRail != null)) return yoldaRail.getMicButton(); // v5: sütundaki geniş düğme
+		if (me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) && (yoldaRail != null)) return yoldaRail.getMicButton(); // v5: sütundaki geniş düğme
 		if ((yoldaPageBarOn || yoldaHomeBarOn) && (yoldaPageBar != null)) return yoldaPageBar.getMicButton(); // dar ekran: çubuktaki
 		return voiceButton;
 	}
@@ -2497,7 +2497,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** Yatayda sayfa çubuğu soldaysa araç çubuğu (Fermata klasörleri) onun sağından başlar (dp). */
 	private int toolbarBarPad() {
 		android.content.res.Configuration c = getContext().getResources().getConfiguration();
-		return (me.aap.fermata.ui.view.YoldaStyle.pageBar && (c.screenWidthDp > c.screenHeightDp))
+		return (me.aap.fermata.ui.view.YoldaStyle.pageBar && !me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) && (c.screenWidthDp > c.screenHeightDp))
 				? me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP : 0;
 	}
 
@@ -2753,7 +2753,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			me.aap.fermata.ui.fragment.YoldaLog.add("Araç tanı: yapılandırma " + c.screenWidthDp + "x" + c.screenHeightDp
 					+ " dp, gerçek " + real + ", yoğunluk " + d + " · cam tema " + me.aap.fermata.ui.view.YoldaStyle.glassActive
 					+ " · sütun " + ((yoldaRail == null) ? "kurulmadı" : (yoldaRail.getVisibility() == VISIBLE) ? "görünür" : "gizli")
-					+ " · v5 " + me.aap.fermata.ui.view.YoldaStyle.v5 + " (bu ekran " + yoldaRailVisible + ")"
+					+ " · v5 " + me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) + " (bu ekran " + yoldaRailVisible + ")"
 					+ " · kabuk " + (yoldaShellOut.isEmpty() ? "açık" : "gizli")
 					+ " · sayfa " + getActiveFragmentId() + " · bekçi " + (yoldaCarGuardDone ? "çalıştı" : "çalışmadı"));
 			if (!yoldaCarGuardDone) yoldaStartupGuard("2,5 sn (araç, geç)");
@@ -2763,8 +2763,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	/**
-	 * Bu etkinlikte sabit sol sütun (v5) kullanılıyor mu. YoldaStyle.v5 telefonla araç arasında ortak (statik): telefon
-	 * yataydayken araç ekranındaki destenin sol sütunu da gizleniyordu, araçta sol kısım hiç kalmıyordu.
+	 * Bu etkinlikte sabit sol sütun (v5) kullanılıyor mu.
 	 */
 	private boolean yoldaRailVisible;
 
@@ -2786,15 +2785,13 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 		Context ctx = getContext();
 		boolean want = me.aap.fermata.ui.view.YoldaStyle.v5Wanted(ctx);
-		boolean was = me.aap.fermata.ui.view.YoldaStyle.v5;
-		me.aap.fermata.ui.view.YoldaStyle.v5 = want;
 		if (!want) yoldaV5Full = yoldaAreaFull = false;
 		if (yoldaAreaFull && (getActiveFragmentId() == R.id.home_fragment) && !yoldaHomeInner()) yoldaAreaFull = false; // ana sayfada sütun hep var
 		boolean videoFull = want && videoMode && yoldaV5Full;
 		boolean areaFull = want && !videoFull && yoldaAreaFull;
 		boolean full = videoFull || areaFull;
 		boolean show = want && !full;
-		boolean wasRail = yoldaRailVisible; // bu etkinliğin önceki durumu (statik v5 öteki etkinlikten gelmiş olabilir)
+		boolean was = yoldaRailVisible; // bu etkinliğin önceki durumu
 		yoldaRailVisible = want;
 		updateAreaTab(areaFull);
 		// dar ekran (v5 yok): iç sayfalarda kabuk yerine sabit sayfa çubuğu
@@ -2833,7 +2830,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		// gelince sayfa düğmeleri mikrofonla çakışıyordu
 		View tbv = findViewById(R.id.tool_bar);
 		if ((tbv != null) && (tbv.getLayoutParams() instanceof ConstraintLayout.LayoutParams tbl)) {
-			int lm = toIntPx(ctx, me.aap.fermata.ui.view.YoldaStyle.searchLeftDp() + toolbarBarPad());
+			int lm = toIntPx(ctx, me.aap.fermata.ui.view.YoldaStyle.searchLeftDp(getContext()) + toolbarBarPad());
 			if (tbl.leftMargin != lm) {
 				tbl.leftMargin = lm;
 				tbv.setLayoutParams(tbl);
@@ -2923,8 +2920,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		// Yüzen kabuk hiçbir yerde yok (kullanıcı isteği): gezinme sol sütunda, sayfa çubuğunda ya da altta Merhaba Yolda'da
 		hideShell(false);
 		placeControlPanel(want);
-		if ((want != was) || (want != wasRail)) {
-			if (want != was) me.aap.fermata.ui.fragment.YoldaLog.add(want ? "v5 düzeni: sabit sütun + çalışma alanı" : "v5 düzeni kapandı (dar / dikey ekran)");
+		if (want != was) {
+			me.aap.fermata.ui.fragment.YoldaLog.add(want ? "v5 düzeni: sabit sütun + çalışma alanı" : "v5 düzeni kapandı (dar / dikey ekran)");
 			if (!want) updateDeckButtons(); // kabuk geri gelsin
 			for (androidx.fragment.app.Fragment f : getSupportFragmentManager().getFragments())
 				if (f instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d) d.v5Changed();
@@ -2936,7 +2933,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	/** v5: video düğmeleri (geri, bölünmüş, kapat, tam ekran) ekranın değil çalışma alanının köşelerinde. */
 	private void anchorVideoButtons() {
-		boolean stage = me.aap.fermata.ui.view.YoldaStyle.v5 && !yoldaV5Full;
+		boolean stage = me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) && !yoldaV5Full;
 		int start = stage ? R.id.body_layout : ConstraintLayout.LayoutParams.PARENT_ID;
 		Context ctx = getContext();
 		int top = stage ? toIntPx(ctx, 12) : (me.aap.fermata.ui.view.YoldaStyle.cutoutTop(ctx) + toIntPx(ctx, 14));
@@ -2969,7 +2966,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	/** v5: kapat düğmesinin solunda ⤢ tam ekran / ⌄ küçült. */
 	private void showFullButton(ConstraintLayout cl) {
-		if (!me.aap.fermata.ui.view.YoldaStyle.v5 || (yoldaClose == null)) {
+		if (!me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) || (yoldaClose == null)) {
 			if (yoldaFullBtn != null) yoldaFullBtn.setVisibility(GONE);
 			return;
 		}
@@ -3005,7 +3002,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	private void updateFullButton() {
 		AppCompatImageView v = yoldaFullBtn;
 		if (v == null) return;
-		if (!me.aap.fermata.ui.view.YoldaStyle.v5 || !videoMode || (yoldaClose == null) || (yoldaClose.getVisibility() == GONE)) {
+		if (!me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) || !videoMode || (yoldaClose == null) || (yoldaClose.getVisibility() == GONE)) {
 			if (v.getVisibility() != GONE) {
 				v.setVisibility(GONE);
 				me.aap.fermata.ui.view.YoldaQualityPill.update(this);
@@ -3287,7 +3284,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		// Dikey telefon: altta düğme yoksa çubuk ekranın dibinde ve kartlarla aynı hizada. Önceden kaldırılmış mikrofonun
 		// yeri boş bırakılıyordu, çubuk listenin ortasında duruyordu (telefon görüntüsü 27 Ara)
 		// (dikeyde v5 hep kapalı, düzen sayfa çubuklu: koşul yalnız v5'e bakınca telefonda hiç çalışmıyordu)
-		if ((me.aap.fermata.ui.view.YoldaStyle.v5 || me.aap.fermata.ui.view.YoldaStyle.pageBar) && !land && !videoMode && (cp.getParent() instanceof View host)) {
+		if ((me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) || me.aap.fermata.ui.view.YoldaStyle.pageBar) && !land && !videoMode && (cp.getParent() instanceof View host)) {
 			boolean mic = (voiceButton != null) && (voiceButton.getVisibility() == View.VISIBLE) && (voiceButton.getHeight() > 0)
 					&& (voiceButton.getTop() > host.getHeight() / 2);
 			int input = bottomInputTop(host);
@@ -3335,7 +3332,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** Dikeyde çubuk sayfanın üstünde yüzer: sayfanın son satırı çubuğun üstüne kadar kaydırılabilsin. 0: gerek yok. */
 	private void roomForBar(int px) {
 		if ((px == 0) && barRoom.isEmpty()) return;
-		if (!me.aap.fermata.ui.view.YoldaStyle.v5 && !me.aap.fermata.ui.view.YoldaStyle.pageBar) px = 0;
+		if (!me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) && !me.aap.fermata.ui.view.YoldaStyle.pageBar) px = 0;
 		ActivityFragment f = getActiveFragment();
 		View list = ((px > 0) && (f != null)) ? pageList(f.getView()) : null;
 		for (java.util.Map.Entry<View, int[]> e : new java.util.ArrayList<>(barRoom.entrySet())) {
@@ -3846,7 +3843,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		voiceButton.setLayoutParams(vl);
 		View tb = findViewById(R.id.tool_bar);
 		if ((tb != null) && (tb.getLayoutParams() instanceof ConstraintLayout.LayoutParams tl)) {
-			tl.leftMargin = toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp() + toolbarBarPad());
+			tl.leftMargin = toIntPx(getContext(), me.aap.fermata.ui.view.YoldaStyle.searchLeftDp(getContext()) + toolbarBarPad());
 			tb.setLayoutParams(tl);
 		}
 		updateBodyTopPadding();

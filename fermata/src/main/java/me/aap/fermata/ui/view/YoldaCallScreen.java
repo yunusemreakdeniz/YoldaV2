@@ -272,7 +272,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			v.setTag(TAG_KEY, Boolean.TRUE);
 			ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, 0);
 			// v5: çalışma alanında; değilse tam ekran
-			int anchor = YoldaStyle.v5 ? R.id.body_layout : ConstraintLayout.LayoutParams.PARENT_ID;
+			int anchor = YoldaStyle.v5(a.getContext()) ? R.id.body_layout : ConstraintLayout.LayoutParams.PARENT_ID;
 			lp.startToStart = lp.endToEnd = lp.topToTop = lp.bottomToBottom = anchor;
 			v.setElevation(v.dp(30));
 			cl.addView(v, lp);
@@ -334,7 +334,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		View shade = new View(ctx); // yazılar her temada okunaklı kalsın
 		shade.setBackgroundColor(0x2E000000);
 		addView(shade, new LayoutParams(-1, -1));
-		if (YoldaStyle.v5) {
+		if (YoldaStyle.v5(a.getContext())) {
 			setOutlineProvider(new android.view.ViewOutlineProvider() {
 				@Override
 				public void getOutline(View v, android.graphics.Outline o) {
@@ -346,9 +346,9 @@ public final class YoldaCallScreen extends FrameLayout {
 		Configuration cfg = getResources().getConfiguration();
 		// geniş yatay (araç): avatar solda büyük, sağda ad ve altında düğmeler; dar / dikey: hepsi ortada alt alta
 		// karar, arama ekranının gerçekten kaplayacağı alana göre (araçta v5 çalışma alanı dikeye yakın olabiliyor)
-		View area = a.findViewById(YoldaStyle.v5 ? R.id.body_layout : R.id.main_activity);
+		View area = a.findViewById(YoldaStyle.v5(a.getContext()) ? R.id.body_layout : R.id.main_activity);
 		float dn = getResources().getDisplayMetrics().density;
-		float aw = ((area != null) && (area.getWidth() > 0)) ? area.getWidth() / dn : cfg.screenWidthDp - (YoldaStyle.v5 ? 200 : 0);
+		float aw = ((area != null) && (area.getWidth() > 0)) ? area.getWidth() / dn : cfg.screenWidthDp - (YoldaStyle.v5(a.getContext()) ? 200 : 0);
 		float ah = ((area != null) && (area.getHeight() > 0)) ? area.getHeight() / dn : cfg.screenHeightDp;
 		wide = (aw > ah * 1.15f) && (aw >= 520);
 		LinearLayout col = new LinearLayout(ctx);
@@ -604,7 +604,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		float d = getResources().getDisplayMetrics().density;
 		int w = getWidth(), h = getHeight();
 		if ((w <= 0) || (h <= 0)) {
-			View area = a.findViewById(YoldaStyle.v5 ? R.id.body_layout : R.id.main_activity);
+			View area = a.findViewById(YoldaStyle.v5(a.getContext()) ? R.id.body_layout : R.id.main_activity);
 			if (area != null) {
 				w = area.getWidth();
 				h = area.getHeight();
@@ -702,10 +702,10 @@ public final class YoldaCallScreen extends FrameLayout {
 			s = new Strip(a);
 			s.setTag(TAG_STRIP, Boolean.TRUE);
 			ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT);
-			int anchor = YoldaStyle.v5 ? R.id.body_layout : ConstraintLayout.LayoutParams.PARENT_ID;
+			int anchor = YoldaStyle.v5(a.getContext()) ? R.id.body_layout : ConstraintLayout.LayoutParams.PARENT_ID;
 			lp.startToStart = lp.endToEnd = lp.topToTop = anchor;
 			// v5: ana sayfanın düğme çubuğunu kenarlarıyla birlikte örter (sağdan ucu görünüyordu), karta değmez
-			lp.leftMargin = lp.rightMargin = s.dp(YoldaStyle.v5 ? 6 : 10);
+			lp.leftMargin = lp.rightMargin = s.dp(YoldaStyle.v5(a.getContext()) ? 6 : 10);
 			lp.topMargin = s.dp(10);
 			s.setElevation(s.dp(30));
 			cl.addView(s, lp);

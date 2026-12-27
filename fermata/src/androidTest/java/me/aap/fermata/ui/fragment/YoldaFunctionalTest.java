@@ -221,7 +221,7 @@ public class YoldaFunctionalTest {
 				android.widget.EditText e = findEdit(a.getActiveFragment().getView());
 				if ((voice == null) || (e == null) || !e.isShown()) return "yok";
 				View bar = a.getYoldaPageBar();
-				if ((bar != null) || me.aap.fermata.ui.view.YoldaStyle.v5) { // sesli düğme sayfa çubuğunda / sütunda: kutu ona binmemeli
+				if ((bar != null) || me.aap.fermata.ui.view.YoldaStyle.v5(a.getContext())) { // sesli düğme sayfa çubuğunda / sütunda: kutu ona binmemeli
 					int[] lb = new int[2], le = new int[2];
 					e.getLocationOnScreen(le);
 					if (bar == null) return "tamam";

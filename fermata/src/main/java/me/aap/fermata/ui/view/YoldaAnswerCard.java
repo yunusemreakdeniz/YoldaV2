@@ -323,7 +323,7 @@ public final class YoldaAnswerCard extends LinearLayout {
 		lp.matchConstraintMaxWidth = dp(760);
 		lp.matchConstraintMaxHeight = Math.round(cl.getHeight() * 0.6f);
 		View body = cl.findViewById(R.id.body_layout);
-		if (YoldaStyle.v5 && (body != null)) {
+		if (YoldaStyle.v5(getContext()) && (body != null)) {
 			lp.startToStart = lp.endToEnd = lp.topToTop = R.id.body_layout;
 			lp.topMargin = dp(14);
 		} else {
