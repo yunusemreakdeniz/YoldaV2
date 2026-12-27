@@ -2703,6 +2703,8 @@ public class YoldaCarSimTest {
 					});
 					waitIdle(2500);
 					shot("ic_sahne_" + look + "_" + p);
+					String cut = onMain(a -> cutNumbers(a.getWindow().getDecorView()));
+					assertEquals(look + " " + p + ": kesik saat ya da sayı", "", cut);
 				}
 			}
 		} catch (Exception ex) {
@@ -2715,6 +2717,25 @@ public class YoldaCarSimTest {
 			else e.putString("trips", old);
 			e.commit();
 		}
+	}
+
+	/** Tek satırlık saat ve sayı yazılarından kutusuna sığmayanlar ("05:55" yerine "05:5" görünüyordu). */
+	private static String cutNumbers(View root) {
+		StringBuilder b = new StringBuilder();
+		java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+		q.add(root);
+		while (!q.isEmpty()) {
+			View v = q.poll();
+			if (v.getVisibility() != View.VISIBLE) continue;
+			if ((v instanceof android.widget.TextView tv) && (tv.getLayout() != null) && (tv.getLayout().getLineCount() > 0)
+					&& tv.getText().toString().matches("[0-9:.,]{3,}( km)?")) {
+				float room = tv.getWidth() - tv.getTotalPaddingLeft() - tv.getTotalPaddingRight();
+				if ((tv.getLayout().getLineWidth(0) > room + 2) || (tv.getLayout().getEllipsisCount(0) > 0)
+						|| (tv.getLayout().getLineEnd(0) < tv.getText().length())) b.append(tv.getText()).append(' ');
+			}
+			if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+		}
+		return b.toString();
 	}
 
 	private void innerPages(String look) {

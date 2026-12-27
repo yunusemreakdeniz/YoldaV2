@@ -203,7 +203,7 @@ public class InfoFragment extends MainActivityFragment {
 		LinearLayout[] cs = YoldaKit.columns(col, 1, 1, 480);
 		if (nx != null) {
 			LinearLayout hero = YoldaKit.tinted(ctx, YoldaKit.accent(ctx), 18);
-			hero.addView(YoldaKit.label(ctx, "Sıradaki vakit"));
+			hero.addView(YoldaKit.label(ctx, "Sıradaki"));
 			YoldaKit.add(hero, YoldaKit.one(ctx, nx.name(), 22, true, t.ink), 6);
 			YoldaKit.add(hero, YoldaKit.big(ctx, nx.time(), "", 56), 4);
 			YoldaKit.add(hero, YoldaKit.one(ctx, YoldaInfo.left(nx, now) + " kaldı", 15, true, YoldaKit.accent(ctx)), 4);

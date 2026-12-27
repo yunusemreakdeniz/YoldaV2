@@ -1026,6 +1026,7 @@ public final class YoldaKit {
 			if (ch.getLayoutParams() instanceof LinearLayout.LayoutParams lp) { // yazılar sahnenin solunda kalır
 				lp.rightMargin = dp(c, 96);
 				ch.setLayoutParams(lp);
+				if ((ch instanceof TextView tv) && (tv.getMaxLines() == 1)) shrinkable(tv); // dar kutuda saat "05:5" diye kesiliyordu
 			}
 		}
 		YoldaPane.kind(hero, YoldaPane.HERO);
