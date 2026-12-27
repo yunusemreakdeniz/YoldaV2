@@ -520,6 +520,8 @@ public final class YoldaRemote extends FrameLayout {
 		list = new ScrollView(c);
 		list.setVerticalScrollBarEnabled(false);
 		list.setFillViewport(true);
+		list.setVerticalFadingEdgeEnabled(true); // liste altta sert bitmesin
+		list.setFadingEdgeLength(YoldaKit.dp(c, 20));
 		results = YoldaKit.vbox(c);
 		results.setPadding(0, 0, 0, YoldaKit.dp(c, 12));
 		list.addView(results, new ScrollView.LayoutParams(-1, -2));

@@ -121,7 +121,7 @@ public final class YoldaThemePicker extends FrameLayout {
 		YoldaPane.kind(box, YoldaPane.HERO);
 		LinearLayout top = YoldaKit.hbox(ctx);
 		View g = gaugeSample(ctx, YoldaMetal.gauge(ctx));
-		LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(dp(wide ? 118 : 104), dp(wide ? 104 : 92));
+		LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(dp(118), dp(104)); // daha küçüğünde "km/s" çerçeveye biniyordu
 		gp.rightMargin = dp(14);
 		top.addView(g, gp);
 		LinearLayout tx = YoldaKit.vbox(ctx);
@@ -138,6 +138,8 @@ public final class YoldaThemePicker extends FrameLayout {
 			LinearLayout song = YoldaKit.hbox(ctx);
 			song.setPadding(dp(10), dp(10), dp(10), dp(10));
 			song.setBackground(YoldaStyle.glass(ctx, YoldaStyle.current(ctx), 18));
+			song.setClipToPadding(false); // düğmenin altındaki ışık düz çizgiyle kesilmesin
+			song.setClipChildren(false);
 			LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(44), dp(44));
 			ip.rightMargin = dp(12);
 			song.addView(YoldaKit.iconTile(ctx, R.drawable.yi_music, YoldaGlass.primary(ctx, YoldaKit.accent(ctx)) | 0xFF000000, 44), ip);

@@ -698,7 +698,7 @@ public final class YoldaKit {
 	public static TextView pill(Context c, String text, Kind k, @DrawableRes int icon, View.OnClickListener click) {
 		TextView b = one(c, text, 16, true, kindInk(c, k));
 		b.setGravity(Gravity.CENTER);
-		b.setBackground(kindBg(c, k));
+		YoldaGlass.show(b, kindBg(c, k)); // ana düğmenin ışığı kendi satırında kesilmesin
 		b.setPadding(dp(c, 20), 0, dp(c, 20), 0);
 		b.setMinHeight(dp(c, 52));
 		b.setMinimumHeight(dp(c, 52));
@@ -730,7 +730,7 @@ public final class YoldaKit {
 		b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
 		int p = Math.round(sizeDp * 0.27f);
 		b.setPadding(dp(c, p), dp(c, p), dp(c, p), dp(c, p));
-		b.setBackground(kindBg(c, k));
+		YoldaGlass.show(b, kindBg(c, k)); // ana düğmenin ışığı kendi satırında kesilmesin
 		b.setContentDescription(desc);
 		b.setClickable(true);
 		b.setFocusable(true);

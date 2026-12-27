@@ -144,7 +144,7 @@ public final class YoldaGlass {
 		return new Layers(new Light(g, light, bake), bake ? new Baked(g, c3, diagonal) : g, solidEdge(ctx, g));
 	}
 
-	private static void show(View v, Drawable b) {
+	static void show(View v, Drawable b) {
 		v.setBackground(b);
 		if (!(b instanceof Layers l) || !(l.getDrawable(0) instanceof Light)) return;
 		openParents(v);
