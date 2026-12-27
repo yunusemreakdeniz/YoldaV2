@@ -650,7 +650,7 @@ public final class YoldaRoute {
 		if (m > 0) v = ((m >= 1000) ? (Math.round(m / 1000f) + " kilometre") : (m + " metre")) + " sonra "
 				+ (s.arrive() ? "hedefindesin" : s.stop() ? "durağındasın" : (v.substring(0, 1).toLowerCase(new Locale("tr")) + v.substring(1)));
 		else if (s.arrive()) return "Hedefine vardın";
-		else if (s.stop()) return "Durağına vardın";
+		else if (s.stop()) return s.road().isEmpty() ? "Durağına vardın" : ("Durağına vardın, " + s.road());
 		return (s.arrive() || s.road().isEmpty()) ? v : (v + ", " + s.road());
 	}
 
