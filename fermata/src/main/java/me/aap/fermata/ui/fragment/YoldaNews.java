@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(433, "28 Aralık", List.of("Simgeler Google'ın yuvarlak simge setine geçti: dolgun, araçta uzaktan daha kolay seçilir")),
 			new Note(432, "28 Aralık", List.of("Telefonun ana ekranındaki Yolda simgesi temanın renginde; istersen Ayarlar → Görünüm'den rengini kendin seç")),
 			new Note(431, "28 Aralık", List.of("Bütün simgeler yenilendi; menüde seçili olanın içi dolar",
 					"Telefon dönünce ve tema değişince eski görseller hemen silinir, uygulama daha az bellek tutar")),

@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Phosphor Icons, dots-nine-bold (MIT) -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="240" android:viewportHeight="240">
-    <group android:translateX="-8" android:translateY="-8">
-        <path android:fillColor="#FFFFFFFF" android:pathData="M76 60a16 16 0 1 1-16-16a16 16 0 0 1 16 16m52-16a16 16 0 1 0 16 16a16 16 0 0 0-16-16m68 32a16 16 0 1 0-16-16a16 16 0 0 0 16 16M60 112a16 16 0 1 0 16 16a16 16 0 0 0-16-16m68 0a16 16 0 1 0 16 16a16 16 0 0 0-16-16m68 0a16 16 0 1 0 16 16a16 16 0 0 0-16-16M60 180a16 16 0 1 0 16 16a16 16 0 0 0-16-16m68 0a16 16 0 1 0 16 16a16 16 0 0 0-16-16m68 0a16 16 0 1 0 16 16a16 16 0 0 0-16-16" />
-    </group>
+<!-- Material Symbols Rounded, dialpad-rounded (Google, Apache 2.0) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M12 23q-.825 0-1.412-.587T10 21t.588-1.412T12 19t1.413.588T14 21t-.587 1.413T12 23M6 5q-.825 0-1.412-.587T4 3t.588-1.412T6 1t1.413.588T8 3t-.587 1.413T6 5m0 6q-.825 0-1.412-.587T4 9t.588-1.412T6 7t1.413.588T8 9t-.587 1.413T6 11m0 6q-.825 0-1.412-.587T4 15t.588-1.412T6 13t1.413.588T8 15t-.587 1.413T6 17M18 5q-.825 0-1.412-.587T16 3t.588-1.412T18 1t1.413.588T20 3t-.587 1.413T18 5m-6 12q-.825 0-1.412-.587T10 15t.588-1.412T12 13t1.413.588T14 15t-.587 1.413T12 17m6 0q-.825 0-1.412-.587T16 15t.588-1.412T18 13t1.413.588T20 15t-.587 1.413T18 17m0-6q-.825 0-1.412-.587T16 9t.588-1.412T18 7t1.413.588T20 9t-.587 1.413T18 11m-6 0q-.825 0-1.412-.587T10 9t.588-1.412T12 7t1.413.588T14 9t-.587 1.413T12 11m0-6q-.825 0-1.412-.587T10 3t.588-1.412T12 1t1.413.588T14 3t-.587 1.413T12 5" />
 </vector>

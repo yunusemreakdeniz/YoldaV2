@@ -989,7 +989,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				v -> Utils.openUrl(ctx, "https://www.gnu.org/licenses/gpl-3.0.html"))), 14);
 		String[][] libs = {{"NewPipe Extractor", "Team NewPipe · GPLv3"}, {"libVLC", "VideoLAN · LGPL 2.1"},
 				{"Vosk", "Alpha Cephei · Apache 2.0"}, {"Media3 ve AndroidX", "Google · Apache 2.0"},
-				{"Material Components", "Google · Apache 2.0"}, {"Shizuku API", "RikkaApps · MIT"}, {"JNA", "Apache 2.0 / LGPL 2.1"}, {"Phosphor Icons (simgeler)", "MIT"},
+				{"Material Components", "Google · Apache 2.0"}, {"Shizuku API", "RikkaApps · MIT"}, {"JNA", "Apache 2.0 / LGPL 2.1"}, {"Material Symbols (simgeler)", "Google · Apache 2.0"},
 				{"smbj", "Apache 2.0"}, {"JSch", "BSD"}, {"Bouncy Castle", "MIT"},
 				{"Harita ve adresler", "© OpenStreetMap katkıcıları (ODbL), OpenFreeMap © OpenMapTiles, Valhalla (FOSSGIS), OSRM, Photon"}, {"Hava durumu", "Open-Meteo (CC BY 4.0)"},
 				{"Herr Von Muellerhoff", "İmza yazısı · SIL OFL 1.1"}};
