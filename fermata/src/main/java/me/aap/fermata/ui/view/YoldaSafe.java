@@ -171,7 +171,8 @@ public final class YoldaSafe {
 		if ((w <= 0) || (h <= 0)) return;
 		float d = ctx.getResources().getDisplayMetrics().density, ts = textSize(w, h, d);
 		Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-		p.setShader(new LinearGradient(0, 0, 0, h, 0xFF16202B, 0xFF080C11, Shader.TileMode.CLAMP));
+		YoldaLogo.Colors k = YoldaLogo.colors(ctx); // zemin de temanın koyusu: bakır temada lacivert durmasın
+		p.setShader(new LinearGradient(0, 0, 0, h, YoldaLogo.mix(k.glow(), 0xFF000000, 0.35f), YoldaLogo.mix(k.base(), 0xFF000000, 0.35f), Shader.TileMode.CLAMP));
 		c.drawRect(0, 0, w, h, p);
 		p.setShader(null);
 		p.setTextAlign(Paint.Align.CENTER);

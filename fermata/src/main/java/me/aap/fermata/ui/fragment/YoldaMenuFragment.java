@@ -537,7 +537,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		l.add(flip(ctx, R.drawable.yi_car, "Araçtan inince durdur", "Bağlantı kesilince telefondan çalmaz", co, () -> YoldaCarOff.set(ctx, !co)));
 		boolean safe = me.aap.fermata.ui.view.YoldaSafe.isOn(ctx);
 		l.add(flip(ctx, R.drawable.yi_shield, "Sürüş güvenliği", (safe && !YoldaRadar.hasPermission(ctx)) ? "Konum izni gerekli"
-				: "Sürerken video, site ve klavye kapanır; ses sürer", safe, () -> me.aap.fermata.ui.view.YoldaSafe.set(ctx, !safe)));
+				: "Sürerken görüntü kapanır, ses sürer", safe, () -> me.aap.fermata.ui.view.YoldaSafe.set(ctx, !safe)));
 		l.add(line(ctx, R.drawable.yi_grid, 0, "Direksiyon tuşları", "Önceki, sonraki ve oynat ne yapsın", null, v -> showKeys(ctx)));
 		boolean wOn = YoldaWelcome.isOn(ctx);
 		String wn = YoldaWelcome.name(ctx);
