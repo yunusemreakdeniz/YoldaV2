@@ -862,7 +862,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		LinearLayout l = p[0];
 		l.setGravity(Gravity.CENTER_HORIZONTAL);
 		ImageView logo = new ImageView(ctx);
-		logo.setImageResource(R.drawable.launcher);
+		logo.setImageDrawable(new me.aap.fermata.ui.view.YoldaLogo(me.aap.fermata.ui.view.YoldaLogo.colors(ctx))); // temanın renginde
 		logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
 		logo.setClipToOutline(true);
 		logo.setOutlineProvider(new android.view.ViewOutlineProvider() {

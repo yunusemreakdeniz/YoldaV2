@@ -3922,11 +3922,9 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (yoldaSplashShown) return;
 		yoldaSplashShown = true;
 		Context ctx = host.getContext();
-		// Liquid Metal: zemin, yollar ve yazı seçili metalin tonunda
-		me.aap.fermata.ui.view.YoldaMetal.Tone mt = (me.aap.fermata.ui.view.YoldaStyle.glassActive && me.aap.fermata.ui.view.YoldaMetal.on(ctx)) ? me.aap.fermata.ui.view.YoldaMetal.tone(ctx) : null;
 		// Android 12+ telefonda sistem açılışı aynı Y'yi zaten gösterdi: yeniden çizilmez, oradan sürer
 		boolean drawIn = isCarActivity() || (VERSION.SDK_INT < VERSION_CODES.S);
-		me.aap.fermata.ui.view.YoldaSplash s = new me.aap.fermata.ui.view.YoldaSplash(ctx, mt, drawIn);
+		me.aap.fermata.ui.view.YoldaSplash s = new me.aap.fermata.ui.view.YoldaSplash(ctx, drawIn); // logo, zemin ve yazı seçili temanın renginde
 		ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, 0);
 		lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
 		lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;

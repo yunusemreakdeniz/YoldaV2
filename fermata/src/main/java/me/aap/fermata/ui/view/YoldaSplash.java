@@ -27,7 +27,6 @@ import androidx.annotation.Nullable;
 @SuppressLint("ViewConstructor")
 public final class YoldaSplash extends View {
 	static final int SHOW_MS = 1450, FADE_MS = 300;
-	private static final int BG = 0xFF0A0D1C, BG_METAL = 0xFF120E12;
 	private final Paint right = stroke(12.2f), left = stroke(12.2f), edge = stroke(1f), light = stroke(5.2f);
 	private final Paint bg = new Paint(Paint.DITHER_FLAG), wave = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -40,11 +39,13 @@ public final class YoldaSplash extends View {
 	private final int[] loc = new int[2];
 	private float t; // geçen süre, ms
 	@Nullable
+	private Paint sysLeft, sysRight;
+	@Nullable
 	private ValueAnimator anim;
 	@Nullable
 	private Runnable end;
 
-	public YoldaSplash(Context ctx, @Nullable YoldaMetal.Tone tone, boolean drawIn) {
+	public YoldaSplash(Context ctx, boolean drawIn) {
 		super(ctx);
 		this.drawIn = drawIn;
 		dp = ctx.getResources().getDisplayMetrics().density;
@@ -63,30 +64,23 @@ public final class YoldaSplash extends View {
 		rightLen = new PathMeasure(rightPath, false);
 		leftEdgeLen = new PathMeasure(leftEdge, false);
 		rightEdgeLen = new PathMeasure(rightEdge, false);
-		int[] rc, lc; // sağ (öndeki) ve sol kolun camı
-		int name;
-		if (tone != null) {
-			int hi = tone.hi() | 0xFF000000, m = tone.m() | 0xFF000000, lo = tone.lo() | 0xFF000000;
-			rc = new int[]{alpha(Color.WHITE, 0xFA), alpha(mix(hi, Color.WHITE, 0.4f), 0xE6), alpha(mix(hi, m, 0.6f), 0xD8)};
-			lc = new int[]{alpha(mix(hi, m, 0.6f), 0xF0), alpha(m, 0xE0), alpha(lo, 0xD0)};
-			waves = new int[]{alpha(hi, 0x12), alpha(m, 0x22), alpha(m, 0x2A)};
-			glow = mix(BG_METAL, m, 0.24f);
-			base = BG_METAL;
-			name = mix(hi, Color.WHITE, 0.6f);
-		} else {
-			rc = new int[]{0xFAFFFFFF, 0xE6E6EFFF, 0xD8A9C2FF};
-			lc = new int[]{0xF07FE3FF, 0xE04FA8FF, 0xD03F6FF5};
-			waves = new int[]{0x1C58C7FF, 0x264D7CFF, 0x1E7FE3FF};
-			glow = 0xFF23366B;
-			base = BG;
-			name = Color.WHITE;
-		}
+		YoldaLogo.Colors k = YoldaLogo.colors(ctx);
+		waves = k.waves();
+		glow = k.glow();
+		base = k.base();
 		float[] at = {0, .5f, 1};
-		right.setShader(new LinearGradient(72, 30, 54, 80, rc, at, Shader.TileMode.CLAMP));
-		left.setShader(new LinearGradient(36, 30, 54, 80, lc, at, Shader.TileMode.CLAMP));
+		right.setShader(new LinearGradient(72, 30, 54, 80, k.right(), at, Shader.TileMode.CLAMP));
+		left.setShader(new LinearGradient(36, 30, 54, 80, k.left(), at, Shader.TileMode.CLAMP));
+		YoldaLogo.Colors sys = YoldaLogo.system(ctx); // Android'in açılışında duran renk: temanınkine yumuşak geçilir
+		if (!drawIn && (sys != k)) {
+			sysRight = stroke(12.2f);
+			sysLeft = stroke(12.2f);
+			sysRight.setShader(new LinearGradient(72, 30, 54, 80, sys.right(), at, Shader.TileMode.CLAMP));
+			sysLeft.setShader(new LinearGradient(36, 30, 54, 80, sys.left(), at, Shader.TileMode.CLAMP));
+		}
 		edge.setShader(new LinearGradient(54, 30, 54, 76, new int[]{0xD0FFFFFF, 0x50FFFFFF, 0x10FFFFFF}, at, Shader.TileMode.CLAMP));
 		light.setColor(Color.WHITE);
-		text.setColor(name);
+		text.setColor(k.name());
 		text.setTextAlign(Paint.Align.CENTER);
 		text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
 		text.setTextSize(36 * dp);
@@ -101,14 +95,6 @@ public final class YoldaSplash extends View {
 		p.setStrokeJoin(Paint.Join.ROUND);
 		p.setStrokeWidth(w);
 		return p;
-	}
-
-	private static int alpha(int c, int a) {
-		return (c & 0xFFFFFF) | (a << 24);
-	}
-
-	private static int mix(int a, int b, float f) {
-		return androidx.core.graphics.ColorUtils.blendARGB(a, b, f);
 	}
 
 	/** Canlandırmayı başlat; bitince (ya da animasyonlar kapalıysa hemen) bir kez {@code onEnd}. */
@@ -191,6 +177,13 @@ public final class YoldaSplash extends View {
 		if (rp > 0) {
 			c.drawPath(part(rightLen, 0, rp), right);
 			c.drawPath(part(rightEdgeLen, 0, rp), edge);
+		}
+		float old = 1 - ease(60, 620);
+		if ((sysLeft != null) && (old > 0.01f)) {
+			sysLeft.setAlpha((int) (255 * old));
+			sysRight.setAlpha((int) (255 * old));
+			c.drawPath(leftPath, sysLeft);
+			c.drawPath(rightPath, sysRight);
 		}
 		float s = clamp((t - (drawIn ? 620 : 180)) / 640); // iki koldan inip birleşen ışık
 		if ((s > 0) && (s < 1)) {
