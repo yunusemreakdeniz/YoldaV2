@@ -93,6 +93,11 @@ public final class YoldaScenery extends View {
 		c.drawRect(0, h * .5f, w, h, p);
 		p.setShader(null);
 		if (kind == SPORTS) lamps(c, w, h);
+		if ((kind == WEATHER) && (foot > 0)) { // saatlerin arkası: gündüz göğü açık renk, beyaz yazı kayboluyordu
+			fill(new LinearGradient(0, h - foot * 1.25f, 0, h - foot * .85f, 0x00080A10, 0x59080A10, Shader.TileMode.CLAMP));
+			c.drawRect(0, h - foot * 1.25f, w, h, p);
+			p.setShader(null);
+		}
 	}
 
 	// ---- Ortak ----
@@ -247,7 +252,7 @@ public final class YoldaScenery extends View {
 			low = clear ? 0xFF31407C : 0xFF2B3550;
 		} else {
 			top = clear ? 0xFF2465A8 : wet ? 0xFF2E3B52 : 0xFF45566E;
-			low = clear ? 0xFF9CC7E4 : wet ? 0xFF6E7E95 : 0xFF93A3B5;
+			low = clear ? 0xFF6F9FC4 : wet ? 0xFF5C6B82 : 0xFF7C8CA0;
 		}
 		float hor = h - foot * .62f, open = h - foot, x = w * .82f, y = Math.max(open * .46f, 34 * den), r = Math.max(16 * den, Math.min(34 * den, open * .22f));
 		sky(c, w, h, top, low);

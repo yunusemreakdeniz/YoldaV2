@@ -319,11 +319,12 @@ public final class YoldaStage extends FrameLayout {
 		int max = title.getMaxLines();
 		TextPaint p = new TextPaint(title.getPaint());
 		float sd = getResources().getDisplayMetrics().scaledDensity, sp = titleSp;
-		for (; sp > 18; sp -= 1) {
+		float least = (titleW < dp(200)) ? 14.5f : 18; // dar yerde ad kesilmesin, küçülsün
+		for (; sp > least; sp -= 1) {
 			p.setTextSize(sp * sd);
 			if (android.text.StaticLayout.Builder.obtain(s, 0, s.length(), p, titleW).setIncludePad(false).build().getLineCount() <= max) break;
 		}
-		title.setTextSize(Math.max(sp, Math.min(18, titleSp)));
+		title.setTextSize(Math.max(sp, Math.min(least, titleSp)));
 	}
 
 	/** Video adlarının sonundaki #etiketler okunan yeri dolduruyordu. */
@@ -789,7 +790,7 @@ public final class YoldaStage extends FrameLayout {
 			float x = cx + side * cw * .66f + (d - side) * cw * .4f;
 			if (wide && (d < -.5f)) { // soldakiler adın üstüne binmesin: yazıya girdikçe solar
 				float over = words.getRight() - (x - s * cw * .44f);
-				fade *= Math.max(0, Math.min(1, 1.35f - over / (cw * .3f)));
+				fade *= Math.max(0, Math.min(1, 1.35f - .75f * Math.max(0, Math.min(1, ad - 1)) - over / (cw * .3f))); // ikincisi yazının arkasında hiç kalmaz
 				if (fade <= .01f) return;
 			}
 			c.save();
