@@ -54,6 +54,11 @@ public interface MediaEngine extends Closeable {
 		return canSeek();
 	}
 
+	/** Canlı yayını son görüntüde tutar; sürdürürken akış yeniden açılır ({@link #canPause()} yanlış olsa da çalışır). */
+	default void yoldaHold() {
+		pause();
+	}
+
 	default boolean canSeek() {
 		PlayableItem src = getSource();
 		return (src != null) && src.isSeekable();

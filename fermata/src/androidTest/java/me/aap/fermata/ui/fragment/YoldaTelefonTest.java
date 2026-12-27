@@ -234,8 +234,15 @@ public class YoldaTelefonTest {
 			});
 			assertTrue("Duraklamalı", waitFor(4000, () -> onMain(a -> !a.getMediaSessionCallback().isPlaying())));
 			assertTrue("Simge ▶ olmalı", waitFor(3000, () -> onMain(a -> byDesc(a.findViewById(R.id.main_activity), "Sürdür") != null)));
-			onMain(a -> byDesc(a.findViewById(R.id.main_activity), "Sürdür").performClick());
-			waitFor(8000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying()));
+			SystemClock.sleep(2500); // canlı yayın kapanmaz: video ekranı ve kanal yerinde bekler
+			assertTrue("Duraklatınca video kapanmamalı", onMain(a -> a.isVideoMode() && (a.getCurrentPlayable() != null)
+					&& (a.getMediaSessionCallback().getPlaybackState().getState() == android.support.v4.media.session.PlaybackStateCompat.STATE_PAUSED)));
+			shot("tel_video_2b_durdu");
+			onMain(a -> {
+				if (!a.isYoldaVideoUi()) a.getControlPanel().onTouch(a.getBody().getVideoView());
+				return byDesc(a.findViewById(R.id.main_activity), "Sürdür").performClick();
+			});
+			assertTrue("Sürdürünce yayın yeniden açılmalı", waitFor(20_000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying() && a.isVideoMode())));
 		}
 		if (onMain(a -> rail(a).getVisibility() != View.VISIBLE)) onMain(a -> a.getControlPanel().onTouch(a.getBody().getVideoView()));
 		SystemClock.sleep(600);

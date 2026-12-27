@@ -362,7 +362,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		// Ses kısa süreli odak kaybıyla kapalı kaldıysa ilk dokunuş sesi geri getirir (duraklatmaz)
 		if (cb.isPlaying() && cb.yoldaUnmute("oynatıcı düğmesi")) return;
 		if (cb.isPlaying()) {
-			cb.onPause();
+			if (!a.isVideoMode() || !cb.yoldaHoldLive()) cb.onPause(); // ekrandaki canlı TV kapanmaz, son karede bekler
 			return;
 		}
 		if (me.aap.fermata.ui.fragment.YoldaMusicPlayer.playingViaYoutube()) { // şarkı YouTube Music sitesinde

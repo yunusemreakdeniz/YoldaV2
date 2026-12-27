@@ -642,6 +642,12 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				});
 			}
 			case STATE_PAUSED -> {
+				if (yoldaHolding()) { // canlı yayın: eski tampondan değil, canlı yerinden
+					PlayableItem i = yoldaHeld;
+					yoldaHeld = null;
+					playItem(i, 0);
+					return completedVoid();
+				}
 				MediaEngine eng = getEngine();
 				assert (eng != null);
 				assert (eng.getSource() != null);
@@ -743,6 +749,30 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			PlaybackStateCompat state = createPlayingState(i, true, qid, h.value1, h.value2);
 			setPlaybackState(state);
 		});
+	}
+
+	@Nullable
+	private PlayableItem yoldaHeld;
+
+	/**
+	 * Ekrandaki canlı TV'yi duraklatır: görüntü son karede kalır, sürdürünce yayın canlı yerinden açılır. Canlı yayın
+	 * {@link #onPause()} ile tamamen kapanıyor, video ekranı gidiyordu.
+	 */
+	public boolean yoldaHoldLive() {
+		MediaEngine eng = getEngine();
+		PlayableItem i = (eng == null) ? null : eng.getSource();
+		if ((i == null) || !isPlaying() || !i.isVideo() || eng.canPause()) return false;
+		yoldaHeld = i;
+		long qid = currentState.getActiveQueueItemId();
+		eng.yoldaHold();
+		setPlaybackState(createPlayingState(i, true, qid, 0, 1f));
+		me.aap.fermata.ui.fragment.YoldaLog.add("Canlı yayın duraklatıldı: " + i.getName());
+		return true;
+	}
+
+	private boolean yoldaHolding() {
+		MediaEngine eng = getEngine();
+		return (yoldaHeld != null) && (eng != null) && (eng.getSource() == yoldaHeld) && (currentState.getState() == STATE_PAUSED);
 	}
 
 	@Override
@@ -1428,7 +1458,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	@Override
 	public void onEngineBuffering(MediaEngine engine, int percent) {
-		if (isPlaying()) return;
+		if (isPlaying() || yoldaHolding()) return;
 		PlaybackStateCompat state = new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
 				.setState(STATE_BUFFERING, 0, 1.0f).build();
 		setPlaybackState(state);

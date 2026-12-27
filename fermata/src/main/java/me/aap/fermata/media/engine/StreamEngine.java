@@ -284,6 +284,12 @@ public class StreamEngine implements MediaEngine, MediaEngine.Listener {
 	}
 
 	@Override
+	public void yoldaHold() {
+		if (canPause()) pause();
+		else eng.pause();
+	}
+
+	@Override
 	public void pause() {
 		if (!canPause()) return;
 		stopTimer();
