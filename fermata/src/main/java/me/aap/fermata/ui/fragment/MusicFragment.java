@@ -345,6 +345,7 @@ public class MusicFragment extends MainActivityFragment {
 
 	private me.aap.fermata.ui.view.YoldaStage stage;
 	private List<YtMusic.Track> stageTracks = new ArrayList<>();
+	private String stageTag = "";
 
 	private boolean sounding() {
 		return getActivityDelegate().getMediaSessionCallback().isPlaying() || YoldaMusicPlayer.webPlaying();
@@ -358,6 +359,9 @@ public class MusicFragment extends MainActivityFragment {
 			stage.refresh();
 			return;
 		}
+		// yeni raf gelince sahne yeniden dolar; bu arada kapakları kaydırdıysan başa atmaz
+		if (HOME.equals(tag) && tag.equals(stageTag) && (stage.size() > 0) && stage.touched()) return;
+		stageTag = tag;
 		stageTracks = l;
 		List<YtMusic.Track> queue = new ArrayList<>(list);
 		List<me.aap.fermata.ui.view.YoldaStage.Item> out = new ArrayList<>();

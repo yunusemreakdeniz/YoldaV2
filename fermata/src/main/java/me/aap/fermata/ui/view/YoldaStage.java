@@ -162,6 +162,7 @@ public final class YoldaStage extends FrameLayout {
 
 	public void set(List<Item> list, int at) {
 		gen++;
+		touchAt = -1;
 		items.clear();
 		items.addAll(list);
 		for (Face f : faces) drop(f);
@@ -212,8 +213,16 @@ public final class YoldaStage extends FrameLayout {
 		return !items.isEmpty() && ((items.get(index()).pic() == null) || (kind == DIAL) || (faces[index()].pic != null));
 	}
 
+	private long touchAt = -1;
+
+	/** Az önce (bir dakika içinde) elle kaydırıldı. */
+	public boolean touched() {
+		return (touchAt >= 0) && (android.os.SystemClock.uptimeMillis() - touchAt < 60_000);
+	}
+
 	public void step(int by) {
 		if (items.size() < 2) return;
+		touchAt = android.os.SystemClock.uptimeMillis();
 		reel.to(Math.round(reel.moving() ? reel.goal : pos) + by, true);
 	}
 
@@ -667,6 +676,7 @@ public final class YoldaStage extends FrameLayout {
 					float dx = e.getX() - downX;
 					if (!drag && (n > 1) && (Math.abs(dx) > slop) && (Math.abs(dx) > Math.abs(e.getY() - downY))) {
 						drag = true;
+						touchAt = android.os.SystemClock.uptimeMillis();
 						downX = e.getX();
 						downPos = pos;
 						dx = 0;

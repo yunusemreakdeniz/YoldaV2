@@ -429,10 +429,13 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		}
 	}
 
+	private String stageTab = "";
+
 	private void show(Context ctx, String tab, List<Part> parts, boolean all) {
 		if (parts.isEmpty()) return;
 		status.setText(all ? "" : "Yükleniyor…");
-		if ((stage.size() == 0) || all) {
+		if ((stage.size() == 0) || (all && !(tab.equals(stageTab) && stage.touched()))) { // kaydırdıysan başa atmaz
+			stageTab = tab;
 			List<YtMusic.Track> top = new ArrayList<>(); // sahnede bölümlerin en iyileri sırayla
 			for (int i = 0; top.size() < 8; i++) {
 				boolean any = false;
