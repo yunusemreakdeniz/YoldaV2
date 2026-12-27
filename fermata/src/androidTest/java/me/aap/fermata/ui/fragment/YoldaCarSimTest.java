@@ -3459,6 +3459,27 @@ public class YoldaCarSimTest {
 		return null;
 	}
 
+	/** İptal edilen yolun geç gelen havası karta yazılmaz; "benzin istasyonu" araması bir varış yeri sayılmaz. */
+	@Test
+	public void iptalEdilenYolunHavasiGelmez() {
+		scenario = ActivityScenario.launch(MainActivity.class);
+		waitIdle(4000);
+		onMain(x -> {
+			YoldaRouteWeather.onDestination(x.getContext(), "39.9208,32.8541");
+			return null;
+		});
+		waitIdle(300); // sorgu yola çıktı
+		onMain(x -> {
+			YoldaRouteWeather.clear();
+			YoldaRouteWeather.onDestination(x.getContext(), "benzin istasyonu");
+			return null;
+		});
+		for (int i = 0; i < 10; i++) {
+			waitIdle(1500);
+			assertNull("İptal edilen yolun havası geri geldi", YoldaRouteWeather.current());
+		}
+	}
+
 	/** Hava kartında rota boyunca hava: tehlikeli durak kutuda; Rota havası düğmesi sayfada rota bölümünü açar. */
 	@Test
 	public void rotaHavasiKarti() {

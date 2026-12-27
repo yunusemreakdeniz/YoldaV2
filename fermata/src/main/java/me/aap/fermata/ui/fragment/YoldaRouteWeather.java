@@ -42,6 +42,8 @@ public final class YoldaRouteWeather {
 	private static volatile String destName = "";
 	private static volatile long destAt, fetchedAt;
 	private static volatile boolean busy;
+	/** Her yeni hedefte ve iptalde artar: yolda kalan eski sorgunun sonucu yazılmasın. */
+	private static final java.util.concurrent.atomic.AtomicInteger GEN = new java.util.concurrent.atomic.AtomicInteger();
 
 	private YoldaRouteWeather() {
 	}
@@ -57,15 +59,24 @@ public final class YoldaRouteWeather {
 	/** Navigasyon hedefi girildi (adres ya da "lat,lon"). */
 	public static void onDestination(Context ctx, @Nullable String dest) {
 		if ((dest == null) || dest.trim().isEmpty()) return;
+		if (NavFragment.isKind(dest.trim())) return; // "benzin istasyonu" bir yer adı değil: uzak bir yerin havası çıkıyordu
 		Context app = ctx.getApplicationContext();
 		String d = dest.trim();
+		int g = GEN.incrementAndGet();
+		if (route != null) { // eski hedefin havası yeni yolculukta kalmasın
+			route = null;
+			changed();
+		}
+		destLat = destLon = Double.NaN;
 		NET.submit(() -> {
+			if (g != GEN.get()) return;
 			double[] to = YoldaRouteRadars.parseLatLon(d);
 			if (to == null) to = YoldaRouteRadars.geocodeNear(app, d);
 			if (to == null) {
 				YoldaLog.add("Rota havası: hedef bulunamadı (" + d + ")");
 				return;
 			}
+			if (g != GEN.get()) return; // bu arada iptal edildi ya da başka yere gidiliyor
 			destLat = to[0];
 			destLon = to[1];
 			String nm = (YoldaRouteRadars.parseLatLon(d) != null) ? place(app, to[0], to[1]) : d;
@@ -87,6 +98,7 @@ public final class YoldaRouteWeather {
 	}
 
 	public static void clear() {
+		GEN.incrementAndGet();
 		boolean had = (route != null);
 		destLat = destLon = Double.NaN;
 		route = null;
@@ -120,8 +132,11 @@ public final class YoldaRouteWeather {
 	private static void refresh(Context app) {
 		if (busy || Double.isNaN(destLat)) return;
 		busy = true;
+		int g = GEN.get();
+		double toLat = destLat, toLon = destLon;
 		fetchedAt = System.currentTimeMillis();
 		try {
+			if (Double.isNaN(toLat)) return;
 			double la = YoldaRadar.lat, lo = YoldaRadar.lon;
 			if (Double.isNaN(la)) {
 				double[] last = YoldaRadar.lastKnown(app);
@@ -131,8 +146,9 @@ public final class YoldaRouteWeather {
 			}
 			JSONObject r = new JSONObject(YoldaInfo.get(String.format(Locale.ROOT,
 					"https://router.project-osrm.org/route/v1/driving/%.5f,%.5f;%.5f,%.5f?overview=simplified&geometries=geojson",
-					lo, la, destLon, destLat))).getJSONArray("routes").getJSONObject(0);
+					lo, la, toLon, toLat))).getJSONArray("routes").getJSONObject(0);
 			double dur = r.getDouble("duration"), dist = r.getDouble("distance");
+			if (g != GEN.get()) return;
 			if (dist < MIN_ROUTE_M) {
 				if (route != null) {
 					route = null;
@@ -164,6 +180,7 @@ public final class YoldaRouteWeather {
 				if ((nm == null) || nm.isEmpty()) nm = Math.round(s[3] / 1000) + ". km";
 				stops.add(new Stop(nm, eta, (int) Math.round(s[3] / 1000), cw[0], cw[1]));
 			}
+			if (g != GEN.get()) return; // yolculuk iptal edildi: geç gelen sonuç karta yazılmaz
 			route = stops.isEmpty() ? null : new Route(destName, (long) (dur * 1000), (int) dist, stops, now);
 			Stop wst = worst(stops);
 			YoldaLog.add("Rota havası: " + destName + " · " + stops.size() + " durak"
@@ -210,6 +227,8 @@ public final class YoldaRouteWeather {
 
 	/** Testler için: rota havasını elle kur (null: kaldır). */
 	public static void setForTest(@Nullable Route r) {
+		GEN.incrementAndGet();
+		destLat = destLon = Double.NaN;
 		route = r;
 		changed();
 	}

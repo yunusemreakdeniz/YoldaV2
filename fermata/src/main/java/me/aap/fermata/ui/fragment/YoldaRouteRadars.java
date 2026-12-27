@@ -112,19 +112,26 @@ public final class YoldaRouteRadars {
 
 	/** Navigasyon hedefi girildi (adres ya da "lat,lon"): rotanın resmi radarlarını al. */
 	public static void onDestination(Context ctx, @Nullable String dest) {
-		if ((dest == null) || dest.trim().isEmpty()) return;
+		if ((dest == null) || dest.trim().isEmpty() || NavFragment.isKind(dest.trim())) return;
 		Context app = ctx.getApplicationContext();
 		if (!YoldaRadar.isEnabled(app) || !YoldaRadar.feature(app, "official")) return;
 		appCtx = app;
 		failSaid = false;
+		int g = GEN.incrementAndGet();
 		NET.submit(() -> {
+			if (g != GEN.get()) return;
 			double[] to = parseLatLon(dest);
 			if (to == null) to = geocodeNear(app, dest);
+			if (g != GEN.get()) return; // bu arada iptal edildi ya da başka yere gidiliyor
 			if (to == null) {
 				status = "Hedefin konumu bulunamadı; OpenStreetMap radarları kullanılıyor";
 				YoldaLog.add("Resmi radarlar: hedef bulunamadı (" + dest + ")");
 				say("Hedefin konumu bulunamadı. Radar kaynağı OpenStreetMap");
 				return;
+			}
+			if (!cams.isEmpty() && !(YoldaRadarCore.dist(destLat, destLon, to[0], to[1]) < 1000)) { // eski yolun radarları kalmasın
+				cams = new ArrayList<>();
+				YoldaRadar.routeChanged();
 			}
 			destLat = to[0];
 			destLon = to[1];
@@ -144,7 +151,11 @@ public final class YoldaRouteRadars {
 		if (now - fetchedAt > REFRESH) NET.submit(() -> refresh(ctx.getApplicationContext()));
 	}
 
+	/** Her yeni hedefte ve iptalde artar: yolda kalan eski sorgunun sonucu yazılmasın, söylenmesin. */
+	private static final java.util.concurrent.atomic.AtomicInteger GEN = new java.util.concurrent.atomic.AtomicInteger();
+
 	public static void clear(@Nullable String why) {
+		GEN.incrementAndGet();
 		destLat = destLon = Double.NaN;
 		cams = new ArrayList<>();
 		status = why;
@@ -161,7 +172,10 @@ public final class YoldaRouteRadars {
 	private static void refresh(Context app) {
 		if (busy) return;
 		busy = true;
+		int g = GEN.get();
+		double toLat = destLat, toLon = destLon;
 		try {
+			if (Double.isNaN(toLat)) return;
 			double la = YoldaRadar.lat, lo = YoldaRadar.lon;
 			if (Double.isNaN(la)) {
 				double[] last = YoldaRadar.lastKnown(app);
@@ -173,12 +187,13 @@ public final class YoldaRouteRadars {
 			http(jar, "GET", PAGE, null); // sayfayı aç (oturum çerezi)
 			JSONArray cities = new JSONArray(http(jar, "GET", API + "GetCities", null));
 			int[] from = district(app, jar, cities, la, lo);
-			int[] to = district(app, jar, cities, destLat, destLon);
+			int[] to = district(app, jar, cities, toLat, toLon);
 			if ((from == null) || (to == null)) throw new IllegalStateException("ilçe bulunamadı");
 			String body = "fromLatitude=" + enc(from[1] / 1e6) + "&fromLongitude=" + enc(from[2] / 1e6)
 					+ "&toLatitude=" + enc(to[1] / 1e6) + "&toLongitude=" + enc(to[2] / 1e6)
 					+ "&fromDistrictId=" + from[0] + "&toDistrictId=" + to[0];
 			Route r = parse(new JSONObject(http(jar, "POST", API + "CreateRoute", body)));
+			if (g != GEN.get()) return; // yolculuk iptal edildi
 			cams = r.cams();
 			fetchedAt = System.currentTimeMillis();
 			int corr = 0;
@@ -190,6 +205,7 @@ public final class YoldaRouteRadars {
 			if (source != Source.OFFICIAL) announce(Source.OFFICIAL, r.cams().size() - corr, corr / 2, null);
 			failSaid = false;
 		} catch (Throwable ex) {
+			if (g != GEN.get()) return;
 			YoldaLog.add("Resmi radarlar alınamadı: " + ex.getMessage());
 			lastError = ex.getMessage();
 			if (cams.isEmpty()) {
