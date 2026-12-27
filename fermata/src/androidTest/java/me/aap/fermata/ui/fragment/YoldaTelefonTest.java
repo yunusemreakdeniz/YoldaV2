@@ -1,5 +1,7 @@
 package me.aap.fermata.ui.fragment;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.UiAutomation;
@@ -421,6 +423,48 @@ public class YoldaTelefonTest {
 			back();
 		} finally {
 			unseed();
+		}
+	}
+
+	/** Küçük işler sayfanın içinde: pompa fiyatı düğmelerle girilir, Ev adresi haritanın kendi kutusundan kaydedilir (pencere yok). */
+	@Test
+	public void sayfaIciIsler() {
+		String ty = YoldaFuel.type(ctx());
+		double pump = YoldaFuelLocal.manual(ctx(), ty);
+		String home = NavFragment.savedPlace(ctx(), "nav_home");
+		try {
+			YoldaFuelLocal.setManual(ctx(), ty, 50);
+			onMain(a -> a.showFragment(R.id.yolda_fuel_fragment));
+			SystemClock.sleep(3000);
+			click("Pompadaki fiyat");
+			click("Fiyatı artır: 1");
+			click("Fiyatı azalt: 10");
+			shot("ic_pompa");
+			click("Kaydet");
+			assertEquals("Pompa fiyatı", 50.9, YoldaFuelLocal.manual(ctx(), ty), 0.001);
+
+			NavFragment.prefs(ctx()).edit().remove("nav_home").commit();
+			onMain(a -> a.showFragment(R.id.yolda_nav_fragment));
+			SystemClock.sleep(3000);
+			click("Ev");
+			shot("ic_ev_adresi");
+			onMain(a -> {
+				android.widget.EditText e = (android.widget.EditText) find(a.getActiveFragment().getView(), android.widget.EditText.class);
+				assertNotNull("Arama kutusu", e);
+				assertTrue("Kutu adres istemeli: " + e.getHint(), String.valueOf(e.getHint()).startsWith("Ev adresini"));
+				e.setText("Kadıköy, İstanbul");
+				return null;
+			});
+			SystemClock.sleep(800);
+			click("Adresi kaydet");
+			assertEquals("Kadıköy, İstanbul", NavFragment.savedPlace(ctx(), "nav_home"));
+			shot("ic_ev_kayitli");
+		} finally {
+			YoldaFuelLocal.setManual(ctx(), ty, pump);
+			SharedPreferences.Editor e = NavFragment.prefs(ctx()).edit();
+			if (home != null) e.putString("nav_home", home);
+			else e.remove("nav_home");
+			e.commit();
 		}
 	}
 

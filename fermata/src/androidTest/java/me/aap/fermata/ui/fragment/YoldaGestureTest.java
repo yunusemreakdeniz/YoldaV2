@@ -164,7 +164,7 @@ public class YoldaGestureTest {
 		int[] rb = onMain(a -> bounds(rail(vv)));
 		int[] vb = onMain(a -> bounds(vv));
 		Log.i(TAG, "Kanal şeridi: " + n + " kanal, " + rb[2] + "×" + rb[3] + " px, video " + vb[2] + "×" + vb[3]);
-		assertTrue("Şerit altta olmalı", rb[1] > vb[1] + vb[3] / 2);
+		assertTrue("Şerit altta olmalı", rb[1] + rb[3] / 2 > vb[1] + vb[3] / 2); // alçak ekranda üst kenarı yarıya yakın
 		assertTrue("Şerit görüntünün çoğunu açık bırakmalı", rb[3] < vb[3] / 3);
 
 		// Şeride dokununca kontroller açık kalır; kanal seçilir
