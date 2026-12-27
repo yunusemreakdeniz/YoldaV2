@@ -48,7 +48,7 @@ public final class YoldaStationTile extends FrameLayout {
 
 	public YoldaStationTile(Context ctx, String name, int color, boolean radio, boolean small) {
 		super(ctx);
-		this.name = name.replaceAll(" (\\S{1,2})$", "\u00A0$1"); // "TRT Radyo / 1" değil "TRT / Radyo 1"
+		this.name = glue(name);
 		this.radio = radio;
 		this.small = small;
 		this.color = color;
@@ -98,6 +98,11 @@ public final class YoldaStationTile extends FrameLayout {
 		addView(tag, tl);
 		paintBack();
 		press();
+	}
+
+	/** "TRT Radyo / 1" değil "TRT / Radyo 1"; son iki sözcük birlikte uzunsa ("DamarTurk FM") bağlanmaz: sözcük bölünüyordu. */
+	static String glue(String name) {
+		return name.replaceAll("(?<!\\S)(\\S{1,7}) (\\S{1,2})$", "$1\u00A0$2");
 	}
 
 	private TextView text(Context ctx, float sp) {

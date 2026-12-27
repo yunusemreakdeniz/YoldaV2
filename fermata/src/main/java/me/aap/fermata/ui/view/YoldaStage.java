@@ -311,6 +311,12 @@ public final class YoldaStage extends FrameLayout {
 	}
 
 	@Override
+	protected void onAttachedToWindow() {
+		super.onAttachedToWindow();
+		if (!bare && (getParent() instanceof android.view.ViewGroup g)) g.setClipChildren(false); // düğmenin ışığı sahnenin altında düz çizgiyle kesiliyordu
+	}
+
+	@Override
 	protected void onDetachedFromWindow() {
 		super.onDetachedFromWindow();
 		removeCallbacks(watch);
@@ -940,9 +946,12 @@ public final class YoldaStage extends FrameLayout {
 			if (run) tick();
 			int n = items.size();
 			if ((n == 0) || (getWidth() <= 0)) return;
+			c.save();
+			if (!bare) c.clipRect(0, 0, getWidth(), getHeight()); // sayfa artık kesmiyor
 			if (kind == DIAL) dial(c, n);
 			else if (kind != CINEMA) flow(c, n);
 			else dots(c, n);
+			c.restore();
 		}
 
 		/** Dar yerleşimde resme kalan yer: yazının üstü. Ad en uzun hâliyle hesaplanır (resimler kaydırırken titremesin). */
