@@ -223,13 +223,13 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 				// dört görünüm ilk türde, ötekilerde Pano: hareketliyken emülatör yavaş, test süresi sınırlı
 				String[] views = w[0].equals(YoldaMetal.KINDS[0][0]) ? new String[]{"pano", "dash", "grid", "deck"} : new String[]{"pano"};
 				for (String view : views) {
-					onMain(a -> {
+					onMainNow(a -> {
 						a.showFragment(R.id.home_fragment);
 						YoldaArt.forTest(bm, true);
 						return null;
 					});
 					android.os.SystemClock.sleep(800); // boşta beklenmez: akan dalgada kuyruk hiç boşalmayabilir
-					onMain(a -> {
+					onMainNow(a -> {
 						YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
 						if (was[0] == null) was[0] = "deck";
 						d.setHomeView(view);
@@ -237,7 +237,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 					});
 					android.os.SystemClock.sleep(2500);
 					screenshot("plak_" + w[0] + "_" + view);
-					String s = onMain(a -> {
+					String s = onMainNow(a -> {
 						YoldaRecord r = record(a.findViewById(R.id.main_activity));
 						if (!YoldaGlow.of(a.findViewById(R.id.main_activity)).flowing()) return "dalga akmıyor";
 						if (view.equals("pano") || view.equals("dash")) return (r == null) ? "plak yok" : r.spinning() ? "" : "plak dönmüyor";
@@ -246,37 +246,37 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 					if (!s.isEmpty()) errs.add(w[0] + "/" + view + ": " + s);
 				}
 			}
-			onMain(a -> {
+			onMainNow(a -> {
 				((YoldaDeckFragment) a.getActiveFragment()).setHomeView("pano");
 				return null;
 			});
 			android.os.SystemClock.sleep(1500);
 			boolean calm = false; // radar uyarısında dalga durur (saniyelik güncelleme uyarıyı kaldırabilir: birkaç kez denenir)
 			for (int i = 0; (i < 6) && !calm; i++) {
-				onMain(a -> {
+				onMainNow(a -> {
 					YoldaRadar.ahead = new YoldaRadarCore.Ahead(new YoldaRadarCore.Cam(1, 41, 29, 50, 0, 'r'), 420); // saniyelik güncelleme uyarıyı kaldırmasın
 					YoldaGlow.of(a.findViewById(R.id.main_activity)).setAlert(0xFFFFB03A);
 					return null;
 				});
 				android.os.SystemClock.sleep(550);
-				calm = !onMain(a -> YoldaGlow.of(a.findViewById(R.id.main_activity)).flowing());
+				calm = !onMainNow(a -> YoldaGlow.of(a.findViewById(R.id.main_activity)).flowing());
 			}
 			if (!calm) errs.add("radar uyarısında dalga akıyor");
-			onMain(a -> {
+			onMainNow(a -> {
 				YoldaRadar.ahead = null;
 				YoldaGlow.of(a.findViewById(R.id.main_activity)).setAlert(0);
 				YoldaArt.forTest(bm, false);
 				return null;
 			});
 			android.os.SystemClock.sleep(6000);
-			boolean stop = onMain(a -> {
+			boolean stop = onMainNow(a -> {
 				YoldaRecord r = record(a.findViewById(R.id.main_activity));
 				return (r == null) || !r.spinning();
 			});
 			if (!stop) errs.add("müzik durdu, plak dönüyor");
 		} finally {
 			shell("settings put global animator_duration_scale 0");
-			onMain(a -> {
+			onMainNow(a -> {
 				YoldaArt.forTest(null, false);
 				if (a.getActiveFragment() instanceof YoldaDeckFragment d) d.setHomeView("deck");
 				return null;

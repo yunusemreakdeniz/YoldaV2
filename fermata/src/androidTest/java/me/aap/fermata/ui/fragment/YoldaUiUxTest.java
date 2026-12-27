@@ -2018,6 +2018,30 @@ public class YoldaUiUxTest {
 		return ref.get();
 	}
 
+	/**
+	 * Ana iş parçacığında çalıştırır ama kuyruğun boşalmasını beklemez: sürekli hareket eden ekranda (akan dalga, dönen
+	 * plak) yavaş emülatörde kuyruk hiç boşalmıyor, {@link #onMain} test süresi dolana dek takılıyordu.
+	 */
+	<T> T onMainNow(Fn<T> fn) {
+		AtomicReference<T> ref = new AtomicReference<>();
+		AtomicReference<RuntimeException> fail = new AtomicReference<>();
+		InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+			try {
+				for (android.app.Activity act : androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+						.getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)) {
+					if (!(act instanceof MainActivity)) continue;
+					ref.set(fn.apply(MainActivityDelegate.get(act)));
+					return;
+				}
+				throw new IllegalStateException("Açık ekran yok");
+			} catch (RuntimeException ex) {
+				fail.set(ex);
+			}
+		});
+		if (fail.get() != null) throw fail.get();
+		return ref.get();
+	}
+
 	static void shell(String cmd) {
 		try (ParcelFileDescriptor pfd = ui().executeShellCommand(cmd);
 				 FileInputStream in = new FileInputStream(pfd.getFileDescriptor())) {
