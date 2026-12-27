@@ -48,7 +48,7 @@ public final class YoldaStationTile extends FrameLayout {
 
 	public YoldaStationTile(Context ctx, String name, int color, boolean radio, boolean small) {
 		super(ctx);
-		this.name = name;
+		this.name = name.replaceAll(" (\\S{1,2})$", "\u00A0$1"); // "TRT Radyo / 1" değil "TRT / Radyo 1"
 		this.radio = radio;
 		this.small = small;
 		this.color = color;

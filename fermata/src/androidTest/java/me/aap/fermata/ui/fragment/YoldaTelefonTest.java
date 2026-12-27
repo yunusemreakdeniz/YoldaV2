@@ -177,6 +177,11 @@ public class YoldaTelefonTest {
 	@Test
 	public void videoDugmeleriDokununca() {
 		MediaLib.PlayableItem ch = firstTv();
+		onMain(a -> { // TV sayfasından açılır: ana ekranda başlatılan yayın ortadaki alanda oynar
+			ChannelsFragment.openSegment(a, false);
+			return null;
+		});
+		SystemClock.sleep(2000);
 		onMain(a -> {
 			a.getBody().playItem(ch);
 			return null;
@@ -233,8 +238,12 @@ public class YoldaTelefonTest {
 			SystemClock.sleep(3000);
 			onMain(a -> { // sahneyi geç
 				View t = tiles(a).get(0);
-				android.graphics.Rect r = new android.graphics.Rect(0, 0, t.getWidth(), 2 * t.getHeight() + 40);
-				t.requestRectangleOnScreen(r, true);
+				android.view.ViewParent p = t.getParent();
+				while (!(p instanceof android.widget.ScrollView)) p = p.getParent();
+				android.widget.ScrollView sc = (android.widget.ScrollView) p;
+				android.graphics.Rect r = new android.graphics.Rect(0, 0, t.getWidth(), t.getHeight());
+				sc.offsetDescendantRectToMyCoords(t, r);
+				sc.scrollTo(0, Math.max(0, r.top - Math.round(12 * density())));
 				return null;
 			});
 			SystemClock.sleep(1500);

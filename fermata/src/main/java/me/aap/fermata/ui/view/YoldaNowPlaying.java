@@ -279,6 +279,11 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		return MediaSessionCallback.yoldaNetWaiting() ? "İnternet bekleniyor…" : "Bağlanıyor…";
 	}
 
+	/** Oynatıcı kapatıldı ama son çalanın adı oturumda kaldı: "çalan" sayılmaz. */
+	public static boolean isLeftover(MediaSessionCallback cb) {
+		return !cb.isPlaying() && isStopped(cb) && !isBusy(cb) && (external(cb) == null);
+	}
+
 	/** Yayın açılıyor mu (bağlanıyor / tamponluyor ya da dokunulan şarkı aranıyor). */
 	static boolean isBusy(MediaSessionCallback cb) {
 		if (pending(cb) != null) return true;
@@ -393,6 +398,11 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 				b.enlarge();
 				return;
 			}
+		}
+		BodyLayout inline = a.getBody();
+		if ((inline != null) && inline.isBothMode() && (pi != null) && pi.isVideo()) { // ana ekranda oynayan videonun ilk karesi gelmeden dokunuldu
+			inline.enlarge();
+			return;
 		}
 		show(a);
 	}

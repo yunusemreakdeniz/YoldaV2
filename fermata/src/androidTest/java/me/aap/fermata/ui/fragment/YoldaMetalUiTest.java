@@ -314,37 +314,43 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		try {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
 			waitIdle(1500);
-			int before = onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount());
 			onMain(a -> {
 				a.splashForTest();
 				return null;
 			});
-			assertEquals("Açılış ekranı gelmedi", before + 1, (int) onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount()));
+			assertTrue("Açılış ekranı gelmedi", splashShown());
 			android.os.SystemClock.sleep(900);
 			screenshot("acilis_renkli");
 			waitIdle(3500);
-			assertEquals("Açılış ekranı kalkmadı", before, (int) onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount()));
+			assertFalse("Açılış ekranı kalkmadı", splashShown());
 		} finally {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "metal");
 			shell("settings put global animator_duration_scale 0");
 		}
 	}
 
+	/** Açılış ekranı duruyor mu (geçici yazılar da aynı kaba eklendiği için çocuk sayısına bakılmaz). */
+	private boolean splashShown() {
+		return onMain(a -> {
+			ViewGroup g = a.findViewById(R.id.main_activity);
+			for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaSplash) return true;
+			return false;
+		});
+	}
+
 	private void acilis() {
 		waitIdle(1500);
-		int before = onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount());
 		for (int i = 0; i < YoldaMetal.TONES.length; i++) {
 			YoldaMetal.setTone(ctx(), i);
 			onMain(a -> {
 				a.splashForTest();
 				return null;
 			});
-			int with = onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount());
-			assertEquals("Açılış ekranı gelmedi", before + 1, with);
+			assertTrue("Açılış ekranı gelmedi", splashShown());
 			android.os.SystemClock.sleep(750);
 			screenshot("acilis_" + i);
 			waitIdle(3500);
-			assertEquals("Açılış ekranı kalkmadı", before, (int) onMain(a -> ((ViewGroup) a.findViewById(R.id.main_activity)).getChildCount()));
+			assertFalse("Açılış ekranı kalkmadı", splashShown());
 		}
 	}
 

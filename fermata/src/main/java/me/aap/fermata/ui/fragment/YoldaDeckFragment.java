@@ -4398,6 +4398,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		String title = YoldaNowPlaying.titleOf(cb);
 		MediaLib.PlayableItem pi = a.getCurrentPlayable();
 		if ((title == null) && (pi != null)) title = pi.getName();
+		// kapatılan yayının adı oturumda kalıyordu: ortada o, yanındaki kartta daha yeni dinlenen yazıyordu
+		if ((title != null) && (pi == null) && YoldaNowPlaying.isLeftover(cb) && (resumeTarget(ctx) != null)) title = null;
 		// çalan yok: kartta son dinlenen, kapağıyla durur; ▶ onu sürdürür
 		restNow = ((title == null) && (pi == null) && (songForTest == null)) ? resumeTarget(ctx) : null;
 		if (restNow != null) title = restNow.name();

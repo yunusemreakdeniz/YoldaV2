@@ -343,8 +343,9 @@ public final class YoldaRemote extends FrameLayout {
 		if (wide) {
 			player = YoldaKit.vbox(c);
 			find = YoldaKit.vbox(c);
-			page.addView(player, new LinearLayout.LayoutParams(0, -1, 0.42f));
-			LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(0, -1, 0.58f);
+			float share = (cfg.screenWidthDp < 720) ? 0.46f : 0.42f; // dar yatayda beş düğme kartın dışına taşıyordu
+			page.addView(player, new LinearLayout.LayoutParams(0, -1, share));
+			LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(0, -1, 1f - share);
 			fp.leftMargin = YoldaKit.dp(c, 14);
 			page.addView(find, fp);
 		}
@@ -370,11 +371,12 @@ public final class YoldaRemote extends FrameLayout {
 		player.addView(hd, new LinearLayout.LayoutParams(-1, YoldaKit.dp(c, 50)));
 
 		// araçta çalan: kapak, ad, favori, sıra; ilerleme; düğmeler
-		LinearLayout now = YoldaKit.card(c, 14, 20);
+		boolean tight = wide && (cfg.screenWidthDp < 720);
+		LinearLayout now = YoldaKit.card(c, tight ? 10 : 14, 20);
 		now.setGravity(Gravity.CENTER_VERTICAL);
 		LinearLayout info = YoldaKit.hbox(c);
 		info.setGravity(Gravity.CENTER_VERTICAL);
-		int cs = YoldaKit.dp(c, wide ? 72 : 56);
+		int cs = YoldaKit.dp(c, (wide && !tight) ? 72 : 56);
 		cover = new ImageView(c);
 		cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
 		cover.setBackground(YoldaKit.fill(c, 0x33FFFFFF, 14));
@@ -437,10 +439,10 @@ public final class YoldaRemote extends FrameLayout {
 		// tek sıra: sesi kıs, önceki, oynat, sonraki, sesi aç
 		LinearLayout ctl = YoldaKit.hbox(c);
 		ctl.setGravity(Gravity.CENTER_VERTICAL);
-		playBtn = YoldaKit.round(c, R.drawable.yi_play, "Oynat", YoldaKit.Kind.PRIMARY, 60, v -> control(0));
+		playBtn = YoldaKit.round(c, R.drawable.yi_play, "Oynat", YoldaKit.Kind.PRIMARY, tight ? 54 : 60, v -> control(0));
 		View[] bs = {volBtn(c, R.drawable.yi_minus, "Sesi kıs", -1),
-				YoldaKit.round(c, R.drawable.yi_prev, "Önceki", YoldaKit.Kind.GHOST, 52, v -> control(-1)), playBtn,
-				YoldaKit.round(c, R.drawable.yi_next, "Sonraki", YoldaKit.Kind.GHOST, 52, v -> control(1)),
+				YoldaKit.round(c, R.drawable.yi_prev, "Önceki", YoldaKit.Kind.GHOST, tight ? 48 : 52, v -> control(-1)), playBtn,
+				YoldaKit.round(c, R.drawable.yi_next, "Sonraki", YoldaKit.Kind.GHOST, tight ? 48 : 52, v -> control(1)),
 				volBtn(c, R.drawable.yi_add, "Sesi aç", 1)};
 		for (int i = 0; i < bs.length; i++) {
 			if (i > 0) ctl.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
@@ -623,7 +625,7 @@ public final class YoldaRemote extends FrameLayout {
 			search(false);
 		};
 		// beş sekme hep görünür: dar telefonda kısa adlar ve sığmazsa küçülen yazı
-		boolean narrow = getResources().getConfiguration().screenWidthDp < 520;
+		boolean narrow = getResources().getConfiguration().screenWidthDp < (wide ? 880 : 520); // yatayda sekmeler yarım ekranda
 		LinearLayout seg = YoldaKit.segmented(getContext(), narrow ? TABS_SHORT : TABS, queueMode ? -1 : tab, pick);
 		for (int i = 0; i < seg.getChildCount(); i++) {
 			if (!(seg.getChildAt(i) instanceof TextView tv)) continue;
@@ -694,7 +696,7 @@ public final class YoldaRemote extends FrameLayout {
 		setStatus((title == null) ? "Araç ekranına bağlı" : playing ? "Araçta çalıyor" : "Araçta duraklatıldı");
 		if (title == null) {
 			title = "Çalan yok"; // dar telefonda "Araçta bir şey…" diye kesiliyordu
-			sub = "Aşağıdan bir şey seç";
+			sub = "Bir şey seç"; // yatayda liste aşağıda değil yanda
 		}
 		if (!title.contentEquals(nowTitle.getText())) nowTitle.setText(title);
 		long at = android.os.SystemClock.elapsedRealtime();
@@ -943,6 +945,7 @@ public final class YoldaRemote extends FrameLayout {
 				click = v -> playFromQueue(tr, k);
 			}
 			rows.add(YoldaKit.row(ctx, R.drawable.yi_music, YoldaKit.accent(ctx), tr.title(), songSub(tr), right, click));
+			art(rows.get(rows.size() - 1), tr.thumb(), rows.size());
 		}
 		results.addView(YoldaKit.list(ctx, rows), new LinearLayout.LayoutParams(-1, -2));
 	}

@@ -320,7 +320,13 @@ public class YoldaRemoteTest {
 			boolean out = (p[0] < q[0]) || (p[0] + v.getWidth() > q[0] + root.getWidth())
 					|| (!scrolled && ((p[1] < q[1]) || (p[1] + v.getHeight() > q[1] + root.getHeight())));
 			if (out) b.append(n).append(" ekran dışında; ");
+			android.graphics.Rect vis = new android.graphics.Rect();
+			if (!scrolled && (!v.getGlobalVisibleRect(vis) || (vis.width() < v.getWidth() - 2) || (vis.height() < v.getHeight() - 2)))
+				b.append(n).append(" kesik; ");
 		}
+		if (!scrolled && (v instanceof android.widget.TextView t) && !(v instanceof android.widget.EditText) && (t.getLayout() != null)
+				&& (t.getText().length() < 12) && (t.getLayout().getLineCount() > 0) && (t.getLayout().getEllipsisCount(0) > 0))
+			b.append('"').append(t.getText()).append("\" kısalmış; ");
 		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++)
 			touches(g.getChildAt(i), root, d, scrolled || (v instanceof android.widget.ScrollView), b);
 	}
