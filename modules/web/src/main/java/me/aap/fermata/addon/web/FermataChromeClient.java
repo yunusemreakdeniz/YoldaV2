@@ -174,7 +174,7 @@ public class FermataChromeClient extends WebChromeClient {
 
 	protected void setFullScreen(MainActivityDelegate a, boolean fullScreen) {
 		a.setVideoMode(fullScreen, null);
-		a.getFloatingButton().setVisibility(fullScreen ? GONE : VISIBLE);
+		a.getFloatingButton().setVisibility((fullScreen || me.aap.fermata.ui.view.YoldaStyle.DECK) ? GONE : VISIBLE);
 	}
 
 	public boolean canEnterFullScreen() {
@@ -222,6 +222,10 @@ public class FermataChromeClient extends WebChromeClient {
 		if (!isFullScreen() || (event.getAction() != ACTION_DOWN)) return false;
 
 		MainActivityDelegate a = MainActivityDelegate.get(v.getContext());
+		if (me.aap.fermata.ui.view.YoldaStyle.DECK) { // yuvarlak ← yerine videonun kendi düğmeleri (geri, kalite, ✕)
+			a.yoldaVideoUiFor(4000);
+			return false;
+		}
 		FloatingButton fb = a.getFloatingButton();
 		long st = touchStamp = System.currentTimeMillis();
 

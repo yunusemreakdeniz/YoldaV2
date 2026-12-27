@@ -119,6 +119,11 @@ public final class YoldaPlayHistory {
 		return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 	}
 
+	@androidx.annotation.VisibleForTesting
+	static SharedPreferences prefsForTest(Context ctx) {
+		return prefs(ctx);
+	}
+
 	static List<Entry> decode(@Nullable String s) {
 		List<Entry> out = new ArrayList<>();
 		if ((s == null) || s.isEmpty()) return out;

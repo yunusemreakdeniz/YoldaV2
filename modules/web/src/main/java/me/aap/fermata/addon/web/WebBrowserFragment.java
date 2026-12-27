@@ -49,6 +49,33 @@ import me.aap.utils.ui.view.ToolBarView;
 public class WebBrowserFragment extends MainActivityFragment
 		implements OverlayMenu.SelectionHandler, MainActivityListener {
 	private boolean fullScreenOnResume;
+	/** Açık olan sayfa: ekran yeniden kurulunca (dönme, tema) aynı sayfaya dönülür; başlangıç sayfasındayken null. */
+	@Nullable
+	static String openUrl;
+	@Nullable
+	private static String pendingUrl;
+	@Nullable
+	private YoldaUrlBar bar;
+
+	/** Adres kutusunu yazmaya açar (ana ekrandaki "Ara veya adres yaz"). */
+	@Keep
+	public void yoldaSearch() {
+		if (bar != null) bar.startEdit();
+	}
+
+	/** Sesle arama: söylenen adres ise açılır, değilse aranır. */
+	@Keep
+	public void yoldaVoice() {
+		MainActivityDelegate.get(requireContext()).startSpeechRecognizer().onSuccess(l -> {
+			if ((l != null) && !l.isEmpty() && isAdded()) loadUrl(YoldaUrlBar.address(l.get(0)));
+		});
+	}
+
+	/** Tarayıcının başlangıç sayfası (testler ve sesli komut). */
+	@Keep
+	public void yoldaStart() {
+		if (bar != null) bar.showStart(true);
+	}
 
 	@Override
 	public int getFragmentId() {
@@ -74,10 +101,17 @@ public class WebBrowserFragment extends MainActivityFragment
 		FermataWebClient webClient = new FermataWebClient();
 		FermataChromeClient chromeClient = new FermataChromeClient(webView, fullScreenView);
 		webView.init(addon, webClient, chromeClient);
-		webView.loadUrl(addon.getLastUrl());
 		if (me.aap.fermata.ui.view.YoldaStyle.DECK && (view instanceof android.widget.FrameLayout fl)) {
-			YoldaUrlBar.attach(fl, webView, this::loadUrl);
-		}
+			bar = YoldaUrlBar.attach(fl, webView, this);
+			// açık sayfa (ekran yeniden kuruldu) ya da istenen adres; ikisi de yoksa başlangıç sayfası
+			String u = (pendingUrl != null) ? pendingUrl : openUrl;
+			pendingUrl = null;
+			if (u != null) webView.loadUrl(u);
+			else if (!me.aap.fermata.ui.view.YoldaStyle.webNoToolbar) bar.showStart(true);
+			else webView.post(() -> { // çubuksuz sayfa: adresi birazdan verilir; verilmezse son sayfa
+				if (isAdded() && (webView.getUrl() == null)) webView.loadUrl(addon.getLastUrl());
+			});
+		} else webView.loadUrl(addon.getLastUrl());
 		MainActivityDelegate.getActivityDelegate(ctx).onSuccess(this::registerListeners);
 	}
 
@@ -101,6 +135,7 @@ public class WebBrowserFragment extends MainActivityFragment
 
 	@Override
 	public void onDestroyView() {
+		bar = null;
 		MainActivityDelegate.getActivityDelegate(requireContext()).onSuccess(this::unregisterListeners);
 		if (releaseWebOnDestroy()) {
 			// kapanan tarayıcı sayfasının web görünümü yok edilir: hiç destroy() edilmiyordu, yerel bellekte kalıyordu
@@ -191,7 +226,7 @@ public class WebBrowserFragment extends MainActivityFragment
 
 	public void loadUrl(String url) {
 		if (Uri.parse(url).getScheme() == null) {
-			url = getSearchUrl() + url;
+			url = (getClass() == WebBrowserFragment.class) ? YoldaUrlBar.address(url) : (getSearchUrl() + url);
 		}
 
 		FermataWebView v = getWebView();
@@ -205,9 +240,11 @@ public class WebBrowserFragment extends MainActivityFragment
 						f.loadUrl(u);
 				});
 			} else {
+				if (bar != null) bar.showStart(false);
 				v.loadUrl(url);
 			}
 		} else {
+			if (getClass() == WebBrowserFragment.class) pendingUrl = url;
 			WebBrowserAddon addon = AddonManager.get().getAddon(WebBrowserAddon.class);
 			if (addon != null) addon.setLastUrl(url);
 		}
@@ -223,6 +260,7 @@ public class WebBrowserFragment extends MainActivityFragment
 	public boolean isRootPage() {
 		FermataWebView v = getWebView();
 		if ((v == null) || (v.getWebChromeClient() == null)) return true;
+		if (bar != null) return bar.isStart();
 		return !v.getWebChromeClient().isFullScreen() && !v.canGoBack();
 	}
 
@@ -237,8 +275,16 @@ public class WebBrowserFragment extends MainActivityFragment
 			return true;
 		}
 
+		if (bar != null) {
+			if (bar.endEdit()) return true;
+			if (bar.isStart()) return false;
+		}
 		if (v.canGoBack()) {
 			v.goBack();
+			return true;
+		}
+		if ((bar != null) && !me.aap.fermata.ui.view.YoldaStyle.webNoToolbar) { // ilk sayfadan başlangıç sayfasına
+			bar.showStart(true);
 			return true;
 		}
 

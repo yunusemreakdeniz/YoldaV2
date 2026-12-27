@@ -2,11 +2,8 @@ package me.aap.fermata.ui.view;
 
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
-import android.graphics.ComposeShader;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
@@ -32,12 +29,14 @@ public final class YoldaScrim extends Drawable {
 			p.setShader(null);
 			return;
 		}
-		int none = color & 0xFFFFFF;
-		Shader x = new LinearGradient(b.left, 0, b.right, 0, new int[]{none, color, color, none},
-				new float[]{0f, .07f, .7f, 1f}, Shader.TileMode.CLAMP);
-		Shader y = new LinearGradient(0, b.top, 0, b.bottom, new int[]{0, 0xFF000000, 0xFF000000, 0},
-				new float[]{0f, .35f, .75f, 1f}, Shader.TileMode.CLAMP);
-		p.setShader(new ComposeShader(x, y, PorterDuff.Mode.DST_IN));
+		// ortası koyu, her yana eriyen elips: köşesi ve kenarı yoktur (dikdörtgen karartı yazının arkasında kutu gibi duruyordu)
+		android.graphics.RadialGradient g = new android.graphics.RadialGradient(0, 0, 1, new int[]{color, YoldaStyle.alpha(color, (color >>> 24) / 255f * .6f), color & 0xFFFFFF},
+				new float[]{0f, .55f, 1f}, Shader.TileMode.CLAMP);
+		android.graphics.Matrix m = new android.graphics.Matrix();
+		m.setScale(b.width() * .5f, b.height() * .5f);
+		m.postTranslate(b.left + b.width() * .42f, b.exactCenterY());
+		g.setLocalMatrix(m);
+		p.setShader(g);
 	}
 
 	@Override

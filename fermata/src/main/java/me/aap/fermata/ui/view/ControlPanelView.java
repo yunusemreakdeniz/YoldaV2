@@ -364,12 +364,21 @@ public class ControlPanelView extends ConstraintLayout
 		View fb = a.getFloatingButton();
 		int delay = getStartDelay();
 
-		if (delay == 0) {
+		YoldaChannelRail rail = (v != null) ? YoldaChannelRail.shown(v) : null;
+		if (rail != null) { // kanal şeridinden geçildi: şerit ve düğmeler sürelerini doldurup birlikte kaybolur (ekranda takılı kalıyordu)
+			fb.setVisibility(GONE);
+			super.setVisibility(VISIBLE);
+			a.yoldaVideoUi(true);
+			hideTimer = new HideTimer(a, Math.max(3000, getTouchDelay()), false, info, fb, rail);
+			a.postDelayed(hideTimer, hideTimer.delay);
+		} else if (delay == 0) {
 			fb.setVisibility(GONE);
 			if (info != null) info.setVisibility(GONE);
 			super.setVisibility(GONE);
+			a.yoldaVideoUi(false);
 		} else {
-			fb.setVisibility(VISIBLE);
+			fb.setVisibility(YoldaStyle.DECK ? GONE : VISIBLE); // ortada duran yuvarlak ← yok
+			a.yoldaVideoUi(true);
 			if (info != null) info.setVisibility(VISIBLE);
 			super.setVisibility(VISIBLE);
 			hideTimer = new HideTimer(a, delay, false, info, fb);
@@ -528,7 +537,10 @@ public class ControlPanelView extends ConstraintLayout
 		}
 
 		int delay = getTouchDelay();
-		if (delay == 0) return false;
+		if (delay == 0) {
+			a.yoldaVideoUiFor(4000);
+			return false;
+		}
 
 		View info = video.getVideoInfoView();
 		View fb = a.getFloatingButton();
@@ -537,12 +549,15 @@ public class ControlPanelView extends ConstraintLayout
 		if (getVisibility() == VISIBLE) {
 			super.setVisibility(GONE);
 			fb.setVisibility(GONE);
+			hideTimer = null;
+			a.yoldaVideoUi(false);
 			if (!YoldaStyle.DECK && a.getPrefs().getSysBarsOnVideoTouchPref()) a.setFullScreen(true);
 			if (info != null) info.setVisibility(GONE);
 			rail.hide();
 		} else {
 			super.setVisibility(VISIBLE);
-			fb.setVisibility(VISIBLE);
+			fb.setVisibility(YoldaStyle.DECK ? GONE : VISIBLE);
+			a.yoldaVideoUi(true);
 			// Yolda: dokununca sistem çubukları açılmaz (görüntü ve düzen kayıyordu)
 			if (!YoldaStyle.DECK && a.getPrefs().getSysBarsOnVideoTouchPref()) a.setFullScreen(false);
 			if (info != null) info.setVisibility(VISIBLE);
@@ -587,7 +602,8 @@ public class ControlPanelView extends ConstraintLayout
 		View fb = a.getFloatingButton();
 		int delay = getSeekDelay();
 		super.setVisibility(VISIBLE);
-		fb.setVisibility(VISIBLE);
+		fb.setVisibility(YoldaStyle.DECK ? GONE : VISIBLE);
+		a.yoldaVideoUi(true);
 		if (info != null) info.setVisibility(VISIBLE);
 		clearFocus();
 		hideTimer = new HideTimer(a, delay, true, info, fb);
@@ -1154,8 +1170,10 @@ public class ControlPanelView extends ConstraintLayout
 			if (activity.getPrefs().getSysBarsOnVideoTouchPref()) activity.setFullScreen(true);
 			ControlPanelView.super.setVisibility(GONE);
 
+			activity.yoldaVideoUi(false);
 			for (View v : views) {
-				if (v != null) v.setVisibility(GONE);
+				if (v instanceof YoldaChannelRail r) r.hide();
+				else if (v != null) v.setVisibility(GONE);
 			}
 		}
 	}

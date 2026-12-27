@@ -123,7 +123,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 			old.bind(text, urgent);
 			return true;
 		}
-		YoldaAlertOverlay v = new YoldaAlertOverlay(cl.getContext(), leftOf(a, cl));
+		YoldaAlertOverlay v = new YoldaAlertOverlay(a, cl);
 		v.setTag(TAG_KEY, Boolean.TRUE);
 		v.bind(text, urgent);
 		ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, 0);
@@ -157,12 +157,18 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		return (host instanceof ViewGroup g) && (find(g) != null);
 	}
 
-	private YoldaAlertOverlay(Context ctx, int leftPx) {
-		super(ctx);
+	private final MainActivityDelegate act;
+
+	private YoldaAlertOverlay(MainActivityDelegate a, View host) {
+		super(host.getContext());
+		Context ctx = getContext();
+		act = a;
 		d = getResources().getDisplayMetrics().density;
 		setWillNotDraw(false);
 		setClickable(false); // camın dışına dokunuş alttaki ekrana geçer (sürerken düğmeler kilitlenmesin)
-		int avail = getResources().getDisplayMetrics().widthPixels - leftPx;
+		// ekranın değil kabın genişliği: kamera boşluğu olan telefonda kap ekrandan dar
+		int hostW = (host.getWidth() > 0) ? host.getWidth() : getResources().getDisplayMetrics().widthPixels;
+		int avail = hostW - leftOf(a, host);
 		boolean roomy = avail >= dp(460);
 		int box = dp(roomy ? 76 : 60);
 
@@ -236,12 +242,24 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		rl.rightMargin = dp(8);
 		card.addView(road, rl);
 
-		LayoutParams lp = new LayoutParams(Math.min(avail - dp(24), dp(680)), -2, Gravity.TOP | Gravity.LEFT);
-		lp.leftMargin = leftPx + (avail - lp.width) / 2;
+		LayoutParams lp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
 		lp.topMargin = YoldaStyle.cutoutTop(ctx) + dp(12);
 		addView(card, lp);
 		rim.setStyle(Paint.Style.STROKE);
 		rim.setStrokeWidth(dp(3));
+	}
+
+	/** Cam, sol sütundan kalan alanın ortasında; ölçü gerçek alandan (telefonda sağdan taşıyordu, 27 Ara). */
+	@Override
+	protected void onMeasure(int w, int h) {
+		int all = MeasureSpec.getSize(w);
+		if ((all > 0) && (getParent() instanceof View host)) {
+			int left = leftOf(act, host), room = all - left;
+			LayoutParams lp = (LayoutParams) card.getLayoutParams();
+			lp.width = Math.min(room - dp(24), dp(680));
+			lp.leftMargin = left + (room - lp.width) / 2;
+		}
+		super.onMeasure(w, h);
 	}
 
 	private void enter() {
@@ -304,6 +322,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		road.setVisibility((dist && !passed) ? VISIBLE : GONE);
 		road.set(1f - meters / Math.max(1f, from));
 		int sp = YoldaRadar.speed, over = (parts.limit() > 0) && (sp >= 0) ? (sp - parts.limit()) : Integer.MIN_VALUE;
+		if ((sp <= 0) && (over <= 0)) over = Integer.MIN_VALUE; // hız bilinmiyor ya da araç duruyor: "Hızın uygun" denmesin
 		slow.setVisibility((passed || (over == Integer.MIN_VALUE)) ? GONE : VISIBLE);
 		if (over > 0) slow.setText("−" + over + " km/s\nyavaşla");
 		else if (over != Integer.MIN_VALUE) slow.setText("Hızın\nuygun");

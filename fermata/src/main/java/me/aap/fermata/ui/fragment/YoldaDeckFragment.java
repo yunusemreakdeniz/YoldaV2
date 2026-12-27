@@ -820,6 +820,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 			@Override
 			public void onSeek(float f) {
+				if (playShownLast(a)) return; // duran şarkı baştan başlar
 				long d = dur.getAsLong();
 				if (d <= 0) return;
 				lastSeek = f;
@@ -1843,12 +1844,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phNowTag.setShadowLayer(dp(7), 0, dp(1), 0xFF000000);
 			phNowTag.setTextColor(0xFFF3F4F8);
 			nt.setPadding(0, dp(6), 0, dp(6));
-			nt.setBackground(new me.aap.fermata.ui.view.YoldaScrim(0x99000000));
+			nt.setBackground(new me.aap.fermata.ui.view.YoldaScrim(0x66000000));
 		}
 		nr.addView(nt, new LinearLayout.LayoutParams(0, -2, 1f));
 		opensPlayer(a, phNowPlate, "Çalanın kapağı: oynatıcıyı aç");
 		opensPlayer(a, nt, "Şimdi çalıyor: oynatıcıyı aç");
-		phPrev = nowCtl(ctx, R.drawable.yi_prev, "Önceki", v -> a.getMediaSessionCallback().onSkipToPrevious());
+		phPrev = nowCtl(ctx, R.drawable.yi_prev, "Önceki", v -> skipShown(a, -1));
 		nr.addView(phPrev, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		phPlay = roundButton(ctx, R.drawable.yi_play, "Oynat / duraklat", v -> {
 			var cb = a.getMediaSessionCallback();
@@ -1864,7 +1865,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams ppl = new LinearLayout.LayoutParams(dp(oneBuilt ? 66 : 60), dp(oneBuilt ? 66 : 60));
 		ppl.leftMargin = ppl.rightMargin = dp(oneBuilt ? 18 : 6);
 		nr.addView(phPlay, ppl);
-		phNext = nowCtl(ctx, R.drawable.yi_next, "Sonraki", v -> a.getMediaSessionCallback().onSkipToNext());
+		phNext = nowCtl(ctx, R.drawable.yi_next, "Sonraki", v -> skipShown(a, 1));
 		nr.addView(phNext, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		return nr;
 	}
@@ -4486,13 +4487,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			boolean tubeOn = (phTubeBox != null) && (phTubeBox.getVisibility() == View.VISIBLE);
 			songRow(any && !vid && !tubeOn && !gridBuilt && !panoBuiltWithVideo);
 			String by = (fake != null) ? fake[1] : (any && !vid && !live) ? YoldaNowPlaying.subOf(cb) : null; // sanatçı
-			phNowTag.setText(!any ? pickText() : (restNow != null) ? (restNow.kind() + " · " + YoldaPlayHistory.ago(restNow.at(), System.currentTimeMillis()))
+			YtMusic.Track rest = restTrack(ctx);
+			phNowTag.setText(!any ? pickText() : (rest != null) && (rest.artist() != null) && !rest.artist().isEmpty() ? rest.artist()
+					: (restNow != null) ? (restNow.kind() + " · " + YoldaPlayHistory.ago(restNow.at(), System.currentTimeMillis()))
 					: live ? ((vid ? "TV" : "Radyo") + " · canlı yayın") : ((by != null) && !by.isEmpty()) ? by : playing ? "Şimdi çalıyor" : "Kaldığın yer");
 			phNowTag.setTextColor(0xFFC5CBD8);
 			int cv = any ? View.VISIBLE : View.GONE;
 			// canlı yayında önceki / sonraki yer tutmaz (ada yer kalsın): görünmez ama yer tutan iki düğme dar alanda
 			// kanal adını "TRT…" diye kesiyordu
-			int skip = (live || (restNow != null)) ? View.GONE : cv;
+			int skip = (live || ((restNow != null) && (rest == null))) ? View.GONE : cv; // duran şarkıda da dururlar: orta kısım çalarkenki gibi kalır
 			if (phPrev != null) phPrev.setVisibility(skip);
 			if (phNext != null) phNext.setVisibility(skip);
 			if (phNowPlate != null) phNowPlate.setVisibility(panoBuiltWithVideo ? View.GONE : cv);
@@ -4540,8 +4543,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		if (phPlay != null) phPlay.setImageResource(playing ? R.drawable.yi_pause : R.drawable.yi_play);
 		if (phProgress != null) { // Panel: ilerleme (canlıda / süre bilinmiyorsa boş)
-			long dur = (fake != null) ? 213_000 : live ? 0 : YoldaNowPlaying.durationOf(pi);
-			float f = (fake != null) ? .4f : (dur > 0) ? Math.max(0f, Math.min(1f, YoldaNowPlaying.positionOf(cb) / (float) dur)) : 0f;
+			YtMusic.Track rest = restTrack(ctx); // duran şarkı: çizgi baştan, dokununca çalmaya başlar
+			long dur = (fake != null) ? 213_000 : live ? 0 : (rest != null) ? Math.max(rest.durationSec() * 1000, 1) : YoldaNowPlaying.durationOf(pi);
+			float f = (fake != null) ? .4f : ((dur > 0) && (rest == null)) ? Math.max(0f, Math.min(1f, YoldaNowPlaying.positionOf(cb) / (float) dur)) : 0f;
 			phProgress.setSeekable(dur > 0);
 			phProgress.setProgress(f);
 			if (!dashBuilt) phProgress.setVisibility((dur > 0) ? View.VISIBLE : View.GONE);
@@ -7360,10 +7364,33 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Harita seçimi hapı: Yolda'nın haritası / Google (ya da Waze); navigasyonla ortak ayar. */
-	private View mapSwitch(Context ctx) {
-		return NavFragment.mapSwitch(ctx, () -> {
+	private View mapSwitch(Context ctx, String type) {
+		return NavFragment.mapSwitch(ctx, () -> mapDest(ctx, type), () -> {
 			for (String ty : new String[]{YoldaDeck.TRAFFIC, YoldaDeck.PARK, YoldaDeck.PHARMACY, YoldaDeck.CHARGER}) refreshCard(ty);
 		});
+	}
+
+	/** Haritalı karttaki yer: "Google" seçilince yol oraya. */
+	@Nullable
+	private String mapDest(Context ctx, String type) {
+		double[] at = null;
+		switch (type) {
+			case YoldaDeck.TRAFFIC -> {
+				return trafficTo(ctx);
+			}
+			case YoldaDeck.PARK -> at = YoldaRadar.park(ctx);
+			case YoldaDeck.PHARMACY -> {
+				YoldaPharmacy.Near n = YoldaPharmacy.nearest(ctx);
+				if (n != null) at = new double[]{n.lat(), n.lon()};
+			}
+			case YoldaDeck.CHARGER -> {
+				List<YoldaNearby.Spot> l = NearbyFragment.lastChargers;
+				if (!l.isEmpty()) at = new double[]{l.get(0).lat(), l.get(0).lon()};
+			}
+			default -> {
+			}
+		}
+		return (at == null) ? null : String.format(java.util.Locale.ROOT, "%.6f,%.6f", at[0], at[1]);
 	}
 
 	private Spec mapOr(Context ctx, MainActivityDelegate a, YoldaDeck.Card c, java.util.function.Supplier<Spec> plain) {
@@ -7512,7 +7539,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (wide) { // yazı solda; sağ üstte harita seçimi
 			FrameLayout two = new FrameLayout(ctx);
 			two.addView(col, new FrameLayout.LayoutParams(Math.round(cardW * 0.44f), -1, Gravity.START));
-			if (!YoldaDeck.QUAKE.equals(type)) two.addView(mapSwitch(ctx), new FrameLayout.LayoutParams(dp(164), dp(52), Gravity.END | Gravity.TOP));
+			if (!YoldaDeck.QUAKE.equals(type)) two.addView(mapSwitch(ctx, type), new FrameLayout.LayoutParams(dp(164), dp(52), Gravity.END | Gravity.TOP));
 			s.body = two;
 		} else s.body = col;
 		s.dress = f -> {
@@ -12657,45 +12684,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaStyle.webNoToolbar = false;
 		Object f = a.showFragment(R.id.web_browser_fragment);
 		a.postBroadcastEvent(me.aap.utils.ui.activity.ActivityListener.FRAGMENT_CHANGED);
-		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
+		if (f != null) me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
 			try {
-				View tb = a.getToolBar();
-				android.widget.EditText e = (tb != null) ? findEdit(tb) : null;
-				if ((e == null) || !e.isShown()) {
-					YoldaLog.add("Tarayıcı: adres kutusu bulunamadı");
-					return;
-				}
-				e.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
-				e.setOnEditorActionListener((v, id, ev) -> {
-					String q = v.getText().toString().trim();
-					if (q.isEmpty() || (f == null)) return true;
-					// "ornek.com" gibi adresler aranmasın, açılsın
-					if (!q.contains(" ") && q.contains(".") && !q.contains("://")) q = "https://" + q;
-					HomeFragment.invokeLoadUrl(f, q);
-					v.clearFocus();
-					android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
-							v.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-					if (imm != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
-					return true;
-				});
-				me.aap.fermata.ui.view.YoldaSearchMic.activate(a, e);
-				e.selectAll();
+				f.getClass().getMethod("yoldaSearch").invoke(f);
 			} catch (Throwable ex) {
 				Log.e(ex, "Tarayıcı adres kutusu");
 			}
-		}, 350);
-	}
-
-	@androidx.annotation.Nullable
-	private static android.widget.EditText findEdit(View v) {
-		if (v instanceof android.widget.EditText e) return e;
-		if (v instanceof ViewGroup g) {
-			for (int i = 0; i < g.getChildCount(); i++) {
-				android.widget.EditText e = findEdit(g.getChildAt(i));
-				if (e != null) return e;
-			}
-		}
-		return null;
+		}, 250);
 	}
 
 	/** Favori / kanal kartını aç (Merhaba Yolda "favorilerimden … aç" da kullanır). @return açılabilen türdeyse true. */
@@ -13555,6 +13550,25 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 * Uygulama yeniden açılınca ▶ hiçbir şey yapmıyor, alana dokununca müzik çalar geliyordu.
 	 * @return açtıysa true
 	 */
+	/** Oynatıcı kartında duran şarkının kaydı (sanatçı, süre); çalan varken, yayında ve videoda null. */
+	@Nullable
+	private YtMusic.Track restTrack(Context ctx) {
+		YoldaPlayHistory.Entry e = restNow;
+		return ((e == null) || e.isLive() || e.isVideo()) ? null : MusicFragment.recentOf(ctx, e.id());
+	}
+
+	/** Önceki / sonraki: çalan yokken kartta duran şarkının son dinlenenlerdeki komşusu çalar. */
+	private void skipShown(MainActivityDelegate a, int dir) {
+		YtMusic.Track tr = (a.getCurrentPlayable() == null) ? restTrack(a.getContext()) : null;
+		if (tr != null) {
+			List<YtMusic.Track> rec = MusicFragment.recent(a.getContext());
+			MusicFragment.playTracks(a, rec, Math.floorMod(rec.indexOf(tr) + dir, rec.size()));
+			return;
+		}
+		if (dir < 0) a.getMediaSessionCallback().onSkipToPrevious();
+		else a.getMediaSessionCallback().onSkipToNext();
+	}
+
 	private boolean playShownLast(MainActivityDelegate a) {
 		var cb = a.getMediaSessionCallback();
 		if (cb.isPlaying() || (a.getCurrentPlayable() != null) || (restNow == null) || !YoldaNowPlaying.isStopped(cb)) return false;

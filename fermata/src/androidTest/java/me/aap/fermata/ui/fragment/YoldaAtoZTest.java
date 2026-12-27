@@ -887,6 +887,12 @@ public class YoldaAtoZTest {
 			});
 			waitIdle(1500);
 			View root = onMain(a -> ((android.app.Activity) a.getContext()).getWindow().getDecorView());
+			assertTrue("Düğmeler dokunmadan görünmemeli", onMain(a -> byDescShown(root, "Videoyu kapat")) == null);
+			onMain(a -> {
+				a.yoldaVideoUi(true); // ekrana dokunulmuş gibi
+				return null;
+			});
+			waitIdle(400);
 			View x = onMain(a -> byDescExact(root, "Videoyu kapat"));
 			assertNotNull("Tam ekran videoda ✕ olmalı", x);
 			float d = ctx().getResources().getDisplayMetrics().density;
@@ -964,6 +970,11 @@ public class YoldaAtoZTest {
 			});
 			waitIdle(1500);
 			View root = onMain(a -> ((android.app.Activity) a.getContext()).getWindow().getDecorView());
+			onMain(a -> {
+				a.yoldaVideoUi(true); // ekrana dokunulmuş gibi
+				return null;
+			});
+			waitIdle(400);
 			for (String desc : new String[]{"Geri", "Videoyu kapat"}) {
 				View v = onMain(a -> byDescShown(root, desc)); // gizli sayfa çubuğundaki "Geri" sayılmaz
 				assertTrue("Tam ekran videoda görünmeli: " + desc, (v != null) && onMain(a -> v.isShown()));

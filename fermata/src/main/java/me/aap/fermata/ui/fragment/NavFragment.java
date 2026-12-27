@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Supplier;
 import java.util.concurrent.Executors;
 
 import me.aap.fermata.R;
@@ -146,12 +147,15 @@ public class NavFragment extends MainActivityFragment {
 	private static boolean pendingTraffic, keyTold;
 
 	/** Harita seçimi hapı: Yolda / Google (Waze seçiliyse Waze). Bütün kartlar ve navigasyon aynı seçimi kullanır. */
-	static View mapSwitch(Context ctx, Runnable changed) {
+	static View mapSwitch(Context ctx, Supplier<String> dest, Runnable changed) {
 		boolean own = own(ctx);
 		LinearLayout l = YoldaKit.segmented(ctx, new String[]{"Yolda", waze(ctx) ? "Waze" : "Google"}, own ? 0 : 1, i -> {
-			if ((i == 0) == own(ctx)) return;
-			prefs(ctx).edit().putBoolean("nav_own", i == 0).apply();
-			changed.run();
+			String to = dest.get();
+			if ((i == 0) != own(ctx)) {
+				prefs(ctx).edit().putBoolean("nav_own", i == 0).apply();
+				changed.run();
+			}
+			if (i == 1) openReal(ctx, to);
 		});
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(16 * ctx.getResources().getDisplayMetrics().density);
@@ -159,6 +163,38 @@ public class NavFragment extends MainActivityFragment {
 		l.setBackground(g);
 		l.setTag("harita_secimi");
 		return l;
+	}
+
+	/** Test: gerçek uygulama açılmaz, istenen hedef ("" hedefsiz) buraya yazılır. */
+	@Nullable
+	@VisibleForTesting
+	static java.util.function.Consumer<String> realForTest;
+
+	/**
+	 * Google Haritalar'ın (Waze seçiliyse onun) kendisini açar (kullanıcı isteği 27 Ara): araçta Android Auto'nun
+	 * haritası, telefonda uygulama. Hedef verilirse yol tarifi başlar.
+	 */
+	static void openReal(Context ctx, @Nullable String dest) {
+		if (realForTest != null) {
+			realForTest.accept((dest == null) ? "" : dest);
+			return;
+		}
+		MainActivityDelegate a = MainActivityDelegate.get(ctx);
+		if (a.isCarActivityNotMirror()) {
+			if (!carNav(a, dest)) YoldaStyle.toast(ctx, "Android Auto haritayı açmadı: alttaki çubuktan harita düğmesine dokun");
+			return;
+		}
+		boolean waze = waze(ctx), has = (dest != null) && !dest.isBlank();
+		Intent i = has ? (waze ? new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?q=" + Uri.encode(dest) + "&navigate=yes")).setPackage(WAZE)
+				: new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(dest))).setPackage(MAPS))
+				: ctx.getPackageManager().getLaunchIntentForPackage(waze ? WAZE : MAPS);
+		try {
+			if (i == null) throw new android.content.ActivityNotFoundException();
+			if (has) YoldaMapsNav.onDestination(dest);
+			ctx.getApplicationContext().startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+		} catch (Exception ex) {
+			YoldaStyle.toast(ctx, (waze ? "Waze" : "Google Haritalar") + " bu telefonda açılamadı");
+		}
 	}
 
 	/** Hazır yer araması mı ("benzin istasyonu", "otopark"…). */
@@ -553,6 +589,8 @@ public class NavFragment extends MainActivityFragment {
 		}
 		webTarget = dest;
 		loadWeb(YoldaTraffic.mapsUrl(dest));
+		// araçta Google seçiliyken hedef seçilince yol Android Auto'nun haritasında başlar
+		if (getActivityDelegate().isCarActivityNotMirror() && !inAppMap(ctx)) openReal(ctx, dest);
 	}
 
 	private void switched() {
@@ -572,7 +610,7 @@ public class NavFragment extends MainActivityFragment {
 		int places = (goog && beside && (free - pw - g8 - 2 * (dp(52) + g8) >= dp(230))) ? 2 : 0; // kartlar yok: Ev ve İş üst satırda
 		if (places > 0) sw = Math.min(sw, free - pw - g8 - 2 * (dp(52) + g8));
 		if (goog) googlePane(ctx, top + dp(56) + g8 + (beside ? 0 : (dp(52) + g8)));
-		mapPill = mapSwitch(ctx, this::switched);
+		mapPill = mapSwitch(ctx, () -> webTarget.isEmpty() ? null : webTarget, this::switched);
 		over.addView(mapPill, at(pw, dp(52), Gravity.TOP | Gravity.START, beside ? (m + sw + g8) : m, top + (beside ? dp(2) : (dp(56) + g8)), 0, 0));
 		for (int i = 0; i < places; i++) {
 			String key = (i == 0) ? "nav_home" : "nav_work", name = (i == 0) ? "Ev" : "İş";

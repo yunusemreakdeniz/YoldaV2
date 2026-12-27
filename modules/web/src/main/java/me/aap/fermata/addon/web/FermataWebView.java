@@ -61,6 +61,10 @@ public class FermataWebView extends WebView
 	private FermataWebClient webClient;
 	private FermataChromeClient chrome;
 	private boolean keyNavigation;
+	/** Başlangıç sayfasına dönüldü: sıradaki sayfanın geçmişi boş başlar. */
+	boolean yoldaFresh;
+	private float tapX, tapY;
+	private boolean tap;
 
 	public FermataWebView(Context context) {
 		this(context, null);
@@ -328,6 +332,11 @@ public class FermataWebView extends WebView
 
 	protected void pageLoaded(String uri) {
 		addFocusHighlight();
+		if (uri.startsWith("about:")) return; // başlangıç sayfası: boş belge
+		if (yoldaFresh) { // başlangıç sayfasından yeni site: geri tuşu eski siteye değil başlangıca dönsün
+			yoldaFresh = false;
+			clearHistory();
+		}
 		getAddon().setLastUrl(uri);
 		getActivity().onSuccess(a -> {
 			ActivityFragment f = a.getActiveFragment();
@@ -400,7 +409,19 @@ public class FermataWebView extends WebView
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
 		if (isCar()) {
-			if (event.getAction() == ACTION_UP) checkTextInput();
+			switch (event.getActionMasked()) {
+				case MotionEvent.ACTION_DOWN -> {
+					tap = true;
+					tapX = event.getX();
+					tapY = event.getY();
+					if (!isKeyboardActive()) evaluateJavascript("window.__yoldaAct=document.activeElement;", null);
+				}
+				case MotionEvent.ACTION_MOVE -> tap &= Math.hypot(event.getX() - tapX, event.getY() - tapY)
+						< android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop() * 2f;
+				case ACTION_UP -> {
+					if (tap) checkTextInput(); // kaydırınca klavye açılmasın
+				}
+			}
 		}
 		return super.onTouchEvent(event);
 	}
@@ -408,14 +429,17 @@ public class FermataWebView extends WebView
 	private void checkTextInput() {
 		if (!BuildConfig.AUTO || isKeyboardActive()) return;
 
-		Log.d("checkTextInput");
-		loadUrl("javascript:\n" + "function checkInput() {\n" + "  var e =  document.activeElement;" +
-				"\n" + "  if (e == null) return;\n" +
-				// Yolda: çok satırlı kutular (textarea) ve her tür düzenlenebilir alan da (ChatGPT, arama kutuları)
-				"  if ((e instanceof HTMLInputElement) || (e instanceof HTMLTextAreaElement)) {\n" + "    " +
-				JS_EVENT + '(' + JS_EDIT + ", e.value);\n" +
-				"  } else if (e.isContentEditable) {\n" + "    " + JS_EVENT + '(' +
-				JS_EDIT + ", e.innerText);\n" + "  }\n" + "}\n" + "setTimeout(checkInput, 500);");
+		// Araç klavyesi yalnız dokunulan yazı kutusu için açılır: kutu bu dokunuşla seçildiyse ya da dokunuş kutunun
+		// üstündeyse. Önceden kendiliğinden odaklanan kutu (Google) varken sayfanın her yerine dokunuş klavye açıyordu.
+		// loadUrl("javascript:") kullanılmaz: dokunulan bağlantının açılmasını iptal edebiliyordu.
+		float fx = tapX / Math.max(1, getWidth()), fy = tapY / Math.max(1, getHeight());
+		evaluateJavascript("setTimeout(function(){var e=document.activeElement;if(!e)return;" +
+				"var t=(e instanceof HTMLInputElement)||(e instanceof HTMLTextAreaElement);if(!t&&!e.isContentEditable)return;" +
+				"if(t&&/^(button|submit|checkbox|radio|range|color|file|image|reset)$/.test(e.type))return;" +
+				"var vv=window.visualViewport,w=vv?vv.width:innerWidth,h=vv?vv.height:innerHeight," +
+				"x=" + fx + "*w+(vv?vv.offsetLeft:0),y=" + fy + "*h+(vv?vv.offsetTop:0),r=e.getBoundingClientRect();" +
+				"if(e===window.__yoldaAct&&(x<r.left-12||x>r.right+12||y<r.top-12||y>r.bottom+12))return;" +
+				JS_EVENT + '(' + JS_EDIT + ",t?e.value:e.innerText);},350);", null);
 	}
 
 	private void setTextInput(CharSequence text) {
@@ -439,11 +463,10 @@ public class FermataWebView extends WebView
 
 	protected void submitForm() {
 		if (!BuildConfig.AUTO) return;
-		loadUrl("""
-				javascript:
+		evaluateJavascript("""
 				var ae = document.activeElement;
 				if (ae.form != null) {
-				  ae.form.submit();
+				  if (ae.form.requestSubmit) ae.form.requestSubmit(); else ae.form.submit();
 				} else {
 				  var e = new KeyboardEvent('keydown',
 				  { code: 'Enter', key: 'Enter', keyCode: 13, view: window, bubbles: true });
@@ -451,7 +474,7 @@ public class FermataWebView extends WebView
 				  e = new KeyboardEvent('keyup',
 				  { code: 'Enter', key: 'Enter', keyCode: 13, view: window, bubbles: true });
 				  ae.dispatchEvent(e);
-				}""");
+				}""", null);
 	}
 
 	public void showKeyboard(String text) {

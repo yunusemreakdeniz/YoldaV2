@@ -84,7 +84,10 @@ public class YoldaOfflineTest {
 				a.getControlPanel().closePlayer();
 				return null;
 			});
-			for (YtMusic.Track t : YtOffline.list()) YtOffline.delete(t);
+			for (YtMusic.Track t : YtOffline.list()) {
+				YtOffline.delete(t);
+				me.aap.fermata.media.yt.YtPhoneCopy.delete(t.id());
+			}
 		} catch (Throwable ignore) {
 		}
 		if (server != null) server.close();
@@ -104,6 +107,10 @@ public class YoldaOfflineTest {
 		assertEquals("Dosya eksiksiz olmalı", 2L * server.data.length, YtOffline.totalBytes());
 		assertNotNull("Kapak da inmeli", YtOffline.localImage(a.thumb()));
 		assertTrue("Birden çok parça istenmeli: " + server.requests.get(), server.requests.get() >= 4);
+		if (me.aap.fermata.media.yt.YtPhoneCopy.allowed()) { // telefonun Müzik/Yolda klasöründe de durur
+			assertTrue("Telefon klasörüne kopya", waitFor(10_000, () -> me.aap.fermata.media.yt.YtPhoneCopy.has(a.id()) && me.aap.fermata.media.yt.YtPhoneCopy.has(b.id())));
+			Log.i("YoldaOffline", "Kopya: " + me.aap.fermata.media.yt.YtPhoneCopy.placeOf(a.id()));
+		}
 		server.close(); // bundan sonrası internetsiz
 
 		onMain(d -> d.showFragment(R.id.yolda_music));

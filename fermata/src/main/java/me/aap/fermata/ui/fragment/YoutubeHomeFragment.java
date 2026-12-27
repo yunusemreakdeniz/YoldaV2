@@ -29,6 +29,7 @@ import java.util.List;
 
 import me.aap.fermata.R;
 import me.aap.fermata.media.yt.YtMusic;
+import me.aap.fermata.media.yt.YtPicks;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.YoldaPane;
 import me.aap.fermata.ui.view.YoldaStrip;
@@ -41,10 +42,32 @@ import me.aap.utils.log.Log;
  * YouTube oynatıcısında (Fermata YouTube eklentisi) açılır.
  */
 public class YoutubeHomeFragment extends MainActivityFragment {
-	private static final String[][] CATS = {
-			{"Senin için", "türkiye gündem"}, {"Haber", "haber son dakika"}, {"Müzik", "türkçe müzik klip"},
-			{"Spor", "maç özetleri"}, {"Komedi", "komedi skeç"}, {"Belgesel", "belgesel türkçe"},
-			{"Çocuk", "çocuk çizgi film"}, {"Yemek", "yemek tarifleri"}, {"Otomobil", "otomobil inceleme"}};
+	private static final String HOME = "Senin için", NEWS = "Haber", SPORT = "Spor";
+	/** Karışıma günün konusu olarak giren konular (haber ayrı bölüm, çocuk ve spor yalnız kendi sekmesinde). */
+	private static final String[] MIX = {"Bilim ve belgesel", "Eğlence", "Tarih ve kültür", "Gezi", "Teknoloji", "Söyleşi"};
+	private static final long FRESH_MS = 2 * 60 * 60 * 1000L;
+
+	/** Bir bölüm: başlık ve videoları. */
+	private record Part(String title, List<YtMusic.Track> list) {
+	}
+
+	/** Son yüklenen sayfalar (sekme adı → bölümler): sayfaya dönünce beklenmez. */
+	private static final java.util.Map<String, List<Part>> pages = new java.util.HashMap<>();
+	private static final java.util.Map<String, Long> pagesAt = new java.util.HashMap<>();
+	/** Kartın altındaki "1,2 Mn izlenme · 3 gün önce". */
+	private static final java.util.Map<String, String> facts = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>() {
+		@Override
+		protected boolean removeEldestEntry(java.util.Map.Entry<String, String> e) {
+			return size() > 500;
+		}
+	});
+
+	private static List<String> tabs() {
+		List<String> l = new ArrayList<>();
+		l.add(HOME);
+		l.addAll(YtPicks.VIDEO.keySet());
+		return l;
+	}
 
 	private static String pendingQuery;
 
@@ -53,7 +76,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 	private LinearLayout grid;
 	private TextView status;
 	private EditText search;
-	private String chip = CATS[0][0];
+	private String chip = HOME;
 	private int seq;
 
 	/** Karttaki "Ara": sayfa açılınca arama kutusu hazır (klavye / araç klavyesi / sesle yazma). */
@@ -233,7 +256,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		}
 
 		showChips();
-		if (pendingQuery == null) load(CATS[0][0], CATS[0][1]);
+		if (pendingQuery == null) open((chip != null) ? chip : HOME);
 		return root;
 	}
 
@@ -294,16 +317,165 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 	private void showChips() {
 		Context ctx = requireContext();
 		chips.removeAllViews();
-		for (String[] c : CATS) {
-			boolean sel = c[0].equals(chip);
-			TextView v = text(ctx, c[0], 15, true, sel ? YoldaStrip.ink(ctx) : t.ink);
+		for (String c : tabs()) {
+			boolean sel = c.equals(chip);
+			TextView v = text(ctx, c, 15, true, sel ? YoldaStrip.ink(ctx) : t.ink);
 			v.setOnClickListener(x -> {
-				chip = c[0];
+				if (c.equals(chip)) pages.remove(c); // seçili sekmeye yeniden dokunuş: tazele
+				chip = c;
 				showChips();
-				load(c[0], c[1]);
+				open(c);
 			});
 			chips.tab(v, sel, 15);
 		}
+	}
+
+	/** Sekmenin sayfası: saklananı hemen, yoksa bölümler geldikçe. */
+	private void open(String tab) {
+		int s = ++seq;
+		Context ctx = requireContext();
+		status.setText("");
+		List<Part> old = pages.get(tab);
+		Long at = pagesAt.get(tab);
+		if ((old != null) && !old.isEmpty() && (at != null) && (System.currentTimeMillis() - at < FRESH_MS)) {
+			show(ctx, tab, old, true);
+			return;
+		}
+		grid.removeAllViews();
+		showCards(ctx, null);
+		status.setText("Yükleniyor…");
+		List<YtMusic.Track> watched = watched(ctx);
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		for (YtMusic.Track x : watched) seen.add(x.id());
+		long day = System.currentTimeMillis() / 86_400_000L;
+		boolean home = HOME.equals(tab), fresh = NEWS.equals(tab) || SPORT.equals(tab);
+		List<String> names = new ArrayList<>();
+		List<List<me.aap.utils.async.FutureSupplier<List<YtMusic.Found>>>> asks = new ArrayList<>();
+		if (home) {
+			if (!watched.isEmpty()) {
+				names.add("İzlediklerine benzer");
+				List<me.aap.utils.async.FutureSupplier<List<YtMusic.Found>>> l = new ArrayList<>();
+				for (YtMusic.Track x : watched.subList(0, Math.min(3, watched.size()))) l.add(YtMusic.relatedVideos(x));
+				asks.add(l);
+				List<String> fav = YtPicks.favorites(watched, 3);
+				if (!fav.isEmpty()) {
+					names.add("Sevdiğin kanallardan");
+					asks.add(find(fav));
+				}
+			}
+			names.add("Bugün senin için");
+			List<String> q = new ArrayList<>();
+			for (String m : YtPicks.pick(MIX, day, 5)) q.addAll(YtPicks.pick(YtPicks.VIDEO.get(m), day, 1));
+			asks.add(find(q));
+			names.add("Gündem");
+			asks.add(find(YtPicks.pick(YtPicks.VIDEO.get(NEWS), day, 2)));
+		} else {
+			names.add("");
+			asks.add(find(YtPicks.pick(YtPicks.VIDEO.get(tab), day, 4)));
+		}
+		Part[] got = new Part[names.size()];
+		int[] left = {names.size()};
+		for (int i = 0; i < got.length; i++) {
+			int k = i;
+			boolean news = fresh || "Gündem".equals(names.get(i));
+			gather(asks.get(i), lists -> {
+				for (List<YtMusic.Found> l : lists) for (YtMusic.Found f : l) facts.put(f.track().id(), YtPicks.facts(f));
+				for (Part p : got) if (p != null) for (YtMusic.Track x : p.list()) seen.add(x.id()); // bölümler arası tekrar olmasın
+				got[k] = new Part(names.get(k), YtPicks.videos(lists, seen, home ? 3 : 6, home ? 9 : 30, news));
+				if (--left[0] > 0) {
+					if (isAdded() && (s == seq)) show(ctx, tab, parts(got), false);
+					return;
+				}
+				List<Part> all = parts(got);
+				if (!all.isEmpty()) {
+					pages.put(tab, all);
+					pagesAt.put(tab, System.currentTimeMillis());
+				}
+				if (!isAdded() || (s != seq)) return;
+				if (all.isEmpty()) {
+					grid.removeAllViews();
+					stage.set(new ArrayList<>(), 0);
+					status.setText("Bağlantı sorunu");
+					return;
+				}
+				show(ctx, tab, all, true);
+			});
+		}
+	}
+
+	private static List<Part> parts(Part[] got) {
+		List<Part> l = new ArrayList<>();
+		for (Part p : got) if ((p != null) && !p.list().isEmpty()) l.add(p);
+		return l;
+	}
+
+	private static List<me.aap.utils.async.FutureSupplier<List<YtMusic.Found>>> find(List<String> queries) {
+		List<me.aap.utils.async.FutureSupplier<List<YtMusic.Found>>> l = new ArrayList<>();
+		for (String q : queries) l.add(YtMusic.findVideos(q));
+		return l;
+	}
+
+	/** Hepsi bitince (olmayanlar boş liste) ana iş parçacığında haber verir. */
+	static <T> void gather(List<me.aap.utils.async.FutureSupplier<List<T>>> asks, java.util.function.Consumer<List<List<T>>> done) {
+		List<List<T>> out = new ArrayList<>();
+		for (int i = 0; i < asks.size(); i++) out.add(new ArrayList<>());
+		int[] left = {asks.size()};
+		for (int i = 0; i < asks.size(); i++) {
+			int k = i;
+			asks.get(i).main().onCompletion((l, err) -> {
+				if (l != null) out.set(k, l);
+				if (--left[0] == 0) done.accept(out);
+			});
+		}
+	}
+
+	private void show(Context ctx, String tab, List<Part> parts, boolean all) {
+		if (parts.isEmpty()) return;
+		status.setText(all ? "" : "Yükleniyor…");
+		if ((stage.size() == 0) || all) {
+			List<YtMusic.Track> top = new ArrayList<>(); // sahnede bölümlerin en iyileri sırayla
+			for (int i = 0; top.size() < 8; i++) {
+				boolean any = false;
+				for (Part p : parts) {
+					if ((i >= p.list().size()) || (top.size() >= 8)) continue;
+					any = true;
+					top.add(p.list().get(i));
+				}
+				if (!any) break;
+			}
+			fillStage(top, HOME.equals(tab) ? "Öne çıkan" : tab);
+		}
+		grid.removeAllViews();
+		for (Part p : parts) {
+			if (!p.title().isEmpty()) {
+				TextView h = text(ctx, p.title(), 19, true, t.ink);
+				h.setPadding(dp(2), dp((grid.getChildCount() == 0) ? 0 : 20), 0, dp(10));
+				grid.addView(h);
+			}
+			addCards(ctx, p.list());
+		}
+	}
+
+	/** Ana ekrandaki kartın önerileri eskiyse arkada tazelenir. */
+	private static void refreshPicks(Context ctx) {
+		android.content.SharedPreferences p = store(ctx);
+		long now = System.currentTimeMillis();
+		if (now - p.getLong("yt_picks_at", 0) < 8 * 60 * 60 * 1000L) return;
+		p.edit().putLong("yt_picks_at", now).apply();
+		List<YtMusic.Track> w = watched(ctx);
+		List<me.aap.utils.async.FutureSupplier<List<YtMusic.Found>>> asks = new ArrayList<>();
+		if (!w.isEmpty()) asks.add(YtMusic.relatedVideos(w.get(0)));
+		long day = now / 86_400_000L;
+		List<String> q = new ArrayList<>(YtPicks.favorites(w, 1));
+		for (String m : YtPicks.pick(MIX, day + 1, 3)) q.addAll(YtPicks.pick(YtPicks.VIDEO.get(m), day + 1, 1));
+		asks.addAll(find(q));
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		for (YtMusic.Track x : w) seen.add(x.id());
+		gather(asks, l -> {
+			List<YtMusic.Track> best = YtPicks.videos(l, seen, 2, 8, false);
+			if (best.isEmpty()) p.edit().remove("yt_picks_at").apply(); // internet yok: sonra yeniden
+			else p.edit().putString("yt_picks", MusicFragment.encode(best, 8)).apply();
+		});
 	}
 
 	private void load(String title, String query) {
@@ -325,10 +497,8 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 				}
 				return;
 			}
-			boolean isCat = false; // seçili konu zaten çipte görünüyor: iki kez yazmasın; aramada aranan görünür
-			for (String[] c : CATS) isCat |= c[0].equals(title);
-			status.setText(isCat ? "" : title);
-			fillStage(list, isCat ? "Öne çıkan" : "Aradığın");
+			status.setText(title);
+			fillStage(list, "Aradığın");
 			showCards(ctx, list);
 		});
 	}
@@ -349,7 +519,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 	private void fillStage(List<YtMusic.Track> list, String tag) {
 		List<me.aap.fermata.ui.view.YoldaStage.Item> out = new ArrayList<>();
 		if ("Öne çıkan".equals(tag) && !list.isEmpty() && (getContext() != null))
-			store(getContext()).edit().putString("yt_picks", MusicFragment.encode(list, 8)).apply();
+			store(getContext()).edit().putString("yt_picks", MusicFragment.encode(list, 8)).putLong("yt_picks_at", System.currentTimeMillis()).apply();
 		for (YtMusic.Track tr : list.subList(0, Math.min(8, list.size()))) {
 			out.add(new me.aap.fermata.ui.view.YoldaStage.Item(tr.title(), tr.artist(),
 					(tr.durationSec() > 0) ? (tag + " · " + MusicFragment.fmt(tr.durationSec())) : tag, picture(getActivityDelegate().getLib(), tr), 0xFFB91C1C, () -> play(tr)));
@@ -363,6 +533,10 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 	 */
 	private void showCards(Context ctx, @Nullable List<YtMusic.Track> list) {
 		grid.removeAllViews();
+		addCards(ctx, list);
+	}
+
+	private void addCards(Context ctx, @Nullable List<YtMusic.Track> list) {
 		int n = (list == null) ? 4 : list.size();
 		List<View> cells = new java.util.ArrayList<>();
 		for (int i = 0; i < n; i++) cells.add((list == null) ? placeholder(ctx) : card(ctx, list.get(i)));
@@ -425,8 +599,9 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		title.setEllipsize(TextUtils.TruncateAt.END);
 		title.setPadding(dp(2), dp(8), dp(2), 0);
 		c.addView(title);
-		TextView ch = text(ctx, (tr.artist() != null) ? tr.artist() : "", 13, false, t.muted);
-		ch.setMaxLines(1);
+		String fact = facts.get(tr.id());
+		TextView ch = text(ctx, ((tr.artist() != null) ? tr.artist() : "") + (((fact == null) || fact.isEmpty()) ? "" : ("\n" + fact)), 13, false, t.muted);
+		ch.setMaxLines(2);
 		ch.setEllipsize(TextUtils.TruncateAt.END);
 		ch.setPadding(dp(2), dp(2), dp(2), 0);
 		c.addView(ch);
@@ -466,11 +641,13 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		return MusicFragment.recentParse(store(ctx).getString("yt_recent", "[]"));
 	}
 
-	/** Ana sayfadaki YouTube kartı için: son izlenenler, ardından sayfanın son önerileri (ağ isteği yok). */
+	/** Ana sayfadaki YouTube kartı için: en son izlenen, öneriler, sonra öteki izlenenler (öneriler 8 saatte bir arkada tazelenir). */
 	static List<YtMusic.Track> picks(Context ctx) {
-		List<YtMusic.Track> l = watched(ctx);
-		if (l.size() > 4) l = new ArrayList<>(l.subList(0, 4));
-		for (YtMusic.Track t : MusicFragment.recentParse(store(ctx).getString("yt_picks", "[]"))) {
+		refreshPicks(ctx);
+		List<YtMusic.Track> w = watched(ctx), l = new ArrayList<>(w.subList(0, Math.min(1, w.size())));
+		List<YtMusic.Track> more = new ArrayList<>(MusicFragment.recentParse(store(ctx).getString("yt_picks", "[]")));
+		more.addAll(w);
+		for (YtMusic.Track t : more) {
 			if (l.size() >= 8) break;
 			boolean dup = false;
 			for (YtMusic.Track x : l) dup |= x.id().equals(t.id());
@@ -483,7 +660,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		List<YtMusic.Track> w = watched(requireContext());
 		w.removeIf(x -> x.id().equals(tr.id()));
 		w.add(0, tr);
-		store(requireContext()).edit().putString("yt_recent", MusicFragment.encode(w, 10)).apply();
+		store(requireContext()).edit().putString("yt_recent", MusicFragment.encode(w, 40)).apply();
 		open(getActivityDelegate(), tr);
 	}
 

@@ -2,58 +2,47 @@ package me.aap.fermata.ui.view;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.res.ColorStateList;
-import android.graphics.drawable.GradientDrawable;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
+import android.widget.HorizontalScrollView;
 
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import me.aap.fermata.R;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.YoldaLog;
 
 /**
- * Yayında videoya dokununca sağda, videonun üstünde açılan kanal şeridi: kaydırılır, dokunulan kanala geçilir.
- * Kontrollerle birlikte gizlenir. Yalnız TV kanalı çalarken görünür (YouTube videosu, film vb. değil).
+ * Yayında videoya dokununca görüntünün altında, oynatıcı çubuğunun üstünde açılan kanal şeridi: yana kaydırılır,
+ * dokunulan kanala geçilir. Kontrollerle birlikte gizlenir; görüntünün ortası açık kalır (önceden sağdaki liste
+ * ekranın üçte birini kapatıyordu). Yalnız TV kanalı çalarken görünür (YouTube videosu, film vb. değil).
  */
 @SuppressLint("ViewConstructor")
 public final class YoldaChannelRail extends FrameLayout {
 	private final LinearLayout list;
-	private final ScrollView scroll;
+	private final HorizontalScrollView scroll;
 	@Nullable
 	private String shownFor;
 
 	private YoldaChannelRail(Context ctx) {
 		super(ctx);
 		setClickable(true);
-		// Koyu, okunaklı panel: altındaki görüntü satırlara karışmaz
-		GradientDrawable bg = new GradientDrawable();
-		bg.setCornerRadius(dp(22));
-		bg.setColor(0xE6101218);
-		bg.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
-		YoldaGlass.paint(this, bg);
-		setClipToOutline(true);
-		setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
-		scroll = new ScrollView(ctx);
-		scroll.setVerticalScrollBarEnabled(false);
+		scroll = new HorizontalScrollView(ctx);
+		scroll.setHorizontalScrollBarEnabled(false);
+		scroll.setHorizontalFadingEdgeEnabled(true);
+		scroll.setFadingEdgeLength(dp(24));
 		scroll.setClipToPadding(false);
-		scroll.setPadding(dp(8), dp(8), dp(8), dp(8));
+		scroll.setPadding(dp(4), 0, dp(4), 0);
 		list = new LinearLayout(ctx);
-		list.setOrientation(LinearLayout.VERTICAL);
-		scroll.addView(list, new ScrollView.LayoutParams(-1, -2));
+		list.setOrientation(LinearLayout.HORIZONTAL);
+		scroll.addView(list, new LayoutParams(-2, -1));
 		addView(scroll, new LayoutParams(-1, -1));
 		setContentDescription("Kanal listesi");
 	}
@@ -71,14 +60,40 @@ public final class YoldaChannelRail extends FrameLayout {
 		return r;
 	}
 
+	/** Görünen şerit; yoksa ya da gizliyse null. */
+	@Nullable
+	public static YoldaChannelRail shown(ViewGroup video) {
+		for (int i = 0; i < video.getChildCount(); i++)
+			if ((video.getChildAt(i) instanceof YoldaChannelRail r) && (r.getVisibility() == VISIBLE)) return r;
+		return null;
+	}
+
 	private static FrameLayout.LayoutParams railLp(ViewGroup video) {
 		float d = video.getResources().getDisplayMetrics().density;
-		int w = video.getWidth();
-		int rw = Math.round(Math.min(320 * d, Math.max(230 * d, w * 0.32f)));
-		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(rw, -1, Gravity.END);
-		lp.bottomMargin = lp.rightMargin = Math.round(12 * d);
-		lp.topMargin = Math.round((12 + 56 + 12) * d); // sağ üstteki video düğmelerinin (kalite, büyüt, kapat) altından
+		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, Math.round(HEIGHT * d), Gravity.BOTTOM);
+		lp.leftMargin = lp.rightMargin = Math.round(8 * d);
+		lp.bottomMargin = Math.round(12 * d);
 		return lp;
+	}
+
+	/** Şeridin yüksekliği ve karosunun eni, dp. */
+	private static final int HEIGHT = 84, TILE = 112;
+
+	/** Alttaki oynatıcı çubuğu görünürken hemen üstünde durur. */
+	private void place(MainActivityDelegate a) {
+		if (!(getParent() instanceof ViewGroup p) || !(getLayoutParams() instanceof FrameLayout.LayoutParams lp)) return;
+		int want = dp(12);
+		View bar = a.getControlPanel();
+		if ((bar != null) && (bar.getVisibility() == VISIBLE) && (bar.getHeight() > 0)) {
+			int[] v = new int[2], c = new int[2];
+			p.getLocationInWindow(v);
+			bar.getLocationInWindow(c);
+			int over = v[1] + p.getHeight() - c[1];
+			if ((over > 0) && (over < p.getHeight() / 2)) want = over + dp(8);
+		}
+		if (lp.bottomMargin == want) return;
+		lp.bottomMargin = want;
+		setLayoutParams(lp);
 	}
 
 	/** Testler için: şeritteki kanal sayısı (görünürse). */
@@ -101,9 +116,9 @@ public final class YoldaChannelRail extends FrameLayout {
 			setVisibility(GONE);
 			return;
 		}
-		ViewGroup p = (ViewGroup) getParent();
-		if (p != null) setLayoutParams(railLp(p));
 		setVisibility(VISIBLE);
+		place(a);
+		post(() -> place(a)); // çubuk da şimdi görünür oldu: yeri yerleşimden sonra belli
 		setAlpha(0f);
 		animate().alpha(1f).setDuration(160).start(); // yerinde belirir (kayma yok)
 		if (cur.getId().equals(shownFor) && (list.getChildCount() > 0)) {
@@ -173,41 +188,8 @@ public final class YoldaChannelRail extends FrameLayout {
 		list.removeAllViews();
 		Context ctx = getContext();
 		for (MediaLib.PlayableItem pi : l) {
-			LinearLayout row = new LinearLayout(ctx);
-			row.setOrientation(LinearLayout.HORIZONTAL);
-			row.setGravity(Gravity.CENTER_VERTICAL);
-			row.setPadding(dp(8), dp(6), dp(10), dp(6));
-			row.setMinimumHeight(dp(60));
-			row.setClipToOutline(true);
-			row.setClickable(true);
-			row.setFocusable(true);
+			YoldaStationTile row = new YoldaStationTile(ctx, pi.getName(), me.aap.fermata.ui.fragment.ChannelsFragment.color(pi.getName()), false, true);
 			row.setTag(pi.getId());
-			row.setContentDescription(pi.getName());
-			FrameLayout plate = new FrameLayout(ctx);
-			GradientDrawable pb = new GradientDrawable();
-			pb.setCornerRadius(dp(10));
-			pb.setColor(0xF2FFFFFF);
-			plate.setBackground(pb);
-			plate.setClipToOutline(true);
-			ImageView ph = new ImageView(ctx);
-			ph.setImageResource(R.drawable.yi_tv);
-			ph.setImageTintList(ColorStateList.valueOf(0x44000000));
-			ph.setPadding(dp(10), dp(10), dp(10), dp(10));
-			plate.addView(ph, new FrameLayout.LayoutParams(-1, -1));
-			ImageView logo = new ImageView(ctx);
-			logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-			logo.setPadding(dp(5), dp(5), dp(5), dp(5));
-			plate.addView(logo, new FrameLayout.LayoutParams(-1, -1));
-			row.addView(plate, new LinearLayout.LayoutParams(dp(64), dp(44)));
-			TextView name = new TextView(ctx);
-			name.setText(pi.getName());
-			name.setTextColor(0xFFFFFFFF);
-			name.setTextSize(15);
-			name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-			name.setSingleLine(true);
-			name.setEllipsize(TextUtils.TruncateAt.END);
-			name.setPadding(dp(12), 0, 0, 0);
-			row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
 			row.setOnClickListener(v -> {
 				YoldaStyle.haptic(v);
 				YoldaLog.add("Kanal şeridi: " + pi.getName());
@@ -216,15 +198,13 @@ public final class YoldaChannelRail extends FrameLayout {
 				a.getBody().playItem(pi);
 				a.getControlPanel().keepVideoControls();
 			});
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-			lp.bottomMargin = dp(6);
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(TILE), -1);
+			if (list.getChildCount() > 0) lp.leftMargin = dp(8);
 			list.addView(row, lp);
 			pi.getIconUri().main().onSuccess(u -> {
 				if (u == null) return;
 				a.getLib().getBitmap(u.toString(), true, true).main().onSuccess(b -> {
-					if (b == null) return;
-					logo.setImageBitmap(b);
-					ph.setVisibility(INVISIBLE);
+					if (b != null) row.setLogo(b);
 				});
 			});
 		}
@@ -237,15 +217,11 @@ public final class YoldaChannelRail extends FrameLayout {
 		for (int i = 0; i < list.getChildCount(); i++) {
 			View r = list.getChildAt(i);
 			boolean on = id.equals(r.getTag());
-			GradientDrawable g = new GradientDrawable();
-			g.setCornerRadius(dp(14));
-			g.setColor(on ? 0x33FFFFFF : 0x0FFFFFFF);
-			if (on) g.setStroke(dp(2), 0xE6FFFFFF);
-			YoldaGlass.paintSoft(r, g);
+			if (r instanceof YoldaStationTile t) t.setPlaying(on);
 			if (on) sel = r;
 		}
 		View s = sel;
-		if (s != null) scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, s.getTop() - scroll.getHeight() / 3)));
+		if (s != null) scroll.post(() -> scroll.smoothScrollTo(Math.max(0, (s.getLeft() + s.getRight() - scroll.getWidth()) / 2), 0));
 	}
 
 	private int dp(int v) {

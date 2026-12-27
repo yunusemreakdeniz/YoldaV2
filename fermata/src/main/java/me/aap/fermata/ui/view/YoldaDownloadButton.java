@@ -62,7 +62,7 @@ public final class YoldaDownloadButton extends androidx.appcompat.widget.AppComp
 				YoldaStyle.toast(ctx, "İndirildi. Silmek için bir kez daha dokunun");
 			} else {
 				YtOffline.delete(t);
-				YoldaStyle.toast(ctx, "İndirilenlerden silindi");
+				YoldaStyle.toast(ctx, me.aap.fermata.media.yt.YtPhoneCopy.has(t.id()) ? "Yolda'dan silindi, telefondaki kopyası duruyor" : "İndirilenlerden silindi");
 			}
 		} else if (YtOffline.progress(t) >= 0) {
 			YtOffline.cancel(t);
@@ -75,7 +75,8 @@ public final class YoldaDownloadButton extends androidx.appcompat.widget.AppComp
 	public static void startDownload(Context ctx, YtMusic.Track t) {
 		Context app = ctx.getApplicationContext();
 		YoldaStyle.toast(ctx, "İndiriliyor: " + t.title());
-		YtOffline.download(t, (tr, err) -> YoldaStyle.toast(app, (err == null) ? ("İndirildi: " + tr.title())
+		YtOffline.download(t, (tr, err) -> YoldaStyle.toast(app, (err == null) ? ("İndirildi: " + tr.title()
+				+ (me.aap.fermata.media.yt.YtPhoneCopy.has(tr.id()) ? (" · telefonda " + me.aap.fermata.media.yt.YtPhoneCopy.PLACE) : ""))
 				: ("İndirilemedi: " + why(err))));
 	}
 

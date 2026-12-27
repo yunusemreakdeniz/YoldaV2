@@ -34,8 +34,8 @@ import me.aap.utils.app.App;
 import me.aap.utils.log.Log;
 
 /**
- * İndirilen şarkılar: internet yokken de çalar. Dosyalar uygulamanın kendi alanında durur (başka uygulamalar
- * görmez, yedeğe girmez); uygulama silinince onlar da silinir. Aynı anda tek şarkı iner, öbürleri sırada bekler.
+ * İndirilen şarkılar: internet yokken de çalar. Yolda'nın çaldığı dosyalar uygulamanın kendi alanında durur; bir
+ * kopyası telefonun Müzik/Yolda klasörüne de konur ({@link YtPhoneCopy}). Aynı anda tek şarkı iner, öbürleri sırada bekler.
  * Liste ana iş parçacığından okunur; indirme arkada yürür, haberler ana iş parçacığında verilir.
  */
 public final class YtOffline {
@@ -232,14 +232,9 @@ public final class YtOffline {
 		synchronized (jobs) {
 			if (jobs.containsKey(t.id())) return;
 			jobs.put(t.id(), j);
-			if (worker == null) worker = Executors.newSingleThreadExecutor(r -> {
-				Thread th = new Thread(r, "yolda-indir");
-				th.setPriority(Thread.MIN_PRIORITY); // müzik ve ekran takılmasın
-				return th;
-			});
 		}
 		fire(t.id(), true);
-		worker.submit(() -> {
+		worker().submit(() -> {
 			Throwable err = null;
 			try {
 				if (!j.canceled) run(j, from);
@@ -253,6 +248,35 @@ public final class YtOffline {
 			fire(t.id(), true);
 			Throwable res = err;
 			if ((done != null) && !j.canceled) new Handler(Looper.getMainLooper()).post(() -> done.done(t, res));
+		});
+	}
+
+	private static ExecutorService worker() {
+		synchronized (jobs) {
+			if (worker == null) worker = Executors.newSingleThreadExecutor(r -> {
+				Thread th = new Thread(r, "yolda-indir");
+				th.setPriority(Thread.MIN_PRIORITY); // müzik ve ekran takılmasın
+				return th;
+			});
+			return worker;
+		}
+	}
+
+	/** Daha önce inmiş şarkıların telefondaki kopyası eksikse tamamlar (arkada, sırayla). */
+	public static void copyMissing() {
+		if (!YtPhoneCopy.enabled() || !YtPhoneCopy.allowed()) return;
+		List<Entry> l = new ArrayList<>();
+		load();
+		synchronized (entries) {
+			for (Entry e : entries.values()) if (!YtPhoneCopy.has(e.track().id())) l.add(e);
+		}
+		if (l.isEmpty()) return;
+		worker().submit(() -> {
+			for (Entry e : l) {
+				if (dir().getUsableSpace() < KEEP_FREE + e.size()) return;
+				if (has(e.track())) YtPhoneCopy.copy(e.track(), new File(dir(), e.file()));
+			}
+			fire("", true);
 		});
 	}
 
@@ -295,6 +319,8 @@ public final class YtOffline {
 				put(e);
 				save();
 			}
+			YtPhoneCopy.copy(e.track(), f);
+			if (j.canceled) YtPhoneCopy.delete(t.id());
 		} finally {
 			part.delete();
 		}

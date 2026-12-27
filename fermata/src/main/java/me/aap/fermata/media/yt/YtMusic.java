@@ -68,6 +68,55 @@ public final class YtMusic {
 		return search(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS);
 	}
 
+	/** Aramada bulunan video: öneri sıralaması için izlenme sayısı (-1 bilinmiyor) ve kaç günlük olduğu (-1). */
+	public record Found(Track track, long views, int days, boolean live, boolean shorts) {
+	}
+
+	/** Video araması, sıralama bilgileriyle. */
+	public static FutureSupplier<List<Found>> findVideos(String query) {
+		return YtMusic.<Found>run(query, () -> {
+			SearchExtractor ex = ServiceList.YouTube.getSearchExtractor(query,
+					Collections.singletonList(YoutubeSearchQueryHandlerFactory.VIDEOS), "");
+			ex.fetchPage();
+			return found(ex.getInitialPage().getItems());
+		});
+	}
+
+	/** Bir videonun yanında YouTube'un önerdikleri. */
+	public static FutureSupplier<List<Found>> relatedVideos(Track t) {
+		return YtMusic.<Found>run(t.id(), () -> {
+			org.schabi.newpipe.extractor.stream.StreamExtractor ex = ServiceList.YouTube.getStreamExtractor(streamUrl(t));
+			ex.fetchPage();
+			org.schabi.newpipe.extractor.InfoItemsCollector<? extends InfoItem, ?> c = ex.getRelatedItems();
+			return (c == null) ? new ArrayList<>() : found(c.getItems());
+		});
+	}
+
+	private static List<Found> found(List<? extends InfoItem> items) {
+		List<Found> out = new ArrayList<>();
+		for (InfoItem i : items) {
+			if (!(i instanceof StreamInfoItem s)) continue;
+			Track t = new Track(s.getUrl(), s.getName(), s.getUploaderName(), bestImage(s.getThumbnails()), Math.max(0, s.getDuration()));
+			String ty = String.valueOf(s.getStreamType());
+			out.add(new Found(t, s.getViewCount(), YtPicks.days(s.getTextualUploadDate()), ty.contains("LIVE"), s.isShortFormContent()));
+		}
+		return out;
+	}
+
+	private static <T> FutureSupplier<List<T>> run(String what, java.util.concurrent.Callable<List<T>> c) {
+		Promise<List<T>> p = new Promise<>();
+		App.get().getExecutor().submit(() -> {
+			try {
+				init();
+				p.complete(c.call());
+			} catch (Throwable ex) {
+				Log.w(ex, "Öneri alınamadı: ", what);
+				p.completeExceptionally(ex);
+			}
+		});
+		return p;
+	}
+
 	private static FutureSupplier<List<Track>> search(String query, String filter) {
 		Promise<List<Track>> p = new Promise<>();
 		App.get().getExecutor().submit(() -> {

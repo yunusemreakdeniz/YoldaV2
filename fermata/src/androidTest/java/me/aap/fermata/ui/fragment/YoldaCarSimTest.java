@@ -1806,7 +1806,8 @@ public class YoldaCarSimTest {
 			String js = MusicFragment.encode(tr, 9);
 			onlyTheseCards();
 			sp.edit().putString(YoldaDeckFragment.PREF_DECK, d.encode()).putString("phone_order", new org.json.JSONArray(java.util.Arrays.asList(types)).toString())
-					.putString("ytm_recent", js).putString("yt_recent", MusicFragment.encode(tr.subList(1, 3), 9)).putString("yt_picks", js).commit();
+					.putString("ytm_recent", js).putString("yt_recent", MusicFragment.encode(tr.subList(1, 3), 9)).putString("yt_picks", js)
+					.putLong("yt_picks_at", System.currentTimeMillis()).commit(); // arkada tazelenmesin
 			carSize("859x396");
 			if (scenario == null) scenario = ActivityScenario.launch(MainActivity.class);
 			waitIdle(3000);
@@ -1986,7 +1987,10 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(4000);
 				navShot(nm + "_1yolda", "EXPLORE", fails);
+				String[] real = new String[1]; // Google'ın kendisi de açılır (kullanıcı isteği 27 Ara); testte yalnız çağrı sayılır
+				NavFragment.realForTest = x -> real[0] = x;
 				pickMap("Google");
+				if (real[0] == null) fails.add(nm + ": Google'a dokununca Google Haritalar açılmadı");
 				android.os.SystemClock.sleep(9000);
 				navShot(nm + "_2google", "EXPLORE", fails);
 				String u = onMain(a -> nav(a).googleForTest());
@@ -2010,6 +2014,7 @@ public class YoldaCarSimTest {
 				navShot(nm + "_4geri", "EXPLORE", fails);
 			}
 		} finally {
+			NavFragment.realForTest = null;
 			NearbyFragment.lastChargers = chargers;
 			YoldaCardMap.routeForTest(ev, null);
 			eta.remove(ev);

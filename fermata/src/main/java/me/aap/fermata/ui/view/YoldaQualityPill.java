@@ -18,8 +18,8 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
 
 /**
  * Video izlerken sağ üstte kalite düğmesi ("480p ▾"): dokununca 360p · 480p · 720p · 1080p · Otomatik açılır,
- * seçilen kalite çalan videoya (TV ve YouTube) hemen uygulanır. Bir süre dokunulmazsa soluklaşır, videoyu
- * kapatmaz; video ekrandan kalkınca kendisi de kalkar.
+ * seçilen kalite çalan videoya (TV ve YouTube) hemen uygulanır. Öteki video düğmeleri gibi yalnız ekrana dokununca
+ * görünür; YouTube sayfasında (tam ekran değilken) durur ve soluklaşır. Video ekrandan kalkınca kendisi de kalkar.
  */
 @SuppressLint("ViewConstructor")
 public class YoldaQualityPill extends LinearLayout {
@@ -49,7 +49,7 @@ public class YoldaQualityPill extends LinearLayout {
 		if (want && (cur == null)) {
 			YoldaQualityPill p = new YoldaQualityPill(a);
 			cl.addView(p, p.params(cl));
-			p.poke();
+			p.sync(false);
 		} else if (!want && (cur != null)) {
 			cl.removeView(cur);
 		} else if (cur != null) { // düğmeler yer değiştirdi (tam ekran / alan): yine onların solunda
@@ -57,6 +57,7 @@ public class YoldaQualityPill extends LinearLayout {
 			ViewGroup.LayoutParams old = cur.getLayoutParams();
 			if (!(old instanceof ConstraintLayout.LayoutParams o) || (o.endToStart != lp.endToStart) || (o.endToEnd != lp.endToEnd)
 					|| (o.topMargin != lp.topMargin) || (o.rightMargin != lp.rightMargin)) cur.setLayoutParams(lp);
+			cur.sync(true);
 		}
 	}
 
@@ -87,9 +88,34 @@ public class YoldaQualityPill extends LinearLayout {
 		return null;
 	}
 
-	/** Görünür yap, birkaç saniye sonra soluklaştır. */
+	/** Son uygulanan durum: 1 tam ekranda görünür, 2 tam ekranda gizli, 3 YouTube sayfası. */
+	private int state;
+
+	private void sync(boolean anim) {
+		int s = !a.isVideoMode() ? 3 : a.isYoldaVideoUi() ? 1 : 2;
+		if (s == state) return;
+		state = s;
+		removeCallbacks(dim);
+		if (s == 3) {
+			animate().cancel();
+			setVisibility(VISIBLE);
+			poke();
+			return;
+		}
+		if ((s == 2) && open) {
+			open = false;
+			render();
+		}
+		MainActivityDelegate.videoUi(this, s == 1, anim);
+	}
+
+	/** Görünür yap, birkaç saniye sonra soluklaştır. Tam ekranda: düğmelerin süresi uzar. */
 	private void poke() {
 		removeCallbacks(dim);
+		if (a.isVideoMode()) {
+			a.getControlPanel().keepVideoControls();
+			return;
+		}
 		animate().alpha(1f).setDuration(150).start();
 		postDelayed(dim, 4000);
 	}

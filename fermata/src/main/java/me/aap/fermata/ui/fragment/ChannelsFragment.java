@@ -1,6 +1,5 @@
 package me.aap.fermata.ui.fragment;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -10,7 +9,6 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -157,7 +155,8 @@ public class ChannelsFragment extends MainActivityFragment {
 			bypassOnce();
 			a.showFragment(R.id.tv_fragment);
 		});
-		boolean car = a.isCarActivity();
+		// yatay telefonda da: altta yüzen arama kutusu karoların yarısını kapatıyordu (kullanıcı ekran görüntüsü 27 Ara)
+		boolean car = a.isCarActivity() || YoldaStyle.v5Wanted(ctx);
 		if (car) { // araçta ara: kapsülde simge (yazılı düğme ikinci satırı taşırıyor, düzenle kırpılıyordu)
 			ImageView ara = capButton(ctx, R.drawable.yi_search, "Kanal ara");
 			ara.setOnClickListener(v -> toggleSearch());
@@ -544,7 +543,7 @@ public class ChannelsFragment extends MainActivityFragment {
 
 		boolean car = a.isCarActivity();
 		int cols = car ? Math.max(3, Math.min(5, YoldaStyle.widthDp(ctx) / 190))
-				: Math.max(2, Math.min(6, ctx.getResources().getConfiguration().screenWidthDp / 170));
+				: Math.max(2, Math.min(6, (YoldaStyle.widthDp(ctx) - (YoldaStyle.v5Wanted(ctx) ? 260 : 0)) / 124)); // sol sütun sayılmaz
 		MediaLib.PlayableItem cur = a.getCurrentPlayable();
 		playingId = (cur != null) ? cur.getId() : null;
 		// Kademeli kurulum: ekranı dolduran ilk satırlar hemen, kalanı aralıklarla birer satır (95 kanalı tek
@@ -552,7 +551,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		// Araç ölçümü: her karede üç satır kurmak sayfayı ve geri dönülen ana ekranı donduruyordu (kanallar → ana
 		// ekran 797 ms); artık satır arası nefes payı var ve sayfa gizliyken kurulum bekler.
 		int gen = ++gridGen;
-		int first = Math.min(shown.size(), cols * (car ? 3 : 5));
+		int first = Math.min(shown.size(), cols * (car ? 4 : 6));
 		addCards(ctx, a, shown, cols, car, 0, first);
 		YoldaJank.took("Kanallar ızgarası (ilk " + first + ")", t0, shown.size());
 		gridRest = null;
@@ -581,6 +580,9 @@ public class ChannelsFragment extends MainActivityFragment {
 	/** Kanal satırları arasındaki bekleme: kareler kurulumla dolmasın, dokunuş ve kaydırma akıcı kalsın. */
 	private static final long GRID_STEP_MS = 48;
 
+	/** Karo yüksekliği: yatay telefonda ve araçta iki sıra tam görünür. */
+	private static final int TILE_H = 116;
+
 	/** [from, to) arasındaki kanal kartlarını satırlara ekler (from, cols'un katı); sonda son satırı doldurur. */
 	private void addCards(Context ctx, MainActivityDelegate a, List<MediaLib.PlayableItem> shown, int cols, boolean car, int from, int to) {
 		LinearLayout row = null;
@@ -588,13 +590,13 @@ public class ChannelsFragment extends MainActivityFragment {
 			if (i % cols == 0) {
 				row = new LinearLayout(ctx);
 				row.setOrientation(LinearLayout.HORIZONTAL);
-				LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, dp(car ? 150 : 168));
+				LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, dp(TILE_H));
 				rlp.bottomMargin = dp(12);
 				grid.addView(row, rlp);
 			}
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
 			if (i % cols != 0) lp.leftMargin = dp(YoldaStyle.gap(ctx, 12));
-			row.addView(card(ctx, a, shown.get(i), i + 1), lp);
+			row.addView(card(ctx, a, shown.get(i)), lp);
 		}
 		// Son satırı boşlukla doldur ki kartlar eşit genişlikte kalsın
 		if ((row != null) && (to == shown.size())) {
@@ -606,60 +608,14 @@ public class ChannelsFragment extends MainActivityFragment {
 		}
 	}
 
-	@SuppressLint("ClickableViewAccessibility")
 	private String playingId;
 
-	private View card(Context ctx, MainActivityDelegate a, MediaLib.PlayableItem pi, int no) {
-		// Taslaktaki gibi: beyaz plaka üzerinde logo, altında kanal adı ve grubu
-		LinearLayout f = new LinearLayout(ctx);
-		f.setOrientation(LinearLayout.VERTICAL);
-		f.setClickable(true);
+	private View card(Context ctx, MainActivityDelegate a, MediaLib.PlayableItem pi) {
+		me.aap.fermata.ui.view.YoldaStationTile f = new me.aap.fermata.ui.view.YoldaStationTile(ctx, pi.getName(), color(pi.getName()), radio, false);
+		f.setPlaying(pi.getId().equals(playingId));
 		f.setOnClickListener(v -> {
 			if (!editing) a.getBody().playItem(pi);
 		});
-		f.setOnTouchListener((v, e) -> {
-			int act = e.getActionMasked();
-			if (act == MotionEvent.ACTION_DOWN) v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(80).start();
-			else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL)
-				v.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
-			return false;
-		});
-
-		FrameLayout plate = new FrameLayout(ctx);
-		GradientDrawable pb = new GradientDrawable();
-		pb.setColor(0xEBFFFFFF);
-		pb.setCornerRadius(dp(22));
-		boolean playing = pi.getId().equals(playingId);
-		pb.setStroke(playing ? dp(3) : Math.max(1, dp(1)), playing ? (me.aap.fermata.ui.view.YoldaMetal.on(ctx) ? me.aap.fermata.ui.view.YoldaMetal.tone(ctx).m() : 0xFF4FD1C5) : 0xFFFFFFFF);
-		plate.setBackground(pb);
-		plate.setElevation(dp(4));
-		TextView initials = text(ctx, initials(pi.getName()), 22, true, color(pi.getName()));
-		initials.setShadowLayer(0, 0, 0, 0);
-		initials.setGravity(Gravity.CENTER);
-		plate.addView(initials, new FrameLayout.LayoutParams(-1, -1));
-		ImageView logo = new ImageView(ctx);
-		logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		logo.setPadding(dp(14), dp(12), dp(14), dp(12));
-		logo.setVisibility(View.GONE);
-		plate.addView(logo, new FrameLayout.LayoutParams(-1, -1));
-		TextView num = text(ctx, String.valueOf(no), 12, true, 0x99000000);
-		num.setShadowLayer(0, 0, 0, 0);
-		FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
-		nlp.setMargins(dp(10), dp(6), 0, 0);
-		plate.addView(num, nlp);
-		if (playing) {
-			TextView on = text(ctx, "Oynatılıyor", 11, true, 0xFFFFFFFF);
-			on.setShadowLayer(0, 0, 0, 0);
-			on.setPadding(dp(8), dp(3), dp(8), dp(3));
-			GradientDrawable ob = new GradientDrawable();
-			ob.setColor(0xE60A0D18);
-			ob.setCornerRadius(dp(999));
-			me.aap.fermata.ui.view.YoldaGlass.paintSoft(on, ob);
-			FrameLayout.LayoutParams olp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-			olp.setMargins(dp(8), 0, 0, dp(8));
-			plate.addView(on, olp);
-		}
-		f.addView(plate, new LinearLayout.LayoutParams(-1, 0, 1f));
 		if (editing) {
 			boolean hidden = isHidden(ctx, pi.getName());
 			MediaLib.Favorites favs = a.getLib().getFavorites();
@@ -682,32 +638,16 @@ public class ChannelsFragment extends MainActivityFragment {
 				setHidden(ctx, pi.getName(), !hidden);
 				showGrid();
 			}));
-			plate.addView(bar, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+			f.addView(bar, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
 		}
 
 		pi.getIconUri().main().onCompletion((u, err) -> {
 			if (u == null) return;
 			a.getLib().getBitmap(u.toString(), true, true).main().onCompletion((bmp, e2) -> {
-				if (bmp == null) return;
-				logo.setImageBitmap(bmp);
-				logo.setVisibility(View.VISIBLE);
-				initials.setText("");
+				if (bmp != null) f.setLogo(bmp);
 			});
 		});
 
-		TextView name = text(ctx, pi.getName(), 14, true, 0xFFFFFFFF);
-		name.setMaxLines(1); // uzun ad ("TRT Diyanet Çocuk") kesilmesin: sığana kadar küçülür
-		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(name, 10, 14, 1,
-				android.util.TypedValue.COMPLEX_UNIT_SP);
-		name.setPadding(dp(4), dp(10), dp(4), 0);
-		name.setGravity(Gravity.CENTER_HORIZONTAL);
-		f.addView(name, new LinearLayout.LayoutParams(-1, -2));
-		TextView grp = text(ctx, groupOf(pi), 12, false, me.aap.fermata.ui.view.YoldaStyle.TEXT_2);
-		grp.setMaxLines(1);
-		grp.setEllipsize(android.text.TextUtils.TruncateAt.END);
-		grp.setGravity(Gravity.CENTER_HORIZONTAL);
-		grp.setPadding(dp(4), dp(2), dp(4), 0);
-		f.addView(grp, new LinearLayout.LayoutParams(-1, -2));
 		return f;
 	}
 
@@ -750,15 +690,7 @@ public class ChannelsFragment extends MainActivityFragment {
 				.replaceAll("[^a-z0-9]", "");
 	}
 
-	private static String initials(String name) {
-		StringBuilder b = new StringBuilder();
-		for (String w : name.trim().split("\\s+")) {
-			if (!w.isEmpty() && b.length() < 3) b.appendCodePoint(w.codePointAt(0));
-		}
-		return b.toString().toUpperCase(new Locale("tr"));
-	}
-
-	static int color(String name) {
+	public static int color(String name) {
 		int[] c = {0xFFEF4444, 0xFF8B5CF6, 0xFF0EA5E9, 0xFF10B981, 0xFFF59E0B, 0xFFEC4899, 0xFF6366F1};
 		return c[Math.floorMod(name.hashCode(), c.length)];
 	}

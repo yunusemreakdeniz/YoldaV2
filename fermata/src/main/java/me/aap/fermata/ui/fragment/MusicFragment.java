@@ -36,6 +36,8 @@ import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.yt.YtMusic;
 import me.aap.fermata.media.yt.YtMusicItem;
 import me.aap.fermata.media.yt.YtOffline;
+import me.aap.fermata.media.yt.YtPhoneCopy;
+import me.aap.fermata.media.yt.YtPicks;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.YoldaDownloadButton;
 import me.aap.fermata.ui.view.YoldaNowPlaying;
@@ -45,23 +47,22 @@ import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.utils.log.Log;
 
 /**
- * Yolda Müzik, YouTube Music düzeninde: üstte logo, ruh hâli çipleri; ana sayfada "Hızlı seçimler"
- * (satır listesi), "Tekrar dinle" ve tür rafları (kare kapaklı kaydırılabilir kartlar); aramada satır listesi.
+ * Yolda Müzik: üstte ruh hâli çipleri; ana sayfada son dinlenenler, sevilen sanatçılar, günün karışımı ve tür rafları
+ * (seçim kuralları {@link YtPicks}); aramada ve ruh hâlinde kapaklı ızgara.
  * Şarkı önce doğrudan Yolda oynatıcısında açılır; YouTube akışı vermezse ya da çalmazsa YouTube oynatıcısına geçer.
  */
 public class MusicFragment extends MainActivityFragment {
 	private static final String HOME = "Senin için";
 	/** İndirilen şarkılar: internet yokken de çalar. */
 	private static final String OFFLINE = "İndirilenler";
-	private static final String[][] MOODS = {
-			{"Enerji", "enerjik türkçe şarkılar"}, {"Yolculuk", "yolculuk şarkıları"},
-			{"Dinlendirici", "sakin türkçe şarkılar"}, {"Romantik", "romantik türkçe şarkılar"},
-			{"Hüzünlü", "hüzünlü türkçe şarkılar"}, {"Parti", "parti şarkıları türkçe"},
-			{"Odaklanma", "lofi odaklanma"}, {"Antrenman", "spor motivasyon şarkıları"}};
-	private static final String[][] SHELVES = {
-			{"Türkçe Pop", "türkçe pop hit"}, {"Yeni çıkanlar", "yeni çıkan türkçe şarkılar"},
-			{"Arabesk", "arabesk şarkılar"}, {"Türkçe Rap", "türkçe rap"}, {"Türkçe Rock", "türkçe rock"},
-			{"Yabancı hitler", "global top hits"}};
+	/** Bir raf: başlık ve şarkıları. */
+	private record Shelf(String title, List<YtMusic.Track> list) {
+	}
+
+	/** Son kurulan öneriler: sayfaya dönünce beklenmez, üç saatte bir tazelenir. */
+	private static List<Shelf> shelves = new ArrayList<>();
+	private static long shelvesAt;
+	private static final long FRESH_MS = 3 * 60 * 60 * 1000L;
 	private static final String RECENT_KEY = "ytm_recent";
 
 	private static String pendingPlay;
@@ -152,7 +153,7 @@ public class MusicFragment extends MainActivityFragment {
 		status.setMaxLines(1);
 		status.setEllipsize(TextUtils.TruncateAt.END);
 		top.addView(status, new LinearLayout.LayoutParams(0, -2, 1f));
-		boolean car = a.isCarActivity();
+		boolean car = a.isCarActivity() || YoldaStyle.v5Wanted(ctx); // yatay telefonda da arama başlıkta: altta yüzen kutu listeyi kapatıyordu
 		if (car) {
 			TextView ara = text(ctx, "Ara", 15, true, t.ink);
 			ara.setGravity(Gravity.CENTER);
@@ -315,7 +316,7 @@ public class MusicFragment extends MainActivityFragment {
 		List<String> all = new ArrayList<>();
 		all.add(HOME);
 		all.add(OFFLINE);
-		for (String[] m : MOODS) all.add(m[0]);
+		all.addAll(YtPicks.MOOD.keySet());
 		for (String g : all) {
 			boolean sel = g.equals(chip);
 			TextView c = text(ctx, g, 15, true, sel ? YoldaStrip.ink(ctx) : t.ink);
@@ -326,19 +327,20 @@ public class MusicFragment extends MainActivityFragment {
 	}
 
 	private void selectChip(String g) {
+		boolean again = g.equals(chip);
 		chip = g;
 		showChips();
 		if (HOME.equals(g)) {
+			if (again) shelvesAt = 0; // seçili sekmeye yeniden dokunuş: tazele
 			showHome();
 			return;
 		}
 		if (OFFLINE.equals(g)) {
+			YtOffline.copyMissing(); // eskiden inenler de telefonun Müzik/Yolda klasörüne
 			showDownloads();
 			return;
 		}
-		for (String[] m : MOODS) {
-			if (m[0].equals(g)) showList(m[0], m[1], false);
-		}
+		showMood(g);
 	}
 
 	private me.aap.fermata.ui.view.YoldaStage stage;
@@ -375,41 +377,109 @@ public class MusicFragment extends MainActivityFragment {
 
 	// ---- ana sayfa: raflar ----
 
-	/** "Senin için": son dinlediklerin + Türkçe pop önerileri, tek kart ızgarası. */
-	private void showHomeGrid() {
+	/**
+	 * "Senin için": son dinlediklerin, sevdiğin sanatçılardan, her gün değişen karışık liste ve türler. Raflar geldikçe
+	 * dolar; internet yoksa indirilenler açılır.
+	 */
+	private void showHome() {
 		Context ctx = requireContext();
 		int seq = ++requestSeq;
-		content.removeAllViews();
+		listTracks.clear();
+		listTitle = null;
 		status.setText("");
+		if (!shelves.isEmpty() && (System.currentTimeMillis() - shelvesAt < FRESH_MS)) {
+			drawHome(ctx, shelves, false);
+			return;
+		}
 		List<YtMusic.Track> recent = recent(ctx);
-		LinearLayout s = section(ctx, recent.isEmpty() ? "Senin için" : "Son dinlediklerin ve öneriler", null);
-		YtMusic.search("türkçe pop hit").main().onCompletion((list, err) -> {
-			if (!isAdded() || (seq != requestSeq)) return;
-			dropLoading(s);
-			List<YtMusic.Track> all = new ArrayList<>(recent.subList(0, Math.min(8, recent.size())));
-			if (list != null) {
-				for (YtMusic.Track tr : list) {
-					boolean dup = false;
-					for (YtMusic.Track x : all) dup |= x.id().equals(tr.id());
-					if (!dup) all.add(tr);
-				}
-			}
-			if ((err != null) && !YtOffline.list().isEmpty()) { // internet yok: indirilenler gösterilir
+		drawHome(ctx, new ArrayList<>(), true);
+		long day = System.currentTimeMillis() / 86_400_000L;
+		List<String> names = new ArrayList<>();
+		List<List<String>> asks = new ArrayList<>();
+		List<String> fav = YtPicks.favorites(recent, 4);
+		if (!fav.isEmpty()) {
+			names.add("Sevdiğin sanatçılardan");
+			asks.add(fav);
+		}
+		names.add("Bugün senin için");
+		List<String> mix = new ArrayList<>();
+		List<String> genres = YtPicks.pick(YtPicks.MUSIC.keySet().toArray(new String[0]), day, YtPicks.MUSIC.size());
+		for (String g : genres) mix.addAll(YtPicks.pick(YtPicks.MUSIC.get(g), day, 1));
+		asks.add(mix);
+		for (String g : genres.subList(0, 4)) {
+			names.add(g);
+			asks.add(YtPicks.pick(YtPicks.MUSIC.get(g), day + 7, 3));
+		}
+		fillHome(ctx, seq, names, asks, new ArrayList<>(), 0);
+	}
+
+	/** Raflar sırayla istenir: hepsi birden istenince ağ ve YouTube zorlanıyordu. */
+	private void fillHome(Context ctx, int seq, List<String> names, List<List<String>> asks, List<Shelf> got, int i) {
+		if (i >= names.size()) {
+			if (!got.isEmpty()) {
+				shelves = got;
+				shelvesAt = System.currentTimeMillis();
+				drawHome(ctx, got, false);
+			} else if (!YtOffline.list().isEmpty()) { // internet yok: indirilenler gösterilir
 				chip = OFFLINE;
 				showChips();
 				showDownloads();
 				status.setText("İnternet yok, indirilenler");
+			} else {
+				drawHome(ctx, got, false);
+				LinearLayout s = section(ctx, HOME, null);
+				dropLoading(s);
+				s.addView(errorText(ctx, new java.io.IOException()));
+			}
+			return;
+		}
+		List<me.aap.utils.async.FutureSupplier<List<YtMusic.Track>>> l = new ArrayList<>();
+		for (String q : asks.get(i)) l.add(YtMusic.search(q));
+		YoutubeHomeFragment.gather(l, lists -> {
+			if (!isAdded() || (seq != requestSeq)) return;
+			java.util.Set<String> seen = new java.util.HashSet<>();
+			for (YtMusic.Track t : recent(ctx)) seen.add(t.id()); // öneride bilmediğin de olsun
+			for (Shelf s : got) for (YtMusic.Track t : s.list()) seen.add(t.id());
+			List<YtMusic.Track> songs = YtPicks.songs(lists, seen, (lists.size() > 4) ? 2 : 4, 12);
+			if (!songs.isEmpty()) {
+				got.add(new Shelf(names.get(i), songs));
+				drawHome(ctx, got, true);
+			} else if (got.isEmpty() && (i > 0)) { // iki istek de boş: bağlantı yok, ötekiler beklenmez
+				fillHome(ctx, seq, names, asks, got, names.size());
 				return;
 			}
-			if (all.isEmpty()) {
-				s.addView(errorText(ctx, err));
-				return;
-			}
-			listTracks.clear();
-			listTracks.addAll(all);
-			listTitle = "Senin için";
-			s.addView(trackGrid(ctx, all));
-			fillStage(all, Math.min(8, recent.size()), "Senin için");
+			fillHome(ctx, seq, names, asks, got, i + 1);
+		});
+	}
+
+	private void drawHome(Context ctx, List<Shelf> list, boolean loading) {
+		content.removeAllViews();
+		List<YtMusic.Track> recent = recent(ctx);
+		if (!recent.isEmpty()) fillShelf(ctx, section(ctx, "Son dinlediklerin", null), recent, null);
+		for (Shelf s : list) fillShelf(ctx, section(ctx, s.title(), null), s.list(), null);
+		if (loading && list.isEmpty()) section(ctx, HOME, null); // "Yükleniyor…"
+		List<YtMusic.Track> top = new ArrayList<>(recent.subList(0, Math.min(4, recent.size())));
+		int heard = top.size();
+		for (int i = 0; (i < 12) && (top.size() < 14); i++) // sahnede rafların başları sırayla
+			for (Shelf s : list.subList(0, Math.min(2, list.size()))) if ((i < s.list().size()) && (top.size() < 14)) top.add(s.list().get(i));
+		if (!top.isEmpty() && (!loading || (list.size() <= 1))) fillStage(top, heard, HOME);
+	}
+
+	/** Ruh hâli: o günün sanatçılarından karışık liste. */
+	private void showMood(String mood) {
+		String[] pool = YtPicks.MOOD.get(mood);
+		if (pool == null) return;
+		Context ctx = requireContext();
+		int seq = ++requestSeq;
+		content.removeAllViews();
+		LinearLayout s = section(ctx, mood, null);
+		status.setText("Aranıyor…");
+		List<me.aap.utils.async.FutureSupplier<List<YtMusic.Track>>> l = new ArrayList<>();
+		for (String q : YtPicks.pick(pool, System.currentTimeMillis() / 86_400_000L, 5)) l.add(YtMusic.search(q));
+		YoutubeHomeFragment.gather(l, lists -> {
+			if (!isAdded() || (seq != requestSeq)) return;
+			List<YtMusic.Track> songs = YtPicks.songs(lists, new java.util.HashSet<>(), 6, 24);
+			fillList(ctx, s, mood, songs, songs.isEmpty() ? new java.io.IOException() : null, false);
 		});
 	}
 
@@ -456,42 +526,6 @@ public class MusicFragment extends MainActivityFragment {
 		return grid;
 	}
 
-	private void showHome() {
-		if (true) {
-			showHomeGrid();
-			return;
-		}
-		Context ctx = requireContext();
-		int seq = ++requestSeq;
-		content.removeAllViews();
-		status.setText("");
-
-		// Hızlı seçimler: son dinlenenler varsa onlar, yoksa Türkçe pop
-		List<YtMusic.Track> recent = recent(ctx);
-		LinearLayout quick = section(ctx, "Hızlı seçimler", recent.isEmpty() ? "Senin için başlangıç" : "Son dinlediklerinden");
-		if (recent.isEmpty()) {
-			YtMusic.search("türkçe pop hit").main().onCompletion((list, err) -> {
-				if (!isAdded() || (seq != requestSeq)) return;
-				fillQuick(ctx, quick, (list != null) ? list : new ArrayList<>(), err);
-			});
-		} else {
-			fillQuick(ctx, quick, recent, null);
-		}
-
-		if (recent.size() >= 3) {
-			LinearLayout again = section(ctx, "Tekrar dinle", null);
-			fillShelf(ctx, again, recent, null);
-		}
-
-		for (String[] s : SHELVES) {
-			LinearLayout shelf = section(ctx, s[0], null);
-			YtMusic.search(s[1]).main().onCompletion((list, err) -> {
-				if (!isAdded() || (seq != requestSeq)) return;
-				fillShelf(ctx, shelf, (list != null) ? list : new ArrayList<>(), err);
-			});
-		}
-	}
-
 	/** Başlıklı bölüm; içerik sonradan dolar. */
 	private LinearLayout section(Context ctx, String title, @Nullable String sub) {
 		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 24);
@@ -518,36 +552,6 @@ public class MusicFragment extends MainActivityFragment {
 	private void dropLoading(LinearLayout s) {
 		View last = s.getChildAt(s.getChildCount() - 1);
 		if (last instanceof TextView tv && "Yükleniyor…".contentEquals(tv.getText())) s.removeView(last);
-	}
-
-	/** Hızlı seçimler: 4'lü satır sütunları, yana kayar. */
-	private void fillQuick(Context ctx, LinearLayout s, List<YtMusic.Track> list, @Nullable Throwable err) {
-		dropLoading(s);
-		if (list.isEmpty()) {
-			s.addView(errorText(ctx, err));
-			return;
-		}
-		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 24);
-		int colW = Math.min(dp(380), Math.round(YoldaStyle.widthDp(ctx) * getResources().getDisplayMetrics().density * 0.86f));
-		LinearLayout cols = new LinearLayout(ctx);
-		cols.setOrientation(LinearLayout.HORIZONTAL);
-		cols.setPadding(dp(side), 0, dp(side), 0);
-		List<YtMusic.Track> q = new ArrayList<>(list.subList(0, Math.min(16, list.size())));
-		LinearLayout c = null;
-		for (int i = 0; i < q.size(); i++) {
-			if (i % 4 == 0) {
-				c = new LinearLayout(ctx);
-				c.setOrientation(LinearLayout.VERTICAL);
-				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(colW, -2);
-				if (i > 0) lp.leftMargin = dp(YoldaStyle.gap(ctx, 12));
-				cols.addView(c, lp);
-			}
-			c.addView(row(ctx, q, i, 52), new LinearLayout.LayoutParams(-1, -2));
-		}
-		HorizontalScrollView hs = new HorizontalScrollView(ctx);
-		hs.setHorizontalScrollBarEnabled(false);
-		hs.addView(cols);
-		s.addView(hs);
 	}
 
 	/** Kare kapaklı kartlar rafı, yana kayar. */
@@ -583,22 +587,25 @@ public class MusicFragment extends MainActivityFragment {
 		LinearLayout s = section(ctx, title, null);
 		status.setText("Aranıyor…");
 		YtMusic.search(query).main().onCompletion((list, err) -> {
-			if (!isAdded() || (seq != requestSeq)) return;
-			dropLoading(s);
-			listTracks.clear();
-			if (list != null) listTracks.addAll(list);
-			listTitle = title;
-			status.setText(listTracks.isEmpty() ? "" : (listTracks.size() + " şarkı"));
-			if (listTracks.isEmpty()) {
-				stage.set(new ArrayList<>(), 0);
-				s.addView(errorText(ctx, err));
-				return;
-			}
-			List<YtMusic.Track> q = new ArrayList<>(listTracks);
-			s.addView(trackGrid(ctx, q));
-			fillStage(q, 0, title);
-			if (playFirst) play(q, 0);
+			if (isAdded() && (seq == requestSeq)) fillList(ctx, s, title, list, err, playFirst);
 		});
+	}
+
+	private void fillList(Context ctx, LinearLayout s, String title, @Nullable List<YtMusic.Track> list, @Nullable Throwable err, boolean playFirst) {
+		dropLoading(s);
+		listTracks.clear();
+		if (list != null) listTracks.addAll(list);
+		listTitle = title;
+		status.setText(listTracks.isEmpty() ? "" : (listTracks.size() + " şarkı"));
+		if (listTracks.isEmpty()) {
+			stage.set(new ArrayList<>(), 0);
+			s.addView(errorText(ctx, err));
+			return;
+		}
+		List<YtMusic.Track> q = new ArrayList<>(listTracks);
+		s.addView(trackGrid(ctx, q));
+		fillStage(q, 0, title);
+		if (playFirst) play(q, 0);
 	}
 
 	// ---- indirilenler ----
@@ -621,6 +628,7 @@ public class MusicFragment extends MainActivityFragment {
 		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 24);
 		status.setText(done.isEmpty() ? "" : (done.size() + " şarkı · " + YtOffline.sizeText(YtOffline.totalBytes())));
 		fillStage(done, 0, OFFLINE);
+		s.addView(phoneRow(ctx), phoneLp(side));
 		if (done.isEmpty() && wait.isEmpty()) {
 			TextView e = text(ctx, "Henüz indirilen şarkı yok. Şarkının kapağındaki ya da çalan ekrandaki indirme "
 					+ "düğmesine dokun; şarkı internet yokken de çalar.", 16, false, t.muted);
@@ -648,6 +656,31 @@ public class MusicFragment extends MainActivityFragment {
 		for (int i = 0; i < wait.size(); i++) l.addView(downloadRow(ctx, wait, i));
 		for (int i = 0; i < done.size(); i++) l.addView(downloadRow(ctx, done, i));
 		s.addView(l);
+	}
+
+	/** Telefondaki kopya: inen şarkılar telefonun Müzik/Yolda klasöründe de durur, öteki uygulamalar da çalar. */
+	private View phoneRow(Context ctx) {
+		boolean on = YtPhoneCopy.enabled(), may = YtPhoneCopy.allowed();
+		int n = YtPhoneCopy.count();
+		String sub = !on ? "Şarkılar yalnız Yolda'da duruyor" : !may ? "Dokun: dosya izni gerekiyor"
+				: (n == 0) ? (YtPhoneCopy.PLACE + " klasörüne iner") : (YtPhoneCopy.PLACE + " klasöründe " + n + " şarkı");
+		return me.aap.fermata.ui.view.YoldaKit.switchRow(ctx, "Telefona da indir", sub, on && may, () -> {
+			if (on && !may) {
+				getActivityDelegate().getAppActivity().checkPermissions(android.Manifest.permission.WRITE_EXTERNAL_STORAGE).main().onCompletion((r, err) -> {
+					YtOffline.copyMissing();
+					if (isAdded() && OFFLINE.equals(chip)) showDownloads();
+				});
+				return;
+			}
+			YtPhoneCopy.setEnabled(!on);
+			showDownloads();
+		});
+	}
+
+	private LinearLayout.LayoutParams phoneLp(int side) {
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+		lp.setMargins(dp(side), 0, dp(side), dp(12));
+		return lp;
 	}
 
 	private View downloadRow(Context ctx, List<YtMusic.Track> q, int i) {
@@ -882,6 +915,10 @@ public class MusicFragment extends MainActivityFragment {
 		if (stage != null) stage.refresh();
 		if (OFFLINE.equals(chip)) {
 			showDownloads();
+			return;
+		}
+		if (HOME.equals(chip) && listTracks.isEmpty() && !shelves.isEmpty() && (shelvesAt > 0)) { // çalan şarkı değişti: işareti ve "son dinlediklerin" yenilensin
+			if (System.currentTimeMillis() - shelvesAt < FRESH_MS) drawHome(requireContext(), shelves, false); // raflar gelirken dokunma
 			return;
 		}
 		if (!listTracks.isEmpty() && (listTitle != null)) {

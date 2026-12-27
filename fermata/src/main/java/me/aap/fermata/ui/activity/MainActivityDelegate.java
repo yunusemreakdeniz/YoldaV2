@@ -1009,10 +1009,10 @@ public class MainActivityDelegate extends ActivityDelegate
 		return videoMode;
 	}
 
-	/** Geri sol sütunda / sayfa çubuğunda: yüzen ← düğmesi yazıların üstüne biniyordu. Tam ekran videoda tek çıkış o. */
+	/** Geri sol sütunda / sayfa çubuğunda: yüzen ← düğmesi yazıların üstüne biniyordu. Tam ekran videoda kendi geri düğmemiz var. */
 	@Override
 	public boolean hidesPlainFloatingButton() {
-		return me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode;
+		return me.aap.fermata.ui.view.YoldaStyle.DECK;
 	}
 
 	public void setContentLoading(FutureSupplier<?> contentLoading) {
@@ -1307,13 +1307,62 @@ public class MainActivityDelegate extends ActivityDelegate
 			cl.addView(v, lp);
 			yoldaBack = v;
 		}
-		yoldaBack.setVisibility(VISIBLE);
-		yoldaBack.setAlpha(0f);
-		yoldaBack.animate().alpha(0.92f).setDuration(200).start();
 		showSplitButton(cl);
 		showCloseButton(cl);
 		showFullButton(cl);
 		anchorVideoButtons();
+		applyVideoUi(false);
+	}
+
+	/** Videonun üstündeki düğmeler (geri, kalite, tam ekran, ✕) görünür mü; yalnız ekrana dokununca (kullanıcı isteği 27 Ara). */
+	private boolean yoldaVideoUi;
+	private int yoldaVideoUiStamp;
+
+	public boolean isYoldaVideoUi() {
+		return yoldaVideoUi || ((getBody() != null) && getBody().isBothMode()); // bölünmüş ekranda dokununca video büyür: düğmeler hep durur
+	}
+
+	/** Videonun üstündeki düğmeleri göster / gizle (alttaki çubukla birlikte). */
+	public void yoldaVideoUi(boolean show) {
+		yoldaVideoUiStamp++;
+		yoldaVideoUi = show;
+		applyVideoUi(true);
+	}
+
+	/** Düğmeleri göster, süre dolunca kendiliğinden gizle. */
+	public void yoldaVideoUiFor(long ms) {
+		yoldaVideoUi(true);
+		int st = yoldaVideoUiStamp;
+		App.get().getHandler().postDelayed(() -> {
+			if (st == yoldaVideoUiStamp) yoldaVideoUi(false);
+		}, ms);
+	}
+
+	private void applyVideoUi(boolean anim) {
+		if (!videoMode || (yoldaBack == null) || (yoldaBack.getVisibility() == GONE) && (yoldaClose != null) && (yoldaClose.getVisibility() == GONE)) {
+			me.aap.fermata.ui.view.YoldaQualityPill.update(this);
+			return;
+		}
+		boolean on = isYoldaVideoUi();
+		for (View v : new View[]{yoldaBack, yoldaSplit, yoldaClose, yoldaFullBtn}) {
+			if ((v == null) || ((v != yoldaBack) && (v.getVisibility() == GONE))) continue;
+			videoUi(v, on, anim);
+		}
+		me.aap.fermata.ui.view.YoldaQualityPill.update(this);
+	}
+
+	/** Görünmezken dokunuş videoya geçer (INVISIBLE), yer ise korunur: ötekiler ona göre hizalı. */
+	public static void videoUi(View v, boolean on, boolean anim) {
+		v.animate().cancel();
+		if (on) {
+			if (v.getVisibility() != VISIBLE) {
+				v.setAlpha(anim ? 0f : 0.95f);
+				v.setVisibility(VISIBLE);
+			}
+			if (anim) v.animate().alpha(0.95f).setDuration(160).start();
+		} else if (!anim || (v.getVisibility() != VISIBLE)) {
+			v.setVisibility(View.INVISIBLE);
+		} else v.animate().alpha(0f).setDuration(160).withEndAction(() -> v.setVisibility(View.INVISIBLE)).start();
 	}
 
 	/** Tam ekran videoda sağ üstte ✕: videoyu doğrudan kapatır (durdurur, video ekranından çıkar). */
@@ -1347,9 +1396,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			cl.addView(v, lp);
 			yoldaClose = v;
 		}
-		yoldaClose.setVisibility(VISIBLE);
-		yoldaClose.setAlpha(0f);
-		yoldaClose.animate().alpha(0.92f).setDuration(200).start();
+		if (yoldaClose.getVisibility() == GONE) yoldaClose.setVisibility(View.INVISIBLE); // dokununca görünür (applyVideoUi)
 	}
 
 	/**
@@ -1523,7 +1570,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			yoldaSplit = v;
 		}
 		updateSplitButton();
-		yoldaSplit.setVisibility(me.aap.fermata.ui.view.YoldaStyle.v5 ? GONE : VISIBLE); // v5'te bölünmüş görünüm yok
+		if (me.aap.fermata.ui.view.YoldaStyle.v5) yoldaSplit.setVisibility(GONE);
+		else if (yoldaSplit.getVisibility() == GONE) yoldaSplit.setVisibility(View.INVISIBLE); // v5'te bölünmüş görünüm yok
 	}
 
 	private void updateSplitButton() {
@@ -2822,8 +2870,8 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** Video sağ üst düğme grubunun en solundaki (kalite düğmesi bunun solunda durur); yoksa null. */
 	@Nullable
 	public View yoldaVideoTopRight() {
-		if ((yoldaFullBtn != null) && (yoldaFullBtn.getVisibility() == VISIBLE)) return yoldaFullBtn;
-		if ((yoldaClose != null) && (yoldaClose.getVisibility() == VISIBLE)) return yoldaClose;
+		if ((yoldaFullBtn != null) && (yoldaFullBtn.getVisibility() != GONE)) return yoldaFullBtn;
+		if ((yoldaClose != null) && (yoldaClose.getVisibility() != GONE)) return yoldaClose;
 		return null;
 	}
 
@@ -2845,6 +2893,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			v.setElevation(toIntPx(ctx, 25));
 			v.setOnClickListener(x -> {
 				me.aap.fermata.ui.view.YoldaStyle.haptic(x);
+				getControlPanel().keepVideoControls();
 				setYoldaFull(!yoldaV5Full);
 			});
 			int s = toIntPx(ctx, isCarActivity() ? 56 : 52);
@@ -2857,21 +2906,22 @@ public class MainActivityDelegate extends ActivityDelegate
 			cl.addView(v, lp);
 			yoldaFullBtn = v;
 		}
-		yoldaFullBtn.setVisibility(VISIBLE);
+		if (yoldaFullBtn.getVisibility() == GONE) yoldaFullBtn.setVisibility(View.INVISIBLE);
 		updateFullButton();
 	}
 
 	private void updateFullButton() {
 		AppCompatImageView v = yoldaFullBtn;
 		if (v == null) return;
-		if (!me.aap.fermata.ui.view.YoldaStyle.v5 || !videoMode || (yoldaClose == null) || (yoldaClose.getVisibility() != VISIBLE)) {
+		if (!me.aap.fermata.ui.view.YoldaStyle.v5 || !videoMode || (yoldaClose == null) || (yoldaClose.getVisibility() == GONE)) {
 			if (v.getVisibility() != GONE) {
 				v.setVisibility(GONE);
 				me.aap.fermata.ui.view.YoldaQualityPill.update(this);
 			}
 			return;
 		}
-		v.setVisibility(VISIBLE);
+		if (isYoldaVideoUi()) videoUi(v, true, false); // ✕ ile birlikte görünür / gizlenir
+		else if (v.getVisibility() == GONE) v.setVisibility(View.INVISIBLE);
 		v.setImageResource(yoldaV5Full ? R.drawable.yi_down : R.drawable.expand);
 		v.setContentDescription(yoldaV5Full ? "Küçült" : "Tam ekran");
 		me.aap.fermata.ui.view.YoldaQualityPill.update(this); // kalite düğmesi bu düğmenin solunda kalsın
