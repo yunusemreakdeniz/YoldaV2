@@ -32,8 +32,8 @@ import androidx.annotation.Nullable;
 import me.aap.fermata.ui.fragment.YoldaKokpitPalette;
 
 /**
- * "Tek Cam" görünümü (tasarım 26 Ara): ekran ayrı kutulardan değil, birkaç büyük camdan oluşur. Solda hız, yol
- * kısayolları ve Merhaba Yolda tek cam; sağda kartlar tek camın satırları; altta tek şerit. Camların
+ * "Tek Cam" görünümü (tasarım 26 Ara): ekran ayrı kutulardan değil, birkaç büyük camdan oluşur. Solda hız ve yol
+ * kısayolları tek cam, sağda kartlar tek camın satırları: ikisi aynı çizgilerde. Altta Merhaba Yolda ve tek şerit. Camların
  * kenarları çalan sesle birlikte nefes alır, sayfa dokunulan camın genişlemesiyle açılır.
  */
 public final class YoldaOne {
@@ -124,7 +124,7 @@ public final class YoldaOne {
 		private Shader across, down;
 		private final Matrix m = new Matrix();
 
-		/** {@code of}: satırları tutan görünüm; {@code edges}: en üstte ve en altta da çizgi; {@code cells}: düğmelerin arası. */
+		/** {@code of}: satırları tutan görünüm; {@code edges}: en üstte de, altında başka satır varsa en altta da çizgi; {@code cells}: düğmelerin arası. */
 		public Lines(ViewGroup of, boolean edges, boolean cells) {
 			this.of = of;
 			this.edges = edges;
@@ -142,14 +142,21 @@ public final class YoldaOne {
 			c.drawRect(0, y - d / 2, w, y + d / 2, p);
 		}
 
+		/** Kabın altında görünen başka satır var mı. */
+		private boolean more() {
+			if (!(of.getParent() instanceof ViewGroup p)) return false;
+			for (int i = p.indexOfChild(of) + 1; i < p.getChildCount(); i++) if (p.getChildAt(i).getVisibility() == View.VISIBLE) return true;
+			return false;
+		}
+
 		@Override
 		public void draw(@NonNull Canvas c) {
 			int n = of.getChildCount();
 			float w = getBounds().width();
 			if ((n == 0) || (w <= 0)) return;
 			if (edges) {
-				h(c, Math.max(d / 2, of.getChildAt(0).getTop()), w);
-				h(c, Math.min(getBounds().height() - d / 2, of.getChildAt(n - 1).getBottom()), w);
+				h(c, of.getChildAt(0).getTop(), w);
+				if (more()) h(c, of.getChildAt(n - 1).getBottom(), w); // en alttaysa camın kendi kenarı var
 			}
 			for (int i = 0; i < n; i++) {
 				View r = of.getChildAt(i);

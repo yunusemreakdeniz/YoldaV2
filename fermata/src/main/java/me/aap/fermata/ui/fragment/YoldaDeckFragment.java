@@ -713,6 +713,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if ((r != null) && (r.getGlass() != null)) {
 			v.add(r.getGlass());
 			f.add(new float[]{0, 26, 0});
+			v.add(r.getMicButton());
+			f.add(new float[]{0, 34, 120});
 		}
 		v.add(oneNow);
 		f.add(new float[]{0, 22, 60});
@@ -972,6 +974,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		oneTall = !panoWideBuilt && !gridBuilt && !dashBuilt && oneMode();
 		YoldaOne.cover(null);
 		oneNow = oneRight = oneDock = null;
+		oneRows = oneLast = 0;
 		dashInline = dashBuilt && wideScreen(); // yatay Panel: Şimdi çalıyor kartında canlı önizleme
 		// ana ekranda video küçük pencerede (Pano / yatay Panel); ızgarada tam ekran
 		me.aap.fermata.ui.view.BodyLayout.yoldaInline = panoWideBuilt || dashInline;
@@ -1600,7 +1603,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (oneBuilt) {
 			oneNow = now;
 			now.setBackground(null); // oynatıcının kutusu yok: dalganın üstünde durur
-			now.setPadding(dp(4), dp(2), dp(10), 0);
+			now.setPadding(0, 0, dp(6), 0); // kapak ve video yan camlarla aynı çizgide başlar
 		}
 		FrameLayout art = new FrameLayout(ctx);
 		GradientDrawable ag = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -1649,10 +1652,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				for (ViewGroup g : new ViewGroup[]{nr, now, rootRow, outer}) g.setClipChildren(false); // oynat düğmesinin ışığı altta düz kesiliyordu
 				slot.setPadding(0, 0, 0, 0);
 				LinearLayout.LayoutParams sll = new LinearLayout.LayoutParams(-1, dp(46)); // yer 22 dp, dokunma alanı 46
-				sll.topMargin = sll.bottomMargin = -dp(12);
+				sll.topMargin = -dp(12);
+				sll.bottomMargin = -dp(23); // çizginin ortası son satırın üst kenarında (yan camlardaki çizgiyle aynı)
 				slot.setClipChildren(false); // sararken süre yazısı çizginin üstüne taşar
 				now.addView(slot, sll);
 				nr.setGravity(Gravity.CENTER);
+				nr.setPadding(0, 0, 0, 0);
 			} else nr.addView(slot, 0, new LinearLayout.LayoutParams(0, -1, 1f));
 			phNowRow = nr;
 			now.addView(nr, new LinearLayout.LayoutParams(-1, -2));
@@ -2096,6 +2101,22 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		});
 	}
 
+	/** Tek Cam'ın sağ camında görünen satır sayısı ve son satırın boyu (px). */
+	private int oneRows, oneLast;
+
+	/** Tek Cam: sol camın satırları ve ortadaki düğmeler sağdaki satırlarla aynı çizgide (kullanıcı onayı 27 Ara). */
+	private void alignOne() {
+		if (!oneBuilt || !isAdded() || (oneRows == 0)) return;
+		me.aap.fermata.ui.view.YoldaRail r = getActivityDelegate().getYoldaRail();
+		if (r != null) r.setRows(oneRows);
+		if ((phNowRow == null) || (phNowRow.getParent() != oneNow)) return; // video kartta: düğmeler videonun üstünde
+		ViewGroup.LayoutParams l = phNowRow.getLayoutParams();
+		int h = Math.max(oneLast, dp(66));
+		if (l.height == h) return;
+		l.height = h;
+		phNowRow.setLayoutParams(l);
+	}
+
 	/** Pano/Izgara satırlarını [h] boyundaki alana tam sığdırır; satır boyunu döndürür. */
 	private int panoRows(LinearLayout grid, int h, int cols) {
 		// ızgarada alan yetiyorsa 3 satır görünür (kart en az 112 dp)
@@ -2110,6 +2131,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					lp.height = want;
 					r.setLayoutParams(lp);
 				}
+			}
+			int last = h - each * (n - 1);
+			if ((root != null) && ((n != oneRows) || (last != oneLast))) {
+				oneRows = n;
+				oneLast = last;
+				root.post(this::alignOne);
 			}
 			return each;
 		}
@@ -4333,7 +4360,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		to.addView(phNowTexts, 1, new LinearLayout.LayoutParams(0, -2, 1f));
 		phSongRow.setVisibility(song ? View.VISIBLE : View.GONE);
 		phLineSlot.setVisibility(song ? View.VISIBLE : View.GONE);
-		phNowRow.setPadding(0, dp(song ? 4 : 10), 0, 0);
+		phNowRow.setPadding(0, oneBuilt ? 0 : dp(song ? 4 : 10), 0, 0);
 		if (oneBuilt) {
 			phNowTitle.setTextSize(song ? 25 : 20);
 			phNowTag.setTextSize(song ? 17 : 14);
@@ -4343,10 +4370,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (phRoad != null) phRoad.foot(song ? 122 : 76);
 	}
 
-	/** Tek Cam: kapak satırın boyunda bir kare (en çok enin %42'si); simge de onunla büyür. */
+	/** Tek Cam: kapak satırın boyunda bir kare (en çok enin %46'sı); simge de onunla büyür. */
 	private void sizeOneCover() {
 		if (!oneBuilt || (phSongRow == null) || (phNowPlate == null) || (phNowPlate.getParent() != phSongRow)) return;
-		int s = Math.min(phSongRow.getHeight() - dp(4), Math.round(phSongRow.getWidth() * .42f));
+		int s = Math.min(phSongRow.getHeight(), Math.round(phSongRow.getWidth() * .46f));
 		if (s < dp(48)) return;
 		ViewGroup.LayoutParams l = phNowPlate.getLayoutParams();
 		if (l.width == s) return;

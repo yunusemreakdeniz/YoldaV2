@@ -2610,7 +2610,7 @@ public class YoldaCarSimTest {
 			if (g == null) return "sol cam yok";
 			if (alpha(g) < 1f) out.append("sol cam saydam; ");
 			int[] s = span(strip);
-			same(out, "sol cam altı / şerit altı", span(g)[1], s[1]);
+			same(out, "Merhaba Yolda altı / şerit altı", span(rail.getMicButton())[1], s[1]);
 			same(out, "Merhaba Yolda üstü / şerit üstü", span(rail.getMicButton())[0], s[0]);
 		}
 		ViewGroup outer = (ViewGroup) strip.getParent(), row = (ViewGroup) outer.getChildAt(outer.indexOfChild(strip) - 1);
@@ -2619,6 +2619,24 @@ public class YoldaCarSimTest {
 		same(out, "sağ cam üst", span(sv)[0], span(row)[0]);
 		same(out, "sağ cam alt", span(sv)[1], span(row)[1]);
 		if (grid.getChildCount() == 0) return out + "satır yok";
+		if (rail.getGlass() != null) { // kullanıcı onayı 27 Ara: sol, orta ve sağ aynı çizgilerde
+			int[] g = span(rail.getGlass()), sr = span(sv);
+			same(out, "sol cam üst / sağ cam üst", g[0], sr[0]);
+			same(out, "sol cam alt / sağ cam alt", g[1], sr[1]);
+			int n = 0;
+			for (int i = 0; i < grid.getChildCount(); i++) if (span(grid.getChildAt(i))[0] < sr[1] - 2) n++;
+			ViewGroup menu = (ViewGroup) rail.getLastMenuRow().getParent();
+			if ((n >= 3) && (menu.getChildCount() == 2)) for (int i = 0; i < 2; i++)
+				same(out, (i + 1) + ". kısayol satırı / sağdaki satır", span(menu.getChildAt(i))[0], span(grid.getChildAt(n - 2 + i))[0]);
+			View play = byDesc(row, "Oynat / duraklat"), cover = byDesc(row, "Çalanın kapağı: oynatıcıyı aç"), date = ((ViewGroup) rail.getChildAt(0)).getChildAt(1);
+			if (span(date)[1] > g[0]) out.append("tarih sol cama biniyor; ");
+			if ((play != null) && play.isShown()) {
+				int[] p = span(play), l = span(grid.getChildAt(n - 1));
+				if (Math.abs(p[0] + p[1] - l[0] - l[1]) > 6) out.append("oynat düğmesi son satırın ortasında değil; ");
+			}
+			if ((YoldaDeckFragment.songForTest != null) && (cover != null) && cover.isShown() && (Math.abs(span(cover)[0] - g[0]) > 3 * d))
+				out.append("kapak camlarla aynı çizgide başlamıyor ").append(span(cover)[0]).append('/').append(g[0]).append("; ");
+		}
 		for (int i = 0; i < grid.getChildCount(); i++) if (alpha(grid.getChildAt(i)) < 1f) out.append(i).append(". satır saydam; ");
 		List<View> in = new ArrayList<>();
 		collectAll(strip, in);
