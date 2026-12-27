@@ -2762,6 +2762,20 @@ public class YoldaCarSimTest {
 				if (!pane.isEmpty()) fails.add(name + ": " + pane);
 				boolean list = (id == R.id.favorites_fragment) || (id == R.id.folders_fragment) || (id == R.id.playlists_fragment);
 				if (!list) continue;
+				String out = onMain(a -> { // alttaki düğmeler ve ekleme düğmesi camın kenarını aşmaz
+					android.graphics.Rect p = new android.graphics.Rect(), q = new android.graphics.Rect();
+					if (!a.findViewById(R.id.frame_layout).getGlobalVisibleRect(p)) return "cam görünmüyor";
+					View tb = a.findViewById(R.id.tool_bar), fab = a.findViewById(R.id.floating_button);
+					if (tb.isShown() && tb.getGlobalVisibleRect(q)) {
+						if (tb.getBackground() == null) return "alt düğmelerin camı yok";
+						if (Math.abs(q.right - p.right) > 3) return "alt şerit camla hizasız: " + q + " / " + p;
+						if (Math.abs(q.left - p.left) > 6) return "alt şerit solda hizasız: " + q + " / " + p;
+						if (q.top < p.bottom) return "alt şerit camın üstünde: " + q + " / " + p;
+					}
+					if (fab.isShown() && fab.getGlobalVisibleRect(q) && ((q.right > p.right) || (q.bottom > p.bottom))) return "düğme camdan taşıyor: " + q + " / " + p;
+					return "";
+				});
+				if (!out.isEmpty()) fails.add(name + ": " + out);
 				String w = onMain(a -> {
 					View v = a.getActiveFragment().getView();
 					if (!(v instanceof ViewGroup g) || (g.getChildCount() < 2)) return "başlık yok";

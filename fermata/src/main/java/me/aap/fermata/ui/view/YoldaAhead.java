@@ -140,7 +140,8 @@ final class YoldaAhead extends View {
 		for (Stop s : l) {
 			boolean same = false;
 			for (Stop o : out)
-				if (o.type().equals("sun") || s.type().equals("sun")) same |= Math.abs(o.at() - s.at()) <= 8;
+				if (o.type().equals("sun") || s.type().equals("sun")) // vakit cetveli gün doğumundan birkaç dakika oynar
+					same |= Math.abs(o.at() - s.at()) <= ((o.type().equals("prayer") || s.type().equals("prayer")) ? 20 : 8);
 			if (!same && (out.size() < MAX)) out.add(s);
 		}
 		return out;

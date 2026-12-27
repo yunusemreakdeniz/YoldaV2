@@ -74,6 +74,7 @@ public final class YoldaPane {
 		float d = ctx.getResources().getDisplayMetrics().density;
 		int s = on ? Math.round(YoldaStyle.INSET * d) : 0;
 		host.setPadding(s, on ? Math.round(YoldaStyle.TOP * d) : 0, s, s);
+		bar(a, on, d);
 		if (!on) {
 			frame.setBackground(null);
 			frame.setForeground(null);
@@ -81,10 +82,45 @@ public final class YoldaPane {
 			frame.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
 			return;
 		}
-		YoldaOne.paint(frame, false);
+		YoldaGlass.paint(frame, YoldaOne.page(ctx));
 		reveal(frame, null);
 		frame.setClipToOutline(true);
 		if (YoldaOne.on(ctx, car)) YoldaOne.Sheen.on(frame, 0, car);
+	}
+
+	/**
+	 * Liste sayfalarının (Favoriler, Klasörler, Listeler) alttaki düğmeleri: camın altında, onunla aynı hizada ince cam
+	 * şerit. Düğmeler manzaranın üstünde çıplak duruyor, ekleme düğmesi camın kenarından taşıyordu.
+	 */
+	private static void bar(MainActivityDelegate a, boolean on, float d) {
+		View tb = a.findViewById(R.id.tool_bar), fab = a.findViewById(R.id.floating_button);
+		int side = Math.round((YoldaStyle.BODY_RIGHT + YoldaStyle.INSET) * d);
+		if ((tb != null) && (on || (tb.getTag(R.id.yolda_pane) != null))) {
+			int l = tb.getPaddingLeft(), t = tb.getPaddingTop(), r = tb.getPaddingRight(), b = tb.getPaddingBottom();
+			if (on) {
+				if (tb.getTag(R.id.yolda_pane) == null) tb.setTag(R.id.yolda_pane, (tb.getBackground() == null) ? Boolean.TRUE : tb.getBackground());
+				GradientDrawable g = YoldaOne.page(a.getContext());
+				g.setCornerRadius(24 * d);
+				YoldaGlass.paint(tb, g);
+			} else {
+				tb.setBackground((tb.getTag(R.id.yolda_pane) instanceof Drawable old) ? old : null);
+				tb.setTag(R.id.yolda_pane, null);
+			}
+			tb.setPadding(l, t, r, b);
+			if (tb.getLayoutParams() instanceof ViewGroup.MarginLayoutParams m) {
+				m.setMarginEnd(on ? side : 0);
+				m.rightMargin = on ? side : 0;
+				tb.setLayoutParams(m);
+			}
+		}
+		if ((fab != null) && (on || (fab.getTag(R.id.yolda_pane) != null)) && (fab.getLayoutParams() instanceof ViewGroup.MarginLayoutParams m)) {
+			fab.setTag(R.id.yolda_pane, on ? Boolean.TRUE : null);
+			int e = on ? (side + Math.round(12 * d)) : Math.round(15 * d);
+			m.setMarginEnd(e);
+			m.rightMargin = e;
+			m.bottomMargin = Math.round((on ? (YoldaStyle.INSET + 12) : 12) * d);
+			fab.setLayoutParams(m);
+		}
 	}
 
 	/** Bu görünüm sayfaların camı mı. */

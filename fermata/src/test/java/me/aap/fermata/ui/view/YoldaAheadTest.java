@@ -20,6 +20,9 @@ public class YoldaAheadTest {
 	public void siraliVeTekrarsiz() {
 		assertEquals(List.of(s("calendar", 930), s("prayer", 1023), s("weather", 1100)),
 				YoldaAhead.order(List.of(s("weather", 1100), s("sun", 1026), s("prayer", 1023), s("calendar", 930), s("prayer", 1130))));
+		// Güneş vakti ile gün doğumu aynı olay; yağmur ise ayrı durak
+		assertEquals(1, YoldaAhead.order(List.of(s("prayer", 444), s("sun", 460))).size());
+		assertEquals(2, YoldaAhead.order(List.of(s("weather", 1020), s("sun", 1035))).size());
 		assertEquals("00:15", s("calendar", 1455).time());
 	}
 

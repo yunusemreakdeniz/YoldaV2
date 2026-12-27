@@ -68,6 +68,13 @@ public final class YoldaOne {
 		return g;
 	}
 
+	/** İç sayfanın camı: yazı yoğun olduğu için saydam görünümlerde daha koyu (manzaranın parlak yerinde soluk yazı kayboluyordu). */
+	static GradientDrawable page(Context ctx) {
+		GradientDrawable g = glass(ctx);
+		if (YoldaGlass.liquid(ctx) && !YoldaMetal.flat(ctx)) g.setColors(new int[]{0x4D0A0608, 0x730A0608, 0x800A0608});
+		return g;
+	}
+
 	/** Görünümü birleşik cam yapar; içindekiler köşelerde kesilir. */
 	public static void paint(View v, boolean clip) {
 		YoldaGlass.paint(v, glass(v.getContext()));

@@ -93,7 +93,7 @@ public class ParkFragment extends MainActivityFragment {
 		boolean fix = !Double.isNaN(YoldaRadar.lat);
 		double far = ((last != null) && fix) ? YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, last[0], last[1]) : Double.NaN;
 		String sub = (last == null) ? "Kayıtlı park yeri yok"
-				: Double.isNaN(far) ? "Aracın kayıtlı" : ("Aracın " + YoldaDriveCore.distText(far) + " uzakta");
+				: Double.isNaN(far) ? "Aracın kayıtlı" : (far < 30) ? "Aracının yanındasın" : ("Aracın " + YoldaDriveCore.distText(far) + " uzakta");
 		col.addView(YoldaKit.header(ctx, "Park", sub, YoldaKit.pill(ctx, "Buraya park ettim", YoldaKit.Kind.ACCENT, R.drawable.yi_parking, v -> park(ctx))));
 
 		LinearLayout[] cs = YoldaKit.columns(col, 1f, 1f);
@@ -122,7 +122,7 @@ public class ParkFragment extends MainActivityFragment {
 			tl.addView(YoldaKit.one(ctx, sameDay(at) ? ("Bugün " + hm.format(new Date(at)) + " · " + ago + " önce")
 					: (new SimpleDateFormat("d MMM HH:mm", new Locale("tr")).format(new Date(at)) + " · " + ago + " önce"), 14, false, t.muted), al);
 			top.addView(tl, new LinearLayout.LayoutParams(0, -2, 1f));
-			if (!Double.isNaN(far)) {
+			if (far >= 30) { // yanındayken "0 m · 1 dk yürüme" yazıyordu (konum yoksa da yazılmaz)
 				LinearLayout dr = YoldaKit.vbox(ctx);
 				dr.setGravity(Gravity.END);
 				dr.addView(YoldaKit.one(ctx, YoldaDriveCore.distText(far), 22, true, t.ink));
