@@ -480,7 +480,36 @@ public final class YoldaKit {
 			if (i > 0) lp.leftMargin = dp(c, YoldaStyle.gap(c, gapDp));
 			row.addView(cells[i], lp);
 		}
+		evenText(row);
 		return row;
+	}
+
+	/** Yan yana düğmelerden biri sığmayıp küçülünce ötekiler de aynı boya iner ("Uyarıyı dene" ile "Acil uyarı" eşit durur). */
+	private static void evenText(LinearLayout row) {
+		float px = 0;
+		for (int i = 0; i < row.getChildCount(); i++) {
+			if (!(row.getChildAt(i) instanceof TextView tv) || (tv.getMaxLines() != 1)) return; // yalnız düğme satırları
+			if ((px != 0) && (Math.abs(px - tv.getTextSize()) > 0.5f)) return; // bilerek farklı boyda
+			px = tv.getTextSize();
+		}
+		if (row.getChildCount() < 2) return;
+		row.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+			float min = Float.MAX_VALUE, max = 0;
+			for (int i = 0; i < row.getChildCount(); i++) {
+				if (!(row.getChildAt(i) instanceof TextView tv)) return;
+				min = Math.min(min, tv.getTextSize());
+				max = Math.max(max, tv.getTextSize());
+			}
+			if (max - min <= 0.5f) return;
+			float size = min;
+			row.post(() -> { // yalnız küçültür: yerleşim döngüye giremez
+				for (int i = 0; i < row.getChildCount(); i++) {
+					if (!(row.getChildAt(i) instanceof TextView tv) || (tv.getTextSize() - size <= 0.5f)) continue;
+					androidx.core.widget.TextViewCompat.setAutoSizeTextTypeWithDefaults(tv, TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+					tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+				}
+			});
+		});
 	}
 
 	/** Hücreleri n sütunlu satırlara dizer; son satır boşlukla doldurulur. */

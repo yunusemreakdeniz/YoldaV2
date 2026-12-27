@@ -7594,7 +7594,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			bl.topMargin = (sp.hero || ((sp.body == sideBody) && wideCard())) ? 0 : dp(12); // kısa gövde ortada: alt satır düğmeye yapışmasın
 			mid.addView(sp.body, bl);
 			fade.add(sp.body);
-		}
+		} else if ((cardScene != null) && !wideCard() && (cardW > cardH * 1.35f)) sceneBody(c, sp, sub, fz, ctx); // dar, yatık kart: yazı çizimin solunda
 		boolean told = (sp.body == null) && (sub.getVisibility() == View.VISIBLE) && (cardScene != null) && wideCard();
 		if (told) { // yalnız açıklaması olan kart da aynı hizada: yazı başlıkla düğmelerin ortasında
 			sub.setPadding(0, 0, 0, 0);
@@ -11152,7 +11152,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!wideCard()) {
 			s.live(ctx, null, 0); // dar kartta çizim yazının arkasında: veri orada okunmaz
 			boolean flat = cardW > cardH * 1.35f;
-			if ((sp.body == null) && flat && (sub.length() <= 46)) { // kısa açıklama çizimin solunda durur
+			// kısa açıklama çizimin solunda durur; uzunu üç satıra ancak kart yeterince boyluysa sığar
+			if ((sp.body == null) && flat && (sub.length() <= ((cardH >= dp(215)) ? 74 : 46))) {
 				s.power(0.9f);
 				sub.setMaxLines(3);
 				sub.setLayoutParams(new LinearLayout.LayoutParams(sceneTextW(fz), -2));

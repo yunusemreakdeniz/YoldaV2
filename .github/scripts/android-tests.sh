@@ -13,8 +13,8 @@ adb logcat -v time -s YoldaTest:I YoldaUiUx:I YoldaClick:I AndroidRuntime:E Yold
 LOGPID=$!
 # Tek sınıf istendiğinde bütün sistem günlüğü de tutulur (emülatör kapanınca geriye yalnız bu kalıyor)
 [ -n "${CLASSES:-}" ] && (adb logcat -v time > "$OUT/tam-gunluk.txt" 2>&1 &)
-# "Sınıf@i/n": sınıfın testleri n parçaya bölünür (tek parça 25 dk sınırına sığmıyordu: 26 Ara)
-ALL="YoldaCarSimTest@0/3 YoldaCarSimTest@1/3 YoldaCarSimTest@2/3 YoldaRemoteTest YoldaWakeTest YoldaFunctionalTest YoldaAtoZTest YoldaPlaybackTest YoldaMusicTest YoldaOfflineTest YoldaGestureTest YoldaPharmacyTest YoldaUiUxTest YoldaClickAllTest YoldaStabilityTest"  # YoldaLiquidUiTest ayrı koşulur (-f classes=YoldaLiquidUiTest): süre sınırı
+# "Sınıf@i/n": sınıfın testleri n parçaya bölünür (tek parça 25 dk sınırına sığmıyordu: 26 Ara; 3 parça da sınırdaydı: 27 Ara)
+ALL="YoldaCarSimTest@0/5 YoldaCarSimTest@1/5 YoldaCarSimTest@2/5 YoldaCarSimTest@3/5 YoldaCarSimTest@4/5 YoldaRemoteTest YoldaWakeTest YoldaFunctionalTest YoldaAtoZTest YoldaPlaybackTest YoldaMusicTest YoldaOfflineTest YoldaGestureTest YoldaPharmacyTest YoldaUiUxTest YoldaClickAllTest YoldaStabilityTest"  # YoldaLiquidUiTest ayrı koşulur (-f classes=YoldaLiquidUiTest): süre sınırı
 for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarken hızlı)
   echo "=== $c başlıyor $(date -u +%H:%M:%S)"
   # -k: TERM ile kapanmazsa 30 sn sonra KILL (Gradle bazen TERM'i yutup takılı kalıyordu)

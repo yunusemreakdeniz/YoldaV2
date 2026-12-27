@@ -1647,6 +1647,9 @@ public class YoldaAtoZTest {
 				// alçak Pano'da hiçbir şey çalmamışken hızlı başlat düğmeleri imzanın yerini alır
 				if ((first == null) && land && view.equals("pano")
 						&& (onMain(a -> byText(deck(a).getView(), "Şu an çalan yok")) != null)) continue;
+				// 350 dp'den alçak ekranda şarkı ya da radyo varken kapak alanı (imzayla birlikte) kalkar: ince şeritte kesiliyordu
+				if ((first == null) && land && view.equals("pano")
+						&& onMain(a -> a.getResources().getConfiguration().screenHeightDp < 350)) continue;
 				assertNotNull(name + ": imza görünmeli", first);
 				String over = onMain(a -> sigOverlap(deck(a).getView()));
 				assertNull(name + ": " + over, over);
