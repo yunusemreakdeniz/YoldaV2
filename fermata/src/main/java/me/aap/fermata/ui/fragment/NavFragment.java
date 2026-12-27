@@ -75,6 +75,12 @@ public class NavFragment extends MainActivityFragment {
 			new Kind("Yemek", R.drawable.yi_food, "restaurant|fast_food", "restoran", 2500),
 			new Kind("Kafe", R.drawable.yi_coffee, "cafe", "kafe", 2500)};
 
+	/** Haritadaki küçük iğnede çizgi simge seçilmiyor: dolgun hali. */
+	private static int pinIcon(int icon) {
+		return (icon == R.drawable.yi_fuel) ? R.drawable.yi_f_fuel : (icon == R.drawable.yi_parking) ? R.drawable.yi_f_parking
+				: (icon == R.drawable.yi_ev) ? R.drawable.yi_f_ev : (icon == R.drawable.yi_food) ? R.drawable.yi_f_food : R.drawable.yi_f_coffee;
+	}
+
 	/** MIRROR: tarifi Google Haritalar veriyor, hedef bilinmiyor; harita aracı izler. */
 	private enum Mode {EXPLORE, LIST, PREVIEW, DRIVE, MIRROR}
 
@@ -1978,7 +1984,7 @@ public class NavFragment extends MainActivityFragment {
 		kind = KINDS[k];
 		spots = l;
 		show(Mode.LIST);
-		if (map != null) map.setSpots(l, requireContext().getDrawable(KINDS[k].icon()).mutate(), dp(48), dp(60), wide() ? (panelW() + dp(60)) : dp(48),
+		if (map != null) map.setSpots(l, requireContext().getDrawable(pinIcon(KINDS[k].icon())).mutate(), dp(48), dp(60), wide() ? (panelW() + dp(60)) : dp(48),
 				wide() ? dp(40) : (panelH() + footer() + dp(24)));
 	}
 

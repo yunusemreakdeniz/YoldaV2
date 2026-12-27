@@ -327,6 +327,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 	}
 
 	private static String connected(Context ctx) {
+		if (YoldaTomTom.isEnabled(ctx) && YoldaTomTom.keyBad) return "TomTom anahtarı geçersiz"; // "bağlı" yazıp yanıltmasın
 		List<String> l = new ArrayList<>();
 		if (YoldaGemini.isEnabled(ctx)) l.add("Gemini");
 		if (YoldaTomTom.isEnabled(ctx)) l.add("TomTom");

@@ -1175,7 +1175,10 @@ public final class YoldaMap extends View {
 		}
 		for (YoldaNearby.Spot s : spots) spot(out, wx(s.lon()), wy(s.lat()), 15, 38);
 		if (!Double.isNaN(meLat)) spot(out, wx(meLon), wy(meLat), driving ? 28 : 13, driving ? 28 : 13);
-		if (credit) out.add(new float[]{getWidth() - creditX - 200 * d, getHeight() - footer - 18 * d, getWidth() - creditX, getHeight() - footer});
+		if (credit) {
+			float y = (creditY > 0) ? (creditY + 5 * d) : (getHeight() - footer);
+			out.add(new float[]{getWidth() - creditX - 200 * d, y - 18 * d, getWidth() - creditX, y});
+		}
 	}
 
 	/** İğnenin kapladığı yer: noktanın iki yanı ve üstü (dp). */
