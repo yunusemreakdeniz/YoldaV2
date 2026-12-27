@@ -326,6 +326,229 @@ public class YoldaTelefonTest {
 		org.junit.Assume.assumeTrue("Müzik araması bu ağdan yanıt vermedi", ok);
 	}
 
+	/**
+	 * Karta dokununca açılır pencere değil sayfa gelir (Spor, Deprem, Bakım, Mesaj, Podcast, Favoriler, Medya, Takvim):
+	 * telefonda yatay ve dik, araçta. Kesik yazı, taşma, 48 dp altı düğme yok.
+	 */
+	@Test
+	public void kartSayfalari() throws Exception {
+		seed();
+		List<String> fails = new ArrayList<>();
+		try {
+			for (String form : new String[]{"yatay", "dik", "arac"}) {
+				mirroring(form.equals("arac") ? 1 : 0);
+				launch();
+				if (form.equals("dik")) {
+					scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+					SystemClock.sleep(3000);
+				}
+				for (String type : CardPageFragment.MODES) {
+					onMain(a -> a.showFragment(R.id.home_fragment));
+					SystemClock.sleep(1500);
+					onMain(a -> {
+						((YoldaDeckFragment) a.getActiveFragment()).open(new YoldaDeck.Card(type, type, type, "", null));
+						return null;
+					});
+					SystemClock.sleep(2500);
+					String name = "kart_" + form + "_" + type;
+					shot(name);
+					if (onMain(a -> a.getActiveFragmentId() != R.id.yolda_card_fragment)) {
+						fails.add(name + ": sayfa açılmadı");
+						continue;
+					}
+					if (onMain(a -> YoldaDeckFragment.of(a).hasInner())) fails.add(name + ": pencere açıldı");
+					fails.addAll(onMain(a -> YoldaUiUxTest.check(a, name)));
+					onMain(a -> {
+						a.yoldaBack();
+						return null;
+					});
+					SystemClock.sleep(700);
+					if (onMain(a -> a.getActiveFragmentId() != R.id.home_fragment)) fails.add(name + ": Geri ana sayfaya dönmedi");
+				}
+			}
+		} finally {
+			mirroring(0);
+			unseed();
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	/** Kart sayfalarının işleri: bakım tarihi yazmadan girilir, cevap sıralanır, takım seçilir, favori ekleme sayfanın üstünde açılır. */
+	@Test
+	public void kartSayfasiIsleri() {
+		seed();
+		try {
+			page(YoldaDeck.CARCARE);
+			long was = YoldaCarCare.due(ctx(), "kasko");
+			click("Kasko");
+			shot("kart_is_bakim");
+			click("1 yıl sonra");
+			click("Gün artır");
+			click("Kaydet");
+			long due = YoldaCarCare.due(ctx(), "kasko");
+			int left = YoldaCarCare.daysLeft(due, System.currentTimeMillis());
+			assertTrue("Kasko tarihi kaydedilmedi: " + was + " → " + left + " gün", (left >= 365) && (left <= 367));
+
+			page(YoldaDeck.QUICKMSG);
+			String second = YoldaQuickMsg.presets(ctx()).get(1);
+			click("Hazır cevapları düzenle");
+			click("Yukarı: " + second);
+			shot("kart_is_mesaj");
+			assertTrue("Cevap yukarı taşınmadı", second.equals(YoldaQuickMsg.presets(ctx()).get(0)));
+			back();
+			assertTrue("Geri düzenlemeyi kapatmalı, sayfa açık kalmalı", onMain(a -> (a.getActiveFragmentId() == R.id.yolda_card_fragment)
+					&& (byDesc(a.getActiveFragment().getView(), "Hazır cevapları düzenle") != null)));
+
+			page(YoldaDeck.SPORTS);
+			click("Fenerbahçe");
+			assertTrue("Takım seçilmedi: " + YoldaSports.team(ctx()), "Fenerbahçe".equals(YoldaSports.team(ctx())));
+			shot("kart_is_takim");
+
+			page(YoldaDeck.FAVS);
+			click("Favori ekle");
+			shot("kart_is_favori_ekle");
+			assertTrue("Ekleme listesi sayfanın üstünde açılmalı", onMain(a -> (a.getActiveFragmentId() == R.id.yolda_card_fragment)
+					&& (byText(a.getActiveFragment().getView(), "Şarkı ya da sanatçı") != null)));
+			back();
+			assertTrue("Geri listeyi kapatmalı", onMain(a -> (a.getActiveFragmentId() == R.id.yolda_card_fragment)
+					&& (byText(a.getActiveFragment().getView(), "Şarkı ya da sanatçı") == null)));
+			// görünüm değişince ana sayfa bırakılır: ekleme yine çalışmalı
+			YoldaGlass.setStyle(ctx(), YoldaGlass.LIQUID);
+			SystemClock.sleep(3000);
+			click("Favori ekle");
+			assertTrue("Görünüm değişince ekleme açılmadı", onMain(a -> byText(a.getActiveFragment().getView(), "Şarkı ya da sanatçı") != null));
+			back();
+		} finally {
+			unseed();
+		}
+	}
+
+	/** Temalar açılır pencere değil sayfa: dört bölüm, yatay ve dik; seçimden sonra bölüm ve sayfa yerinde kalır. */
+	@Test
+	public void temaSayfasi() {
+		List<String> fails = new ArrayList<>();
+		for (String form : new String[]{"yatay", "dik"}) {
+			if (form.equals("dik")) {
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+				SystemClock.sleep(3500);
+			}
+			for (String glass : new String[]{YoldaGlass.METAL, YoldaGlass.LIQUID}) {
+				YoldaGlass.setStyle(ctx(), glass);
+				SystemClock.sleep(2500);
+				for (int i = 0; i < 4; i++) {
+					int tab = i;
+					onMain(a -> {
+						me.aap.fermata.ui.view.YoldaThemePicker.show(a, tab);
+						return null;
+					});
+					SystemClock.sleep(1500);
+					String name = "tema_" + form + "_" + glass + "_" + tab;
+					shot(name);
+					fails.addAll(onMain(a -> YoldaUiUxTest.check(a, name)));
+				}
+			}
+		}
+		onMain(a -> {
+			me.aap.fermata.ui.view.YoldaThemePicker.show(a, me.aap.fermata.ui.view.YoldaThemePicker.COLOR);
+			return null;
+		});
+		SystemClock.sleep(1500);
+		String second = YoldaStyle.THEMES[1].name;
+		int was = YoldaStyle.index(ctx());
+		click("Tema: " + second);
+		SystemClock.sleep(2500);
+		if (YoldaStyle.index(ctx()) != 1) fails.add("tema seçilmedi");
+		if (onMain(a -> a.getActiveFragmentId() != R.id.yolda_theme_fragment)) fails.add("seçimden sonra sayfa kapandı");
+		if (onMain(a -> byDesc(a.getActiveFragment().getView(), "Tema: " + second + " (seçili)") == null)) fails.add("seçimden sonra bölüm değişti");
+		YoldaStyle.setTheme(ctx(), was);
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	private String[] kept;
+
+	/** Kartlara ağdan bağımsız örnek veri. */
+	private void seed() {
+		SharedPreferences sp = ctx().getSharedPreferences("yolda_sports", Context.MODE_PRIVATE);
+		kept = new String[]{sp.getString("past", null), sp.getString("next", null), YoldaSports.team(ctx())};
+		String d = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+		String[][] past = {{"Beşiktaş", "Trabzonspor", "1", "1"}, {"Göztepe", "Fenerbahçe", "0", "2"}, {"Galatasaray", "Gaziantep", "3", "0"}};
+		String[][] next = {{"Fenerbahçe", "Beşiktaş"}, {"Çaykur Rizespor", "Galatasaray"}};
+		sp.edit().putString("past", events(past, d)).putString("next", events(next, d)).putLong("at", System.currentTimeMillis()).commit();
+		YoldaSports.setTeam(ctx(), null);
+		long now = System.currentTimeMillis();
+		List<YoldaQuake.Quake> q = new ArrayList<>();
+		String[] where = {"Ege Denizi", "Manisa Akhisar", "Balıkesir Sındırgı", "Kütahya Simav", "Marmara Denizi"};
+		double[] mag = {4.6, 2.4, 3.1, 2.2, 3.4};
+		for (int i = 0; i < 5; i++) q.add(new YoldaQuake.Quake("t" + i, mag[i], 38.4 + i * .3, 27.1 + i * .2, 7 + i, now - (i + 1) * 47 * 60_000L, where[i], 38 + i * 41));
+		YoldaQuake.setForTest(q);
+		YoldaPodcast.saveSubscriptions(ctx(), List.of(new YoldaPodcast.Show("Fularsız Entellik", "Podbee Media", "http://127.0.0.1:9/a", null),
+				new YoldaPodcast.Show("Tarih Sohbetleri", "Örnek Yapım", "http://127.0.0.1:9/b", null)));
+		YoldaCarCare.setDue(ctx(), "muayene", now + 5 * 86_400_000L);
+		YoldaCarCare.setDue(ctx(), "sigorta", now + 140 * 86_400_000L);
+		for (String[] f : new String[][]{{YoldaDeck.URL, "Haber sitesi", "https://a.example"}, {YoldaDeck.YT_CHANNEL, "Barış Özcan", "Barış Özcan"},
+				{YoldaFavs.MUSIC_QUERY, "Sezen Aksu", "Sezen Aksu"}}) YoldaFavs.add(ctx(), f[0], f[1], f[2], null);
+	}
+
+	private void unseed() {
+		ctx().getSharedPreferences("yolda_sports", Context.MODE_PRIVATE).edit().putString("past", kept[0]).putString("next", kept[1]).putLong("at", 0).commit();
+		YoldaSports.setTeam(ctx(), kept[2]);
+		YoldaQuake.setForTest(new ArrayList<>());
+		YoldaPodcast.saveSubscriptions(ctx(), new ArrayList<>());
+		for (String k : new String[]{"muayene", "sigorta", "kasko"}) YoldaCarCare.setDue(ctx(), k, -1);
+		YoldaQuickMsg.savePresets(ctx(), java.util.Arrays.asList(YoldaQuickMsg.DEFAULTS));
+		YoldaFavs.setAll(ctx(), new ArrayList<>());
+	}
+
+	private static String events(String[][] l, String day) {
+		StringBuilder b = new StringBuilder("{\"events\":[");
+		for (String[] m : l) {
+			if (b.charAt(b.length() - 1) == '}') b.append(',');
+			b.append("{\"strHomeTeam\":\"").append(m[0]).append("\",\"strAwayTeam\":\"").append(m[1]).append("\",\"dateEvent\":\"").append(day)
+					.append("\",\"strTime\":\"19:00:00\"");
+			if (m.length > 2) b.append(",\"intHomeScore\":\"").append(m[2]).append("\",\"intAwayScore\":\"").append(m[3]).append('"');
+			b.append('}');
+		}
+		return b.append("]}").toString();
+	}
+
+	private void page(String type) {
+		onMain(a -> {
+			CardPageFragment.open(a, type);
+			return null;
+		});
+		SystemClock.sleep(1500);
+	}
+
+	private void back() {
+		onMain(a -> {
+			a.yoldaBack();
+			return null;
+		});
+		SystemClock.sleep(1200);
+	}
+
+	/** Açık sayfada adı (ya da başı) verilen öğeye dokunur. */
+	private void click(String desc) {
+		String why = onMain(a -> {
+			View v = startDesc(a.getActiveFragment().getView(), desc);
+			if (v == null) return desc + " yok";
+			v.performClick();
+			return "";
+		});
+		assertTrue(why, why.isEmpty());
+		SystemClock.sleep(1200);
+	}
+
+	private static View startDesc(View v, String s) {
+		if ((v == null) || (v.getVisibility() != View.VISIBLE)) return null;
+		if (v.isClickable() && (v.getContentDescription() != null) && v.getContentDescription().toString().startsWith(s)) return v;
+		if (v instanceof ViewGroup g) for (int i = g.getChildCount() - 1; i >= 0; i--) { // üstte duran önce
+			View f = startDesc(g.getChildAt(i), s);
+			if (f != null) return f;
+		}
+		return null;
+	}
+
 	// ---- yardımcılar ----
 
 	private void launch() {

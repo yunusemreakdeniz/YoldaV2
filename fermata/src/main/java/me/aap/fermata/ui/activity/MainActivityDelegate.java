@@ -1191,6 +1191,10 @@ public class MainActivityDelegate extends ActivityDelegate
 			return new me.aap.fermata.ui.fragment.EqFragment();
 		} else if (id == R.id.yolda_info_fragment) {
 			return new me.aap.fermata.ui.fragment.InfoFragment();
+		} else if (id == R.id.yolda_card_fragment) {
+			return new me.aap.fermata.ui.fragment.CardPageFragment();
+		} else if (id == R.id.yolda_theme_fragment) {
+			return new me.aap.fermata.ui.fragment.ThemeFragment();
 		} else if (id == R.id.yolda_status_fragment) {
 			return new me.aap.fermata.ui.fragment.StatusFragment();
 		} else if (id == R.id.yolda_nearby_fragment) {
@@ -1251,7 +1255,6 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	@Override
 	public void onBackPressed() {
-		if (me.aap.fermata.ui.view.YoldaThemePicker.hide(this)) return; // açık tema seçimi önce kapanır
 		if (me.aap.fermata.ui.view.YoldaNowPlaying.hide(this)) return; // önce "Şimdi çalıyor" kapanır
 		BodyLayout b = getBody();
 		if (yoldaV5Full && videoMode) { // v5: tam ekrandan alana dön (video sürer)
@@ -1793,7 +1796,8 @@ public class MainActivityDelegate extends ActivityDelegate
 				|| (id == R.id.yolda_park_fragment) || (id == R.id.yolda_fuel_fragment)
 				|| (id == R.id.yolda_history_fragment) || (id == R.id.yolda_eq_fragment)
 				|| (id == R.id.yolda_info_fragment) || (id == R.id.yolda_status_fragment)
-				|| (id == R.id.yolda_nearby_fragment) || (id == R.id.yolda_notes_fragment);
+				|| (id == R.id.yolda_nearby_fragment) || (id == R.id.yolda_notes_fragment)
+				|| (id == R.id.yolda_card_fragment) || (id == R.id.yolda_theme_fragment);
 	}
 
 	/** Yolda: işlemi kapanan web sayfasını at, sahibi olan ekranı yeniden kur (uygulama kapanmaz). */
@@ -2389,7 +2393,6 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** Ana sayfa (sütundaki "Ana sayfa" ve kabuktaki ⌂ ile aynı). */
 	public void yoldaGoHome() {
 		me.aap.fermata.ui.view.YoldaNowPlaying.hide(this);
-		me.aap.fermata.ui.view.YoldaThemePicker.hide(this);
 		if (getActiveFragment() instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment d) d.closeInner();
 		showFragment(R.id.home_fragment);
 		App.get().getHandler().postDelayed(() -> {
@@ -3567,7 +3570,6 @@ public class MainActivityDelegate extends ActivityDelegate
 	 * geçmiş boşsa ana sayfa.
 	 */
 	public void yoldaBack() {
-		if (me.aap.fermata.ui.view.YoldaThemePicker.hide(this)) return;
 		if (me.aap.fermata.ui.view.YoldaNowPlaying.hide(this)) return;
 		ActivityFragment af = getActiveFragment();
 		int cur0 = getActiveFragmentId();

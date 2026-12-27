@@ -58,7 +58,7 @@ public class YoldaUiUxTest {
 	private static final int MIN_TOUCH_DP = 36;
 	private static final int[] SCREENS = {R.id.home_fragment, R.id.yolda_channels_fragment, R.id.yolda_youtube,
 			R.id.yolda_nav_fragment, R.id.yolda_menu_fragment, R.id.yolda_setup_fragment, R.id.yolda_music, R.id.yolda_pharmacy_fragment,
-			R.id.yolda_radar_fragment, R.id.yolda_park_fragment, R.id.yolda_fuel_fragment, R.id.yolda_history_fragment, R.id.yolda_eq_fragment, R.id.yolda_info_fragment, R.id.yolda_status_fragment, R.id.yolda_nearby_fragment, R.id.yolda_notes_fragment, R.id.yolda_trip_fragment, R.id.yolda_contacts_fragment,
+			R.id.yolda_radar_fragment, R.id.yolda_park_fragment, R.id.yolda_fuel_fragment, R.id.yolda_history_fragment, R.id.yolda_eq_fragment, R.id.yolda_info_fragment, R.id.yolda_status_fragment, R.id.yolda_nearby_fragment, R.id.yolda_notes_fragment, R.id.yolda_trip_fragment, R.id.yolda_contacts_fragment, R.id.yolda_card_fragment, R.id.yolda_theme_fragment,
 			R.id.yolda_weather_fragment,
 			// Ayarlardan açılan Fermata sayfaları (araçta alt çubuk kesik görünüyordu)
 			R.id.folders_fragment, R.id.playlists_fragment, R.id.favorites_fragment};
@@ -1720,7 +1720,15 @@ public class YoldaUiUxTest {
 			report.add(sb.toString());
 			return null;
 		});
-		List<String> issues = onMain(a -> {
+		List<String> issues = onMain(a -> check(a, name));
+		for (String s : issues) Log.w(TAG, s);
+		report.add("== " + name + ": " + (issues.isEmpty() ? "sorun yok" : (issues.size() + " sorun")));
+		report.addAll(issues);
+		return issues;
+	}
+
+	/** Ekrandaki öğelerin kural denetimi: küçük dokunma alanı, taşma, kesik yazı, üst üste binme (öteki testler de kullanır). */
+	static List<String> check(MainActivityDelegate a, String name) {
 			List<String> out = new ArrayList<>();
 			Activity act = (Activity) a.getContext();
 			View root = act.getWindow().getDecorView();
@@ -1752,14 +1760,9 @@ public class YoldaUiUxTest {
 				}
 			}
 			return out;
-		});
-		for (String s : issues) Log.w(TAG, s);
-		report.add("== " + name + ": " + (issues.isEmpty() ? "sorun yok" : (issues.size() + " sorun")));
-		report.addAll(issues);
-		return issues;
 	}
 
-	private void collect(View v, List<View> clickables, List<String> out, float d, int sw, int sh, String name) {
+	private static void collect(View v, List<View> clickables, List<String> out, float d, int sw, int sh, String name) {
 		if ((v.getVisibility() != View.VISIBLE) || (v.getAlpha() < 0.05f) || (v.getScaleX() < 0.05f)) return;
 		if (v instanceof WebView) return; // web sayfasının içi denetlenmez
 		Rect full = rect(v);

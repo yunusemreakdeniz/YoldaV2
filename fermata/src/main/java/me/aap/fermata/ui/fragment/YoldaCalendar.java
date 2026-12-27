@@ -44,17 +44,22 @@ public final class YoldaCalendar {
 
 	/** Şimdiden itibaren 36 saat içindeki etkinlikler (bitmemiş olanlar), başlangıca göre. İzin yoksa boş. */
 	public static List<Event> upcoming(Context ctx) {
+		return upcoming(ctx, 36, 20);
+	}
+
+	/** {@code hours}: ne kadar ilerisi; {@code max}: en çok kaç etkinlik (Takvim sayfası bir haftayı gösterir). */
+	static List<Event> upcoming(Context ctx, int hours, int max) {
 		List<Event> out = new ArrayList<>();
 		if (!hasPermission(ctx)) return out;
 		long now = System.currentTimeMillis();
 		Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon();
 		ContentUris.appendId(b, now - 12 * 3600_000L);
-		ContentUris.appendId(b, now + 36 * 3600_000L);
+		ContentUris.appendId(b, now + hours * 3600_000L);
 		String[] cols = {CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.TITLE,
 				CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.ALL_DAY};
 		try (Cursor c = ctx.getContentResolver().query(b.build(), cols, null, null, CalendarContract.Instances.BEGIN + " ASC")) {
 			if (c == null) return out;
-			while (c.moveToNext() && (out.size() < 20)) {
+			while (c.moveToNext() && (out.size() < max)) {
 				long be = c.getLong(0), en = c.getLong(1);
 				if (en <= now) continue; // bitmiş
 				String t = c.getString(2);

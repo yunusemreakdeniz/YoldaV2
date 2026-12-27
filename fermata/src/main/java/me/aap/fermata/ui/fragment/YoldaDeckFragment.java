@@ -1877,7 +1877,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private void openQuick(MainActivityDelegate a, String name) {
 		switch (name) {
-			case "Favoriler" -> showFavorites();
+			case "Favoriler" -> page(YoldaDeck.FAVS);
 			case "Kişiler" -> a.showFragment(R.id.yolda_contacts_fragment);
 			case "TV" -> ChannelsFragment.openSegment(a, false);
 			default -> a.showFragment(R.id.yolda_music);
@@ -5655,35 +5655,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				+ ((big != qs.get(0)) ? (" · en büyük " + YoldaQuake.mag(big)) : "");
 	}
 
-	private void showQuakes(Context ctx) {
-		long now = System.currentTimeMillis();
-		List<Row> rows = new ArrayList<>();
-		boolean on = YoldaQuake.voiceOn(ctx);
-		rows.add(new Row("Sesli uyarı: " + (on ? "Açık" : "Kapalı"), "5,0 ve üzeri yeni deprem sesli söylenir · dokun: "
-				+ (on ? "kapat" : "aç"), null, R.drawable.yi_mic, () -> {
-			YoldaQuake.setVoice(ctx, !on);
-			YoldaStyle.toast(ctx, "Deprem sesli uyarısı " + (on ? "kapatıldı" : "açıldı"));
-		}));
-		for (YoldaQuake.Quake q : YoldaQuake.cached()) {
-			rows.add(new Row(YoldaQuake.mag(q) + " · " + q.region(), Math.round(q.distKm()) + " km uzakta · "
-					+ Math.round(q.depthKm()) + " km derinlik · " + YoldaQuake.ago(q.timeMs(), now), null,
-					(q.mag() >= YoldaQuake.WARN_MAG) ? R.drawable.yi_star : R.drawable.yi_star_border,
-					() -> YoldaSpeak.sayAlways(ctx, YoldaQuake.mag(q) + " büyüklüğünde, " + q.region())));
-		}
-		showPicker("Son depremler · kaynak EMSC", rows, null);
-	}
-
-	private void showSports(Context ctx) {
-		List<YoldaSports.Match>[] ms = YoldaSports.matches(ctx, false);
-		List<Row> rows = new ArrayList<>();
-		for (YoldaSports.Match m : ms[1]) rows.add(new Row(m.home() + " - " + m.away(), "Sıradaki · " + YoldaSports.Match.day(m.date()) + (m.time().isEmpty() ? "" : (" " + m.time())),
-				null, R.drawable.yi_star_border, () -> YoldaSpeak.sayAlways(ctx, m.line())));
-		for (YoldaSports.Match m : ms[0]) rows.add(new Row(m.line(), "Sonuç · " + YoldaSports.Match.day(m.date()), null, R.drawable.yi_star,
-				() -> YoldaSpeak.sayAlways(ctx, m.line())));
-		if (rows.isEmpty()) YoldaStyle.toast(ctx, "Sonuçlar henüz alınamadı");
-		else showPicker("Süper Lig", rows, null);
-	}
-
 	// ---- Medya ----
 
 	private String mediaLine() {
@@ -5693,7 +5664,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return v.isEmpty() ? "Telefonda video yok" : ("Son video: " + v.get(0).name() + (v.get(0).folder().isEmpty() ? "" : (" · " + v.get(0).folder())));
 	}
 
-	private void askMediaPermission(MainActivityDelegate a) {
+	void askMediaPermission(MainActivityDelegate a) {
 		a.getAppActivity().checkPermissions(YoldaMedia.permissions()).onCompletion((r, err) -> {
 			YoldaMedia.VIDEOS.invalidate();
 			YoldaMedia.PHOTOS.invalidate();
@@ -5735,27 +5706,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Telefondaki videoyu Yolda'nın oynatıcısında aç. */
-	private void playLocalVideo(MainActivityDelegate a, YoldaMedia.Item it) {
+	void playLocalVideo(MainActivityDelegate a, YoldaMedia.Item it) {
 		playItem(a, me.aap.fermata.media.radio.YoldaStreamItem.createVideo(a.getLib(), it.uri().toString(), it.name()));
 	}
 
-	private void openPhoto(Context ctx, YoldaMedia.Item it) {
+	void openPhoto(Context ctx, YoldaMedia.Item it) {
 		try {
 			startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(it.uri(), "image/*")
 					.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
 		} catch (Throwable ex) {
 			YoldaStyle.toast(ctx, "Fotoğraf açılamadı");
 		}
-	}
-
-	/** Bütün videolar (en yeni üstte, klasör ve süreyle) → dokun: oynat. */
-	private void showMediaList(MainActivityDelegate a, Context ctx) {
-		List<Row> rows = new ArrayList<>();
-		for (YoldaMedia.Item it : YoldaMedia.videos(ctx, 60))
-			rows.add(new Row(it.name(), YoldaMedia.dur(it.durMs()) + (it.folder().isEmpty() ? "" : (" · " + it.folder())), null,
-					R.drawable.yi_movie, () -> playLocalVideo(a, it)));
-		if (rows.isEmpty()) YoldaStyle.toast(ctx, "Telefonda video yok");
-		else showPicker("Videolar", rows, null);
 	}
 
 	// ---- Podcast ----
@@ -5783,59 +5744,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		playItem(a, me.aap.fermata.media.radio.YoldaStreamItem.create(a.getLib(), e.audio(), e.title(), s.art(), s.name()));
 	}
 
-	/** Abonelikler → podcast seç → bölümler (en yeni üstte) → çal. */
-	private void showPodcasts(MainActivityDelegate a, Context ctx) {
-		List<Row> rows = new ArrayList<>();
-		for (YoldaPodcast.Show s : YoldaPodcast.subscriptions(ctx)) rows.add(new Row(s.name(), s.author(), s.art(), R.drawable.yi_mic, () -> {
-			YoldaStyle.toast(ctx, "Bölümler alınıyor…");
-			me.aap.utils.function.CheckedSupplier<List<YoldaPodcast.Episode>, Throwable> job = () -> YoldaPodcast.episodes(s.feed());
-			me.aap.utils.app.App.get().execute(job).onCompletion((l, err) -> me.aap.utils.app.App.get().getHandler().post(() -> {
-				if ((l == null) || l.isEmpty() || !isAdded()) {
-					YoldaStyle.toast(ctx, "Bölümler alınamadı");
-					return;
-				}
-				List<Row> er = new ArrayList<>();
-				for (YoldaPodcast.Episode e : l) {
-					String sub = e.date() + (YoldaPodcast.durText(e.durSec()).isEmpty() ? "" : (" · " + YoldaPodcast.durText(e.durSec())));
-					er.add(new Row(e.title(), sub, s.art(), R.drawable.yi_play, () -> playEpisode(a, s, e)));
-				}
-				showPicker(s.name(), er, null);
-			}));
-		}));
-		rows.add(new Row("Podcast ara", "Ad ya da konu (ör. Fularsız Entellik, tarih)", null, R.drawable.yi_search, () -> searchPodcast(a, ctx)));
-		showPicker("Podcast", rows, null);
-	}
-
-	private void searchPodcast(MainActivityDelegate a, Context ctx) {
-		askText("Podcast ara", "Ad ya da konu", q -> {
-			YoldaStyle.toast(ctx, "Aranıyor…");
-			me.aap.utils.function.CheckedSupplier<List<YoldaPodcast.Show>, Throwable> job = () -> YoldaPodcast.search(q);
-			me.aap.utils.app.App.get().execute(job).onCompletion((l, err) -> me.aap.utils.app.App.get().getHandler().post(() -> {
-				if ((l == null) || l.isEmpty() || !isAdded()) {
-					YoldaStyle.toast(ctx, (err != null) ? "Podcast dizinine ulaşılamadı" : "Sonuç yok");
-					return;
-				}
-				List<Row> rows = new ArrayList<>();
-				for (YoldaPodcast.Show s : l) rows.add(new Row(s.name(), s.author() + " · abone ol", s.art(), R.drawable.yi_add, () -> {
-					YoldaPodcast.subscribe(ctx, s);
-					YoldaStyle.toast(ctx, "Abone olundu: " + s.name());
-					refreshCard(YoldaDeck.PODCAST);
-				}));
-				showPicker("Podcast ekle", rows, null);
-			}));
-		});
-	}
-
-	private void editPodcasts(Context ctx) {
-		List<YoldaPodcast.Show> work = new ArrayList<>(YoldaPodcast.subscriptions(ctx));
-		orderEditor(ctx, "Podcast abonelikleri", "kartta bu sırayla · ✕ abonelikten çıkarır", work, YoldaPodcast.Show::name, l -> {
-			YoldaPodcast.saveSubscriptions(ctx, new ArrayList<>(l));
-			refreshCard(YoldaDeck.PODCAST);
-		}, x -> true);
-	}
-
 	/** Takvim izni (bir kez); verilince kart yenilenir. */
-	private void askCalendarPermission(MainActivityDelegate a) {
+	void askCalendarPermission(MainActivityDelegate a) {
 		a.getAppActivity().checkPermissions(android.Manifest.permission.READ_CALENDAR).onCompletion((r, err) -> {
 			YoldaCalendar.CACHE.invalidate(); // izinle birlikte yeniden sorgula
 			if (isAdded()) refreshCard(YoldaDeck.CALENDAR);
@@ -5862,44 +5772,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				: ("En yakın: " + n[0] + " · " + YoldaCarCare.left((int) n[1]));
 	}
 
-	private void showCarCareMenu(Context ctx) {
-		List<Row> rows = new ArrayList<>();
-		long now = System.currentTimeMillis();
-		for (String[] it : YoldaCarCare.ITEMS) {
-			long due = YoldaCarCare.due(ctx, it[0]);
-			rows.add(new Row(it[1], (due < 0) ? "Tarih gir" : (YoldaCarCare.format(due) + " · " + YoldaCarCare.left(YoldaCarCare.daysLeft(due, now))),
-					null, R.drawable.yi_settings, () -> editCarCare(ctx, it)));
-		}
-		showPicker("Araç bakımı", rows, null);
-	}
-
-	private void editCarCare(Context ctx, String[] it) {
-		askText(it[1] + " tarihi", "GG.AA.YYYY (ör. 15.03.2027) · silmek için 0", s -> {
-			long d = "0".equals(s.trim()) ? -1 : YoldaCarCare.parseDate(s);
-			if ((d < 0) && !"0".equals(s.trim())) {
-				YoldaStyle.toast(ctx, "Tarih anlaşılamadı (ör. 15.03.2027)");
-				return;
-			}
-			YoldaCarCare.setDue(ctx, it[0], d);
-			YoldaStyle.toast(ctx, (d < 0) ? (it[1] + " silindi") : (it[1] + ": " + YoldaCarCare.format(d)));
-			refreshCard(YoldaDeck.CARCARE);
-		});
-	}
-
 	/** Hızlı mesaj kartının alt satırı: kime yanıt gider. */
 	private String quickMsgLine() {
 		YoldaMessages.Msg m = YoldaQuickMsg.replyTarget(YoldaMessages.last, System.currentTimeMillis());
 		if (m != null) return "Dokununca " + m.sender() + " (" + m.app() + ") kişisine yanıt";
 		String who = YoldaQuickMsg.arrivalNotice(requireContext());
 		return (who != null) ? ("Varınca " + who + " için hatırlatacağım") : "Hazır cevap seç; kişiyi gönderirken seçersin";
-	}
-
-	private void showQuickMsgEditor(Context ctx) {
-		List<String> work = new ArrayList<>(YoldaQuickMsg.presets(ctx));
-		orderEditor(ctx, "Hazır cevaplar", "kartta bu sırayla", work, x -> x, l -> {
-			YoldaQuickMsg.savePresets(ctx, new ArrayList<>(l));
-			refreshCard(YoldaDeck.QUICKMSG);
-		}, x -> true);
 	}
 
 	/** Notlar kartının alt satırı: sıradaki hatırlatma ve not sayısı. */
@@ -6128,7 +6006,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 															 java.util.function.Function<T, String> name, java.util.function.Consumer<List<T>> save,
 															 @Nullable java.util.function.Predicate<T> canDelete,
 															 @Nullable java.util.function.BiConsumer<T, java.util.function.Consumer<T>> onName) {
-		FrameLayout panel = openOverlay(ctx, title);
+		FrameLayout panel = openOverlay(ctx, title, true);
 		LinearLayout box = (LinearLayout) panel.getChildAt(0);
 		TextView hint = text(ctx, "≡ tutup sürükle ya da ▲ ▼ ile taşı"
 				+ ((canDelete != null) ? " · ✕ kaldırır" : "") + " · " + hintTail, 14, false, t.muted);
@@ -7498,7 +7376,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				l1 = q.region();
 				l2 = Math.round(q.distKm()) + " km uzakta · " + Math.round(q.depthKm()) + " km derin";
 				c2 = YoldaQuake.color(q);
-				s.act("Liste", R.drawable.yi_list, true, "Son depremlerin listesi", v -> showQuakes(ctx));
+				s.act("Liste", R.drawable.yi_list, true, "Son depremlerin listesi", v -> page(YoldaDeck.QUAKE));
 				s.act("Dinle", R.drawable.yi_volume, false, "Son depremi sesli söyle", v -> YoldaSpeak.sayAlways(ctx, YoldaQuake.mag(q)
 						+ " büyüklüğünde, " + q.region() + ", " + Math.round(q.distKm()) + " kilometre uzakta, "
 						+ YoldaQuake.ago(q.timeMs(), System.currentTimeMillis())));
@@ -8081,15 +7959,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private Spec specPodcast(Context ctx, MainActivityDelegate a) {
 		List<YoldaPodcast.Show> subs = YoldaPodcast.subscriptions(ctx);
 		Spec s = new Spec(subs.isEmpty() ? "PODCAST" : (subs.size() + " ABONELİK"));
-		withActions(ctx, null, "Podcast ara", () -> searchPodcast(a, ctx), subs.isEmpty() ? null : "Abonelikleri düzenle",
-				subs.isEmpty() ? null : () -> editPodcasts(ctx));
+		withActions(ctx, null, "Podcast ara", () -> page(YoldaDeck.PODCAST), subs.isEmpty() ? null : "Abonelikleri düzenle",
+				subs.isEmpty() ? null : () -> page(YoldaDeck.PODCAST));
 		if (subs.isEmpty()) {
-			s.act("Podcast ara", R.drawable.yi_search, true, "Podcast ara", v -> searchPodcast(a, ctx));
+			s.act("Podcast ara", R.drawable.yi_search, true, "Podcast ara", v -> page(YoldaDeck.PODCAST));
 			return s;
 		}
 		YoldaPodcast.Show s0 = subs.get(0);
 		s.act("Son bölüm", R.drawable.yi_play, true, "Son bölümü çal: " + s0.name(), v -> playLatestEpisode(a, s0));
-		s.act("Tümü", R.drawable.yi_list, false, "Podcastlerim", v -> showPodcasts(a, ctx));
+		s.act("Tümü", R.drawable.yi_list, false, "Podcastlerim", v -> page(YoldaDeck.PODCAST));
 		int room = room(s);
 		int rowH = lowFx ? 56 : 52;
 		if (wideCard()) rowH = Math.max(rowH, Math.min(96, (room + 8) / Math.min(2, subs.size()) - 8));
@@ -8217,7 +8095,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		List<YoldaDeck.Card> fl = YoldaFavs.load(ctx);
 		Spec s = new Spec(fl.isEmpty() ? "FAVORİLER" : (fl.size() + " FAVORİ"));
 		withActions(ctx, null, "Favori ekle", this::showFavAddMenu, fl.isEmpty() ? null : "Favorileri düzenle",
-				fl.isEmpty() ? null : this::editFavorites);
+				fl.isEmpty() ? null : () -> page(YoldaDeck.FAVS));
 		if (fl.isEmpty()) {
 			s.act("Favori ekle", R.drawable.yi_star, true, "Favori ekle", v -> showFavAddMenu());
 			return s;
@@ -9445,7 +9323,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			l.add(t);
 			YoldaQuickMsg.savePresets(ctx, l);
 			refreshCard(YoldaDeck.QUICKMSG);
-		}), "Hazır cevapları düzenle", () -> showQuickMsgEditor(ctx));
+		}), "Hazır cevapları düzenle", () -> page(YoldaDeck.QUICKMSG));
 		s.act((who == null) ? "Varınca haber ver" : "Varınca haberi kapat", R.drawable.yi_nav, false,
 				(who == null) ? "Varınca haber ver" : ("Varınca " + who + " için hatırlatmayı kapat"), v -> {
 					if (YoldaQuickMsg.arrivalNotice(ctx) != null) {
@@ -9519,7 +9397,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			int d = careDays(ctx, it, now);
 			String val = (due < 0) ? "tarih gir" : (YoldaCarCare.left(d) + " · " + df.format(new java.util.Date(due)));
 			rows.add(new Kv(it[1], val, (due < 0) ? 0x80FFFFFF : (d < 0) ? 0xFFF87171 : (d <= 7) ? 0xFFFDBA74 : 0xFFFFFFFF,
-					v -> editCarCare(ctx, it)));
+					v -> CardPageFragment.openCare(getActivityDelegate(), it[0])));
 		}
 		s.body = kvRows(ctx, rows, room);
 		return s;
@@ -9561,13 +9439,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return (s != null) ? s : specSports(ctx, c);
 	}
 
-	private void askTeam(Context ctx) {
-		askText("Tuttuğun takım", "Ör. Galatasaray (boş: hepsi)", t -> {
-			YoldaSports.setTeam(ctx, t);
-			refreshCard(YoldaDeck.SPORTS);
-		});
-	}
-
 	/** Spor kartı: arkada gece maçı, ortada skor tabelası (dokun: sesli), altında öbür maç. */
 	@Nullable
 	private Spec stadium(Context ctx, YoldaDeck.Card c) {
@@ -9581,7 +9452,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		Spec s = new Spec(null);
 		s.act("Tüm maçlar", R.drawable.yi_list, true, "Sonuçlar ve fikstür", v -> open(c));
 		String tm = YoldaSports.team(ctx);
-		s.act("Takımım", R.drawable.yi_star, false, (tm == null) ? "Takımını seç" : ("Takım: " + tm + " · değiştir"), v -> askTeam(ctx));
+		s.act("Takımım", R.drawable.yi_star, false, (tm == null) ? "Takımını seç" : ("Takım: " + tm + " · değiştir"), v -> page(YoldaDeck.SPORTS));
 		LinearLayout col = vbox(ctx);
 		col.setGravity(Gravity.CENTER);
 		TextView tl = text(ctx, "Süper Lig · " + (played ? "son maç" : "sıradaki") + (m.date().isEmpty() ? "" : (" · " + dayLabel(m.date()))), 16, false, 0xE6FFFFFF);
@@ -9626,7 +9497,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		List<YoldaSports.Match>[] ms = YoldaSports.matches(ctx, false);
 		String tm = YoldaSports.team(ctx);
 		withActions(ctx, null, null, null, (tm == null) ? "Takımını seç" : ("Takım: " + tm + " · değiştir"),
-				() -> askTeam(ctx));
+				() -> page(YoldaDeck.SPORTS));
 		boolean played = !ms[0].isEmpty();
 		YoldaSports.Match m = played ? ms[0].get(0) : !ms[1].isEmpty() ? ms[1].get(0) : null;
 		Spec s = new Spec((m == null) ? "SPOR · SÜPER LİG" : played ? ("SON MAÇ · " + up(dayLabel(m.date()))) : ("SIRADAKİ · " + up(dayLabel(m.date()))));
@@ -9728,7 +9599,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private Spec specQuake(Context ctx) {
 		List<YoldaQuake.Quake> qs = YoldaQuake.cached();
 		Spec s = new Spec(qs.isEmpty() ? "SON DEPREMLER" : "SON DEPREM · 300 KM");
-		s.act("Liste", R.drawable.yi_list, true, "Son depremlerin listesi", v -> showQuakes(ctx));
+		s.act("Liste", R.drawable.yi_list, true, "Son depremlerin listesi", v -> page(YoldaDeck.QUAKE));
 		if (qs.isEmpty()) return s;
 		YoldaQuake.Quake q = qs.get(0);
 		long now = System.currentTimeMillis();
@@ -11961,7 +11832,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			ch.setContentDescription("Deprem " + YoldaQuake.line(q, now));
 			row.addView(ch, chipLp());
 		}
-		row.addView(chipBtn(ctx, "Tüm liste", v -> showQuakes(ctx)), chipLp());
+		row.addView(chipBtn(ctx, "Tüm liste", v -> page(YoldaDeck.QUAKE)), chipLp());
 		return scroll(ctx, row);
 	}
 
@@ -12008,8 +11879,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (row.getChildCount() >= 6) break;
 			row.addView(imageTile(ctx, s.art(), null, tile, false, s.name(), v -> playLatestEpisode(a, s)), tileLp(tile));
 		}
-		return withActions(ctx, (row.getChildCount() == 0) ? null : scroll(ctx, row), "Podcast ara", () -> searchPodcast(a, ctx),
-				subs.isEmpty() ? null : "Abonelikleri düzenle", subs.isEmpty() ? null : () -> editPodcasts(ctx));
+		return withActions(ctx, (row.getChildCount() == 0) ? null : scroll(ctx, row), "Podcast ara", () -> page(YoldaDeck.PODCAST),
+				subs.isEmpty() ? null : "Abonelikleri düzenle", subs.isEmpty() ? null : () -> page(YoldaDeck.PODCAST));
 	}
 
 	/** Takvim kartı: sıradaki etkinlikler: dokun → konumu varsa yol tarifi, yoksa okunur */
@@ -12050,7 +11921,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		for (String[] it : YoldaCarCare.ITEMS) {
 			long due = YoldaCarCare.due(ctx, it[0]);
 			String lbl = it[1] + " · " + ((due < 0) ? "tarih gir" : YoldaCarCare.left(YoldaCarCare.daysLeft(due, now)));
-			TextView ch = chipBtn(ctx, lbl, v -> editCarCare(ctx, it));
+			TextView ch = chipBtn(ctx, lbl, v -> CardPageFragment.openCare(getActivityDelegate(), it[0]));
 			if ((due >= 0) && (YoldaCarCare.daysLeft(due, now) <= 7)) {
 				GradientDrawable wb = new GradientDrawable();
 				wb.setCornerRadius(dp(999));
@@ -12086,7 +11957,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			l.add(s);
 			YoldaQuickMsg.savePresets(ctx, l);
 			refreshCard(YoldaDeck.QUICKMSG);
-		}), "Hazır cevapları düzenle", () -> showQuickMsgEditor(ctx));
+		}), "Hazır cevapları düzenle", () -> page(YoldaDeck.QUICKMSG));
 	}
 
 	/** Notlar kartı: sıradaki hatırlatmalar ve son notlar (dokun: okunur), sesli not ekle */
@@ -12593,7 +12464,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	// ---- kartı açma ----
 
-	private void open(YoldaDeck.Card c) {
+	void open(YoldaDeck.Card c) {
 		YoldaStyle.haptic(list);
 		MainActivityDelegate a = getActivityDelegate();
 		Context ctx = requireContext();
@@ -12620,7 +12491,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					else a.showFragment(R.id.yolda_history_fragment);
 				}
 			}
-			case YoldaDeck.FAVS -> showFavorites();
+			case YoldaDeck.FAVS, YoldaDeck.QUICKMSG, YoldaDeck.CARCARE, YoldaDeck.PODCAST, YoldaDeck.SPORTS, YoldaDeck.QUAKE,
+					 YoldaDeck.MEDIA, YoldaDeck.CALENDAR -> page(c.type()); // açılır pencere değil, kendi sayfası
 			case YoldaDeck.PHARMACY -> a.showFragment(R.id.yolda_pharmacy_fragment);
 			case YoldaDeck.CALLS -> {
 				a.showFragment(R.id.yolda_contacts_fragment); // kendi sayfası: kişiler, ekle, düzenle
@@ -12631,26 +12503,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			case YoldaDeck.EQ -> a.showFragment(R.id.yolda_eq_fragment); // kendi sayfası: hazır ayarlar ve bant ayarları
 			case YoldaDeck.STATUS -> a.showFragment(R.id.yolda_status_fragment);
 			case YoldaDeck.NOTES -> a.showFragment(R.id.yolda_notes_fragment);
-			case YoldaDeck.QUICKMSG -> showQuickMsgEditor(ctx); // hazır cevapları düzenle (sırala, sil, ekle)
-			case YoldaDeck.CALENDAR -> {
-				if (!YoldaCalendar.hasPermission(ctx)) askCalendarPermission(a);
-				else try { // telefonun takvim uygulaması
-					startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
-							android.net.Uri.parse("content://com.android.calendar/time/" + System.currentTimeMillis()))
-							.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
-				} catch (Throwable ex) {
-					YoldaStyle.toast(ctx, YoldaCalendar.spoken(YoldaCalendar.upcoming(ctx), System.currentTimeMillis()));
-				}
-			}
-			case YoldaDeck.CARCARE -> showCarCareMenu(ctx);
-			case YoldaDeck.PODCAST -> showPodcasts(a, ctx);
 			case YoldaDeck.TRAFFIC -> NavFragment.openTraffic(a, trafficTo(ctx)); // seçili harita: Yolda ya da Google
-			case YoldaDeck.SPORTS -> showSports(ctx);
-			case YoldaDeck.QUAKE -> showQuakes(ctx);
-			case YoldaDeck.MEDIA -> {
-				if (!YoldaMedia.hasPermission(ctx)) askMediaPermission(a);
-				else showMediaList(a, ctx);
-			}
 			case YoldaDeck.CHARGER -> {
 				NearbyFragment.mode = NearbyFragment.CHARGER;
 				a.showFragment(R.id.yolda_nearby_fragment);
@@ -12748,7 +12601,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	@DrawableRes
-	private static int favIcon(String type) {
+	static int favIcon(String type) {
 		return switch (type) {
 			case YoldaDeck.TV_CHANNEL -> R.drawable.yi_tv;
 			case YoldaDeck.RADIO_CHANNEL, YoldaDeck.RADIO_STREAM -> R.drawable.yi_live;
@@ -12758,7 +12611,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		};
 	}
 
-	private static String favKind(String type) {
+	static String favKind(String type) {
 		return switch (type) {
 			case YoldaDeck.TV_CHANNEL -> "TV kanalı";
 			case YoldaDeck.RADIO_CHANNEL, YoldaDeck.RADIO_STREAM -> "Radyo";
@@ -12801,64 +12654,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		boolean any = !YoldaFavs.load(ctx).isEmpty();
 		return withActions(ctx, scroll(ctx, row), "Favori ekle", this::showFavAddMenu,
-				any ? "Favorileri düzenle" : null, any ? this::editFavorites : null);
+				any ? "Favorileri düzenle" : null, any ? () -> page(YoldaDeck.FAVS) : null);
 	}
 
-	/** Favorileri düzenle: sürükle ya da ▲ ▼ ile sırala, ada dokunup değiştir, ✕ ile kaldır. Hemen kaydedilir. */
-	private void editFavorites() {
-		Context ctx = requireContext();
-		List<YoldaDeck.Card> work = YoldaFavs.load(ctx);
-		if (work.isEmpty()) {
-			YoldaStyle.toast(ctx, "Favori yok; ＋ ile ekleyebilirsin");
-			return;
-		}
-		orderEditor(ctx, "Favorileri düzenle", "ada dokun: adını değiştir", work, YoldaDeck.Card::title, l -> {
-			YoldaFavs.setAll(ctx, l);
-			refreshCard(YoldaDeck.FAVS);
-		}, f -> true, (f, replace) -> UiUtils.queryText(ctx, R.string.yolda_fav_name, R.drawable.yi_edit, f.title())
-				.onSuccess(nn -> {
-					if ((nn == null) || nn.trim().isEmpty()) return;
-					YoldaFavs.rename(ctx, f.key(), nn);
-					for (YoldaDeck.Card x : YoldaFavs.load(ctx)) if (x.key().equals(f.key())) replace.accept(x);
-					refreshCard(YoldaDeck.FAVS);
-				}));
-	}
-
-	/** Favorilerin tam listesi (dokun: çal / aç); başta ekleme. */
 	/** Merhaba Yolda "favorileri aç". */
 	public void openFavorites() {
-		if (isAdded()) showFavorites();
-	}
-
-	private void showFavorites() {
-		List<YoldaDeck.Card> l = YoldaFavs.load(requireContext());
-		if (l.isEmpty()) {
-			showFavAddMenu();
-			return;
-		}
-		List<Row> rows = new ArrayList<>();
-		for (YoldaDeck.Card f : l) rows.add(new Row(f.title(), favKind(f.type()), f.logo(), favIcon(f.type()), () -> open(f)));
-		showPicker("Favoriler", rows, null);
-		// ＋ ve ✎ liste satırı değil, başlıkta ✕'in solunda: favoriler listenin en üstünden başlar
-		addOverlayHeadButton(R.drawable.yi_add, "Favori ekle", this::showFavAddMenu);
-		addOverlayHeadButton(R.drawable.yi_edit, "Favorileri düzenle", this::editFavorites);
-	}
-
-	/** Açık panelin başlığına, ✕'in soluna yuvarlak simge düğmesi ekler (panel yoksa bir şey yapmaz). */
-	private void addOverlayHeadButton(@DrawableRes int icon, String desc, Runnable onClick) {
-		if (!(overlay instanceof ViewGroup ov) || (ov.getChildCount() == 0) || !(ov.getChildAt(0) instanceof ViewGroup panel)
-				|| !(panel.getChildAt(0) instanceof LinearLayout box) || !(box.getChildAt(0) instanceof LinearLayout head)) return;
-		if ((head.getChildAt(0) instanceof TextView tt) && !(tt.getTag() instanceof Boolean)) {
-			// başlık simgelerle daralır: kesilmesin, 14 sp'ye kadar küçülsün (setSingleLine autosize'ı bozar)
-			tt.setTag(Boolean.TRUE);
-			tt.setSingleLine(false);
-			me.aap.fermata.ui.view.YoldaKit.shrinkable(tt);
-			androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tt, 14, 22, 1,
-					android.util.TypedValue.COMPLEX_UNIT_SP);
-			tt.setLayoutParams(new LinearLayout.LayoutParams(0, dp(32), 1f));
-		}
-		head.addView(me.aap.fermata.ui.view.YoldaKit.round(head.getContext(), icon, desc, me.aap.fermata.ui.view.YoldaKit.Kind.GHOST, 48,
-				v -> onClick.run()), head.getChildCount() - 1, overlayHeadLp());
+		if (isAdded()) page(YoldaDeck.FAVS);
 	}
 
 	/** Panel başlığındaki yuvarlak simge (＋ ✎ ✕): hepsi 48 dp, aralarında eşit 8 dp (✕'te pay yoktu, aralık eşit değildi). */
@@ -12869,7 +12670,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Favoriye ne eklenecek: çalan, TV, radyo, YouTube kanalı, şarkı / sanatçı, web sayfası. */
-	private void showFavAddMenu() {
+	void showFavAddMenu() {
 		MainActivityDelegate a = getActivityDelegate();
 		List<Row> rows = new ArrayList<>();
 		MediaLib.PlayableItem cur = a.getCurrentPlayable();
@@ -13201,7 +13002,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void showPicker(String title, List<Row> rows,
 													@Nullable java.util.function.Function<String, me.aap.utils.async.FutureSupplier<List<RadioBrowser.Station>>> search) {
 		Context ctx = requireContext();
-		FrameLayout panel = openOverlay(ctx, title);
+		FrameLayout panel = openOverlay(ctx, title, true);
 		LinearLayout box = (LinearLayout) panel.getChildAt(0);
 		if (search != null) {
 			LinearLayout sr = new LinearLayout(ctx);
@@ -13342,7 +13143,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return wrap;
 	}
 
-	private void askText(String title, String hint, Consumer<String> done) {
+	void askText(String title, String hint, Consumer<String> done) {
 		Context ctx = requireContext();
 		FrameLayout panel = openOverlay(ctx, title);
 		LinearLayout box = (LinearLayout) panel.getChildAt(0);
@@ -13400,7 +13201,62 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	/** Karartılmış zemin üzerinde ortada cam panel; panelin ilk çocuğu içerik sütunu. */
 	private FrameLayout openOverlay(Context ctx, String title) {
+		return openOverlay(ctx, title, false);
+	}
+
+	/** Yazı kutusu ve listeler kartın sayfasının üstünde açılacaksa o sayfa ({@link CardPageFragment}). */
+	@Nullable
+	private FrameLayout sheetHost;
+
+	private FrameLayout overlayRoot() {
+		return ((sheetHost != null) && sheetHost.isShown()) ? sheetHost : root;
+	}
+
+	/** Uygulamadaki ana sayfa (gizli de olsa); henüz açılmadıysa null. */
+	@Nullable
+	static YoldaDeckFragment of(MainActivityDelegate a) {
+		for (androidx.fragment.app.Fragment f : a.getSupportFragmentManager().getFragments())
+			if ((f instanceof YoldaDeckFragment d) && d.isAdded() && (d.root != null) && (d.deck != null)) return d;
+		return null;
+	}
+
+	/** {@code use} içinde açılan yazı kutusu / liste {@code host} sayfasının üstünde görünür. */
+	void sheetOn(FrameLayout host, java.util.function.Consumer<YoldaDeckFragment> use) {
+		if (overlay != null) closeOverlay();
+		sheetHost = host;
+		addToFavs = false;
+		use.accept(this);
+	}
+
+	/** Bu sayfanın üstünde açık pencere (yoksa null). */
+	@Nullable
+	View sheetView(FrameLayout host) {
+		return ((overlay != null) && (overlay.getParent() == host)) ? overlay : null;
+	}
+
+	/** @return açık pencere vardı ve kapandıysa true. */
+	boolean closeSheet(FrameLayout host) {
+		boolean was = sheetView(host) != null;
+		if (was) closeOverlay();
+		return was;
+	}
+
+	void cardChanged(String type) {
+		refreshCard(type);
+	}
+
+	/** Kartın kendi sayfası. */
+	private void page(String type) {
+		CardPageFragment.open(getActivityDelegate(), type);
+	}
+
+	/**
+	 * {@code full}: liste ve düzenleyiciler ekranın ortasında küçük pencere değil, bütün sayfa olarak açılır (kullanıcı
+	 * isteği 27 Ara); yazı kutusu ortada kalır.
+	 */
+	private FrameLayout openOverlay(Context ctx, String title, boolean full) {
 		closeOverlay();
+		FrameLayout root = overlayRoot();
 		FrameLayout ov = new FrameLayout(ctx);
 		ov.setBackgroundColor(0xB3000000);
 		ov.setClickable(true);
@@ -13427,8 +13283,15 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
 		hlp.bottomMargin = dp(8);
 		box.addView(head, hlp);
-		int w = Math.min(root.getWidth() - dp(32), dp(560));
-		int h = Math.round(root.getHeight() * 0.86f);
+		int w = full ? root.getWidth() : Math.min(root.getWidth() - dp(32), dp(560));
+		int h = full ? root.getHeight() : Math.round(root.getHeight() * 0.86f);
+		if (full) {
+			boolean stage = YoldaStyle.v5Wanted(ctx); // çalışma alanının köşesi yuvarlak; öteki düzende ekran kenarı
+			pbg.setCornerRadius(stage ? dp(24) : 0);
+			pbg.setStroke(0, 0);
+			int side = dp(YoldaStyle.side(ctx));
+			box.setPadding(side, dp(stage ? 12 : (YoldaStyle.top(ctx) + 12)), side, dp(stage ? 12 : 20));
+		}
 		ov.addView(panel, new FrameLayout.LayoutParams((w > 0) ? w : -1, (h > 0) ? h : -1, Gravity.CENTER));
 		root.addView(ov, new FrameLayout.LayoutParams(-1, -1));
 		ov.setAlpha(0f);
@@ -13445,7 +13308,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		View v = overlay;
 		overlay = null;
 		pickerRows = null;
-		if (v != null) v.animate().alpha(0f).setDuration(140).withEndAction(() -> root.removeView(v)).start();
+		if (v != null) v.animate().alpha(0f).setDuration(140).withEndAction(() -> {
+			if (v.getParent() instanceof ViewGroup p) p.removeView(v);
+		}).start();
 		railRefresh();
 	}
 
@@ -13501,6 +13366,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	private void refreshCard(String type) {
+		CardPageFragment.changed(type); // kartın sayfası açıksa o da
 		if (phoneBuilt) { // telefon görünümü: yalnız o kartın karosu yerinde yenilenir
 			if ((root != null) && isAdded()) root.post(() -> refreshPhoneTile(type));
 			return;
@@ -13578,7 +13444,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return true;
 	}
 
-	private void playItem(MainActivityDelegate a, MediaLib.PlayableItem pi) {
+	void playItem(MainActivityDelegate a, MediaLib.PlayableItem pi) {
 		a.getBody().playItem(pi);
 		if (!pi.isVideo()) YoldaNowPlaying.show(a);
 	}

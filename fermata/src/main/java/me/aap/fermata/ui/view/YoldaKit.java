@@ -1004,6 +1004,14 @@ public final class YoldaKit {
 			case "charger" -> new int[]{0xFF2DD4BF, 0xFF0D9488};
 			case "traffic" -> new int[]{0xFFFCD34D, 0xFFB45309};
 			case "notes" -> new int[]{0xFFFDE68A, 0xFFB45309};
+			case "favs" -> new int[]{0xFFFACC15, 0xFFB45309};
+			case "sports" -> new int[]{0xFF6EE7B7, 0xFF065F46};
+			case "quake" -> new int[]{0xFFFDBA74, 0xFF9A3412};
+			case "media" -> new int[]{0xFFF9A8D4, 0xFF9D174D};
+			case "podcast" -> new int[]{0xFFC4B5FD, 0xFF5B21B6};
+			case "calendar" -> new int[]{0xFF93C5FD, 0xFF1D4ED8};
+			case "carcare" -> new int[]{0xFFFCA5A5, 0xFF991B1B};
+			case "quickmsg" -> new int[]{0xFF86EFAC, 0xFF166534};
 			default -> new int[]{0xFF38BDF8, 0xFF1E40AF};
 		};
 	}
@@ -1014,7 +1022,8 @@ public final class YoldaKit {
 	}
 
 	/** İç sayfanın öne çıkan kutusuna kartının rengini ve sahnesini koyar; içindekiler eklendikten sonra çağrılır. */
-	public static void scene(LinearLayout hero, String kind) {
+	@Nullable
+	public static YoldaScene scene(LinearLayout hero, String kind) {
 		Context c = hero.getContext();
 		boolean foot = false;
 		for (int i = 0; i < hero.getChildCount(); i++) {
@@ -1032,6 +1041,7 @@ public final class YoldaKit {
 		YoldaPane.kind(hero, YoldaPane.HERO);
 		YoldaScene s = sceneOn(hero, kind, 22);
 		if (s != null) s.corner(foot ? dp(c, 80) : 0);
+		return s;
 	}
 
 	/** Boş durum, kartının sahnesiyle: yazı solda, hareketli çizim sağda. */

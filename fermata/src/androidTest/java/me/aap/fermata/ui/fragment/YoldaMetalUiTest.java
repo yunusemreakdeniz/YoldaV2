@@ -77,7 +77,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		YoldaGlass.setStyle(ctx(), YoldaGlass.LIQUID);
 		onMain(a -> {
 			a.showFragment(R.id.home_fragment);
-			YoldaThemePicker.show(a);
+			YoldaThemePicker.show(a, YoldaThemePicker.LOOK);
 			return null;
 		});
 		waitIdle(1500);
@@ -99,12 +99,14 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 			waitIdle(700);
 			screenshot("secici_" + y);
 		}
+		tab(YoldaThemePicker.COLOR);
 		for (int i = YoldaMetal.TONES.length - 1; i >= 0; i--) {
 			if (i == YoldaMetal.toneIndex(ctx())) continue;
 			tap("Metal tonu: " + YoldaMetal.TONES[i].name());
 			assertEquals(i, YoldaMetal.toneIndex(ctx()));
 			assertEquals("Metal " + YoldaMetal.TONES[i].name(), YoldaStyle.current(ctx()).name);
 		}
+		tab(YoldaThemePicker.LOOK);
 		tap("Metalin camı: Mercekli");
 		assertEquals(YoldaMetal.LENS, YoldaMetal.kind(ctx()));
 		tap("Metalin camı: Düz metal");
@@ -118,15 +120,25 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		assertTrue("Manzara seçilmedi", me.aap.fermata.ui.view.YoldaWorld.on(ctx()));
 		tap("Dalgalar: Kapalı");
 		assertEquals(YoldaMetal.OFF, YoldaMetal.waves(ctx()));
+		tab(YoldaThemePicker.SPEED);
 		for (String[] g : YoldaMetal.GAUGES) {
 			if (g[0].equals(YoldaMetal.gauge(ctx()))) continue;
 			tap("Hız göstergesi: " + g[1]);
 			assertEquals(g[0], YoldaMetal.gauge(ctx()));
 		}
+		tab(YoldaThemePicker.LOOK);
 		tap("Cam görünümü: Klasik");
 		assertFalse("Klasik'e dönülmedi", YoldaGlass.liquid(ctx()));
 		assertEquals("Gösterge seçimi görünümden bağımsız", YoldaMetal.PLAIN, YoldaMetal.gauge(ctx()));
 		onMain(a -> YoldaThemePicker.hide(a));
+	}
+
+	private void tab(int which) {
+		onMain(a -> {
+			YoldaThemePicker.show(a, which);
+			return null;
+		});
+		waitIdle(1200);
 	}
 
 	private static ScrollView scroller(View v) {

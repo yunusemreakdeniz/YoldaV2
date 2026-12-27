@@ -54,7 +54,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		});
 		waitIdle(1500);
 		onMain(a -> {
-			YoldaThemePicker.show(a);
+			YoldaThemePicker.show(a, YoldaThemePicker.LOOK);
 			return null;
 		});
 		waitIdle(1500);
@@ -265,11 +265,18 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 
 	/** Görünüm değişince ana ekran arkada yeniden kurulur; yavaş emülatörde beklenir. */
 	private int layers(int want) {
+		onMain(a -> a.showFragment(R.id.home_fragment)); // Temalar artık bir sayfa: kart ana sayfada ölçülür
+		waitIdle(1500);
 		int n = cardLayers();
 		for (int i = 0; (i < 12) && (n != want); i++) {
 			waitIdle(1000);
 			n = cardLayers();
 		}
+		onMain(a -> {
+			YoldaThemePicker.show(a, YoldaThemePicker.LOOK);
+			return null;
+		});
+		waitIdle(1200);
 		return n;
 	}
 

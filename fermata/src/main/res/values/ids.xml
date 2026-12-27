@@ -48,6 +48,8 @@
     <item name="yolda_history_fragment" type="id" />
     <item name="yolda_eq_fragment" type="id" />
     <item name="yolda_info_fragment" type="id" />
+    <item name="yolda_card_fragment" type="id" />
+    <item name="yolda_theme_fragment" type="id" />
     <item name="yolda_status_fragment" type="id" />
     <item name="yolda_nearby_fragment" type="id" />
     <item name="yolda_notes_fragment" type="id" />

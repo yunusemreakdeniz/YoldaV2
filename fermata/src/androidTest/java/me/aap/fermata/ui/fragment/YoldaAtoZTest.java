@@ -449,7 +449,7 @@ public class YoldaAtoZTest {
 			// Dokununca tema seçimi açılır; basılı tutunca sıradaki tema
 			onMain(a -> btn.performClick());
 			assertTrue("Dokununca tema seçimi açılmalı", waitFor(3000, () -> onMain(a ->
-					byDesc(((android.app.Activity) a.getContext()).getWindow().getDecorView(), "Tema: Gece mavi") != null)));
+					a.getActiveFragmentId() == R.id.yolda_theme_fragment)));
 			onMain(a -> me.aap.fermata.ui.view.YoldaThemePicker.hide(a));
 			waitIdle(600);
 			onMain(a -> btn.performLongClick());
@@ -473,11 +473,11 @@ public class YoldaAtoZTest {
 			waitIdle(1500);
 			// Gündüz / gece otomatik: seçim ekranındaki kip düğmesi
 			onMain(a -> {
-				me.aap.fermata.ui.view.YoldaThemePicker.show(a);
+				me.aap.fermata.ui.view.YoldaThemePicker.show(a, me.aap.fermata.ui.view.YoldaThemePicker.COLOR);
 				return null;
 			});
 			waitIdle(800);
-			View auto = onMain(a -> byText(((android.app.Activity) a.getContext()).getWindow().getDecorView(), "☀ / 🌙 Otomatik"));
+			View auto = onMain(a -> byText(((android.app.Activity) a.getContext()).getWindow().getDecorView(), "Gündüz ve gece"));
 			assertNotNull("Otomatik kip düğmesi olmalı", auto);
 			onMain(a -> auto.performClick());
 			assertTrue("Otomatik açılmalı", waitFor(3000, () -> YoldaStyle.isAuto(ctx())));

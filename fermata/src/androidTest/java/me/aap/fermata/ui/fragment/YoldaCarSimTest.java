@@ -728,7 +728,7 @@ public class YoldaCarSimTest {
 			R.id.yolda_menu_fragment, R.id.yolda_music, R.id.yolda_pharmacy_fragment, R.id.yolda_radar_fragment, R.id.yolda_park_fragment,
 			R.id.yolda_fuel_fragment, R.id.yolda_history_fragment, R.id.yolda_eq_fragment, R.id.yolda_info_fragment, R.id.yolda_status_fragment,
 			R.id.yolda_nearby_fragment, R.id.yolda_notes_fragment, R.id.yolda_trip_fragment, R.id.yolda_contacts_fragment,
-			R.id.yolda_weather_fragment};
+			R.id.yolda_weather_fragment, R.id.yolda_card_fragment, R.id.yolda_theme_fragment};
 
 	/**
 	 * Gerçek araç kipinde (isCarActivity true) her iç sayfa: açılır, boş değil, sol sütun görünür, kabuk gizli. Kesik yazılar

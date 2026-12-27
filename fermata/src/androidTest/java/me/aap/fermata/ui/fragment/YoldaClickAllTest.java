@@ -47,7 +47,7 @@ public class YoldaClickAllTest {
 			R.id.yolda_info_fragment, R.id.yolda_status_fragment};
 	private static final int[] SECOND = {R.id.yolda_notes_fragment, R.id.yolda_nearby_fragment,
 			R.id.yolda_history_fragment, R.id.yolda_eq_fragment, R.id.yolda_pharmacy_fragment, R.id.yolda_trip_fragment,
-			R.id.yolda_contacts_fragment, R.id.yolda_channels_fragment, R.id.yolda_music};
+			R.id.yolda_contacts_fragment, R.id.yolda_card_fragment, R.id.yolda_channels_fragment, R.id.yolda_music};
 
 	private ActivityScenario<MainActivity> scenario;
 	private final List<String> problems = new ArrayList<>();
