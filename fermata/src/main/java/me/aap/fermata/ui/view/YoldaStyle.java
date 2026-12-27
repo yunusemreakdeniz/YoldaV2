@@ -551,7 +551,7 @@ public final class YoldaStyle {
 	}
 
 	public static int titleSp(Context ctx) {
-		if (v5) return 22; // v5 (tasarım): iç sayfa başlığı ölçülü; içerik alanı başlığa gitmesin
+		if (v5(ctx)) return 22; // v5 (tasarım): iç sayfa başlığı ölçülü; içerik alanı başlığa gitmesin
 		try {
 			if (me.aap.fermata.ui.activity.MainActivityDelegate.get(ctx).isCarActivity()) return 32;
 		} catch (Throwable ignore) {

@@ -13716,7 +13716,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Dikey telefon (uzun kart): yazılı çip şeritleri sarılır. */
 	private static boolean flowWanted(Context ctx) {
 		android.content.res.Configuration c = ctx.getResources().getConfiguration();
-		return !v5() && (c.screenHeightDp > c.screenWidthDp) && (c.screenHeightDp >= 560);
+		return !YoldaStyle.v5(ctx) && (c.screenHeightDp > c.screenWidthDp) && (c.screenHeightDp >= 560);
 	}
 
 	private LinearLayout.LayoutParams tileLp(int tile) {
