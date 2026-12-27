@@ -811,7 +811,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private me.aap.fermata.ui.view.YoldaSeekLine homeSeek(Context ctx, MainActivityDelegate a) {
 		me.aap.fermata.ui.view.YoldaSeekLine l = new me.aap.fermata.ui.view.YoldaSeekLine(ctx);
 		l.setWave(true);
-		l.setLine(.5f, dp(6), dp(4));
+		l.setLine(.5f, dp(oneBuilt ? 2 : 6), dp(4)); // Tek Cam: çizgi kapakla aynı yerde başlar
 		l.setContentDescription("İlerleme: sarmak için kaydır");
 		java.util.function.LongSupplier dur = () -> (songForTest != null) ? 213_000 : YoldaNowPlaying.durationOf(a.getCurrentPlayable());
 		l.setBubble(dur);
@@ -4375,9 +4375,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!oneBuilt || (phSongRow == null) || (phNowPlate == null) || (phNowPlate.getParent() != phSongRow)) return;
 		int s = Math.min(phSongRow.getHeight(), Math.round(phSongRow.getWidth() * .46f));
 		if (s < dp(48)) return;
-		ViewGroup.LayoutParams l = phNowPlate.getLayoutParams();
-		if (l.width == s) return;
+		LinearLayout.LayoutParams l = (LinearLayout.LayoutParams) phNowPlate.getLayoutParams();
+		// satırdan az kısaysa üstü yan camlarla aynı çizgide; çok kısaysa (uzun ekran) ortada
+		int g = (s > phSongRow.getHeight() * .8f) ? Gravity.TOP : Gravity.CENTER_VERTICAL;
+		if ((l.width == s) && (l.gravity == g)) return;
 		l.width = l.height = s;
+		l.gravity = g;
 		phNowPlate.setLayoutParams(l);
 		if (phNowIcon != null) {
 			ViewGroup.LayoutParams il = phNowIcon.getLayoutParams();

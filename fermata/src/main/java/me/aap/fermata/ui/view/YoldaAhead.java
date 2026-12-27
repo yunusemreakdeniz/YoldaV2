@@ -216,7 +216,7 @@ final class YoldaAhead extends View {
 		dot.setColor(0xFFFFFFFF);
 		c.drawCircle(x(now), y(now), 4.6f * d, dot);
 		float gap = big.getTextSize() * 1.02f, wide = (stops.size() > 1) ? (x(at(1)) - x(at(0)) - 6 * d) : getWidth() * .5f;
-		c.drawText("şimdi", Math.max(x(now), small.measureText("şimdi") / 2 + d), Math.min(h - 3 * d, y(now) + 19 * d), small);
+		c.drawText("şimdi", Math.max(x(now), small.measureText("şimdi") / 2 + d), Math.min(h - small.descent(), y(now) + 19 * d), small);
 		for (int i = 0; i < stops.size(); i++) {
 			Stop s = stops.get(i);
 			float x = x(at(i)), y = y(at(i)), room = Math.min(wide, 2 * (getWidth() - x));
@@ -228,7 +228,7 @@ final class YoldaAhead extends View {
 			dot.setStrokeWidth(1.8f * d);
 			dot.setColor(col);
 			c.drawCircle(x, y, 3.8f * d, dot);
-			float t = y + 6 * d + gap;
+			float t = Math.min(y + 6 * d + gap, h - small.descent() - small.getTextSize() * 1.18f - .5f * d); // "Gün doğumu"nun ğ'si altta kesiliyordu
 			c.drawText(s.time(), x, t, big);
 			c.drawText(TextUtils.ellipsize(s.label(), small, room, TextUtils.TruncateAt.END).toString(), x, t + small.getTextSize() * 1.18f, small);
 		}

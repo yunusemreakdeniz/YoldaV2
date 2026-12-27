@@ -2634,7 +2634,7 @@ public class YoldaCarSimTest {
 				int[] p = span(play), l = span(grid.getChildAt(n - 1));
 				if (Math.abs(p[0] + p[1] - l[0] - l[1]) > 6) out.append("oynat düğmesi son satırın ortasında değil; ");
 			}
-			if ((YoldaDeckFragment.songForTest != null) && (cover != null) && cover.isShown() && (Math.abs(span(cover)[0] - g[0]) > 3 * d))
+			if ((YoldaDeckFragment.songForTest != null) && (cover != null) && cover.isShown() && (Math.abs(span(cover)[0] - g[0]) > 1))
 				out.append("kapak camlarla aynı çizgide başlamıyor ").append(span(cover)[0]).append('/').append(g[0]).append("; ");
 		}
 		for (int i = 0; i < grid.getChildCount(); i++) if (alpha(grid.getChildAt(i)) < 1f) out.append(i).append(". satır saydam; ");
