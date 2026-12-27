@@ -75,6 +75,26 @@ public class YoldaTomTomTest {
 		assertFalse(YoldaTomTom.valid(now, now - 60_000, 700)); // 600 m uzaklaşıldı
 		assertFalse(YoldaTomTom.valid(now, 0, 0)); // hiç alınmadı
 	}
+	@Test
+	public void anahtarTemizlenirVeDurumuYazar() {
+		assertEquals("abc123", YoldaTomTom.clean(" \"abc 123\"\n"));
+		assertEquals("anahtar …6789", YoldaTomTom.keyNote("0123456789abcdef0123456789456789"));
+		assertTrue(YoldaTomTom.keyNote("kisa").contains("4 karakter"));
+		try {
+			for (int i = 0; i < 3; i++) YoldaTomTom.onCode(i, 200, null);
+			assertEquals("Anahtar geçerli, çalışıyor", YoldaTomTom.summary());
+			assertEquals("Çalışıyor", YoldaTomTom.status(YoldaTomTom.FLOW));
+			for (int i = 0; i < 8; i++) YoldaTomTom.onCode(YoldaTomTom.FLOW, 429, null); // aynı anda istenen kareler: tek takılma
+			assertTrue(YoldaTomTom.status(YoldaTomTom.FLOW), YoldaTomTom.status(YoldaTomTom.FLOW).contains("birazdan"));
+			assertFalse("istek sınırı anahtarı geçersiz yapmaz", YoldaTomTom.trouble());
+			YoldaTomTom.onCode(YoldaTomTom.LIMIT, 401, null);
+			assertTrue(YoldaTomTom.summary().contains("geçersiz"));
+			assertTrue(YoldaTomTom.help().contains("tanımıyor"));
+		} finally {
+			for (int i = 0; i < 3; i++) YoldaTomTom.onCode(i, 200, null);
+		}
+	}
+
 	/** 401 anahtarı, 403 yalnız o hizmeti kapatır (kullanıcı bildirimi 27 Ara: hız sınırı gelirken "anahtar geçersiz"). */
 	@Test
 	public void izniOlmayanHizmetOtekileriKapatmaz() {
@@ -90,7 +110,7 @@ public class YoldaTomTomTest {
 			assertEquals("İzni yok: yol tarifi", YoldaTomTom.summary());
 			assertTrue(YoldaTomTom.help().contains("Routing"));
 			YoldaTomTom.onCode(YoldaTomTom.ROUTE, 403, "<h1>Developer Over Rate</h1>");
-			assertEquals("kota aşımı izin eksiği değil", "Kota doldu: yol tarifi", YoldaTomTom.summary());
+			assertEquals("kota aşımı izin eksiği değil", "Anahtar geçerli, istek sınırına takıldı: yol tarifi", YoldaTomTom.summary());
 			YoldaTomTom.onCode(YoldaTomTom.ROUTE, 200, null);
 			assertTrue(YoldaTomTom.can(YoldaTomTom.ROUTE));
 			assertFalse(YoldaTomTom.trouble());

@@ -58,6 +58,12 @@ final class YoldaMapBlocks {
 			grow = want ? grow : 0;
 			return want;
 		}
+		if (verts == null) { // seçimden önce: yeri kalan binaları bunun boyu belirliyor
+			verts = new float[VERTS * 2];
+			lines = new float[VERTS];
+			colors = new int[VERTS];
+			laidSources = -1;
+		}
 		if ((src.size() != laidSources) || (Math.abs(v.zoom() - laidZoom) > .2) || (Math.abs(((v.rot() - laidRot) % 360 + 540) % 360 - 180) > 6)
 				|| (Math.hypot(v.eyeX() - laidX, v.eyeY() - laidY) * v.meter() * 40_000_000 > 40 * d)) {
 			if (now - laidAt > 200) {
@@ -69,13 +75,6 @@ final class YoldaMapBlocks {
 				laidSources = src.size();
 				collect(v, src);
 			}
-		}
-		if (verts == null) {
-			verts = new float[VERTS * 2];
-			lines = new float[VERTS];
-			colors = new int[VERTS];
-			laidSources = -1;
-			return want;
 		}
 		double meter = v.meter() * grow;
 		int n = 0, ln = 0;

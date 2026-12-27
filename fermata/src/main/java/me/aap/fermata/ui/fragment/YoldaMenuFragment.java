@@ -598,6 +598,23 @@ public class YoldaMenuFragment extends MainActivityFragment {
 						if (isAdded()) render();
 					});
 				}), () -> YoldaTomTom.setKey(ctx, null)));
+		if (tt) { // anahtar geçerli mi, hangi hizmeti çalışıyor: tahmin ettirmeden yazar
+			int[] ic = {R.drawable.yi_shield, R.drawable.yi_routes, R.drawable.yi_live};
+			for (int i = 0; i < ic.length; i++) {
+				LinearLayout r = line(ctx, ic[i], YoldaTomTom.bad(i) ? WARN : 0, YoldaTomTom.title(i), YoldaTomTom.status(i), null, null);
+				full(r);
+				l.add(r);
+			}
+			LinearLayout r = line(ctx, R.drawable.yi_refresh, 0, "Anahtarı şimdi dene", YoldaTomTom.facts(ctx), null, v -> {
+				YoldaStyle.toast(ctx, "TomTom deneniyor…");
+				YoldaTomTom.check(ctx, true, () -> {
+					YoldaStyle.toast(ctx, "TomTom · " + YoldaTomTom.summary());
+					if (isAdded() && !isHidden()) render();
+				});
+			});
+			full(r);
+			l.add(r);
+		}
 		if (AddonManager.get().hasAddon(R.id.tv_fragment)) {
 			l.add(line(ctx, R.drawable.yi_list, 0, "Kanal listesi", "M3U adresi ya da dosyası ekle", null, v -> {
 				ChannelsFragment.bypassOnce();
@@ -932,8 +949,13 @@ public class YoldaMenuFragment extends MainActivityFragment {
 	/** Bilgi sayfası satırı: ad ve altında bütün metni (kesilmez). */
 	private static View info(Context ctx, @DrawableRes int icon, String name, String text) {
 		LinearLayout r = line(ctx, icon, 0, name, text, null, null);
-		if ((r.getChildAt(1) instanceof ViewGroup tl) && (tl.getChildAt(1) instanceof TextView s)) s.setMaxLines(Integer.MAX_VALUE);
+		full(r);
 		return r;
+	}
+
+	/** Açıklama kaç satırsa o kadar yer alır (üç noktayla kesilmez). */
+	private static void full(LinearLayout r) {
+		if ((r.getChildAt(1) instanceof ViewGroup tl) && (tl.getChildAt(1) instanceof TextView s)) s.setMaxLines(Integer.MAX_VALUE);
 	}
 
 	private void privacy(Context ctx) {

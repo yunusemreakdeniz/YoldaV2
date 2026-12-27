@@ -34,7 +34,6 @@ final class YoldaMapTiles {
 	private static final int MEM = 20 << 20, SRC_MEM = (Runtime.getRuntime().maxMemory() >= (240L << 20)) ? (14 << 20) : (7 << 20);
 	/** Trafik katmanının karesi (TomTom): diske yazılmaz, 4 dakikada bir tazelenir. */
 	static final long FLOW = 1L << 56, FLOW_FRESH = 4 * 60_000L;
-	private static volatile long flowOffUntil;
 	@Nullable
 	private static volatile Context app;
 	/** Yalnız çizgi verisi istenir (yazılar ve binalar için), resmi çizilmez. */
@@ -145,7 +144,7 @@ final class YoldaMapTiles {
 
 	/** Trafik katmanı çizilebilir mi: kullanıcının TomTom anahtarı var ve sunucu kapatmadı. */
 	static boolean flow(Context ctx) {
-		return (SystemClock.elapsedRealtime() >= flowOffUntil) && (YoldaTomTom.tileKey(ctx) != null);
+		return YoldaTomTom.tileKey(ctx) != null; // izin, istek sınırı ve bekleme orada (yeni anahtar girilince hemen açılır)
 	}
 
 	@Nullable
@@ -246,11 +245,6 @@ final class YoldaMapTiles {
 				+ java.net.URLEncoder.encode(key, "UTF-8"), code);
 		YoldaTomTom.onCode(YoldaTomTom.FLOW, code[0], null);
 		if (d != null) return BitmapFactory.decodeByteArray(d, 0, d.length);
-		// anahtarın trafik izni yok ya da kota doldu: bir süre sorma (hız sınırı isteklerini etkilemez)
-		if ((code[0] == 401) || (code[0] == 403) || (code[0] == 429)) {
-			flowOffUntil = SystemClock.elapsedRealtime() + ((code[0] == 429) ? 3_600_000L : 6 * 3_600_000L);
-			YoldaLog.add("Trafik katmanı kapandı: TomTom yanıtı " + code[0]);
-		}
 		return null;
 	}
 

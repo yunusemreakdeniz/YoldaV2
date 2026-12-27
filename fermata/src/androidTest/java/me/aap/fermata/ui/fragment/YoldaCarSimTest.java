@@ -2702,6 +2702,7 @@ public class YoldaCarSimTest {
 	@Test
 	public void ayarlarSayfalari() {
 		List<String> fails = new ArrayList<>();
+		YoldaTomTom.setKey(ctx(), "deneme-anahtari"); // Hesaplar: anahtar durumu satırları da görünsün
 		String[] pages = {YoldaMenuFragment.HOME, YoldaMenuFragment.LOOK, YoldaMenuFragment.VOICE, YoldaMenuFragment.PLAY, YoldaMenuFragment.CAR,
 				YoldaMenuFragment.ACCOUNTS, YoldaMenuFragment.REPAIR, YoldaMenuFragment.NEWS, YoldaMenuFragment.ABOUT, YoldaMenuFragment.PRIVACY,
 				YoldaMenuFragment.LICENSES};
@@ -2766,6 +2767,7 @@ public class YoldaCarSimTest {
 			});
 			if (!waitFor(3000, () -> onMain(a -> a.getActiveFragmentId() != R.id.yolda_menu_fragment))) fails.add("başta Geri sayfadan çıkmalı");
 		} finally {
+			YoldaTomTom.setKey(ctx(), null);
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
 			setCarView("deck");
 		}

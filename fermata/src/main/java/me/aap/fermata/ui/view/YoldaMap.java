@@ -845,6 +845,16 @@ public final class YoldaMap extends View {
 		return move;
 	}
 
+	private boolean blocksOff;
+	/** Binaların çizim hatası (testler bakar). */
+	@Nullable
+	static volatile RuntimeException blockFault;
+
+	@Nullable
+	public static RuntimeException blockFault() {
+		return blockFault;
+	}
+
 	@Override
 	protected void onDraw(@NonNull Canvas c) {
 		int w = getWidth(), h = getHeight();
@@ -857,7 +867,13 @@ public final class YoldaMap extends View {
 		c.concat(m);
 		boolean fade = tiles(c, w, h, now);
 		c.restore();
-		if (tall) fade |= blocks.draw(c, v3, sources, now);
+		if (tall && !blocksOff) try {
+			fade |= blocks.draw(c, v3, sources, now);
+		} catch (RuntimeException ex) { // süs katmanı: hatası yol tarifini düşürmesin
+			blocksOff = true;
+			blockFault = ex;
+			me.aap.fermata.ui.fragment.YoldaLog.add("Harita: binalar çizilemedi, kapatıldı: " + ex);
+		}
 		c.save();
 		c.concat(m);
 		boolean grow = routes(c, now);
