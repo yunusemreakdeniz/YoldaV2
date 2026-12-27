@@ -296,7 +296,7 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 		if (notifContentIntent != null) return;
 
 		try {
-			Intent i = new Intent(this, Class.forName("me.aap.fermata.ui.activity.MainActivity"));
+			Intent i = new Intent(this, Class.forName("me.aap.fermata.ui.activity.YoldaActivity"));
 			notifContentIntent =
 					PendingIntent.getActivity(this, 0, i, FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT);
 		} catch (ClassNotFoundException ex) {

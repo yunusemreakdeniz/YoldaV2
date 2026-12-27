@@ -65,7 +65,7 @@ public class YoldaPlaybackTest {
 		// "Hey Yolda" varsayılan açık; emülatörde ses aygıtı yok, dinleyici testleri yavaşlatmasın (ayrı testi var)
 		InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences(
 				me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).edit().putBoolean("wake_enabled", false).commit();
-		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 		waitIdle(2500);
 	}
 

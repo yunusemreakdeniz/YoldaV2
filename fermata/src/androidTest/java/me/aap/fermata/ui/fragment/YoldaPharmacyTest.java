@@ -64,7 +64,7 @@ public class YoldaPharmacyTest {
 		}
 		YoldaPharmacy.prefs(ctx()).edit().putBoolean("wake_enabled", false).remove("ecz_star_il")
 				.remove("ecz_star_ilce").commit();
-		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 		waitIdle(2500);
 	}
 

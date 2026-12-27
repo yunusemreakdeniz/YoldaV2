@@ -68,7 +68,6 @@ import java.lang.ref.WeakReference;
 
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
-import me.aap.fermata.ui.activity.MainActivity;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.utils.async.Completed;
 import me.aap.utils.async.FutureSupplier;
@@ -493,7 +492,7 @@ public class MirrorDisplay {
 
 	private void setMirroringMode(FermataApplication app, int mode) {
 		app.setMirroringMode(mode);
-		var intent = new Intent(app, MainActivity.class);
+		var intent = new Intent(app, me.aap.fermata.ui.activity.YoldaActivity.class);
 		intent.setAction(MainActivityDelegate.INTENT_ACTION_FINISH);
 		intent.setFlags(FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TOP);
 		app.startActivity(intent);

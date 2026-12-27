@@ -20,7 +20,6 @@ import java.util.Locale;
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
 import me.aap.fermata.media.sub.Subtitles;
-import me.aap.fermata.ui.activity.MainActivity;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
@@ -188,7 +187,7 @@ public class SubGenAddon implements FermataAddon {
 		var ctx = App.get();
 		ActivityBase.create(App.get(), "me.aap.fermata.subgen", "subgen",
 				me.aap.fermata.R.drawable.notification, ctx.getString(R.string.downloading, "..."),
-				null, MainActivity.class).onSuccess(a -> {
+				null, me.aap.fermata.ui.activity.YoldaActivity.TYPE).onSuccess(a -> {
 			if (t.isDoneNotFailed()) return;
 			if (t.isFailed()) {
 				var err = t.getFailure();

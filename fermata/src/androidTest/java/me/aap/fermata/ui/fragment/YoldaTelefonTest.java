@@ -916,7 +916,7 @@ public class YoldaTelefonTest {
 
 	private void launch() {
 		if (scenario != null) scenario.close();
-		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 		SystemClock.sleep(5000);
 	}

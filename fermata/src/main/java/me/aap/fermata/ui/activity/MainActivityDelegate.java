@@ -3958,7 +3958,12 @@ public class MainActivityDelegate extends ActivityDelegate
 		App.get().registerComponentCallbacks(memCallbacks = new android.content.ComponentCallbacks2() {
 			@Override
 			public void onTrimMemory(int level) {
-				if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) me.aap.fermata.ui.fragment.YoldaMemWatch.tidySoon();
+				if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+					me.aap.fermata.ui.fragment.YoldaMemWatch.tidySoon();
+					App.get().getHandler().postDelayed(() -> { // araçta ya da geri dönüldüyse simgeye dokunulmaz
+						if (me.aap.fermata.ui.fragment.YoldaWake.hidden()) me.aap.fermata.ui.view.YoldaIcon.apply(App.get());
+					}, 1500);
+				}
 				if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
 					me.aap.fermata.ui.fragment.YoldaLog.add("Bellek azaldı (düzey " + level + ", kullanılan "
 							+ ((Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) >> 20) + " MB): gizli sayfalar boşaltılıyor");

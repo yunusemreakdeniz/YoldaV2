@@ -63,7 +63,7 @@ public class YoldaRemoteTest {
 		}
 		ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).edit()
 				.putBoolean("wake_enabled", false).commit();
-		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 		waitIdle(2500);
 		Assume.assumeFalse("Bu test telefon ekranında çalışır", onMain(MainActivityDelegate::isCarActivity));
 	}

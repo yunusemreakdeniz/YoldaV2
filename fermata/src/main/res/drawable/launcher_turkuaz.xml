@@ -1,0 +1,4 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/yolda_bg_turkuaz" />
+    <item android:drawable="@drawable/yolda_fg_turkuaz" />
+</layer-list>

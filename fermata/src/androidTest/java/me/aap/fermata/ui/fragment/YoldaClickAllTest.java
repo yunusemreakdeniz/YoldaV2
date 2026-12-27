@@ -71,7 +71,7 @@ public class YoldaClickAllTest {
 		}
 		ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).edit()
 				.putBoolean("wake_enabled", false).commit();
-		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 		waitIdle(3000);
 	}
 
@@ -121,12 +121,12 @@ public class YoldaClickAllTest {
 	/** Tıklamadan sonra: uygulamayı öne getir, açılanı kapat, ekranı yeniden aç ve boş olmadığını denetle. */
 	private void recover(int id, String name, String what) {
 		if (scenario.getState() != Lifecycle.State.RESUMED) { // başka uygulama açıldı
-			shell("am start -n " + ctx().getPackageName() + "/me.aap.fermata.ui.activity.MainActivity");
+			shell("am start -n " + ctx().getPackageName() + "/me.aap.fermata.ui.activity.YoldaActivity");
 			waitIdle(1500);
 		}
 		if (scenario.getState() == Lifecycle.State.DESTROYED) { // tıklama etkinliği kapattı: yeniden aç
 			problems.add(name + " / " + what + ": uygulama kapandı");
-			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 			waitIdle(2500);
 		}
 		// İletişim kutusu odağı aldıysa geri tuşuyla kapat (ana ekranda geri tuşu uygulamadan çıkabilir: yalnız o zaman)

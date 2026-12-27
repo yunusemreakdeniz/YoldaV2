@@ -87,7 +87,7 @@ public class YoldaUiUxTest {
 		InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences(
 				me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).edit().putBoolean("wake_enabled", false).commit();
 		YoldaPharmacy.select(ctx(), new YoldaPharmacy.Place("ankara", "Ankara"), null);
-		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 		waitIdle(3000);
 	}
 
@@ -689,7 +689,7 @@ public class YoldaUiUxTest {
 			shell("wm size " + (land ? "576x1280" : "720x1280")); // doğal (dikey) yön; 1600x720 yazılınca 320x360 dp açılıyordu
 			shell("wm density " + (land ? 256 : 320));
 			if (scenario != null) scenario.close();
-			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 			scenario.onActivity(a -> a.setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 			waitIdle(4000);
 			for (int id : new int[]{R.id.web_browser_fragment, R.id.favorites_fragment, R.id.playlists_fragment,
@@ -1265,7 +1265,7 @@ public class YoldaUiUxTest {
 		shell("wm density reset");
 		shell("settings put system font_scale 1.0");
 		scenario.close();
-		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 		waitIdle(3000);
 		shell("settings put system font_scale 1.3");
 		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));

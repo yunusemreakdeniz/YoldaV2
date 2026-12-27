@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Yolda simgesinin zemini, tema rengi: yesil -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="10" android:startY="0" android:endX="98" android:endY="108"><item android:offset="0" android:color="#FF1B452C" /><item android:offset="1" android:color="#FF07110C" /></gradient></aapt:attr>
+    </path>
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="54" android:centerY="104" android:gradientRadius="80"><item android:offset="0" android:color="#8C16A34A" /><item android:offset="1" android:color="#0016A34A" /></gradient></aapt:attr>
+    </path>
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="82" android:centerY="20" android:gradientRadius="52"><item android:offset="0" android:color="#2E16A34A" /><item android:offset="1" android:color="#0016A34A" /></gradient></aapt:attr>
+    </path>
+</vector>

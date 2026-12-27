@@ -270,7 +270,7 @@ public class MediaEngineManager implements PreferenceStore.Listener {
 		String installing = ctx.getString(R.string.installing, name);
 		FutureSupplier<MainActivity> getActivity =
 				ActivityBase.create(ctx, channelId, title, R.drawable.notification, title, null,
-						MainActivity.class);
+						me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 
 		return getActivity.then(a -> {
 			DynamicModuleInstaller i = new DynamicModuleInstaller(a);

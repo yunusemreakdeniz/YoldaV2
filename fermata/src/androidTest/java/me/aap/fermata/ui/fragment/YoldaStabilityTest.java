@@ -82,7 +82,7 @@ public class YoldaStabilityTest {
 		ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).edit()
 				.putBoolean("wake_enabled", false).commit();
 		logMark = YoldaLog.read(ctx()).length();
-		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 		waitIdle(2500);
 		dog = new Watchdog();
 	}

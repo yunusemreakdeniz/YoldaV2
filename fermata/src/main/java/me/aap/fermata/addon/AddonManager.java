@@ -21,7 +21,6 @@ import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
 import me.aap.fermata.media.lib.DefaultMediaLib;
 import me.aap.fermata.media.lib.MediaLib.Item;
-import me.aap.fermata.ui.activity.MainActivity;
 import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.async.Promise;
@@ -153,7 +152,7 @@ public class AddonManager extends BasicEventBroadcaster<AddonManager.Listener>
 		for (String dep : i.depends) install(FermataAddon.findAddonInfo(dep));
 
 		var task = ActivityBase.create(App.get(), CHANNEL_ID, i.moduleName, i.icon, i.moduleName, null,
-				MainActivity.class).then(a -> createInstaller(a, i).install(i.moduleName)).onSuccess(v -> {
+				me.aap.fermata.ui.activity.YoldaActivity.TYPE).then(a -> createInstaller(a, i).install(i.moduleName)).onSuccess(v -> {
 			Log.i("Module installed: ", i.moduleName);
 			if (loadAddon(i)) return;
 			Log.i("Failed to load addon, retrying: ", i.className);
@@ -219,7 +218,7 @@ public class AddonManager extends BasicEventBroadcaster<AddonManager.Listener>
 			}
 
 			ActivityBase.create(App.get(), CHANNEL_ID, i.moduleName, i.icon, i.moduleName, null,
-					MainActivity.class).onSuccess(a -> {
+					me.aap.fermata.ui.activity.YoldaActivity.TYPE).onSuccess(a -> {
 				DynamicModuleInstaller inst = createInstaller(a, i);
 				inst.uninstall(i.moduleName).onSuccess(v -> Log.i("Module uninstalled: ", i.moduleName));
 			});

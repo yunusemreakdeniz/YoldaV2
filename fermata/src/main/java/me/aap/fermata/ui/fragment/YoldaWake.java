@@ -92,6 +92,11 @@ public final class YoldaWake {
 		return !visible.isEmpty() || (carOwner != null);
 	}
 
+	/** Yolda ne telefonda ne araçta ekranda. */
+	public static boolean hidden() {
+		return !allowed();
+	}
+
 	/** Ekran öne geldi: dinlemeye izin ver ve başla (açıksa). */
 	public static void resumed(MainActivityDelegate a) {
 		visible.add(a);

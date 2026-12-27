@@ -78,7 +78,7 @@ public class FermataVfsManager extends VfsManager {
 		String name = ctx.getString(moduleName);
 		String title = ctx.getString(R.string.module_installation, name);
 		return ActivityBase.create(ctx, CHANNEL_ID, title, R.drawable.notification,
-				title, null, MainActivity.class);
+				title, null, me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 	}
 
 	private static List<VirtualFileSystem> filesystems() {

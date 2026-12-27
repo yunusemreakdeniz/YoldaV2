@@ -66,7 +66,7 @@ public class YoldaMusicTest {
 		}
 		ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).edit()
 				.putBoolean("wake_enabled", false).commit();
-		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 		waitIdle(2500);
 	}
 
@@ -386,7 +386,7 @@ public class YoldaMusicTest {
 		logMusic(gap);
 		assertTrue("Ekran yokken sayfa kurulmaya çalışılmamalı:\n" + gap, !gap.contains("web görünümü yok"));
 		long t0 = SystemClock.elapsedRealtime();
-		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 		waitIdle(2000);
 		boolean back = waitFor(40_000, this::soundActive);
 		long ms = SystemClock.elapsedRealtime() - t0;

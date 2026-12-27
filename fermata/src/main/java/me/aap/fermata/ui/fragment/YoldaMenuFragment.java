@@ -444,6 +444,11 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				a.showFragment(R.id.home_fragment); // seçilen görünüm hemen görünsün
 			}));
 		}
+		if (!a.isCarActivity()) l.add(choice(ctx, R.drawable.yi_phone, "Telefondaki simge", me.aap.fermata.ui.view.YoldaIcon.options(),
+				me.aap.fermata.ui.view.YoldaIcon.selected(ctx), w -> {
+					me.aap.fermata.ui.view.YoldaIcon.select(ctx, w);
+					YoldaStyle.toast(ctx, "Simge, uygulamadan çıkınca değişir");
+				}));
 		int idle = YoldaIdleClock.minutes(ctx);
 		l.add(line(ctx, R.drawable.yi_clock, 0, "Bekleme saati", (idle == 0) ? "Kapalı" : (idle + " dakika dokunulmazsa · "
 				+ (YoldaIdleClock.simpleFace(ctx) ? "sade" : "klasik")), null, v -> showClockDialog(ctx)));

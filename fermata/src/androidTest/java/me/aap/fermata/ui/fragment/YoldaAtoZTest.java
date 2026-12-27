@@ -61,7 +61,7 @@ public class YoldaAtoZTest {
 			}
 		}
 		prefs().edit().putBoolean("wake_enabled", false).putInt("theme", 0).commit();
-		scenario = ActivityScenario.launch(MainActivity.class);
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 		waitIdle(2500);
 		onMain(a -> a.showFragment(R.id.home_fragment));
 		waitIdle(1500);
@@ -1578,7 +1578,7 @@ public class YoldaAtoZTest {
 				});
 				// soğuk açılış
 				scenario.close();
-				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 				assertTrue(view + ": soğuk açılışta ana ekran içeriği görünmeli",
 						waitFor(8000, this::homeContentShown));
 				shot("acilis_" + view);

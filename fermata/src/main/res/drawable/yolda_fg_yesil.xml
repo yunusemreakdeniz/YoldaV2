@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Yolda simgesi, tema rengi: yesil (yolda_fg ile aynı çizim) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M36.4,35C36.4,48.6 54,48.6 54,62.4V74.4" android:strokeWidth="12.2" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="36" android:startY="30" android:endX="54" android:endY="80"><item android:offset="0" android:color="#F072CE58" /><item android:offset="0.5" android:color="#E016A34A" /><item android:offset="1" android:color="#D0109972" /></gradient></aapt:attr>
+    </path>
+    <path android:pathData="M33,35.4C33,49 50.4,51 50.4,62.6V73.6" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="54" android:startY="30" android:endX="54" android:endY="76"><item android:offset="0" android:color="#D0FFFFFF" /><item android:offset="0.5" android:color="#50FFFFFF" /><item android:offset="1" android:color="#10FFFFFF" /></gradient></aapt:attr>
+    </path>
+    <path android:pathData="M71.6,35C71.6,48.6 54,48.6 54,62.4V74.4" android:strokeWidth="12.2" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="72" android:startY="30" android:endX="54" android:endY="80"><item android:offset="0" android:color="#FAFFFFFF" /><item android:offset="0.5" android:color="#E6EDFBD4" /><item android:offset="1" android:color="#D8D0F68F" /></gradient></aapt:attr>
+    </path>
+    <path android:pathData="M68.2,35C68.2,45.6 55.6,48.6 51.6,56" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="54" android:startY="30" android:endX="54" android:endY="76"><item android:offset="0" android:color="#D0FFFFFF" /><item android:offset="0.5" android:color="#50FFFFFF" /><item android:offset="1" android:color="#10FFFFFF" /></gradient></aapt:attr>
+    </path>
+</vector>

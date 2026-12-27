@@ -125,19 +125,12 @@
             android:value="me.aap.fermata.addon.cast.CastOptionsProvider" />
 
         <activity
-            android:name="me.aap.fermata.ui.activity.MainActivity"
+            android:name="me.aap.fermata.ui.activity.YoldaActivity"
             android:configChanges="colorMode|keyboard|keyboardHidden|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
             android:exported="true"
             android:launchMode="singleTop"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
-
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -899,6 +892,164 @@
                 <data android:mimeType="misc/ultravox" />
             </intent-filter>
         </activity>
+
+        <!-- Telefonun ana ekranındaki simge: seçili temanın renginde olan açık, ötekiler kapalı (YoldaIcon). İlkinin adı
+             eski etkinliğin adı: güncellemede ana ekrandaki simge yerinde kalır. Buradan ad silinmez: seçili simgesi
+             silinen telefonda uygulama ana ekrandan kaybolur. -->
+        <activity-alias
+            android:name="me.aap.fermata.ui.activity.MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/launcher"
+            android:label="@string/app_name"
+            android:targetActivity="me.aap.fermata.ui.activity.YoldaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="me.aap.fermata.ui.activity.Icon_bakir"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/launcher_bakir"
+            android:label="@string/app_name"
+            android:targetActivity="me.aap.fermata.ui.activity.YoldaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="me.aap.fermata.ui.activity.Icon_gumus"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/launcher_gumus"
+            android:label="@string/app_name"
+            android:targetActivity="me.aap.fermata.ui.activity.YoldaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="me.aap.fermata.ui.activity.Icon_buz"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/launcher_buz"
+            android:label="@string/app_name"
+            android:targetActivity="me.aap.fermata.ui.activity.YoldaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="me.aap.fermata.ui.activity.Icon_gul"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/launcher_gul"
+            android:label="@string/app_name"
+            android:targetActivity="me.aap.fermata.ui.activity.YoldaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="me.aap.fermata.ui.activity.Icon_turuncu"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/launcher_turuncu"
+            android:label="@string/app_name"
+            android:targetActivity="me.aap.fermata.ui.activity.YoldaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="me.aap.fermata.ui.activity.Icon_turkuaz"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/launcher_turkuaz"
+            android:label="@string/app_name"
+            android:targetActivity="me.aap.fermata.ui.activity.YoldaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="me.aap.fermata.ui.activity.Icon_mor"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/launcher_mor"
+            android:label="@string/app_name"
+            android:targetActivity="me.aap.fermata.ui.activity.YoldaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="me.aap.fermata.ui.activity.Icon_yesil"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/launcher_yesil"
+            android:label="@string/app_name"
+            android:targetActivity="me.aap.fermata.ui.activity.YoldaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="me.aap.fermata.ui.activity.Icon_kirmizi"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/launcher_kirmizi"
+            android:label="@string/app_name"
+            android:targetActivity="me.aap.fermata.ui.activity.YoldaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="me.aap.fermata.ui.activity.Icon_altin"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/launcher_altin"
+            android:label="@string/app_name"
+            android:targetActivity="me.aap.fermata.ui.activity.YoldaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name="me.aap.fermata.media.service.FermataMediaService"
