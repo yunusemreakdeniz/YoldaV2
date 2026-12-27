@@ -1079,7 +1079,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	public ActivityFragment showFragment(int id, Object input) {
 		// sayfa kurulmadan önce: dar ekranda iç sayfada sayfa çubuğu olacak (arama kutuları kabuk payı bırakmasın)
 		android.content.res.Configuration pcfg = getContext().getResources().getConfiguration();
-		me.aap.fermata.ui.view.YoldaStyle.pageBar = me.aap.fermata.ui.view.YoldaStyle.DECK
+		yoldaPaged = me.aap.fermata.ui.view.YoldaStyle.DECK
 				&& !me.aap.fermata.ui.view.YoldaStyle.v5Wanted(getContext())
 				&& ((id != R.id.home_fragment) || ((pcfg.screenWidthDp > pcfg.screenHeightDp) && ((pcfg.screenWidthDp >= 560) || isCarActivity()))); // araçta dar ekranda da // dar yatay ana sayfada da sütun
 		if (isCarActivity()) {
@@ -2497,7 +2497,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** Yatayda sayfa çubuğu soldaysa araç çubuğu (Fermata klasörleri) onun sağından başlar (dp). */
 	private int toolbarBarPad() {
 		android.content.res.Configuration c = getContext().getResources().getConfiguration();
-		return (me.aap.fermata.ui.view.YoldaStyle.pageBar && !me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) && (c.screenWidthDp > c.screenHeightDp))
+		return (yoldaPaged && !me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) && (c.screenWidthDp > c.screenHeightDp))
 				? me.aap.fermata.ui.view.YoldaPageBar.SIZE_DP : 0;
 	}
 
@@ -2560,6 +2560,8 @@ public class MainActivityDelegate extends ActivityDelegate
 	public boolean yoldaSplitOn;
 	/** Yatay Pano açık: ana ekranda çalan video tam ekran yerine kartın alanında oynar. */
 	public boolean yoldaInlineVideo;
+	/** Dar ekranda iç sayfa: sabit sayfa çubuğu var, yüzen kabuk yok. */
+	public boolean yoldaPaged;
 	/** Kullanıcı videoyu kendisi büyüttü: ana ekranın yenilemesi onu küçük pencereye geri almasın. */
 	public boolean yoldaUserFull;
 
@@ -2826,7 +2828,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		boolean homeBar = !want && me.aap.fermata.ui.view.YoldaStyle.DECK && !videoMode && !land && !isCarActivity()
 				&& (getActiveFragmentId() == R.id.home_fragment);
 		yoldaHomeBarOn = homeBar;
-		me.aap.fermata.ui.view.YoldaStyle.pageBar = pageBar;
+		yoldaPaged = pageBar;
 		int fid = getActiveFragmentId();
 		if ((pageBar != yoldaPageBarOn) || (pageBar && (fid != yoldaPageBarFid))) {
 			// sayfa değişince de (dar yatay ana sayfada da çubuk var: kip değişmeden iç sayfaya geçiliyor) araç
@@ -3293,7 +3295,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		// Dikey telefon: altta düğme yoksa çubuk ekranın dibinde ve kartlarla aynı hizada. Önceden kaldırılmış mikrofonun
 		// yeri boş bırakılıyordu, çubuk listenin ortasında duruyordu (telefon görüntüsü 27 Ara)
 		// (dikeyde v5 hep kapalı, düzen sayfa çubuklu: koşul yalnız v5'e bakınca telefonda hiç çalışmıyordu)
-		if ((me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) || me.aap.fermata.ui.view.YoldaStyle.pageBar) && !land && !videoMode && (cp.getParent() instanceof View host)) {
+		if ((me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) || yoldaPaged) && !land && !videoMode && (cp.getParent() instanceof View host)) {
 			boolean mic = (voiceButton != null) && (voiceButton.getVisibility() == View.VISIBLE) && (voiceButton.getHeight() > 0)
 					&& (voiceButton.getTop() > host.getHeight() / 2);
 			int input = bottomInputTop(host);
@@ -3341,7 +3343,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** Dikeyde çubuk sayfanın üstünde yüzer: sayfanın son satırı çubuğun üstüne kadar kaydırılabilsin. 0: gerek yok. */
 	private void roomForBar(int px) {
 		if ((px == 0) && barRoom.isEmpty()) return;
-		if (!me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) && !me.aap.fermata.ui.view.YoldaStyle.pageBar) px = 0;
+		if (!me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) && !yoldaPaged) px = 0;
 		ActivityFragment f = getActiveFragment();
 		View list = ((px > 0) && (f != null)) ? pageList(f.getView()) : null;
 		for (java.util.Map.Entry<View, int[]> e : new java.util.ArrayList<>(barRoom.entrySet())) {

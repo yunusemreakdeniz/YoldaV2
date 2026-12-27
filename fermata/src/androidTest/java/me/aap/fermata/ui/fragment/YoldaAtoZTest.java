@@ -1369,7 +1369,7 @@ public class YoldaAtoZTest {
 					android.widget.TextView pd = (android.widget.TextView) field(deck(a), "phDate");
 					if ((pd != null) && pd.isShown() && (pd.getLayout() != null) && (pd.getLayout().getEllipsisCount(0) > 0))
 						return "tarih kesik: " + pd.getText();
-					boolean bar = me.aap.fermata.ui.view.YoldaStyle.pageBar;
+					boolean bar = a.yoldaPaged;
 					for (View v : found) {
 						String d = v.getContentDescription().toString();
 						if ((bar || a.isYoldaRailVisible()) && "Merhaba Yolda".equals(d)) return "ikinci mikrofon";

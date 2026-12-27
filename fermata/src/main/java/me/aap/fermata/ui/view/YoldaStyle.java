@@ -808,10 +808,16 @@ public final class YoldaStyle {
 	}
 
 	/** Dar ekranda iç sayfa: sabit sayfa çubuğu var, yüzen kabuk yok. */
-	public static volatile boolean pageBar;
+	public static boolean pageBar(Context ctx) {
+		try {
+			return me.aap.fermata.ui.activity.MainActivityDelegate.get(ctx).yoldaPaged;
+		} catch (Throwable ex) { // etkinlik dışı bağlam
+			return false;
+		}
+	}
 
 	/**
-	 * Ana sayfada solda sayfa çubuğu olacak mı (yatay, geniş sütunsuz ekran). {@link #pageBar} ekran dönünce sayfa
+	 * Ana sayfada solda sayfa çubuğu olacak mı (yatay, geniş sütunsuz ekran). {@link #pageBar(Context)} ekran dönünce sayfa
 	 * kurulduktan sonra güncellendiği için ana sayfa kararı ondan değil buradan alır.
 	 */
 	public static boolean homePageBar(Context ctx) {
@@ -821,7 +827,7 @@ public final class YoldaStyle {
 
 	public static int searchLeftDp(Context ctx) {
 		if (v5(ctx)) return YoldaPane.SIDE;
-		if (pageBar) return 12; // v5 / sayfa çubuğu: kabuk yok, alanın kendi kenarı
+		if (pageBar(ctx)) return 12; // v5 / sayfa çubuğu: kabuk yok, alanın kendi kenarı
 		if (DECK) return 16 + shellOffsetDp + VOICE_DP + 12; // V2: sesli düğmenin sağında, aynı hizada (araçta gövde zaten kaydırılmış)
 		return railMode ? 18 : 22; // sesli asistan artık alt menünün yanında
 	}
@@ -1252,7 +1258,7 @@ public final class YoldaStyle {
 	/** Alt menü + sesli asistan düğmesinin altında içerik kalmasın diye alt boşluk (dp). */
 	public static int bottom(android.content.Context c) {
 		if (v5(c)) return YoldaPane.SIDE;
-		if (pageBar) return 16; // sayfa çubuğu yanda / üstte: altta yüzen düğme yok (kurulumda içeriğe yer kalmıyordu)
+		if (pageBar(c)) return 16; // sayfa çubuğu yanda / üstte: altta yüzen düğme yok (kurulumda içeriğe yer kalmıyordu)
 		return 100; // v5: altta yüzen düğme / çubuk yok
 	}
 
