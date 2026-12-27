@@ -12,20 +12,21 @@ import java.util.List;
  * uzaktan yakına sıralı; araca yakın olmayanlar ve ufuktakiler çizilmez.
  */
 final class YoldaMapBlocks {
-	private static final int MAX = 420, VERTS = 24_000;
+	private static final int MAX = 760, VERTS = 48_000;
 
 	private static final class Near {
 		YoldaVector.Block b;
-		double x, y, unit;
-		float near;
+		double x, y, unit, dist;
+		float near, fade;
 	}
 
 	private final YoldaMapInk ink;
 	private final float d;
 	private final Paint paint = new Paint(), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final List<Near> list = new ArrayList<>();
-	private final float[] verts = new float[VERTS * 2], lines = new float[VERTS];
-	private final int[] colors = new int[VERTS * 2];
+	/** İlk eğilen haritada ayrılır: kartlardaki düz haritalar yer tutmasın. */
+	private float[] verts, lines;
+	private int[] colors;
 	private float[] base = new float[256], top = new float[256];
 	private long laidAt;
 	private double laidX, laidY, laidZoom;
@@ -69,6 +70,13 @@ final class YoldaMapBlocks {
 				collect(v, src);
 			}
 		}
+		if (verts == null) {
+			verts = new float[VERTS * 2];
+			lines = new float[VERTS];
+			colors = new int[VERTS];
+			laidSources = -1;
+			return want;
+		}
 		double meter = v.meter() * grow;
 		int n = 0, ln = 0;
 		for (Near k : list) {
@@ -92,8 +100,9 @@ final class YoldaMapBlocks {
 				top[i * 2 + 1] = v.y;
 			}
 			if (!ok) continue;
-			drawn++;
-			float a = Math.max(0, Math.min(1, (k.near - .5f) / .14f)); // ufka doğru silinir
+			float a = k.fade * Math.max(0, Math.min(1, (k.near - .5f) / .14f)); // uzağa ve ufka doğru silinir
+			if (a <= .02f) continue;
+			if ((a > .4f) && (top[1] > 0) && (top[1] < v.eyeSy()) && (top[0] > 0) && (top[0] < v.width())) drawn++;
 			for (int i = 0; i < m; i++) {
 				int j = (i + 1) % m, p = i * 2, q = j * 2;
 				float cx = (base[q] - base[p]) * (top[p + 1] - base[p + 1]) - (base[q + 1] - base[p + 1]) * (top[p] - base[p]);
@@ -156,17 +165,21 @@ final class YoldaMapBlocks {
 				k.y = s.y;
 				k.unit = s.unit;
 				k.near = v.near;
+				double dx = (x - v.eyeX()), dy = (y - v.eyeY());
+				k.dist = Math.hypot(dx, dy) * ((v.y > v.eyeSy()) ? 1.8 : 1); // önce aracın önündekiler
 				list.add(k);
 			}
 		}
-		list.sort((a, b) -> Float.compare(b.near, a.near)); // yakınlar kalsın
+		list.sort((a, b) -> Double.compare(a.dist, b.dist)); // yakınlar kalsın
 		int keep = 0, room = verts.length; // yer yetmezse uzaktakiler düşer
 		while ((keep < list.size()) && (keep < MAX)) {
 			room -= list.get(keep).b.ends[0] * 18;
 			if (room < 0) break;
 			keep++;
 		}
+		double far = (keep < list.size()) ? list.get(keep).dist : Double.MAX_VALUE; // sınırdakiler birden kesilmesin
 		list.subList(keep, list.size()).clear();
-		java.util.Collections.reverse(list); // uzaktan yakına çizilir
+		for (Near k : list) k.fade = (float) Math.max(0, Math.min(1, (far - k.dist) / (far * .3)));
+		list.sort((a, b) -> Float.compare(a.near, b.near)); // uzaktan yakına çizilir
 	}
 }

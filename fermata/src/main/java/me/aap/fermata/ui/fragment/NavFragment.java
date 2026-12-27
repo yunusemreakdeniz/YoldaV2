@@ -448,6 +448,7 @@ public class NavFragment extends MainActivityFragment {
 		if ((web != null) && (web.getParent() instanceof ViewGroup g)) g.removeView(web); // ekran döndü: aynı sayfa sürer
 		over = new FrameLayout(ctx);
 		root.addView(over, new FrameLayout.LayoutParams(-1, -1));
+		map.setCover(over);
 		double[] me = YoldaGuide.me();
 		if (me != null) map.setMe(me[0], me[1], me[2]);
 		if (YoldaGuide.active()) mode = Mode.DRIVE;

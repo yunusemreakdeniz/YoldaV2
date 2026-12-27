@@ -247,7 +247,7 @@ final class YoldaMapInk {
 		roads(pen, t.lines, zoom, meter, d, box, 1);
 		for (YoldaVector.Shape s : t.lines) {
 			if (out(s, box)) continue;
-			if ((s.kind == YoldaVector.FERRY) && (zoom >= 10)) pen.line(s, alpha(sea, .5f), hair, 5, false);
+			if ((s.kind == YoldaVector.FERRY) && (zoom >= 13)) pen.line(s, alpha(sea, .3f), hair, 6, false);
 			else if (s.kind == YoldaVector.BORDER) pen.line(s, border, 1.5f * d, 0, true);
 			else if ((s.kind == YoldaVector.PROVINCE) && (zoom >= 7)) pen.line(s, alpha(border, .45f), hair, 4, false);
 		}

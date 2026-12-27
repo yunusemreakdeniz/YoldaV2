@@ -587,6 +587,7 @@ final class YoldaVector {
 				String sub = str(p, "subclass");
 				if ("gate".equals(c) || "office".equals(c) || "atm".equals(c) || "bus".equals(c) || "bollard".equals(c) || "garden".equals(c)) return;
 				if ("charging_station".equals(sub)) c = sub;
+				if ("tram_stop".equals(sub)) c = "tram";
 				kind = POI;
 				break;
 			}
@@ -643,7 +644,7 @@ final class YoldaVector {
 	private static void roadNames(Tile t, Map<String, Object> p, String c, String name, List<short[]> parts) {
 		int k = road(c);
 		if ((k < 0) || (k > MOTORWAY)) return;
-		String ref = str(p, "ref"), nm = brief(name);
+		String ref = str(p, "ref").replaceFirst("^([OD])(\\d)", "$1-$2"), nm = brief(name);
 		boolean shield = !ref.isEmpty() && (ref.length() <= 6) && (k >= PRIMARY) && Character.isLetter(ref.charAt(0));
 		if (nm.isEmpty() && !shield) return;
 		for (short[] r : parts) {

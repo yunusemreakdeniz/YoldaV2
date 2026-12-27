@@ -92,7 +92,7 @@ final class YoldaMapLabels {
 	private long laidAt, frameAt;
 	private double laidZoom, laidX, laidY;
 	private float laidRot;
-	private int laidSources, laidMode;
+	private int laidSources, laidMode, laidCover;
 
 	YoldaMapLabels(Context ctx, YoldaMapInk ink, float d) {
 		this.ctx = ctx;
@@ -104,10 +104,10 @@ final class YoldaMapLabels {
 	}
 
 	/** Çizer. @return geçiş sürüyor, yeniden çizilmeli. */
-	boolean draw(Canvas c, YoldaMap.View3 v, List<Source> src, boolean driving, boolean still, long now) {
+	boolean draw(Canvas c, YoldaMap.View3 v, List<Source> src, boolean driving, boolean still, int cover, java.util.function.Consumer<List<float[]>> reserve, long now) {
 		int mode = (driving ? 1 : 0) + (still ? 2 : 0);
 		double moved = Math.hypot(v.eyeX() - laidX, v.eyeY() - laidY) * v.meter() * 40_000_000;
-		boolean changed = (src.size() != laidSources) || (mode != laidMode) || (Math.abs(v.zoom() - laidZoom) > .06) || (moved > 14 * d)
+		boolean changed = (src.size() != laidSources) || (mode != laidMode) || (cover != laidCover) || (Math.abs(v.zoom() - laidZoom) > .06) || (moved > 14 * d)
 				|| (Math.abs(((v.rot() - laidRot) % 360 + 540) % 360 - 180) > 3), wait = changed && (now - laidAt < 180);
 		if (changed && !wait) {
 			laidAt = now;
@@ -117,7 +117,8 @@ final class YoldaMapLabels {
 			laidRot = v.rot();
 			laidSources = src.size();
 			laidMode = mode;
-			layout(v, src, driving, still);
+			laidCover = cover;
+			layout(v, src, driving, still, reserve);
 		}
 		float step = (frameAt == 0) ? 1 : Math.min(1, (now - frameAt) / (YoldaMotion.motionOn() ? 220f : 1f));
 		frameAt = now;
@@ -219,7 +220,7 @@ final class YoldaMapLabels {
 		}
 	}
 
-	private void layout(YoldaMap.View3 v, List<Source> src, boolean driving, boolean still) {
+	private void layout(YoldaMap.View3 v, List<Source> src, boolean driving, boolean still, java.util.function.Consumer<List<float[]>> reserve) {
 		cands.clear();
 		double z = v.zoom();
 		int w = v.width(), h = v.height();
@@ -243,7 +244,7 @@ final class YoldaMapLabels {
 		for (Shown s : list) s.on = false;
 		boxes.clear();
 		int max = Math.max(4, Math.min(60, Math.round(w / d * h / d / (driving ? 9000 : 5200))));
-		if (driving && v.at(v.eyeX(), v.eyeY(), 0)) boxes.add(new float[]{v.x - 34 * d, v.y - 34 * d, v.x + 34 * d, v.y + 34 * d}); // araç oku
+		reserve.accept(boxes);
 		List<Object[]> names = new ArrayList<>();
 		int n = 0;
 		for (Cand k : cands) {
@@ -471,6 +472,7 @@ final class YoldaMapLabels {
 				ic = R.drawable.yi_parking;
 				break;
 			case "railway":
+			case "tram":
 			case "ferry_terminal":
 				color = 0xFF3A78D6;
 				break;

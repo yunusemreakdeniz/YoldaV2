@@ -421,6 +421,11 @@ public final class YoldaMap extends View {
 			return oy;
 		}
 
+		/** Kameranın ortasının (sürerken aracın) ekrandaki yüksekliği. */
+		float eyeSy() {
+			return fy;
+		}
+
 		float rot() {
 			return cur.rot;
 		}
@@ -857,7 +862,7 @@ public final class YoldaMap extends View {
 		c.concat(m);
 		boolean grow = routes(c, now);
 		c.restore();
-		if (full) fade |= labels.draw(c, v3, sources, driving, still, now);
+		if (full) fade |= labels.draw(c, v3, sources, driving, still, coverHash(), this::reserve, now);
 		haze(c, w, h);
 		pins(c);
 		credit(c, w, h);
@@ -1103,6 +1108,63 @@ public final class YoldaMap extends View {
 		}
 		haze.setAlpha((int) (110 + 145 * Math.min(1, cur.tilt / 48)));
 		c.drawRect(0, 0, w, h, haze);
+	}
+
+	/** Haritanın üstündeki düğme ve kartlar: yazılar altlarına girmez. */
+	@Nullable
+	private android.view.ViewGroup cover;
+
+	public void setCover(@Nullable android.view.ViewGroup over) {
+		cover = over;
+	}
+
+	private final Rect cr = new Rect();
+
+	private interface Box {
+		void at(View v);
+	}
+
+	/** Zemini olan görünür parçalar; yalnız dizmeye yarayan kutuların içine bakılır. */
+	private static void covers(View v, Box b) {
+		if ((v.getVisibility() != VISIBLE) || (v.getWidth() == 0)) return;
+		if ((v instanceof android.view.ViewGroup g) && (v.getBackground() == null) && !(v instanceof android.widget.HorizontalScrollView)) {
+			for (int i = 0; i < g.getChildCount(); i++) covers(g.getChildAt(i), b);
+		} else b.at(v);
+	}
+
+	private int hash;
+
+	private int coverHash() {
+		hash = spots.size() * 7 + ((chosen == null) ? 0 : chosen.hashCode());
+		if (cover != null) for (int i = 0; i < cover.getChildCount(); i++) covers(cover.getChildAt(i), v -> hash = hash * 31 + v.getTop() * 7 + v.getWidth() * 3 + v.getHeight());
+		return hash;
+	}
+
+	/** Yazı konmayacak yerler: düğmeler, kartlar, iğneler, radarlar, araç oku, kaynak yazısı. */
+	private void reserve(List<float[]> out) {
+		if (cover != null) for (int i = 0; i < cover.getChildCount(); i++) covers(cover.getChildAt(i), v -> {
+			cr.set(0, 0, v.getWidth(), v.getHeight());
+			try {
+				cover.offsetDescendantRectToMyCoords(v, cr);
+			} catch (IllegalArgumentException ex) { // bu sırada kaldırıldı
+				return;
+			}
+			out.add(new float[]{cr.left, cr.top, cr.right, cr.bottom});
+		});
+		if (main != null) {
+			for (YoldaRoute.Cam k : main.plan.cams()) if (!driving || (k.at() >= passed)) spot(out, wx(k.cam().lon()), wy(k.cam().lat()), 17, 17);
+			int n = main.x.length - 1;
+			spot(out, main.x[n], main.y[n], 17, 44);
+			if (!driving) spot(out, main.x[0], main.y[0], 12, 12);
+		}
+		for (YoldaNearby.Spot s : spots) spot(out, wx(s.lon()), wy(s.lat()), 15, 38);
+		if (!Double.isNaN(meLat)) spot(out, wx(meLon), wy(meLat), driving ? 28 : 13, driving ? 28 : 13);
+		if (credit) out.add(new float[]{getWidth() - creditX - 200 * d, getHeight() - footer - 18 * d, getWidth() - creditX, getHeight() - footer});
+	}
+
+	/** İğnenin kapladığı yer: noktanın iki yanı ve üstü (dp). */
+	private void spot(List<float[]> out, double x, double y, float side, float up) {
+		if (v3.at(x, y, 0)) out.add(new float[]{v3.x - side * d, v3.y - up * d, v3.x + side * d, v3.y + Math.min(up, 12) * d});
 	}
 
 	private void pins(Canvas c) {
