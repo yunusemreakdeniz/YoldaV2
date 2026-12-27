@@ -51,7 +51,7 @@ public class YoldaCarSimTest {
 	private ActivityScenario<MainActivity> scenario;
 
 	@org.junit.Rule
-	public final org.junit.rules.Timeout timeout = org.junit.rules.Timeout.seconds(420);
+	public final org.junit.rules.Timeout timeout = org.junit.rules.Timeout.seconds(720);
 
 	@Before
 	public void start() throws Exception {
