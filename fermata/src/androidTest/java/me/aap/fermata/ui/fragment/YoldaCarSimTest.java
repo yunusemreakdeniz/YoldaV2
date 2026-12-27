@@ -2516,10 +2516,14 @@ public class YoldaCarSimTest {
 				}
 			}
 			// Geri ve kalınan yer
-			String s = onMain(a -> {
+			onMain(a -> {
 				YoldaMenuFragment.open(a, YoldaMenuFragment.HOME);
+				return null;
+			});
+			waitIdle(1500); // kutular ilk ölçümde yerleşir
+			String s = onMain(a -> {
 				YoldaMenuFragment f = (YoldaMenuFragment) a.getActiveFragment();
-				byDesc(f.getView(), "Hakkında, Sürüm, lisans, gizlilik").performClick();
+				byDesc(f.getView(), "Hakkında, Sürüm, gizlilik").performClick();
 				String r = f.page();
 				byLabel(f.getView(), "Gizlilik").performClick();
 				r += "," + f.page();

@@ -100,7 +100,7 @@ final class YoldaChecks {
 	static void repair(MainActivityDelegate a, Check c, Runnable done) {
 		Context ctx = a.getContext();
 		if (a.isCarActivity()) { // izin pencereleri araç ekranında açılamıyor
-			YoldaStyle.toast(ctx, "Arabadayken düzeltilemiyor: telefonda Ayarlar → Kurulum ve onarım");
+			YoldaStyle.toast(ctx, "Arabadayken düzeltilemiyor: telefonda Ayarlar → Onarım");
 			return;
 		}
 		YoldaLog.add("Onarım: " + c.name() + " · " + c.state());

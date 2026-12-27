@@ -9,7 +9,7 @@ final class YoldaNews {
 
 	static final List<Note> ALL = List.of(
 			new Note(426, "27 Aralık", List.of("Ayarlar yeniden düzenlendi, Hakkında ve Yenilikler geldi",
-					"Kurulum ve onarım: eksik olan tek dokunuşla düzelir",
+					"Onarım: eksik olan tek dokunuşla düzelir",
 					"Soldaki düğmeler sade simge oldu, hız göstergesi büyüdü", "Tam ekranda Kişiler düzgün görünür",
 					"Dalga görünümü yenilendi")),
 			new Note(425, "27 Aralık", List.of("Uyarılar sırayla ve hep aynı boyda çıkar",
