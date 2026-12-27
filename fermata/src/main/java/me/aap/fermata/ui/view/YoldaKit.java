@@ -1012,16 +1012,29 @@ public final class YoldaKit {
 		l.setMinimumHeight(dp(c, 132));
 		LinearLayout tx = vbox(c);
 		tx.addView(text(c, keepLastWords(text), 17, true, theme(c).ink), new LinearLayout.LayoutParams(-1, -2));
-		if (action != null) {
+		// dik telefonda düğme çizimin yanına sığmıyordu ("Yeniden…"): kendi satırında, kutunun eninde
+		boolean below = (action != null) && (YoldaStyle.widthDp(c) < 480);
+		if ((action != null) && !below) {
 			LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-2, -2);
 			ap.topMargin = dp(c, 14);
 			tx.addView(action, ap);
 		}
-		l.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f - YoldaScene.CORNER));
-		l.addView(new View(c), new LinearLayout.LayoutParams(0, 1, YoldaScene.CORNER));
+		LinearLayout row = below ? hbox(c) : l;
+		row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f - YoldaScene.CORNER));
+		row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, YoldaScene.CORNER));
+		if (below) {
+			l.setOrientation(LinearLayout.VERTICAL);
+			l.setGravity(Gravity.NO_GRAVITY);
+			row.setGravity(Gravity.CENTER_VERTICAL);
+			row.setMinimumHeight(dp(c, 104));
+			l.addView(row, new LinearLayout.LayoutParams(-1, -2));
+			LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-2, -2);
+			ap.topMargin = dp(c, 12);
+			l.addView(action, ap);
+		}
 		YoldaPane.kind(l, YoldaPane.HERO);
 		YoldaScene s = sceneOn(l, kind, 22);
-		if (s != null) s.corner(0);
+		if (s != null) s.corner(below ? dp(c, 80) : 0);
 		return l;
 	}
 

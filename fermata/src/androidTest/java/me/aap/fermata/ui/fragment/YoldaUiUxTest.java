@@ -240,6 +240,22 @@ public class YoldaUiUxTest {
 		assertTrue("Dinleme bitince düğmeler eski hâline dönmeli", !onMain(a -> me.aap.fermata.ui.view.YoldaAiGlow.isListening()));
 	}
 
+	/** Dik telefonda internet yokken: uyarı yazısı ve "Yeniden dene" kesilmez (27 Ara: "Yeniden…" yazıyordu). */
+	@Test
+	public void dikeyInternetYok() {
+		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+		waitIdle(1500);
+		onMain(a -> a.showFragment(me.aap.fermata.R.id.yolda_weather_fragment));
+		waitIdle(3000);
+		onMain(a -> {
+			((WeatherFragment) a.getActiveFragment()).failForTest();
+			return null;
+		});
+		waitIdle(600);
+		List<String> all = audit("dikey_internet_yok");
+		assertTrue(fmt(all), all.isEmpty());
+	}
+
 	@Test
 	public void dikeyEkranlar() {
 		scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));

@@ -95,6 +95,8 @@ public class WeatherFragment extends MainActivityFragment {
 		else showRoute = false; // sonraki açılışta rota en üstte kalmasın (yalnız kartın Rota havası düğmesiyle)
 	}
 
+	private static final String OFFLINE = "Hava durumu alınamadı. İnternet bağlantısını kontrol et.";
+
 	private void load(boolean force) {
 		if (getContext() == null) return; // sayfa etkinliğe bağlı değil (kurulumu yarım kaldı)
 		loading = true;
@@ -103,9 +105,17 @@ public class WeatherFragment extends MainActivityFragment {
 		YoldaWeather.detail(requireContext(), force).main().onCompletion((d, err) -> {
 			loading = false;
 			if (d != null) data = d;
-			else error = "Hava durumu alınamadı (internet bağlantısı?)";
+			else error = OFFLINE;
 			if (isAdded()) render();
 		});
+	}
+
+	/** Testler için: internet yokken görünen hâl. */
+	public void failForTest() {
+		data = null;
+		loading = false;
+		error = OFFLINE;
+		render();
 	}
 
 	/** Testler için. */
