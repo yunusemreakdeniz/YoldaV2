@@ -1467,8 +1467,13 @@ public class NavFragment extends MainActivityFragment {
 		turn.setPadding(dp(14), dp(10), dp(18), dp(10));
 		turn.setMinimumHeight(dp(84));
 		glass(turn, 24);
+		int tw = wide ? Math.min(dp(380), w - m * 3 - dp(52)) : (w - m * 3 - dp(52));
+		boolean slim = tw < dp(310); // çıkış numarası mesafenin yanına sığmaz: okun altına
 		turnIcon = new ImageView(ctx);
-		turn.addView(turnIcon, new LinearLayout.LayoutParams(dp(56), dp(56)));
+		LinearLayout ic = YoldaKit.vbox(ctx);
+		ic.setGravity(Gravity.CENTER_HORIZONTAL);
+		ic.addView(turnIcon, new LinearLayout.LayoutParams(dp(56), dp(56)));
+		turn.addView(ic, new LinearLayout.LayoutParams(-2, -2));
 		LinearLayout tx = YoldaKit.vbox(ctx);
 		turnDist = YoldaKit.one(ctx, "", 34, true, 0xFFFFFFFF);
 		turnDist.setFontFeatureSettings("tnum");
@@ -1477,8 +1482,8 @@ public class NavFragment extends MainActivityFragment {
 		turnRoad.setEllipsize(TextUtils.TruncateAt.END);
 		LinearLayout dr = YoldaKit.hbox(ctx);
 		dr.addView(turnDist);
-		turnGate = YoldaKit.one(ctx, "", 17, true, 0xFFFFFFFF);
-		turnGate.setPadding(dp(10), dp(3), dp(10), dp(3));
+		turnGate = YoldaKit.one(ctx, "", slim ? 15 : 17, true, 0xFFFFFFFF);
+		turnGate.setPadding(dp(slim ? 7 : 10), dp(3), dp(slim ? 7 : 10), dp(3));
 		GradientDrawable gg = new GradientDrawable();
 		gg.setCornerRadius(dp(9));
 		gg.setColor(0xFF12804A); // otoyol levhasının yeşili
@@ -1486,8 +1491,13 @@ public class NavFragment extends MainActivityFragment {
 		turnGate.setBackground(gg);
 		turnGate.setVisibility(View.GONE);
 		LinearLayout.LayoutParams gtl = new LinearLayout.LayoutParams(-2, -2);
-		gtl.leftMargin = dp(12);
-		dr.addView(turnGate, gtl);
+		if (slim) {
+			gtl.topMargin = dp(4);
+			ic.addView(turnGate, gtl);
+		} else {
+			gtl.leftMargin = dp(12);
+			dr.addView(turnGate, gtl);
+		}
 		tx.addView(dr);
 		tx.addView(turnRoad);
 		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -1505,7 +1515,6 @@ public class NavFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
 		hl.topMargin = dp(6);
 		col.addView(turnThen, hl);
-		int tw = wide ? Math.min(dp(380), w - m * 3 - dp(52)) : (w - m * 3 - dp(52));
 		over.addView(col, at(tw, -2, Gravity.TOP | Gravity.START, m, top, 0, 0));
 
 		LinearLayout side = YoldaKit.vbox(ctx);
@@ -1738,7 +1747,7 @@ public class NavFragment extends MainActivityFragment {
 		offerBox.addView(YoldaKit.text(ctx, difference(o.gain()), 19, true, 0xFFFFFFFF));
 		YoldaRoute.Plan p = o.plan();
 		String paid = toll(p, true);
-		offerBox.addView(YoldaKit.text(ctx, (p.via().isEmpty() ? "" : (p.via() + (wide() ? " · " : "\n"))) + YoldaRoute.dist(p.meters()) + " · varış " + YoldaRoute.arrive(p.seconds())
+		offerBox.addView(YoldaKit.text(ctx, (p.via().isEmpty() ? "" : (p.via() + (wide() ? " · " : "\n"))) + (wide() ? (YoldaRoute.dist(p.meters()) + " · ") : "") + "varış " + YoldaRoute.arrive(p.seconds())
 				+ ((paid == null) ? "" : p.paid() ? " · ücretli" : " · ücretsiz"), 15, false, 0xE6FFFFFF));
 		LinearLayout b = YoldaKit.hbox(ctx);
 		TextView yes = YoldaKit.pill(ctx, "Bu yola geç", YoldaKit.Kind.PRIMARY, 0, v -> YoldaGuide.accept(ctx));
