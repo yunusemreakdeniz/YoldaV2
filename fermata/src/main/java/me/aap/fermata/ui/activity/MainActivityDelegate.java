@@ -1483,6 +1483,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			cp.closePlayer();
 			return;
 		}
+		me.aap.fermata.ui.fragment.YoldaMusicPlayer.noteClosed();
 		try {
 			getMediaSessionCallback().onPause();
 			getMediaSessionCallback().onStop();

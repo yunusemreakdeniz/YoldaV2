@@ -72,7 +72,28 @@ public final class YoldaMusicPlayer {
 
 	/** Oynatıcı duraklatıldı (MediaSessionCallback.onPause): sitede çalan şarkı için kullanıcı isteği sayılır. */
 	public static void notePause() {
-		if (playingViaYoutube()) userPaused = true;
+		if (!playingViaYoutube()) return;
+		userPaused = true;
+		// sayfa bir sonraki okumada doğrular; reklam sürerken konum okunmadığından "duraklatıldı" bilinmiyor, ekran
+		// yeniden kurulunca kapatılan müzik kendiliğinden başlıyordu (emülatör testi, 27 Ara)
+		webPaused = true;
+		adPlaying = false;
+	}
+
+	/** ✕ basıldığı an (0: açık). Sayfa o sırada yükleniyorsa ya da reklamdaysa şarkı sonradan kendi başlamasın. */
+	private static volatile long closedAt;
+
+	/** Oynatıcı ✕ ile kapatıldı: oynatıcı daha hazır değilken onPause buraya hiç ulaşmıyordu. */
+	public static void noteClosed() {
+		if (!playingViaYoutube()) return;
+		notePause();
+		closedAt = SystemClock.elapsedRealtime();
+		pausePage();
+	}
+
+	private static void pausePage() {
+		WebView w = web();
+		if (w != null) w.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.pause();})()", null);
 	}
 	/** Son kurtarmanın açtığı saniye. */
 	private static double recoverT;
@@ -257,6 +278,7 @@ public final class YoldaMusicPlayer {
 	 */
 	public static void toggleWeb(boolean playOnly) {
 		if (!playingViaYoutube()) return;
+		closedAt = 0;
 		WebView w = web();
 		if (w == null) {
 			recover("oynat isteği, sayfa yok");
@@ -359,6 +381,7 @@ public final class YoldaMusicPlayer {
 		noWebTicks = 0;
 		pausedHold = false;
 		userPaused = false;
+		closedAt = 0;
 		reloads = 0;
 		homeTicks = 0;
 		nullTicks = 0;
@@ -690,6 +713,7 @@ public final class YoldaMusicPlayer {
 		for (long d : new long[]{1500, 3000, 5000, 8000, 12000, 18000}) {
 			handler().postDelayed(() -> {
 				if (done[0] || !id.equals(nowId) || !viaWeb) return;
+				if (closedAt != 0) return; // ✕ ile kapatıldı: sesi açmaya çalışmak şarkıyı geri başlatıyordu
 				WebView w = web();
 				if (w == null) {
 					if (d == 3000) YoldaLog.add("Müzik: ses açılamadı, web görünümü yok");
@@ -820,6 +844,16 @@ public final class YoldaMusicPlayer {
 		long now = SystemClock.elapsedRealtime();
 		boolean ad = o.optBoolean("ad", false);
 		if (o.optBoolean("skipped", false)) YoldaLog.add("Müzik: reklam atlandı");
+		if (!paused && (closedAt != 0)) {
+			if (now - closedAt < 30_000) { // sayfa ✕'ten sonra yüklendi, kendi başladı
+				YoldaLog.add("Müzik: kapatılan şarkı sayfada kendi başladı, durduruldu");
+				pausePage();
+				webPaused = true;
+				lastMoveAt = now;
+				return;
+			}
+			closedAt = 0;
+		}
 		adPlaying = ad && !paused;
 		if (ad) {
 			// reklam çalarken şarkı bitti sanılmaz (önceden reklamın sonu sıradakine geçiriyordu: yeni şarkıda yine
@@ -1027,7 +1061,7 @@ public final class YoldaMusicPlayer {
 		// Kullanıcı duraklatmıştı, sonra sayfa bellek için kapandı / ekran yeniden kuruldu: kurtarma şarkıyı sesli
 		// açıyordu, duraklatılan müzik kendiliğinden çalıyordu (araç günlüğü 21 Ara 18:31). Oynat'ı bekler.
 		boolean ask = why.startsWith("oynat isteği");
-		if (!ask && userPaused && webPaused && tr.id().equals(webId) && (webAt > startAt)
+		if (!ask && userPaused && webPaused
 				&& (why.contains("kapanmış") || why.contains("yanıt vermiyor") || why.contains("yeniden kuruldu"))) {
 			if (!pausedHold) {
 				pausedHold = true;
@@ -1038,6 +1072,7 @@ public final class YoldaMusicPlayer {
 		}
 		pausedHold = false;
 		if (ask) userPaused = false; // oynat'a basıldı
+		closedAt = 0;
 		if (reloads >= 3) {
 			if (reloads++ == 3) YoldaLog.add("Müzik: sayfa toparlanamadı (" + why + "), sıradaki deneniyor");
 			lastMoveAt = SystemClock.elapsedRealtime();

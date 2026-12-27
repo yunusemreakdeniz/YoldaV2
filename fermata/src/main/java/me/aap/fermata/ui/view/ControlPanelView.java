@@ -252,6 +252,7 @@ public class ControlPanelView extends ConstraintLayout
 		yoldaDocked = true;
 		MainActivityDelegate a = getActivity();
 		YoldaNowPlaying.rememberClosed(a.getCurrentPlayable()); // ▶ aynı kanalı / şarkıyı yeniden açsın
+		me.aap.fermata.ui.fragment.YoldaMusicPlayer.noteClosed();
 		try {
 			a.getMediaSessionCallback().onPause(); // önce duraklat: bazı motorlar durdurmayı geç işler
 			a.getMediaSessionCallback().onStop();

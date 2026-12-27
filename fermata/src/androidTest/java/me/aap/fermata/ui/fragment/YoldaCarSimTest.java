@@ -1145,6 +1145,52 @@ public class YoldaCarSimTest {
 		assertTrue("Boşta son çalan: " + fails, fails.isEmpty());
 	}
 
+	/**
+	 * ✕ ile kapatılan müzik geri gelmez: sayfa daha yüklenirken ve şarkıdan önceki reklam çalarken kapatılıp ekran yeniden
+	 * kuruluyor. Önceden şarkı kendiliğinden yeniden başlıyordu (emülatör günlüğü, 27 Ara).
+	 */
+	@Test
+	public void kapatilanMuzikGeriGelmez() {
+		List<String> fails = new ArrayList<>();
+		me.aap.fermata.media.yt.YtMusic.Track tr = new me.aap.fermata.media.yt.YtMusic.Track("https://music.youtube.com/watch?v=dQw4w9WgXcQ", "Never Gonna Give You Up",
+				"Rick Astley", "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", 213);
+		carSize("859x396");
+		setCarView("tek");
+		for (int wait : new int[]{700, 6500}) {
+			String nm = wait + " ms sonra ✕";
+			if (scenario != null) scenario.close();
+			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			waitIdle(5000);
+			onMain(a -> {
+				MusicFragment.playTracks(a, List.of(tr), 0);
+				return null;
+			});
+			android.os.SystemClock.sleep(wait);
+			onMain(a -> {
+				a.yoldaClosePlayer();
+				return null;
+			});
+			if (waitFor(12_000, YoldaCarSimTest.this::musicKeepsOn)) fails.add(nm + ": müzik geri geldi");
+			scenario.close();
+			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			waitIdle(4000);
+			if (waitFor(15_000, YoldaCarSimTest.this::musicKeepsOn))
+				fails.add(nm + ": ekran yeniden kurulunca müzik kendi başladı");
+		}
+		assertTrue("Kapatılan müzik: " + fails, fails.isEmpty());
+	}
+
+	/** Müzik çalıyor ve birkaç saniye sonra da sürüyor (sayfanın bir anlık başlaması sayılmaz). */
+	private boolean musicKeepsOn() {
+		for (int i = 0; i < 2; i++) {
+			if (!onMain(a -> a.getMediaSessionCallback().isPlaying() || YoldaMusicPlayer.webPlaying())) return false;
+			if (i == 0) android.os.SystemClock.sleep(3000);
+		}
+		return true;
+	}
+
 	/** Yeni kurulumda sonradan gelen kartlar destenin başına ekleniyor: sınanan kartlar ilk sayfalarda dursun. */
 	private static boolean hasView(View v, Class<?> k) {
 		if (k.isInstance(v) && v.isShown()) return true;
