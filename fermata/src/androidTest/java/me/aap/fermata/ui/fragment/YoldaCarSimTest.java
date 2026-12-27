@@ -3465,7 +3465,9 @@ public class YoldaCarSimTest {
 		scenario = ActivityScenario.launch(MainActivity.class);
 		waitIdle(4000);
 		onMain(x -> {
-			YoldaRouteWeather.onDestination(x.getContext(), "39.9208,32.8541");
+			YoldaRadar.lat = 39.9208; // Ankara'dan İstanbul'a: gerçekten sorgulanacak uzunlukta yol
+			YoldaRadar.lon = 32.8541;
+			YoldaRouteWeather.onDestination(x.getContext(), "41.0082,28.9784");
 			return null;
 		});
 		waitIdle(300); // sorgu yola çıktı
