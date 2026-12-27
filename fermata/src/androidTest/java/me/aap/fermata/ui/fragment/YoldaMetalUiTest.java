@@ -313,6 +313,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		String style = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
 		try {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+			waitAnim();
 			waitIdle(1500);
 			onMain(a -> {
 				a.splashForTest();
@@ -329,6 +330,18 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		}
 	}
 
+	/** Animasyon ayarı uygulamaya sonradan ulaşıyor: ulaşmadan açılış ekranı hemen kalkar. */
+	private static void waitAnim() {
+		for (int i = 0; (i < 50) && !onUi(android.animation.ValueAnimator::areAnimatorsEnabled); i++) android.os.SystemClock.sleep(200);
+		assertTrue("Animasyonlar açılmadı", onUi(android.animation.ValueAnimator::areAnimatorsEnabled));
+	}
+
+	private static boolean onUi(java.util.function.BooleanSupplier s) {
+		boolean[] r = new boolean[1];
+		androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> r[0] = s.getAsBoolean());
+		return r[0];
+	}
+
 	/** Açılış ekranı duruyor mu (geçici yazılar da aynı kaba eklendiği için çocuk sayısına bakılmaz). */
 	private boolean splashShown() {
 		return onMain(a -> {
@@ -339,6 +352,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 	}
 
 	private void acilis() {
+		waitAnim();
 		waitIdle(1500);
 		for (int i = 0; i < YoldaMetal.TONES.length; i++) {
 			YoldaMetal.setTone(ctx(), i);

@@ -294,6 +294,8 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		if (v.getClipToOutline() && (v.getBackground() instanceof android.graphics.drawable.LayerDrawable l)
 				&& (v.getWidth() * v.getHeight() > best[0])) {
 			best[0] = v.getWidth() * v.getHeight();
+			// kartın sahnesi camı sarıyor (cam + sahne): ölçülen içteki cam
+			while ((l.getNumberOfLayers() == 2) && (l.getDrawable(0) instanceof android.graphics.drawable.LayerDrawable in)) l = in;
 			best[1] = l.getNumberOfLayers();
 		}
 		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) scan(g.getChildAt(i), best);
