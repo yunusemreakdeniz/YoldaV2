@@ -1494,9 +1494,9 @@ public class NavFragment extends MainActivityFragment {
 		turn.addView(tx, tl);
 		lanes = new me.aap.fermata.ui.view.YoldaLanes(ctx, YoldaMap.glow(ctx));
 		lanes.setVisibility(View.GONE);
-		LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, dp(38));
-		ll.topMargin = dp(6);
-		tx.addView(lanes, ll);
+		LinearLayout.LayoutParams lnl = new LinearLayout.LayoutParams(-1, dp(38));
+		lnl.topMargin = dp(6);
+		tx.addView(lanes, lnl);
 		col.addView(turn, new LinearLayout.LayoutParams(-1, -2));
 		turnThen = YoldaKit.one(ctx, "", 14, true, 0xFFFFFFFF);
 		turnThen.setPadding(dp(16), dp(8), dp(16), dp(8));
