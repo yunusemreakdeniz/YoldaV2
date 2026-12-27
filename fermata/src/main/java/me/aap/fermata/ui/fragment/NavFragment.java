@@ -151,6 +151,18 @@ public class NavFragment extends MainActivityFragment {
 		if (a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) f.takePending();
 	}
 
+	/** Yolda'nın tarifi sürerken yol üstünde aranacak tür (değilse -1): {@code query} "benzin istasyonu", "kafe"… */
+	private static int alongOf(String query) {
+		if (!YoldaGuide.active() || YoldaGuide.following()) return -1;
+		for (int i = 0; i < ALONG.length; i++) if (KINDS[ALONG[i]].query().equals(query)) return i;
+		return -1;
+	}
+
+	/** Bu arama yolun üstünde mi yapılacak (sesli yanıt için). */
+	static boolean searchesAlong(Context ctx, String query) {
+		return own(ctx) && (alongOf(query) >= 0);
+	}
+
 	/** Hedefi Yolda'nın kendi haritasında aç. */
 	private static void openOwn(MainActivityDelegate a, String dest, @Nullable String name) {
 		pendingGo = new String[]{dest.trim(), (name == null) ? nameOf(a.getContext(), dest.trim()) : name};
@@ -267,6 +279,13 @@ public class NavFragment extends MainActivityFragment {
 			pendingGo = null;
 			for (Kind k : KINDS) {
 				if (!k.query().equals(g[0])) continue;
+				int al = alongOf(g[0]);
+				if (al >= 0) { // tarif sürerken geridekiler değil, önümüzdeki yolun üstündekiler
+					mode = Mode.DRIVE;
+					alongKind = al;
+					alongOpen();
+					return;
+				}
 				nearby(k);
 				return;
 			}

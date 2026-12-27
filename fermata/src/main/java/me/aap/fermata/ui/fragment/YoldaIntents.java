@@ -175,7 +175,7 @@ public final class YoldaIntents {
 					+ "|^uyku zamanlayıcısı(?:nı)? (.+?)(?: kur| ayarla)?$");
 	private static final Pattern VOL_SET = Pattern.compile("^ses(?:i| seviyesini| seviyesi)? (?:yüzde )?(.+?)(?: yap| ayarla| olsun)?$");
 	private static final Pattern NEARBY = Pattern.compile(
-			"^(?:en yakın|yakındaki|yakınımdaki|buralardaki|yakında bir|yakınlarda) (.+?)(?: git| götür| nerede| var mı| bul| göster| ara)?$");
+			"^(?:en yakın|yakındaki|yakınımdaki|buralardaki|yakında bir|yakınlarda|yol(?:umun)? üst(?:ü|ünde|ündeki)|yol boyunca|yolumdaki|önümdeki)(?: bir)? (.+?)(?: git| götür| nerede| var mı| bul| göster| ara)?$");
 	private static final Pattern NAV_DEST = Pattern.compile(
 			"^(.+?)(?:['’]?(?:ye|ya|e|a|ne|na))? (git|götür|gidelim|yol tarifi(?: ver)?|navigasyon(?: başlat)?|rota(?: oluştur)?)$");
 	private static final Pattern YT = Pattern.compile(

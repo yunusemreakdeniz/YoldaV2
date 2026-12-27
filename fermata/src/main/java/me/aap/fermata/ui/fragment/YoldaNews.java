@@ -9,6 +9,7 @@ final class YoldaNews {
 
 	static final List<Note> ALL = List.of(
 			new Note(434, "28 Aralık", List.of("Yol üstünde ara: sürerken ya da yola çıkmadan önündeki benzin, şarj, yemek ve kafeleri sırayla gör, birine dokununca durak eklenir",
+					"Tarif sürerken \"yol üstünde benzinlik\" ya da \"en yakın kafe\" de: yalnız önündeki yolda aranır",
 					"Durağın yolu kaç dakika uzattığı eklemeden önce yazar; duraktan sonra tarif hedefe kendiliğinden sürer")),
 			new Note(433, "28 Aralık", List.of("Simgeler Google'ın yuvarlak simge setine geçti: dolgun, araçta uzaktan daha kolay seçilir")),
 			new Note(432, "28 Aralık", List.of("Telefonun ana ekranındaki Yolda simgesi temanın renginde; istersen Ayarlar → Görünüm'den rengini kendin seç")),

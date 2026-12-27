@@ -34,7 +34,7 @@ public final class YoldaActions {
 			// navigasyon
 			{"eve git / işe git", "kayıtlı eve / işe yol tarifi"},
 			{"[yer] git", "yol tarifi (Kızılay'a git, Anıtkabir'e git)"},
-			{"en yakın [benzinlik / eczane / nöbetçi eczane / otopark / restoran / kafe / şarj istasyonu / hastane]", "yakındakiler"},
+			{"en yakın [benzinlik / eczane / nöbetçi eczane / otopark / restoran / kafe / şarj istasyonu / hastane]", "yakındakiler; tarif sürerken yol üstündekiler"},
 			{"park yerim nerede / buraya park ettim", "park yeri"},
 			{"gideceğim yerde otopark var mı / [yer]de otopark", "varılacak yerin çevresindeki otoparklar"},
 			{"şarj istasyonları kartına geç", "yakındaki elektrikli araç şarj istasyonları"},

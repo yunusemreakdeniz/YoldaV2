@@ -157,6 +157,10 @@ public class YoldaIntentsTest {
 		kind(Kind.NAV_NEARBY, "benzin istasyonu", "en yakın benzinlik");
 		kind(Kind.NAV_NEARBY, "benzin istasyonu", "en yakın benzinliğe git");
 		kind(Kind.NAV_NEARBY, "eczane", "en yakın eczaneye götür");
+		kind(Kind.NAV_NEARBY, "benzin istasyonu", "yol üstünde benzinlik");
+		kind(Kind.NAV_NEARBY, "benzin istasyonu", "yolumun üstünde bir benzinlik bul");
+		kind(Kind.NAV_NEARBY, "kafe", "yol üstündeki kafe");
+		kind(Kind.NAV_NEARBY, "elektrikli araç şarj istasyonu", "önümdeki şarj istasyonu");
 		kind(Kind.NAV_NEARBY, "hastane", "en yakın hastane nerede");
 		kind(Kind.NAV_NEARBY, "market", "yakındaki marketi göster");
 		kind(Kind.NAV_NEARBY, "nöbetçi eczane", "en yakın nöbetçi eczane");

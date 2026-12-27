@@ -721,8 +721,10 @@ public final class YoldaVoice {
 					a.showFragment(R.id.yolda_pharmacy_fragment);
 					reply(a, "Nöbetçi eczaneler açılıyor");
 				} else {
+					boolean along = NavFragment.searchesAlong(a.getContext(), it.arg());
 					NavFragment.voiceGo(a, null, it.arg());
-					reply(a, "En yakın " + it.arg() + " aranıyor" + ("hastane".equals(it.arg()) ? ". Acil bir durumsa 112'yi ara." : ""));
+					if (along) reply(a, "Yolunun üstünde " + it.arg() + " aranıyor");
+					else reply(a, "En yakın " + it.arg() + " aranıyor" + ("hastane".equals(it.arg()) ? ". Acil bir durumsa 112'yi ara." : ""));
 				}
 			}
 			case YT_SEARCH -> {
