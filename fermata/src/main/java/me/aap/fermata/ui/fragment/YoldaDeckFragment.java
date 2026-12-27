@@ -2833,18 +2833,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout seg = headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx));
 		LinearLayout.LayoutParams sgp = new LinearLayout.LayoutParams(-2, dp(SEG_DP));
 		sgp.leftMargin = dp(narrowRight ? 4 : 8);
-		float glass = !oneBuilt ? 0 : (1 - ONE_NOW[panoSize()]) * (YoldaStyle.widthDp(ctx) - me.aap.fermata.ui.view.YoldaRail.widthDp(ctx) - 22
-				- YoldaStyle.BODY_LEFT - YoldaStyle.BODY_RIGHT - 2 * YoldaStyle.INSET) - YoldaStyle.GAP;
-		if (YoldaStyle.v5 && a.isYoldaRailVisible() && (glass >= 4 * SEG_W + 4)) { // Tek Cam: kapsül altındaki kart camıyla aynı genişlikte (kullanıcı isteği 27 Ara)
-			for (int i = 0; i < seg.getChildCount(); i++) seg.getChildAt(i).setLayoutParams(new LinearLayout.LayoutParams(0, dp(SEG_DP), 1f));
-			FrameLayout over = new FrameLayout(ctx); // payı sağ sütununkiyle aynı
-			over.setClipChildren(false);
-			over.setPadding(dp(YoldaStyle.GAP), 0, 0, 0);
-			over.addView(seg, new FrameLayout.LayoutParams(-1, dp(SEG_DP)));
-			hlp.weight = ONE_NOW[panoSize()];
-			hlp.rightMargin = 0;
-			head.addView(over, new LinearLayout.LayoutParams(0, dp(SEG_DP), 1 - hlp.weight));
-		} else head.addView(seg, sgp);
+		if (!matchCapsule(ctx, a, head, hlp, seg)) head.addView(seg, sgp);
 		ImageView mic = roundButton(ctx, R.drawable.yi_mic, "Merhaba Yolda", v -> a.startVoiceAssistant());
 		GradientDrawable mg = new GradientDrawable();
 		mg.setShape(GradientDrawable.OVAL);
@@ -3040,7 +3029,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(0, -1, 1f);
 		slotLp.rightMargin = dp(10);
 		top.addView(me.aap.fermata.ui.view.YoldaNavStrip.titleSlot(a, pulse(ctx, a)), slotLp);
-		top.addView(headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx)), new LinearLayout.LayoutParams(-2, dp(SEG_DP)));
+		LinearLayout seg = headCapsule(ctx, a, v -> showPhoneCardsEditor(ctx));
+		if (!matchCapsule(ctx, a, top, slotLp, seg)) top.addView(seg, new LinearLayout.LayoutParams(-2, dp(SEG_DP)));
 		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, dp(52));
 		tl.bottomMargin = dp(10);
 		main.addView(top, tl);
@@ -3078,6 +3068,27 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		seg.addView(segButton(ctx, R.drawable.yi_settings, "Ayarlar", v -> a.showFragment(R.id.yolda_menu_fragment)),
 				new LinearLayout.LayoutParams(dp(SEG_W), dp(SEG_DP)));
 		return seg;
+	}
+
+	/**
+	 * Tek Cam: üst kapsül altındaki kart camıyla aynı genişlikte (kullanıcı isteği 27 Ara). {@code title}: satırdaki başlık
+	 * yuvasının yeri. Cam çok darsa (düğme parmağa küçük kalır) dokunulmaz, false döner.
+	 */
+	private boolean matchCapsule(Context ctx, MainActivityDelegate a, LinearLayout row, LinearLayout.LayoutParams title, LinearLayout seg) {
+		if (!oneBuilt || !YoldaStyle.v5 || !a.isYoldaRailVisible()) return false;
+		float now = ONE_NOW[panoSize()];
+		float glass = (1 - now) * (YoldaStyle.widthDp(ctx) - me.aap.fermata.ui.view.YoldaRail.widthDp(ctx) - 22
+				- YoldaStyle.BODY_LEFT - YoldaStyle.BODY_RIGHT - 2 * YoldaStyle.INSET) - YoldaStyle.GAP;
+		if (glass < 4 * 42 + 4) return false;
+		for (int i = 0; i < seg.getChildCount(); i++) seg.getChildAt(i).setLayoutParams(new LinearLayout.LayoutParams(0, dp(SEG_DP), 1f));
+		FrameLayout over = new FrameLayout(ctx); // payı kart sütununkiyle aynı
+		over.setClipChildren(false);
+		over.setPadding(dp(YoldaStyle.GAP), 0, 0, 0);
+		over.addView(seg, new FrameLayout.LayoutParams(-1, dp(SEG_DP)));
+		title.weight = now;
+		title.rightMargin = 0;
+		row.addView(over, new LinearLayout.LayoutParams(0, dp(SEG_DP), 1 - now));
+		return true;
 	}
 
 	/** Boş üst menü kapsülü: temanın camı (her temada aynı yapı). */

@@ -2631,8 +2631,9 @@ public class YoldaCarSimTest {
 			View play = byDesc(row, "Oynat / duraklat"), cover = byDesc(row, "Çalanın kapağı: oynatıcıyı aç"), date = ((ViewGroup) rail.getChildAt(0)).getChildAt(1);
 			if (span(date)[1] > g[0]) out.append("tarih sol cama biniyor; ");
 			if ((YoldaWeather.cachedNow() != null) && !((TextView) date).getText().toString().contains("°")) out.append("tarihin yanında hava yok; ");
-			View pen = byDesc(outer, "Kartları düzenle");
-			if ((pen != null) && (sv.getWidth() >= 180 * d)) { // kullanıcı isteği 27 Ara: üst kapsül altındaki camla aynı genişlikte
+			View pen = byDesc(a.getActiveFragment().getView(), "Kartları düzenle");
+			if (pen == null) out.append("üst kapsül yok; ");
+			else if (sv.getWidth() >= 176 * d) { // kullanıcı isteği 27 Ara: üst kapsül altındaki camla aynı genişlikte
 				View cap = (View) pen.getParent();
 				int[] c = new int[2], q = new int[2];
 				cap.getLocationOnScreen(c);
