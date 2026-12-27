@@ -1737,6 +1737,8 @@ public class YoldaUiUxTest {
 					// Kaydırılabilir içeriğin üstünde yüzen düğme (sesli asistan) sorun değil: içerik kaydırılınca
 					// altındaki öğe açığa çıkar ve sayfalar altta bunun için boşluk bırakır
 					if (inScrollable(v1) != inScrollable(v2)) continue;
+					// sahnenin kapak şeridi bütün sahneyi kaplar (kaydırmak için); düğmeler bilerek onun üstünde
+					if (v1.getClass().getSimpleName().equals("Reel") != v2.getClass().getSimpleName().equals("Reel")) continue;
 					// arama ekranı / şeridi bilerek alttakilerin üstünü örter: yalnız kendi içindeki çakışmalar sayılır
 					if (inCallOverlay(v1) != inCallOverlay(v2)) continue;
 					Rect r1 = rect(v1), r2 = rect(v2);

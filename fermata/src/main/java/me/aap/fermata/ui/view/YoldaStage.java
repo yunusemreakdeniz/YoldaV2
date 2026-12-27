@@ -272,7 +272,9 @@ public final class YoldaStage extends FrameLayout {
 		texts.setGravity(g);
 		for (TextView t : new TextView[]{tag, title, sub}) t.setGravity(g);
 		title.setMaxLines((low || dial) ? 1 : 2);
-		title.setTextSize(YoldaStyle.type(low ? 22 : dial ? 30 : 27) * YoldaStyle.textScale(getContext()));
+		titleSp = YoldaStyle.type(low ? 22 : dial ? 30 : 27) * YoldaStyle.textScale(getContext());
+		titleW = ((lp.width > 0) ? lp.width : w - lp.leftMargin) - lp.rightMargin;
+		fitTitle();
 		((LinearLayout.LayoutParams) title.getLayoutParams()).topMargin = dp(low ? 3 : 6);
 		((LinearLayout.LayoutParams) sub.getLayoutParams()).topMargin = dp(low ? 3 : 5);
 		LinearLayout.LayoutParams tl = (LinearLayout.LayoutParams) texts.getLayoutParams(), bl = (LinearLayout.LayoutParams) buttons.getLayoutParams();
@@ -292,6 +294,30 @@ public final class YoldaStage extends FrameLayout {
 		reel.stop();
 	}
 
+	private float titleSp;
+	private int titleW;
+
+	/** Uzun ad kesilmesin: satırlarına sığana dek küçülür (en az 18 sp; yine sığmazsa sonu üç nokta olur). */
+	private void fitTitle() {
+		if ((titleW <= 0) || (titleSp <= 0)) return;
+		CharSequence s = title.getText();
+		int max = title.getMaxLines();
+		TextPaint p = new TextPaint(title.getPaint());
+		float sd = getResources().getDisplayMetrics().scaledDensity, sp = titleSp;
+		for (; sp > 18; sp -= 1) {
+			p.setTextSize(sp * sd);
+			if (android.text.StaticLayout.Builder.obtain(s, 0, s.length(), p, titleW).setIncludePad(false).build().getLineCount() <= max) break;
+		}
+		title.setTextSize(Math.max(sp, Math.min(18, titleSp)));
+	}
+
+	/** Video adlarının sonundaki #etiketler okunan yeri dolduruyordu. */
+	static String tidy(String s) {
+		if ((s == null) || (s.indexOf('#') < 0)) return (s == null) ? "" : s;
+		String r = s.replaceAll("(^|\\s)#[\\p{L}\\p{N}_]*\\p{L}[\\p{L}\\p{N}_]*", " ").replaceAll("\\s+", " ").trim();
+		return r.isEmpty() ? s : r;
+	}
+
 	/** Yer değişti: yazı, resimler ve arka plan ona uyar. */
 	private void moved() {
 		int n = items.size();
@@ -302,7 +328,8 @@ public final class YoldaStage extends FrameLayout {
 			Item it = items.get(i);
 			tag.setText((it.tag() == null) ? "" : it.tag().toUpperCase(new Locale("tr")));
 			tag.setVisibility((it.tag() == null) ? GONE : VISIBLE);
-			title.setText(it.title());
+			title.setText(tidy(it.title()));
+			fitTitle();
 			boolean none = (it.sub() == null) || it.sub().isEmpty();
 			sub.setText(none ? "" : it.sub());
 			sub.setVisibility(none ? GONE : VISIBLE);
