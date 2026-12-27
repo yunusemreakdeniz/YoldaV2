@@ -764,6 +764,8 @@ public class YoldaCarSimTest {
 			if (!why.isEmpty()) fails.add(name + ": " + why);
 			String cut = onMain(YoldaCarSimTest::firstWordCuts);
 			if (!cut.isEmpty()) fails.add(name + ": ilk sözcük bile sığmıyor " + cut);
+			String broken = onMain(a -> brokenWords((a.getActiveFragment() == null) ? null : a.getActiveFragment().getView()));
+			if (!broken.isEmpty()) fails.add(name + ": " + broken);
 		}
 		assertTrue("Araç iç sayfaları: " + fails, fails.isEmpty());
 	}
@@ -800,7 +802,7 @@ public class YoldaCarSimTest {
 					String key = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) ? d.getDeck().get(pos).type() : "?");
 					shot("arac_kart_" + run[2] + pos + "_" + key);
 					String notes = onMain(YoldaCarSimTest::layoutNotes);
-					String half = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) ? halfShown(d.cardView(pos)) : "deste yok");
+					String half = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) ? (halfShown(d.cardView(pos)) + brokenWords(d.cardView(pos))) : "deste yok");
 					Log.i(TAG, "Araç kartı " + run[2] + pos + " " + key + ((notes + half).isEmpty() ? ": TAMAM" : (": " + notes + " " + half)));
 					if (!half.isEmpty()) fails.add(run[0] + " " + run[1] + " " + key + ": " + half);
 				}
@@ -1695,7 +1697,7 @@ public class YoldaCarSimTest {
 						me.aap.fermata.ui.view.YoldaStage s = stage(a);
 						StringBuilder b = new StringBuilder(inside(s, a.getYoldaRail())).append(small(s));
 						if (ch) b.append(cutText(s));
-						b.append(seams(s)).append(clipped(s));
+						b.append(seams(s)).append(clipped(s)).append(brokenWords(a.getActiveFragment().getView()));
 						if (spinning(a.findViewById(R.id.main_activity))) b.append("dönen halka görünüyor ");
 						return b.toString();
 					});
@@ -2131,6 +2133,26 @@ public class YoldaCarSimTest {
 		android.view.MotionEvent e = android.view.MotionEvent.obtain(t, t, act, v.getWidth() * f, v.getHeight() / 2f, 0);
 		v.dispatchTouchEvent(e);
 		e.recycle();
+	}
+
+	/** Sözcüğün ortasından alt satıra bölünen yazılar ("Yolculu / k", "TRT F / M"). */
+	private static String brokenWords(@androidx.annotation.Nullable View root) {
+		if (root == null) return "";
+		StringBuilder b = new StringBuilder();
+		List<View> in = new ArrayList<>();
+		collectAll(root, in);
+		for (View v : in) if ((v instanceof TextView t) && t.isShown() && (t.getLayout() != null)) {
+			CharSequence s = t.getLayout().getText();
+			int n = Math.min(t.getLayout().getLineCount(), Math.max(1, t.getMaxLines()));
+			for (int i = 0; i < n - 1; i++) {
+				int e = t.getLayout().getLineEnd(i);
+				if ((e > 0) && (e < s.length()) && Character.isLetter(s.charAt(e - 1)) && Character.isLetter(s.charAt(e))) {
+					b.append("bölünen sözcük: ").append(s).append(' ');
+					break;
+				}
+			}
+		}
+		return b.toString();
 	}
 
 	private static boolean reelFades(me.aap.fermata.ui.view.YoldaStage s) {

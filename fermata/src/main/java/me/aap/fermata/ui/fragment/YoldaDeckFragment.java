@@ -6914,7 +6914,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				String q = MUSIC_MOODS[i][1];
 				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
 				if (i > 0) lp.leftMargin = dp(8);
-				cr.addView(chipCell(ctx, (i > 0) ? MUSIC_MOODS[i][0] : "Pop", false, v -> MusicFragment.playQuery(a, q)), lp);
+				View cell = chipCell(ctx, (i > 0) ? MUSIC_MOODS[i][0] : "Pop", false, v -> MusicFragment.playQuery(a, q));
+				if (cell instanceof TextView ct) { // araçta plağın yanında dar kalınca "Yolculu / k" diye bölünüyordu
+					ct.setPadding(dp(4), 0, dp(4), 0);
+					YoldaKit.shrinkable(ct);
+				}
+				cr.addView(cell, lp);
 			}
 			onPicture = false;
 			col.addView(cr, topLp(-1, dp(chipDp), dp(14)));
