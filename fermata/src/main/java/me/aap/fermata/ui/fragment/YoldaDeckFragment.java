@@ -9561,8 +9561,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		tl.setGravity(Gravity.CENTER);
 		YoldaKit.shrinkable(tl);
 		col.addView(tl, new LinearLayout.LayoutParams(-1, -2));
-		LinearLayout sc = hrow(ctx);
-		sc.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout sc = new ScoreRow(ctx);
 		int bh = Math.max(56, Math.min(84, Math.round(fit * .46f)));
 		sc.addView(teamText(ctx, m.home(), Gravity.END | Gravity.CENTER_VERTICAL), new LinearLayout.LayoutParams(0, dp(bh), 1f));
 		TextView mid = text(ctx, played ? (m.hs() + " – " + m.as()) : (m.time().isEmpty() ? "–" : m.time()), Math.round(bh * .56f), true, 0xFFFFFFFF);
@@ -9608,8 +9607,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int room = room(s);
 		if (m == null) return s;
 		LinearLayout col = vbox(ctx);
-		LinearLayout sc = hrow(ctx);
-		sc.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout sc = new ScoreRow(ctx);
 		TextView h = teamText(ctx, m.home(), Gravity.END | Gravity.CENTER_VERTICAL);
 		sc.addView(h, new LinearLayout.LayoutParams(0, dp((wideCard() && (room >= 140)) ? 72 : 44), 1f));
 		TextView mid = text(ctx, played ? (m.hs() + " – " + m.as()) : (m.time().isEmpty() ? "–" : m.time()),
@@ -9635,14 +9633,58 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return s;
 	}
 
-	/** Takım adı: iki satıra dek, sığmazsa küçülür (kelime ortasından bölünmesin). */
+	/**
+	 * Skor satırı: iki takımın adı aynı boyda, en uzun sözcük ve iki satır sığacak kadar küçülür. Android'in otomatik
+	 * boyutu sözcüğün bölünmesine bakmıyor: dar kartta "Trabzonsp / or" yazıyordu.
+	 */
+	private static final class ScoreRow extends LinearLayout {
+		private int last = -1;
+
+		ScoreRow(Context ctx) {
+			super(ctx);
+			setGravity(Gravity.CENTER_VERTICAL);
+		}
+
+		@Override
+		protected void onMeasure(int ws, int hs) {
+			int w = MeasureSpec.getSize(ws);
+			if ((getChildCount() == 3) && (w > 0) && (MeasureSpec.getMode(ws) != MeasureSpec.UNSPECIFIED) && (w != last)) {
+				last = w;
+				View mid = getChildAt(1);
+				int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+				mid.measure(free, free);
+				int side = w - getPaddingLeft() - getPaddingRight() - mid.getMeasuredWidth();
+				if (mid.getLayoutParams() instanceof MarginLayoutParams ml) side -= ml.leftMargin + ml.rightMargin;
+				side /= 2;
+				if ((side > 0) && (getChildAt(0) instanceof TextView a) && (getChildAt(2) instanceof TextView b)) {
+					float step = getResources().getDisplayMetrics().scaledDensity;
+					if (!(a.getTag() instanceof Float)) a.setTag(a.getTextSize());
+					float size = (Float) a.getTag();
+					while ((size > 10 * step) && !(fits(a, size, side) && fits(b, size, side))) size -= step;
+					a.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+					b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+				}
+			}
+			super.onMeasure(ws, hs);
+		}
+
+		private static boolean fits(TextView t, float size, int w) {
+			android.text.TextPaint p = new android.text.TextPaint(t.getPaint());
+			p.setTextSize(size);
+			String s = t.getText().toString();
+			for (String word : s.split(" ")) if (p.measureText(word) > w - 1) return false;
+			android.text.StaticLayout l = android.text.StaticLayout.Builder.obtain(s, 0, s.length(), p, w).build();
+			int h = t.getLayoutParams().height;
+			return (l.getLineCount() <= 2) && ((h <= 0) || (l.getHeight() <= h));
+		}
+	}
+
+	/** Takım adı: iki satıra dek; boyunu {@link ScoreRow} verir. */
 	private TextView teamText(Context ctx, String name, int gravity) {
 		TextView t = text(ctx, name, wideCard() ? 23 : lowFx ? 17 : 15, true, 0xFFFFFFFF);
 		t.setGravity(gravity);
 		t.setMaxLines(2);
 		t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
-		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(t, 10, wideCard() ? 23 : lowFx ? 17 : 15, 1,
-				android.util.TypedValue.COMPLEX_UNIT_SP);
 		return t;
 	}
 
