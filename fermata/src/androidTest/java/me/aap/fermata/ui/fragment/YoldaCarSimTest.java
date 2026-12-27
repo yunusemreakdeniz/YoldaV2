@@ -3459,6 +3459,40 @@ public class YoldaCarSimTest {
 		return null;
 	}
 
+	/** "Düşünüyorum…" derken kapatılan ya da yeniden dinlemeye geçilen sorunun geç gelen yanıtı söylenmez. */
+	@Test
+	public void kapatilanSorununYanitiGelmez() {
+		scenario = ActivityScenario.launch(MainActivity.class);
+		waitIdle(4000);
+		for (String btn : new String[]{"Yanıtı kapat"}) {
+			String[] got = new String[1];
+			@SuppressWarnings("unchecked") java.util.function.Consumer<String>[] late = new java.util.function.Consumer[1];
+			onMain(x -> {
+				me.aap.fermata.ui.view.YoldaAnswerCard.show(x, "Eve ne kadar sürer?", null);
+				late[0] = YoldaVoice.fresh(t -> got[0] = t);
+				return null;
+			});
+			waitIdle(700);
+			View b = onMain(x -> byDesc(x.findViewById(R.id.main_activity), btn));
+			assertTrue("Düşünürken " + btn + " düğmesi yok", b != null);
+			onMain(x -> b.performClick());
+			waitIdle(700);
+			onMain(x -> {
+				late[0].accept("24 dakika");
+				return null;
+			});
+			assertNull(btn + ": kapatılan sorunun yanıtı söylendi", got[0]);
+			assertNull(btn + ": kart kapanmadı", onMain(x -> byDesc(x.findViewById(R.id.main_activity), "Yanıtı kapat")));
+		}
+		String[] ok = new String[1]; // kapatılmayan soru yanıtlanır
+		onMain(x -> {
+			java.util.function.Consumer<String> c = YoldaVoice.fresh(t -> ok[0] = t);
+			c.accept("tamam");
+			return null;
+		});
+		assertEquals("tamam", ok[0]);
+	}
+
 	/** İptal edilen yolun geç gelen havası karta yazılmaz; "benzin istasyonu" araması bir varış yeri sayılmaz. */
 	@Test
 	public void iptalEdilenYolunHavasiGelmez() {

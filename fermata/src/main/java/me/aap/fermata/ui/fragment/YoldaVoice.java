@@ -400,11 +400,11 @@ public final class YoldaVoice {
 			case SPEED -> reply(a, YoldaAnswers.speed());
 			case WHERE_AM_I -> {
 				toast(a, "Konum bulunuyor…");
-				YoldaAnswers.whereAmI(ctx, t -> reply(a, t));
+				YoldaAnswers.whereAmI(ctx, fresh(t -> reply(a, t)));
 			}
 			case FORECAST -> {
 				toast(a, "Hava tahmini alınıyor…");
-				YoldaAnswers.forecast(ctx, it.arg(), t -> reply(a, t));
+				YoldaAnswers.forecast(ctx, it.arg(), fresh(t -> reply(a, t)));
 			}
 			case TIMER -> {
 				YoldaAnswers.remind(ctx, it.num(), it.arg());
@@ -421,7 +421,7 @@ public final class YoldaVoice {
 					break;
 				}
 				toast(a, "“" + it.arg() + "” aranıyor…");
-				YoldaAnswers.wiki(it.arg(), t -> reply(a, t));
+				YoldaAnswers.wiki(it.arg(), fresh(t -> reply(a, t)));
 			}
 			case REPEAT -> {
 				Intent l = lastIntent;
@@ -1124,6 +1124,20 @@ public final class YoldaVoice {
 	private static boolean fromGemini;
 	/** Her sesli komutta artar: geç gelen Gemini yanıtı yeni komutun üstüne konuşmasın. */
 	private static volatile int voiceSeq;
+
+	/** Asistan kapatıldı ya da yeniden dinliyor: yolda kalan eski yanıt gelince ne söylenir ne de kart yeniden açılır. */
+	public static void dropPending() {
+		voiceSeq++;
+	}
+
+	/** Yanıt gelene dek yeni komut verilir ya da asistan kapatılırsa {@code out} çağrılmaz. */
+	static java.util.function.Consumer<String> fresh(java.util.function.Consumer<String> out) {
+		int seq = voiceSeq;
+		return t -> {
+			if (seq == voiceSeq) out.accept(t);
+			else YoldaLog.add("Yanıt geç geldi, söylenmedi");
+		};
+	}
 
 	/** Gemini'ye verilen anlık durum: araç / telefon, ekran, çalan. */
 	private static String state(MainActivityDelegate a) {

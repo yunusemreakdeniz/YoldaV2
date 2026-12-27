@@ -113,6 +113,7 @@ public final class YoldaAnswerCard extends LinearLayout {
 		}), disc());
 		head.addView(button(ctx, R.drawable.yi_close, "Yanıtı kapat", v -> {
 			YoldaSpeak.stop();
+			me.aap.fermata.ui.fragment.YoldaVoice.dropPending(); // "Düşünüyorum…" derken kapatılınca yanıt gelip kartı yeniden açıyordu
 			close();
 		}), disc());
 		addView(head);
@@ -187,6 +188,14 @@ public final class YoldaAnswerCard extends LinearLayout {
 			YoldaAnswerCard c = find(cl);
 			if (c != null) c.close();
 		}
+	}
+
+	/** Yeniden dinleniyor: yanıtını bekleyen kart kapanır (yanıtlanmış kart durur). */
+	public static void hideWaiting(MainActivityDelegate a) {
+		View host = a.findViewById(R.id.main_activity);
+		if (!(host instanceof ConstraintLayout cl)) return;
+		YoldaAnswerCard c = find(cl);
+		if ((c != null) && !c.answered) c.close();
 	}
 
 	@Nullable

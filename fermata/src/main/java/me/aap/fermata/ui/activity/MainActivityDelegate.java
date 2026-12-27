@@ -2049,6 +2049,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		} catch (Throwable ignore) {
 		}
 		me.aap.fermata.ui.fragment.YoldaSpeak.stop(); // okuma sürüyorsa kes: kullanıcı konuşmak istiyor
+		me.aap.fermata.ui.fragment.YoldaVoice.dropPending(); // önceki sorunun yanıtı dinlerken araya girmesin
+		me.aap.fermata.ui.view.YoldaAnswerCard.hideWaiting(this);
 		ActivityFragment f = getActiveFragment();
 		if (!(f instanceof MainActivityFragment) || !((MainActivityFragment) f).startVoiceAssistant())
 			voiceSearch(getCurrentFocus());
