@@ -404,7 +404,7 @@ public final class YoldaStage extends FrameLayout {
 				int[] t = YoldaArt.tints(px);
 				f.c1 = t[0];
 				f.c2 = t[1];
-				if (kind == COVERS) f.blur = Bitmap.createScaledBitmap(s, 72, 72, true); // iki kez yumuşar: ucuz bulanıklık
+				if ((kind == COVERS) || (kind == CINEMA)) f.blur = Bitmap.createScaledBitmap(s, 72, 72, true); // iki kez yumuşar: ucuz bulanıklık
 			} catch (Throwable ignore) { // renk okunamazsa kendi rengi kalır
 			}
 			reel.invalidate();
@@ -522,6 +522,18 @@ public final class YoldaStage extends FrameLayout {
 				p.setShader(wide ? bs : new ComposeShader(bs, new LinearGradient(0, fh * .62f, 0, fh, 0xFF000000, 0, Shader.TileMode.CLAMP),
 						PorterDuff.Mode.DST_IN));
 				c.drawRect(x, 0, x + w, fh, p);
+				if (a.blur != null) { // resmin kendi yazıları başlığın arkasından okunuyordu: adın durduğu yer buzlanır
+					BitmapShader soft = new BitmapShader(a.blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+					Matrix mb = new Matrix();
+					mb.setScale(a.pic.getWidth() / (float) a.blur.getWidth(), a.pic.getHeight() / (float) a.blur.getHeight());
+					mb.postConcat(m);
+					soft.setLocalMatrix(mb);
+					Shader mask = wide ? new LinearGradient(x + w * .42f, 0, x + w * .68f, 0, 0xFF000000, 0, Shader.TileMode.CLAMP)
+							: new LinearGradient(0, fh * .34f, 0, fh * .58f, 0, 0xFF000000, Shader.TileMode.CLAMP);
+					if (!wide) mask = new ComposeShader(mask, new LinearGradient(0, fh * .62f, 0, fh, 0xFF000000, 0, Shader.TileMode.CLAMP), PorterDuff.Mode.DST_IN);
+					p.setShader(new ComposeShader(soft, mask, PorterDuff.Mode.DST_IN));
+					c.drawRect(x, 0, x + w, fh, p);
+				}
 			}
 			p.setShader(null);
 			c.restore();

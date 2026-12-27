@@ -563,7 +563,7 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 	private void openCurrent() {
 		try {
 			MainActivityDelegate a = MainActivityDelegate.get(getContext());
-			if (!YoldaNowPlaying.hide(a)) YoldaNowPlaying.open(a);
+			if (!YoldaNowPlaying.close(a)) YoldaNowPlaying.open(a);
 		} catch (Throwable ignore) {
 		}
 	}

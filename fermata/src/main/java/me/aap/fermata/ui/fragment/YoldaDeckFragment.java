@@ -3361,13 +3361,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return (now != null) ? now : restArt;
 	}
 
-	private void restCover(MainActivityDelegate a, @Nullable String title, @Nullable MediaLib.PlayableItem pi) {
+	private void restCover(MainActivityDelegate a, @Nullable String title, @Nullable MediaLib.PlayableItem pi, boolean music) {
 		String u = null;
 		if ((restNow != null) && !restNow.isVideo() && !restNow.isLive()) {
 			YtMusic.Track tr = MusicFragment.recentOf(a.getContext(), restNow.id());
 			if (tr != null) u = MusicFragment.bigThumb(tr.thumb());
 		} else if ((restNow == null) && (title != null) && (songForTest == null) && (YoldaArt.current() == null)
-				&& ((pi == null) || (!pi.isStream() && !pi.isVideo()))) { // durdurulan şarkının kapağı kartta kalsın
+				&& ((pi == null) || music || (!pi.isStream() && !pi.isVideo()))) { // durdurulan şarkının kapağı kartta kalsın
 			for (YtMusic.Track tr : MusicFragment.recent(a.getContext())) if (YoldaNowPlaying.isSong(title, tr.title())) {
 				u = MusicFragment.bigThumb(tr.thumb());
 				break;
@@ -4403,19 +4403,20 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		// çalan yok: kartta son dinlenen, kapağıyla durur; ▶ onu sürdürür
 		restNow = ((title == null) && (pi == null) && (songForTest == null)) ? resumeTarget(ctx) : null;
 		if (restNow != null) title = restNow.name();
-		restCover(a, title, pi);
+		boolean music = YoldaNowPlaying.isMusic(cb); // YouTube sayfasında çalan şarkı: video penceresi değil, küçük kapak ve ad
+		restCover(a, title, pi, music);
 		String[] fake = songForTest;
 		if (fake != null) title = fake[0];
 		title = YoldaPlayHistory.cleanTitle(title); // "x36xhzz.m3u8" → "x36xhzz", adres → okunur ad
 		boolean playing = cb.isPlaying();
 		liveTick(ctx);
-		nowType(pi, playing, songArt(cb, pi, (pi != null) && pi.isStream(), (pi != null) && pi.isVideo()) != null);
+		nowType(pi, playing, songArt(cb, pi, (pi != null) && pi.isStream(), (pi != null) && pi.isVideo() && !music) != null || music);
 		if (phNow != null) phNow.setVisibility((title == null) ? View.GONE : View.VISIBLE);
 		if (phNowTitle != null) phNowTitle.setText((title != null) ? title : panoWideBuilt ? nothingText()
 				: (phNow == null) ? "Henüz bir şey çalmadı" : "");
 		MediaLib.PlayableItem src = (pi != null) ? pi : lastItem;
 		boolean live = (restNow != null) ? restNow.isLive() : (src != null) && src.isStream();
-		boolean vid = (restNow != null) ? restNow.isVideo() : (src != null) && src.isVideo();
+		boolean vid = (restNow != null) ? restNow.isVideo() : (src != null) && src.isVideo() && !music;
 		if (phArtCover != null) { // Pano: kartta oynatılamayan videonun (YouTube) kapağı
 			boolean show = (panoWideBuilt || dashBuilt) && !panoBuiltWithVideo && vid && (pi != null) && !live;
 			var eng0 = cb.getEngine();
@@ -5510,7 +5511,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			String mt = me.aap.fermata.ui.view.YoldaPlayerBar.isYoutube(cb) ? YoldaNowPlaying.titleOf(cb) : null;
 			name = YoldaPlayHistory.cleanTitle(((mt != null) && !mt.isEmpty()) ? mt : pi.getName()); // adres → okunur ad
 		}
-		String txt = on ? (pillIconOnly ? (pi.isVideo() ? "▶" : "♪") : ((pi.isVideo() ? "▶  " : "♪  ") + name)) : "";
+		boolean film = on && pi.isVideo() && !YoldaNowPlaying.isMusic(cb);
+		String txt = on ? (pillIconOnly ? (film ? "▶" : "♪") : ((film ? "▶  " : "♪  ") + name)) : "";
 		if (!txt.contentEquals(p.getText())) {
 			p.setText(txt);
 			p.setContentDescription(on ? ("Çalıyor: " + name) : null);

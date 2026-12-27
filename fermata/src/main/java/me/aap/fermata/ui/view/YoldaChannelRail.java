@@ -148,6 +148,14 @@ public final class YoldaChannelRail extends FrameLayout {
 		return super.dispatchTouchEvent(e);
 	}
 
+	/** Ekrandaki (ya da açılan) yayın bir TV kanalı: kanallar şeritte, alttaki oynatıcı çubuğuna gerek yok. */
+	public static boolean tvNow(MainActivityDelegate a) {
+		if (!YoldaStyle.DECK) return false;
+		MediaLib.PlayableItem cur = a.getCurrentPlayable();
+		if (cur == null) cur = me.aap.fermata.media.service.MediaSessionCallback.yoldaOpeningItem();
+		return (cur != null) && cur.isVideo() && isTvChannel(cur);
+	}
+
 	private static boolean isTvChannel(MediaLib.PlayableItem pi) {
 		for (MediaLib.Item i = pi.getParent(); i != null; i = i.getParent()) {
 			if ("TV".equals(i.getId())) return true; // TV eklentisinin kökü (TvRootItem.ID)

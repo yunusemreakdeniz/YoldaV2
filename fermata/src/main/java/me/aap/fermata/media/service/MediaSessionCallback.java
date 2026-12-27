@@ -873,6 +873,13 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			String url = (i instanceof me.aap.fermata.media.radio.YoldaStreamItem s) ? s.getStreamUrl() : null;
 			android.content.Context ctx = lib.getContext();
 			String id = i.getId(), name = i.getName();
+			me.aap.fermata.ui.view.YoldaNowPlaying.External song = i.getClass().getName().contains("Youtube")
+					? me.aap.fermata.ui.view.YoldaNowPlaying.external(this) : null;
+			if (song != null) { // sitede çalan şarkı "video" diye yazılıyor, kapatınca ortada video olarak kalıyordu
+				me.aap.fermata.ui.fragment.YoldaPlayHistory.add(ctx, "ytm://" + song.track().id(), song.track().title(), "Müzik", null,
+						position, Math.max(0, song.track().durationSec()) * 1000L);
+				return;
+			}
 			if (i.isStream()) {
 				me.aap.fermata.ui.fragment.YoldaPlayHistory.add(ctx, id, name, kind, url, 0, 0);
 				return;

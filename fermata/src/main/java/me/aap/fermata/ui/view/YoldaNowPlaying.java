@@ -170,9 +170,25 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		return t.replaceAll("\\(.*?\\)|\\[.*?\\]", "").replaceAll("[^a-z0-9]", "");
 	}
 
+	/**
+	 * YouTube sayfasında çalan şey şarkı mı (Yolda Müzik ya da YouTube Music sitesi). Sayfanın öğesi hep "video"
+	 * olduğundan şarkı da video sayılıyor, ana ekranda büyük pencere, dokununca da site açılıyordu (kullanıcı, 27 Ara).
+	 */
+	public static boolean isMusic(MediaSessionCallback cb) {
+		if (external(cb) != null) return true;
+		if (!YoldaPlayerBar.isYoutube(cb)) return false;
+		if (me.aap.fermata.ui.fragment.YoldaMusicPlayer.playingViaYoutube()) return true;
+		try {
+			var src = cb.getEngine().getSource();
+			return (src != null) && String.valueOf(src.getLocation()).contains("music.youtube.com");
+		} catch (Throwable ex) {
+			return false;
+		}
+	}
+
 	/** YouTube motoru çalıyorsa bildirilen şarkı; değilse null. */
 	@Nullable
-	static External external(MediaSessionCallback cb) {
+	public static External external(MediaSessionCallback cb) {
 		External e = external;
 		if (e == null) return null;
 		var eng = cb.getEngine();
@@ -382,6 +398,10 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	 * değilse bu ekran.
 	 */
 	public static void open(MainActivityDelegate a) {
+		if (isMusic(a.getMediaSessionCallback())) { // şarkı arkadaki sayfada çalsa da kendi oynatıcımız açılır
+			show(a);
+			return;
+		}
 		MediaLib.PlayableItem pi = a.getCurrentPlayable();
 		boolean pend = pending(a.getMediaSessionCallback()) != null;
 		var eng0 = a.getMediaSessionCallback().getEngine();
@@ -433,6 +453,13 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		v.animate().alpha(1f).translationY(0).setInterpolator(new DecelerateInterpolator(2f)).setDuration(260).start();
 		a.applyYoldaRail(); // sayfa çubuğu çalan ekranının üstüne binmesin
 		YoldaQualityPill.update(a); // video kalite düğmesi bu ekranın üstünde kalmasın
+	}
+
+	/** Kullanıcı kapattı (Geri, aşağı ok): arkada YouTube sitesi varsa site yerine Müzik sayfası görünür. */
+	public static boolean close(MainActivityDelegate a) {
+		if (!hide(a)) return false;
+		a.yoldaLeaveSite();
+		return true;
 	}
 
 	/** Açıksa kapatır; kapattıysa true (geri tuşu için). */
@@ -525,6 +552,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	private String nowText() {
 		return wide ? "" : (YoldaStyle.widthDp(getContext()) < 480) ? "ÇALIYOR" : "ŞİMDİ ÇALIYOR"; // yatayda yeri düğmelerin; kapak ve ad zaten söylüyor
 	}
+	private final ImageView listBtn;
 	private final BusyRing ring;
 	private final LinearLayout body;
 	private final LinearLayout info;
@@ -596,8 +624,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		ImageView down = iconButton(ctx, wide ? R.drawable.yi_down : R.drawable.yi_left, "Geri");
 		down.setBackground(pane(999));
 		down.setOnClickListener(v -> {
-			MainActivityDelegate a = MainActivityDelegate.get(getContext());
-			hide(a);
+			close(MainActivityDelegate.get(getContext()));
 		});
 		if (!wide) top.addView(down, new LinearLayout.LayoutParams(dp(48), dp(48)));
 		// indirme düğmesi geri okunun yanında: sağdaki ★ ve ✕ ile dengeli, yazı ortada kalır
@@ -613,6 +640,18 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		label.setSingleLine(true);
 		label.setEllipsize(TextUtils.TruncateAt.END);
 		top.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
+		listBtn = iconButton(ctx, R.drawable.yi_list, "Müzik sayfası");
+		listBtn.setBackground(pane(999));
+		listBtn.setVisibility(GONE);
+		listBtn.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			MainActivityDelegate a = MainActivityDelegate.get(getContext());
+			hide(a);
+			a.yoldaMusicPage();
+		});
+		LinearLayout.LayoutParams lil = new LinearLayout.LayoutParams(dp(48), dp(48));
+		lil.rightMargin = dp(8);
+		top.addView(listBtn, lil);
 		// ★ sağ üstte (geri düğmesinin karşısında); kontrol satırına sığmıyordu
 		favBtn = iconButton(ctx, R.drawable.yi_star_border, "Favorilere ekle");
 		favBtn.setBackground(pane(999));
@@ -983,6 +1022,14 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		updateFav(a, a.getMediaSessionCallback());
 	}
 
+	/** Şarkı çalarken Müzik sayfasına tek dokunuşla dönülür (dar dikey ekranda yeri yok). */
+	private void updateList(MainActivityDelegate a, MediaSessionCallback cb) {
+		boolean on = (wide || (YoldaStyle.widthDp(getContext()) >= 380))
+				&& ((pending(cb) != null) || (a.getCurrentPlayable() instanceof YtMusicItem) || isMusic(cb));
+		int v = on ? VISIBLE : GONE;
+		if (listBtn.getVisibility() != v) listBtn.setVisibility(v);
+	}
+
 	private void updateFav(MainActivityDelegate a, MediaSessionCallback cb) {
 		if (favBtn == null) return;
 		String[] e = favEntry(a, cb);
@@ -1002,6 +1049,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		MainActivityDelegate a = MainActivityDelegate.get(getContext());
 		MediaSessionCallback cb = a.getMediaSessionCallback();
 		updateFav(a, cb);
+		updateList(a, cb);
 		updateOps(cb);
 		boolean busy = isBusy(cb);
 		ring.setBusy(busy);
@@ -1334,7 +1382,10 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 
 	/** Çalanın süresi (bilinmiyorsa / canlıysa 0). */
 	public static long durationOf(@androidx.annotation.Nullable MediaLib.PlayableItem pi) {
-		return (pi == null) ? 0 : YoldaPlayerBar.durationOf(pi);
+		long d = (pi == null) ? 0 : YoldaPlayerBar.durationOf(pi);
+		External e = external;
+		if ((d <= 0) && (e != null) && (pi != null) && YoldaPlayerBar.isYoutubeItem(pi)) d = Math.max(0, e.track().durationSec()) * 1000L;
+		return d;
 	}
 
 	public static long positionOf(MediaSessionCallback cb) {

@@ -699,7 +699,7 @@ public final class YoldaRail extends LinearLayout {
 		else if (on) {
 			String tt = YoldaNowPlaying.titleOf(cb);
 			miniTitle.setText((tt != null) ? tt : pi.getName());
-			miniSub.setText(pi.isVideo() ? "Yalnız ses · uzun bas: kapat" : "Çalıyor · uzun bas: kapat");
+			miniSub.setText((pi.isVideo() && !YoldaNowPlaying.isMusic(cb)) ? "Yalnız ses · uzun bas: kapat" : "Çalıyor · uzun bas: kapat");
 			miniPlay.setImageResource(cb.isPlaying() ? R.drawable.yi_pause : R.drawable.yi_play);
 		}
 		int vis = on ? VISIBLE : GONE;

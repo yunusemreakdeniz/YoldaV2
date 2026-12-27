@@ -1256,7 +1256,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Override
 	public void onBackPressed() {
 		if (me.aap.fermata.ui.fragment.YoldaRemote.onBack(this)) return; // telefon kumandası: arkadaki sayfa kapanmasın
-		if (me.aap.fermata.ui.view.YoldaNowPlaying.hide(this)) return; // önce "Şimdi çalıyor" kapanır
+		if (me.aap.fermata.ui.view.YoldaNowPlaying.close(this)) return; // önce "Şimdi çalıyor" kapanır
 		BodyLayout b = getBody();
 		if (yoldaV5Full && videoMode) { // v5: tam ekrandan alana dön (video sürer)
 			setYoldaFull(false);
@@ -1267,7 +1267,30 @@ public class MainActivityDelegate extends ActivityDelegate
 			b.setMode(BodyLayout.Mode.FRAME);
 			return;
 		}
+		if (yoldaLeaveSite()) return;
 		super.onBackPressed();
+	}
+
+	/**
+	 * Şarkı YouTube sayfasında çalarken o sayfa ekrandaysa Müzik sayfasına geçer. Sayfanın kendi "geri"si önceki adrese
+	 * gidip şarkıyı kesiyordu.
+	 * @return geçildiyse true
+	 */
+	public boolean yoldaLeaveSite() {
+		if (videoMode || (getActiveFragmentId() != R.id.youtube_fragment)
+				|| !me.aap.fermata.ui.view.YoldaNowPlaying.isMusic(getMediaSessionCallback())) return false;
+		yoldaGoingBack = true; // site geçmişe girmesin: geri yine ona dönmesin
+		try {
+			showFragment(R.id.yolda_music);
+		} finally {
+			yoldaGoingBack = false;
+		}
+		return true;
+	}
+
+	/** Çalan ekranından Müzik sayfasına. */
+	public void yoldaMusicPage() {
+		if (!yoldaLeaveSite() && (getActiveFragmentId() != R.id.yolda_music)) showFragment(R.id.yolda_music);
 	}
 
 	/**
@@ -1285,6 +1308,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			if (yoldaFullBtn != null) yoldaFullBtn.setVisibility(GONE);
 			if (yoldaBack != null) yoldaBack.setVisibility(GONE);
 			if (yoldaSplit != null) yoldaSplit.setVisibility(GONE);
+			if (yoldaPause != null) yoldaPause.setVisibility(GONE);
 			if (yoldaClose != null) yoldaClose.setVisibility(GONE);
 			return;
 		}
@@ -1352,7 +1376,65 @@ public class MainActivityDelegate extends ActivityDelegate
 			if ((v == null) || ((v != yoldaBack) && (v.getVisibility() == GONE))) continue;
 			videoUi(v, on, anim);
 		}
+		updatePauseButton(on, anim);
 		me.aap.fermata.ui.view.YoldaQualityPill.update(this);
+	}
+
+	/** TV'de geri düğmesinin yanında duraklat / sürdür (alttaki çubuk yok). */
+	@Nullable
+	private AppCompatImageView yoldaPause;
+
+	private void updatePauseButton(boolean on, boolean anim) {
+		AppCompatImageView v = yoldaPause;
+		if (!me.aap.fermata.ui.view.YoldaChannelRail.tvNow(this)) {
+			if (v != null) v.setVisibility(GONE);
+			return;
+		}
+		if (v == null) {
+			if (!(findViewById(R.id.main_activity) instanceof ConstraintLayout cl)) return;
+			Context ctx = getContext();
+			v = yoldaPause = new AppCompatImageView(ctx);
+			v.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
+			int p = toIntPx(ctx, 14);
+			v.setPadding(p, p, p, p);
+			v.setBackground(me.aap.fermata.ui.view.YoldaStyle.glass(ctx, me.aap.fermata.ui.view.YoldaStyle.current(ctx), 999));
+			v.setClickable(true);
+			v.setFocusable(true);
+			v.setElevation(toIntPx(ctx, 25));
+			v.setVisibility(View.INVISIBLE);
+			v.setOnClickListener(x -> {
+				me.aap.fermata.ui.view.YoldaStyle.haptic(x);
+				getControlPanel().keepVideoControls();
+				me.aap.fermata.ui.view.YoldaNowPlaying.togglePlay(this);
+				for (int ms : new int[]{150, 700, 2000}) x.postDelayed(this::pauseIcon, ms);
+			});
+			int s = toIntPx(ctx, isCarActivity() ? 56 : 52);
+			cl.addView(v, new ConstraintLayout.LayoutParams(s, s));
+		}
+		if (yoldaBack.getId() == View.NO_ID) yoldaBack.setId(View.generateViewId());
+		boolean row = me.aap.fermata.ui.view.YoldaStyle.v5; // dar ekranda yanında "Navigasyonla böl" var: altında durur
+		int id = yoldaBack.getId(), un = ConstraintLayout.LayoutParams.UNSET, gap = toIntPx(getContext(), 10);
+		if ((v.getLayoutParams() instanceof ConstraintLayout.LayoutParams l) && ((l.startToEnd != (row ? id : un)) || (l.startToStart != (row ? un : id)))) {
+			l.startToEnd = row ? id : un;
+			l.startToStart = row ? un : id;
+			l.topToTop = row ? id : un;
+			l.topToBottom = row ? un : id;
+			l.leftMargin = row ? gap : 0;
+			l.topMargin = row ? 0 : gap;
+			v.setLayoutParams(l);
+		}
+		pauseIcon();
+		videoUi(v, on, anim);
+	}
+
+	private void pauseIcon() {
+		AppCompatImageView v = yoldaPause;
+		if ((v == null) || (v.getVisibility() == GONE)) return;
+		boolean p = getMediaSessionCallback().isPlaying();
+		String d = p ? "Duraklat" : "Sürdür";
+		if (d.contentEquals(String.valueOf(v.getContentDescription()))) return;
+		v.setImageResource(p ? R.drawable.yi_pause : R.drawable.yi_play);
+		v.setContentDescription(d);
 	}
 
 	/** Görünmezken dokunuş videoya geçer (INVISIBLE), yer ise korunur: ötekiler ona göre hizalı. */
@@ -1915,7 +1997,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			showFragment(R.id.playlists_fragment);
 		} else if (root instanceof ExtRoot) {
 			if ("youtube".equals(root.getId())) {
-				showFragment(R.id.youtube_fragment);
+				if (me.aap.fermata.ui.view.YoldaNowPlaying.isMusic(getMediaSessionCallback())) me.aap.fermata.ui.view.YoldaNowPlaying.show(this);
+				else showFragment(R.id.youtube_fragment);
 				return true;
 			}
 		} else {
@@ -3301,7 +3384,10 @@ public class MainActivityDelegate extends ActivityDelegate
 		ControlPanelView cp = getControlPanel();
 		if ((o == null) || (cp == null)) return;
 		me.aap.fermata.ui.view.YoldaPlayerBar b0 = cp.getYoldaBar();
-		if ((b0 != null) && (b0.onUpdate == null)) b0.onUpdate = this::updateOrb; // kapak / durum değişince
+		if ((b0 != null) && (b0.onUpdate == null)) b0.onUpdate = () -> { // kapak / durum değişince
+			updateOrb();
+			pauseIcon();
+		};
 		boolean np = me.aap.fermata.ui.view.YoldaNowPlaying.isShown(this);
 		boolean show = !yoldaPip && !videoMode && !np && !voiceOrbHidden && cp.yoldaLandscape() && cp.yoldaHasMedia()
 				&& (voiceButton != null) && (voiceButton.getVisibility() == View.VISIBLE); // mikrofona bağlı: o yoksa kenarda yarım kalıyordu
@@ -3377,7 +3463,7 @@ public class MainActivityDelegate extends ActivityDelegate
 						cp.setAlpha(1f);
 					}).start();
 			// çalanın ekranına git (uygulama gibi)
-			if (!me.aap.fermata.ui.view.YoldaNowPlaying.hide(this)) me.aap.fermata.ui.view.YoldaNowPlaying.open(this);
+			if (!me.aap.fermata.ui.view.YoldaNowPlaying.close(this)) me.aap.fermata.ui.view.YoldaNowPlaying.open(this);
 		}
 	}
 
@@ -3571,7 +3657,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	 * geçmiş boşsa ana sayfa.
 	 */
 	public void yoldaBack() {
-		if (me.aap.fermata.ui.view.YoldaNowPlaying.hide(this)) return;
+		if (me.aap.fermata.ui.view.YoldaNowPlaying.close(this) || yoldaLeaveSite()) return;
 		ActivityFragment af = getActiveFragment();
 		int cur0 = getActiveFragmentId();
 		long now = android.os.SystemClock.elapsedRealtime();
@@ -3590,6 +3676,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		Integer to = null;
 		while (!yoldaHistory.isEmpty()) {
 			int id = yoldaHistory.pop();
+			if ((id == R.id.youtube_fragment) && me.aap.fermata.ui.view.YoldaNowPlaying.isMusic(getMediaSessionCallback())) continue; // şarkının sitesi
 			if (id != cur) {
 				to = id;
 				break;

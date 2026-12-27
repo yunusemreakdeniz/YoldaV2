@@ -352,6 +352,11 @@ public class ControlPanelView extends ConstraintLayout
 		checkPlaybackTimer(a);
 	}
 
+	/** Videonun altındaki çubuk; TV'de yok (kanal şeritte seçili, duraklat ve kapat üstte; kullanıcı isteği 27 Ara). */
+	private void showVideoBar(MainActivityDelegate a) {
+		super.setVisibility(YoldaChannelRail.tvNow(a) ? GONE : VISIBLE);
+	}
+
 	public void enableVideoMode(@Nullable VideoView v) {
 		MainActivityDelegate a = getActivity();
 		hideTimer = null;
@@ -367,7 +372,7 @@ public class ControlPanelView extends ConstraintLayout
 		YoldaChannelRail rail = (v != null) ? YoldaChannelRail.shown(v) : null;
 		if (rail != null) { // kanal şeridinden geçildi: şerit ve düğmeler sürelerini doldurup birlikte kaybolur (ekranda takılı kalıyordu)
 			fb.setVisibility(GONE);
-			super.setVisibility(VISIBLE);
+			showVideoBar(a);
 			a.yoldaVideoUi(true);
 			hideTimer = new HideTimer(a, Math.max(3000, getTouchDelay()), false, info, fb, rail);
 			a.postDelayed(hideTimer, hideTimer.delay);
@@ -380,7 +385,7 @@ public class ControlPanelView extends ConstraintLayout
 			fb.setVisibility(YoldaStyle.DECK ? GONE : VISIBLE); // ortada duran yuvarlak ← yok
 			a.yoldaVideoUi(true);
 			if (info != null) info.setVisibility(VISIBLE);
-			super.setVisibility(VISIBLE);
+			showVideoBar(a);
 			hideTimer = new HideTimer(a, delay, false, info, fb);
 			a.postDelayed(hideTimer, delay);
 		}
@@ -546,7 +551,7 @@ public class ControlPanelView extends ConstraintLayout
 		View fb = a.getFloatingButton();
 
 		YoldaChannelRail rail = YoldaChannelRail.of(video);
-		if (getVisibility() == VISIBLE) {
+		if ((getVisibility() == VISIBLE) || (YoldaChannelRail.tvNow(a) && a.isYoldaVideoUi())) {
 			super.setVisibility(GONE);
 			fb.setVisibility(GONE);
 			hideTimer = null;
@@ -555,7 +560,7 @@ public class ControlPanelView extends ConstraintLayout
 			if (info != null) info.setVisibility(GONE);
 			rail.hide();
 		} else {
-			super.setVisibility(VISIBLE);
+			showVideoBar(a);
 			fb.setVisibility(YoldaStyle.DECK ? GONE : VISIBLE);
 			a.yoldaVideoUi(true);
 			// Yolda: dokununca sistem çubukları açılmaz (görüntü ve düzen kayıyordu)
@@ -601,7 +606,7 @@ public class ControlPanelView extends ConstraintLayout
 		View info = vv.getVideoInfoView();
 		View fb = a.getFloatingButton();
 		int delay = getSeekDelay();
-		super.setVisibility(VISIBLE);
+		showVideoBar(a);
 		fb.setVisibility(YoldaStyle.DECK ? GONE : VISIBLE);
 		a.yoldaVideoUi(true);
 		if (info != null) info.setVisibility(VISIBLE);

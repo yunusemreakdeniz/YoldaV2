@@ -202,12 +202,241 @@ public class YoldaTelefonTest {
 			if ((a.getControlPanel().getVisibility() == View.VISIBLE) && (r[1] + r[3] > c[1] + 2)) b.append("şerit çubuğun altında ");
 			if (r[1] < vv[1] + vv[3] * .4f) b.append("şerit görüntünün ortasını kapatıyor ");
 			if (a.getFloatingButton().isShown()) b.append("ortada yuvarlak düğme ");
+			if (a.getControlPanel().getVisibility() == View.VISIBLE) b.append("altta oynatıcı çubuğu var ");
+			if (r[1] + r[3] < vv[1] + vv[3] - Math.round(24 * density())) b.append("şeridin altında boşluk ");
 			return b.toString();
 		});
 		assertTrue(why, why.isEmpty());
+		List<String> pb = videoButtons();
+		assertTrue("Üstte duraklat düğmesi olmalı: " + pb, pb.contains("Duraklat") || pb.contains("Sürdür"));
+		why = onMain(a -> { // üstteki düğmeler birbirine binmesin
+			ViewGroup h = a.findViewById(R.id.main_activity);
+			List<View> l = new ArrayList<>();
+			for (int i = 0; i < h.getChildCount(); i++) {
+				View c = h.getChildAt(i);
+				if ((c.getVisibility() == View.VISIBLE) && (c.getAlpha() > .1f) && ((c instanceof YoldaQualityPill)
+						|| List.of("Geri", "Duraklat", "Sürdür", "Küçült", "Tam ekran", "Videoyu kapat").contains(String.valueOf(c.getContentDescription())))) l.add(c);
+			}
+			StringBuilder b = new StringBuilder();
+			for (int i = 0; i < l.size(); i++) for (int k = i + 1; k < l.size(); k++) {
+				int[] p = box(l.get(i)), q = box(l.get(k));
+				if ((p[0] < q[0] + q[2]) && (q[0] < p[0] + p[2]) && (p[1] < q[1] + q[3]) && (q[1] < p[1] + p[3]))
+					b.append(l.get(i).getContentDescription()).append(" / ").append(l.get(k).getContentDescription()).append(' ');
+			}
+			return b.toString();
+		});
+		assertTrue("Üst üste düğme: " + why, why.isEmpty());
+		if (waitFor(12_000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying()))) {
+			onMain(a -> { // duraklat düğmesi yayını durdurur, simgesi değişir
+				if (!a.isYoldaVideoUi()) a.getControlPanel().onTouch(a.getBody().getVideoView());
+				byDesc(a.findViewById(R.id.main_activity), "Duraklat").performClick();
+				return null;
+			});
+			assertTrue("Duraklamalı", waitFor(4000, () -> onMain(a -> !a.getMediaSessionCallback().isPlaying())));
+			assertTrue("Simge ▶ olmalı", waitFor(3000, () -> onMain(a -> byDesc(a.findViewById(R.id.main_activity), "Sürdür") != null)));
+			onMain(a -> byDesc(a.findViewById(R.id.main_activity), "Sürdür").performClick());
+			waitFor(8000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying()));
+		}
+		if (onMain(a -> rail(a).getVisibility() != View.VISIBLE)) onMain(a -> a.getControlPanel().onTouch(a.getBody().getVideoView()));
+		SystemClock.sleep(600);
 		onMain(a -> rail(a).clickChannel(1)); // şeritten geçince düğmeler sürelerini doldurup kaybolur (takılı kalıyordu)
 		assertTrue("Süre dolunca kaybolmalı: " + videoButtons(), waitFor(14_000, () -> videoButtons().isEmpty() && onMain(a -> rail(a).getVisibility() != View.VISIBLE)));
 		shot("tel_video_3sonra");
+	}
+
+	/**
+	 * YouTube sayfasında çalan şarkı: dokununca site değil kendi oynatıcımız açılır, oradan Müzik sayfasına dönülür, site
+	 * ekrandayken Geri şarkıyı kesmeden Müzik sayfasına geçer; ana ekranda video penceresi değil küçük oynatıcı durur.
+	 * Gerçek video (www.youtube.com) eskisi gibi YouTube sayfasına gider. Ağ gerekmez: sayfanın yerine sahte motor.
+	 */
+	@Test
+	public void sitedekiSarkiOynaticida() {
+		YtMusic.Track tr = new YtMusic.Track("https://music.youtube.com/watch?v=yoldatest01", "Med Cezir", "Ceza", null, 254);
+		SharedPreferences hist = YoldaPlayHistory.prefsForTest(ctx());
+		String old = hist.getString("l", null);
+		List<String> fails = new ArrayList<>();
+		try {
+			fakeTube("https://music.youtube.com/watch?v=yoldatest01", tr);
+			onMain(a -> a.showFragment(R.id.home_fragment));
+			SystemClock.sleep(3500);
+			shot("tel_site_1ana");
+			fails.add(onMain(a -> {
+				View r = a.getActiveFragment().getView();
+				StringBuilder b = new StringBuilder();
+				View n = byText(r, "Med Cezir"), s = byText(r, "Ceza"), c = byDesc(r, "Çalanın kapağı: oynatıcıyı aç");
+				if (n == null) b.append("şarkı adı yok ");
+				if (s == null) b.append("sanatçı yok ");
+				if (byDesc(r, "Video alanını küçült") != null) b.append("video penceresi duruyor ");
+				if (c == null) b.append("kapak yok ");
+				else if (c.getWidth() > r.getWidth() * .4f) b.append("kapak büyük ").append(c.getWidth());
+				if (find(r, YoldaSeekLine.class) == null) b.append("ilerleme çizgisi yok ");
+				return b.toString();
+			}));
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaNowPlaying.open(a);
+				return null;
+			});
+			SystemClock.sleep(2000);
+			shot("tel_site_2oynatici");
+			if (!onMain(me.aap.fermata.ui.view.YoldaNowPlaying::isShown)) fails.add("dokununca oynatıcı açılmadı");
+			if (onMain(MainActivityDelegate::getActiveFragmentId) == R.id.youtube_fragment) fails.add("YouTube sitesi açıldı");
+			View list = onMain(a -> byDesc(a.findViewById(R.id.main_activity), "Müzik sayfası"));
+			if (list == null) fails.add("Müzik sayfası düğmesi yok");
+			else {
+				onMain(a -> list.performClick());
+				SystemClock.sleep(1500);
+				if (onMain(MainActivityDelegate::getActiveFragmentId) != R.id.yolda_music) fails.add("düğme Müzik sayfasına götürmedi");
+				if (onMain(me.aap.fermata.ui.view.YoldaNowPlaying::isShown)) fails.add("oynatıcı kapanmadı");
+			}
+			for (boolean rail : new boolean[]{true, false}) { // site ekranda: sütundaki Geri ve telefonun geri tuşu
+				onMain(a -> a.showFragment(R.id.youtube_fragment));
+				SystemClock.sleep(1500);
+				shot("tel_site_3site" + rail);
+				onMain(a -> {
+					if (rail) a.yoldaBack();
+					else a.onBackPressed();
+					return null;
+				});
+				SystemClock.sleep(1200);
+				if (onMain(MainActivityDelegate::getActiveFragmentId) != R.id.yolda_music) fails.add("siteden geri Müzik sayfasına gelmedi, sütun " + rail);
+				if (!onMain(a -> a.getMediaSessionCallback().isPlaying())) fails.add("geri şarkıyı kesti, sütun " + rail);
+			}
+			onMain(a -> {
+				a.yoldaBack();
+				return null;
+			});
+			SystemClock.sleep(1200);
+			if (onMain(MainActivityDelegate::getActiveFragmentId) == R.id.youtube_fragment) fails.add("geri siteye döndü");
+			shot("tel_site_4geri");
+
+			fakeTube("https://www.youtube.com/watch?v=yoldafilm01", null); // gerçek video
+			onMain(a -> {
+				a.showFragment(R.id.home_fragment);
+				me.aap.fermata.ui.view.YoldaNowPlaying.open(a);
+				return null;
+			});
+			SystemClock.sleep(1200);
+			if (onMain(MainActivityDelegate::getActiveFragmentId) != R.id.youtube_fragment) fails.add("gerçek video YouTube sayfasını açmadı");
+		} finally {
+			me.aap.fermata.ui.view.YoldaNowPlaying.setExternal(null);
+			onMain(a -> {
+				a.getMediaSessionCallback().onStop();
+				return null;
+			});
+			hist.edit().putString("l", old).commit();
+		}
+		fails.removeIf(String::isEmpty);
+		assertTrue(fails.toString(), fails.isEmpty());
+	}
+
+	private void fakeTube(String url, YtMusic.Track song) {
+		onMain(a -> {
+			var cb = a.getMediaSessionCallback();
+			SahteYoutube e = new SahteYoutube(a, url);
+			cb.setEngine(e);
+			me.aap.fermata.ui.view.YoldaNowPlaying.setExternal((song == null) ? null
+					: new me.aap.fermata.ui.view.YoldaNowPlaying.External(song, List.of(song), 0));
+			cb.onEngineStarted(e);
+			return null;
+		});
+		assertTrue("Sahte sayfa çalmalı", waitFor(5000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying())));
+	}
+
+	/** YouTube sayfasının motoru yerine: uygulama motoru sınıf adından tanır. */
+	private static final class SahteYoutube implements me.aap.fermata.media.engine.MediaEngine {
+		private final Oge src;
+
+		SahteYoutube(MainActivityDelegate a, String url) {
+			src = new Oge(url, new me.aap.fermata.media.lib.ExtRoot("youtube", a.getLib()));
+		}
+
+		private static final class Oge extends me.aap.fermata.media.lib.ExtPlayable {
+			Oge(String url, me.aap.fermata.media.lib.ExtRoot root) {
+				super("youtube:test", root, me.aap.utils.vfs.generic.GenericFileSystem.getInstance().create(url));
+			}
+
+			@Override
+			public boolean isVideo() {
+				return true;
+			}
+
+			@Override
+			public boolean isSeekable() {
+				return true;
+			}
+		}
+
+		@Override
+		public int getId() {
+			return me.aap.fermata.media.pref.MediaPrefs.MEDIA_ENG_YT;
+		}
+
+		@Override
+		public void prepare(MediaLib.PlayableItem s) {
+		}
+
+		@Override
+		public void start() {
+		}
+
+		@Override
+		public void stop() {
+		}
+
+		@Override
+		public void pause() {
+		}
+
+		@Override
+		public MediaLib.PlayableItem getSource() {
+			return src;
+		}
+
+		@Override
+		public me.aap.utils.async.FutureSupplier<Long> getDuration() {
+			return me.aap.utils.async.Completed.completed(254_000L);
+		}
+
+		@Override
+		public me.aap.utils.async.FutureSupplier<Long> getPosition() {
+			return me.aap.utils.async.Completed.completed(60_000L);
+		}
+
+		@Override
+		public void setPosition(long p) {
+		}
+
+		@Override
+		public me.aap.utils.async.FutureSupplier<Float> getSpeed() {
+			return me.aap.utils.async.Completed.completed(1f);
+		}
+
+		@Override
+		public void setSpeed(float s) {
+		}
+
+		@Override
+		public void setVideoView(VideoView v) {
+		}
+
+		@Override
+		public float getVideoWidth() {
+			return 0;
+		}
+
+		@Override
+		public float getVideoHeight() {
+			return 0;
+		}
+
+		@Override
+		public boolean isSplitModeSupported() {
+			return false;
+		}
+
+		@Override
+		public void close() {
+		}
 	}
 
 	private List<String> videoButtons() {
@@ -219,7 +448,7 @@ public class YoldaTelefonTest {
 				if ((c.getVisibility() != View.VISIBLE) || (c.getAlpha() < .1f)) continue;
 				String d = String.valueOf(c.getContentDescription());
 				if (c instanceof YoldaQualityPill) l.add("kalite");
-				else if (d.equals("Geri") || d.equals("Videoyu kapat") || d.equals("Tam ekran") || d.equals("Küçült")) l.add(d);
+				else if (d.equals("Geri") || d.equals("Videoyu kapat") || d.equals("Tam ekran") || d.equals("Küçült") || d.equals("Duraklat") || d.equals("Sürdür")) l.add(d);
 			}
 			return l;
 		});
