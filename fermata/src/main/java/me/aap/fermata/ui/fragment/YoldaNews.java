@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(427, "27 Aralık", List.of("Sürüş güvenliği: istersen Ayarlar → Araç'tan aç, sürerken video ve klavye kapanır")),
 			new Note(426, "27 Aralık", List.of("Ayarlar yeniden düzenlendi, Hakkında ve Yenilikler geldi",
 					"Onarım: eksik olan tek dokunuşla düzelir",
 					"Soldaki düğmeler sade simge oldu, hız göstergesi büyüdü", "Tam ekranda Kişiler düzgün görünür",

@@ -112,6 +112,7 @@ public class WebBrowserFragment extends MainActivityFragment
 				if (isAdded() && (webView.getUrl() == null)) webView.loadUrl(addon.getLastUrl());
 			});
 		} else webView.loadUrl(addon.getLastUrl());
+		me.aap.fermata.ui.view.YoldaSafe.cover(view);
 		MainActivityDelegate.getActivityDelegate(ctx).onSuccess(this::registerListeners);
 	}
 

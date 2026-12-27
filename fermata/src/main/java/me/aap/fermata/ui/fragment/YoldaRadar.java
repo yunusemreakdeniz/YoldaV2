@@ -162,7 +162,7 @@ public final class YoldaRadar {
 			if (feature(ctx, "bg") && hasUi()) YoldaDriveService.start(ctx);
 		} else {
 			YoldaDriveService.stop(ctx);
-			stopListening();
+			if (!me.aap.fermata.ui.view.YoldaSafe.isOn(ctx)) stopListening();
 			ahead = null;
 			alerter.reset();
 		}
@@ -224,7 +224,9 @@ public final class YoldaRadar {
 		users++;
 		load(app);
 		initCar(app);
-		if (isEnabled(app)) {
+		if (!isEnabled(app)) {
+			if (me.aap.fermata.ui.view.YoldaSafe.isOn(app)) startListening(app); // sürüş güvenliğine hız gerekir
+		} else {
 			startListening(app);
 			if (feature(app, "bg")) YoldaDriveService.start(app); // ekran açıkken başlatılabilir (Android kuralı)
 		}
@@ -305,7 +307,7 @@ public final class YoldaRadar {
 		if (isEnabled(ctx)) {
 			startListening(ctx);
 			if (feature(ctx, "bg") && hasUi()) YoldaDriveService.start(ctx);
-		}
+		} else if (me.aap.fermata.ui.view.YoldaSafe.isOn(ctx)) startListening(ctx);
 		changed();
 	}
 
@@ -420,6 +422,7 @@ public final class YoldaRadar {
 		fixAt = SystemClock.elapsedRealtime();
 		Context ctx = app;
 		if (ctx == null) return;
+		me.aap.fermata.ui.view.YoldaSafe.onSpeed(ctx);
 		if (!isEnabled(ctx)) {
 			changed();
 			return;

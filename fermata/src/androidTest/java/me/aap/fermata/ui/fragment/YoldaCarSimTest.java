@@ -2641,6 +2641,117 @@ public class YoldaCarSimTest {
 		}
 	}
 
+	/**
+	 * Sürüş güvenliği (kullanıcı isteği 27 Ara): varsayılan kapalı, kapalıyken sürüşte hiçbir şey değişmez. Açıkken araç
+	 * hareket edince video ve site örtülür, klavye kapanır, ses sürer; araç durunca açılır.
+	 */
+	@Test
+	public void surusGuvenligi() throws Exception {
+		List<String> fails = new ArrayList<>();
+		boolean gps = YoldaRadar.ignoreGps;
+		YoldaRadar.ignoreGps = true;
+		prefs().edit().remove(me.aap.fermata.ui.view.YoldaSafe.PREF).commit();
+		try {
+			carSize("859x396");
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "metal");
+			setCarView("tek");
+			if (scenario != null) scenario.close();
+			scenario = ActivityScenario.launch(MainActivity.class);
+			scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			waitIdle(6000);
+			me.aap.utils.async.FutureSupplier<List<me.aap.fermata.media.lib.MediaLib.PlayableItem>> f = onMain(a -> a.getLib().getItem("TV")
+					.then(root -> ((me.aap.fermata.media.lib.MediaLib.BrowsableItem) root).getPlayableChildren(true)));
+			me.aap.fermata.media.lib.MediaLib.PlayableItem tv = null;
+			for (me.aap.fermata.media.lib.MediaLib.PlayableItem pi : f.get(null, 30, java.util.concurrent.TimeUnit.SECONDS))
+				if ("TRT 1".equals(pi.getName())) tv = pi;
+			me.aap.fermata.media.lib.MediaLib.PlayableItem ch = tv;
+			if (ch != null) onMain(a -> {
+				a.getBody().playItem(ch);
+				return null;
+			});
+			boolean plays = waitFor(20_000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying()));
+			waitIdle(3000);
+			if (onMain(a -> me.aap.fermata.ui.view.YoldaSafe.isOn(a.getContext()))) fails.add("varsayılan kapalı olmalı");
+			drive(60, 2);
+			if (me.aap.fermata.ui.view.YoldaSafe.hiding()) fails.add("kapalıyken görüntü örtüldü");
+			shot("guvenlik_kapali");
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaSafe.set(a.getContext(), true);
+				return null;
+			});
+			drive(60, 3);
+			if (!me.aap.fermata.ui.view.YoldaSafe.hiding()) fails.add("sürüşte örtülmedi");
+			shot("guvenlik_tam");
+			if (plays) {
+				if (!onMain(a -> a.getMediaSessionCallback().isPlaying())) fails.add("ses sürmeli");
+				int[] r = onMain(a -> {
+					View v = a.getBody().getVideoView();
+					if ((v == null) || !v.isShown()) return null;
+					int[] p = new int[2];
+					v.getLocationOnScreen(p);
+					return new int[]{p[0], p[1], v.getWidth(), v.getHeight()};
+				});
+				if (r == null) fails.add("video ekranda değil");
+				else {
+					int light = light(r);
+					if (light > 20) fails.add("video örtünün altından görünüyor: açık nokta %" + light);
+				}
+			}
+			onMain(a -> {
+				a.showFragment(R.id.home_fragment);
+				return null;
+			});
+			drive(60, 3);
+			shot("guvenlik_ana");
+			onMain(a -> {
+				a.showFragment(R.id.web_browser_fragment);
+				return null;
+			});
+			drive(60, 4);
+			shot("guvenlik_site");
+			drive(0, 5);
+			if (me.aap.fermata.ui.view.YoldaSafe.hiding()) fails.add("durunca açılmadı");
+			shot("guvenlik_durdu");
+		} finally {
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaSafe.set(a.getContext(), false);
+				a.getControlPanel().closePlayer();
+				return null;
+			});
+			prefs().edit().remove(me.aap.fermata.ui.view.YoldaSafe.PREF).commit();
+			YoldaRadar.ignoreGps = gps;
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+			setCarView("deck");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	/** Verilen hızda {@code sec} saniye konum akışı. */
+	private void drive(int kmh, int sec) {
+		for (int i = 0; i <= sec; i++) {
+			onMain(a -> {
+				YoldaRadar.feed(41.01, 29.0, kmh, -1);
+				return null;
+			});
+			waitIdle(1000);
+		}
+	}
+
+	/** Ekranın bu bölümünde açık renkli noktaların yüzdesi (sol, üst, en, boy). */
+	private static int light(int[] r) {
+		android.graphics.Bitmap b = ui().takeScreenshot();
+		if (b == null) return 0;
+		android.graphics.Bitmap s = b.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+		int n = 0, all = 0;
+		for (int y = r[1] + r[3] / 10; y < Math.min(s.getHeight(), r[1] + r[3] * 9 / 10); y += 6)
+			for (int x = r[0] + r[2] / 10; x < Math.min(s.getWidth(), r[0] + r[2] * 9 / 10); x += 6) {
+				int c = s.getPixel(x, y);
+				all++;
+				if (android.graphics.Color.red(c) + android.graphics.Color.green(c) + android.graphics.Color.blue(c) > 210) n++;
+			}
+		return (all == 0) ? 0 : (n * 100 / all);
+	}
+
 	/** Satırın yazısından dokunulabilir satıra. */
 	private static View byLabel(View v, String text) {
 		if ((v instanceof android.widget.TextView t) && text.contentEquals(t.getText())) {

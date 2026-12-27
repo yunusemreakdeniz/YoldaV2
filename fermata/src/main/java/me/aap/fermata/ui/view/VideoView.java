@@ -156,6 +156,45 @@ public class VideoView extends FrameLayout
 		if (a != null) a.post(this::drawSubtitles);
 	}
 
+	/** Sürüş güvenliği açıkken araç hareket edince görüntü örtülür (ses sürer). Örtü görüntünün üstüne çizilir. */
+	private void yoldaSafe() {
+		SurfaceView sub = getSubtitleSurface(); // alt yazı pencerenin üstünde duran ayrı yüzeyde: ekran dışına alınır
+		if (sub != null) sub.setTranslationX(YoldaSafe.hiding() ? -20_000 : 0);
+		if (getParent() != null) getParent().requestTransparentRegion(this);
+		invalidate();
+	}
+
+	@Override
+	protected void onAttachedToWindow() {
+		super.onAttachedToWindow();
+		YoldaSafe.watch(this, this::yoldaSafe);
+	}
+
+	@Override
+	protected void onDetachedFromWindow() {
+		YoldaSafe.unwatch(this);
+		super.onDetachedFromWindow();
+	}
+
+	@Override
+	protected void dispatchDraw(@NonNull Canvas canvas) {
+		super.dispatchDraw(canvas);
+		if (YoldaSafe.hiding()) YoldaSafe.paint(canvas, getContext(), getWidth(), getHeight());
+	}
+
+	/** Örtü çizilirken pencerenin bu bölümü saydam sayılmasın: yoksa altta kalan video yüzeyi görünür. */
+	@Override
+	public boolean gatherTransparentRegion(android.graphics.Region region) {
+		boolean r = super.gatherTransparentRegion(region);
+		if ((region != null) && YoldaSafe.hiding()) {
+			int[] p = new int[2];
+			getLocationInWindow(p);
+			region.op(p[0], p[1], p[0] + getWidth(), p[1] + getHeight(), android.graphics.Region.Op.DIFFERENCE);
+			return true;
+		}
+		return r;
+	}
+
 	public SurfaceView getVideoSurface() {
 		return (SurfaceView) getChildAt(0);
 	}

@@ -57,6 +57,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
 		YoutubeAddon addon = AddonManager.get().getAddon(YoutubeAddon.class);
 		if (addon == null) return;
+		me.aap.fermata.ui.view.YoldaSafe.cover(view);
 
 		String url;
 		boolean pause;

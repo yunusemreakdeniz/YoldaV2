@@ -15,12 +15,11 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import me.aap.fermata.ui.activity.MainActivityDelegate;
-import me.aap.fermata.ui.fragment.YoldaRadar;
 
 /**
  * Araç klavyesi (Mola'dan): Android Auto ekranında telefonun klavyesi açılmadığı için Türkçe Q düzeninde
- * ekran klavyesi. Kullanıcı isteğiyle (6 Ara 2026) sürüşte de açılır (DRIVING); sesle yazma düğmesi yine
- * klavyede. DRIVING false yapılırsa eski davranış: yalnız 5 km/s altında, sürüşte sesle yazma. Tuşlar en az 48 dp.
+ * ekran klavyesi. Kullanıcı isteğiyle (6 Ara 2026) sürüşte de açılır; sesle yazma düğmesi yine
+ * klavyede. Sürüş güvenliği (YoldaSafe) açıksa hareket hâlinde sesle yazma açılır. Tuşlar en az 48 dp.
  */
 public final class YoldaCarKeyboard {
 	static final String[][] LETTERS = {
@@ -31,7 +30,6 @@ public final class YoldaCarKeyboard {
 			{"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"},
 			{"-", "/", ":", ";", "(", ")", "&", "@", "\"", "'"},
 			{".", ",", "?", "!", "+", "#", "%", "*", "⌫"}};
-	static final int MAX_STILL_KMH = 5;
 
 	@Nullable
 	private static FrameLayout open;
@@ -40,14 +38,6 @@ public final class YoldaCarKeyboard {
 	private static boolean numbers;
 
 	private YoldaCarKeyboard() {
-	}
-
-	/** Klavye sürüşte de açılsın mı (kullanıcı tercihi). */
-	static final boolean DRIVING = true;
-
-	/** Klavye açılabilir mi: araç duruyor (hız bilinmiyorsa da açılır, yalnız hareket ederken kapalı). */
-	static boolean allowed(boolean fix, int speedKmh) {
-		return !fix || (speedKmh < MAX_STILL_KMH);
 	}
 
 	/** Tuşun yazıya etkisi: imleçte ekle ya da sil (⌫); yeni imleç konumu döner. */
@@ -68,7 +58,7 @@ public final class YoldaCarKeyboard {
 
 	/** Yazı kutusuna dokunuldu (araçta): dururken klavye, sürüşte sesle yazma. */
 	public static void onTap(MainActivityDelegate a, EditText e) {
-		if (!DRIVING && !allowed(YoldaRadar.hasFix(), YoldaRadar.speed)) {
+		if (YoldaSafe.hiding()) {
 			YoldaStyle.toast(a.getContext(), "Sürüşte klavye kapalı — sesle yaz");
 			YoldaSearchMic.dictate(a, e);
 			return;
@@ -124,7 +114,7 @@ public final class YoldaCarKeyboard {
 			@Override
 			public void run() {
 				if (open != panel) return;
-				if (!DRIVING && !allowed(YoldaRadar.hasFix(), YoldaRadar.speed)) {
+				if (YoldaSafe.hiding()) {
 					YoldaStyle.toast(panel.getContext(), "Sürüşte klavye kapalı — sesle yaz");
 					hide();
 					return;
