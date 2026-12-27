@@ -665,6 +665,11 @@ public final class YoldaMusicPlayer {
 	}
 
 	private static void loadInto(Object f, String url) {
+		try { // kapanmakta olan sayfa damgalanır: forceSound onun sesini yeni açılan şarkınınki sanmasın
+			WebView old = (f instanceof Fragment fr) ? webOf(fr) : null;
+			if (old != null) old.evaluateJavascript(OLD_PAGE_JS, null);
+		} catch (Throwable ignore) {
+		}
 		try {
 			f.getClass().getMethod("loadUrl", String.class).invoke(f, url);
 		} catch (Exception ex) {
@@ -703,7 +708,7 @@ public final class YoldaMusicPlayer {
 	 * ses gelmez. Şarkı açıldıktan sonra birkaç kez sesi açıp oynatmayı sürdürür.
 	 */
 	private static void forceSound(String id) {
-		String js = "(function(){var v=document.querySelector('video');var p=document.getElementById('movie_player');"
+		String js = "(function(){if(window.__yoldaEski&&(Date.now()-window.__yoldaEski<7000))return 'eski-sayfa';var v=document.querySelector('video');var p=document.getElementById('movie_player');"
 				+ "try{if(p&&p.unMute)p.unMute();if(p&&p.setVolume)p.setVolume(100);}catch(e){}"
 				+ "var b=document.querySelector('.ytp-unmute,.ytmUnmuteButton,button.unmute-button,.ytm-unmute-button');"
 				+ "if(b)try{b.click();}catch(e){}"
@@ -732,6 +737,12 @@ public final class YoldaMusicPlayer {
 			}, d);
 		}
 	}
+
+	/**
+	 * Yeni adres yüklenirken eski sayfaya konan damga (yeni sayfada bulunmaz). Aynı şarkı yeniden açılırken (ağ koptu,
+	 * 25 sn ilerlemedi) kapanmamış eski sayfa "çalıyor" diyor, yeni sayfanın sesi hiç açılmıyor, müzik sessiz kalıyordu.
+	 */
+	static final String OLD_PAGE_JS = "window.__yoldaEski=Date.now();";
 
 	/** Oynatıcıda yüklü şarkının kimliği (adres ana sayfa olsa da). */
 	private static final String PLAYER_ID_JS = "(function(){var mp=document.getElementById('movie_player');"
