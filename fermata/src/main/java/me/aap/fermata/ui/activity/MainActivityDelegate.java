@@ -2579,13 +2579,16 @@ public class MainActivityDelegate extends ActivityDelegate
 			AppCompatImageView v = new AppCompatImageView(ctx);
 			v.setImageResource(R.drawable.yi_right);
 			v.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
-			int p = toIntPx(ctx, 4);
-			v.setPadding(p, p, p, p);
+			// Görünen hap 24 dp, dokunma alanı 48 dp (kartın boş kenarına taşar). Kamera girintili telefonda pencere ekranın
+			// kenarından başlamıyor: düz kesik sol kenar havada duruyordu, artık her yanı yuvarlak
+			int gl = toIntPx(ctx, 4), gr = toIntPx(ctx, 20), gv = toIntPx(ctx, 6);
+			v.setPadding(gl, gv, gr, gv);
+			v.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
 			android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-			g.setCornerRadii(new float[]{0, 0, toIntPx(ctx, 14), toIntPx(ctx, 14), toIntPx(ctx, 14), toIntPx(ctx, 14), 0, 0});
-			g.setColor(0x80202028);
-			g.setStroke(Math.max(1, toIntPx(ctx, 1)), 0x33FFFFFF);
-			v.setBackground(g);
+			g.setCornerRadius(toIntPx(ctx, 12));
+			g.setColor(0x33FFFFFF);
+			g.setStroke(Math.max(1, toIntPx(ctx, 1)), 0x59FFFFFF);
+			v.setBackground(new android.graphics.drawable.InsetDrawable(g, gl, gv, gr, gv));
 			v.setContentDescription("Sütunu göster");
 			v.setClickable(true);
 			v.setFocusable(true);
@@ -2594,7 +2597,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				me.aap.fermata.ui.view.YoldaStyle.haptic(x);
 				setYoldaAreaFull(false);
 			});
-			ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(toIntPx(ctx, 26), toIntPx(ctx, 76));
+			ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(toIntPx(ctx, 48), toIntPx(ctx, 84));
 			lp.startToStart = lp.leftToLeft = lp.topToTop = lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
 			cl.addView(v, lp);
 			yoldaAreaTab = v;

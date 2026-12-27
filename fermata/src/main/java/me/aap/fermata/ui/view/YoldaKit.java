@@ -450,7 +450,7 @@ public final class YoldaKit {
 				for (View v : cells) if (v.getParent() instanceof ViewGroup g) g.removeView(v);
 				for (int i = 0; i < cells.size(); i += n) {
 					View[] rc = new View[n];
-					for (int k = 0; k < n; k++) rc[k] = (i + k < cells.size()) ? cells.get(i + k) : new View(getContext());
+					for (int k = 0; k < n; k++) rc[k] = (i + k < cells.size()) ? cells.get(i + k) : new android.widget.Space(getContext());
 					LinearLayout row = joined ? cellRow(getContext(), rc) : grid(getContext(), gapDp, rc);
 					LayoutParams lp = new LayoutParams(-1, -2);
 					if (i > 0) lp.topMargin = dp(getContext(), gapDp);
@@ -466,7 +466,9 @@ public final class YoldaKit {
 		LinearLayout row = hbox(c);
 		row.setGravity(Gravity.TOP);
 		row.setClipChildren(false);
-		for (View v : cells) row.addView(v, new LinearLayout.LayoutParams(0, (v instanceof ViewGroup) ? -1 : 0, 1f));
+		// Boş yer de satır boyunda: biri bile farklı olunca satır öteki hücrelerin boyunu saymıyor, dolmayan satır 0 boya
+		// iniyordu (Kişiler tam ekranda: iki kişi, üç sütun; adlar yok, daireler başlığın üstünde)
+		for (View v : cells) row.addView(v, new LinearLayout.LayoutParams(0, -1, 1f));
 		return row;
 	}
 

@@ -1,0 +1,38 @@
+package me.aap.fermata.ui.fragment;
+
+import java.util.List;
+
+/** Yenilikler sayfasının sürüm notları: yeniden eskiye, kısa ve teknik olmayan cümlelerle. Her yayında başa yeni kayıt eklenir. */
+final class YoldaNews {
+	record Note(int build, String date, List<String> items) {
+	}
+
+	static final List<Note> ALL = List.of(
+			new Note(426, "27 Aralık", List.of("Ayarlar yeniden düzenlendi, Hakkında ve Yenilikler geldi",
+					"Kurulum ve onarım: eksik olan tek dokunuşla düzelir")),
+			new Note(425, "27 Aralık", List.of("Uyarılar sırayla ve hep aynı boyda çıkar",
+					"TV açıkken arabanın tuşları kanal değiştirir", "Telefon kumandasından şarkı indirilir")),
+			new Note(424, "27 Aralık", List.of("Şarkı takılınca müzik sessiz kalmaz, kaldığı yerden sürer")),
+			new Note(423, "27 Aralık", List.of("Tarihin yanında hava durumu", "Üstteki düğmeler alttaki kutuyla aynı genişlikte")),
+			new Note(422, "27 Aralık", List.of("Ana ekranda sol, orta ve sağ aynı hizada", "Merhaba Yolda kendi camında")),
+			new Note(421, "27 Aralık", List.of("Kaydırırken takılma yapan ışık kaldırıldı")),
+			new Note(420, "27 Aralık", List.of("TV, Radyo, Müzik ve YouTube sayfaları arka planla uyumlu",
+					"Canlı TV duraklatılınca kapanmaz")),
+			new Note(419, "27 Aralık", List.of("Yeni logo ve açılış ekranı", "Sesli yanıt daha akıcı", "Telefon kumandası yenilendi",
+					"Şarkıya dokununca kendi oynatıcımız açılır")),
+			new Note(418, "27 Aralık", List.of("İç sayfalar cam görünümüne geçti")),
+			new Note(417, "27 Aralık", List.of("Hava, spor ve deprem kartlarına canlı çizimler")),
+			new Note(416, "27 Aralık", List.of("TV, Radyo, YouTube, Müzik, namaz ve yakıt kartlarına canlı çizimler")));
+
+	private YoldaNews() {
+	}
+
+	/** Kurulu sürümün notu listede yoksa (numara yazıdan önce ilerlediyse) başa genel bir not konur; daha yeni notlar gösterilmez. */
+	static List<Note> forBuild(int build) {
+		if (build <= 0) return ALL; // numarasız derleme
+		java.util.ArrayList<Note> l = new java.util.ArrayList<>();
+		for (Note n : ALL) if (n.build() <= build) l.add(n);
+		if (l.isEmpty() || (l.get(0).build() != build)) l.add(0, new Note(build, "", List.of("Düzeltmeler ve iyileştirmeler")));
+		return l;
+	}
+}

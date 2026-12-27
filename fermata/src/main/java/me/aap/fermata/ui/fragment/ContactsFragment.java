@@ -157,7 +157,7 @@ public class ContactsFragment extends MainActivityFragment {
 				me.aap.fermata.ui.view.YoldaPane.kind(r, me.aap.fermata.ui.view.YoldaPane.CARD);
 				cells.add(r);
 			}
-			YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 240, 0, cells), 16);
+			YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 240, 0, cells).fillRow(), 16);
 			return;
 		}
 		java.util.List<View> tiles = new java.util.ArrayList<>();

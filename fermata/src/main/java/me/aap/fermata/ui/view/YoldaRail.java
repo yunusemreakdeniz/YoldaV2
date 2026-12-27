@@ -342,6 +342,15 @@ public final class YoldaRail extends LinearLayout {
 		fitSpeed();
 	}
 
+	private static int gaps(View v) {
+		ViewGroup.MarginLayoutParams l = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+		return l.topMargin + l.bottomMargin;
+	}
+
+	private int miniSpace() {
+		return (mini.getVisibility() == GONE) ? 0 : (mini.getHeight() + gaps(mini));
+	}
+
 	/**
 	 * Hız satırının boyu. Tek Cam'da sağdaki satırlarla aynı çizgilerde: son iki satır kısayolların, üstündekilerin hepsi
 	 * hızın. Sağda tek satır varken ya da yarım satır parmağa dar gelince üçe bölünür.
@@ -352,8 +361,11 @@ public final class YoldaRail extends LinearLayout {
 			int all = upper.getHeight();
 			if (all <= 0) return; // yerleşince yeniden
 			int each = all / oneRows;
-			h = (oneRows >= 3) ? each * (oneRows - 2) : ((oneRows == 2) && (each >= dp(96))) ? each : all / 3;
+			if (!wasHome) h = all - miniSpace() - Math.max(dp(56), Math.min(all / 3, dp(88))); // iç sayfa: altta tek simge satırı, kalanı hızın
+			else h = (oneRows >= 3) ? each * (oneRows - 2) : ((oneRows == 2) && (each >= dp(96))) ? each : all / 3;
 		}
+		else if (!wasHome && (upper.getHeight() > 0))
+			h = Math.max(h, Math.min(dp(180), upper.getHeight() - miniSpace() - dp(64) - gaps(speedBox) - gaps(menu)));
 		ViewGroup.LayoutParams l = speedBox.getLayoutParams();
 		if (l.height == h) return;
 		l.height = h;
@@ -549,7 +561,9 @@ public final class YoldaRail extends LinearLayout {
 		if (home != wasHome) {
 			wasHome = home;
 			if (joined) moveCover(home);
+			menuKey = -1;
 		}
+		fitSpeed(); // iç sayfada düğmeler tek satır: yeri hıza kalır
 		int avail = Math.round(menu.getHeight() / getResources().getDisplayMetrics().density);
 		if (avail <= 0) avail = 160; // henüz ölçülmedi: yerleşimden sonra yeniden kurulur
 		Context ctx = getContext();
@@ -564,11 +578,8 @@ public final class YoldaRail extends LinearLayout {
 		if (!home) {
 			Tile back = new Tile("Geri", "Geri", R.drawable.yi_left, v -> a.yoldaBack());
 			Tile hm = new Tile("Ana sayfa", "Ana sayfa", R.drawable.yi_home_fill, v -> a.yoldaGoHome());
-			Tile full = new Tile("Tam ekran", "Tam ekran", R.drawable.expand, v -> a.setYoldaAreaFull(true));
-			if (two) {
-				row(ctx, h, false, back, hm);
-				row(ctx, h, false, full);
-			} else row(ctx, h, true, back, hm, full); // yer dar: üçü tek satırda, yalnız simge
+			Tile full = new Tile("Tam ekran", "Tam ekran", R.drawable.yi_full, v -> a.setYoldaAreaFull(true));
+			row(ctx, Math.max(48, Math.min(64, avail)), true, back, hm, full); // üçü tek satırda, yalnız simge (kullanıcı isteği 27 Ara)
 			return;
 		}
 		Tile eve = new Tile("Eve", "Eve git", R.drawable.yi_home_fill, v -> NavFragment.voiceGo(a, "home", null));
@@ -588,7 +599,7 @@ public final class YoldaRail extends LinearLayout {
 		r.setClipChildren(false);
 		for (Tile x : tiles) {
 			LayoutParams l = new LayoutParams(0, -1, 1f);
-			if ((r.getChildCount() > 0) && !joined) l.leftMargin = dp(STRIP_GAP_DP);
+			if ((r.getChildCount() > 0) && !joined) l.leftMargin = dp(iconOnly ? 6 : STRIP_GAP_DP); // dar sütunda üç simge de 48 dp kalsın
 			r.addView(tile(ctx, x, hdp, iconOnly, tiles.length == 1), l);
 		}
 		LayoutParams rl = joined ? new LayoutParams(-1, 0, 1f) : new LayoutParams(-1, dp(hdp)); // Tek Cam'da satırlar camı tam böler
@@ -623,7 +634,7 @@ public final class YoldaRail extends LinearLayout {
 		ImageView ii = new ImageView(ctx);
 		ii.setImageResource(x.icon());
 		ii.setImageTintList(ColorStateList.valueOf((liquid && !YoldaMetal.on(ctx)) ? 0xFFFFFFFF : YoldaStyle.signal(ctx)));
-		int is = dp(tall ? 26 : iconOnly ? 22 : longName ? 16 : side ? 17 : 19);
+		int is = dp(iconOnly ? 30 : tall ? 26 : longName ? 16 : side ? 17 : 19);
 		r.addView(ii, new LayoutParams(is, is));
 		if (iconOnly) return r;
 		TextView tx = text(ctx, x.label(), 14, true, YoldaStyle.current(ctx).ink);

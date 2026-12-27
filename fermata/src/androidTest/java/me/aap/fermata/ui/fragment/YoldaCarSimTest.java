@@ -2389,6 +2389,99 @@ public class YoldaCarSimTest {
 		return new int[]{c.getLeft(), c.getTop(), c.getWidth(), c.getHeight()};
 	}
 
+	/** Boyu ya da eni 0 kalmış ama içinde görünen parça olan kaplar: satır çökmüş demektir. */
+	private static String collapsed(View v) {
+		if ((v.getVisibility() != View.VISIBLE) || !(v instanceof ViewGroup g)) return "";
+		StringBuilder b = new StringBuilder();
+		boolean flat = (g.getHeight() == 0) && (g.getWidth() > 0);
+		for (int i = 0; i < g.getChildCount(); i++) {
+			View c = g.getChildAt(i);
+			if (flat && (c instanceof ViewGroup x) && (x.getVisibility() == View.VISIBLE) && (x.getChildCount() > 0)) {
+				b.append("çökmüş satır: ").append(c.getContentDescription()).append("; ");
+				break;
+			}
+			b.append(collapsed(c));
+		}
+		return b.toString();
+	}
+
+	/**
+	 * Sayfalar sütunlu hâlde ve tam ekranda (kullanıcı 27 Ara): Kişiler tam ekranda üç sütuna geçince dolmayan satır 0 boya
+	 * iniyor, daireler başlığın üstüne biniyordu. İç sayfada soldaki düğmeler yalnız simge, üçü yan yana.
+	 */
+	@Test
+	public void tamEkranSayfalar() {
+		List<String> fails = new ArrayList<>();
+		List<YoldaCalls.Contact> had = YoldaCalls.favorites(ctx());
+		try {
+			for (String[] k : new String[][]{{"859x396", "metal", "tek"}, {"859x396", "liquid", "pano"}, {"640x360", "classic", "deck"}}) {
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView(k[2]);
+				YoldaCalls.setFavorites(ctx(), List.of(new YoldaCalls.Contact("Hayat ♥", "05550000001", null),
+						new YoldaCalls.Contact("Ayşe Su", "05550000002", null)));
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				for (int id : new int[]{R.id.yolda_contacts_fragment, R.id.yolda_nearby_fragment, R.id.yolda_radar_fragment,
+						R.id.yolda_channels_fragment, R.id.yolda_theme_fragment, R.id.yolda_menu_fragment, R.id.yolda_card_fragment}) {
+					String nm = k[0] + "_" + k[1] + "_" + ctx().getResources().getResourceEntryName(id);
+					onMain(a -> {
+						a.showFragment(id);
+						return null;
+					});
+					waitIdle(1800);
+					for (boolean full : new boolean[]{false, true}) {
+						onMain(a -> {
+							a.setYoldaAreaFull(full);
+							return null;
+						});
+						waitIdle(1000);
+						String why = onMain(a -> {
+							StringBuilder o = new StringBuilder(collapsed(a.getBody()));
+							View tab = byDesc(a.findViewById(R.id.main_activity), "Sütunu göster");
+							if (a.getYoldaRail().getVisibility() == View.VISIBLE) {
+								o.append(railHas(a, "Geri", "Ana sayfa", "Tam ekran"));
+								int y = -1;
+								for (String n : new String[]{"Geri", "Ana sayfa", "Tam ekran"}) {
+									View v = byDesc(a.getYoldaRail(), n);
+									if (v == null) continue;
+									int[] p = new int[2];
+									v.getLocationInWindow(p);
+									if ((y >= 0) && (y != p[1])) o.append(n).append(" aynı satırda değil; ");
+									y = p[1];
+									if (hasText(v)) o.append(n).append(" yazılı; ");
+								}
+							} else if (full && me.aap.fermata.ui.view.YoldaStyle.v5) {
+								if ((tab == null) || !tab.isShown()) o.append("sütunu geri getiren dil yok; ");
+								else o.append(small(tab));
+							}
+							return o.toString();
+						});
+						if (!why.isEmpty()) fails.add(nm + (full ? " tam: " : ": ") + why);
+						if (full || (id == R.id.yolda_contacts_fragment)) shot("sayfa_" + (full ? "tam_" : "") + nm);
+					}
+					onMain(a -> {
+						a.setYoldaAreaFull(false);
+						return null;
+					});
+				}
+			}
+		} finally {
+			YoldaCalls.setFavorites(ctx(), had);
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+			setCarView("deck");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	private static boolean hasText(View v) {
+		if (v instanceof android.widget.TextView t) return t.length() > 0;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i))) return true;
+		return false;
+	}
+
 	/**
 	 * Üst üste gelen uyarılar (kullanıcı 27 Ara): aynı camda sırayla okunur, önemli olan öne geçer; cam ana sayfada ve
 	 * sütunun gizli olduğu tam alanda aynı yerde ve aynı boyda. Yol tarifi şeridi hap biçiminde.

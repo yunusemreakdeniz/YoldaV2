@@ -241,7 +241,8 @@ public class YoldaPlaybackTest {
 				a.getBody().playItem(tv);
 				return null;
 			});
-			assertFalse("Kanal açılınca müziğin sırası bırakılmalı", YoldaMusicPlayer.playingViaYoutube());
+			// video yüzeyi hazırlanınca başlıyor: müzik o anda bırakılıyor
+			assertTrue("Kanal açılınca müziğin sırası bırakılmalı", waitFor(10_000, () -> !YoldaMusicPlayer.playingViaYoutube()));
 			waitIdle(3000);
 			onMain(a -> {
 				a.getMediaSessionCallback().onSkipToNext();
