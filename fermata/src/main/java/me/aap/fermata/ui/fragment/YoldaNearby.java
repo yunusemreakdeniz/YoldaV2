@@ -209,6 +209,57 @@ public final class YoldaNearby {
 		throw new java.io.IOException(why.length() > 0 ? why.toString() : "Overpass yok");
 	}
 
+	/** Yolun önümüzdeki bu kadarında aranır (m); çizgiden en çok {@link #BESIDE} m uzaktaki yerler. */
+	static final int AHEAD = 60_000, BESIDE = 350;
+
+	/** Yolun kalanı boyunca arama: çizgi en çok 90 noktayla gönderilir. */
+	static String alongQuery(YoldaRoute.Plan p, int from, String kind) {
+		int to = Math.min(p.meters(), from + AHEAD);
+		double step = Math.max(200, (to - from) / 88d);
+		StringBuilder b = new StringBuilder();
+		for (double m = from; ; m += step) {
+			double[] q = YoldaRoute.at(p, Math.min(m, to));
+			b.append(String.format(Locale.ROOT, ",%.4f,%.4f", q[0], q[1]));
+			if (m >= to) break;
+		}
+		return String.format(Locale.ROOT, "[out:json][timeout:20];nwr(around:%d%s)[\"amenity\"~\"^(%s)$\"][\"access\"!~\"private|no\"];out center tags 120;", BESIDE, b, kind);
+	}
+
+	/** Yol üstündeki yerler, sırayla: {@link Spot#meters()} kaç metre sonra. Arka planda çağır. */
+	static List<Spot> along(YoldaRoute.Plan p, int from, String kind, String title) throws Exception {
+		String q = alongQuery(p, from, kind);
+		double[] me = YoldaRoute.at(p, from);
+		boolean ev = "charging_station".equals(kind);
+		StringBuilder why = new StringBuilder();
+		for (String s : OVERPASS) {
+			try {
+				String js = YoldaInfo.get(s + "?data=" + URLEncoder.encode(q, "UTF-8"), YoldaInfo.APP_UA);
+				return ahead(p, from, ev ? parse(js, me[0], me[1], true, 200) : parseAmenity(js, me[0], me[1], title, 200), 25);
+			} catch (Exception ex) {
+				if (why.length() > 0) why.append(" · ");
+				why.append(java.net.URI.create(s).getHost()).append(": ").append(brief(ex));
+			}
+		}
+		throw new java.io.IOException(why.length() > 0 ? why.toString() : "Overpass yok");
+	}
+
+	/** Geride kalanlar ve yoldan uzaklar atılır; hangi tarafta olduğu bilgiye yazılır. */
+	static List<Spot> ahead(YoldaRoute.Plan p, int from, List<Spot> in, int n) {
+		List<Spot> out = new ArrayList<>();
+		for (Spot s : in) {
+			YoldaRoute.Snap k = YoldaRoute.snapBefore(p, s.lat(), s.lon(), -1, p.meters());
+			if ((k.off() > BESIDE + 150) || (k.at() < from + 150)) continue;
+			String side = "";
+			if (k.off() > 12) {
+				double a = (YoldaRadarCore.bearing(k.lat(), k.lon(), s.lat(), s.lon()) - k.bearing() + 540) % 360 - 180;
+				side = (a >= 0) ? "sağda" : "solda";
+			}
+			out.add(new Spot(s.name(), s.lat(), s.lon(), k.at() - from, side.isEmpty() ? s.info() : s.info().isEmpty() ? side : (side + " · " + s.info())));
+		}
+		out.sort((x, y) -> Integer.compare(x.meters(), y.meters()));
+		return (out.size() > n) ? new ArrayList<>(out.subList(0, n)) : out;
+	}
+
 	static List<Spot> parseAmenity(String json, double la, double lo, String title, int n) throws Exception {
 		JSONArray el = new JSONObject(json).optJSONArray("elements");
 		List<Spot> out = new ArrayList<>();

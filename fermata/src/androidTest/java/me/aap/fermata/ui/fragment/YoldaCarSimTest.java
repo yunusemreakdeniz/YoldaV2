@@ -1718,6 +1718,19 @@ public class YoldaCarSimTest {
 		List<YoldaNearby.Spot> spots = new ArrayList<>();
 		for (int i = 0; i < 7; i++) spots.add(new YoldaNearby.Spot(new String[]{"Opet", "Shell", "Petrol Ofisi", "BP Kadıköy", "Total", "Aytemiz", "Lukoil"}[i],
 				s0[0] + .006 * Math.cos(i * 1.7), s0[1] + .009 * Math.sin(i * 1.7), 420 + i * 260, (i % 2 == 0) ? "24 saat açık" : ""));
+		List<YoldaNearby.Spot> ahead = new ArrayList<>();
+		for (int i = 0; i < 6; i++) {
+			double[] q = YoldaRoute.at(p, 1500 + i * 900);
+			ahead.add(new YoldaNearby.Spot(new String[]{"Opet", "Shell", "Petrol Ofisi", "BP Kadıköy", "Total", "Aytemiz"}[i], q[0], q[1], 600 + i * 900,
+					(i % 2 == 0) ? "sağda · 24 saat açık" : "solda"));
+		}
+		double[] hq = YoldaRoute.at(p, 2400);
+		List<YoldaRoute.Step> hs = new ArrayList<>(p.steps());
+		int hk = 0;
+		while (hs.get(hk).at() <= 2400) hk++;
+		hs.add(hk, new YoldaRoute.Step(2400, YoldaRoute.STOP, 0, "Shell", false));
+		YoldaRoute.Plan halted = new YoldaRoute.Plan("Ev", p.pts(), p.cum(), p.meters(), 1700, 130, true, hs, p.jams(), p.cams(), 4200, "O-1",
+				new YoldaRoute.Stop("Shell", hq[0], hq[1], 2400));
 		android.content.SharedPreferences np = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
 		String rec = np.getString("nav_recent", null);
 		try {
@@ -1765,6 +1778,18 @@ public class YoldaCarSimTest {
 				android.os.SystemClock.sleep(700);
 				navShot(nm + "_3secenek", "PREVIEW", fails);
 				onMain(a -> {
+					nav(a).tuneForTest(false);
+					nav(a).alongForTest(ahead);
+					return null;
+				});
+				android.os.SystemClock.sleep(700);
+				navShot(nm + "_3yolustu", "PREVIEW", fails);
+				onMain(a -> {
+					a.yoldaBack();
+					return null;
+				});
+				if (!"PREVIEW".equals(onMain(a -> nav(a).modeForTest()))) fails.add(nm + ": Geri yol üstü panelinden önizlemeye dönmedi");
+				onMain(a -> {
 					a.yoldaBack();
 					return null;
 				});
@@ -1785,6 +1810,34 @@ public class YoldaCarSimTest {
 				}
 				navShot(nm + "_4surus", "DRIVE", fails);
 				mapCheck(nm + "_4surus", true, fails);
+				// yol üstünde ara: panel açıkken harita aracı izler; seçilen yer durak olur, uzattığı süre yazar
+				onMain(a -> {
+					nav(a).alongForTest(ahead);
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				navShot(nm + "_4yolustu", "DRIVE", fails);
+				onMain(a -> {
+					nav(a).alongForTest(null);
+					YoldaGuide.restopped(a.getContext(), halted, halted.stop());
+					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 901)[0], YoldaRoute.at(p, 901)[1], 14, -1);
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				if ((YoldaGuide.offer() == null) || !YoldaGuide.offer().stop()) fails.add(nm + ": durak önerilmedi");
+				navShot(nm + "_4durak", "DRIVE", fails);
+				String st = onMain(a -> {
+					YoldaGuide.accept(a.getContext());
+					if (YoldaGuide.pending() == null) return "durak eklenmedi";
+					double[] q = YoldaRoute.at(halted, halted.stop().at() - 10);
+					YoldaGuide.feed(a.getContext(), q[0], q[1], 2, -1);
+					if (YoldaGuide.pending() != null) return "durağa varılınca bitmedi";
+					if (!YoldaGuide.active()) return "durakta yol tarifi kesildi";
+					YoldaGuide.start(a.getContext(), p, "Ev");
+					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 902)[0], YoldaRoute.at(p, 902)[1], 14, -1);
+					return "";
+				});
+				if (!st.isEmpty()) fails.add(nm + ": " + st);
 				// trafik yoklaması: ikinci yol 6 dakika kısa çıktı; kart sığar, kabul edilince yol değişir
 				YoldaRoute.Plan quick = new YoldaRoute.Plan("Ev", fr.pts(), fr.cum(), fr.meters(), 1000, 0, true, fr.steps(), List.of(), List.of(), 0, "Harem Sahil Yolu");
 				onMain(a -> {

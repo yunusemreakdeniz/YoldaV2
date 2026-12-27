@@ -282,4 +282,78 @@ public class YoldaRouteTest {
 		String js = OSRM.replace("[29.0119,41.009]", "[29.0238,41.0]");
 		assertEquals("kalanı başka yol", -1, YoldaGuide.current(p, 1000, YoldaRoute.parseOsrm(js, "Ev")));
 	}
+
+	/** Durak: üç serviste de iki parça uç uca eklenir, durağa varış dönüşlerin arasında, yalnız sonda varış var. */
+	@Test
+	public void durakli() throws Exception {
+		YoldaRoute.Stop via = new YoldaRoute.Stop("Shell", 41.0001, 29.0119, 0);
+		String a = encode(41.0, 29.0, 41.0, 29.0119).replace("\\", "\\\\").replace("\"", "\\\""), b = encode(41.0, 29.0119, 41.009, 29.0119, 41.009, 29.0238).replace("\\", "\\\\").replace("\"", "\\\"");
+		String vh = "{\"trip\":{\"legs\":[{\"shape\":\"" + a + "\",\"maneuvers\":[{\"type\":1,\"length\":1,\"begin_shape_index\":0},{\"type\":4,\"length\":0,\"begin_shape_index\":1}]},"
+				+ "{\"shape\":\"" + b + "\",\"maneuvers\":[{\"type\":1,\"length\":1,\"begin_shape_index\":0},{\"type\":10,\"length\":1,\"begin_shape_index\":1,\"street_names\":[\"Sahil Yolu\"]},"
+				+ "{\"type\":4,\"length\":0,\"begin_shape_index\":2}]}],\"summary\":{\"time\":400}}}";
+		String os = OSRM.replace("{\"distance\":1000,\"name\":\"\",\"ref\":\"D100\"", "{\"distance\":0,\"name\":\"\",\"maneuver\":{\"type\":\"arrive\"}}]},{\"steps\":[{\"distance\":1000,\"name\":\"\",\"ref\":\"D100\"");
+		String tt = "{\"routes\":[{\"summary\":{\"lengthInMeters\":2000,\"travelTimeInSeconds\":300},\"legs\":[{\"points\":[{\"latitude\":41.0,\"longitude\":29.0},{\"latitude\":41.0,\"longitude\":29.0119}]},"
+				+ "{\"points\":[{\"latitude\":41.0,\"longitude\":29.0119},{\"latitude\":41.009,\"longitude\":29.0119}]}],\"guidance\":{\"instructions\":[{\"routeOffsetInMeters\":1000,\"maneuver\":\"WAYPOINT_REACHED\"},"
+				+ "{\"routeOffsetInMeters\":2000,\"maneuver\":\"ARRIVE\"}]}}]}";
+		for (YoldaRoute.Plan q : List.of(YoldaRoute.parseValhalla(vh, "Ev").get(0), YoldaRoute.parseOsrm(os, "Ev").get(0), YoldaRoute.parseTomTom(tt, "Ev").get(0))) {
+			assertEquals(1000, q.stop().at(), 15);
+			YoldaRoute.Plan p = q.named(via);
+			assertEquals("Shell", p.stop().name());
+			assertEquals(41.0001, p.stop().lat(), 1e-9);
+			int stops = 0, ends = 0;
+			for (YoldaRoute.Step s : p.steps()) {
+				if (s.stop()) stops++;
+				if (s.arrive()) ends++;
+			}
+			assertEquals(1, stops);
+			assertEquals(1, ends);
+			YoldaRoute.Step s = YoldaRoute.next(p, 300);
+			assertTrue(s.stop());
+			assertEquals("300 metre sonra durağındasın, Shell", YoldaRoute.say(s, 300));
+			assertEquals("Durağına vardın, Shell", YoldaRoute.say(s, 0));
+			assertTrue("duraktan sonra yol sürer", YoldaRoute.next(p, 1010) != null);
+		}
+		YoldaRoute.Plan v = YoldaRoute.parseValhalla(vh, "Ev").get(0);
+		assertEquals(3000, v.meters(), 30);
+		assertEquals("ortak nokta bir kez", 4, v.size());
+		assertEquals("ikinci parçanın dönüşü yerinde", 2000, v.steps().get(1).at(), 25);
+		assertEquals("Sahil Yolu", v.steps().get(1).road());
+		assertNull("duraksız yolda durak yok", plan().stop());
+		assertTrue(YoldaRoute.tomTomUrl("k", 41, 29, 40, 30, -1, 0, YoldaRoute.Avoid.NONE, via).contains("/41.00000,29.00000:41.00010,29.01190:40.00000,30.00000/"));
+		assertTrue(YoldaRoute.osrmUrl(41, 29, 40, 30, via).contains("29.00000,41.00000;29.01190,41.00010;30.00000,40.00000?"));
+		assertTrue(YoldaRoute.osrmUrl(41, 29, 40, 30, null).endsWith("alternatives=true"));
+		assertTrue(java.net.URLDecoder.decode(YoldaRoute.valhallaUrl(41, 29, 40, 30, -1, 0, YoldaRoute.Avoid.NONE, via), "UTF-8").contains("29.0119"));
+	}
+
+	/** Durağa girilen sokaktan dönülüyorsa konum duraktan sonrasına oturmaz; durunca ya da geçince durak biter. */
+	@Test
+	public void durakGecilir() throws Exception {
+		double[] pts = {41, 29, 41, 29.0119, 41, 29}; // git, aynı yoldan dön
+		YoldaRoute.Plan p = new YoldaRoute.Plan("Ev", pts, YoldaRoute.cum(pts), 2000, 200, 0, false, List.of(), List.of(), List.of());
+		assertEquals(500, YoldaRoute.snapBefore(p, 41, 29.00595, 450, 1000).at(), 15);
+		assertEquals(500, YoldaRoute.snapBefore(p, 41, 29.00595, -1, 1000).at(), 15);
+		YoldaRoute.Stop s = new YoldaRoute.Stop("Shell", 41, 29.0119, 1000);
+		assertFalse("yanından geçiyor", YoldaGuide.reached(s, 80, 14, true, 920));
+		assertTrue("durdu", YoldaGuide.reached(s, 80, 1, false, 0));
+		assertTrue("geçti", YoldaGuide.reached(s, 500, 14, true, 990));
+		assertFalse(YoldaGuide.reached(s, 500, 0, true, 500));
+		assertEquals("4 dk uzatır", NavFragment.longer(-235));
+		assertEquals("Yolu uzatmaz", NavFragment.longer(20));
+	}
+
+	@Test
+	public void yolUstu() throws Exception {
+		YoldaRoute.Plan p = plan(); // 1 km doğuya, 1 km kuzeye
+		String q = YoldaNearby.alongQuery(p, 100, "fuel");
+		assertTrue(q, q.contains("around:350,41.0000,29.0012,") && q.contains(",41.0090,29.0119)[") && q.contains("^(fuel)$"));
+		List<YoldaNearby.Spot> l = YoldaNearby.ahead(p, 300, List.of(
+				new YoldaNearby.Spot("Kuzeyde", 41.0045, 29.0129, 0, "24 saat açık"), new YoldaNearby.Spot("Geride", 41.0003, 29.001, 0, ""),
+				new YoldaNearby.Spot("Uzakta", 41.0045, 29.03, 0, ""), new YoldaNearby.Spot("Doğuda", 41.0008, 29.008, 0, "")), 9);
+		assertEquals(2, l.size());
+		assertEquals("Doğuda", l.get(0).name());
+		assertEquals("solda", l.get(0).info());
+		assertEquals(372, l.get(0).meters(), 15);
+		assertEquals("sağda · 24 saat açık", l.get(1).info());
+		assertEquals(1200, l.get(1).meters(), 25);
+	}
 }

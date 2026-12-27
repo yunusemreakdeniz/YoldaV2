@@ -58,7 +58,7 @@ public final class YoldaTurn extends Drawable {
 		c.translate(getBounds().left, getBounds().top);
 		c.scale(getBounds().width() / 24f, getBounds().height() / 24f); // 24 birimlik kutuda çizilir
 		path.rewind();
-		if (step.arrive()) {
+		if (step.arrive() || step.stop()) {
 			r.set(6, 3, 18, 15);
 			path.arcTo(r, 145, 250, true);
 			path.quadTo(14.5f, 18, 12, 21.5f);

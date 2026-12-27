@@ -631,6 +631,14 @@ public final class YoldaMap extends View {
 		invalidate();
 	}
 
+	/** Sürerken yol üstündeki yerler: harita aracı izlemeyi sürdürür. */
+	public void setAhead(List<YoldaNearby.Spot> list, @Nullable Drawable icon) {
+		spots = list;
+		spotIcon = icon;
+		chosen = null;
+		invalidate();
+	}
+
 	public void choose(@Nullable YoldaNearby.Spot s) {
 		chosen = s;
 		invalidate();
@@ -1068,7 +1076,7 @@ public final class YoldaMap extends View {
 				trace(main, Math.max(j.from(), at), Math.min(j.to(), reach));
 				stroke(c, jam(j.level()), 12 * d);
 			}
-			if ((turn != null) && !turn.arrive() && (turn.at() > at) && (turn.at() < reach)) arrow(c, pm, at);
+			if ((turn != null) && !turn.arrive() && !turn.stop() && (turn.at() > at) && (turn.at() < reach)) arrow(c, pm, at);
 			return false;
 		}
 		float p = YoldaMotion.motionOn() ? Math.min(1, (now - routeAt) / 1100f) : 1, e = 1 - (float) Math.pow(1 - p, 3);
@@ -1171,6 +1179,8 @@ public final class YoldaMap extends View {
 			for (YoldaRoute.Cam k : main.plan.cams()) if (!driving || (k.at() >= passed)) spot(out, wx(k.cam().lon()), wy(k.cam().lat()), 17, 17);
 			int n = main.x.length - 1;
 			spot(out, main.x[n], main.y[n], 17, 44);
+			YoldaRoute.Stop st = main.plan.stop();
+			if ((st != null) && (!driving || (passed < st.at()))) spot(out, wx(st.lon()), wy(st.lat()), 15, 38);
 			if (!driving) spot(out, main.x[0], main.y[0], 12, 12);
 		}
 		for (YoldaNearby.Spot s : spots) spot(out, wx(s.lon()), wy(s.lat()), 15, 38);
@@ -1199,6 +1209,11 @@ public final class YoldaMap extends View {
 			if (!driving) {
 				screen(main.x[0], main.y[0]);
 				dot(c, p2[0], p2[1], false);
+			}
+			YoldaRoute.Stop st = main.plan.stop();
+			if ((st != null) && (!driving || (passed < st.at()))) {
+				screen(wx(st.lon()), wy(st.lat()));
+				if (!off(40)) drop(c, p2[0], p2[1], stopIcon(), 1);
 			}
 			screen(main.x[n], main.y[n]);
 			if (!off(60)) drop(c, p2[0], p2[1], null, 1.15f);
@@ -1265,6 +1280,18 @@ public final class YoldaMap extends View {
 		ink.setColor(0xFF101014);
 		ink.setTextSize(((limit >= 100) ? 11 : 13.5f) * d);
 		c.drawText(Integer.toString(limit), x, y - (ink.ascent() + ink.descent()) / 2, ink);
+	}
+
+	@Nullable
+	private Drawable stopIcon;
+
+	@Nullable
+	private Drawable stopIcon() {
+		if (stopIcon == null) {
+			stopIcon = getContext().getDrawable(me.aap.fermata.R.drawable.yi_pause);
+			if (stopIcon != null) stopIcon = stopIcon.mutate();
+		}
+		return stopIcon;
 	}
 
 	/** Damla: hedef (içi noktalı) ya da yer (içinde simgesi). */

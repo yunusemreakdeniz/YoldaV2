@@ -129,6 +129,25 @@ public class YoldaTelefonTest {
 		}
 	}
 
+	/** Ana ekrandaki simgenin rengi telefonda Görünüm sayfasından seçilir (araçta bu satır yok). */
+	@Test
+	public void simgeRengiSecilir() {
+		onMain(a -> {
+			YoldaMenuFragment.open(a, YoldaMenuFragment.LOOK);
+			return null;
+		});
+		SystemClock.sleep(1500);
+		shot("tel_gorunum");
+		boolean ok = onMain(a -> {
+			View v = byText(a.getActiveFragment().getView(), "Telefondaki simge");
+			while ((v != null) && !v.isClickable()) v = (v.getParent() instanceof View p) ? p : null;
+			return (v != null) && v.performClick();
+		});
+		assertTrue("Telefondaki simge satırı yok ya da tıklanmıyor", ok);
+		SystemClock.sleep(1500);
+		shot("tel_simge_sec");
+	}
+
 	/** Uygulamanın alanı kamera çentiği yüzünden ekrandan darken de radar uyarısı içinde kalır (sağdan taşıyordu). */
 	@Test
 	public void uyariCentikliEkranda() {

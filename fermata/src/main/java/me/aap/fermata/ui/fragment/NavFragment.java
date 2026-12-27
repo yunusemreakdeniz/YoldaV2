@@ -116,6 +116,17 @@ public class NavFragment extends MainActivityFragment {
 	private Kind kind;
 	@Nullable
 	private List<YoldaNearby.Spot> spots;
+	// yol üstü: sürerken ya da önizlemede açık panel, sonuçları ve (önizlemede) seçilen durak
+	private boolean along;
+	private int alongKind, alongSeq;
+	@Nullable
+	private List<YoldaNearby.Spot> alongSpots;
+	@Nullable
+	private String alongError;
+	@Nullable
+	private YoldaRoute.Stop via;
+	/** Yol üstünde aranan türler ({@link #KINDS} sırası; otopark hedefte aranır). */
+	private static final int[] ALONG = {0, 2, 3, 4};
 	// sürüş
 	@Nullable
 	private ImageView turnIcon;
@@ -318,6 +329,10 @@ public class NavFragment extends MainActivityFragment {
 				show(Mode.EXPLORE);
 				return true;
 			}
+			if (along) {
+				alongClose();
+				return true;
+			}
 			if ((mode == Mode.PREVIEW) || (mode == Mode.LIST)) {
 				close();
 				return true;
@@ -432,7 +447,8 @@ public class NavFragment extends MainActivityFragment {
 
 			@Override
 			public void onSpot(YoldaNearby.Spot s) {
-				pick(s);
+				if (along) alongPick(s);
+				else pick(s);
 			}
 
 			@Override
@@ -482,6 +498,7 @@ public class NavFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		mode = m;
 		if (m != Mode.EXPLORE) saving = null;
+		if ((m != Mode.DRIVE) && (m != Mode.PREVIEW)) along = false;
 		over.removeAllViews();
 		input = null;
 		sugBox = null;
@@ -505,7 +522,13 @@ public class NavFragment extends MainActivityFragment {
 				refreshPreview();
 				route();
 			}
-			case DRIVE -> drive(ctx);
+			case DRIVE -> {
+				drive(ctx);
+				if (along) {
+					panel(ctx);
+					fillAlong();
+				}
+			}
 			case MIRROR -> mirror(ctx);
 		}
 		if (!YoldaMotion.motionOn()) return;
@@ -551,6 +574,8 @@ public class NavFragment extends MainActivityFragment {
 		spots = null;
 		kind = null;
 		waiting = false;
+		along = false;
+		via = null;
 		if (map == null) return;
 		if (!YoldaMapsNav.active()) YoldaRouteWeather.clear();
 		map.setRoute(null, null, 0, 0, 0, 0);
@@ -1035,12 +1060,16 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Panelin başlık satırı: ad ve kapat. */
 	private LinearLayout head(Context ctx, String title) {
+		return head(ctx, title, this::close);
+	}
+
+	private LinearLayout head(Context ctx, String title, Runnable shut) {
 		LinearLayout h = YoldaKit.hbox(ctx);
 		TextView t = YoldaKit.text(ctx, title, 18, true, 0xFFFFFFFF);
 		t.setMaxLines(2);
 		t.setEllipsize(TextUtils.TruncateAt.END);
 		h.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
-		h.addView(YoldaKit.round(ctx, R.drawable.yi_close, "Kapat", YoldaKit.Kind.GHOST, 48, v -> close()));
+		h.addView(YoldaKit.round(ctx, R.drawable.yi_close, "Kapat", YoldaKit.Kind.GHOST, 48, v -> shut.run()));
 		return h;
 	}
 
@@ -1135,6 +1164,126 @@ public class NavFragment extends MainActivityFragment {
 		show(Mode.LIST);
 	}
 
+	// ---- yol üstünde ----
+
+	/** Benzin, şarj, yemek ve kafe: yolun önümüzdeki bölümünde, sırayla. Seçilen yer durak olur. */
+	private void alongOpen() {
+		along = true;
+		if (mode == Mode.DRIVE) show(Mode.DRIVE);
+		alongFind(alongKind);
+	}
+
+	private void alongClose() {
+		along = false;
+		alongSeq++;
+		alongSpots = null;
+		alongError = null;
+		if (map != null) map.setAhead(new ArrayList<>(), null);
+		if (mode == Mode.DRIVE) show(Mode.DRIVE);
+		else refreshPreview();
+	}
+
+	@Nullable
+	private YoldaRoute.Plan alongPlan() {
+		if (mode == Mode.DRIVE) return YoldaGuide.plan();
+		return ((plans == null) || plans.isEmpty()) ? null : plans.get(sel);
+	}
+
+	private void alongFind(int k) {
+		int n = ++alongSeq;
+		alongKind = k;
+		alongSpots = null;
+		alongError = null;
+		fillAlong();
+		YoldaRoute.Plan p = alongPlan();
+		if (p == null) return;
+		int from = (mode == Mode.DRIVE) ? YoldaGuide.progress() : 0;
+		Kind kd = KINDS[ALONG[k]];
+		NET.submit(() -> {
+			List<YoldaNearby.Spot> l = null;
+			String err = null;
+			try {
+				l = YoldaNearby.along(p, from, kd.amenity(), kd.title());
+				if (l.isEmpty()) err = (p.meters() - from > YoldaNearby.AHEAD) ? "Önündeki 60 km'de yol üstünde bulunamadı" : "Yol üstünde bulunamadı";
+			} catch (Throwable ex) {
+				err = "Yerler alınamadı · internetini kontrol et";
+				YoldaLog.add("Yol üstünde (" + kd.title() + "): " + ex.getMessage());
+			}
+			List<YoldaNearby.Spot> res = l;
+			String e = err;
+			App.get().getHandler().post(() -> {
+				if ((n != alongSeq) || !along || !isAdded() || (map == null)) return;
+				alongSpots = res;
+				alongError = e;
+				fillAlong();
+			});
+		});
+	}
+
+	private void fillAlong() {
+		LinearLayout p = panel;
+		if ((p == null) || !along || (getContext() == null)) return;
+		Context ctx = requireContext();
+		p.removeAllViews();
+		p.addView(head(ctx, "Yol üstünde", this::alongClose));
+		String[] names = new String[ALONG.length];
+		for (int i = 0; i < names.length; i++) names[i] = KINDS[ALONG[i]].title();
+		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+		sl.topMargin = dp(6);
+		sl.bottomMargin = dp(6);
+		p.addView(YoldaKit.segmented(ctx, names, alongKind, this::alongFind), sl);
+		LinearLayout l = YoldaKit.vbox(ctx);
+		p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
+		YoldaRoute.Stop now = (mode == Mode.DRIVE) ? YoldaGuide.pending() : via;
+		if (now != null) l.addView(YoldaKit.row(ctx, R.drawable.yi_close, YoldaKit.BAD, "Durağı kaldır", now.name(), null, v -> {
+			if (mode == Mode.DRIVE) {
+				YoldaGuide.dropStop(ctx);
+				alongClose();
+			} else stopAt(null);
+		}));
+		boolean none = (alongSpots == null) || alongSpots.isEmpty();
+		if (none) YoldaKit.add(l, YoldaKit.text(ctx, (alongError != null) ? alongError : "Aranıyor…", 16, false, 0xE6FFFFFF), 8);
+		else for (YoldaNearby.Spot s : alongSpots) {
+			l.addView(YoldaKit.row(ctx, 0, 0, s.name(), s.info().isEmpty() ? null : s.info(),
+					YoldaKit.one(ctx, YoldaPlaceSuggest.distance(s.meters()), 15, true, accent(ctx)), v -> alongPick(s)));
+		}
+		alongPins();
+	}
+
+	private void alongPins() {
+		if ((map == null) || (getContext() == null)) return;
+		Drawable d = requireContext().getDrawable(pinIcon(KINDS[ALONG[alongKind]].icon()));
+		map.setAhead((alongSpots == null) ? new ArrayList<>() : alongSpots, (d == null) ? null : d.mutate());
+	}
+
+	private void alongPick(YoldaNearby.Spot s) {
+		if (mode != Mode.DRIVE) {
+			stopAt(new YoldaRoute.Stop(s.name(), s.lat(), s.lon(), 0));
+			return;
+		}
+		Context ctx = requireContext();
+		alongClose();
+		YoldaGuide.addStop(ctx, s.name(), s.lat(), s.lon());
+	}
+
+	/** Önizlemede durak seçildi (null: kaldırıldı): yollar yeniden sorulur. */
+	private void stopAt(@Nullable YoldaRoute.Stop s) {
+		via = s;
+		plans = null;
+		alongClose();
+		if (map != null) map.setRoute(null, null, 0, 0, 0, 0);
+		request();
+	}
+
+	/** Durak satırı: ekli değilse ekler, ekliyse adını yazar. */
+	private View stopRow(Context ctx) {
+		return YoldaKit.row(ctx, R.drawable.yi_add_location, accent(ctx), (via == null) ? "Durak ekle" : via.name(),
+				(via == null) ? "Yol üstünde benzin, şarj, yemek" : "Durak · değiştir ya da kaldır", null, v -> {
+					tuning = false;
+					alongOpen();
+				});
+	}
+
 	// ---- önizleme ----
 
 	/** Hedefe giden yolları göster. */
@@ -1154,6 +1303,8 @@ public class NavFragment extends MainActivityFragment {
 		plans = null;
 		sel = 0;
 		tuning = false;
+		along = false;
+		via = null;
 		error = null;
 		if (map != null) {
 			map.setSpots(new ArrayList<>(), null, 0, 0, 0, 0);
@@ -1174,11 +1325,12 @@ public class NavFragment extends MainActivityFragment {
 		if (me == null) return; // konum gelince yeniden (onGuide)
 		Context app = requireContext().getApplicationContext();
 		String d = target;
+		YoldaRoute.Stop stop = via;
 		NET.submit(() -> {
 			List<YoldaRoute.Plan> l = null;
 			String err = null;
 			try {
-				l = YoldaRoute.options(app, d, me[0], me[1]);
+				l = YoldaRoute.options(app, d, me[0], me[1], stop);
 			} catch (java.io.FileNotFoundException ex) {
 				err = ex.getMessage();
 			} catch (Throwable ex) {
@@ -1222,6 +1374,10 @@ public class NavFragment extends MainActivityFragment {
 		LinearLayout p = panel;
 		if ((p == null) || (mode != Mode.PREVIEW) || !isAdded()) return;
 		Context ctx = requireContext();
+		if (along) { // hava bilgisi gelince yerler listesi bozulmasın
+			fillAlong();
+			return;
+		}
 		p.removeAllViews();
 		if (tuning) {
 			tune(ctx, p);
@@ -1268,6 +1424,7 @@ public class NavFragment extends MainActivityFragment {
 		fact(ctx, info, R.drawable.yi_camera, (n > 0) ? 0xFFFF6B5E : 0xFF4ADE80, (n == 0) ? "Yolda radar yok" : (n + " radar · ilki " + YoldaRoute.dist(a.cams().get(0).at())));
 		String w = weatherOf();
 		if (w != null) fact(ctx, info, R.drawable.yi_rain, 0xFF8EC5FF, w);
+		info.addView(stopRow(ctx));
 		LinearLayout go = YoldaKit.hbox(ctx);
 		boolean slim = (wide() ? panelW() : (root.getWidth() - dp(24))) < dp(280); // yanında iki yuvarlak düğme var: yazı kesilmesin
 		TextView st = YoldaKit.pill(ctx, "Yola çık", YoldaKit.Kind.PRIMARY, slim ? 0 : R.drawable.yi_nav, v -> start(a));
@@ -1362,6 +1519,7 @@ public class NavFragment extends MainActivityFragment {
 		p.addView(head(ctx, "Yol seçenekleri"));
 		LinearLayout l = YoldaKit.vbox(ctx);
 		p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
+		if ((plans != null) && !plans.isEmpty()) l.addView(stopRow(ctx));
 		avoidRows(ctx, l, this::refreshPreview);
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(56));
 		lp.topMargin = dp(8);
@@ -1457,6 +1615,8 @@ public class NavFragment extends MainActivityFragment {
 	private void start(YoldaRoute.Plan p) {
 		Context ctx = requireContext();
 		if (YoldaRouteRadars.parseLatLon(target) == null) YoldaRouteRadars.onDestination(ctx, target); // rotanın resmi radarları
+		along = false;
+		via = null;
 		mode = Mode.DRIVE; // başlarken gelen ilk bilgi sürüş ekranına
 		if (YoldaMapsNav.fromMaps()) YoldaGuide.follow(ctx, p, targetName); // Haritalar da konuşuyor: iki ses olmasın
 		else YoldaGuide.start(ctx, p, targetName);
@@ -1473,7 +1633,7 @@ public class NavFragment extends MainActivityFragment {
 		turn.setPadding(dp(14), dp(10), dp(18), dp(10));
 		turn.setMinimumHeight(dp(84));
 		glass(turn, 24);
-		int tw = wide ? Math.min(dp(380), w - m * 3 - dp(52)) : (w - m * 3 - dp(52));
+		int tw = wide ? Math.min(dp(380), w - m * 3 - (along ? panelW() : dp(52))) : (w - m * 3 - dp(52));
 		boolean slim = tw < dp(310); // çıkış numarası mesafenin yanına sığmaz: okun altına
 		turnIcon = new ImageView(ctx);
 		LinearLayout ic = YoldaKit.vbox(ctx);
@@ -1539,8 +1699,12 @@ public class NavFragment extends MainActivityFragment {
 			routesBtn = round(ctx, R.drawable.yi_routes, "Başka yollar", v -> YoldaGuide.others(ctx));
 			((LinearLayout.LayoutParams) routesBtn.getLayoutParams()).topMargin = dp(8);
 			side.addView(routesBtn);
+			ImageView al = round(ctx, R.drawable.yi_add_location, "Yol üstünde ara, durak ekle", v -> alongOpen());
+			((LinearLayout.LayoutParams) al.getLayoutParams()).topMargin = dp(8);
+			if (along) al.setVisibility(View.GONE);
+			side.addView(al);
 		} else routesBtn = null;
-		over.addView(side, at(-2, -2, Gravity.TOP | Gravity.END, 0, top, m, 0));
+		if (!along || !wide) over.addView(side, at(-2, -2, Gravity.TOP | Gravity.END, 0, top, m, 0));
 		offerBox = YoldaKit.vbox(ctx);
 		offerBox.setPadding(dp(16), dp(12), dp(12), dp(12));
 		offerBox.setClickable(true);
@@ -1568,7 +1732,7 @@ public class NavFragment extends MainActivityFragment {
 			mirrorOff = false;
 			YoldaGuide.stop();
 		}));
-		over.addView(pill, at(-2, dp(56), Gravity.BOTTOM | Gravity.START, m, 0, 0, bot));
+		if (!along || wide) over.addView(pill, at(-2, dp(56), Gravity.BOTTOM | Gravity.START, m, 0, 0, bot));
 
 		camPill = YoldaKit.one(ctx, "", 16, true, 0xFFFFFFFF);
 		camPill.setGravity(Gravity.CENTER);
@@ -1585,7 +1749,7 @@ public class NavFragment extends MainActivityFragment {
 			camPill.setCompoundDrawablesRelative(cd, null, null, null);
 			camPill.setCompoundDrawablePadding(dp(8));
 		}
-		over.addView(camPill, wide ? at(-2, dp(52), Gravity.BOTTOM | Gravity.END, 0, 0, m, bot + dp(16))
+		if (!along) over.addView(camPill, wide ? at(-2, dp(52), Gravity.BOTTOM | Gravity.END, 0, 0, m, bot + dp(16))
 				: at(-2, dp(52), Gravity.BOTTOM | Gravity.START, m, 0, 0, bot + dp(64)));
 		map.setCredit(0, bot - dp(8));
 		map.drive(p, YoldaGuide::position);
@@ -1711,7 +1875,7 @@ public class NavFragment extends MainActivityFragment {
 		if ((s != null) && (s != shownStep)) {
 			shownStep = s;
 			turnIcon.setImageDrawable(new YoldaTurn(s, YoldaMap.glow(ctx)));
-			turnRoad.setText(s.arrive() ? targetLabel() : s.road().isEmpty() ? YoldaRoute.verb(s) : s.road());
+			turnRoad.setText(s.arrive() ? targetLabel() : s.stop() ? ("Durak · " + s.road()) : s.road().isEmpty() ? YoldaRoute.verb(s) : s.road());
 			turnIcon.setContentDescription(YoldaRoute.verb(s));
 			map.setTurn(s);
 			YoldaRoute.Step t = YoldaRoute.next(p, s.at());
@@ -1750,18 +1914,21 @@ public class NavFragment extends MainActivityFragment {
 			return;
 		}
 		turnThen.setVisibility(View.GONE); // ikisi birden küçük ekrana sığmaz
-		offerBox.addView(YoldaKit.text(ctx, difference(o.gain()), 19, true, 0xFFFFFFFF));
 		YoldaRoute.Plan p = o.plan();
+		boolean stop = o.stop() && (p.stop() != null);
+		offerBox.addView(YoldaKit.text(ctx, stop ? longer(o.gain()) : difference(o.gain()), 19, true, 0xFFFFFFFF));
 		String paid = toll(p, true);
-		offerBox.addView(YoldaKit.text(ctx, (p.via().isEmpty() ? "" : (p.via() + (wide() ? " · " : "\n"))) + (wide() ? (YoldaRoute.dist(p.meters()) + " · ") : "") + "varış " + YoldaRoute.arrive(p.seconds())
+		if (stop) offerBox.addView(YoldaKit.text(ctx, p.stop().name() + (wide() ? " · " : "\n") + YoldaRoute.dist(p.stop().at()) + " sonra · varış " + YoldaRoute.arrive(p.seconds()),
+				15, false, 0xE6FFFFFF));
+		else offerBox.addView(YoldaKit.text(ctx, (p.via().isEmpty() ? "" : (p.via() + (wide() ? " · " : "\n"))) + (wide() ? (YoldaRoute.dist(p.meters()) + " · ") : "") + "varış " + YoldaRoute.arrive(p.seconds())
 				+ ((paid == null) ? "" : p.paid() ? " · ücretli" : " · ücretsiz"), 15, false, 0xE6FFFFFF));
 		LinearLayout b = YoldaKit.hbox(ctx);
-		TextView yes = YoldaKit.pill(ctx, "Bu yola geç", YoldaKit.Kind.PRIMARY, 0, v -> YoldaGuide.accept(ctx));
+		TextView yes = YoldaKit.pill(ctx, stop ? "Durak ekle" : "Bu yola geç", YoldaKit.Kind.PRIMARY, 0, v -> YoldaGuide.accept(ctx));
 		yes.setPadding(dp(10), 0, dp(10), 0);
 		b.addView(yes, new LinearLayout.LayoutParams(0, dp(52), 1.5f));
 		LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(0, dp(52), 1f);
 		kl.leftMargin = dp(8);
-		b.addView(YoldaKit.pill(ctx, "Kal", YoldaKit.Kind.GHOST, 0, v -> YoldaGuide.refuse()), kl);
+		b.addView(YoldaKit.pill(ctx, stop ? "Vazgeç" : "Kal", YoldaKit.Kind.GHOST, 0, v -> YoldaGuide.refuse()), kl);
 		LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(52));
 		bl.topMargin = dp(10);
 		offerBox.addView(b, bl);
@@ -1769,6 +1936,12 @@ public class NavFragment extends MainActivityFragment {
 			offerBox.setAlpha(0);
 			offerBox.animate().alpha(1).setDuration(260).start();
 		}
+	}
+
+	/** Durağın yolu ne kadar uzattığı. */
+	static String longer(int gain) {
+		int m = Math.round(-gain / 60f);
+		return (m <= 0) ? "Yolu uzatmaz" : (YoldaRoute.time(m * 60) + " uzatır");
 	}
 
 	/** "6 dk daha hızlı yol" / "4 dk daha uzun yol" / "Aynı sürede başka yol". */
@@ -1798,6 +1971,7 @@ public class NavFragment extends MainActivityFragment {
 		YoldaRoute.Plan p = YoldaGuide.plan();
 		if ((mode != Mode.DRIVE) || (map == null) || (p == null)) return;
 		map.drive(p, YoldaGuide::position);
+		if (along) alongPins();
 		if (recenter != null) recenter.setVisibility(View.GONE);
 	};
 
@@ -1808,6 +1982,7 @@ public class NavFragment extends MainActivityFragment {
 		if (mode == Mode.DRIVE) {
 			YoldaRoute.Plan p = YoldaGuide.plan();
 			if (p == null) { // varıldı ya da bitirildi
+				along = false;
 				map.setRoute(null, null, 0, 0, 0, 0);
 				show(Mode.EXPLORE);
 				map.center(true);
@@ -1971,6 +2146,23 @@ public class NavFragment extends MainActivityFragment {
 	void tuneForTest(boolean on) {
 		tuning = on;
 		refreshPreview();
+	}
+
+	/** Test: yol üstü paneli hazır yerlerle (ağ yok). */
+	@VisibleForTesting
+	void alongForTest(@Nullable List<YoldaNearby.Spot> l) {
+		if (l == null) {
+			alongClose();
+			return;
+		}
+		along = true;
+		if (mode == Mode.DRIVE) show(Mode.DRIVE);
+		alongSeq++;
+		alongKind = 0;
+		alongSpots = l;
+		alongError = null;
+		if (mode == Mode.DRIVE) fillAlong();
+		else refreshPreview();
 	}
 
 	@VisibleForTesting
