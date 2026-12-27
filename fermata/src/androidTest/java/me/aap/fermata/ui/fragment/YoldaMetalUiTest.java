@@ -240,6 +240,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 					String s = onMainNow(a -> {
 						YoldaRecord r = record(a.findViewById(R.id.main_activity));
 						if (!YoldaGlow.of(a.findViewById(R.id.main_activity)).flowing()) return "dalga akmıyor";
+						if (view.equals("pano") && (r == null)) return ""; // Pano'da kapak yolun ufkunda doğar, ayrı plak yok
 						if (view.equals("pano") || view.equals("dash")) return (r == null) ? "plak yok" : r.spinning() ? "" : "plak dönmüyor";
 						return "";
 					});

@@ -1001,7 +1001,7 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private int panelH() {
-		return wide() ? (root.getHeight() - dp(24)) : Math.min(dp(400), Math.round(root.getHeight() * .56f));
+		return wide() ? (root.getHeight() - dp(24)) : Math.min(dp(404), Math.round(root.getHeight() * .6f));
 	}
 
 	private void panel(Context ctx) {
@@ -1245,13 +1245,17 @@ public class NavFragment extends MainActivityFragment {
 		info.addView(YoldaKit.text(ctx, YoldaRoute.dist(a.meters()) + (a.via().isEmpty() ? "" : (" · " + a.via())) + (!a.live() ? " · trafik hariç" : (a.delay() < 60) ? " · trafik açık"
 				: (" · trafik +" + YoldaRoute.time(a.delay()))), 15, false, 0xE6FFFFFF));
 		String paid = toll(a, YoldaRoute.avoid(ctx).toll());
-		if (paid != null) fact(ctx, info, R.drawable.yi_currency, a.paid() ? 0xFFFFC44D : 0xFF4ADE80, paid);
+		boolean onTiles = (plans.size() > 1) && tileNote(plans, sel).startsWith("Ücret"); // kutuda zaten yazıyor
+		if ((paid != null) && !onTiles) fact(ctx, info, R.drawable.yi_currency, a.paid() ? 0xFFFFC44D : 0xFF4ADE80, paid);
 		int n = a.cams().size();
 		fact(ctx, info, R.drawable.yi_camera, (n > 0) ? 0xFFFF6B5E : 0xFF4ADE80, (n == 0) ? "Yolda radar yok" : (n + " radar · ilki " + YoldaRoute.dist(a.cams().get(0).at())));
 		String w = weatherOf();
 		if (w != null) fact(ctx, info, R.drawable.yi_rain, 0xFF8EC5FF, w);
 		LinearLayout go = YoldaKit.hbox(ctx);
-		go.addView(YoldaKit.pill(ctx, "Yola çık", YoldaKit.Kind.PRIMARY, R.drawable.yi_nav, v -> start(a)), new LinearLayout.LayoutParams(0, dp(56), 1f));
+		boolean slim = (wide() ? panelW() : (root.getWidth() - dp(24))) < dp(280); // yanında iki yuvarlak düğme var: yazı kesilmesin
+		TextView st = YoldaKit.pill(ctx, "Yola çık", YoldaKit.Kind.PRIMARY, slim ? 0 : R.drawable.yi_nav, v -> start(a));
+		if (slim) st.setPadding(dp(8), 0, dp(8), 0);
+		go.addView(st, new LinearLayout.LayoutParams(0, dp(56), 1f));
 		ImageView g = YoldaKit.round(ctx, R.drawable.yi_globe, (waze(ctx) ? "Waze" : "Google Haritalar") + "'da aç", YoldaKit.Kind.GHOST, 56, v -> outside(ctx));
 		((LinearLayout.LayoutParams) g.getLayoutParams()).leftMargin = dp(8);
 		go.addView(g);
@@ -1284,13 +1288,13 @@ public class NavFragment extends MainActivityFragment {
 			String tm = YoldaRoute.time(plans.get(i).seconds()), nt = tileNote(plans, i);
 			LinearLayout t = YoldaKit.vbox(ctx);
 			t.setGravity(Gravity.CENTER);
-			t.setPadding(dp(6), 0, dp(6), 0);
+			t.setPadding(dp(3), 0, dp(3), 0);
 			GradientDrawable g = new GradientDrawable();
 			g.setCornerRadius(dp(16));
 			g.setColor(on ? YoldaStyle.alpha(accent(ctx), .30f) : 0x1FFFFFFF);
 			if (on) g.setStroke(dp(2), accent(ctx));
 			t.setBackground(g);
-			TextView a = YoldaKit.one(ctx, tm, 17, true, 0xFFFFFFFF), b = YoldaKit.one(ctx, nt, 14, false, 0xE6FFFFFF);
+			TextView a = YoldaKit.one(ctx, tileTime(plans.get(i).seconds()), 17, true, 0xFFFFFFFF), b = YoldaKit.one(ctx, nt.replaceFirst(" sa (\\d+) dk$", " sa $1"), 14, false, 0xE6FFFFFF);
 			a.setGravity(Gravity.CENTER);
 			b.setGravity(Gravity.CENTER);
 			t.addView(a, new LinearLayout.LayoutParams(-1, -2));
@@ -1306,6 +1310,12 @@ public class NavFragment extends MainActivityFragment {
 			r.addView(t, lp);
 		}
 		return r;
+	}
+
+	/** Dar kutuda süre: "24 dk", "1 sa 12". Tamamı erişilebilirlik adında. */
+	static String tileTime(int sec) {
+		String s = YoldaRoute.time(sec);
+		return s.contains(" sa ") ? s.substring(0, s.length() - 3) : s;
 	}
 
 	static String tileNote(List<YoldaRoute.Plan> l, int i) {
@@ -1684,10 +1694,12 @@ public class NavFragment extends MainActivityFragment {
 		offerBox.addView(YoldaKit.text(ctx, difference(o.gain()), 19, true, 0xFFFFFFFF));
 		YoldaRoute.Plan p = o.plan();
 		String paid = toll(p, true);
-		offerBox.addView(YoldaKit.text(ctx, (p.via().isEmpty() ? "" : (p.via() + " · ")) + YoldaRoute.dist(p.meters()) + " · varış " + YoldaRoute.arrive(p.seconds())
+		offerBox.addView(YoldaKit.text(ctx, (p.via().isEmpty() ? "" : (p.via() + (wide() ? " · " : "\n"))) + YoldaRoute.dist(p.meters()) + " · varış " + YoldaRoute.arrive(p.seconds())
 				+ ((paid == null) ? "" : p.paid() ? " · ücretli" : " · ücretsiz"), 15, false, 0xE6FFFFFF));
 		LinearLayout b = YoldaKit.hbox(ctx);
-		b.addView(YoldaKit.pill(ctx, "Bu yola geç", YoldaKit.Kind.PRIMARY, 0, v -> YoldaGuide.accept(ctx)), new LinearLayout.LayoutParams(0, dp(52), 1.3f));
+		TextView yes = YoldaKit.pill(ctx, "Bu yola geç", YoldaKit.Kind.PRIMARY, 0, v -> YoldaGuide.accept(ctx));
+		yes.setPadding(dp(10), 0, dp(10), 0);
+		b.addView(yes, new LinearLayout.LayoutParams(0, dp(52), 1.5f));
 		LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(0, dp(52), 1f);
 		kl.leftMargin = dp(8);
 		b.addView(YoldaKit.pill(ctx, "Kal", YoldaKit.Kind.GHOST, 0, v -> YoldaGuide.refuse()), kl);

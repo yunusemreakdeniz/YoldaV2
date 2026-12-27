@@ -219,6 +219,8 @@ public class YoldaRouteTest {
 		assertEquals("ücretsizi de ücretliyse eklenmez", 2, YoldaRoute.withFree(t, List.of(with(3000, 7000))).size());
 		assertEquals("En hızlı", NavFragment.tileNote(t, 0));
 		assertEquals("+8 dk", NavFragment.tileNote(t, 1));
+		assertEquals("1 sa 12", NavFragment.tileTime(4320));
+		assertEquals("24 dk", NavFragment.tileTime(1440));
 		assertFalse("ücreti bilinmeyen yol ücretli sayılmaz", YoldaRoute.needsFree(List.of(with(900, -1))));
 		assertNull(NavFragment.toll(with(900, -1), true));
 		assertEquals("Ücretli yol · 8,0 km", NavFragment.toll(with(900, 8000), false));
