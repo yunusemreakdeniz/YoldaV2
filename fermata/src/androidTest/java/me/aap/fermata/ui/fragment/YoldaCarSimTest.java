@@ -1626,7 +1626,7 @@ public class YoldaCarSimTest {
 						continue;
 					}
 					String why = onMain(a -> {
-						if (!me.aap.fermata.ui.view.YoldaNavStrip.isShown()) return "yol şeridi yok";
+						if (!me.aap.fermata.ui.view.YoldaNavStrip.isShown(a)) return "yol şeridi yok";
 						View b = byDesc(stage(a), (page == 0) ? "Dinle" : (page == 3) ? "Çal" : "İzle");
 						if (b == null) return "düğme yok";
 						android.graphics.Rect r = new android.graphics.Rect();
