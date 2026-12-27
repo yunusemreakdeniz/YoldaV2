@@ -99,7 +99,7 @@ public final class YoldaLogo extends Drawable {
 		return (c & 0xFFFFFF) | (a << 24);
 	}
 
-	private static int mix(int a, int b, float f) {
+	static int mix(int a, int b, float f) {
 		int r = 0;
 		for (int s = 0; s <= 24; s += 8) r |= Math.round((a >>> s & 0xFF) * (1 - f) + (b >>> s & 0xFF) * f) << s;
 		return r;
