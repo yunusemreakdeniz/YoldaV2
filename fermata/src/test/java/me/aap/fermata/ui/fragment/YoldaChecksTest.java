@@ -56,7 +56,7 @@ public class YoldaChecksTest {
 	public void yeniSurum() {
 		assertEquals("v2-430", YoldaUpdate.newer("v2-430", 426));
 		assertNull(YoldaUpdate.newer("v2-426", 426));
-		assertNull(YoldaUpdate.newer(null, 426));
+		assertNull(YoldaUpdate.newer((String) null, 426));
 		assertNull("Numarasız derleme", YoldaUpdate.newer("v2-430", 0));
 	}
 }
