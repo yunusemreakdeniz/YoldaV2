@@ -24,7 +24,6 @@ public final class YoldaGlow extends Drawable {
 	private final Paint sky = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final int base;
 	private int c1, c2, t1, t2;
-	private long start = SystemClock.uptimeMillis();
 	private boolean drift = true;
 
 	/** Liquid cam: ışıklar daha canlı (cam ancak arkasında renk varsa cam gibi durur). */
@@ -86,7 +85,7 @@ public final class YoldaGlow extends Drawable {
 	@Nullable
 	private YoldaWaves sea;
 	private int seaColor;
-	private long washedAt;
+	private long washedAt, seaAt;
 	private static final float SEA = .37f;
 	private static volatile float beat;
 
@@ -112,7 +111,9 @@ public final class YoldaGlow extends Drawable {
 			sea.tint(seaTone(to));
 			washedAt = 0;
 		}
-		if (go) {
+		if (go && holding(now) && (now - seaAt < 50)) { // kaydırırken dalganın biçimi seyrek hesaplanır, yağış her karede akar
+		} else if (go) {
+			seaAt = now;
 			sea.step(now, play, true); // resim durur, dalga hep akar (kullanıcı isteği 26 Ara): ses yokken yavaş, sesle kabarır
 			beat = play ? sea.swell() : 0f;
 		} else sea.rest(now);
@@ -180,7 +181,7 @@ public final class YoldaGlow extends Drawable {
 		if ((sea != null) && (world.frame() != null)) wave(c, bd, now, go, play);
 		// kapalı havanın kendisi sahnede; üstüne yalnız düşen yağmur ve kar gelir (elle seçilen efekt her zaman)
 		boolean fall = (scene != YoldaSky.NONE) && (!"auto".equals(YoldaSky.mode) || (scene == YoldaSky.RAIN) || (scene == YoldaSky.STORM) || (scene == YoldaSky.SNOW));
-		if (fall) YoldaSky.draw(c, sky, bd, scene, go ? ((now - start) / 1000f) : 0f);
+		if (fall) YoldaSky.draw(c, sky, bd, scene, skyTime(now, go));
 		if (alert != 0) {
 			c.drawColor(YoldaStyle.alpha(alert, 0.14f));
 			YoldaSky.glow(c, p, bd.exactCenterX(), bd.top + bd.height() * .46f, Math.max(bd.width(), bd.height()) * .62f, alert | 0xFF000000, 0xB8);
@@ -191,7 +192,7 @@ public final class YoldaGlow extends Drawable {
 		if (flow) steppedAt = now;
 		if (world.fading() || flow) {
 			int gap = (sea == null) && !play && !world.fading() ? Math.max(minFrameMs, 40) : SMOOTH;
-			scheduleSelf(tick, now + (hold ? Math.max(gap, 90) : gap));
+			scheduleSelf(tick, now + (hold ? holdGap(gap, minFrameMs) : gap));
 		}
 	}
 
@@ -307,6 +308,34 @@ public final class YoldaGlow extends Drawable {
 		holdUntil = Math.max(holdUntil, SystemClock.uptimeMillis() + ms);
 	}
 
+	/** Kaydırırken zeminin kare aralığı: telefonda aynı, araçta 40 ms. Eskiden 90 ms idi, yağmur ve dalga donuk görünüyordu. */
+	static int holdGap(int gap, int minFrameMs) {
+		return (minFrameMs > 0) ? Math.max(gap, 40) : gap;
+	}
+
+	private float skyS;
+	private long skyAt;
+	private static volatile int skyFrames;
+
+	/** Testler: hava efektinin çizilen kare sayısı. */
+	public static int skyFrames() {
+		return skyFrames;
+	}
+
+	/** Hava efektinin saati: durunca olduğu yerde kalır; ekran takılırsa damlalar ileri sıçramaz. */
+	private float skyTime(long now, boolean run) {
+		if (run) {
+			skyS = advance(skyS, now - skyAt);
+			skyFrames++;
+		}
+		skyAt = now;
+		return skyS;
+	}
+
+	static float advance(float s, long gapMs) {
+		return s + Math.max(0, Math.min(100, gapMs)) / 1000f;
+	}
+
 	/** Şu an bekliyor mu (birim testi ve çizim). */
 	static boolean holding(long now) {
 		return now < holdUntil;
@@ -378,10 +407,8 @@ public final class YoldaGlow extends Drawable {
 		c1 = motion ? towards(c1, t1, 0.12f) : t1;
 		c2 = motion ? towards(c2, t2, 0.12f) : t2;
 		long now = SystemClock.uptimeMillis();
-		// Kaydırırken efekt durmaz (kullanıcı: 'kartlar arası geçerken efektler duruyor'); yalnız kare hızı ~20'ye
-		// iner, böylece kaydırma akıcı kalır
-		boolean hold = holding(now);
-		float s = anim ? ((now - start) / 1000f) : 0f;
+		// Kaydırırken efekt durmaz ve yavaşlamaz (kullanıcı: "scroll yaparken yağmur donuyor gibi")
+		float s = skyTime(now, anim);
 		float r = Math.max(w, h) * 0.62f;
 		blob(c, c1, bd.left + w * (0.25f + 0.08f * (float) Math.sin(s * 0.21)),
 				bd.top + h * (0.30f + 0.10f * (float) Math.cos(s * 0.17)), r, liquid ? 0xD0 : 0x99);
@@ -397,9 +424,6 @@ public final class YoldaGlow extends Drawable {
 		if (settling) { // renk geçişi: en çok ~30 kare (her vsync'te tam ekran yeniden çizim kaydırmayı yoruyordu)
 			unscheduleSelf(tick);
 			scheduleSelf(tick, now + 33);
-		} else if (anim && hold) { // kaydırırken: sürer, daha seyrek
-			unscheduleSelf(tick);
-			scheduleSelf(tick, now + Math.max(Math.max(50, minFrameMs), YoldaSky.frameMs(scene)));
 		} else if (anim) { // damla / kar / yıldız ~30 kare, güneş / bulut / sis ~20 kare, sahnesiz ~12 kare (pil)
 			unscheduleSelf(tick);
 			scheduleSelf(tick, SystemClock.uptimeMillis() + Math.max(minFrameMs, YoldaSky.frameMs(scene)));
@@ -432,12 +456,12 @@ public final class YoldaGlow extends Drawable {
 		lens.draw(c, bd);
 		int scene = YoldaSky.current();
 		boolean anim = drift && motion && (scene != YoldaSky.NONE);
-		YoldaSky.draw(c, sky, bd, scene, anim ? ((now - start) / 1000f) : 0f);
+		YoldaSky.draw(c, sky, bd, scene, skyTime(now, anim));
 		if (scene != YoldaSky.NONE) shade(c, bd);
 		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
 		unscheduleSelf(tick);
 		if ((c1 != t1) || (c2 != t2)) scheduleSelf(tick, now + gap);
-		else if (anim) scheduleSelf(tick, now + Math.max(holding(now) ? Math.max(50, minFrameMs) : minFrameMs, YoldaSky.frameMs(scene)));
+		else if (anim) scheduleSelf(tick, now + Math.max(minFrameMs, YoldaSky.frameMs(scene)));
 	}
 
 	/** Akıcı hareketin kare aralığı: 60 Hz ekranda tam iki tazelemede bir. 33 olunca kimi kare üçüncüye kayıyor, hareket kesik görünüyordu. */
@@ -496,7 +520,7 @@ public final class YoldaGlow extends Drawable {
 		c.restore();
 		int scene = YoldaSky.current(); // dalganın önünde yalnız yağan görünür; elle seçilen efekt her zaman
 		if ((scene != YoldaSky.NONE) && (!"auto".equals(YoldaSky.mode) || (scene == YoldaSky.RAIN) || (scene == YoldaSky.STORM) || (scene == YoldaSky.SNOW)))
-			YoldaSky.draw(c, sky, bd, scene, go ? ((now - start) / 1000f) : 0f);
+			YoldaSky.draw(c, sky, bd, scene, skyTime(now, go));
 		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
 		unscheduleSelf(tick);
 		if (more) scheduleSelf(tick, Math.max(now + 8, steppedAt + gap));

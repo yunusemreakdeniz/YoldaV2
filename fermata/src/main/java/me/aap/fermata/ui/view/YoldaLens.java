@@ -361,18 +361,25 @@ public final class YoldaLens {
 				g.lens().moved(r, (g.minFrameMs() > 0) ? 66 : 0);
 			return true;
 		};
+		// hangi sayfada olursa olsun kaydırırken bütün camların bulanık zemini yenilenmez (eskiden yalnız ana ekranda bekliyordu)
+		ViewTreeObserver.OnScrollChangedListener sl = () -> YoldaGlow.hold(200);
 		root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
 			@Override
 			public void onViewAttachedToWindow(@NonNull View v) {
 				v.getViewTreeObserver().addOnPreDrawListener(l);
+				v.getViewTreeObserver().addOnScrollChangedListener(sl);
 			}
 
 			@Override
 			public void onViewDetachedFromWindow(@NonNull View v) {
 				v.getViewTreeObserver().removeOnPreDrawListener(l);
+				v.getViewTreeObserver().removeOnScrollChangedListener(sl);
 			}
 		});
-		if (root.isAttachedToWindow()) root.getViewTreeObserver().addOnPreDrawListener(l);
+		if (root.isAttachedToWindow()) {
+			root.getViewTreeObserver().addOnPreDrawListener(l);
+			root.getViewTreeObserver().addOnScrollChangedListener(sl);
+		}
 	}
 
 	// ---- cam ----

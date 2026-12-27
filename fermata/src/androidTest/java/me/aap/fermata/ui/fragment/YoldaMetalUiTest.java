@@ -315,11 +315,11 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
 			waitAnim();
 			waitIdle(1500);
-			onMain(a -> {
+			boolean shown = onMain(a -> { // aynı çağrıda bakılır: onMain boşta kalmayı bekliyor, yavaş cihazda o arada açılış bitiyordu
 				a.splashForTest();
-				return null;
+				return splashIn(a);
 			});
-			assertTrue("Açılış ekranı gelmedi", splashShown());
+			assertTrue("Açılış ekranı gelmedi", shown);
 			android.os.SystemClock.sleep(900);
 			screenshot("acilis_renkli");
 			waitIdle(3500);
@@ -344,11 +344,13 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 
 	/** Açılış ekranı duruyor mu (geçici yazılar da aynı kaba eklendiği için çocuk sayısına bakılmaz). */
 	private boolean splashShown() {
-		return onMain(a -> {
-			ViewGroup g = a.findViewById(R.id.main_activity);
-			for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaSplash) return true;
-			return false;
-		});
+		return onMain(YoldaMetalUiTest::splashIn);
+	}
+
+	private static boolean splashIn(me.aap.fermata.ui.activity.MainActivityDelegate a) {
+		ViewGroup g = a.findViewById(R.id.main_activity);
+		for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaSplash) return true;
+		return false;
 	}
 
 	private void acilis() {
@@ -356,11 +358,11 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		waitIdle(1500);
 		for (int i = 0; i < YoldaMetal.TONES.length; i++) {
 			YoldaMetal.setTone(ctx(), i);
-			onMain(a -> {
+			boolean shown = onMain(a -> { // aynı çağrıda bakılır: onMain boşta kalmayı bekliyor, yavaş cihazda o arada açılış bitiyordu
 				a.splashForTest();
-				return null;
+				return splashIn(a);
 			});
-			assertTrue("Açılış ekranı gelmedi", splashShown());
+			assertTrue("Açılış ekranı gelmedi", shown);
 			android.os.SystemClock.sleep(750);
 			screenshot("acilis_" + i);
 			waitIdle(3500);

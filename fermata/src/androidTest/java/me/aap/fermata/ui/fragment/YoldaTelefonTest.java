@@ -264,6 +264,70 @@ public class YoldaTelefonTest {
 		assertTrue(fails.toString(), fails.isEmpty());
 	}
 
+	/** Kaydırırken yağmur ve kar donmaz: zemin kaydırma karelerinin en az üçte birinde ilerler (eskiden saniyede 11 kareye iniyordu). */
+	@Test
+	public void kaydirirkenYagmurAkar() {
+		List<String> fails = new ArrayList<>();
+		shell("settings put global animator_duration_scale 1");
+		try {
+			for (int i = 0; i < 40 && !onMain(a -> android.animation.ValueAnimator.areAnimatorsEnabled()); i++) SystemClock.sleep(200);
+			for (String look : new String[]{"metal", "liquid"}) {
+				YoldaGlass.setStyle(ctx(), look);
+				for (int scene : new int[]{me.aap.fermata.ui.view.YoldaSky.RAIN, me.aap.fermata.ui.view.YoldaSky.SNOW}) {
+					String nm = look + ((scene == me.aap.fermata.ui.view.YoldaSky.RAIN) ? "_yagmur" : "_kar");
+					me.aap.fermata.ui.view.YoldaSky.forced = scene;
+					launch();
+					onMain(a -> {
+						ChannelsFragment.openSegment(a, true);
+						return null;
+					});
+					if (!waitFor(20_000, () -> !tiles().isEmpty())) fails.add(nm + " karo yok");
+					SystemClock.sleep(3000);
+					int[] st = new int[4]; // çizilen kare, en uzun ara, bitti
+					java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+					int before = me.aap.fermata.ui.view.YoldaGlow.skyFrames();
+					onMain(a -> {
+						android.view.ViewParent p = tiles(a).get(0).getParent();
+						while (!(p instanceof android.widget.ScrollView)) p = p.getParent();
+						android.widget.ScrollView sc = (android.widget.ScrollView) p;
+						int max = sc.getChildAt(0).getHeight() - sc.getHeight();
+						long t0 = System.nanoTime();
+						android.view.Choreographer.getInstance().postFrameCallback(new android.view.Choreographer.FrameCallback() {
+							long last = t0;
+
+							@Override
+							public void doFrame(long t) {
+								st[0]++;
+								st[1] = Math.max(st[1], (int) ((t - last) / 1_000_000));
+								last = t;
+								float k = (t - t0) / 4e9f;
+								if (k >= 1) done.countDown();
+								else {
+									sc.scrollTo(0, Math.round(max * (.5f - .5f * (float) Math.cos(k * 4 * Math.PI))));
+									android.view.Choreographer.getInstance().postFrameCallback(this);
+								}
+							}
+						});
+						return null;
+					});
+					try {
+						done.await(12, TimeUnit.SECONDS);
+					} catch (InterruptedException ignore) {
+					}
+					int sky = me.aap.fermata.ui.view.YoldaGlow.skyFrames() - before;
+					Log.i(TAG, "PERF kaydırma " + nm + ": " + st[0] + " kare, yağış " + sky + " kare, en uzun ara " + st[1] + " ms");
+					shot("tel_kaydir_" + nm);
+					if (sky < Math.min(40, st[0] / 3)) fails.add(nm + " " + st[0] + " karede yağış " + sky);
+				}
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaSky.forced = -1;
+			YoldaGlass.setStyle(ctx(), "metal");
+			shell("settings put global animator_duration_scale 0");
+		}
+		assertTrue(fails.toString(), fails.isEmpty());
+	}
+
 	/** Tarayıcı gerçek dokunuşla: bağlantı, yeni sekme isteyen bağlantı, alttaki düğme; telefonda ve araçta. */
 	@Test
 	public void tarayiciDokunma() throws Exception {

@@ -440,19 +440,73 @@ public final class YoldaSky {
 		p.setShader(null);
 		p.setStyle(Paint.Style.STROKE);
 		p.setStrokeCap(Paint.Cap.ROUND);
-		p.setStrokeWidth(Math.max(1f, r * 0.12f));
+		r = Math.max(0.5f, r);
+		p.setStrokeWidth(Math.max(1f / r, 0.12f)); // birim kristal ölçekle çizilir
 		p.setColor((Math.min(255, a) << 24) | 0xFFFFFF);
 		c.save();
 		c.translate(x, y);
 		c.rotate((float) Math.toDegrees(rot * 0.5f));
-		for (int k = 0; k < 6; k++) {
-			c.drawLine(0, 0, 0, -r, p);
-			c.drawLine(0, -r * 0.55f, -r * 0.22f, -r * 0.75f, p);
-			c.drawLine(0, -r * 0.55f, r * 0.22f, -r * 0.75f, p);
-			c.rotate(60f);
-		}
+		c.scale(r, r);
+		c.drawLines(CRYSTAL, p); // 18 çizgi tek çizim
 		c.restore();
 		p.setStyle(Paint.Style.FILL);
+	}
+
+	/** Yarıçapı 1 olan altı kollu kristalin çizgileri. */
+	private static final float[] CRYSTAL = crystalLines();
+
+	private static float[] crystalLines() {
+		float[][] arm = {{0, 0, 0, -1}, {0, -.55f, -.22f, -.75f}, {0, -.55f, .22f, -.75f}};
+		float[] o = new float[6 * arm.length * 4];
+		int n = 0;
+		for (int k = 0; k < 6; k++) {
+			float cs = (float) Math.cos(k * Math.PI / 3), sn = (float) Math.sin(k * Math.PI / 3);
+			for (float[] l : arm)
+				for (int j = 0; j < 4; j += 2) {
+					o[n++] = l[j] * cs - l[j + 1] * sn;
+					o[n++] = l[j] * sn + l[j + 1] * cs;
+				}
+		}
+		return o;
+	}
+
+	// ---- yağış: damlalar kat kat toplu, cam damlası ve kar tanesi hazır resimle çizilir ----
+
+	/** Üç derinlikteki damlaların çizgileri (yağmurda en çok 70 damla). */
+	private static final float[][] trace = new float[3][70 * 4], head = new float[3][70 * 4];
+	private static final int[] drops = new int[3];
+	private static final Paint stamp = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+	private static android.graphics.Bitmap dropletImg, flakeImg;
+	private static final float DROP_PX = 16f, FLAKE_PX = 20f;
+
+	/** Camdaki damla: her karede altı çizim ve ara katman yerine bir kez çizilmiş resim. */
+	private static void dropletAt(Canvas c, float x, float y, float r, float alpha) {
+		if (dropletImg == null) {
+			int n = Math.round(DROP_PX * 4);
+			dropletImg = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888);
+			droplet(new Canvas(dropletImg), new Paint(Paint.ANTI_ALIAS_FLAG), n / 2f, n / 2f, DROP_PX, DROP_PX / 4.5f);
+		}
+		stamp(c, dropletImg, x, y, r * 2f, alpha);
+	}
+
+	/** Yumuşak kar tanesi: flu hale ve parlak çekirdek. */
+	private static void flakeAt(Canvas c, float x, float y, float r, float alpha) {
+		if (flakeImg == null) {
+			int n = Math.round(FLAKE_PX * 2);
+			flakeImg = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888);
+			Canvas k = new Canvas(flakeImg);
+			Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
+			glow(k, q, n / 2f, n / 2f, FLAKE_PX, 0xFFF2F6FF, 128);
+			q.setColor(0xFFFFFFFF);
+			k.drawCircle(n / 2f, n / 2f, FLAKE_PX * .25f, q);
+		}
+		stamp(c, flakeImg, x, y, r, alpha);
+	}
+
+	private static void stamp(Canvas c, android.graphics.Bitmap b, float x, float y, float half, float alpha) {
+		stamp.setAlpha(Math.max(0, Math.min(255, Math.round(255 * alpha))));
+		oval.set(x - half, y - half, x + half, y + half);
+		c.drawBitmap(b, null, oval, stamp);
 	}
 
 	/** Sahneyi çiz; s = saniye (sabitken 0). Animasyon gerekiyorsa true. */
@@ -664,8 +718,9 @@ public final class YoldaSky {
 				p.setShader(null);
 				p.setStyle(Paint.Style.STROKE);
 				p.setStrokeCap(Paint.Cap.ROUND);
-				int n = particles(scene, w, h);
+				int n = Math.min(70, particles(scene, w, h));
 				float wind = storm ? 0.42f : 0.24f; // eğim
+				drops[0] = drops[1] = drops[2] = 0;
 				for (int i = 0; i < n; i++) {
 					float d = rnd(i, 14); // 0 uzak, 1 yakın
 					int layer = (d < 0.45f) ? 0 : ((d < 0.8f) ? 1 : 2);
@@ -674,11 +729,21 @@ public final class YoldaSky {
 					float y = ((rnd(i, 11) + s * 0.6f * sp) % 1.15f) - 0.08f;
 					float x = (rnd(i, 13) + y * 0.1f * wind) % 1f;
 					float px = bd.left + x * w, py = bd.top + y * h;
-					p.setStrokeWidth(Math.max(1f, u * (layer == 0 ? 0.55f : layer == 1 ? 0.9f : 1.6f)));
-					p.setColor(((layer == 0 ? 26 : layer == 1 ? 44 : 64) << 24) | 0xBFD3F2); // soluk iz
-					c.drawLine(px, py, px - dx, py - len, p);
-					p.setColor(((layer == 0 ? 52 : layer == 1 ? 96 : 170) << 24) | 0xE6F0FF); // parlak baş
-					c.drawLine(px, py, px - dx * 0.35f, py - len * 0.35f, p);
+					int o = 4 * drops[layer]++;
+					trace[layer][o] = head[layer][o] = px;
+					trace[layer][o + 1] = head[layer][o + 1] = py;
+					trace[layer][o + 2] = px - dx;
+					trace[layer][o + 3] = py - len;
+					head[layer][o + 2] = px - dx * 0.35f;
+					head[layer][o + 3] = py - len * 0.35f;
+				}
+				for (int l = 0; l < 3; l++) { // 140 ayrı çizgi yerine altı toplu çizim: kaydırırken de akıcı
+					if (drops[l] == 0) continue;
+					p.setStrokeWidth(Math.max(1f, u * (l == 0 ? 0.55f : l == 1 ? 0.9f : 1.6f)));
+					p.setColor(((l == 0 ? 26 : l == 1 ? 44 : 64) << 24) | 0xBFD3F2); // soluk iz
+					c.drawLines(trace[l], 0, 4 * drops[l], p);
+					p.setColor(((l == 0 ? 52 : l == 1 ? 96 : 170) << 24) | 0xE6F0FF); // parlak baş
+					c.drawLines(head[l], 0, 4 * drops[l], p);
 				}
 				// zeminde sıçrama halkaları (ekranın alt kenarında açılıp sönen ince elipsler)
 				p.setStrokeWidth(Math.max(1f, u * 0.7f));
@@ -706,13 +771,7 @@ public final class YoldaSky {
 						c.drawRoundRect(oval, r * 0.35f, r * 0.35f, p);
 					}
 					float fade = (cyc < 0.6f) ? ease(cyc / 0.6f) : 1f; // belirirken yumuşak
-					if (fade < 1f) {
-						c.saveLayerAlpha(x0 - r * 2, y - r * 2, x0 + r * 2, y + r * 2, (int) (255 * fade));
-						droplet(c, p, x0, y, r, u);
-						c.restore();
-					} else {
-						droplet(c, p, x0, y, r, u);
-					}
+					dropletAt(c, x0, y, r, fade);
 				}
 				return true;
 			}
@@ -747,11 +806,7 @@ public final class YoldaSky {
 					} else if (depth > 0.72f) { // yakın: dönen kar kristali
 						crystal(c, p, px, py, rr * 2.2f, s * (0.15f + 0.35f * rnd(i, 27)) + i, (int) (150 + 90 * depth));
 					} else { // yumuşak tane: flu hale ve parlak çekirdek
-						glow(c, p, px, py, rr * 2.4f, 0xFFF2F6FF, qa(60 + 90 * depth));
-						p.setShader(null);
-						p.setStyle(Paint.Style.FILL);
-						p.setColor(((int) (150 + 100 * depth) << 24) | 0xFFFFFF);
-						c.drawCircle(px, py, Math.max(u * 0.45f, rr * 0.6f), p);
+						flakeAt(c, px, py, 2.4f * Math.max(u * 0.75f, rr), (150 + 100 * depth) / 255f);
 					}
 				}
 				// altta kar birikintisi: beyaz yumuşak tepeler ve üstünde parıltılar

@@ -492,7 +492,7 @@ public final class YoldaRoad extends Drawable {
 			rim.draw(c);
 			c.restoreToCount(sv);
 			unscheduleSelf(tick);
-			if (moves && play) scheduleSelf(tick, now + (YoldaGlow.holding(now) ? 100 : car ? 66 : 33));
+			if (moves && play) scheduleSelf(tick, now + ((car || YoldaGlow.holding(now)) ? 66 : 33));
 			else if (!YoldaMotion.still()) scheduleSelf(tick, now + 1000);
 			return;
 		}
@@ -513,7 +513,7 @@ public final class YoldaRoad extends Drawable {
 		c.restoreToCount(sv);
 		unscheduleSelf(tick);
 		if (kind == TILE) return;
-		if (moves) scheduleSelf(tick, now + (YoldaGlow.holding(now) ? 100 : car ? 66 : 33));
+		if (moves) scheduleSelf(tick, now + ((car || YoldaGlow.holding(now)) ? 66 : 33));
 		else if (!YoldaMotion.still()) scheduleSelf(tick, now + 1000); // radar yakın: sahne durur, levha saniyede bir yaklaşır
 	}
 
