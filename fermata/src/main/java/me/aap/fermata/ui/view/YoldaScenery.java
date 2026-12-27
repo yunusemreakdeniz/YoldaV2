@@ -86,12 +86,13 @@ public final class YoldaScenery extends View {
 		// yazının arkası: soldan sağa ve düğmelerin altında koyulaşır
 		p.setAlpha(255);
 		p.setStyle(Paint.Style.FILL);
-		if (kind == SPORTS) p.setShader(new LinearGradient(0, 0, 0, h, 0x59080A10, 0x40080A10, Shader.TileMode.CLAMP)); // skor ortada
-		else p.setShader(new LinearGradient(0, 0, w * .68f, 0, new int[]{0xB3080A10, 0x73080A10, 0x00080A10}, new float[]{0, .55f, 1}, Shader.TileMode.CLAMP));
+		if (kind == SPORTS) fill(new LinearGradient(0, 0, 0, h, 0x59080A10, 0x40080A10, Shader.TileMode.CLAMP)); // skor ortada
+		else fill(new LinearGradient(0, 0, w * .68f, 0, new int[]{0xB3080A10, 0x73080A10, 0x00080A10}, new float[]{0, .55f, 1}, Shader.TileMode.CLAMP));
 		c.drawRect(0, 0, w, h, p);
-		p.setShader(new LinearGradient(0, h * .5f, 0, h, 0x00080A10, 0x99080A10, Shader.TileMode.CLAMP));
+		fill(new LinearGradient(0, h * .5f, 0, h, 0x00080A10, 0x99080A10, Shader.TileMode.CLAMP));
 		c.drawRect(0, h * .5f, w, h, p);
 		p.setShader(null);
+		if (kind == SPORTS) lamps(c, w, h);
 	}
 
 	// ---- Ortak ----
@@ -104,13 +105,19 @@ public final class YoldaScenery extends View {
 		return (YoldaRoad.mix(col, to, .72f) & 0xFFFFFF) | (col & 0xFF000000);
 	}
 
+	/** Gölgelendirici boyanın o anki saydamlığıyla çarpılıyor: yıldızların soluk rengi zemine geçip sahneyi söndürüyordu. */
+	private void fill(Shader s) {
+		p.setColor(0xFF000000);
+		p.setShader(s);
+	}
+
 	private static int al(int col, float a) {
 		return (col & 0xFFFFFF) | (Math.round(255 * Math.max(0, Math.min(1, a))) << 24);
 	}
 
 	private void sky(Canvas c, int w, float hor, int top, int bottom) {
 		p.setStyle(Paint.Style.FILL);
-		p.setShader(new LinearGradient(0, 0, 0, hor, t(top), t(bottom), Shader.TileMode.CLAMP));
+		fill(new LinearGradient(0, 0, 0, hor, t(top), t(bottom), Shader.TileMode.CLAMP));
 		c.drawRect(0, 0, w, hor + 1, p);
 		p.setShader(null);
 	}
@@ -119,7 +126,7 @@ public final class YoldaScenery extends View {
 		if (a <= 0) return;
 		int k = t(col);
 		p.setStyle(Paint.Style.FILL);
-		p.setShader(new RadialGradient(x, y, r, new int[]{al(k, a), al(k, a * .35f), al(k, 0)}, new float[]{0, .4f, 1}, Shader.TileMode.CLAMP));
+		fill(new RadialGradient(x, y, r, new int[]{al(k, a), al(k, a * .35f), al(k, 0)}, new float[]{0, .4f, 1}, Shader.TileMode.CLAMP));
 		c.drawCircle(x, y, r, p);
 		p.setShader(null);
 	}
@@ -269,7 +276,7 @@ public final class YoldaScenery extends View {
 		if (k == YoldaHeroArt.Sky.FOG) for (int i = 0; i < 4; i++) { // sırtların önünde yatay sis
 			float fy = hor - (34 - i * 16) * den;
 			p.setStyle(Paint.Style.FILL);
-			p.setShader(new LinearGradient(0, fy, 0, fy + 26 * den, al(t(cl), .34f), al(t(cl), 0), Shader.TileMode.CLAMP));
+			fill(new LinearGradient(0, fy, 0, fy + 26 * den, al(t(cl), .34f), al(t(cl), 0), Shader.TileMode.CLAMP));
 			c.drawRect(0, fy, w, fy + 26 * den, p);
 			p.setShader(null);
 		}
@@ -284,9 +291,9 @@ public final class YoldaScenery extends View {
 			p.setStyle(Paint.Style.STROKE);
 			p.setStrokeCap(Paint.Cap.ROUND);
 			for (int i = 0; i < 90; i++) {
-				float px = w * (.40f + .62f * n.nextFloat()), py = y + (h - y) * n.nextFloat(), s = (7 + 9 * n.nextFloat()) * den;
+				float px = w * (.40f + .62f * n.nextFloat()), py = y + r * 1.1f + (h - y - r * 1.1f) * n.nextFloat(), s = (7 + 9 * n.nextFloat()) * den;
 				p.setStrokeWidth((.8f + .7f * n.nextFloat()) * den);
-				p.setColor(al(t(0xFFCFE3F7), .22f + .4f * n.nextFloat()));
+				p.setColor(al(t(0xFFCFE3F7), (.22f + .4f * n.nextFloat()) * ((py > open) ? .4f : 1))); // saatlerin arkasında soluk
 				c.drawLine(px, py, px - s * .28f, py + s, p);
 			}
 			p.setStrokeCap(Paint.Cap.BUTT);
@@ -295,7 +302,7 @@ public final class YoldaScenery extends View {
 			p.setStyle(Paint.Style.FILL);
 			for (int i = 0; i < 80; i++) {
 				p.setColor(al(0xFFFFFFFF, .35f + .5f * n.nextFloat()));
-				c.drawCircle(w * (.40f + .60f * n.nextFloat()), y + (h - y) * n.nextFloat(), (1 + 1.6f * n.nextFloat()) * den, p);
+				c.drawCircle(w * (.40f + .60f * n.nextFloat()), y + r * 1.1f + (h - y - r * 1.1f) * n.nextFloat(), (1 + 1.6f * n.nextFloat()) * den, p);
 			}
 		}
 		if (k == YoldaHeroArt.Sky.STORM) {
@@ -323,7 +330,7 @@ public final class YoldaScenery extends View {
 		path.addCircle(cx + s * .05f, cy - s * .25f, s, Path.Direction.CW);
 		path.addCircle(cx + s * 1.05f, cy + s * .08f, s * .66f, Path.Direction.CW);
 		p.setStyle(Paint.Style.FILL);
-		p.setShader(new LinearGradient(0, cy - s * 1.25f, 0, cy + s * .85f, al(t(light), a), al(t(dark), a), Shader.TileMode.CLAMP));
+		fill(new LinearGradient(0, cy - s * 1.25f, 0, cy + s * .85f, al(t(light), a), al(t(dark), a), Shader.TileMode.CLAMP));
 		c.drawPath(path, p);
 		p.setShader(null);
 	}
@@ -365,10 +372,10 @@ public final class YoldaScenery extends View {
 			path.lineTo(bl + (br - bl) * a, h);
 			path.close();
 			boolean odd = (i % 2) == 0;
-			p.setShader(new LinearGradient(0, hor, 0, h, t(odd ? 0xFF2B8A52 : 0xFF237645), t(odd ? 0xFF135030 : 0xFF0F4328), Shader.TileMode.CLAMP));
+			fill(new LinearGradient(0, hor, 0, h, t(odd ? 0xFF2B8A52 : 0xFF237645), t(odd ? 0xFF135030 : 0xFF0F4328), Shader.TileMode.CLAMP));
 			c.drawPath(path, p);
 		}
-		p.setShader(new LinearGradient(0, hor, 0, h, t(0xFF1B5A37), t(0xFF0A2E1B), Shader.TileMode.CLAMP)); // saha dışı
+		fill(new LinearGradient(0, hor, 0, h, t(0xFF1B5A37), t(0xFF0A2E1B), Shader.TileMode.CLAMP)); // saha dışı
 		for (int i = -1; i <= 1; i += 2) {
 			path.rewind();
 			path.moveTo((i < 0) ? 0 : w, hor);
@@ -384,15 +391,16 @@ public final class YoldaScenery extends View {
 		p.setShader(null);
 		p.setStyle(Paint.Style.STROKE);
 		p.setStrokeWidth(1.6f * den);
-		p.setColor(0x8CFFFFFF);
+		p.setColor(0x8CFFFFFF); // orta çizgi ve yuvarlak yok: maç satırının üstünü çizilmiş gösteriyordu
 		c.drawLine(tl, hor + den, tr, hor + den, p);
 		c.drawLine(tl, hor, bl, h, p);
 		c.drawLine(tr, hor, br, h, p);
-		c.drawLine(cx, hor, cx, h, p);
-		o.set(cx - w * .17f, hor + (h - hor) * .20f, cx + w * .17f, hor + (h - hor) * .72f);
-		c.drawOval(o, p);
 		p.setStyle(Paint.Style.FILL);
-		// ışık direkleri ve sahaya düşen ışık
+	}
+
+	/** Işık direkleri ve sahaya düşen ışık: koyultmanın üstünde, lambalar gerçekten yansın. */
+	private void lamps(Canvas c, int w, int h) {
+		float hor = h * .46f, cx = w / 2f;
 		for (int i = -1; i <= 1; i += 2) {
 			float lx = cx + i * w * .40f, ly = Math.max(20 * den, h * .10f), u = Math.max(13 * den, h * .055f);
 			int beam = t(0xFFEAF2FF);
@@ -402,7 +410,7 @@ public final class YoldaScenery extends View {
 			path.lineTo(cx - i * w * .06f, h * .92f);
 			path.lineTo(cx + i * w * .52f, h * .92f);
 			path.close();
-			p.setShader(new LinearGradient(0, ly, 0, h * .92f, al(beam, .26f), al(beam, .02f), Shader.TileMode.CLAMP));
+			fill(new LinearGradient(0, ly, 0, h * .92f, al(beam, .26f), al(beam, .02f), Shader.TileMode.CLAMP));
 			c.drawPath(path, p);
 			p.setShader(null);
 			glow(c, lx, ly, u * 4.2f, 0xFFDCE8FF, .75f);
@@ -473,7 +481,7 @@ public final class YoldaScenery extends View {
 		if (night) stars(c, w, hor, .7f);
 		hills(c, w, h, hor + 2 * den, 30 * den, 2.6f, night ? 0xFF1A1B38 : 0xFF6E8CA6);
 		// zemin: ışığın vurduğu asfalt
-		p.setShader(new LinearGradient(0, hor, 0, h, t(night ? 0xFF23243A : 0xFF59626E), t(night ? 0xFF0C0D16 : 0xFF343A44), Shader.TileMode.CLAMP));
+		fill(new LinearGradient(0, hor, 0, h, t(night ? 0xFF23243A : 0xFF59626E), t(night ? 0xFF0C0D16 : 0xFF343A44), Shader.TileMode.CLAMP));
 		c.drawRect(0, hor, w, h, p);
 		p.setShader(null);
 		// sundurma ortada, tabela (kartın görünümü) sağda kalır
@@ -489,7 +497,7 @@ public final class YoldaScenery extends View {
 			path.lineTo(cx - half * 1.12f, hor + 10 * den);
 			path.close();
 			int k = t(0xFFFFE7B8);
-			p.setShader(new LinearGradient(0, top, 0, hor + 10 * den, al(k, .46f), al(k, .06f), Shader.TileMode.CLAMP));
+			fill(new LinearGradient(0, top, 0, hor + 10 * den, al(k, .46f), al(k, .06f), Shader.TileMode.CLAMP));
 			c.drawPath(path, p);
 			p.setShader(null);
 			glow(c, cx, hor + 4 * den, half * 1.3f, 0xFFFFE0A8, .34f);
@@ -545,7 +553,7 @@ public final class YoldaScenery extends View {
 		stars(c, w, hor, .6f);
 		glow(c, vx, hor, w * .30f, over ? 0xFFFF6B6B : 0xFFFFB26B, .42f);
 		hills(c, w, h, hor + 3 * den, 20 * den, 3.4f, 0xFF17172A);
-		p.setShader(new LinearGradient(0, hor, 0, h, t(0xFF1B1C2C), t(0xFF0B0C14), Shader.TileMode.CLAMP));
+		fill(new LinearGradient(0, hor, 0, h, t(0xFF1B1C2C), t(0xFF0B0C14), Shader.TileMode.CLAMP));
 		c.drawRect(0, hor + 2 * den, w, h, p);
 		// yol
 		float hw = w * .34f;
@@ -555,7 +563,7 @@ public final class YoldaScenery extends View {
 		path.lineTo(vx + hw, h);
 		path.lineTo(vx - hw, h);
 		path.close();
-		p.setShader(new LinearGradient(0, hor, 0, h, t(0xFF30313F), t(0xFF1C1D28), Shader.TileMode.CLAMP));
+		fill(new LinearGradient(0, hor, 0, h, t(0xFF30313F), t(0xFF1C1D28), Shader.TileMode.CLAMP));
 		c.drawPath(path, p);
 		p.setShader(null);
 		p.setStyle(Paint.Style.STROKE);
@@ -588,7 +596,7 @@ public final class YoldaScenery extends View {
 		path.lineTo(vx - (gy - hor) / (h - hor) * hw * .8f, gy + 6 * den * k);
 		path.lineTo(vx + (gy - hor) / (h - hor) * hw * .8f, gy + 6 * den * k);
 		path.close();
-		p.setShader(new LinearGradient(0, by, 0, gy, al(beam, .42f), al(beam, .04f), Shader.TileMode.CLAMP));
+		fill(new LinearGradient(0, by, 0, gy, al(beam, .42f), al(beam, .04f), Shader.TileMode.CLAMP));
 		c.drawPath(path, p);
 		p.setShader(null);
 		p.setStyle(Paint.Style.STROKE);

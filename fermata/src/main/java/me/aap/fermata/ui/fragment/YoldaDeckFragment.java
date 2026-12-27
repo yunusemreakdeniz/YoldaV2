@@ -9545,7 +9545,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	@Nullable
 	private Spec stadium(Context ctx, YoldaDeck.Card c) {
 		int room = heroRoom(true);
-		if (!wideCard() || (room < 130)) return null;
+		if ((cardW < dp(300)) || (room < 130)) return null;
 		List<YoldaSports.Match>[] ms = YoldaSports.matches(ctx, false);
 		boolean played = !ms[0].isEmpty();
 		YoldaSports.Match m = played ? ms[0].get(0) : !ms[1].isEmpty() ? ms[1].get(0) : null;
@@ -9570,14 +9570,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		mid.setGravity(Gravity.CENTER);
 		mid.setIncludeFontPadding(false);
 		mid.setFontFeatureSettings("tnum");
-		mid.setPadding(dp(20), 0, dp(20), 0);
+		mid.setPadding(dp(wideCard() ? 20 : 14), 0, dp(wideCard() ? 20 : 14), 0);
 		GradientDrawable bg = new GradientDrawable();
 		bg.setCornerRadius(dp(20));
 		bg.setColor(0xD90C0E16);
 		bg.setStroke(Math.max(1, dp(1)), 0x40FFFFFF);
 		mid.setBackground(bg);
 		LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, dp(bh));
-		ml.leftMargin = ml.rightMargin = dp(16);
+		ml.leftMargin = ml.rightMargin = dp(wideCard() ? 16 : 10);
 		sc.addView(mid, ml);
 		sc.addView(teamText(ctx, m.away(), Gravity.START | Gravity.CENTER_VERTICAL), new LinearLayout.LayoutParams(0, dp(bh), 1f));
 		col.addView(sc, topLp(-1, -2, dp(8)));

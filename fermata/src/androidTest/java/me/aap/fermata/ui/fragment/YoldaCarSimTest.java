@@ -1302,6 +1302,7 @@ public class YoldaCarSimTest {
 				waitIdle(800);
 				for (int j = 0; j < (("metal".equals(k[1])) ? 3 : 1); j++) { // metalde havanın üç hali
 					int code = codes[turn++ % codes.length];
+					YoldaWeather.nightForTest = (turn % 2) == 0; // gündüz ve gece
 					onMain(a -> {
 						YoldaRadar.lat = 41.01;
 						YoldaRadar.lon = 28.98;
@@ -1328,7 +1329,6 @@ public class YoldaCarSimTest {
 					}
 					String why = onMain(a -> cutText(a.getBody()) + small(a.getBody()));
 					if (!why.isEmpty()) fails.add(nm + "/" + types[page] + ": " + why);
-					if (k[0].startsWith("640")) continue;
 					if ((page == 1) && !onMain(a -> hasView(a.getBody(), me.aap.fermata.ui.view.YoldaScenery.class))) fails.add(nm + ": spor kartında stadyum yok");
 					if ((page == 2) && !onMain(a -> hasView(a.getBody(), YoldaCardMap.class))) fails.add(nm + ": deprem kartında harita yok");
 				}
@@ -1337,6 +1337,7 @@ public class YoldaCarSimTest {
 			YoldaRadar.lat = la;
 			YoldaRadar.lon = lo;
 			YoldaRadar.ignoreGps = gps;
+			YoldaWeather.nightForTest = null;
 			YoldaQuake.setForTest(qs);
 			ss.edit().putString("past", past).putString("next", next).putLong("at", at).commit();
 			sp.edit().putString(YoldaDeckFragment.PREF_DECK, deck).commit();

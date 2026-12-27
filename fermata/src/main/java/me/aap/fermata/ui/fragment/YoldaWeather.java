@@ -35,6 +35,8 @@ import me.aap.utils.log.Log;
 public final class YoldaWeather {
 	private static final long CACHE_MS = 15 * 60_000L;
 	private static Now cached;
+	@androidx.annotation.VisibleForTesting
+	static volatile Boolean nightForTest;
 	private static long cachedAt;
 
 	private YoldaWeather() {
@@ -503,6 +505,7 @@ public final class YoldaWeather {
 	 */
 	/** Şu an (konumda, yoksa havanın alındığı yerde) gece mi; yer bilinmiyorsa saate göre. */
 	public static boolean nightNow() {
+		if (nightForTest != null) return nightForTest;
 		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
 		double[] wl = cachedLl;
 		if ((Double.isNaN(la) || Double.isNaN(lo)) && (wl != null) && (wl.length >= 2)) {

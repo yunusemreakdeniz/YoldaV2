@@ -265,6 +265,10 @@ public final class YoldaStage extends FrameLayout {
 		lp.width = (wide && !dial) ? Math.round(w * ((kind == CINEMA) ? .6f : .38f)) : -1;
 		lp.leftMargin = lp.rightMargin = dp(YoldaStyle.edge(getContext(), YoldaStyle.compact(getContext()) ? 18 : 24));
 		if (wide && !dial) lp.rightMargin = 0;
+		if (wide && ((kind == COVERS) || (kind == SCREENS))) { // ad soldaki kapağın başladığı yerde biter (800x480'de üstüne biniyordu)
+			float ar = (kind == SCREENS) ? 1.5f : 1f, cw = Math.min(h * .8f, w * .36f / ar) * ar;
+			lp.width = Math.max(dp(170), Math.min(lp.width, Math.round(w * .71f - cw * 1.02f) - lp.leftMargin - dp(8)));
+		}
 		lp.topMargin = lp.bottomMargin = dp(low ? 2 : 10);
 		boolean mid = dial || !wide;
 		words.setGravity((dial ? Gravity.TOP : wide && (kind != CINEMA) ? Gravity.CENTER_VERTICAL : Gravity.BOTTOM)
