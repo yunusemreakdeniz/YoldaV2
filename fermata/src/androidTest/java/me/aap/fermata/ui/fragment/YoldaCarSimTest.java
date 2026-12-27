@@ -999,6 +999,114 @@ public class YoldaCarSimTest {
 		assertTrue("Saatten uyanma: " + fails, fails.isEmpty());
 	}
 
+	/** Navigasyon sayfasının ekrandaki hâli: yeri, haritanın yeri, camın kırptığı alan, saydamlık ve kayma. */
+	private static String navState(MainActivityDelegate a) {
+		if (!(a.getActiveFragment() instanceof NavFragment f) || (f.getView() == null)) return "navigasyon açık değil";
+		View v = f.getView(), body = a.getBody(), frame = body.findViewById(R.id.frame_layout);
+		android.graphics.Rect o = new android.graphics.Rect();
+		StringBuilder b = new StringBuilder();
+		for (View x : new View[]{body, frame, v, ((ViewGroup) v).getChildAt(0)}) {
+			if (x == null) {
+				b.append("yok ");
+				continue;
+			}
+			x.getGlobalVisibleRect(o);
+			b.append(o.toShortString()).append(x.isShown() ? "" : "gizli").append((x.getAlpha() > .98f) ? "" : ("saydam" + x.getAlpha()))
+					.append(((x.getTranslationX() == 0) && (x.getTranslationY() == 0) && (x.getScaleX() == 1f)) ? "" : "kaymış").append(' ');
+		}
+		if ((frame != null) && frame.getClipToOutline()) {
+			android.graphics.Outline ol = new android.graphics.Outline();
+			frame.getOutlineProvider().getOutline(frame, ol);
+			b.append("cam ").append(ol.getRect(o) ? o.toShortString() : "boş");
+		}
+		return b.append(a.getBody().isFrameMode() ? "" : " kip " + a.getBody().getMode()).toString();
+	}
+
+	/**
+	 * Kullanıcı bildirimi (27 Ara): bekleme saatinden uyandırıp navigasyona dokununca sayfa yarım açıldı. Saat olmadan
+	 * açılan sayfa ölçü alınır; uyandırdıktan hemen, az ve epey sonra, saat dururken ve TV oynarken aynı olmalı.
+	 */
+	@Test
+	public void uyanincaNavigasyon() throws Exception {
+		List<String> fails = new ArrayList<>();
+		android.content.SharedPreferences p = prefs();
+		try {
+			shell("settings put global animator_duration_scale 1");
+			for (String[] k : new String[][]{{"tek", "metal", ""}, {"pano", "liquid", ""}, {"tek", "liquid", "tv"}}) {
+				carSize("859x396");
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView(k[0]);
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(MainActivity.class);
+				scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				Runnable open = () -> onMain(a -> {
+					me.aap.fermata.ui.view.YoldaOne.flowFrom(a.getYoldaRail(), 0);
+					a.showFragment(R.id.yolda_nav_fragment);
+					return null;
+				});
+				Runnable home = () -> onMain(a -> {
+					a.showFragment(R.id.home_fragment);
+					return null;
+				});
+				open.run();
+				android.os.SystemClock.sleep(2500);
+				String want = onMain(YoldaCarSimTest::navState);
+				Log.i(TAG, "Navigasyon ölçüsü " + String.join(" ", k) + ": " + want);
+				shot("uyan_nav_" + k[0] + "_" + k[1] + k[2] + "_olcu");
+				home.run();
+				android.os.SystemClock.sleep(2000);
+				if (!k[2].isEmpty()) {
+					me.aap.fermata.media.lib.MediaLib.PlayableItem tv = null;
+					me.aap.utils.async.FutureSupplier<List<me.aap.fermata.media.lib.MediaLib.PlayableItem>> f = onMain(a -> a.getLib().getItem("TV")
+							.then(root -> ((me.aap.fermata.media.lib.MediaLib.BrowsableItem) root).getPlayableChildren(true)));
+					for (me.aap.fermata.media.lib.MediaLib.PlayableItem pi : f.get(null, 30, java.util.concurrent.TimeUnit.SECONDS))
+						if ("TRT 1".equals(pi.getName())) tv = pi;
+					me.aap.fermata.media.lib.MediaLib.PlayableItem ch = tv;
+					if (ch != null) onMain(a -> {
+						a.getBody().playItem(ch);
+						return null;
+					});
+					waitFor(20_000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying()));
+					android.os.SystemClock.sleep(2500);
+					onMain(a -> { // görüntü varken saat açılmaz: duraklatılır
+						a.getMediaSessionCallback().onPause();
+						a.getBody().setMode(me.aap.fermata.ui.view.BodyLayout.Mode.FRAME);
+						return null;
+					});
+				}
+				for (int wait : new int[]{-1, 0, 120, 450, 1500}) {
+					String nm = String.join(" ", k) + ((wait < 0) ? " saat dururken" : (" uyandıktan " + wait + " ms sonra"));
+					p.edit().putInt("idle_clock_min", 1).commit();
+					me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+					if (!waitFor(9000, this::clockShown)) {
+						fails.add(nm + ": saat gelmedi");
+						p.edit().putInt("idle_clock_min", 0).commit();
+						continue;
+					}
+					android.os.SystemClock.sleep(1600);
+					if (wait >= 0) {
+						onMain(a -> me.aap.fermata.ui.view.YoldaIdleClock.wakeForTest(a.findViewById(R.id.main_activity)));
+						android.os.SystemClock.sleep(wait);
+					}
+					open.run();
+					android.os.SystemClock.sleep(3000);
+					String got = onMain(YoldaCarSimTest::navState);
+					shot("uyan_nav_" + k[0] + "_" + k[1] + k[2] + "_" + wait);
+					if (clockShown()) fails.add(nm + ": saat kapanmadı");
+					if (!got.equals(want)) fails.add(nm + ": " + got + " (olması gereken " + want + ")");
+					p.edit().putInt("idle_clock_min", 0).commit();
+					home.run();
+					android.os.SystemClock.sleep(2000);
+				}
+			}
+		} finally {
+			p.edit().putInt("idle_clock_min", 0).commit();
+			shell("settings put global animator_duration_scale 0");
+		}
+		assertTrue("Uyanınca navigasyon: " + fails, fails.isEmpty());
+	}
+
 	/** Test kapağı: düz renk değil, gerçek kapak gibi ışıklı ve karanlık yerleri olan resim. */
 	private static android.graphics.Bitmap testCover() {
 		android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(480, 480, android.graphics.Bitmap.Config.ARGB_8888);
