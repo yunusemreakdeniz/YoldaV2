@@ -963,7 +963,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				{"Vosk", "Alpha Cephei · Apache 2.0"}, {"Media3 ve AndroidX", "Google · Apache 2.0"},
 				{"Material Components", "Google · Apache 2.0"}, {"Shizuku API", "RikkaApps · MIT"}, {"JNA", "Apache 2.0 / LGPL 2.1"},
 				{"smbj", "Apache 2.0"}, {"JSch", "BSD"}, {"Bouncy Castle", "MIT"},
-				{"Harita ve adresler", "© OpenStreetMap katkıcıları (ODbL), Valhalla (FOSSGIS), OSRM, Photon"}, {"Hava durumu", "Open-Meteo (CC BY 4.0)"},
+				{"Harita ve adresler", "© OpenStreetMap katkıcıları (ODbL), OpenFreeMap © OpenMapTiles, Valhalla (FOSSGIS), OSRM, Photon"}, {"Hava durumu", "Open-Meteo (CC BY 4.0)"},
 				{"Herr Von Muellerhoff", "İmza yazısı · SIL OFL 1.1"}};
 		List<View> rows = new ArrayList<>();
 		for (String[] x : libs) {

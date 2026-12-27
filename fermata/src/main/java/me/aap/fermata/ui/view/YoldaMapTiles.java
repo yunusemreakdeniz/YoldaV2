@@ -26,27 +26,96 @@ import me.aap.fermata.ui.fragment.YoldaLog;
 import me.aap.fermata.ui.fragment.YoldaTomTom;
 
 /**
- * Haritanın kareleri (OpenStreetMap). Görünenler bellekte (en çok 10 MB), gezilen yerler diskte 30 gün durur: aynı yol
- * internetsiz de çizilir, sunucuya yeniden sorulmaz. Yalnız ekranda görünen kareler istenir.
+ * Haritanın kareleri. Çizgi verisi (OpenFreeMap, OpenStreetMap'ten) iner, kareyi telefon kendisi çizer: her ekran
+ * yoğunluğunda ve temada keskin. Veri alınamazsa OpenStreetMap'in hazır resimleri kullanılır. Görünenler bellekte,
+ * gezilen yerler diskte 30 gün durur: aynı yol internetsiz de çizilir. Yalnız ekranda görünen kareler istenir.
  */
 final class YoldaMapTiles {
-	private static final int MEM = 10 << 20;
+	private static final int MEM = 20 << 20, SRC_MEM = (Runtime.getRuntime().maxMemory() >= (240L << 20)) ? (14 << 20) : (7 << 20);
 	/** Trafik katmanının karesi (TomTom): diske yazılmaz, 4 dakikada bir tazelenir. */
 	static final long FLOW = 1L << 56, FLOW_FRESH = 4 * 60_000L;
 	private static volatile long flowOffUntil;
 	@Nullable
 	private static volatile Context app;
-	private static final long KEEP = 30L * 24 * 3600_000L, DISK = 100L << 20;
+	/** Yalnız çizgi verisi istenir (yazılar ve binalar için), resmi çizilmez. */
+	static final long SOURCE = 1L << 57;
+	private static final int LOOK = 58;
+	private static final long KEEP = 30L * 24 * 3600_000L, DISK = 160L << 20;
 	static final int MAX_Z = 19;
 
 	static final class Tile {
 		final Bitmap bmp;
 		final long at;
+		/** Hazır resim (yedek kaynak): çizilirken temaya boyanır, yazısı içindedir. */
+		final boolean raster;
 
-		Tile(Bitmap b, long at) {
+		Tile(Bitmap b, long at, boolean raster) {
 			bmp = b;
 			this.at = at;
+			this.raster = raster;
 		}
+	}
+
+	/** Karenin görünüşü: renkleri, piksel eni ve çizgi yoğunluğu (telefon, araç ve küçük harita ayrı ayrı). */
+	static final class Look {
+		final YoldaMapInk ink;
+		final int px;
+		final float d;
+		private final String id;
+		long key;
+
+		Look(int accent, int deep, boolean day, int px, float d) {
+			ink = new YoldaMapInk(accent, deep, day);
+			this.px = px;
+			this.d = d;
+			id = accent + "/" + deep + "/" + day + "/" + px + "/" + d;
+		}
+	}
+
+	private static final Look[] looks = new Look[32];
+	private static int nextLook;
+
+	/** Aynı görünüş aynı kareleri paylaşır. */
+	static Look look(int accent, int deep, boolean day, int px, float d) {
+		Look n = new Look(accent, deep, day, px, d);
+		synchronized (looks) {
+			for (Look l : looks) if ((l != null) && l.id.equals(n.id)) return l;
+			int i = nextLook++ % looks.length;
+			n.key = (long) i << LOOK;
+			boolean reuse = looks[i] != null;
+			looks[i] = n;
+			if (reuse) cache.evictAll(); // sıra başa döndü: eski renkte kare kalmasın
+		}
+		return n;
+	}
+
+	private static final LruCache<Long, YoldaVector.Tile> sources = new LruCache<Long, YoldaVector.Tile>(SRC_MEM) {
+		@Override
+		protected int sizeOf(Long k, YoldaVector.Tile t) {
+			return t.bytes + 256;
+		}
+	};
+	private static final Object[] gates = new Object[16];
+
+	static {
+		for (int i = 0; i < gates.length; i++) gates[i] = new Object();
+	}
+
+	private static volatile int vectorFails;
+	private static volatile long vectorOffUntil;
+	@Nullable
+	private static volatile String base;
+	private static volatile long baseAt;
+
+	/** Karenin çizgi verisi (bellekteyse). */
+	@Nullable
+	static YoldaVector.Tile source(int z, int x, int y) {
+		return sources.get(key(z, x, y));
+	}
+
+	/** Çizgi verisi kullanılıyor mu (yoksa hazır resimler). */
+	static boolean vector() {
+		return SystemClock.elapsedRealtime() >= vectorOffUntil;
 	}
 
 	private static final LruCache<Long, Tile> cache = new LruCache<Long, Tile>(MEM) {
@@ -102,7 +171,10 @@ final class YoldaMapTiles {
 		synchronized (lock) {
 			queue = new ArrayList<>();
 		}
-		if (listeners.isEmpty()) cache.trimToSize(MEM / 5);
+		if (listeners.isEmpty()) {
+			cache.trimToSize(MEM / 5);
+			sources.trimToSize(SRC_MEM / 4);
+		}
 		else for (Runnable r : listeners) r.run(); // başka bir harita görünüyor: isteğini yenilesin
 	}
 
@@ -139,22 +211,26 @@ final class YoldaMapTiles {
 				k = queue.remove(0);
 				busy.add(k);
 			}
-			Bitmap b = null;
+			Tile b = null;
+			boolean ok = false;
 			try {
 				int z = (int) ((k >>> 48) & 0xFF), x = (int) ((k >>> 24) & 0xFFFFFF), y = (int) (k & 0xFFFFFF);
-				b = ((k & FLOW) != 0) ? loadFlow(z, x, y) : load(z, x, y);
+				if ((k & SOURCE) != 0) ok = fetchSource(z, x, y) != null;
+				else if ((k & FLOW) != 0) b = tile(loadFlow(z, x, y), true);
+				else b = load(looks[(int) (k >>> LOOK) & 31], z, x, y);
+				ok |= b != null;
 			} catch (Throwable ex) {
 				if (!logged) YoldaLog.add("Harita karesi alınamadı: " + ex.getClass().getSimpleName());
 				logged = true;
 			}
-			if (b != null) {
+			if (ok) {
 				failed.remove(k);
-				cache.put(k, new Tile(b, SystemClock.uptimeMillis()));
+				if (b != null) cache.put(k, b);
 			} else failed.put(k, SystemClock.elapsedRealtime());
 			synchronized (lock) {
 				busy.remove(k);
 			}
-			if (b != null) for (Runnable r : listeners) r.run();
+			if (ok) for (Runnable r : listeners) r.run();
 		}
 		prune();
 	}
@@ -179,7 +255,205 @@ final class YoldaMapTiles {
 	}
 
 	@Nullable
-	private static Bitmap load(int z, int x, int y) throws Exception {
+	private static Tile tile(@Nullable Bitmap b, boolean raster) {
+		return (b == null) ? null : new Tile(b, SystemClock.uptimeMillis(), raster);
+	}
+
+	/** Kareyi çizgi verisinden çizer; veri gelmiyorsa hazır resmini alır. */
+	@Nullable
+	private static Tile load(@Nullable Look l, int z, int x, int y) throws Exception {
+		if (l == null) return null;
+		if (vector()) {
+			int up = Math.max(0, z - YoldaVector.MAX_Z);
+			try {
+				YoldaVector.Tile t = fetchSource(z - up, x >> up, y >> up);
+				if (t != null) return tile(paint(l, t, z, x, y), false);
+			} catch (OutOfMemoryError ex) {
+				sources.evictAll();
+				YoldaLog.add("Harita karesi için bellek yetmedi");
+				return null;
+			}
+			if (vector()) return null; // birazdan yeniden denenir
+		}
+		return tile(loadRaster(z, x, y), true);
+	}
+
+	/** Çizgi verisi: bellekten, diskten, sunucudan. Alınamazsa null; üst üste alınamazsa bir süre hazır resme geçilir. */
+	@Nullable
+	private static YoldaVector.Tile fetchSource(int z, int x, int y) {
+		long k = key(z, x, y);
+		YoldaVector.Tile t = sources.get(k);
+		if (t != null) return t;
+		synchronized (gates[(int) ((x * 31L + y) & 15)]) { // aynı veriyi iki iş parçacığı indirmesin
+			if ((t = sources.get(k)) != null) return t;
+			File f = new File(dir, "v" + z + "/" + x + "/" + y + ".pbf");
+			boolean has = f.length() > 0;
+			try {
+				if (has && (System.currentTimeMillis() - f.lastModified() < KEEP)) t = parse(java.nio.file.Files.readAllBytes(f.toPath()));
+			} catch (Exception ignore) { // yarım kalmış dosya: yenisi iner
+				has = false;
+			}
+			if (t == null) try {
+				byte[] d = download(z, x, y);
+				t = parse(d);
+				if (d.length > 0) save(f, d);
+				vectorFails = 0;
+			} catch (Exception ex) {
+				if (has) try { // internet yok: eskimiş veri de iş görür
+					t = parse(java.nio.file.Files.readAllBytes(f.toPath()));
+				} catch (Exception ignore) {
+				}
+				if ((t == null) && (++vectorFails >= 6)) {
+					vectorFails = 0;
+					if (online()) vectorOffUntil = SystemClock.elapsedRealtime() + 5 * 60_000L;
+					if (!vector()) YoldaLog.add("Harita verisi alınamadı, hazır karelere geçildi: " + ex.getClass().getSimpleName() + " " + ex.getMessage());
+				}
+			}
+			if (t != null) sources.put(k, t);
+			return t;
+		}
+	}
+
+	/** İnternet var ama harita verisi mi gelmiyor: yalnız o zaman hazır karelere geçilir (internetsizken inmiş veri çizilir). */
+	private static boolean online() {
+		try {
+			return fetch("https://tile.openstreetmap.org/2/2/1.png", new int[1]) != null;
+		} catch (Exception ex) {
+			return false;
+		}
+	}
+
+	private static YoldaVector.Tile parse(byte[] d) throws java.io.IOException {
+		if ((d.length > 2) && (d[0] == 0x1f) && ((d[1] & 0xFF) == 0x8b)) {
+			try (InputStream in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(d), 16_384)) {
+				d = all(in);
+			}
+		}
+		return YoldaVector.parse(d);
+	}
+
+	/** Karenin sıkıştırılmış baytları. Verinin adresi haftada bir değişir: üç günde bir ve kare bulunamayınca yeniden sorulur. */
+	private static byte[] download(int z, int x, int y) throws Exception {
+		int[] code = new int[1];
+		for (int i = 0; ; i++) {
+			String b = base(i > 0);
+			byte[] d = fetch(b.replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y), code, true);
+			if (d != null) return d;
+			if (code[0] == 204) return new byte[0];
+			if ((i > 0) || ((code[0] != 404) && (code[0] != 410))) throw new java.io.IOException("HTTP " + code[0]);
+		}
+	}
+
+	private static synchronized String base(boolean again) throws Exception {
+		File f = new File(dir, "adres.txt");
+		String b = base;
+		long now = System.currentTimeMillis();
+		if ((b == null) && (f.length() > 0)) {
+			b = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+			baseAt = f.lastModified();
+		}
+		boolean old = (b == null) || (now - baseAt > (again ? 60_000L : 3 * 24 * 3600_000L));
+		if (old) try {
+			byte[] d = fetch("https://tiles.openfreemap.org/planet", new int[1]);
+			if (d == null) throw new java.io.IOException("harita adresi alınamadı");
+			String n = new org.json.JSONObject(new String(d, java.nio.charset.StandardCharsets.UTF_8)).getJSONArray("tiles").getString(0);
+			if (!n.startsWith("https://")) throw new java.io.IOException("harita adresi geçersiz");
+			b = n;
+			save(f, n.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		} catch (Exception ex) {
+			if (b == null) throw ex;
+		}
+		if (old) baseAt = now; // sorulamadıysa da hemen yineleme
+		return base = b;
+	}
+
+	private static void save(File f, byte[] d) {
+		File p = f.getParentFile(), tmp = new File(f.getPath() + "." + Thread.currentThread().getId());
+		if ((p == null) || !(p.isDirectory() || p.mkdirs() || p.isDirectory())) return;
+		try (FileOutputStream o = new FileOutputStream(tmp)) {
+			o.write(d);
+		} catch (java.io.IOException ignore) { // yer yok: harita yine de çizilir
+			tmp.delete();
+			return;
+		}
+		if (!tmp.renameTo(f)) tmp.delete();
+	}
+
+	/** Kareyi çizer (iş parçacığında, yazılımla). */
+	private static Bitmap paint(Look l, YoldaVector.Tile t, int z, int x, int y) {
+		int up = Math.max(0, z - YoldaVector.MAX_Z), side = YoldaVector.EXT >> up, bx = (x & ((1 << up) - 1)) * side, by = (y & ((1 << up) - 1)) * side;
+		Bitmap b = Bitmap.createBitmap(l.px, l.px, Bitmap.Config.RGB_565);
+		b.setHasAlpha(false);
+		android.graphics.Canvas c = new android.graphics.Canvas(b);
+		c.drawColor(l.ink.land);
+		float unit = l.px / (float) side;
+		c.scale(unit, unit);
+		c.translate(-bx, -by);
+		double lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + .5) / (1L << z)))), meter = l.px * (double) (1L << z) / (40_075_016d * Math.cos(lat));
+		int pad = Math.round(30 * l.d / unit);
+		l.ink.draw(new Pen(c, unit), t, z, meter, l.d, new int[]{bx - pad, by - pad, bx + side + pad, by + side + pad});
+		return b;
+	}
+
+	/** Çizim sırasını kâğıda döken kalem. */
+	private static final class Pen implements YoldaMapInk.Pen {
+		private final android.graphics.Canvas c;
+		private final float unit;
+		private final android.graphics.Path p = new android.graphics.Path();
+		private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
+				line = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+		Pen(android.graphics.Canvas c, float unit) {
+			this.c = c;
+			this.unit = unit;
+			line.setStyle(android.graphics.Paint.Style.STROKE);
+			line.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+			p.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+		}
+
+		/** Bir pikselden yakın noktalar atlanır. */
+		private void path(YoldaVector.Shape s, boolean close) {
+			p.rewind();
+			p.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+			float skip = .6f / unit;
+			int from = 0, parts = (s.ends == null) ? 1 : s.ends.length;
+			for (int r = 0; r < parts; r++) {
+				int to = (s.ends == null) ? (s.pts.length / 2) : s.ends[r];
+				float lx = 0, ly = 0;
+				for (int i = from; i < to; i++) {
+					float x = s.pts[i * 2], y = s.pts[i * 2 + 1];
+					if (i == from) p.moveTo(x, y);
+					else if ((i < to - 1) && (Math.abs(x - lx) + Math.abs(y - ly) < skip)) continue;
+					else p.lineTo(x, y);
+					lx = x;
+					ly = y;
+				}
+				if (close) p.close();
+				from = to;
+			}
+		}
+
+		@Override
+		public void fill(YoldaVector.Shape s, int color) {
+			if ((s.x1 - s.x0 + s.y1 - s.y0) * unit < 1.2f) return;
+			path(s, true);
+			fill.setColor(color);
+			c.drawPath(p, fill);
+		}
+
+		@Override
+		public void line(YoldaVector.Shape s, int color, float w, float dash, boolean round) {
+			path(s, false);
+			line.setColor(color);
+			line.setStrokeWidth(w / unit);
+			line.setStrokeCap(round ? android.graphics.Paint.Cap.ROUND : android.graphics.Paint.Cap.BUTT);
+			line.setPathEffect((dash > 0) ? new android.graphics.DashPathEffect(new float[]{dash * w / unit, dash * w / unit}, 0) : null);
+			c.drawPath(p, line);
+		}
+	}
+
+	@Nullable
+	private static Bitmap loadRaster(int z, int x, int y) throws Exception {
 		File f = new File(dir, z + "/" + x + "/" + y + ".png");
 		boolean has = f.length() > 0;
 		if (has && (System.currentTimeMillis() - f.lastModified() < KEEP)) {
@@ -219,20 +493,32 @@ final class YoldaMapTiles {
 	/** Yanıt 200 değilse null; kodu {@code code}'da. */
 	@Nullable
 	private static byte[] fetch(String url, int[] code) throws Exception {
+		return fetch(url, code, false);
+	}
+
+	/** {@code raw}: sıkıştırılmış yanıt açılmadan gelir (diske öyle yazılır). */
+	@Nullable
+	private static byte[] fetch(String url, int[] code, boolean raw) throws Exception {
 		HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
 		c.setConnectTimeout(8000);
 		c.setReadTimeout(10_000);
 		c.setRequestProperty("User-Agent", YoldaInfo.APP_UA);
+		if (raw) c.setRequestProperty("Accept-Encoding", "gzip");
 		try {
 			if ((code[0] = c.getResponseCode()) != 200) return null;
-			try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream(32_768)) {
-				byte[] b = new byte[8192];
-				for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
-				return out.toByteArray();
+			try (InputStream in = c.getInputStream()) {
+				return all(in);
 			}
 		} finally {
 			c.disconnect();
 		}
+	}
+
+	private static byte[] all(InputStream in) throws java.io.IOException {
+		ByteArrayOutputStream out = new ByteArrayOutputStream(65_536);
+		byte[] b = new byte[16_384];
+		for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+		return out.toByteArray();
 	}
 
 	/** Açılış başına bir kez: disk sınırı aşıldıysa en eski kareler silinir. */

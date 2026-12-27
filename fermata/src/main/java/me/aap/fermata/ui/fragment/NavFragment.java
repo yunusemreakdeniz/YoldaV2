@@ -430,6 +430,11 @@ public class NavFragment extends MainActivityFragment {
 			}
 
 			@Override
+			public void onPlace(String name, double lat, double lon) {
+				if ((mode == Mode.EXPLORE) || (mode == Mode.LIST)) pick(new YoldaNearby.Spot(name, lat, lon, 0, ""));
+			}
+
+			@Override
 			public void onRoute(YoldaRoute.Plan p) {
 				if ((mode == Mode.PREVIEW) && (plans != null) && plans.contains(p)) choose(plans.indexOf(p));
 			}
@@ -1916,6 +1921,12 @@ public class NavFragment extends MainActivityFragment {
 		show(Mode.LIST);
 		if (map != null) map.setSpots(l, requireContext().getDrawable(KINDS[k].icon()).mutate(), dp(48), dp(60), wide() ? (panelW() + dp(60)) : dp(48),
 				wide() ? dp(40) : (panelH() + footer() + dp(24)));
+	}
+
+	@VisibleForTesting
+	@Nullable
+	YoldaMap mapForTest() {
+		return map;
 	}
 
 	@VisibleForTesting

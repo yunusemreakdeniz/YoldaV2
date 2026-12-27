@@ -1741,6 +1741,7 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(6000); // kareler insin
 				navShot(nm + "_1kesif", "EXPLORE", fails);
+				mapCheck(nm + "_1kesif", false, fails);
 				onMain(a -> {
 					nav(a).spotsForTest(0, spots);
 					return null;
@@ -1779,6 +1780,7 @@ public class YoldaCarSimTest {
 					android.os.SystemClock.sleep(1000);
 				}
 				navShot(nm + "_4surus", "DRIVE", fails);
+				mapCheck(nm + "_4surus", true, fails);
 				// trafik yoklaması: ikinci yol 6 dakika kısa çıktı; kart sığar, kabul edilince yol değişir
 				YoldaRoute.Plan quick = new YoldaRoute.Plan("Ev", fr.pts(), fr.cum(), fr.meters(), 1000, 0, true, fr.steps(), List.of(), List.of(), 0, "Harem Sahil Yolu");
 				onMain(a -> {
@@ -1839,6 +1841,24 @@ public class YoldaCarSimTest {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
 		}
 		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	/** Harita kendi motorumuzdan mı çiziliyor: yazıları var, sürerken yakındaki binalar yükseliyor, yazılar yerinde. */
+	private void mapCheck(String nm, boolean drive, List<String> fails) {
+		String r = "";
+		for (int i = 0; i < 12; i++) { // yavaş ağda veri gecikebilir
+			r = onMain(a -> {
+				me.aap.fermata.ui.view.YoldaMap m = nav(a).mapForTest();
+				if (m == null) return "harita yok";
+				android.util.Log.i("HARITA", nm + " yazi=" + m.shownLabels() + " bina=" + m.shownBlocks() + " fark=" + m.projectionError());
+				if (m.projectionError() > 1.5f) return "yazılar haritadan kayık: " + m.projectionError() + " px";
+				if (m.shownLabels().isEmpty()) return "haritada yazı yok";
+				return (drive && (m.shownBlocks() == 0)) ? "binalar yükselmedi" : "";
+			});
+			if (r.isEmpty()) return;
+			android.os.SystemClock.sleep(1000);
+		}
+		fails.add(nm + ": " + r);
 	}
 
 	/**

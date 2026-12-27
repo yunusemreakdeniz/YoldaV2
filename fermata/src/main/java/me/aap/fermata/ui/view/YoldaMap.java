@@ -49,6 +49,10 @@ public final class YoldaMap extends View {
 		/** Basılı tutulan yer. */
 		void onHold(double lat, double lon);
 
+		/** Haritada yazılı bir yere (kafe, hastane, durak…) dokunuldu. */
+		default void onPlace(String name, double lat, double lon) {
+		}
+
 		/** Soluk çizilen başka yol seçeneğine dokunuldu. */
 		default void onRoute(YoldaRoute.Plan p) {
 		}
@@ -69,7 +73,7 @@ public final class YoldaMap extends View {
 	private final int bg, accent, light, deep;
 	private final Path path = new Path(), shape = new Path();
 	private final RectF rf = new RectF(), view = new RectF();
-	private final Paint flowPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+	private final Paint flowPaint = new Paint(Paint.FILTER_BITMAP_FLAG), plain = new Paint(Paint.FILTER_BITMAP_FLAG);
 	private final Rect src = new Rect();
 	private final Matrix m = new Matrix(), inv = new Matrix(), tm = new Matrix();
 	private final Camera cam = new Camera();
@@ -138,6 +142,15 @@ public final class YoldaMap extends View {
 	private int hazeW, hazeH;
 	private final List<Long> missing = new ArrayList<>();
 	private final List<double[]> order = new ArrayList<>();
+	private final YoldaMapTiles.Look look;
+	private final YoldaMapLabels labels;
+	private final YoldaMapBlocks blocks;
+	/** Çizilen karelerin çizgi verisi: yazılar ve binalar bunlardan. */
+	private final List<YoldaMapLabels.Source> sources = new ArrayList<>();
+	private final java.util.HashSet<Long> seen = new java.util.HashSet<>();
+	private final View3 v3 = new View3();
+	private boolean fading, full;
+	private int budget;
 	private final Runnable loaded = this::postInvalidate;
 	private final GestureDetector tap;
 	private final ScaleGestureDetector pinch;
@@ -168,7 +181,10 @@ public final class YoldaMap extends View {
 		deep = YoldaKokpitPalette.blend((YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).deep() : t.base) | 0xFF000000, 0xFF000000, .5f);
 		int tint = YoldaKokpitPalette.blend(0xFFFFFFFF, accent, .28f);
 		tile.setColorFilter(new ColorMatrixColorFilter(night(tint, deep)));
-		bg = paper(tint, deep);
+		look = YoldaMapTiles.look(accent, deep, false, Math.min(560, Math.round(tp * 1.12f)), d);
+		bg = look.ink.land;
+		labels = new YoldaMapLabels(ctx, look.ink, d);
+		blocks = new YoldaMapBlocks(look.ink, d);
 		line.setStyle(Paint.Style.STROKE);
 		line.setStrokeCap(Paint.Cap.ROUND);
 		line.setStrokeJoin(Paint.Join.ROUND);
@@ -229,8 +245,13 @@ public final class YoldaMap extends View {
 					return true;
 				}
 				YoldaRoute.Plan p = altAt(e.getX(), e.getY());
-				if (p != null) YoldaMap.this.events.onRoute(p);
-				return p != null;
+				if (p != null) {
+					YoldaMap.this.events.onRoute(p);
+					return true;
+				}
+				YoldaMapLabels.Place l = driving ? null : labels.hit(e.getX(), e.getY());
+				if (l != null) YoldaMap.this.events.onPlace(l.name, lat(l.y), lon(l.x));
+				return l != null;
 			}
 		});
 		pinch = new ScaleGestureDetector(ctx, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -260,15 +281,6 @@ public final class YoldaMap extends View {
 		}
 		out[18] = 1;
 		return out;
-	}
-
-	/** Haritanın boş zemini (OpenStreetMap'in kâğıt rengi) aynı dönüşümden geçmiş. */
-	private static int paper(int tint, int deep) {
-		float[] f = night(tint, deep);
-		int[] in = {0xF2, 0xEF, 0xE9}, o = new int[3];
-		for (int c = 0; c < 3; c++)
-			o[c] = Math.max(0, Math.min(255, Math.round(f[c * 5] * in[0] + f[c * 5 + 1] * in[1] + f[c * 5 + 2] * in[2] + f[c * 5 + 4])));
-		return Color.rgb(o[0], o[1], o[2]);
 	}
 
 	// ---- koordinat ----
@@ -318,6 +330,96 @@ public final class YoldaMap extends View {
 		}
 		m.postTranslate(cur.fx, cur.fy);
 		m.invert(inv);
+		v3.set();
+	}
+
+	/** Dünya noktasının (gerekirse yerden yüksekte) ekrandaki yeri; {@link #m} ile aynı bakış, her kare binlerce nokta için. */
+	final class View3 {
+		private double s, ox, oy, cos, sin, tc, ts, dist;
+		private float fx, fy;
+		/** Son noktanın ekrandaki yeri ve kameraya uzaklığının oranı (1: ortadaki uzaklık, küçük: uzakta). */
+		float x, y, near;
+
+		private void set() {
+			s = size(cur.zoom);
+			ox = cur.x;
+			oy = cur.y;
+			double r = Math.toRadians(-cur.rot), t = Math.toRadians((cur.tilt > .5f) ? cur.tilt : 0);
+			cos = Math.cos(r);
+			sin = Math.sin(r);
+			tc = Math.cos(t);
+			ts = Math.sin(t);
+			dist = Math.max(getHeight(), getWidth() * .6f) * 1.55;
+			fx = cur.fx;
+			fy = cur.fy;
+		}
+
+		/** {@code up}: yerden yükseklik (px). Kameranın arkasındaysa false. */
+		boolean at(double wx, double wy, double up) {
+			double px = (wx - ox) * s, py = (wy - oy) * s, rx = px * cos - py * sin, ry = px * sin + py * cos, depth = dist - ry * ts - up * tc;
+			if (depth < dist * .12) return false;
+			double k = dist / depth;
+			near = (float) k;
+			x = (float) (fx + rx * k);
+			y = (float) (fy + (ry * tc - up * ts) * k);
+			return true;
+		}
+
+		boolean tilted() {
+			return ts > .15;
+		}
+
+		double zoom() {
+			return cur.zoom;
+		}
+
+		/** Bir metre kaç px. */
+		double meter() {
+			return perMeter(cur.zoom, cur.y);
+		}
+
+		double eyeX() {
+			return ox;
+		}
+
+		double eyeY() {
+			return oy;
+		}
+
+		float rot() {
+			return cur.rot;
+		}
+
+		int width() {
+			return getWidth();
+		}
+
+		int height() {
+			return getHeight();
+		}
+	}
+
+	/** Test: eğik bakışta iki hesabın farkı (px). */
+	public float projectionError() {
+		matrix();
+		float e = 0;
+		for (int i = 0; i < 9; i++) {
+			double x = cur.x + (i % 3 - 1) * 200 / size(cur.zoom), y = cur.y + (i / 3 - 1) * 200 / size(cur.zoom);
+			screen(x, y);
+			if (!v3.at(x, y, 0)) return 1e6f;
+			e = Math.max(e, (float) Math.hypot(v3.x - p2[0], v3.y - p2[1]));
+		}
+		return e;
+	}
+
+	/** Haritada şu an yazılı adlar (test). */
+	public List<String> shownLabels() {
+		return labels.texts();
+	}
+
+	/** Şu an çizilen üç boyutlu bina sayısı (test). */
+	public int shownBlocks() {
+		return blocks.count();
 	}
 
 	/** Dünya noktasının ekrandaki yeri {@link #p2}'ye. */
@@ -713,8 +815,14 @@ public final class YoldaMap extends View {
 		matrix();
 		c.save();
 		c.concat(m);
-		boolean fade = tiles(c, w, h, now), grow = routes(c, now);
+		boolean fade = tiles(c, w, h, now);
 		c.restore();
+		fade |= blocks.draw(c, v3, sources, now);
+		c.save();
+		c.concat(m);
+		boolean grow = routes(c, now);
+		c.restore();
+		if (full) fade |= labels.draw(c, v3, sources, driving, still, now);
 		haze(c, w, h);
 		pins(c);
 		credit(c, w, h);
@@ -738,77 +846,117 @@ public final class YoldaMap extends View {
 		q[5] = q[7] = b;
 	}
 
+	/**
+	 * Kareler: uzaktakiler daha az ayrıntılı (büyük) kareden çizilir, yakındakiler bölünür. Eğik bakışta ufka doğru
+	 * yüzlerce küçük kare gerekmez.
+	 */
 	private boolean tiles(Canvas c, int w, int h, long now) {
 		quad(0, 0, w, h);
 		inv.mapPoints(q);
 		view.set(min(0), min(1), max(0), max(1));
-		double s = size(cur.zoom), ts;
-		int z = (int) Math.max(2, Math.min(YoldaMapTiles.MAX_Z, Math.floor(cur.zoom + ((cur.tilt > 10) ? .25 : .5)))), n, x0, x1, y0, y1;
+		int top = (int) Math.max(2, Math.min(YoldaMapTiles.MAX_Z, Math.floor(cur.zoom + .5))), z = Math.max(2, top - ((cur.tilt > 10) ? 4 : 1));
+		double s = size(cur.zoom);
+		order.clear();
+		sources.clear();
+		seen.clear();
+		fading = false;
+		full = YoldaMapTiles.vector();
+		budget = 90;
+		int n, x0, x1, y0, y1;
 		while (true) {
 			n = 1 << z;
-			ts = s / n;
+			double ts = s / n;
 			x0 = (int) Math.floor((cur.x * s + view.left) / ts);
 			x1 = (int) Math.floor((cur.x * s + view.right) / ts);
 			y0 = Math.max(0, (int) Math.floor((cur.y * s + view.top) / ts));
 			y1 = Math.min(n - 1, (int) Math.floor((cur.y * s + view.bottom) / ts));
-			if (((long) (x1 - x0 + 1) * (y1 - y0 + 1) <= 96) || (z <= 3)) break;
+			if (((long) (x1 - x0 + 1) * (y1 - y0 + 1) <= 36) || (z <= 2)) break;
 			z--;
 		}
-		boolean fading = false, motion = YoldaMotion.motionOn(), fl = flow && (z >= 6) && YoldaMapTiles.flow(getContext());
-		order.clear();
-		for (int y = y0; y <= y1; y++) {
-			for (int x = x0; x <= x1; x++) {
-				float l = (float) (x * ts - cur.x * s), t = (float) (y * ts - cur.y * s), r = (float) (l + ts), b = (float) (t + ts);
-				quad(l, t, r, b);
-				m.mapPoints(q);
-				float sl = min(0), sr = max(0), st = min(1), sb = max(1);
-				if ((sr < 0) || (sl > w) || (sb < 0) || (st > h)) continue;
-				int xx = Math.floorMod(x, n);
-				long k = YoldaMapTiles.key(z, xx, y);
-				YoldaMapTiles.Tile a = YoldaMapTiles.get(k);
-				rf.set(l - .7f, t - .7f, r + .7f, b + .7f);
-				int alpha = (a == null) ? 0 : !motion ? 255 : (int) Math.min(255, 40 + (now - a.at) * 1.1f);
-				if (alpha < 255) parent(c, z, xx, y);
-				if (a == null) {
-					order.add(new double[]{Math.hypot((sl + sr) / 2 - cur.fx, (st + sb) / 2 - cur.fy), z, xx, y});
-					continue;
-				}
-				fading |= alpha < 255;
-				tile.setAlpha(alpha);
-				c.drawBitmap(a.bmp, null, rf, tile);
-			}
-		}
+		boolean fl = flow && YoldaMapTiles.flow(getContext());
+		for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) cell(c, z, x, y, top, w, h, s, now, fl);
 		tile.setAlpha(255);
-		if (fl) for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { // trafik: haritanın üstüne kendi renginde
-			float l = (float) (x * ts - cur.x * s), t = (float) (y * ts - cur.y * s), r = (float) (l + ts), b = (float) (t + ts);
-			quad(l, t, r, b);
-			m.mapPoints(q);
-			if ((max(0) < 0) || (min(0) > w) || (max(1) < 0) || (min(1) > h)) continue;
-			int xx = Math.floorMod(x, n);
-			YoldaMapTiles.Tile a = YoldaMapTiles.get(YoldaMapTiles.FLOW | YoldaMapTiles.key(z, xx, y));
-			if ((a == null) || (now - a.at > YoldaMapTiles.FLOW_FRESH)) order.add(new double[]{1e6, z, xx, y}); // önce haritanın kendisi
-			if (a == null) continue;
-			rf.set(l, t, r, b);
-			c.drawBitmap(a.bmp, null, rf, flowPaint);
-		}
 		if (!order.isEmpty()) {
 			order.sort((a, b) -> Double.compare(a[0], b[0])); // aracın / ortanın yakını önce
 			missing.clear();
-			for (double[] o : order) missing.add(((o[0] == 1e6) ? YoldaMapTiles.FLOW : 0) | YoldaMapTiles.key((int) o[1], (int) o[2], (int) o[3]));
+			for (double[] o : order) missing.add((long) o[4] | YoldaMapTiles.key((int) o[1], (int) o[2], (int) o[3]));
 			YoldaMapTiles.want(getContext(), missing);
 		}
 		return fading;
 	}
 
+	private void cell(Canvas c, int z, int x, int y, int top, int w, int h, double s, long now, boolean fl) {
+		int n = 1 << z;
+		double ts = s / n;
+		float l = (float) (x * ts - cur.x * s), t = (float) (y * ts - cur.y * s), r = (float) (l + ts), b = (float) (t + ts);
+		boolean behind = false; // köşesi kameranın arkasında: ekrandaki yeri hesaplanamaz, bölünür
+		for (int i = 0; i < 4; i++) {
+			if (v3.at((x + (((i == 1) || (i == 2)) ? 1 : 0)) / (double) n, (y + ((i > 1) ? 1 : 0)) / (double) n, 0)) {
+				q[i * 2] = v3.x;
+				q[i * 2 + 1] = v3.y;
+			} else behind = true;
+		}
+		float sl = 0, st = 0, sr = 0, sb = 0;
+		if (!behind) {
+			sl = min(0);
+			sr = max(0);
+			st = min(1);
+			sb = max(1);
+			if ((sr < 0) || (sl > w) || (sb < 0) || (st > h)) return;
+		}
+		double edge = 0;
+		if (!behind) for (int i = 0; i < 4; i++) {
+			int j = (i + 1) % 4;
+			edge = Math.max(edge, Math.hypot(q[j * 2] - q[i * 2], q[j * 2 + 1] - q[i * 2 + 1]));
+		}
+		if ((z < top) && (behind || (edge > tp * 1.45f))) {
+			for (int i = 0; i < 4; i++) cell(c, z + 1, x * 2 + (i & 1), y * 2 + (i >> 1), top, w, h, s, now, fl);
+			return;
+		}
+		if (behind || (budget-- <= 0)) return;
+		int xx = Math.floorMod(x, n);
+		double far = Math.hypot((sl + sr) / 2 - cur.fx, (st + sb) / 2 - cur.fy);
+		long k = look.key | YoldaMapTiles.key(z, xx, y);
+		YoldaMapTiles.Tile a = YoldaMapTiles.get(k);
+		if ((a != null) && a.raster && full) a = null; // veri yeniden geliyor: hazır resmin yerine çizilsin
+		rf.set(l - .7f, t - .7f, r + .7f, b + .7f);
+		boolean motion = YoldaMotion.motionOn();
+		int alpha = (a == null) ? 0 : !motion ? 255 : (int) Math.min(255, 40 + (now - a.at) * 1.1f);
+		if (alpha < 255) parent(c, z, xx, y);
+		if (a == null) order.add(new double[]{far, z, xx, y, look.key});
+		else {
+			fading |= alpha < 255;
+			Paint p = a.raster ? tile : plain;
+			p.setAlpha(alpha);
+			c.drawBitmap(a.bmp, null, rf, p);
+		}
+		if (full && !(still && !credit)) { // yazıların verisi (simge boyundaki haritada yazı yok)
+			int up = Math.max(0, z - YoldaVector.MAX_Z);
+			long sk = YoldaMapTiles.key(z - up, xx >> up, y >> up);
+			if (seen.add(sk)) {
+				YoldaVector.Tile v = YoldaMapTiles.source(z - up, xx >> up, y >> up);
+				if (v != null) sources.add(new YoldaMapLabels.Source(v, z - up, x >> up, y >> up));
+				else order.add(new double[]{far + 1e5, z - up, xx >> up, y >> up, YoldaMapTiles.SOURCE});
+			}
+		}
+		if (!fl || (z < 6)) return;
+		YoldaMapTiles.Tile f = YoldaMapTiles.get(YoldaMapTiles.FLOW | YoldaMapTiles.key(z, xx, y));
+		if ((f == null) || (now - f.at > YoldaMapTiles.FLOW_FRESH)) order.add(new double[]{1e6 + far, z, xx, y, YoldaMapTiles.FLOW}); // önce haritanın kendisi
+		if (f == null) return;
+		rf.set(l, t, r, b);
+		c.drawBitmap(f.bmp, null, rf, flowPaint);
+	}
+
 	/** Kare gelene dek daha uzak yakınlıktaki karenin o parçası (boş kare görünmesin). */
 	private void parent(Canvas c, int z, int x, int y) {
 		for (int up = 1; (up <= 4) && (z - up >= 2); up++) {
-			YoldaMapTiles.Tile p = YoldaMapTiles.get(YoldaMapTiles.key(z - up, x >> up, y >> up));
+			YoldaMapTiles.Tile p = YoldaMapTiles.get(look.key | YoldaMapTiles.key(z - up, x >> up, y >> up));
 			if (p == null) continue;
 			int s = p.bmp.getWidth() >> up, mask = (1 << up) - 1;
 			src.set((x & mask) * s, (y & mask) * s, ((x & mask) + 1) * s, ((y & mask) + 1) * s);
-			tile.setAlpha(255);
-			c.drawBitmap(p.bmp, src, rf, tile);
+			Paint q = p.raster ? tile : plain;
+			q.setAlpha(255);
+			c.drawBitmap(p.bmp, src, rf, q);
 			return;
 		}
 	}
@@ -1049,7 +1197,7 @@ public final class YoldaMap extends View {
 		ink.setTextAlign(Paint.Align.RIGHT);
 		ink.setTextSize(10 * d);
 		ink.setColor(0xA6FFFFFF);
-		c.drawText("© OpenStreetMap", w - creditX - 12 * d, h - footer - 5 * d, ink);
+		c.drawText("© OpenMapTiles © OpenStreetMap", w - creditX - 12 * d, h - footer - 5 * d, ink);
 		ink.setTextAlign(Paint.Align.CENTER);
 	}
 }
