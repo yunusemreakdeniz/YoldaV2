@@ -117,7 +117,7 @@ public final class YoldaLens {
 	/** Zemini (gerekiyorsa) bu renklerle yeniden kurar. */
 	void compose(float width, float height, int base, int c1, int c2, int c3) {
 		if ((width <= 0) || (height <= 0)) return;
-		float s = Math.min(1f, MAX / Math.max(width, height));
+		float s = Math.min(1f, ((waves != null) ? MAX / 2f : MAX) / Math.max(width, height)); // akan zemin sürekli yenilenir: küçük kopya yeter
 		int nw = Math.max(2, Math.round(width * s)), nh = Math.max(2, Math.round(height * s));
 		boolean size = (nw != w) || (nh != h) || (outW != width) || (outH != height);
 		if (!size && (img != null) && (k0 == base) && (k1 == c1) && (k2 == c2) && (k3 == c3)) return;

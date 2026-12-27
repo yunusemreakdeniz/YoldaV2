@@ -10,7 +10,7 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.Shader;
 
 /**
- * Liquid Metal'in arkasında akan, sese bağlı dalgalar: bas büyük gövdeyi kaldırır, orta sesler kıvrımı artırır, tizler
+ * Zeminde akan, sese bağlı dalgalar. Dalga zemininde ışıklı sırtlar ({@link YoldaRidges}), manzaranın göğünde çizgiler: bas büyük gövdeyi kaldırır, orta sesler kıvrımı artırır, tizler
  * ince çizgileri titretir; ses durunca yatışır. Hem küçük zemin görüntüsüne (camların içinden görünen) hem ekrana
  * (keskin çizgiler) aynı durumla çizilir.
  */
@@ -88,6 +88,8 @@ final class YoldaWaves {
 		mid = follow(mid, m, dt, 7);
 		treble = follow(treble, z, dt, 20);
 		stale = true;
+		swell += (.35f * mid + .65f * bass - swell) * Math.min(1f, dt * 1.8f);
+		slow += dt * ((drift ? .30f : .30f * on) + on * (.22f + .35f * swell));
 		phase += dt * ((drift ? 0.35f : 0.35f * on) + on * (1.1f + bass * 2.2f));
 		return live || drift || (on > 0.03f) || (mid > 0.02f);
 	}
@@ -119,26 +121,29 @@ final class YoldaWaves {
 		return (float) Math.sin(v);
 	}
 
-	/** İpek kumaş ({@link YoldaSilk}); ekran ölçüsünde hesaplanır, küçük bulanık görüntüye küçültülerek çizilir. */
-	private final YoldaSilk silk = new YoldaSilk();
+	/** Işıklı sırtlar ({@link YoldaRidges}); ekran ölçüsünde hesaplanır, küçük bulanık görüntüye küçültülerek çizilir. */
+	@androidx.annotation.Nullable
+	private YoldaRidges ridges;
+	private static final Paint MESH = new Paint();
 	private float sw, sh;
 	private boolean stale = true;
+	/** Sırtların kendi akışı: vuruşla hızlanıp sıçramaz. */
+	private float slow = 2.4f, swell;
 
-	private void silk(Canvas c, float w, float h, float px, boolean full) {
+	private void ridges(Canvas c, float w, float h, float px, boolean full) {
+		if (ridges == null) ridges = new YoldaRidges();
 		if ((sw == 0) || (!full && (stale || (w != sw) || (h != sh)))) {
 			if (!full || (sw == 0)) {
 				sw = w;
 				sh = h;
 			}
-			silk.frame(sw, sh, .54f, gain, bass, mid, treble, phase, Math.max(.8f, .75f * px), .78f + .22f * on, tone.hi(), tone.m(), tone.lo());
+			ridges.frame(sw, sh, swell * gain, Math.min(1f, bass * gain + .25f * treble), slow, Math.max(.8f, .7f * px), .88f + .12f * on, tone.hi(), tone.m(), tone.lo());
 			stale = full;
 		}
 		c.save();
 		c.scale(w / sw, h / sh);
-		p.setShader(null);
-		p.setStyle(Paint.Style.FILL);
-		p.setColor(0xFFFFFFFF);
-		c.drawVertices(Canvas.VertexMode.TRIANGLES, silk.at.length, silk.at, 0, null, 0, silk.color, 0, silk.index, 0, silk.index.length, p);
+		MESH.setColor(0xFFFFFFFF);
+		c.drawVertices(Canvas.VertexMode.TRIANGLES, ridges.at.length, ridges.at, 0, null, 0, ridges.color, 0, ridges.index, 0, ridges.index.length, MESH);
 		c.restore();
 	}
 
@@ -162,7 +167,7 @@ final class YoldaWaves {
 	void draw(Canvas c, float w, float h, float px, boolean full) {
 		if ((w <= 0) || (h <= 0)) return;
 		if (!sky && (YoldaWorld.flows() || !c.isHardwareAccelerated())) {
-			silk(c, w, h, px, full);
+			ridges(c, w, h, px, full);
 			return;
 		}
 		size(w, h);

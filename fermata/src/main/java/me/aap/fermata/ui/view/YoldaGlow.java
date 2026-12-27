@@ -513,7 +513,7 @@ public final class YoldaGlow extends Drawable {
 				}
 			} else more = true;
 		} else waves.rest(now);
-		lens.draw(c, bd);
+		if (!YoldaWorld.flows()) lens.draw(c, bd); // sırtlar bütün zemini kaplar: arkasını çizmek boşa iş
 		c.save();
 		c.translate(bd.left, bd.top);
 		waves.draw(c, bd.width(), bd.height(), android.content.res.Resources.getSystem().getDisplayMetrics().density, false);
