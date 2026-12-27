@@ -688,6 +688,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (themeListener != null) getContext().getApplicationContext().getSharedPreferences(
 				me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(themeListener);
 		super.onActivityDestroy();
+		me.aap.fermata.ui.fragment.YoldaMemWatch.tidySoon();
 		me.aap.fermata.ui.fragment.YoldaWake.forget(this);
 		me.aap.fermata.ui.view.YoldaNavStrip.uninstall(this);
 		me.aap.fermata.ui.fragment.YoldaRadar.removeListener(parkListener);
@@ -3957,6 +3958,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		App.get().registerComponentCallbacks(memCallbacks = new android.content.ComponentCallbacks2() {
 			@Override
 			public void onTrimMemory(int level) {
+				if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) me.aap.fermata.ui.fragment.YoldaMemWatch.tidySoon();
 				if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
 					me.aap.fermata.ui.fragment.YoldaLog.add("Bellek azaldı (düzey " + level + ", kullanılan "
 							+ ((Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) >> 20) + " MB): gizli sayfalar boşaltılıyor");
@@ -3966,6 +3968,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 			@Override
 			public void onConfigurationChanged(@NonNull Configuration c) {
+				me.aap.fermata.ui.fragment.YoldaMemWatch.tidySoon(); // döndü: eski yerleşimin görselleri
 			}
 
 			@Override

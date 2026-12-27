@@ -376,13 +376,14 @@ public class YoldaStabilityTest {
 	@Test
 	public void donerkenBellekSismez() {
 		uiChanged = true;
-		long first = 0, last = 0;
+		long first = 0, last = 0, waste = 0;
 		StringBuilder log = new StringBuilder();
 		shell("settings put system accelerometer_rotation 0");
 		onMain(a -> a.showFragment(R.id.home_fragment));
 		for (int round = 0; round < 10; round++) {
 			shell("settings put system user_rotation " + (((round & 1) == 0) ? 1 : 0));
 			waitIdle(2500);
+			sleep(5000); // uygulama eski görselleri kendisi toplar
 			long hot = android.os.Debug.getNativeHeapAllocatedSize() >> 20; // çöp toplanmadan: kullanıcının gördüğü
 			for (int k = 0; k < 3; k++) {
 				Runtime.getRuntime().gc();
@@ -391,10 +392,11 @@ public class YoldaStabilityTest {
 			}
 			last = android.os.Debug.getNativeHeapAllocatedSize() >> 20;
 			if (round == 3) first = last;
+			waste = Math.max(waste, hot - last);
 			log.append(' ').append(hot).append('/').append(last);
 		}
 		Log.i(TAG, "PERF dönerken yerel bellek (çöp öncesi/sonrası MB):" + log + " · toplam " + usedMb() + " MB");
-		finish("Dönerken bellek büyümemeli:" + log, last - first < 30);
+		finish("Dönerken bellek büyümemeli, eski görseller birikmemeli:" + log, (last - first < 30) && (waste < 20));
 	}
 
 	/**

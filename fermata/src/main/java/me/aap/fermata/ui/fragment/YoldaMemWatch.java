@@ -19,7 +19,7 @@ public final class YoldaMemWatch {
 	private static volatile boolean busy;
 	private static int nextMb = FIRST_MB;
 	/** Bu toplamı geçince boşaltılır: telefonda uygulama 560 MB'ta kapatılmıştı. */
-	static final int RELIEF_MB = 420;
+	static final int RELIEF_MB = 380;
 	private static final long RELIEF_EVERY_MS = 10 * 60_000L;
 	/** Son boşaltma işe yaramadıysa (az yer açıldıysa) bu kadar beklenir: boşuna tekrarlanmasın. */
 	private static final long RELIEF_IDLE_MS = 30 * 60_000L;
@@ -34,6 +34,30 @@ public final class YoldaMemWatch {
 	}
 
 	private YoldaMemWatch() {
+	}
+
+	/** Ekran kurulduktan ne kadar sonra eskisinin görselleri toplanır (kurulum bitsin, geçiş takılmasın). */
+	private static final long TIDY_MS = 4000;
+	/** Son toplamadan beri yerel bellek bu kadar büyüdüyse sıradaki turda da toplanır. */
+	private static final int TIDY_GROW_MB = 40;
+	private static volatile long tidyMb;
+
+	/**
+	 * Eski ekranın görsellerini hemen geri verir. Görseller yerel bellekte durur, onları tutan nesneler küçüktür: Java
+	 * belleği dolmadığı için Android çöp toplamayı dakikalarca erteliyor, telefon her döndüğünde ya da tema
+	 * değiştiğinde 40 MB kadar ölü görsel birikiyordu (27 Ara günlüğü: yerel bellek 4 dakikada 200 → 357 MB).
+	 */
+	public static void tidySoon() {
+		App.get().getHandler().removeCallbacks(TIDY);
+		App.get().getHandler().postDelayed(TIDY, TIDY_MS);
+	}
+
+	private static final Runnable TIDY = () -> App.get().getExecutor().submit(YoldaMemWatch::tidy);
+
+	private static void tidy() {
+		Runtime.getRuntime().gc(); // arka planda: ekran çizimini durdurmaz
+		SystemClock.sleep(300);
+		tidyMb = Debug.getNativeHeapAllocatedSize() >> 20;
 	}
 
 	/** Bir sonraki günlük eşiği: geçilen değerin üstündeki ilk 100'ün katı (en az ilk eşik). */
@@ -56,6 +80,7 @@ public final class YoldaMemWatch {
 
 	private static void measure() {
 		try {
+			if ((Debug.getNativeHeapAllocatedSize() >> 20) - tidyMb >= TIDY_GROW_MB) tidy();
 			Debug.MemoryInfo mi = new Debug.MemoryInfo();
 			Debug.getMemoryInfo(mi);
 			int total = mi.getTotalPss() / 1024;

@@ -18,8 +18,8 @@ public class YoldaMemWatchTest {
 
 	@Test
 	public void bosaltmaZamani() {
-		assertFalse(YoldaMemWatch.reliefDue(419, -1, 100)); // eşiğin altında
-		assertTrue(YoldaMemWatch.reliefDue(420, -1, 20)); // ilk kez
+		assertFalse(YoldaMemWatch.reliefDue(379, -1, 100)); // eşiğin altında
+		assertTrue(YoldaMemWatch.reliefDue(380, -1, 20)); // ilk kez
 		assertFalse(YoldaMemWatch.reliefDue(700, 9 * 60_000L, 100)); // çok sık değil
 		assertTrue(YoldaMemWatch.reliefDue(700, 10 * 60_000L, 100));
 		assertFalse(YoldaMemWatch.reliefDue(700, 10 * 60_000L, 5)); // işe yaramadıysa daha seyrek
