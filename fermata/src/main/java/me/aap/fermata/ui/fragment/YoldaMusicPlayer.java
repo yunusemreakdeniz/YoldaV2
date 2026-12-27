@@ -641,10 +641,23 @@ public final class YoldaMusicPlayer {
 				if (!noWeb || (t instanceof Fragment fr2) && (webOf(fr2) != null)) pageRenewed = false;
 				String u = urlOf(t);
 				boolean other = (u != null) && !u.contains(id) && !onlyEmpty;
-				if (noWeb || other) {
-					YoldaLog.add("Müzik: " + (noWeb ? "sayfa görünümü yeni kuruldu" : "sayfa başka adreste") + ", şarkı yükleniyor");
+				if (noWeb) {
+					YoldaLog.add("Müzik: sayfa görünümü yeni kuruldu, şarkı yükleniyor");
 					openedAt = SystemClock.elapsedRealtime();
 					loadInto(t, url);
+				} else if (other) {
+					// adres ana sayfa olsa da şarkı küçük oynatıcıda çalıyor ya da yeni sayfa hâlâ yükleniyor olabilir:
+					// sayfaya sorulur (önceden çalan şarkı bir saniye sonra yeniden yükleniyor, sesi de açılmıyordu)
+					WebView wv = webOf((Fragment) t);
+					if (wv == null) return;
+					wv.evaluateJavascript("(function(){if(window.__yoldaEski&&(Date.now()-window.__yoldaEski<7000))return 'eski-sayfa';return "
+							+ PLAYER_ID_JS + ";})()", pid -> {
+						if (!id.equals(nowId) || !viaWeb || ((pid != null) && (pid.contains("eski-sayfa") || pid.contains(id)))) return;
+						YoldaLog.add("Müzik: sayfa başka adreste, şarkı yükleniyor");
+						openedAt = SystemClock.elapsedRealtime();
+						loadInto(t, url);
+						forceSound(id); // yeni yüklenen sayfanın sesi de açılır
+					});
 				}
 			}, at[i]);
 		}
