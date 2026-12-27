@@ -8,6 +8,18 @@ code=0
 # Donan emülatörde adb sonsuza dek bekliyordu (26 Ara: 1 saat): cihaz cevap vermiyorsa komut süreyle kesilir
 alive() { [ "$(timeout 30 adb shell echo var 2>/dev/null | tr -d '\r')" = "var" ]; }
 LIMIT=25; [ -n "${CLASSES:-}" ] && LIMIT=80
+# Yeni açılan emülatörde Google servisleri işlemciyi doldururken ilk test 5 sn takılıp "yanıt vermiyor" ile düşüyordu
+# (27 Ara): işlemci üst üste iki ölçümde yarıdan çok boşalana dek beklenir (en çok 2 dk)
+cpu() { timeout 20 adb shell "head -1 /proc/stat" 2>/dev/null | tr -d '\r' | awk '{t=0; for (i=2;i<=9;i++) t+=$i; print $5+$6, t}'; }
+calm=0
+for i in $(seq 1 24); do
+  read -r i0 t0 <<< "$(cpu)"; sleep 4; read -r i1 t1 <<< "$(cpu)"
+  d=$(( ${t1:-0} - ${t0:-0} )); idle=0
+  [ $d -gt 0 ] && idle=$(( (${i1:-0} - ${i0:-0}) * 100 / d ))
+  if [ $idle -ge 50 ]; then calm=$((calm + 1)); else calm=0; fi
+  [ $calm -ge 2 ] && break
+done
+echo "Emülatör hazır: işlemcinin %$idle kadarı boş ($i. ölçüm)"
 adb logcat -c || true
 adb logcat -v time -s YoldaTest:I YoldaUiUx:I YoldaClick:I AndroidRuntime:E YoldaV2:W Yolda:I chromium:E cr_AwContents:W DEBUG:F libc:F > "$OUT/canli-gunluk.txt" 2>&1 &
 LOGPID=$!
@@ -43,6 +55,7 @@ for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarke
     echo "!!! $c sırasında Yolda ÇÖKTÜ:"
     grep -A25 "Process: com.yolda.auto" "$OUT/canli-gunluk.txt" | tail -60 | tee -a "$OUT/cokmeler.txt"
   fi
+  if [ -f "$OUT/tam-gunluk.txt" ] && grep "ANR in com.yolda.auto" "$OUT/tam-gunluk.txt" | tail -3 | cut -c1-300 | grep .; then echo "!!! Yukarıdaki satır: Yolda YANIT VERMEDİ (ANR)"; fi
   echo "=== $c bitti: çıkış $rc $(date -u +%H:%M:%S)"
   [ $rc -ne 0 ] && code=1
   mkdir -p "$OUT/$c"

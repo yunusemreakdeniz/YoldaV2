@@ -1141,6 +1141,14 @@ public class YoldaUiUxTest {
 			return null;
 		});
 		waitIdle(1500);
+		onMain(a -> { // bölümler kısa: kısa araç ekranı gibi, sayfa kaydırılacak boya iner
+			View v = a.getActiveFragment().getView();
+			ViewGroup.LayoutParams lp = v.getLayoutParams();
+			lp.height = v.getHeight() / 3;
+			v.setLayoutParams(lp);
+			return null;
+		});
+		waitIdle(600);
 		int y0 = onMain(a -> {
 			ScrollView sv = firstScroll(a.getActiveFragment().getView());
 			sv.scrollTo(0, sv.getChildAt(0).getHeight());
