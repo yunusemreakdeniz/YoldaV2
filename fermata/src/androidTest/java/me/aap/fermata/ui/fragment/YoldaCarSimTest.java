@@ -1695,7 +1695,7 @@ public class YoldaCarSimTest {
 						me.aap.fermata.ui.view.YoldaStage s = stage(a);
 						StringBuilder b = new StringBuilder(inside(s, a.getYoldaRail())).append(small(s));
 						if (ch) b.append(cutText(s));
-						b.append(seams(s));
+						b.append(seams(s)).append(clipped(s));
 						if (spinning(a.findViewById(R.id.main_activity))) b.append("dönen halka görünüyor ");
 						return b.toString();
 					});
@@ -2133,6 +2133,28 @@ public class YoldaCarSimTest {
 		e.recycle();
 	}
 
+	private static boolean reelFades(me.aap.fermata.ui.view.YoldaStage s) {
+		return s.findViewWithTag("sahne").isHorizontalFadingEdgeEnabled();
+	}
+
+	/** Sahnenin yazıları kendi kutusunda kesik mi, sayfa başlığındaki düğmeler ekrana sığıyor mu. */
+	private static String clipped(me.aap.fermata.ui.view.YoldaStage s) {
+		StringBuilder b = new StringBuilder();
+		List<View> in = new ArrayList<>();
+		collectAll(s, in);
+		for (View v : in) if ((v instanceof TextView t) && t.isShown() && (t.getLayout() != null) && (t.length() > 0) && (t.getParent() instanceof View p)
+				&& ((t.getHeight() < t.getLayout().getLineBottom(Math.min(t.getLayout().getLineCount(), Math.max(1, t.getMaxLines())) - 1) - 1) || (t.getBottom() > p.getHeight() + 1) || (t.getTop() < -1)))
+			b.append("kesik yazı: ").append(t.getText()).append(' ');
+		in.clear();
+		collectAll(s.getRootView(), in);
+		for (View v : in) if ((v instanceof TextView t) && t.isShown() && "Tam site".contentEquals(t.getText())) {
+			android.graphics.Rect r = new android.graphics.Rect();
+			if (!t.getGlobalVisibleRect(r) || (r.width() < t.getWidth() - 1)) b.append("başlıkta kesik düğme: ").append(t.getText()).append(' ');
+			if (t.getLayout().getLineCount() > 1) b.append("iki satır düğme: ").append(t.getText()).append(' ');
+		}
+		return b.toString();
+	}
+
 	/** Sahne sayfanın camına karışır: zemini opak değil, ışığında ve resimlerinde birden kesilen kenar yok (27 Ara). */
 	private static String seams(me.aap.fermata.ui.view.YoldaStage s) {
 		StringBuilder b = new StringBuilder();
@@ -2163,7 +2185,8 @@ public class YoldaCarSimTest {
 			}
 		}
 		long mean = sum / px.length;
-		if (mean > 190) b.append("zemin opak (").append(mean).append(") ");
+		boolean film = (h > w) && !reelFades(s); // dar sayfada sinema resmi: içeriğin kendisi
+		if (mean > (film ? 215 : 190)) b.append("zemin opak (").append(mean).append(") ");
 		if (low > 190) b.append("altta opak (").append(low).append(") ");
 		if (jump > 12) b.append("zeminde kesik kenar ").append(jump).append(" @").append(jx).append(',').append(jy).append(' ');
 		View reel = s.findViewWithTag("sahne");

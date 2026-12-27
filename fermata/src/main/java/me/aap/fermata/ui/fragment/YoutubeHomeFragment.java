@@ -141,7 +141,9 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		ImageView logo = new ImageView(ctx);
 		logo.setImageResource(R.drawable.yi_brand_youtube);
 		top.addView(logo, new LinearLayout.LayoutParams(dp(34), dp(26)));
-		TextView brand = text(ctx, "YouTube", 22, true, t.ink);
+		boolean slim = ctx.getResources().getConfiguration().screenWidthDp < 400; // dar ekranda "Tam site" kenarda kesiliyordu
+		TextView brand = text(ctx, "YouTube", slim ? 19 : 22, true, t.ink);
+		brand.setMaxLines(1);
 		brand.setPadding(dp(8), 0, 0, 0);
 		top.addView(brand);
 		status = text(ctx, "", 13, false, t.muted);
@@ -151,7 +153,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		status.setPadding(dp(8), 0, dp(10), 0);
 		top.addView(status, new LinearLayout.LayoutParams(0, -2, 1f));
 		TextView full = text(ctx, "Tam site", 14, true, t.ink);
-		full.setPadding(dp(14), dp(8), dp(14), dp(8));
+		full.setPadding(dp(slim ? 11 : 14), dp(8), dp(slim ? 11 : 14), dp(8));
 		full.setBackground(YoldaStyle.glass(ctx, t, 999));
 		full.setOnClickListener(v -> a.showFragment(R.id.youtube_fragment));
 		boolean car = a.isCarActivity();
@@ -159,11 +161,11 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 			TextView ara = text(ctx, "Ara", 15, true, t.ink);
 			ara.setGravity(Gravity.CENTER);
 			ara.setMinHeight(dp(48));
-			ara.setPadding(dp(20), 0, dp(20), 0);
+			ara.setPadding(dp(slim ? 14 : 20), 0, dp(slim ? 14 : 20), 0);
 			ara.setBackground(YoldaStyle.glass(ctx, t, 999));
 			ara.setOnClickListener(v -> toggleSearch());
 			LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, dp(48));
-			alp.rightMargin = dp(10);
+			alp.rightMargin = dp(slim ? 8 : 10);
 			top.addView(ara, alp);
 		}
 		full.setMinHeight(dp(48));

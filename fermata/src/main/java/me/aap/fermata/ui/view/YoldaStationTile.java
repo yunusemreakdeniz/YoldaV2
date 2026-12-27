@@ -202,7 +202,7 @@ public final class YoldaStationTile extends FrameLayout {
 
 	/** Ad, sözcük ortasından bölünmeden en çok iki satıra sığan en büyük boyda. */
 	private void fitWord() {
-		int w = word.getWidth(), h = word.getHeight();
+		int w = word.getWidth() - dp(4), h = word.getHeight(); // pay: ölçüye tam sığan "TRT FM" ekranda "TRT F / M" bölünüyordu
 		if ((w <= 0) || (h <= 0)) return;
 		float d = getResources().getDisplayMetrics().scaledDensity, max = small ? 16 : 23;
 		TextPaint p = new TextPaint(word.getPaint());

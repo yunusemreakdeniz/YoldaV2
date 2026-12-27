@@ -299,9 +299,15 @@ public final class YoldaStage extends FrameLayout {
 		tl.weight = dial ? 1 : 0; // kadranda ad üstte, düğmeler altta; arası kadranın
 		bl.topMargin = dp(low ? 8 : 14);
 		post(() -> {
-			words.requestLayout();
+			relayout();
 			moved();
 		});
+	}
+
+	/** Yerleşim sürerken değişen yazılar eski ölçüsünde kalıyor, sanatçı adı kesiliyordu (dikey, ilk açılış). */
+	private void relayout() {
+		for (View v : new View[]{tag, title, sub, texts}) v.forceLayout();
+		words.requestLayout();
 	}
 
 	@Override
@@ -358,6 +364,7 @@ public final class YoldaStage extends FrameLayout {
 			sub.setText(none ? "" : it.sub());
 			labels();
 			reel.setContentDescription("Öne çıkan: " + it.title());
+			post(this::relayout);
 			refresh();
 		}
 		float f = pos - Math.round(pos);
@@ -405,6 +412,7 @@ public final class YoldaStage extends FrameLayout {
 				f.c1 = t[0];
 				f.c2 = t[1];
 				if ((kind == COVERS) || (kind == CINEMA)) f.blur = Bitmap.createScaledBitmap(s, 72, 72, true); // iki kez yumuşar: ucuz bulanıklık
+				if ((kind == CINEMA) && !bare) f.blur = Bitmap.createScaledBitmap(f.blur, 288, 288, true); // birleşik boyada büyütülünce kare kare görünüyordu
 			} catch (Throwable ignore) { // renk okunamazsa kendi rengi kalır
 			}
 			reel.invalidate();
@@ -451,6 +459,20 @@ public final class YoldaStage extends FrameLayout {
 		Back(Context c) {
 			super(c);
 			setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+			if (!YoldaPane.wanted(c)) { // dikey: üstteki düğme satırının altında düz bir çizgiyle başlamasın
+				setVerticalFadingEdgeEnabled(true);
+				setFadingEdgeLength(YoldaStage.this.dp(72));
+			}
+		}
+
+		@Override
+		protected float getTopFadingEdgeStrength() {
+			return bare ? 0 : 1;
+		}
+
+		@Override
+		protected float getBottomFadingEdgeStrength() {
+			return 0;
 		}
 
 		void dim(float d) {
@@ -479,8 +501,8 @@ public final class YoldaStage extends FrameLayout {
 					if ((a.pic != null) && (f < .999f)) screen(c, a, -f, w, h);
 					if ((b.pic != null) && (f > .001f)) screen(c, b, 1 - f, w, h);
 				} else if (kind == CINEMA) {
-					if ((a.pic != null) && (f < .999f)) film(c, a, -f, w, h);
-					if ((b.pic != null) && (f > .001f)) film(c, b, 1 - f, w, h);
+					if ((a.pic != null) && (f < .999f)) poster(c, a, -f, w, h);
+					if ((b.pic != null) && (f > .001f)) poster(c, b, 1 - f, w, h);
 				}
 				shade(c, w, h);
 				return;
@@ -519,14 +541,7 @@ public final class YoldaStage extends FrameLayout {
 			p.setAlpha(255);
 			p.setShader(new RadialGradient(w * .04f, h * 1.02f, big * .62f, alpha(a.c2, Math.round(105 * k)), alpha(a.c2, 0), Shader.TileMode.CLAMP));
 			c.drawRect(0, 0, w, h, p);
-			if ((a.blur != null) && (kind == COVERS)) { // kapağın kendi renkleri
-				BitmapShader bs = new BitmapShader(a.blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-				float s = Math.max(w, h) * 1.15f / a.blur.getWidth();
-				m.setScale(s, s);
-				m.postTranslate(cx - a.blur.getWidth() * s / 2, cy - a.blur.getHeight() * s / 2);
-				bs.setLocalMatrix(m);
-				p.setShader(new ComposeShader(bs, spot(0xFF000000, big * .7f, k), PorterDuff.Mode.DST_IN));
-			} else p.setShader(spot(a.c1, big * .7f, k));
+			p.setShader(spot(a.c1, big * .7f, k));
 			c.drawRect(0, 0, w, h, p);
 			p.setShader(null);
 		}
@@ -564,6 +579,34 @@ public final class YoldaStage extends FrameLayout {
 			c.restore();
 		}
 
+		/** Dar sayfada sinema: resim üstte net, adın arkasında yalnız renkleri kalır, altta cama karışır. */
+		private void poster(Canvas c, Face a, float d, int w, int h) {
+			int fh = Math.min(h, reel.bottomIn(this) + dp(30));
+			if (fh <= 0) return;
+			float x = d * w, s = Math.max(w * 1.02f / a.pic.getWidth(), fh / (float) a.pic.getHeight());
+			c.save();
+			c.clipRect(Math.max(0, x), 0, Math.min(w, x + w), fh);
+			p.setDither(true);
+			p.setAlpha(255);
+			m.setScale(s, s);
+			m.postTranslate(x + (w - a.pic.getWidth() * s) / 2 - d * w * .35f, (fh - a.pic.getHeight() * s) * .3f);
+			if (a.blur != null) {
+				BitmapShader soft = new BitmapShader(a.blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+				Matrix mb = new Matrix();
+				mb.setScale(a.pic.getWidth() / (float) a.blur.getWidth(), a.pic.getHeight() / (float) a.blur.getHeight());
+				mb.postConcat(m);
+				soft.setLocalMatrix(mb);
+				p.setShader(new ComposeShader(soft, new LinearGradient(0, 0, 0, fh, new int[]{0xFF000000, 0xD9000000, 0}, new float[]{0f, .55f, 1f}, Shader.TileMode.CLAMP), PorterDuff.Mode.DST_IN));
+				c.drawRect(x, 0, x + w, fh, p);
+			}
+			BitmapShader bs = new BitmapShader(a.pic, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+			bs.setLocalMatrix(m);
+			p.setShader(new ComposeShader(bs, new LinearGradient(0, fh * .36f, 0, fh * .62f, 0xFF000000, 0, Shader.TileMode.CLAMP), PorterDuff.Mode.DST_IN));
+			c.drawRect(x, 0, x + w, fh, p);
+			p.setShader(null);
+			c.restore();
+		}
+
 		/** Sinema resminin göründüğü sağ bölge. */
 		private Shader right(int w) {
 			return new LinearGradient(w * .4f, 0, w * .76f, 0, 0, 0xFF000000, Shader.TileMode.CLAMP);
@@ -576,7 +619,7 @@ public final class YoldaStage extends FrameLayout {
 				veilW = w;
 				veilH = h;
 				boolean film = kind == CINEMA;
-				if (!wide) top = new LinearGradient(0, 0, 0, h, film ? new int[]{0xCC000000, 0x8C000000, 0x8C000000, 0x80000000} : new int[]{0x66000000, 0x4D000000, 0x59000000, 0x80000000},
+				if (!wide) top = new LinearGradient(0, 0, 0, h, film ? new int[]{0xB3000000, 0x80000000, 0x8C000000, 0x4D000000} : new int[]{0x66000000, 0x4D000000, 0x59000000, 0x80000000},
 						new float[]{0f, .3f, .55f, 1f}, Shader.TileMode.CLAMP);
 				else top = film ? new ComposeShader(new LinearGradient(0, 0, 0, h * .62f, new int[]{0xB3000000, 0x80000000, 0}, new float[]{0f, .45f, 1f}, Shader.TileMode.CLAMP),
 						new LinearGradient(w * .1f, 0, w * .6f, 0, 0x40000000, 0xFF000000, Shader.TileMode.CLAMP), PorterDuff.Mode.DST_IN) : null;
