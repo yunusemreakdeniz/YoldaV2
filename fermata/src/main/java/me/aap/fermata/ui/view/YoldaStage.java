@@ -272,7 +272,7 @@ public final class YoldaStage extends FrameLayout {
 		int g = (mid && (kind != CINEMA)) ? Gravity.CENTER_HORIZONTAL : Gravity.START;
 		texts.setGravity(g);
 		for (TextView t : new TextView[]{tag, title, sub}) t.setGravity(g);
-		crowded = !wide && (kind == COVERS) && (h < dp(260)); // iki satırlık ad etiketi kapağın üstüne itiyordu (640x480)
+		crowded = (!wide && (kind == COVERS) && (h < dp(260))) || (dial && !bare && (h < dp(175))); // iki satırlık ad etiketi kapağın üstüne itiyordu (640x480)
 		tiny = wide && !bare && (h < dp(138)); // çok alçak: yalnız ad ve düğmeler
 		labels();
 		title.setMaxLines((low || dial) ? 1 : 2);
@@ -898,7 +898,7 @@ public final class YoldaStage extends FrameLayout {
 			float w = getWidth(), h = getHeight(), cx = w / 2, st = stepPx();
 			float below = buttons.getHeight() + dp(12), above = Math.min(h * .45f, title.getBottom() + dp(8));
 			if (sub.getVisibility() == VISIBLE) above = Math.min(h * .5f, sub.getBottom() + dp(6));
-			float room = Math.max(dp(40), h - below - above), y0 = above + Math.min(room * .3f, dp(26));
+			float room = Math.max(dp(bare ? 40 : 24), h - below - above), y0 = above + Math.min(room * .3f, dp(26));
 			float rad = w * 1.35f, tall = Math.min(dp(30), room * .34f);
 			boolean anim = playing && YoldaMotion.motionOn() && isShown();
 			if (playing) { // ibreden yayılan yayın dalgası
