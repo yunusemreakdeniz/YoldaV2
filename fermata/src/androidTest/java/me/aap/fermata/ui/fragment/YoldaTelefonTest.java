@@ -207,6 +207,12 @@ public class YoldaTelefonTest {
 			return b.toString();
 		});
 		assertTrue(why, why.isEmpty());
+		onMain(a -> { // yavaş emülatörde süre dolup gizlenmiş olabilir
+			if (a.isYoldaVideoUi()) a.getControlPanel().keepVideoControls();
+			else a.getControlPanel().onTouch(a.getBody().getVideoView());
+			return null;
+		});
+		waitFor(2000, () -> videoButtons().size() >= 3);
 		List<String> pb = videoButtons();
 		assertTrue("Üstte duraklat düğmesi olmalı: " + pb, pb.contains("Duraklat") || pb.contains("Sürdür"));
 		why = onMain(a -> { // üstteki düğmeler birbirine binmesin
@@ -229,7 +235,9 @@ public class YoldaTelefonTest {
 		if (waitFor(12_000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying()))) {
 			onMain(a -> { // duraklat düğmesi yayını durdurur, simgesi değişir
 				if (!a.isYoldaVideoUi()) a.getControlPanel().onTouch(a.getBody().getVideoView());
-				byDesc(a.findViewById(R.id.main_activity), "Duraklat").performClick();
+				View p = byDesc(a.findViewById(R.id.main_activity), "Duraklat");
+				org.junit.Assert.assertNotNull("Duraklat düğmesi yok", p);
+				p.performClick();
 				return null;
 			});
 			assertTrue("Duraklamalı", waitFor(4000, () -> onMain(a -> !a.getMediaSessionCallback().isPlaying())));
@@ -759,7 +767,7 @@ public class YoldaTelefonTest {
 			shot("ic_ev_adresi");
 			onMain(a -> {
 				android.widget.EditText e = (android.widget.EditText) find(a.getActiveFragment().getView(), android.widget.EditText.class);
-				assertNotNull("Arama kutusu", e);
+				org.junit.Assert.assertNotNull("Arama kutusu", e);
 				assertTrue("Kutu adres istemeli: " + e.getHint(), String.valueOf(e.getHint()).startsWith("Ev adresini"));
 				e.setText("Kadıköy, İstanbul");
 				return null;
