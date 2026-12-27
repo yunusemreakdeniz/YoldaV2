@@ -370,6 +370,34 @@ public class YoldaStabilityTest {
 	}
 
 	/**
+	 * Telefon elde çevrilirken yerel bellek (görseller) turdan tura büyümemeli: 27 Ara günlüğünde bu
+	 * sırada 200 → 357 MB oldu.
+	 */
+	@Test
+	public void donerkenBellekSismez() {
+		uiChanged = true;
+		long first = 0, last = 0;
+		StringBuilder log = new StringBuilder();
+		shell("settings put system accelerometer_rotation 0");
+		onMain(a -> a.showFragment(R.id.home_fragment));
+		for (int round = 0; round < 10; round++) {
+			shell("settings put system user_rotation " + (((round & 1) == 0) ? 1 : 0));
+			waitIdle(2500);
+			long hot = android.os.Debug.getNativeHeapAllocatedSize() >> 20; // çöp toplanmadan: kullanıcının gördüğü
+			for (int k = 0; k < 3; k++) {
+				Runtime.getRuntime().gc();
+				System.runFinalization();
+				sleep(200);
+			}
+			last = android.os.Debug.getNativeHeapAllocatedSize() >> 20;
+			if (round == 3) first = last;
+			log.append(' ').append(hot).append('/').append(last);
+		}
+		Log.i(TAG, "PERF dönerken yerel bellek (çöp öncesi/sonrası MB):" + log + " · toplam " + usedMb() + " MB");
+		finish("Dönerken bellek büyümemeli:" + log, last - first < 30);
+	}
+
+	/**
 	 * Ekran art arda yeniden kurulunca (araç bağlanıp koparken, tema / yön değişince) eski ekranlar bellekten
 	 * silinmeli: tam koşuda bu sırada bellek 453 → 594 MB çıktı (25 Ara). Yaşayan eski ekran sayısı doğrudan sayılır.
 	 */

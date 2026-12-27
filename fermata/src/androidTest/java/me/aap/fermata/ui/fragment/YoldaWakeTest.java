@@ -150,4 +150,66 @@ public class YoldaWakeTest {
 		for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
 		return out.toByteArray();
 	}
+
+	/**
+	 * Dakikalarca süren konuşma ve müzikte tanıyıcı yerel belleği büyütmemeli: telefonda ana ekran açıkken 4 dakikada
+	 * 200 → 357 MB'a çıktı ve ekran kapanınca sistem uygulamayı kapattı (27 Ara günlüğü).
+	 */
+	@Test
+	public void tanimaBellegiBuyumez() throws Exception {
+		Model m = model();
+		java.util.List<byte[]> talk = new java.util.ArrayList<>();
+		Context tctx = InstrumentationRegistry.getInstrumentation().getContext();
+		for (String f : wavs("uyandirma_")) try (InputStream in = tctx.getAssets().open(f)) {
+			talk.add(read(in));
+		}
+		assertTrue("Ses kayıtları (assets/wake) bulunamadı", !talk.isEmpty());
+		java.util.Random rnd = new java.util.Random(7);
+		long start = nativeMb(), high = start;
+		int secs = 0, fed = 0;
+		StringBuilder log = new StringBuilder();
+		long until = android.os.SystemClock.elapsedRealtime() + 150_000;
+		Recognizer r = YoldaWake.newRecognizer(m);
+		try {
+			YoldaWake.fresh();
+			while ((secs < 600) && (android.os.SystemClock.elapsedRealtime() < until)) {
+				byte[] wav = talk.get(rnd.nextInt(talk.size()));
+				float gain = 0.5f + rnd.nextFloat() * 0.5f;
+				int hiss = 200 + rnd.nextInt(1500);
+				for (int off = 44; off + 3200 <= wav.length; off += 3200) {
+					byte[] chunk = new byte[3200];
+					for (int i = 0; i < 3200; i += 2) { // araçtaki gibi: gürültülü ses
+						int v = (short) ((wav[off + i] & 0xFF) | (wav[off + i + 1] << 8));
+						v = Math.max(-32768, Math.min(32767, Math.round(v * gain) + rnd.nextInt(2 * hiss) - hiss));
+						chunk[i] = (byte) v;
+						chunk[i + 1] = (byte) (v >> 8);
+					}
+					if (r.acceptWaveForm(chunk, 3200)) {
+						r.getResult();
+						if (YoldaWake.stale()) { // uygulamadaki gibi: büyüyen tanıyıcı yenilenir
+							r.close();
+							r = YoldaWake.newRecognizer(m);
+							YoldaWake.fresh();
+							log.append(" yenilendi");
+						}
+					} else r.getPartialResult();
+					fed++;
+				}
+				if (fed / 10 >= secs + 20) {
+					secs = fed / 10;
+					long now = nativeMb();
+					high = Math.max(high, now);
+					log.append(' ').append(secs).append("sn=").append(now);
+				}
+			}
+		} finally {
+			r.close();
+		}
+		Log.i(TAG, "PERF tanıma belleği: başta " + start + " MB," + log + " · kapanınca " + nativeMb() + " MB");
+		assertTrue("Tanıma yerel belleği büyütmemeli: " + start + " → " + high + " MB," + log, high - start < 90);
+	}
+
+	private static long nativeMb() {
+		return android.os.Debug.getNativeHeapAllocatedSize() >> 20;
+	}
 }

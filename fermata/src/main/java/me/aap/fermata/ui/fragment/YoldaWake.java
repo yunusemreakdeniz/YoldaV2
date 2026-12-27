@@ -134,6 +134,27 @@ public final class YoldaWake {
 		});
 	};
 
+	/** Tanıyıcının yerel belleği bu kadar büyüyünce (MB) yenisiyle değişir. */
+	private static final int GROW_MB = 40;
+	private static volatile long freshMb = -1;
+
+	private static long nativeMb() {
+		return android.os.Debug.getNativeHeapAllocatedSize() >> 20;
+	}
+
+	/** Tanıyıcı yeni kuruldu. */
+	static void fresh() {
+		freshMb = nativeMb();
+	}
+
+	/**
+	 * Vosk duyduğu her yeni sözcük yolunu tanıyıcının önbelleğinde tutar ve geri vermez: dakikalarca konuşma / müzik
+	 * duyunca yerel bellek 150 MB büyüyor, ekran kapanınca sistem uygulamayı kapatıyordu (27 Ara günlüğü).
+	 */
+	static boolean stale() {
+		return (freshMb >= 0) && (nativeMb() - freshMb >= GROW_MB);
+	}
+
 	/** Ses modeli bellekte mi (test için). */
 	static boolean modelLoaded() {
 		return model != null;
@@ -205,7 +226,10 @@ public final class YoldaWake {
 			try {
 				LibVosk.setLogLevel(LogLevel.WARNINGS);
 				if (model == null) model = new Model(dir);
-				if (recognizer == null) recognizer = newRecognizer(model);
+				if (recognizer == null) {
+					recognizer = newRecognizer(model);
+					fresh();
+				}
 				else recognizer.reset();
 				s = new SpeechService(recognizer, 16000.0f);
 			} catch (Throwable ex) {
@@ -341,6 +365,36 @@ public final class YoldaWake {
 		}
 	}
 
+	private static long renewedAt;
+
+	/** Cümle bitince: önbelleği büyüyen tanıyıcı kapatılıp yenisiyle sürdürülür (ana iş parçacığı beklemez). */
+	private static void renewIfStale() {
+		SpeechService s = service;
+		MainActivityDelegate a = owner;
+		long now = android.os.SystemClock.elapsedRealtime();
+		if ((s == null) || (a == null) || paused || ((renewedAt != 0) && (now - renewedAt < 60_000)) || !stale()) return;
+		renewedAt = now;
+		gen++;
+		service = null;
+		long before = nativeMb();
+		EXEC.submit(() -> {
+			try {
+				s.stop();
+				s.shutdown();
+			} catch (Throwable ignore) {
+			}
+			try {
+				if (recognizer != null) recognizer.close();
+			} catch (Throwable ignore) {
+			}
+			recognizer = null;
+			YoldaLog.add("Merhaba Yolda: tanıyıcı yenilendi, yerel bellek " + before + " → " + nativeMb() + " MB");
+			App.get().getHandler().post(() -> {
+				if ((service == null) && !paused && (owner == a) && allowed() && !assistantBusy) start(a);
+			});
+		});
+	}
+
 	/** stopService'in ana iş parçacığında en çok bekleyeceği süre (ms). */
 	static final long STOP_WAIT = 800;
 
@@ -353,6 +407,7 @@ public final class YoldaWake {
 		@Override
 		public void onResult(String hypothesis) {
 			check(hypothesis);
+			renewIfStale();
 		}
 
 		@Override
