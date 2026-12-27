@@ -33,8 +33,8 @@ import me.aap.fermata.ui.fragment.YoldaKokpitPalette;
 
 /**
  * "Tek Cam" görünümü (tasarım 26 Ara): ekran ayrı kutulardan değil, birkaç büyük camdan oluşur. Solda hız, yol
- * kısayolları ve Merhaba Yolda tek cam; sağda kartlar tek camın satırları; altta tek şerit. Hepsinin üstünden aynı
- * anda tek bir ışık geçer, kenarları çalan sesle birlikte nefes alır, sayfa dokunulan camın genişlemesiyle açılır.
+ * kısayolları ve Merhaba Yolda tek cam; sağda kartlar tek camın satırları; altta tek şerit. Camların
+ * kenarları çalan sesle birlikte nefes alır, sayfa dokunulan camın genişlemesiyle açılır.
  */
 public final class YoldaOne {
 	public static final String KEY = "tek", NAME = "Tek Cam";
@@ -42,7 +42,6 @@ public final class YoldaOne {
 	public static final String PREF = "one_view", PREF_CAR = "car_one_view";
 	/** Bütün camların ortak köşesi (dp). */
 	public static final int RADIUS = 30;
-	private static final long SWEEP_EVERY = 9000, SWEEP = 1700;
 
 	private YoldaOne() {
 	}
@@ -183,24 +182,26 @@ public final class YoldaOne {
 
 	// ---- ortak ışık ----
 
-	/** Camın üstünden geçen ışık ve sesle parlayan kenar. Yeri ekrana göre hesaplanır: ışık bir camdan ötekine geçer. */
+	/** Çalan sesle nefes alan cam kenarı. Üstünden soldan sağa geçen ışık kaldırıldı: takılma yapıyordu (kullanıcı, 27 Ara). */
 	public static final class Sheen extends Drawable {
-		private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final float d, left;
-		private final boolean car;
 		private final RectF r = new RectF();
-		private final Path clip = new Path();
-		private final Matrix m = new Matrix();
-		private final int[] at = new int[2];
-		private final Runnable tick = this::invalidateSelf;
-		private Shader band;
-		private float span;
+		private boolean lit;
+		/** Çalan yoksa cam yeniden çizilmez, yalnız çalmanın başlaması beklenir. */
+		private final Runnable tick = new Runnable() {
+			@Override
+			public void run() {
+				if (!isVisible()) return;
+				if (lit || YoldaArt.playing()) invalidateSelf(); // çalma bitince kenar bir kez daha çizilip söner
+				else scheduleSelf(this, SystemClock.uptimeMillis() + 1000);
+			}
+		};
 
 		/** {@code leftPx}: camın görünümün solundan uzaklığı (px). */
 		Sheen(Context ctx, float leftPx, boolean car) {
 			d = ctx.getResources().getDisplayMetrics().density;
 			left = leftPx;
-			this.car = car;
 			rim.setStyle(Paint.Style.STROKE);
 			rim.setStrokeWidth(1.6f * d);
 			rim.setColor((YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).hi() : YoldaKokpitPalette.blend(YoldaStyle.signal(ctx) | 0xFF000000, 0xFFFFFFFF, .35f)) & 0xFFFFFF);
@@ -213,46 +214,20 @@ public final class YoldaOne {
 		@Override
 		protected void onBoundsChange(@NonNull Rect b) {
 			r.set(b.left + left, b.top, b.right, b.bottom);
-			clip.reset();
-			float q = Math.min(RADIUS * d, r.height() / 2);
-			clip.addRoundRect(r, q, q, Path.Direction.CW);
 		}
 
 		@Override
 		public void draw(@NonNull Canvas c) {
 			unscheduleSelf(tick);
 			if (r.isEmpty() || !YoldaMotion.calm()) return;
-			long now = SystemClock.uptimeMillis(), ph = now % SWEEP_EVERY;
-			boolean play = YoldaArt.playing();
+			long now = SystemClock.uptimeMillis();
+			boolean play = lit = YoldaArt.playing();
 			if (play) {
 				float q = Math.min(RADIUS * d, r.height() / 2), in = .8f * d;
 				rim.setAlpha(Math.round(255 * Math.min(.85f, .10f + .75f * YoldaGlow.beat())));
 				c.drawRoundRect(r.left + in, r.top + in, r.right - in, r.bottom - in, q, q, rim);
 			}
-			if (ph < SWEEP) {
-				Drawable.Callback cb = getCallback();
-				View v = (cb instanceof View x) ? x : null, root = (v == null) ? null : v.getRootView();
-				if (v != null) {
-					v.getLocationInWindow(at);
-					float w = root.getWidth();
-					if ((band == null) || (span != w)) {
-						span = w;
-						band = new LinearGradient(0, 0, w * .16f, 0, new int[]{0x00FFFFFF, 0x2EFFFFFF, 0x4DFFFFFF, 0x00FFFFFF},
-								new float[]{0f, .55f, .8f, 1f}, Shader.TileMode.CLAMP);
-					}
-					float k = ph / (float) SWEEP;
-					m.setSkew(-.35f, 0);
-					m.postTranslate((k * 1.4f - .2f) * w - at[0] + at[1] * -.35f, 0);
-					band.setLocalMatrix(m);
-					p.setShader(band);
-					c.save();
-					c.clipPath(clip);
-					c.drawRect(r, p);
-					c.restore();
-				}
-			}
-			long gap = (ph < SWEEP) ? (YoldaGlow.holding(now) ? 90 : YoldaGlow.SMOOTH) : play ? (YoldaGlow.holding(now) ? 120 : car ? 66 : 33) : (SWEEP_EVERY - ph);
-			scheduleSelf(tick, now + gap);
+			scheduleSelf(tick, now + (play ? (YoldaGlow.holding(now) ? 160 : 66) : 1000));
 		}
 
 		@Override
