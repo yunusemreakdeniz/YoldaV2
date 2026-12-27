@@ -1032,7 +1032,6 @@ public class YoldaCarSimTest {
 				scenario = ActivityScenario.launch(MainActivity.class);
 				scenario.onActivity(a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
-				if (k[0].equals("859x396")) android.os.SystemClock.sleep(5000); // ilk açılış yavaş: açılış denetimi oynatıcıyı kapatıp ana sayfaya dönmesin
 				for (int q = 0; q < 2; q++) {
 					boolean queue = q == 1;
 					onMain(a -> {
@@ -1132,7 +1131,7 @@ public class YoldaCarSimTest {
 					return "";
 				});
 				if (!why.isEmpty()) fails.add(nm + ": " + why);
-				else if (!waitFor(8000, () -> onMain(a -> me.aap.fermata.ui.view.YoldaNowPlaying.isShown(a) || a.getMediaSessionCallback().isPlaying()
+				else if (!waitFor(12000, () -> onMain(a -> me.aap.fermata.ui.view.YoldaNowPlaying.isShown(a) || a.getMediaSessionCallback().isPlaying()
 						|| YoldaMusicPlayer.webPlaying()))) fails.add(nm + ": ▶ son şarkıyı açmadı");
 				onMain(a -> {
 					a.yoldaClosePlayer();

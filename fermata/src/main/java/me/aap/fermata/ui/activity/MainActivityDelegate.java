@@ -403,7 +403,12 @@ public class MainActivityDelegate extends ActivityDelegate
 						+ ((cb != null) ? (" · gövde " + cb.getMode() + ((cb.getVisibility() != VISIBLE) ? " gizli" : "")) : "")
 						+ (((f instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment dd) && dd.looksEmpty()) ? " · ana sayfa boş" : "");
 				me.aap.fermata.ui.fragment.YoldaLog.add("Araç açılışı (" + when + "): " + st + " → ana sayfa");
-				yoldaGoHome();
+				// Şimdi çalıyor yalnız dokunuşla / sesle açılır, önceki oturumdan kalmaz: yavaş açılan ekranda denetim
+				// geç gelince kullanıcının yeni açtığı oynatıcıyı kapatıyordu. Arkadaki sayfa yine ana sayfaya alınır.
+				if (me.aap.fermata.ui.view.YoldaNowPlaying.isShown(this)) {
+					if (f instanceof me.aap.fermata.ui.fragment.YoldaDeckFragment dd) dd.closeInner();
+					else showFragment(R.id.home_fragment);
+				} else yoldaGoHome();
 			} else if (launcher && (f != null) && (getActiveFragmentId() != R.id.home_fragment) && when.startsWith("2,5")) {
 				// simgeden açılış: her zaman ana sayfa (önceki oturumun boş kalan sayfası + kabuk geliyordu)
 				fix = (isCarActivity() ? "araç " : "") + f.getClass().getSimpleName() + " ile açılmıştı";

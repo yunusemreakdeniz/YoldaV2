@@ -81,6 +81,8 @@ public final class YoldaMusicPlayer {
 	// sitede çalanın son okunan konumu (telefon kumandasındaki ilerleme çubuğu için)
 	private static volatile double webT = -1, webD;
 	private static volatile boolean webPaused = true;
+	/** Şarkıdan önceki reklam sesli çalıyor: düğme ⏸ göstersin (önceden ses varken ▶ duruyordu). */
+	private static volatile boolean adPlaying;
 	private static volatile long webAt;
 	private static volatile String webId;
 
@@ -204,7 +206,7 @@ public final class YoldaMusicPlayer {
 
 	/** Şarkı YouTube Music sitesinde çalıyor ve duraklatılmamış. */
 	public static boolean webPlaying() {
-		return playingViaYoutube() && !webPaused;
+		return playingViaYoutube() && (adPlaying || !webPaused);
 	}
 
 	/** Sitede çalan şarkının konumu ve süresi (sn); site yolunda değilse ya da henüz okunmadıysa null. */
@@ -361,6 +363,7 @@ public final class YoldaMusicPlayer {
 		homeTicks = 0;
 		nullTicks = 0;
 		adShown = false;
+		adPlaying = false;
 		try {
 			MusicFragment.addRecent(a.getContext(), tr);
 		} catch (Throwable ignore) {
@@ -817,6 +820,7 @@ public final class YoldaMusicPlayer {
 		long now = SystemClock.elapsedRealtime();
 		boolean ad = o.optBoolean("ad", false);
 		if (o.optBoolean("skipped", false)) YoldaLog.add("Müzik: reklam atlandı");
+		adPlaying = ad && !paused;
 		if (ad) {
 			// reklam çalarken şarkı bitti sanılmaz (önceden reklamın sonu sıradakine geçiriyordu: yeni şarkıda yine
 			// reklam, şarkı geç başlıyor / atlanıyordu) ve takıldı sanılıp sayfa yeniden yüklenmez
@@ -1011,6 +1015,7 @@ public final class YoldaMusicPlayer {
 	}
 
 	private static void recover(String why) {
+		adPlaying = false;
 		MainActivityDelegate a = act();
 		YtMusic.Track tr = current();
 		if (tr == null) return;
