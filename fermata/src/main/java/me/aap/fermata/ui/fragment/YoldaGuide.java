@@ -164,6 +164,7 @@ public final class YoldaGuide {
 		refusedAt = 0;
 		YoldaMapsNav.onDestination(name);
 		if (!was) watch(ctx, true);
+		me.aap.fermata.ui.view.YoldaMap.keep(ctx, p);
 		YoldaLog.add((quiet ? "Yol tarifi: Haritalar'daki yolculuk Yolda'da da başladı, " : "Yol tarifi: Yolda başladı, ") + YoldaRoute.dist(p.meters()) + ", " + YoldaRoute.time(p.seconds())
 				+ (p.live() ? " (canlı trafik)" : ""));
 		YoldaRoute.Step n = YoldaRoute.next(p, 0);

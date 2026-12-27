@@ -1731,6 +1731,7 @@ public class YoldaCarSimTest {
 					shell("wm size 720x1480");
 					shell("wm density 320");
 				} else carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaMap.setTone(ctx(), "liquid".equals(k[1]) ? 1 : 0); // biri açık renkli haritayla
 				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
 				if (!tall) setCarView("tek");
 				if (scenario != null) scenario.close();
@@ -1831,6 +1832,7 @@ public class YoldaCarSimTest {
 				});
 			}
 		} finally {
+			me.aap.fermata.ui.view.YoldaMap.setTone(ctx(), 0);
 			np.edit().putString("nav_recent", rec).commit();
 			onMain(a -> {
 				YoldaGuide.forget();

@@ -701,6 +701,26 @@ final class YoldaVector {
 		return b;
 	}
 
+	/** Yol boyunca gereken verinin kare anahtarları: yakını ayrıntılı ({@code near} metreye dek), tamamı uzaktan. */
+	static List<Long> along(double[] pts, int[] cum, int near) {
+		java.util.LinkedHashSet<Long> l = new java.util.LinkedHashSet<>();
+		int[][] zs = {{14, near}, {12, near * 3}, {10, Integer.MAX_VALUE}, {8, Integer.MAX_VALUE}};
+		for (int[] z : zs) {
+			double n = 1L << z[0], px = -1, py = -1;
+			for (int i = 0; (i < cum.length) && (cum[i] <= z[1]); i++) {
+				double la = Math.toRadians(pts[i * 2]), x = (pts[i * 2 + 1] + 180) / 360 * n, y = (.5 - Math.log(Math.tan(Math.PI / 4 + la / 2)) / (2 * Math.PI)) * n;
+				int steps = (px < 0) ? 1 : (int) Math.ceil(Math.max(Math.abs(x - px), Math.abs(y - py)) * 4) + 1; // uzun düz parçada ara kareler atlanmasın
+				for (int s = 1; s <= steps; s++) {
+					double qx = (px < 0) ? x : (px + (x - px) * s / steps), qy = (py < 0) ? y : (py + (y - py) * s / steps);
+					l.add(((long) z[0] << 48) | ((long) (int) qx << 24) | (int) qy);
+				}
+				px = x;
+				py = y;
+			}
+		}
+		return new ArrayList<>(l);
+	}
+
 	// ---- çatı ----
 
 	/** Dış halkanın üçgenleri (kulak kesme): çatı üç boyutlu çizilirken. Delikler yok sayılır. */

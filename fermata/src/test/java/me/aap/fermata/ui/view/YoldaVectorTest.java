@@ -175,4 +175,18 @@ public class YoldaVectorTest {
 			assertTrue(YoldaMapInk.width(YoldaVector.MINOR, false, z + 1, m * 2, 2) >= YoldaMapInk.width(YoldaVector.MINOR, false, z, m, 2));
 		}
 	}
+
+	/** Yolun haritası: yakını ayrıntılı, tamamı uzaktan; uzun düz parçada ara kare atlanmaz. */
+	@Test
+	public void yolBoyuncaKareler() {
+		double[] pts = {41, 29, 41, 29.5, 41, 33};
+		int[] cum = {0, 42_000, 335_000};
+		List<Long> l = YoldaVector.along(pts, cum, 50_000);
+		java.util.Map<Long, Integer> n = new java.util.TreeMap<>();
+		for (long k : l) n.merge((k >>> 48) & 0xFF, 1, Integer::sum);
+		assertEquals("yarım derece, z14", 24, n.get(14L), 2);
+		assertEquals("dört derece, z10", 12, n.get(10L), 2);
+		assertEquals(4, n.get(8L), 1);
+		assertTrue(l.size() < 60);
+	}
 }

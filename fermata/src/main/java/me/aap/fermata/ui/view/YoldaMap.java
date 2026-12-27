@@ -70,7 +70,8 @@ public final class YoldaMap extends View {
 	private final Events events;
 	private final Paint tile = new Paint(Paint.FILTER_BITMAP_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG),
 			ink = new Paint(Paint.ANTI_ALIAS_FLAG), haze = new Paint();
-	private final int bg, accent, light, deep;
+	private final int bg, accent, light, deep, dim;
+	private final boolean day;
 	private final Path path = new Path(), shape = new Path();
 	private final RectF rf = new RectF(), view = new RectF();
 	private final Paint flowPaint = new Paint(Paint.FILTER_BITMAP_FLAG), plain = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -150,6 +151,7 @@ public final class YoldaMap extends View {
 	private final java.util.HashSet<Long> seen = new java.util.HashSet<>();
 	private final View3 v3 = new View3();
 	private boolean fading, full;
+	private final boolean tall;
 	private int budget;
 	private final Runnable loaded = this::postInvalidate;
 	private final GestureDetector tap;
@@ -177,14 +179,17 @@ public final class YoldaMap extends View {
 		tp = 256 * (1 + (d - 1) * .35f);
 		YoldaStyle.Theme t = YoldaStyle.current(ctx);
 		accent = YoldaGlass.primary(ctx, YoldaKit.accent(ctx)) | 0xFF000000;
-		light = YoldaKokpitPalette.blend(accent, 0xFFFFFFFF, .45f);
+		day = day(ctx);
+		light = day ? YoldaKokpitPalette.blend(accent, 0xFF000000, .12f) : YoldaKokpitPalette.blend(accent, 0xFFFFFFFF, .45f);
 		deep = YoldaKokpitPalette.blend((YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).deep() : t.base) | 0xFF000000, 0xFF000000, .5f);
 		int tint = YoldaKokpitPalette.blend(0xFFFFFFFF, accent, .28f);
-		tile.setColorFilter(new ColorMatrixColorFilter(night(tint, deep)));
-		look = YoldaMapTiles.look(accent, deep, false, Math.min(560, Math.round(tp * 1.12f)), d);
+		if (!day) tile.setColorFilter(new ColorMatrixColorFilter(night(tint, deep)));
+		look = YoldaMapTiles.look(accent, deep, day, Math.min(560, Math.round(tp * 1.12f)), d);
 		bg = look.ink.land;
+		dim = day ? bg : deep;
 		labels = new YoldaMapLabels(ctx, look.ink, d);
 		blocks = new YoldaMapBlocks(look.ink, d);
+		tall = tall(ctx);
 		line.setStyle(Paint.Style.STROKE);
 		line.setStrokeCap(Paint.Cap.ROUND);
 		line.setStrokeJoin(Paint.Join.ROUND);
@@ -265,6 +270,36 @@ public final class YoldaMap extends View {
 				return true;
 			}
 		});
+	}
+
+	// ---- ayarlar ----
+
+	/** Haritanın rengi: 0 koyu (temanın renginde), 1 açık, 2 gündüz açık gece koyu. */
+	public static int tone(Context ctx) {
+		return ctx.getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE).getInt("nav_map_tone", 0);
+	}
+
+	public static void setTone(Context ctx, int t) {
+		ctx.getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE).edit().putInt("nav_map_tone", t).apply();
+	}
+
+	private static boolean day(Context ctx) {
+		int t = tone(ctx);
+		return (t == 1) || ((t == 2) && !YoldaStyle.isNight(ctx));
+	}
+
+	/** Sürerken binalar yükselsin mi. */
+	public static boolean tall(Context ctx) {
+		return ctx.getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE).getBoolean("nav_map_3d", true);
+	}
+
+	public static void setTall(Context ctx, boolean on) {
+		ctx.getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE).edit().putBoolean("nav_map_3d", on).apply();
+	}
+
+	/** Yolun haritası önceden iner: tünelde, çekmeyen yerde harita kaybolmaz. */
+	public static void keep(Context ctx, YoldaRoute.Plan p) {
+		YoldaMapTiles.keep(ctx, p.pts(), p.cum());
 	}
 
 	// ---- renk ----
@@ -817,7 +852,7 @@ public final class YoldaMap extends View {
 		c.concat(m);
 		boolean fade = tiles(c, w, h, now);
 		c.restore();
-		fade |= blocks.draw(c, v3, sources, now);
+		if (tall) fade |= blocks.draw(c, v3, sources, now);
 		c.save();
 		c.concat(m);
 		boolean grow = routes(c, now);
@@ -1063,8 +1098,8 @@ public final class YoldaMap extends View {
 		if ((hazeW != w) || (hazeH != h)) {
 			hazeW = w;
 			hazeH = h;
-			haze.setShader(new LinearGradient(0, 0, 0, h, new int[]{YoldaStyle.alpha(deep, .92f), YoldaStyle.alpha(deep, .25f), YoldaStyle.alpha(deep, 0),
-					YoldaStyle.alpha(deep, 0), YoldaStyle.alpha(deep, .55f)}, new float[]{0, .2f, .38f, .74f, 1}, Shader.TileMode.CLAMP));
+			haze.setShader(new LinearGradient(0, 0, 0, h, new int[]{YoldaStyle.alpha(dim, .92f), YoldaStyle.alpha(dim, .25f), YoldaStyle.alpha(dim, 0),
+					YoldaStyle.alpha(dim, 0), YoldaStyle.alpha(dim, .55f)}, new float[]{0, .2f, .38f, .74f, 1}, Shader.TileMode.CLAMP));
 		}
 		haze.setAlpha((int) (110 + 145 * Math.min(1, cur.tilt / 48)));
 		c.drawRect(0, 0, w, h, haze);
@@ -1196,7 +1231,7 @@ public final class YoldaMap extends View {
 		if (!credit) return;
 		ink.setTextAlign(Paint.Align.RIGHT);
 		ink.setTextSize(10 * d);
-		ink.setColor(0xA6FFFFFF);
+		ink.setColor(day ? 0xB3202430 : 0xA6FFFFFF);
 		c.drawText("© OpenMapTiles © OpenStreetMap", w - creditX - 12 * d, h - footer - 5 * d, ink);
 		ink.setTextAlign(Paint.Align.CENTER);
 	}

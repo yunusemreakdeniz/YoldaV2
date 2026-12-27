@@ -8,6 +8,10 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(429, "27 Aralık", List.of("Harita baştan yazıldı: yollar keskin, yazılar harita dönse de düz",
+					"Sürerken binalar üç boyutlu yükselir", "Kavşakta hangi şeritten gideceğin, çıkış numarası ve levhadaki yön görünür",
+					"Haritadaki kafeye, hastaneye, durağa dokununca yolu çizilir", "Yolun haritası önceden iner, tünelde ve çekmeyen yerde kaybolmaz",
+					"İstersen gündüz açık renkli harita")),
 			new Note(428, "27 Aralık", List.of("Yol tarifinde üç seçenek: ücretli, ücretsiz ve süre farkı yan yana",
 					"Ücretli yollar, otoyollar ve feribot kapatılabilir", "Sürerken trafik yoğunlaşırsa daha hızlı yol önerilir",
 					"TomTom: anahtarın hangi hizmetlerinin çalıştığı ayrı ayrı yazar",

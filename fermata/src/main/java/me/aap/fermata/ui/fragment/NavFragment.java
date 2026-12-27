@@ -1858,6 +1858,17 @@ public class NavFragment extends MainActivityFragment {
 			else YoldaGuide.suggest(ctx, !YoldaGuide.suggests(ctx));
 			options();
 		}), 8);
+		YoldaKit.add(l, YoldaKit.text(ctx, "Haritanın rengi", 14, false, 0xE6FFFFFF), 14);
+		YoldaKit.add(l, YoldaKit.segmented(ctx, new String[]{"Koyu", "Açık", "Gündüz açık"}, YoldaMap.tone(ctx), i -> {
+			YoldaMap.setTone(ctx, i);
+			build();
+			options();
+		}), 8);
+		YoldaKit.add(l, YoldaKit.switchRow(ctx, "Üç boyutlu binalar", "Sürerken yakındaki binalar yükselir", YoldaMap.tall(ctx), () -> {
+			YoldaMap.setTall(ctx, !YoldaMap.tall(ctx));
+			build();
+			options();
+		}), 10);
 		for (String[] k : new String[][]{{"nav_home", "Ev"}, {"nav_work", "İş"}}) {
 			String s = savedPlace(ctx, k[0]);
 			l.addView(YoldaKit.row(ctx, "Ev".equals(k[1]) ? R.drawable.yi_home_fill : R.drawable.yi_work, accent(ctx), k[1] + " adresi",

@@ -521,6 +521,45 @@ final class YoldaMapTiles {
 		return out.toByteArray();
 	}
 
+	private static volatile int keepSeq;
+
+	/** Yolun verisini arka planda diske indirir; yeni yol gelince eskisi bırakılır. Kotalı ağda daha azı iner. */
+	static void keep(Context ctx, double[] pts, int[] cum) {
+		int me = ++keepSeq;
+		Context a = ctx.getApplicationContext();
+		android.net.ConnectivityManager cm = a.getSystemService(android.net.ConnectivityManager.class);
+		boolean metered = (cm == null) || cm.isActiveNetworkMetered();
+		Thread t = new Thread(() -> {
+			synchronized (lock) {
+				if (app == null) app = a;
+				if (dir == null) dir = new File(a.getCacheDir(), "harita");
+			}
+			int got = 0, bad = 0;
+			long bytes = 0, max = metered ? (12L << 20) : (60L << 20);
+			for (long k : YoldaVector.along(pts, cum, metered ? 40_000 : 200_000)) {
+				if ((me != keepSeq) || (bad > 5) || (bytes > max)) break;
+				int z = (int) ((k >>> 48) & 0xFF), x = (int) ((k >>> 24) & 0xFFFFFF), y = (int) (k & 0xFFFFFF);
+				File f = new File(dir, "v" + z + "/" + x + "/" + y + ".pbf");
+				if ((f.length() > 0) && (System.currentTimeMillis() - f.lastModified() < KEEP)) continue;
+				try {
+					byte[] d = download(z, x, y);
+					if (d.length > 0) save(f, d);
+					bytes += d.length;
+					got++;
+					Thread.sleep(40);
+				} catch (InterruptedException ex) {
+					return;
+				} catch (Exception ex) {
+					bad++;
+				}
+			}
+			if (got > 0) YoldaLog.add("Yolun haritası indi: " + got + " parça, " + (bytes >> 10) + " KB");
+		}, "yolda-harita-yol");
+		t.setPriority(Thread.MIN_PRIORITY);
+		t.setDaemon(true);
+		t.start();
+	}
+
 	/** Açılış başına bir kez: disk sınırı aşıldıysa en eski kareler silinir. */
 	private static void prune() {
 		File root;
