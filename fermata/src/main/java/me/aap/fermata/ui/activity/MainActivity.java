@@ -4,7 +4,6 @@ import static android.media.AudioManager.ADJUST_LOWER;
 import static android.media.AudioManager.ADJUST_RAISE;
 import static android.media.AudioManager.FLAG_SHOW_UI;
 import static android.media.AudioManager.STREAM_MUSIC;
-import static android.os.Build.VERSION.SDK_INT;
 import static android.view.InputDevice.SOURCE_CLASS_POINTER;
 import static android.view.MotionEvent.ACTION_SCROLL;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -22,9 +21,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.view.MotionEvent;
 
 import androidx.activity.OnBackPressedCallback;
@@ -55,7 +52,6 @@ import me.aap.utils.collection.NaturalOrderComparator;
 import me.aap.utils.function.Supplier;
 import me.aap.utils.log.Log;
 import me.aap.utils.net.http.HttpConnection;
-import me.aap.utils.net.http.HttpFileDownloader;
 import me.aap.utils.pref.PreferenceStore;
 import me.aap.utils.pref.PreferenceStore.Pref;
 import me.aap.utils.text.TextUtils;
@@ -217,6 +213,7 @@ public class MainActivity extends SplitCompatActivityBase
 		String reqUrl = me.aap.fermata.ui.fragment.YoldaUpdate.RELEASES; // önceden asıl Fermata'nın sürümlerine bakıyordu
 		int current = me.aap.fermata.ui.fragment.YoldaUpdate.buildNumber(BuildConfig.VERSION_NAME);
 		// Sürüm numarası bilinmeyen derlemede (yerel / test) açılışta sorma: her sürümü "yeni" sanıp pencere açıyordu
+		me.aap.fermata.ui.fragment.YoldaUpdate.clean(this, null);
 		if (!manual && !me.aap.fermata.ui.fragment.YoldaUpdate.autoCheck(current)) return;
 		HttpConnection.connect(o -> o.url(reqUrl), (resp, err) -> {
 			if (err != null) {
@@ -242,7 +239,10 @@ public class MainActivity extends SplitCompatActivityBase
 						return completedNull();
 					}
 					Log.i("Yeni Yolda sürümü: ", pick[0]);
-					return completed(new String[]{pick[0] + " · " + pick[2] + " MB", pick[1]});
+					me.aap.fermata.ui.fragment.YoldaUpdate.clean(this, pick[0]);
+					// indirilmiş ama kurulmamışsa yeniden indirilmez
+					boolean ready = me.aap.fermata.ui.fragment.YoldaUpdate.verify(this, pick[0], Long.parseLong(pick[3]), pick[4]);
+					return completed(new String[]{pick[0], pick[1], pick[2], pick[3], pick[4], ready ? "1" : ""});
 				} catch (Exception ex) {
 					Log.e(ex, "Failed to parse response");
 					me.aap.fermata.ui.fragment.YoldaUpdate.finished();
@@ -251,98 +251,69 @@ public class MainActivity extends SplitCompatActivityBase
 			}).main().onSuccess(res -> {
 				if (res == null) return;
 				UiUtils.showQuestion(getContext(), getString(R.string.update),
-								getString(R.string.update_question, res[0]),
+								res[5].isEmpty() ? getString(R.string.update_question, res[0] + " · " + res[2] + " MB")
+										: ("Yolda " + res[0] + " indirildi, kurulmaya hazır.\nŞimdi kurulsun mu?"),
 								AppCompatResources.getDrawable(getContext(), R.drawable.notification))
-						.onSuccess(r -> update(res[1], ps, deletePref));
+						.onSuccess(r -> {
+							if (res[5].isEmpty()) update(res);
+							else installUpdate(res[0]);
+						});
 			});
 
 			return completedVoid();
 		});
 	}
 
-	private FutureSupplier<Void> update(String uri, PreferenceStore ps,
-																			Pref<Supplier<String[]>> deletePref) {
-		if (!BuildConfig.AUTO) return completedVoid();
-		try {
-			File tmp;
-			File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-
-			if ((tmp = createTempFile(dir)) == null) {
-				App app = App.get();
-				File cache = app.getExternalCacheDir();
-				if (cache == null) cache = app.getCacheDir();
-				dir = new File(cache, "updates");
-				//noinspection ResultOfMethodCallIgnored
-				dir.mkdirs();
-				if ((tmp = createTempFile(dir)) == null) {
-					App.get()
-							.run(() -> showAlert(this, "Update failed - unable to create a temporary " + "file"
-							));
-					return completedVoid();
-				}
-			}
-
-			File f = tmp;
-
-			synchronized (this) {
-				List<String> l = new ArrayList<>(Arrays.asList(ps.getStringArrayPref(deletePref)));
-				l.add(f.getAbsolutePath());
-				ps.applyStringArrayPref(deletePref, l.toArray(new String[0]));
-			}
-
-			HttpFileDownloader d = createDownloader(getContext(), uri);
-			return d.download(uri, f).then(s -> {
-				Uri u = (SDK_INT >= Build.VERSION_CODES.N) ?
-						FileProvider.getUriForFile(getApplicationContext(), getPackageName() + ".FileProvider",
-								f) : Uri.fromFile(f);
-
-				// Yolda: Shizuku açıksa Play Store kaynağıyla kur (Android Auto'da kalır, KingInstaller gerekmez);
-				// olmazsa normal kurulum (kaynak Yolda olur, Android Auto gizleyebilir: Kurulum'dan yeniden hazırlanır)
-				if (me.aap.fermata.ui.fragment.YoldaInstaller.shizukuGranted()) {
-					App.get().getExecutor().submit(() -> {
-						String err = me.aap.fermata.ui.fragment.YoldaInstaller.installViaSystem(this, f);
-						if (err == null) {
-							me.aap.fermata.ui.fragment.YoldaLog.add("Güncelleme: yükleyici Shizuku ile Play Store kaynağıyla açıldı");
-							return;
-						}
-						me.aap.fermata.ui.fragment.YoldaLog.add("Güncelleme Shizuku ile kurulamadı (" + err + "), normal kurulum açılıyor");
-						App.get().run(() -> {
-							me.aap.fermata.ui.view.YoldaStyle.toast(this, "Shizuku ile kurulamadı: normal kurulum. Sonra Kurulum'da araç modunu yeniden hazırla");
-							installApk(u, true);
-						});
-					});
-					return completedVoid();
-				}
-				if (me.aap.fermata.ui.fragment.YoldaInstaller.shizukuInstalled(this))
-					App.get().run(() -> me.aap.fermata.ui.view.YoldaStyle.toast(this,
-							"Shizuku çalışmıyor: normal kurulum. Android Auto'da görünmezse Kurulum'da araç modunu yeniden hazırla"));
-				try {
-					installApk(u, true);
-				} catch (Exception ex) {
-					Log.e(ex, "Update failed");
-					App.get().run(() -> showAlert(this, "Update failed: " + ex.getLocalizedMessage()));
-					return failed(ex);
-				}
-
+	/** Yeni sürümü indirir, denetler ve kurar. Dosya kurulana dek saklanır: kurulum yarıda kalırsa yeniden inmez. */
+	private void update(String[] res) {
+		if (!BuildConfig.AUTO) return;
+		String tag = res[0], uri = res[1];
+		File f = me.aap.fermata.ui.fragment.YoldaUpdate.file(this, tag);
+		createDownloader(getContext(), uri).download(uri, f).then(st -> {
+			if (me.aap.fermata.ui.fragment.YoldaUpdate.verify(this, tag, Long.parseLong(res[3]), res[4])) {
+				App.get().run(() -> installUpdate(tag));
 				return completedVoid();
-			}).onFailure(err -> {
-				Log.e(err, "Failed to download apk: ", uri);
-				App.get().run(() -> showAlert(this, "Failed to download apk: " + uri));
-			});
-		} catch (Exception ex) {
-			Log.e(ex, "Update failed");
-			App.get().run(() -> showAlert(this, "Update failed: " + ex.getLocalizedMessage()));
-			return failed(ex);
-		}
+			}
+			return failed(new java.io.IOException("Eksik ya da bozuk dosya"));
+		}).onFailure(err -> {
+			Log.e(err, "Güncelleme indirilemedi: ", uri);
+			me.aap.fermata.ui.fragment.YoldaLog.add("Güncelleme indirilemedi: " + err);
+			App.get().run(() -> showAlert(this, "Yolda " + tag + " indirilemedi. İnternetini kontrol edip yeniden dene."));
+		});
 	}
 
-	private static File createTempFile(File dir) {
+	/** İndirilmiş sürümü kur (internet gerekmez). */
+	public void installUpdate(String tag) {
+		File f = me.aap.fermata.ui.fragment.YoldaUpdate.file(this, tag);
+		Uri u = FileProvider.getUriForFile(getApplicationContext(), getPackageName() + ".FileProvider", f);
+		// Yolda: Shizuku açıksa Play Store kaynağıyla kur (Android Auto'da kalır, KingInstaller gerekmez);
+		// olmazsa normal kurulum (kaynak Yolda olur, Android Auto gizleyebilir: Kurulum'dan yeniden hazırlanır)
+		if (me.aap.fermata.ui.fragment.YoldaInstaller.shizukuGranted()) {
+			App.get().getExecutor().submit(() -> {
+				String err = me.aap.fermata.ui.fragment.YoldaInstaller.installViaSystem(this, f);
+				if (err == null) {
+					me.aap.fermata.ui.fragment.YoldaLog.add("Güncelleme: yükleyici Shizuku ile Play Store kaynağıyla açıldı");
+					return;
+				}
+				me.aap.fermata.ui.fragment.YoldaLog.add("Güncelleme Shizuku ile kurulamadı (" + err + "), normal kurulum açılıyor");
+				App.get().run(() -> {
+					me.aap.fermata.ui.view.YoldaStyle.toast(this, "Shizuku ile kurulamadı: normal kurulum. Sonra Kurulum'da araç modunu yeniden hazırla");
+					openInstaller(u);
+				});
+			});
+			return;
+		}
+		if (me.aap.fermata.ui.fragment.YoldaInstaller.shizukuInstalled(this)) me.aap.fermata.ui.view.YoldaStyle.toast(this,
+				"Shizuku çalışmıyor: normal kurulum. Android Auto'da görünmezse Kurulum'da araç modunu yeniden hazırla");
+		openInstaller(u);
+	}
+
+	private void openInstaller(Uri u) {
 		try {
-			if (dir == null) return null;
-			return File.createTempFile("Yolda-", ".apk", dir);
+			installApk(u, true);
 		} catch (Exception ex) {
-			Log.e(ex, "Failed to create a temporary file in the directory ", dir);
-			return null;
+			Log.e(ex, "Yükleyici açılamadı");
+			showAlert(this, "Yükleyici açılamadı: " + ex.getLocalizedMessage());
 		}
 	}
 }

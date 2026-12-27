@@ -296,7 +296,7 @@ public final class YoldaGuide {
 		}
 		announce(ctx, p);
 		if (dueCheck(SystemClock.elapsedRealtime(), checkAt, left(), follow || busy || looking || (offer != null))
-				&& YoldaTomTom.isEnabled(ctx) && !YoldaTomTom.keyBad) look(ctx, la, lo, head, false);
+				&& YoldaTomTom.isEnabled(ctx) && YoldaTomTom.can(YoldaTomTom.ROUTE)) look(ctx, la, lo, head, false);
 		publish(ctx);
 		changed();
 	}

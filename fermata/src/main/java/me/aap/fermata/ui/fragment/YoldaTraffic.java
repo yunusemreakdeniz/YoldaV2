@@ -96,9 +96,9 @@ public final class YoldaTraffic {
 			try {
 				int[] code = new int[1];
 				String body = YoldaTomTom.fetch(tomTomUrl(key, la, lo, to[0], to[1]) + YoldaRoute.tomTomAvoid(av), code);
+				YoldaTomTom.onCode(YoldaTomTom.ROUTE, code[0], (code[0] == 200) ? null : body);
 				if (code[0] == 200) e = parseTomTom(body);
 				else {
-					YoldaTomTom.onCode(code[0]);
 					YoldaLog.add("TomTom trafik yanıt vermedi (" + code[0] + "), OSRM tahmini kullanılıyor");
 				}
 			} catch (Throwable ex) {

@@ -24,4 +24,8 @@
     <exclude
         domain="sharedpref"
         path="yolda_device.xml" />
+    <!-- indirilen güncelleme (70 MB) yedek sınırını aşardı -->
+    <exclude
+        domain="file"
+        path="updates" />
 </full-backup-content>

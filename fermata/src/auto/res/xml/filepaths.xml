@@ -1,4 +1,7 @@
 <paths>
+    <files-path
+        name="kept_updates"
+        path="updates/" />
     <cache-path
         name="updates"
         path="updates/" />

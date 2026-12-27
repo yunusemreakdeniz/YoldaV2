@@ -10,6 +10,8 @@ final class YoldaNews {
 	static final List<Note> ALL = List.of(
 			new Note(428, "27 Aralık", List.of("Yol tarifinde üç seçenek: ücretli, ücretsiz ve süre farkı yan yana",
 					"Ücretli yollar, otoyollar ve feribot kapatılabilir", "Sürerken trafik yoğunlaşırsa daha hızlı yol önerilir",
+					"TomTom: anahtarın hangi hizmetlerinin çalıştığı ayrı ayrı yazar",
+					"İndirilen güncelleme saklanır, kurulum yarıda kalırsa yeniden inmez",
 					"Telefonda olan, araçtaki video penceresini etkilemez")),
 			new Note(427, "27 Aralık", List.of("Sürüş güvenliği: istersen Ayarlar → Araç'tan aç, sürerken video ve klavye kapanır",
 					"Logo ve açılış ekranı seçtiğin temanın renginde", "Müziğe basınca bazen ses gelmemesi ve tarayıcının açılması düzeldi",

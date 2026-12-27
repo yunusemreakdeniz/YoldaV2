@@ -88,8 +88,111 @@ public final class YoldaTomTom {
 	}
 	private static volatile double limitLat, limitLon, askLat = Double.NaN, askLon;
 	private static volatile boolean asking;
-	/** Anahtar geçersiz çıktı (401 / 403): yeniden girilene kadar sorulmaz. */
+	/** Anahtar geçersiz çıktı (401): yeniden girilene ya da Hesaplar sayfasında yeniden denenene kadar sorulmaz. */
 	static volatile boolean keyBad;
+
+	/**
+	 * Anahtarın hizmetleri ayrı ayrı açılıp kapanır: birinin izni yoksa (403) yalnız o durur. Önceden tek bir 403
+	 * bütün anahtarı "geçersiz" sayıyordu, hız sınırı çalışırken bile (kullanıcı bildirimi 27 Ara).
+	 */
+	public static final int LIMIT = 0, ROUTE = 1, FLOW = 2;
+	private static final long OFF_403_MS = 6 * 60 * 60_000L;
+	/** Son yanıt (0 henüz sorulmadı) ve hizmetin yeniden sorulacağı zaman (duvar saati). */
+	private static final int[] state = new int[3];
+	private static final long[] offUntil = new long[3];
+	private static volatile long checkedAt;
+	private static volatile boolean checking;
+
+	static boolean can(int service) {
+		long now = System.currentTimeMillis();
+		return !keyBad && (now >= backoffUntil) && (now >= offUntil[service]);
+	}
+
+	/** Bir hizmetin yanıtı: 401 anahtarı, 403 yalnız o hizmeti 6 saat, kota (429 ya da "over" diyen 403) 1 saat kapatır. */
+	public static void onCode(int service, int code, @Nullable String body) {
+		long now = System.currentTimeMillis();
+		if ((code == 403) && (body != null) && body.toLowerCase(Locale.ROOT).contains("over ")) code = 429;
+		if ((code == 401) && !keyBad) {
+			keyBad = true;
+			YoldaLog.add("TomTom anahtarı geçersiz (401): " + detail(body));
+		} else if (((code == 403) || (code == 429)) && (state[service] != code)) {
+			YoldaLog.add("TomTom " + NAMES[service] + ": " + ((code == 403) ? "bu anahtarda izni yok (403) " : "kotası doldu (429) ") + detail(body));
+		}
+		if (code == 403) offUntil[service] = now + OFF_403_MS;
+		else if (code == 429) offUntil[service] = now + BACKOFF_429_MS;
+		else if (code == 200) offUntil[service] = 0;
+		if ((code == 200) || (code == 401) || (code == 403) || (code == 429)) state[service] = code;
+	}
+
+	private static final String[] NAMES = {"hız sınırı", "yol tarifi", "trafik renkleri"};
+
+	/** Sunucunun açıklaması, kısa ve anahtarsız. */
+	private static String detail(@Nullable String body) {
+		if (body == null) return "";
+		int i = body.indexOf("\"message\":\"");
+		String s = (i >= 0) ? body.substring(i + 11).split("\"")[0] : body.replaceAll("<[^>]*>", " ");
+		s = s.replaceAll("[A-Za-z0-9]{24,}", "…").replaceAll("\\s+", " ").trim();
+		return (s.length() > 100) ? s.substring(0, 100) : s;
+	}
+
+	/** Hesaplar satırı: ne çalışıyor, neyin izni yok. */
+	static String summary() {
+		if (keyBad) return "Anahtar geçersiz, yeniden gir";
+		String no = names(403), over = names(429);
+		if (!no.isEmpty()) return "İzni yok: " + no;
+		if (!over.isEmpty()) return "Kota doldu: " + over;
+		return "Bağlı: hız sınırı, yol, trafik";
+	}
+
+	/** Kırmızı gösterilsin mi. */
+	static boolean trouble() {
+		return keyBad || !names(403).isEmpty();
+	}
+
+	private static String names(int code) {
+		StringBuilder b = new StringBuilder();
+		for (int i = 0; i < state.length; i++) if (state[i] == code) b.append((b.length() > 0) ? ", " : "").append(NAMES[i]);
+		return b.toString();
+	}
+
+	/** İzin eksikse nereden açılacağı (anahtar penceresinde). */
+	static String help() {
+		if (keyBad || names(403).isEmpty()) return "";
+		return "\n\nAnahtar çalışıyor ama şunların izni yok: " + names(403) + ". developer.tomtom.com'da anahtarını açıp ürünlerden "
+				+ "Snap to Roads, Routing ve Traffic Flow'u işaretle.";
+	}
+
+	/** Üç hizmeti de birer istekle dener (sabit bir noktayla; konum gönderilmez); 10 dakikada bir. */
+	static void check(Context ctx, boolean force, Runnable done) {
+		String k = prefs(ctx).getString(KEY, null);
+		if (checking || (k == null) || k.trim().isEmpty() || (!force && (System.currentTimeMillis() - checkedAt < 10 * 60_000L))) return;
+		checking = true;
+		String key = k.trim();
+		NET.submit(() -> {
+			try {
+				String q = URLEncoder.encode(key, "UTF-8");
+				String[] u = {url(key, java.util.List.of(new double[]{41.0422, 29.0067, -1}, new double[]{41.0430, 29.0080, -1})),
+						"https://api.tomtom.com/routing/1/calculateRoute/41.0422,29.0067:41.0500,29.0100/json?key=" + q,
+						"https://api.tomtom.com/traffic/map/4/tile/flow/relative0/12/2378/1534.png?key=" + q};
+				boolean bad = true;
+				for (int i = 0; i < u.length; i++) {
+					int[] code = new int[1];
+					String body = get(u[i], code);
+					if (code[0] != 401) {
+						if (bad) keyBad = bad = false;
+					} else if (!bad) code[0] = 403; // öteki hizmet kabul etti: anahtar geçerli
+					onCode(i, code[0], (code[0] == 200) ? null : body);
+				}
+				checkedAt = System.currentTimeMillis();
+				YoldaLog.add("TomTom denetimi: " + summary());
+			} catch (Throwable ex) { // internet yok: bilinenler kalır
+				checkedAt = System.currentTimeMillis() - 9 * 60_000L;
+			} finally {
+				checking = false;
+				me.aap.utils.app.App.get().getHandler().post(done);
+			}
+		});
+	}
 
 	private YoldaTomTom() {
 	}
@@ -109,6 +212,9 @@ public final class YoldaTomTom {
 		else e.putString(KEY, key.trim());
 		e.apply();
 		keyBad = false;
+		java.util.Arrays.fill(state, 0);
+		java.util.Arrays.fill(offUntil, 0);
+		checkedAt = 0;
 		backoffUntil = 0;
 		limit = 0;
 	}
@@ -171,7 +277,7 @@ public final class YoldaTomTom {
 	 */
 	@Nullable
 	static String takeKey(Context ctx) {
-		if (keyBad || (System.currentTimeMillis() < backoffUntil)) return null;
+		if (!can(ROUTE)) return null;
 		SharedPreferences p = prefs(ctx);
 		String k = p.getString(KEY, null);
 		if ((k == null) || k.trim().isEmpty()) return null;
@@ -185,15 +291,9 @@ public final class YoldaTomTom {
 	/** Harita karesi için anahtar (karelerin kotası ayrı, burada sayılmaz); yoksa ya da şu an sorulmamalıysa null. */
 	@Nullable
 	public static String tileKey(Context ctx) {
-		if (keyBad || (System.currentTimeMillis() < backoffUntil)) return null;
+		if (!can(FLOW)) return null;
 		String k = prefs(ctx).getString(KEY, null);
 		return ((k == null) || k.trim().isEmpty()) ? null : k.trim();
-	}
-
-	/** Başka bir TomTom isteğinin yanıt kodu: 403 anahtarı, 429 kotayı kapatır (hız sınırıyla ortak). */
-	static void onCode(int code) {
-		if ((code == 401) || (code == 403)) keyBad = true;
-		else if (code == 429) backoffUntil = System.currentTimeMillis() + BACKOFF_429_MS;
 	}
 
 	static String fetch(String url, int[] code) throws Exception {
@@ -222,7 +322,7 @@ public final class YoldaTomTom {
 		}
 		long now = System.currentTimeMillis();
 		int cur = valid(now, limitAt, YoldaRadarCore.dist(limitLat, limitLon, la, lo)) ? limit : 0;
-		if (!need || keyBad || asking) return cur;
+		if (!need || asking || !can(LIMIT)) return cur;
 		String key = prefs(ctx).getString(KEY, null);
 		if ((key == null) || key.trim().isEmpty()) return cur;
 		double moved = Double.isNaN(askLat) ? Double.NaN : YoldaRadarCore.dist(askLat, askLon, la, lo);
@@ -244,6 +344,7 @@ public final class YoldaTomTom {
 				String body = get(url(key.trim(), send), code);
 				if (code[0] == 200) {
 					netFails = 0;
+					onCode(LIMIT, 200, null);
 					int v = parse(body);
 					answerVal = Math.max(0, v);
 					answerLat = la;
@@ -257,15 +358,10 @@ public final class YoldaTomTom {
 						limitLon = lo;
 					}
 					YoldaLog.add("TomTom hız sınırı: " + ((v > 0) ? (v + " km/s") : "bu yolda yok"));
-				} else if ((code[0] == 401) || (code[0] == 403)) {
-					// 401 de anahtar reddi: araç günlüğünde (19 Ara) 44 dk boyunca yarım dakikada bir "yanıt vermedi (401)"
-					keyBad = true;
-					YoldaLog.add("TomTom anahtarı geçersiz (" + code[0] + "): anahtar yeniden girilene kadar sorulmayacak");
-					me.aap.utils.app.App.get().getHandler().post(() ->
+				} else if ((code[0] == 401) || (code[0] == 403) || (code[0] == 429)) {
+					onCode(LIMIT, code[0], body);
+					if (keyBad) me.aap.utils.app.App.get().getHandler().post(() ->
 							YoldaStyle.toast(ctx, "TomTom anahtarı geçersiz: Ayarlar → Hesaplar'dan yeniden gir"));
-				} else if (code[0] == 429) {
-					backoffUntil = System.currentTimeMillis() + BACKOFF_429_MS;
-					YoldaLog.add("TomTom kotası doldu (429): 1 saat sorulmayacak");
 				} else { // sunucu hatası (5xx vb.): bağlantı hatası gibi artan bekleme, günlüğe yalnız bekleme uzadıkça
 					int f = ++netFails;
 					long wait = netBackoffMs(f);

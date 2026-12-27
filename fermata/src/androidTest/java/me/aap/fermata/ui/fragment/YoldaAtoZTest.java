@@ -2723,7 +2723,7 @@ public class YoldaAtoZTest {
 			return null;
 		});
 		waitIdle(1500);
-		View item = onMain(a -> clickableOf(byText(a.getActiveFragment().getView(), "Sorun bildir")));
+		View item = onMain(a -> clickableOf(byText(a.getActiveFragment().getView(), "Tanı günlüğü")));
 		assertNotNull("Tanı günlüğü satırı olmalı", item);
 		onMain(a -> item.performClick());
 		waitIdle(1500);

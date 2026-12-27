@@ -75,21 +75,31 @@ public class YoldaTomTomTest {
 		assertFalse(YoldaTomTom.valid(now, now - 60_000, 700)); // 600 m uzaklaşıldı
 		assertFalse(YoldaTomTom.valid(now, 0, 0)); // hiç alınmadı
 	}
-	/** 401 de anahtar reddidir (araç günlüğü 19 Ara: 44 dk yarım dakikada bir "yanıt vermedi (401)"). */
+	/** 401 anahtarı, 403 yalnız o hizmeti kapatır (kullanıcı bildirimi 27 Ara: hız sınırı gelirken "anahtar geçersiz"). */
 	@Test
-	public void yetkisizAnahtarKapatilir() {
-		boolean old = YoldaTomTom.keyBad;
+	public void izniOlmayanHizmetOtekileriKapatmaz() {
 		try {
 			YoldaTomTom.keyBad = false;
-			YoldaTomTom.onCode(500);
+			YoldaTomTom.onCode(YoldaTomTom.LIMIT, 200, null);
+			YoldaTomTom.onCode(YoldaTomTom.ROUTE, 500, "hata");
+			assertTrue(YoldaTomTom.can(YoldaTomTom.ROUTE));
+			YoldaTomTom.onCode(YoldaTomTom.ROUTE, 403, "{\"detailedError\":{\"message\":\"You are not allowed to access this endpoint\"}}");
+			assertFalse(YoldaTomTom.can(YoldaTomTom.ROUTE));
+			assertTrue("hız sınırı sürer", YoldaTomTom.can(YoldaTomTom.LIMIT));
 			assertFalse(YoldaTomTom.keyBad);
-			YoldaTomTom.onCode(401);
+			assertEquals("İzni yok: yol tarifi", YoldaTomTom.summary());
+			assertTrue(YoldaTomTom.help().contains("Routing"));
+			YoldaTomTom.onCode(YoldaTomTom.ROUTE, 403, "<h1>Developer Over Rate</h1>");
+			assertEquals("kota aşımı izin eksiği değil", "Kota doldu: yol tarifi", YoldaTomTom.summary());
+			YoldaTomTom.onCode(YoldaTomTom.ROUTE, 200, null);
+			assertTrue(YoldaTomTom.can(YoldaTomTom.ROUTE));
+			assertFalse(YoldaTomTom.trouble());
+			YoldaTomTom.onCode(YoldaTomTom.FLOW, 401, null);
 			assertTrue(YoldaTomTom.keyBad);
-			YoldaTomTom.keyBad = false;
-			YoldaTomTom.onCode(403);
-			assertTrue(YoldaTomTom.keyBad);
+			assertFalse(YoldaTomTom.can(YoldaTomTom.LIMIT));
 		} finally {
-			YoldaTomTom.keyBad = old;
+			YoldaTomTom.keyBad = false;
+			for (int i = 0; i < 3; i++) YoldaTomTom.onCode(i, 200, null);
 		}
 	}
 

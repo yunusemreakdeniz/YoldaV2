@@ -13,7 +13,7 @@ import java.util.Locale;
 
 /**
  * Yolda tanı günlüğü: çökmeler (yığın izi), uygulamanın açılışları (telefon / araç) ve önemli olaylar
- * cihazda küçük bir dosyaya yazılır. Ayarlar → Hakkında → "Sorun bildir" ile görülür ve kopyalanır; araçta
+ * cihazda küçük bir dosyaya yazılır. Ayarlar → Hakkında → "Tanı günlüğü" ile görülür ve kopyalanır; araçta
  * "kendini yeniden başlatma" gibi sorunların nedenini bulmak için.
  */
 public final class YoldaLog {

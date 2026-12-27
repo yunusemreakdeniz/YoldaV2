@@ -139,9 +139,9 @@ public final class YoldaRoute {
 			try {
 				int[] code = new int[1];
 				String s = YoldaTomTom.fetch(tomTomUrl(key, la, lo, to[0], to[1], heading, alts, av), code);
+				YoldaTomTom.onCode(YoldaTomTom.ROUTE, code[0], (code[0] == 200) ? null : s);
 				if (code[0] == 200) out = parseTomTom(s, dest);
 				else {
-					YoldaTomTom.onCode(code[0]);
 					YoldaLog.add("Rota: TomTom yanıt vermedi (" + code[0] + ")");
 				}
 			} catch (Exception ex) {

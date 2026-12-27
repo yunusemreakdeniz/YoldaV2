@@ -584,14 +584,19 @@ public class YoldaMenuFragment extends MainActivityFragment {
 						if (isAdded()) render();
 					});
 				}), () -> YoldaGemini.setKey(ctx, null)));
-		boolean tt = YoldaTomTom.isEnabled(ctx), ttBad = tt && YoldaTomTom.keyBad;
-		l.add(key(ctx, R.drawable.yi_radar, "TomTom", ttBad ? "Anahtar geçersiz" : tt ? "Bağlı: hız sınırı ve trafik"
-				: "Bağlı değil, anahtar gir", tt, ttBad,
+		boolean tt = YoldaTomTom.isEnabled(ctx);
+		YoldaTomTom.check(ctx, false, () -> { // eskiden kalan "geçersiz" kaydı sayfa açılınca kendiliğinden yenilensin
+			if (isAdded() && !isHidden()) render();
+		});
+		l.add(key(ctx, R.drawable.yi_radar, "TomTom", tt ? YoldaTomTom.summary() : "Bağlı değil, anahtar gir", tt, tt && YoldaTomTom.trouble(),
 				() -> me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_tomtom_key, R.drawable.yi_edit).onSuccess(k -> {
 					if ((k == null) || k.trim().isEmpty()) return;
 					YoldaTomTom.setKey(ctx, k);
-					YoldaStyle.toast(ctx, "TomTom anahtarı kaydedildi");
-					if (isAdded()) render();
+					YoldaStyle.toast(ctx, "TomTom deneniyor…");
+					YoldaTomTom.check(ctx, true, () -> {
+						YoldaStyle.toast(ctx, "TomTom · " + YoldaTomTom.summary());
+						if (isAdded()) render();
+					});
 				}), () -> YoldaTomTom.setKey(ctx, null)));
 		if (AddonManager.get().hasAddon(R.id.tv_fragment)) {
 			l.add(line(ctx, R.drawable.yi_list, 0, "Kanal listesi", "M3U adresi ya da dosyası ekle", null, v -> {
@@ -609,7 +614,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 	 */
 	private View key(Context ctx, @DrawableRes int icon, String name, String state, boolean has, boolean bad, Runnable enter, Runnable remove) {
 		Runnable ask = () -> getActivityDelegate().createDialogBuilder(ctx).setTitle(name)
-				.setMessage("Bu telefonda kayıtlı " + name + " anahtarı ne yapılsın?")
+				.setMessage("Bu telefonda kayıtlı " + name + " anahtarı ne yapılsın?" + ("TomTom".equals(name) ? YoldaTomTom.help() : ""))
 				.setPositiveButton("Değiştir", (d, w) -> enter.run())
 				.setNeutralButton("Kaldır", (d, w) -> {
 					remove.run();
@@ -781,7 +786,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		n.setLetterSpacing(-.03f);
 		l.addView(n, top(6));
 		l.addView(center(ctx, (build > 0) ? "Kurulu sürüm" : "Deneme sürümü", 13, false, YoldaKit.theme(ctx).muted), top(2));
-		l.addView(center(ctx, (newer != null) ? (newer + " hazır") : (at > 0) ? "✓ Yolda güncel" : "Henüz bakılmadı", 16, true,
+		l.addView(center(ctx, (newer != null) ? (newer + (YoldaUpdate.ready(ctx, newer) ? " indirildi" : " hazır")) : (at > 0) ? "✓ Yolda güncel" : "Henüz bakılmadı", 16, true,
 				(newer != null) ? WARN : (at > 0) ? GOOD : YoldaKit.theme(ctx).ink), top(12));
 		if (at > 0) {
 			Locale tr = new Locale("tr");
@@ -790,7 +795,8 @@ public class YoldaMenuFragment extends MainActivityFragment {
 					13, false, YoldaKit.theme(ctx).muted), top(3));
 		}
 		spring(ctx, l);
-		l.addView(wide(YoldaKit.pill(ctx, searching ? "Aranıyor…" : (newer != null) ? "Güncelle" : "Güncelleme ara", YoldaKit.Kind.PRIMARY,
+		l.addView(wide(YoldaKit.pill(ctx, searching ? "Aranıyor…" : YoldaUpdate.ready(ctx, newer) ? "Kur" : (newer != null) ? "Güncelle" : "Güncelleme ara",
+				YoldaKit.Kind.PRIMARY,
 				(newer != null) ? R.drawable.yi_download : R.drawable.yi_refresh, v -> search(ctx, a))), top(0));
 		boolean auto = a.getPrefs().getBooleanPref(MainActivityPrefs.CHECK_UPDATES);
 		l.addView(YoldaKit.switchRow(ctx, "Kendisi baksın", null, auto, () -> {
@@ -841,6 +847,11 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		MainActivity m = a.isCarActivityNotMirror() ? null : MainActivity.getActiveInstance();
 		if (m == null) {
 			YoldaStyle.toast(ctx, "Güncelleme telefonda aranır: telefonda Ayarlar → Yenilikler");
+			return;
+		}
+		String got = YoldaUpdate.newer(ctx, YoldaUpdate.buildNumber(BuildConfig.VERSION_NAME));
+		if (YoldaUpdate.ready(ctx, got)) { // indirilmiş: yeniden aramadan ve indirmeden kur
+			m.installUpdate(got);
 			return;
 		}
 		searching = true;
@@ -905,7 +916,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 						.setPositiveButton("Yedekle", (d, w) -> SettingsFragment.exportPrefs(a))
 						.setNeutralButton("Geri yükle", (d, w) -> SettingsFragment.importPrefs(a))
 						.setNegativeButton("Vazgeç", null).show()));
-		rows.add(line(ctx, R.drawable.yi_send, 0, "Sorun bildir", "Tanı günlüğünü kopyala ya da gönder", null, v -> showLog(ctx, a)));
+		rows.add(line(ctx, R.drawable.yi_send, 0, "Tanı günlüğü", "Sorun bildir: kopyala ya da gönder", null, v -> showLog(ctx, a)));
 		rows.add(line(ctx, R.drawable.yi_settings, 0, "Uzman ayarları", "Ses motoru, gecikme, altyazı", null, v -> a.showFragment(R.id.settings_fragment)));
 		p[1].addView(YoldaKit.list(ctx, rows));
 	}

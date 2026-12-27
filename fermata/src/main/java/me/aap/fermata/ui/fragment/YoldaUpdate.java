@@ -24,6 +24,65 @@ public final class YoldaUpdate {
 		return ctx.getApplicationContext().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, android.content.Context.MODE_PRIVATE);
 	}
 
+	// ---- indirilen dosya: kurulana dek saklanır ----
+
+	/** Sürümün dosyası (uygulamanın kendi klasöründe; önbellekteyken telefon silebiliyordu). */
+	public static java.io.File file(android.content.Context ctx, String tag) {
+		return new java.io.File(new java.io.File(ctx.getApplicationContext().getFilesDir(), "updates"), "Yolda-" + tag + ".apk");
+	}
+
+	/** Dosya tam ve bozulmamış mı; öyleyse hazır diye işaretlenir, değilse silinir. Arka planda çağır. */
+	public static boolean verify(android.content.Context ctx, String tag, long size, String sha256) {
+		java.io.File f = file(ctx, tag);
+		boolean ok = whole(f, size, sha256);
+		if (!ok && f.exists()) {
+			YoldaLog.add("Güncelleme dosyası eksik ya da bozuk (" + f.length() + " / " + size + "), silindi");
+			//noinspection ResultOfMethodCallIgnored
+			f.delete();
+		}
+		android.content.SharedPreferences.Editor e = prefs(ctx).edit();
+		if (ok) e.putString("update_ready", tag);
+		else e.remove("update_ready");
+		e.apply();
+		return ok;
+	}
+
+	static boolean whole(java.io.File f, long size, String sha256) {
+		if (!f.isFile() || (size <= 0) || (f.length() != size)) return false;
+		if (sha256.isEmpty()) return true;
+		try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+			java.security.MessageDigest d = java.security.MessageDigest.getInstance("SHA-256");
+			byte[] b = new byte[1 << 16];
+			for (int n; (n = in.read(b)) > 0; ) d.update(b, 0, n);
+			StringBuilder s = new StringBuilder();
+			for (byte x : d.digest()) s.append(String.format("%02x", x));
+			return s.toString().equalsIgnoreCase(sha256);
+		} catch (Exception ex) {
+			return false;
+		}
+	}
+
+	/** Bu sürüm indirilmiş, kurulmayı mı bekliyor. */
+	static boolean ready(android.content.Context ctx, @Nullable String tag) {
+		return (tag != null) && tag.equals(prefs(ctx).getString("update_ready", null)) && file(ctx, tag).isFile();
+	}
+
+	/** Kurulmuş ve eskimiş sürümlerin dosyaları silinir; {@code keep}: en yeni sürüm (null: yalnız kurulmuş olanlar). */
+	public static void clean(android.content.Context ctx, @Nullable String keep) {
+		java.io.File[] l = new java.io.File(ctx.getApplicationContext().getFilesDir(), "updates").listFiles();
+		if (l == null) return;
+		int cur = buildNumber(me.aap.fermata.BuildConfig.VERSION_NAME);
+		//noinspection ResultOfMethodCallIgnored
+		for (java.io.File f : l) if (stale(f.getName(), cur, keep) || (f.getName().endsWith(".incomplete") // bir günü geçmiş yarım indirme
+				&& (System.currentTimeMillis() - f.lastModified() > 86_400_000L))) f.delete();
+	}
+
+	static boolean stale(String name, int current, @Nullable String keep) {
+		if (!name.startsWith("Yolda-") || !name.endsWith(".apk")) return false; // süren indirmenin geçici dosyasına dokunulmaz
+		String tag = name.substring(6, name.length() - 4);
+		return (tagNumber(tag) <= current) || ((keep != null) && !tag.equals(keep));
+	}
+
 	/** Denetim tamamlandı; {@code tag}: bulunan yeni sürüm, yoksa null. */
 	public static void checked(android.content.Context ctx, @Nullable String tag) {
 		prefs(ctx).edit().putLong("update_at", System.currentTimeMillis()).putString("update_tag", tag).apply();
@@ -81,7 +140,7 @@ public final class YoldaUpdate {
 	}
 
 	/**
-	 * Sürüm listesinden önerilecek güncelleme: {etiket, APK adresi, boyut (MB)}; yoksa null. Taslaklar ve APK'sı
+	 * Sürüm listesinden önerilecek güncelleme: {etiket, APK adresi, boyut (MB), boyut (bayt), sha256 ya da ""}; yoksa null. Taslaklar ve APK'sı
 	 * olmayanlar atlanır.
 	 */
 	@Nullable
@@ -100,7 +159,8 @@ public final class YoldaUpdate {
 				JSONObject x = as.getJSONObject(k);
 				String url = x.optString("browser_download_url");
 				if (!x.optString("name").endsWith(".apk") || !url.startsWith("https://")) continue;
-				best = new String[]{r.optString("tag_name"), url, String.valueOf(Math.round(x.optLong("size") / 1048576.0))};
+				best = new String[]{r.optString("tag_name"), url, String.valueOf(Math.round(x.optLong("size") / 1048576.0)),
+						String.valueOf(x.optLong("size")), x.optString("digest").startsWith("sha256:") ? x.optString("digest").substring(7) : ""};
 				bestN = n;
 				break;
 			}

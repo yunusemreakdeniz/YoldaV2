@@ -29,8 +29,31 @@ public class YoldaUpdateTest {
 	@Test
 	public void secim() throws Exception {
 		// taslak (226) ve APK'sız (227) atlanır; en yeni APK'lı 225
-		assertArrayEquals(new String[]{"v2-225", "https://github.com/x/225.apk", "98"}, YoldaUpdate.pick(JS, 224));
+		String[] p = YoldaUpdate.pick(JS, 224);
+		assertArrayEquals(new String[]{"v2-225", "https://github.com/x/225.apk", "98"}, java.util.Arrays.copyOf(p, 3));
+		assertEquals("98", String.valueOf(Math.round(Long.parseLong(p[3]) / 1048576.0)));
 		assertNull("güncel", YoldaUpdate.pick(JS, 225));
 		assertEquals("v2-225", YoldaUpdate.pick(JS, 0)[0]);
+	}
+
+	/** Kullanıcı isteği (27 Ara): indirilen güncelleme yeniden indirilmesin; eksik ya da bozuk dosya kurulmasın. */
+	@Test
+	public void indirilenDosyaSaklanir() throws Exception {
+		java.io.File f = java.io.File.createTempFile("Yolda-", ".apk");
+		try {
+			java.nio.file.Files.write(f.toPath(), "abc".getBytes("US-ASCII"));
+			String sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+			assertEquals(true, YoldaUpdate.whole(f, 3, sha));
+			assertEquals(true, YoldaUpdate.whole(f, 3, ""));
+			assertEquals("yarım dosya", false, YoldaUpdate.whole(f, 4, ""));
+			assertEquals("bozuk dosya", false, YoldaUpdate.whole(f, 3, sha.replace('b', 'c')));
+		} finally {
+			f.delete();
+		}
+		assertEquals("kurulmuş sürüm silinir", true, YoldaUpdate.stale("Yolda-v2-427.apk", 427, null));
+		assertEquals("bekleyen sürüm kalır", false, YoldaUpdate.stale("Yolda-v2-428.apk", 427, null));
+		assertEquals(false, YoldaUpdate.stale("Yolda-v2-428.apk", 427, "v2-428"));
+		assertEquals("daha yenisi çıktı", true, YoldaUpdate.stale("Yolda-v2-428.apk", 427, "v2-429"));
+		assertEquals("süren indirme", false, YoldaUpdate.stale("Yolda-v2-428.apk123.incomplete", 427, "v2-428"));
 	}
 }

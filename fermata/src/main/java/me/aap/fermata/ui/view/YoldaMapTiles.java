@@ -168,6 +168,7 @@ final class YoldaMapTiles {
 		int[] code = new int[1];
 		byte[] d = fetch("https://api.tomtom.com/traffic/map/4/tile/flow/relative0/" + z + "/" + x + "/" + y + ".png?key="
 				+ java.net.URLEncoder.encode(key, "UTF-8"), code);
+		YoldaTomTom.onCode(YoldaTomTom.FLOW, code[0], null);
 		if (d != null) return BitmapFactory.decodeByteArray(d, 0, d.length);
 		// anahtarın trafik izni yok ya da kota doldu: bir süre sorma (hız sınırı isteklerini etkilemez)
 		if ((code[0] == 401) || (code[0] == 403) || (code[0] == 429)) {
