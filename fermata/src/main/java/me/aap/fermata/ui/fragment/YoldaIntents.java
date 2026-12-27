@@ -175,7 +175,12 @@ public final class YoldaIntents {
 					+ "|^uyku zamanlayıcısı(?:nı)? (.+?)(?: kur| ayarla)?$");
 	private static final Pattern VOL_SET = Pattern.compile("^ses(?:i| seviyesini| seviyesi)? (?:yüzde )?(.+?)(?: yap| ayarla| olsun)?$");
 	private static final Pattern NEARBY = Pattern.compile(
-			"^(?:en yakın|yakındaki|yakınımdaki|buralardaki|yakında bir|yakınlarda|yol(?:umun)? üst(?:ü|ünde|ündeki)|yol boyunca|yolumdaki|önümdeki)(?: bir)? (.+?)(?: git| götür| nerede| var mı| bul| göster| ara)?$");
+			"^(?:en yakın|yakındaki|yakınımdaki|buralardaki|yakında bir|yakınlarda) (.+?)(?: git| götür| nerede| var mı| bul| göster| ara)?$");
+	/** "yol üstünde benzinlik": yalnız bilinen yer adlarıyla ("yol boyunca dinleyeceğim şarkılar" buraya girmesin). */
+	private static final Pattern ON_WAY = Pattern.compile(
+			"^(?:yol(?:umun|un)? üst(?:ü|ünde|ündeki)|yolumdaki|önümdeki)(?: bir)? (.+?)(?: git| götür| nerede| var mı| bul| göster| ara)?$");
+	private static final java.util.Set<String> PLACES = java.util.Set.of("benzin istasyonu", "eczane", "hastane", "otopark", "market", "tuvalet",
+			"dinlenme tesisi", "elektrikli araç şarj istasyonu", "restoran", "kafe", "atm", "cami");
 	private static final Pattern NAV_DEST = Pattern.compile(
 			"^(.+?)(?:['’]?(?:ye|ya|e|a|ne|na))? (git|götür|gidelim|yol tarifi(?: ver)?|navigasyon(?: başlat)?|rota(?: oluştur)?)$");
 	private static final Pattern YT = Pattern.compile(
@@ -542,6 +547,7 @@ public final class YoldaIntents {
 		// navigasyon
 		if (c.matches("(eve|evime) (git|götür|gidelim|yol tarifi( ver)?|dönelim)")) return Intent.of(Kind.NAV_HOME);
 		if (c.matches("(işe|işyerine|iş yerine|ofise) (git|götür|gidelim|yol tarifi( ver)?)")) return Intent.of(Kind.NAV_WORK);
+		if ((m = ON_WAY.matcher(c)).matches() && PLACES.contains(nearbyQuery(m.group(1)))) return Intent.of(Kind.NAV_NEARBY, nearbyQuery(m.group(1)));
 		if ((m = NEARBY.matcher(c)).matches()) return Intent.of(Kind.NAV_NEARBY, nearbyQuery(m.group(1)));
 		if ((m = WIKI.matcher(c)).matches()) {
 			String q = ((m.group(1) != null) ? m.group(1) : m.group(2)).replaceAll("['’](nin|nın|nun|nün|in|ın|un|ün)$", "").trim();
