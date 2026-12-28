@@ -14,6 +14,7 @@ import org.junit.Test;
 import me.aap.fermata.R;
 import me.aap.fermata.ui.view.YoldaGlass;
 import me.aap.fermata.ui.view.YoldaThemePicker;
+import me.aap.fermata.ui.view.YoldaWorld;
 
 /**
  * Liquid cam görünümü: {@link YoldaUiUxTest}'in bütün ekranları ve denetimleri (taşma, çakışma, dokunma alanı, temalar)
@@ -76,6 +77,25 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		assertTrue("Mercekli seçilmedi", YoldaGlass.lens(ctx()));
 		screenshot("secici_mercekli");
 		assertEquals("Mercekli kart zemini", 3, layers(3));
+		onMain(a -> { // kart ölçümü ana sayfaya döndürdü
+			YoldaThemePicker.show(a, YoldaThemePicker.LOOK);
+			return null;
+		});
+		waitIdle(1500);
+		tap("Manzaranın önündeki perde: Yok");
+		assertEquals("Perde kapanmadı", 0, YoldaWorld.veil(ctx()));
+		screenshot("secici_perde_yok");
+		tap("Manzaranın önündeki perde: Dengeli");
+		assertEquals("Perde açılmadı", 2, YoldaWorld.veil(ctx()));
+		onMain(a -> {
+			{ // seçim satırı görünecek kadar kaydır
+				java.util.ArrayList<View> l = new java.util.ArrayList<>();
+				a.findViewById(R.id.main_activity).findViewsWithText(l, "Manzaranın önündeki perde: Dengeli", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+				if (!l.isEmpty()) l.get(0).requestRectangleOnScreen(new android.graphics.Rect(0, -120, l.get(0).getWidth(), l.get(0).getHeight() + 160), true);
+			}
+			return null;
+		});
+		screenshot("secici_perde");
 		onMain(a -> YoldaThemePicker.hide(a));
 	}
 

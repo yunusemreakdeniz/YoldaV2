@@ -1118,7 +1118,7 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private int panelH() {
-		return wide() ? (root.getHeight() - dp(24)) : Math.min(dp(404), Math.round(root.getHeight() * .6f));
+		return wide() ? (root.getHeight() - dp(24)) : Math.min(dp(404), Math.round(root.getHeight() * ((root.getHeight() < dp(560)) ? .67f : .6f))); // kare araç ekranında uzaklık satırı sığsın
 	}
 
 	private void panel(Context ctx) {
@@ -1297,13 +1297,18 @@ public class NavFragment extends MainActivityFragment {
 	private void headState(Context ctx, LinearLayout head) {
 		if ((spot == null) || (plans == null) || plans.isEmpty()) return;
 		YoldaHours.State h = YoldaHours.at(spot.hours(), java.time.LocalDateTime.now(), plans.get(sel).seconds());
-		if (h == null) return;
+		if ((h == null) && spot.info().isEmpty()) return;
+		android.text.SpannableStringBuilder s = new android.text.SpannableStringBuilder((h == null) ? "" : h.text().split(" · ")[0]);
+		if (h != null) s.setSpan(new android.text.style.ForegroundColorSpan(tone(h)), 0, s.length(), 0);
+		if (!spot.info().isEmpty()) s.append((h == null) ? "" : " · ").append(spot.info());
 		TextView name = (TextView) head.getChildAt(0);
 		head.removeViewAt(0);
 		name.setMaxLines(1);
 		LinearLayout box = YoldaKit.vbox(ctx);
 		box.addView(name, new LinearLayout.LayoutParams(-1, -2));
-		box.addView(YoldaKit.one(ctx, h.text().split(" · ")[0], 14, true, tone(h)), new LinearLayout.LayoutParams(-1, -2));
+		TextView st = YoldaKit.one(ctx, "", 14, true, 0xD9FFFFFF);
+		st.setText(s);
+		box.addView(st, new LinearLayout.LayoutParams(-1, -2));
 		head.addView(box, 0, new LinearLayout.LayoutParams(0, -2, 1f));
 	}
 
