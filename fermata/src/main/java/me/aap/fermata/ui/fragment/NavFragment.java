@@ -1926,6 +1926,9 @@ public class NavFragment extends MainActivityFragment {
 			side.addView(al);
 		} else routesBtn = null;
 		if (!along || !wide) over.addView(side, at(-2, -2, Gravity.TOP | Gravity.END, 0, top, m, 0));
+		turnCol = col;
+		sideBox = side;
+		whole = false;
 		offerBox = YoldaKit.vbox(ctx);
 		offerBox.setPadding(dp(16), dp(12), dp(12), dp(12));
 		offerBox.setClickable(true);
@@ -1944,7 +1947,7 @@ public class NavFragment extends MainActivityFragment {
 		pill.setOnClickListener(v -> {
 			YoldaStyle.haptic(v);
 			if (!map.isFollowing()) follow.run();
-			else rest(col, pill, side);
+			else rest(pill);
 		});
 		eta = YoldaKit.one(ctx, "", 20, true, 0xFFFFFFFF);
 		left = YoldaKit.one(ctx, "", 16, true, 0xE6FFFFFF);
@@ -2080,6 +2083,7 @@ public class NavFragment extends MainActivityFragment {
 		YoldaRoute.Plan p = YoldaGuide.plan();
 		if ((turnIcon == null) || (p == null) || (map == null)) return;
 		Context ctx = requireContext();
+		if (whole && restOver()) follow.run();
 		YoldaRoute.Step s = YoldaGuide.next();
 		int at = YoldaGuide.progress();
 		fillOffer(ctx);
@@ -2136,7 +2140,7 @@ public class NavFragment extends MainActivityFragment {
 		left.setText(YoldaRoute.time(YoldaGuide.seconds()) + "   " + YoldaRoute.dist(YoldaGuide.left()));
 		YoldaRoute.Cam c = YoldaGuide.cam();
 		int cm = (c == null) ? Integer.MAX_VALUE : (c.at() - at);
-		camPill.setVisibility((cm <= 10_000) ? View.VISIBLE : View.GONE);
+		camPill.setVisibility(((cm <= 10_000) && !whole) ? View.VISIBLE : View.GONE);
 		if (cm <= 10_000) {
 			camPill.setText(YoldaRoute.dist(cm));
 			camPill.setContentDescription("Sıradaki radar " + YoldaRoute.dist(cm));
@@ -2190,14 +2194,35 @@ public class NavFragment extends MainActivityFragment {
 		return (m <= 0) ? "Yolu uzatmaz" : (YoldaRoute.time(m * 60) + " uzatır");
 	}
 
-	/** Kalan yol kuşbakışı: dönüş kartının yanındaki ya da altındaki boşluğun büyüğüne sığar, 8 sn sonra araca döner. */
-	private void rest(View card, View pill, View side) {
-		int w = map.getWidth(), h = map.getHeight(), g = dp(28), pin = dp(40); // hedef iğnesi noktanın üstünde
-		int r = side.isShown() ? (w - side.getLeft() + g) : g, low = h - pill.getTop() + g;
-		if (camPill.isShown() && wide()) low = Math.max(low, h - camPill.getTop() + g);
-		int beside = Math.min(w - card.getRight() - g - r, h - g - pin - low), under = Math.min(w - g - r, h - card.getBottom() - g - pin - low);
-		if (beside > under) map.rest(card.getRight() + g, g + pin, r, low);
-		else map.rest(g, card.getBottom() + g + pin, r, low);
+	/** Kalan yolun tamamı gösteriliyor: yalnız varış çubuğu kalır, harita bütün ekranda. */
+	private boolean whole;
+	@Nullable
+	private YoldaRoute.Step wholeAt;
+	@Nullable
+	private View turnCol, sideBox;
+	/** Dönüşe bu kadar kala (m) kart kendiliğinden geri gelir. */
+	private static final int WHOLE_TO = 200;
+
+	private void rest(View pill) {
+		int g = dp(32);
+		map.rest(g, g + dp(40), g, map.getHeight() - pill.getTop() + g); // hedef iğnesi noktanın üstünde: üstte pay
+		whole = true;
+		YoldaRoute.Step s = YoldaGuide.next();
+		wholeAt = ((s != null) && (s.at() - YoldaGuide.progress() < WHOLE_TO)) ? s : null; // zaten yakındı: kullanıcı yine de bakmak istedi
+		for (View v : new View[]{turnCol, sideBox}) if (v != null) v.setVisibility(View.INVISIBLE);
+		camPill.setVisibility(View.GONE);
+	}
+
+	private void restDone() {
+		if (!whole) return;
+		whole = false;
+		for (View v : new View[]{turnCol, sideBox}) if (v != null) v.setVisibility(View.VISIBLE);
+	}
+
+	/** Kart gerekli: dönüş yaklaştı, yeni yol önerildi ya da yoldan çıkıldı. */
+	private boolean restOver() {
+		YoldaRoute.Step s = YoldaGuide.next();
+		return YoldaGuide.rerouting() || (YoldaGuide.offer() != shownOffer) || ((s != null) && (s != wholeAt) && (s.at() - YoldaGuide.progress() < WHOLE_TO));
 	}
 
 	/** "6 dk daha hızlı yol" / "4 dk daha uzun yol" / "Aynı sürede başka yol". */
@@ -2213,6 +2238,10 @@ public class NavFragment extends MainActivityFragment {
 	/** Harita elle kaydırıldı: sürüşte 8 sn sonra araca geri döner. */
 	private void moved() {
 		if (((mode != Mode.DRIVE) && (mode != Mode.MIRROR)) || (recenter == null)) return;
+		if (whole) { // elle kaydırınca düğmeler geri gelsin
+			restDone();
+			fillDrive();
+		}
 		recenter.setVisibility(View.VISIBLE);
 		root.removeCallbacks(follow);
 		root.postDelayed(follow, 8000);
@@ -2226,9 +2255,12 @@ public class NavFragment extends MainActivityFragment {
 		}
 		YoldaRoute.Plan p = YoldaGuide.plan();
 		if ((mode != Mode.DRIVE) || (map == null) || (p == null)) return;
+		boolean was = whole;
+		restDone();
 		map.drive(p, YoldaGuide::position);
 		if (along) alongPins();
 		if (recenter != null) recenter.setVisibility(View.GONE);
+		if (was) fillDrive();
 	};
 
 	/** Konum ya da yol tarifi değişti. */

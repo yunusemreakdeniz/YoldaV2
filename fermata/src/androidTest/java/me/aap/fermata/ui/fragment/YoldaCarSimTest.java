@@ -1957,6 +1957,8 @@ public class YoldaCarSimTest {
 					double[] z = YoldaRoute.at(p, p.meters()), y = YoldaRoute.at(p, 890);
 					ViewGroup g = (ViewGroup) nav(a).overForTest();
 					StringBuilder b = new StringBuilder();
+					float[] c0 = m.onScreen(z[0], z[1]), c1 = m.onScreen(y[0], y[1]);
+					if (Math.max(Math.abs(c0[0] - c1[0]) / m.getWidth(), Math.abs(c0[1] - c1[1]) / m.getHeight()) < .4f) b.append("yol küçücük ");
 					for (float[] q : new float[][]{m.onScreen(z[0], z[1]), m.onScreen(y[0], y[1])}) {
 						if ((q[0] < 0) || (q[1] < 0) || (q[0] > m.getWidth()) || (q[1] > m.getHeight())) b.append("yolun ucu ekran dışında ");
 						for (int i = 0; i < g.getChildCount(); i++) {
@@ -1970,7 +1972,7 @@ public class YoldaCarSimTest {
 				navShot(nm + "_4butunyol", "DRIVE", fails);
 				if (!onMain(a -> {
 					if (!nav(a).mapForTest().isFollowing()) byDesc(nav(a).overForTest(), "Kalan yolun tamamını göster").performClick();
-					return nav(a).mapForTest().isFollowing();
+					return nav(a).mapForTest().isFollowing() && byDesc(nav(a).overForTest(), "Başka yollar").isShown();
 				})) fails.add(nm + ": bütün yoldan araca dönülmedi");
 				onMain(a -> {
 					YoldaGuide.start(a.getContext(), p, "Ev");
