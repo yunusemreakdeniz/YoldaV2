@@ -40,7 +40,7 @@ public final class YoldaMotion {
 	}
 
 	/** Süs hareketi hiç olmasın mı (ayar ya da sistem animasyonları kapalı). */
-	static boolean still() {
+	public static boolean still() {
 		return reduced || !motionOn();
 	}
 
