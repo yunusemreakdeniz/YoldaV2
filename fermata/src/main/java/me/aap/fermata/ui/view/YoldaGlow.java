@@ -87,6 +87,15 @@ public final class YoldaGlow extends Drawable {
 	private int seaColor;
 	private long washedAt, seaAt;
 	private static final float SEA = .37f;
+
+	/**
+	 * Çizildiği ekranın yoğunluğu. Telefonunki kullanılıyordu: yoğunluğu düşük araç ekranında dalga çizgileri iki-üç kat
+	 * kalın çıkıp göz yoruyordu (kullanıcı 28 Ara).
+	 */
+	private float density() {
+		android.content.res.Resources r = (getCallback() instanceof android.view.View v) ? v.getResources() : android.content.res.Resources.getSystem();
+		return r.getDisplayMetrics().density;
+	}
 	private static volatile float beat;
 
 	/** Çalan sesin vuruşu (0–1): camların kenarı da onunla parlar. */
@@ -124,7 +133,7 @@ public final class YoldaGlow extends Drawable {
 		if (alert != 0) return; // göz uyarıda kalsın
 		c.save();
 		c.translate(bd.left, bd.top);
-		sea.draw(c, bd.width(), bd.height(), android.content.res.Resources.getSystem().getDisplayMetrics().density, false);
+		sea.draw(c, bd.width(), bd.height(), density(), false);
 		c.restore();
 	}
 
@@ -516,7 +525,7 @@ public final class YoldaGlow extends Drawable {
 		if (!YoldaWorld.flows()) lens.draw(c, bd); // sırtlar bütün zemini kaplar: arkasını çizmek boşa iş
 		c.save();
 		c.translate(bd.left, bd.top);
-		waves.draw(c, bd.width(), bd.height(), android.content.res.Resources.getSystem().getDisplayMetrics().density, false);
+		waves.draw(c, bd.width(), bd.height(), density(), false);
 		c.restore();
 		int scene = YoldaSky.current(); // dalganın önünde yalnız yağan görünür; elle seçilen efekt her zaman
 		if ((scene != YoldaSky.NONE) && (!"auto".equals(YoldaSky.mode) || (scene == YoldaSky.RAIN) || (scene == YoldaSky.STORM) || (scene == YoldaSky.SNOW)))

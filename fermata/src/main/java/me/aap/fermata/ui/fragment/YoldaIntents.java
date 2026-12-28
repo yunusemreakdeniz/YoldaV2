@@ -94,7 +94,7 @@ public final class YoldaIntents {
 
 	// ---- temizlik ----
 
-	private static final Pattern WAKE = Pattern.compile("^(merhaba |hey |hay |ey |hi )?(yolda|yola|yoldaş)[, ]+");
+	private static final Pattern WAKE = Pattern.compile("^(merhaba |hey |hay |ey |hi )?(yolda|yola(?! devam)|yoldaş)[, ]+");
 	private static final Pattern POLITE_HEAD = Pattern.compile("^((lütfen|acaba|bana|beni|şimdi|hadi|haydi) )+");
 	private static final Pattern POLITE_TAIL = Pattern.compile("( (lütfen|bakalım|hadi|haydi|misin|mısın|musun|müsün))+$");
 

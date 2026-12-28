@@ -62,6 +62,67 @@ public class YoutubeWebView extends FermataWebView {
 		}
 	}
 
+	/** Sayfaya son dokunuş: hemen ardından gelen duraklatma kullanıcınındır. */
+	long touchedAt;
+
+	/** Sayfa ekran değiştirmek üzere: oynayan video sürsün. */
+	void yoldaMoving() {
+		if (js != null) js.engine().moving(touchedAt);
+	}
+
+	private boolean small;
+
+	/**
+	 * Ana sayfadaki küçük ekranda sayfanın başlığı ve "Uygulamayı Aç" düğmesi değil yalnız video görünür (araç fotoğrafı
+	 * 28 Ara). Sayfanın düzenine dokunulmaz: öteki her şey görünmez, video görünen alanı doldurur; geri dönünce kalkar.
+	 */
+	void yoldaSmall(boolean on) {
+		if (!on && !small) return;
+		small = on;
+		String u = getUrl();
+		if (on && (!isVideoUrl(u) || u.contains("music.youtube.com"))) return;
+		evaluateJavascript("(" + SMALL_JS + ")(" + on + ");", null);
+	}
+
+	private static final String SMALL_JS = """
+			function(on) {
+			  var d = document.documentElement;
+			  function clear() {
+			    document.querySelectorAll('[data-yk]').forEach(function(e) { e.removeAttribute('data-yk'); });
+			  }
+			  function mark() {
+			    var l = [].slice.call(document.querySelectorAll('video')).filter(function(v) { return v.currentSrc; });
+			    var v = l.filter(function(x) { return !x.paused && !x.ended; })[0] || l[0];
+			    if (!v) clear();
+			    else if (v.getAttribute('data-yk') !== 'v') {
+			      clear();
+			      v.setAttribute('data-yk', 'v');
+			      for (var p = v.parentElement; p && (p !== d); p = p.parentElement) p.setAttribute('data-yk', 'p');
+			    }
+			    d.classList.toggle('yk', !!v);
+			  }
+			  clearInterval(window.__ykT);
+			  if (!on) {
+			    clear();
+			    d.classList.remove('yk');
+			    return;
+			  }
+			  if (!document.getElementById('yk-css')) {
+			    var s = document.createElement('style');
+			    s.id = 'yk-css';
+			    s.textContent = 'html.yk,html.yk body{background:#000!important;overflow:hidden!important}' +
+			      'html.yk body *{visibility:hidden!important}' +
+			      'html.yk [data-yk=p]{transform:none!important;filter:none!important;contain:none!important;perspective:none!important;' +
+			      'will-change:auto!important;clip-path:none!important;opacity:1!important;backdrop-filter:none!important}' +
+			      'html.yk video[data-yk=v]{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;' +
+			      'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;' +
+			      'transform:none!important;object-fit:contain!important;opacity:1!important;z-index:2147483647!important}';
+			    (document.head || d).appendChild(s);
+			  }
+			  mark();
+			  window.__ykT = setInterval(mark, 1000);
+			}""";
+
 	public boolean yoldaIsDestroyed() {
 		return yoldaDestroyed;
 	}
@@ -278,6 +339,7 @@ public class YoutubeWebView extends FermataWebView {
 	 */
 	@Override
 	public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+		touchedAt = SystemClock.elapsedRealtime();
 		FermataChromeClient c = getWebChromeClient();
 		if (((c == null) || !c.isFullScreen()) && isVideoUrl(getUrl())) {
 			if (swipe == null) swipe = new me.aap.fermata.ui.view.YoldaSwipe(getContext());
@@ -334,6 +396,7 @@ public class YoutubeWebView extends FermataWebView {
 	@Override
 	protected void pageLoaded(String uri) {
 		attachListeners();
+		if (small) yoldaSmall(true);
 		injectSponsorBlock();
 		addFocusHighlight();
 		CookieManager.getInstance().flush();

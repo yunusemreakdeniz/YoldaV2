@@ -24,6 +24,10 @@ public class YoutubeJsInterface extends FermataJsInterface {
 		this.engine = engine;
 	}
 
+	YoutubeMediaEngine engine() {
+		return engine;
+	}
+
 	void pageRemoved() {
 		engine.pageRemoved();
 	}

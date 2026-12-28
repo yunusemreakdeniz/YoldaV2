@@ -311,7 +311,11 @@ public class ControlPanelView extends ConstraintLayout
 
 	/** Ekran değişince: çalan bir şey varsa çubuk iç ekranlarda görünür, araçta destede gizlenir. */
 	public void yoldaRefreshVisibility() {
-		if (((mask & MASK_VISIBLE) == 0) || ((mask & MASK_VIDEO_MODE) != 0)) return;
+		if ((mask & MASK_VIDEO_MODE) != 0) return;
+		if ((mask & MASK_VISIBLE) == 0) { // çalan yok: videodan kalan çubuk ana sayfanın şeridinin arkasında durmasın (araç fotoğrafı 28 Ara)
+			if (getVisibility() == VISIBLE) super.setVisibility(GONE);
+			return;
+		}
 		int v = yoldaCarHome() ? GONE : VISIBLE;
 		if (getVisibility() != v) super.setVisibility(v);
 	}
@@ -354,6 +358,8 @@ public class ControlPanelView extends ConstraintLayout
 
 	/** Videonun altındaki çubuk; TV'de yok (kanal şeritte seçili, duraklat ve kapat üstte; kullanıcı isteği 27 Ara). */
 	private void showVideoBar(MainActivityDelegate a) {
+		// tam ekran kipi kapalıyken gelen dokunuş çubuğu açıyor, gizleyen de olmuyordu
+		if (((mask & MASK_VIDEO_MODE) == 0) && yoldaCarHome()) return;
 		super.setVisibility(YoldaChannelRail.tvNow(a) ? GONE : VISIBLE);
 	}
 
@@ -403,7 +409,7 @@ public class ControlPanelView extends ConstraintLayout
 			super.setVisibility(GONE);
 			a.setBarsHidden(false);
 		} else {
-			super.setVisibility(VISIBLE);
+			super.setVisibility(yoldaCarHome() ? GONE : VISIBLE);
 			a.setBarsHidden(a.getPrefs().getHideBarsPref(a));
 		}
 

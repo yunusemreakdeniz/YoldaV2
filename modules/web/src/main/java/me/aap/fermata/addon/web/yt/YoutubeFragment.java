@@ -185,6 +185,8 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 
 	@Override
 	public void onHiddenChanged(boolean hidden) {
+		YoutubeWebView yw = getWebView();
+		if (yw != null) yw.yoldaMoving();
 		if (!hidden) me.aap.fermata.ui.view.YoldaTubeInline.restore(); // Pano'ya taşınan görüntü geri gelsin
 		super.onHiddenChanged(hidden);
 		if (!hidden) settle();
@@ -243,6 +245,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			if ((moved == v) && (v.getParent() == target)) return true;
 			restore();
 			if (!(v.getParent() instanceof ViewGroup p)) return false;
+			if (web instanceof YoutubeWebView yw) yw.yoldaMoving();
 			origParent = p;
 			origIndex = p.indexOfChild(v);
 			origLp = v.getLayoutParams();
@@ -250,6 +253,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			target.addView(v, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
 			v.setVisibility(View.VISIBLE);
 			moved = v;
+			if ((v == web) && (web instanceof YoutubeWebView yw)) yw.yoldaSmall(true);
 			// Pano / deste yeniden kurulunca küçük ekran kaldırılıyor: taşınan sayfa onunla birlikte ekrandan
 			// düşüyor, müzik sayfayı bulamayıp "sayfa kapanmış" sanıyor ve şarkı kesiliyordu (emülatör testi, 13 Ara).
 			// Küçük ekran kalkınca sayfa kendi yerine döner.
@@ -287,6 +291,10 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			moved = null;
 			origParent = null;
 			if ((v == null) || (p == null)) return;
+			if (web instanceof YoutubeWebView yw) {
+				yw.yoldaMoving();
+				yw.yoldaSmall(false);
+			}
 			if (v.getParent() instanceof ViewGroup cur) cur.removeView(v);
 			p.addView(v, Math.min(origIndex, p.getChildCount()), origLp);
 			layers();

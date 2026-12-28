@@ -66,6 +66,7 @@ public class YoutubeChromeClient extends FermataChromeClient {
 	protected boolean onTouchEvent(View v, MotionEvent event) {
 		if (!isFullScreen()) return false;
 		YoutubeWebView w = (YoutubeWebView) getWebView();
+		w.touchedAt = android.os.SystemClock.elapsedRealtime();
 		// Leave the touches to YouTube's controls, only show the floating button
 		if (w.getAddon().youtubePlayerControls() && !w.videoFullScreen) {
 			// Yolda: tam ekran YouTube videosunda sola / sağa kaydır → sonraki / önceki video

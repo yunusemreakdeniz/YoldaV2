@@ -3049,6 +3049,84 @@ public class YoldaCarSimTest {
 		}
 	}
 
+	/** YouTube adresinde, videosu tarayıcıda üretilen deneme sayfası: test ağında gerçek video oynamıyor. */
+	private static final String FAKE_TUBE = """
+			<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body style="background:#fff">
+			<h1 id="baslik">Uygulamayı Aç</h1><div style="transform:scale(1);overflow:hidden;height:180px"><video id="v" loop playsinline style="width:320px"></video></div>
+			<script>
+			var c = document.createElement('canvas'); c.width = 320; c.height = 180;
+			var x = c.getContext('2d'), n = 0, t = setInterval(function() { x.fillStyle = 'hsl(' + (n += 9) + ',90%,50%)'; x.fillRect(0, 0, 320, 180); }, 40);
+			var r = new MediaRecorder(c.captureStream(25)), b = [];
+			r.ondataavailable = function(e) { b.push(e.data); };
+			r.onstop = function() { clearInterval(t); var v = document.getElementById('v'); v.src = URL.createObjectURL(new Blob(b, {type: r.mimeType})); v.play(); };
+			r.start(); setTimeout(function() { r.stop(); }, 4000);
+			</script></body></html>""";
+
+	private String tubeJs(String js) throws Exception {
+		java.util.concurrent.CompletableFuture<String> f = new java.util.concurrent.CompletableFuture<>();
+		onMain(a -> {
+			android.webkit.WebView w = me.aap.fermata.ui.view.YoldaTubeInline.page();
+			if (w == null) f.complete("sayfa yok");
+			else w.evaluateJavascript(js, f::complete);
+			return null;
+		});
+		return f.get(15, java.util.concurrent.TimeUnit.SECONDS);
+	}
+
+	/**
+	 * Ana sayfaya geçince YouTube videosu küçük ekranda durmuş kalıyor, üstünde sayfanın başlığı görünüyordu (araç
+	 * fotoğrafı 28 Ara 19:00). Video sürmeli, küçük ekranda yalnız video görünmeli, dönünce sayfa eski hâline gelmeli.
+	 */
+	@Test
+	public void youtubeKucukEkrandaSurer() throws Exception {
+		carSize("870x402");
+		setCarView("tek");
+		if (scenario != null) scenario.close();
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+		waitIdle(4000);
+		onMain(a -> a.showFragment(R.id.youtube_fragment));
+		waitIdle(6000);
+		onMain(a -> {
+			android.webkit.WebView w = tubeView(a, "ytWebView");
+			String u = "https://m.youtube.com/watch?v=yolda_test1";
+			w.stopLoading();
+			w.loadDataWithBaseURL(u, FAKE_TUBE, "text/html", "utf-8", u);
+			return null;
+		});
+		boolean on = waitFor(30_000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying()));
+		org.junit.Assume.assumeTrue("Deneme videosu bu emülatörde oynamadı: " + tubeJs("document.querySelector('video') ? document.querySelector('video').currentSrc : 'video yok'"), on);
+		List<String> fails = new ArrayList<>();
+		onMain(a -> a.showFragment(R.id.home_fragment));
+		android.os.SystemClock.sleep(7000);
+		String t1 = tubeJs("document.querySelector('video').currentTime + ' ' + document.querySelector('video').paused");
+		shot("youtube_kucuk");
+		android.os.SystemClock.sleep(700);
+		String t2 = tubeJs("document.querySelector('video').currentTime + ' ' + document.querySelector('video').paused");
+		if (t1.contains("true") || t1.equals(t2)) fails.add("küçük ekranda video duruyor: " + t1 + " → " + t2);
+		if (!onMain(a -> a.getMediaSessionCallback().isPlaying())) fails.add("oturum duraklamış");
+		String look = tubeJs("getComputedStyle(document.getElementById('baslik')).visibility + ' ' + Math.round(document.querySelector('video').getBoundingClientRect().width - innerWidth)");
+		if (!look.contains("hidden 0")) fails.add("küçük ekranda yalnız video görünmüyor: " + look);
+		if (onMain(a -> a.getControlPanel().isShown())) fails.add("ana sayfada eski oynatıcı çubuğu açık");
+		onMain(a -> a.showFragment(R.id.youtube_fragment));
+		android.os.SystemClock.sleep(4000);
+		shot("youtube_kucukten_donus");
+		look = tubeJs("getComputedStyle(document.getElementById('baslik')).visibility + ' ' + document.querySelector('video').paused");
+		if (!look.contains("visible false")) fails.add("dönünce sayfa eski hâline gelmedi ya da video durdu: " + look);
+		onMain(a -> { // kullanıcının durdurduğu video ekran değişince kendiliğinden başlamaz
+			a.getMediaSessionCallback().onPause();
+			a.showFragment(R.id.home_fragment);
+			return null;
+		});
+		android.os.SystemClock.sleep(5000);
+		if (onMain(a -> a.getMediaSessionCallback().isPlaying())) fails.add("durdurulan video ekran değişince kendiliğinden başladı");
+		onMain(a -> {
+			a.getMediaSessionCallback().onStop();
+			return null;
+		});
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
 	private static <T extends View> T tubeView(MainActivityDelegate a, String id) {
 		return a.findViewById(ctx().getResources().getIdentifier(id, "id", ctx().getPackageName()));
 	}

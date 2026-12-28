@@ -58,6 +58,50 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	private String qualityUrl;
 	private String checkedUrl;
 	private boolean ignorePause;
+	/** Sayfada video şu an oynuyor mu, en son ne zaman durdu, uygulama durdurmayı ne zaman istedi. */
+	private boolean rolling;
+	private long pausedAt, askedAt;
+	/** Bu ana dek sayfanın kendiliğinden durması duraklatma sayılmaz: video sürdürülür (0: yok). */
+	private long holdUntil;
+	private int tries;
+
+	/**
+	 * Sayfa ekran değiştiriyor (ana sayfaya geçiş, küçük ekrana taşınma, geri dönüş). Görünüm pencereden ayrılınca
+	 * Android videoyu durduruyor, küçük ekranda video duruk kalıyordu (araç fotoğrafı 28 Ara 19:00). Oynuyorsa sürer;
+	 * kullanıcının durdurduğu ({@code touchedAt}: sayfaya son dokunuş) ve aramada duran video ellenmez.
+	 */
+	void moving(long touchedAt) {
+		long now = android.os.SystemClock.elapsedRealtime();
+		if (replaced() || (current == null) || (current == end)) return;
+		boolean byUser = (pausedAt - askedAt < 1500) || (pausedAt - touchedAt < 1200);
+		if (!rolling && !((pausedAt > 0) && (now - pausedAt < 2500) && !byUser)) return;
+		if (inCall()) return;
+		holdUntil = now + 6000;
+		tries = 0;
+		if (!rolling) again();
+	}
+
+	private boolean inCall() {
+		AudioManager am = (AudioManager) web.getContext().getSystemService(Context.AUDIO_SERVICE);
+		return (am != null) && (am.getMode() != AudioManager.MODE_NORMAL);
+	}
+
+	/** Taşınırken duran videoyu yeniden oynat; olmazsa birkaç kez dener, sonra gerçekten durmuş sayar. */
+	private void again() {
+		int n = ++tries;
+		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
+			if (rolling || (n != tries) || (holdUntil == 0) || replaced() || web.yoldaIsDestroyed()) return;
+			if ((n > 5) || inCall()) {
+				holdUntil = 0;
+				me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: ekran değişince duran video sürdürülemedi");
+				paused();
+				return;
+			}
+			if (n == 1) me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: ekran değişince video durdu, sürdürülüyor");
+			web.play();
+			again();
+		}, (n == 1) ? 150 : 700);
+	}
 
 	@Override
 	public void yoldaVideoQualityChanged() {
@@ -83,6 +127,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	}
 
 	void playing(String url) {
+		rolling = true;
 		if (BuildConfig.AUTO && web.getAddon().skipAd()) {
 			web.loadUrl("javascript:\n" +
 					"if (document.querySelectorAll('.ad-showing').length > 0) {\n" +
@@ -123,6 +168,8 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	}
 
 	void ended() {
+		rolling = false;
+		holdUntil = 0;
 		if (replaced()) return;
 		current = end;
 		qualityUrl = null;
@@ -138,7 +185,15 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	}
 
 	void paused() {
+		boolean was = rolling;
+		rolling = false;
+		if (was) pausedAt = android.os.SystemClock.elapsedRealtime();
 		if (replaced()) return;
+		if ((holdUntil > 0) && (pausedAt < holdUntil) && !inCall()) { // ekran değişirken kendiliğinden durdu
+			if (was) again();
+			return;
+		}
+		holdUntil = 0;
 		ignorePause = true;
 		cb.onPause();
 		ignorePause = false;
@@ -167,6 +222,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 
 	@Override
 	public void stop() {
+		asked();
 		// Yolda: oynatıcı kaydı olmasa da sayfadaki video her zaman dursun (✕ ile kapatınca çalmaya devam ediyordu)
 		current = null;
 		qualityUrl = null;
@@ -175,7 +231,14 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 
 	@Override
 	public void pause() {
-		if (!ignorePause) web.pause();
+		if (ignorePause) return;
+		asked();
+		web.pause();
+	}
+
+	private void asked() {
+		askedAt = android.os.SystemClock.elapsedRealtime();
+		holdUntil = 0;
 	}
 
 	@Override
