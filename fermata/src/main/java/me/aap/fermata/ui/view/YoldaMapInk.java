@@ -13,6 +13,9 @@ final class YoldaMapInk {
 
 		/** {@code dash}: kesik çizgi (genişliğin katı), 0 düz. {@code round}: uçları yuvarlak. */
 		void line(YoldaVector.Shape s, int color, float widthPx, float dash, boolean round);
+
+		/** Tek yön oku: ortası (x, y) ve yönü (dx, dy; birim uzunlukta) kare biriminde, boyu ve eni px. */
+		void arrow(double x, double y, double dx, double dy, float longPx, float widePx, int color);
 	}
 
 	final int land, water, green, wood, sand, town, industry, school, hospital, grave, pitch, farm, plaza;
@@ -223,9 +226,10 @@ final class YoldaMapInk {
 	 *
 	 * @param zoom  çizilen karenin yakınlığı
 	 * @param meter bir metre kaç px
+	 * @param unit  bir kare birimi kaç px
 	 * @param box   görünen parça (kare biriminde: sol, üst, sağ, alt); dışındakiler atlanır
 	 */
-	void draw(Pen pen, YoldaVector.Tile t, int zoom, double meter, float d, int[] box) {
+	void draw(Pen pen, YoldaVector.Tile t, int zoom, double meter, float d, float unit, int[] box) {
 		for (YoldaVector.Shape s : t.areas) {
 			if (out(s, box) || ((s.kind == YoldaVector.SCHOOL) && (zoom < 13))) continue;
 			pen.fill(s, area(s.kind));
@@ -238,6 +242,7 @@ final class YoldaMapInk {
 		if (zoom >= 15) for (YoldaVector.Block b : t.blocks) if (!out(b, box)) pen.fill(b, footprint);
 		roads(pen, t.lines, zoom, meter, d, box, -1);
 		roads(pen, t.lines, zoom, meter, d, box, 0);
+		arrows(pen, t, zoom, meter, d, unit, box, 0);
 		if (zoom >= 11) for (YoldaVector.Shape s : t.lines) {
 			if ((s.kind != YoldaVector.RAIL) || (s.level < 0) || out(s, box)) continue;
 			float w = Math.max(1.1f * d, (float) (1.6 * meter));
@@ -245,12 +250,73 @@ final class YoldaMapInk {
 			if (zoom >= 15) pen.line(s, rail, w * 2.6f, .5f, false); // traversler
 		}
 		roads(pen, t.lines, zoom, meter, d, box, 1);
+		arrows(pen, t, zoom, meter, d, unit, box, 1);
 		for (YoldaVector.Shape s : t.lines) {
 			if (out(s, box)) continue;
 			if ((s.kind == YoldaVector.FERRY) && (zoom >= 13)) pen.line(s, alpha(sea, .3f), hair, 6, false);
 			else if (s.kind == YoldaVector.BORDER) pen.line(s, border, 1.5f * d, 0, true);
 			else if ((s.kind == YoldaVector.PROVINCE) && (zoom >= 7)) pen.line(s, alpha(border, .45f), hair, 4, false);
 		}
+	}
+
+	/** Tek yönlü yolların okları: yol boyunca eşit aralıklı, yol adının altına girmez, keskin dönüşe konmaz. */
+	private void arrows(Pen pen, YoldaVector.Tile t, int zoom, double meter, float d, float unit, int[] box, int level) {
+		if (zoom < 16) return;
+		for (YoldaVector.Shape s : t.lines) {
+			if (s.kind > YoldaVector.MOTORWAY) break; // yollar başta sıralı
+			if ((s.oneway == 0) || (s.level != level) || (s.kind == YoldaVector.PATH) || (zoom < from(s.kind, s.ramp)) || out(s, box)) continue;
+			float w = width(s.kind, s.ramp, zoom, meter, d);
+			if (w < 6.5f * d) continue; // dar yolda ok leke gibi durur
+			float tall = Math.max(8 * d, Math.min(13 * d, w * .9f)), wide = Math.min(8 * d, w * .55f);
+			double half = tall / unit / 2, len = 0;
+			int n = s.pts.length / 2;
+			for (int i = 1; i < n; i++) len += Math.hypot(s.pts[i * 2] - s.pts[i * 2 - 2], s.pts[i * 2 + 1] - s.pts[i * 2 - 1]);
+			if (len < half * 5) continue;
+			int road = road(s.kind), color = day ? mix(road, 0xFF3C4454, .62f) : mix(road, 0xFFFFFFFF, .5f), count = Math.max(1, (int) Math.round(len * unit / (110 * d)));
+			double step = len / count;
+			for (int k = 0; k < count; k++) {
+				for (double shift : SHIFT) {
+					double[] a = at(s.pts, (k + .5 + shift) * step - half), b = at(s.pts, (k + .5 + shift) * step + half);
+					double x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy);
+					if (m < half * 1.9) continue; // dönemeç
+					if ((x < half) || (y < half) || (x > YoldaVector.EXT - half) || (y > YoldaVector.EXT - half)) continue; // yandaki kare yarısını çizmezdi
+					dx /= m;
+					dy /= m;
+					if (named(t.labels, x, y, dx, dy, half, d / unit)) continue;
+					int way = (s.oneway < 0) ? -1 : 1;
+					pen.arrow(x, y, dx * way, dy * way, tall, wide, color);
+					break;
+				}
+			}
+		}
+	}
+
+	/** Yer doluysa ok yol boyunca biraz kayar. */
+	private static final double[] SHIFT = {0, .3, -.3};
+
+	/** Çizginin başından {@code far} uzaktaki noktası. */
+	private static double[] at(short[] p, double far) {
+		int n = p.length / 2;
+		for (int i = 1; i < n; i++) {
+			double ax = p[i * 2 - 2], ay = p[i * 2 - 1], ex = p[i * 2] - ax, ey = p[i * 2 + 1] - ay, l = Math.hypot(ex, ey);
+			if ((l > 0) && ((far <= l) || (i == n - 1))) {
+				double u = Math.max(0, Math.min(1, far / l));
+				return new double[]{ax + ex * u, ay + ey * u};
+			}
+			far -= l;
+		}
+		return new double[]{p[p.length - 2], p[p.length - 1]};
+	}
+
+	/** Bu yolun adı tam burada mı yazıyor. {@code dp}: bir dp kaç kare birimi. */
+	private static boolean named(List<YoldaVector.Label> l, double x, double y, double dx, double dy, double half, double dp) {
+		for (YoldaVector.Label b : l) {
+			if ((b.kind != YoldaVector.ROAD) && (b.kind != YoldaVector.SHIELD)) continue;
+			double ex = x - b.x, ey = y - b.y, reach = half + (b.text.length() * 3.6 + 8) * dp;
+			if ((Math.abs(ex) > reach) || (Math.abs(ey) > reach)) continue;
+			if ((Math.abs(ex * b.dx + ey * b.dy) < reach) && (Math.abs(ex * b.dy - ey * b.dx) < 9 * dp)) return true;
+		}
+		return false;
 	}
 
 	private static boolean out(YoldaVector.Shape s, int[] b) {

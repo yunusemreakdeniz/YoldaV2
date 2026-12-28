@@ -385,7 +385,7 @@ final class YoldaMapTiles {
 		c.translate(-bx, -by);
 		double lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + .5) / (1L << z)))), meter = l.px * (double) (1L << z) / (40_075_016d * Math.cos(lat));
 		int pad = Math.round(30 * l.d / unit);
-		l.ink.draw(new Pen(c, unit), t, z, meter, l.d, new int[]{bx - pad, by - pad, bx + side + pad, by + side + pad});
+		l.ink.draw(new Pen(c, unit), t, z, meter, l.d, unit, new int[]{bx - pad, by - pad, bx + side + pad, by + side + pad});
 		return b;
 	}
 
@@ -442,6 +442,22 @@ final class YoldaMapTiles {
 			line.setStrokeWidth(w / unit);
 			line.setStrokeCap(round ? android.graphics.Paint.Cap.ROUND : android.graphics.Paint.Cap.BUTT);
 			line.setPathEffect((dash > 0) ? new android.graphics.DashPathEffect(new float[]{dash * w / unit, dash * w / unit}, 0) : null);
+			c.drawPath(p, line);
+		}
+
+		@Override
+		public void arrow(double x, double y, double dx, double dy, float longPx, float widePx, int color) {
+			float h = longPx / unit / 2, w = widePx / unit / 2, tx = (float) (x + dx * h), ty = (float) (y + dy * h), ux = (float) dx, uy = (float) dy;
+			p.rewind();
+			p.moveTo((float) (x - dx * h), (float) (y - dy * h));
+			p.lineTo(tx, ty);
+			p.moveTo(tx - (ux + uy) * w, ty - (uy - ux) * w);
+			p.lineTo(tx, ty);
+			p.lineTo(tx - (ux - uy) * w, ty - (uy + ux) * w);
+			line.setColor(color);
+			line.setStrokeWidth(Math.max(1.5f, longPx * .15f) / unit);
+			line.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+			line.setPathEffect(null);
 			c.drawPath(p, line);
 		}
 	}

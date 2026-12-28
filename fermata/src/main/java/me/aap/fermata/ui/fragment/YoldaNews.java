@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(435, "28 Aralık", List.of("Harita yakınlaşınca tek yönlü sokakların yönü oklarla görünür")),
 			new Note(434, "28 Aralık", List.of("Yol üstünde ara: sürerken ya da yola çıkmadan önündeki benzin, şarj, yemek ve kafeleri sırayla gör, birine dokununca durak eklenir",
 					"Tarif sürerken \"yol üstünde benzinlik\" ya da \"en yakın kafe\" de: yalnız önündeki yolda aranır",
 					"Durağın yolu kaç dakika uzattığı eklemeden önce yazar; duraktan sonra tarif hedefe kendiliğinden sürer")),

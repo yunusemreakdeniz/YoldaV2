@@ -167,13 +167,59 @@ public class YoldaVectorTest {
 			public void line(YoldaVector.Shape s, int color, float w, float dash, boolean round) {
 				log.add(s.kind + ":" + s.level);
 			}
-		}, t, 16, 1, 2, new int[]{0, 0, 4096, 4096});
+
+			@Override
+			public void arrow(double x, double y, double dx, double dy, float l, float w, int color) {
+				log.add("ok");
+			}
+		}, t, 16, 1, 2, .5f, new int[]{0, 0, 4096, 4096});
 		assertEquals("[2:-1, 2:0, 7:0, 2:0, 7:0, 2:1, 2:1]", log.toString());
 		for (int z = 13; z < 19; z++) {
 			double m = Math.pow(2, z - 17);
 			assertTrue(YoldaMapInk.width(YoldaVector.MOTORWAY, false, z, m, 2) > YoldaMapInk.width(YoldaVector.MINOR, false, z, m, 2));
 			assertTrue(YoldaMapInk.width(YoldaVector.MINOR, false, z + 1, m * 2, 2) >= YoldaMapInk.width(YoldaVector.MINOR, false, z, m, 2));
 		}
+	}
+
+	private static List<double[]> oklar(int zoom, byte[]... layers) {
+		List<double[]> got = new ArrayList<>();
+		new YoldaMapInk(0xFF4DA3FF, 0xFF0B1420, false).draw(new YoldaMapInk.Pen() {
+			@Override
+			public void fill(YoldaVector.Shape s, int color) {
+			}
+
+			@Override
+			public void line(YoldaVector.Shape s, int color, float w, float dash, boolean round) {
+			}
+
+			@Override
+			public void arrow(double x, double y, double dx, double dy, float l, float w, int color) {
+				got.add(new double[]{x, y, dx, dy});
+			}
+		}, YoldaVector.parse(join(layers)), zoom, .55 * 2 * Math.pow(2, zoom - 16), 2, 512f / (4096 >> (zoom - 14)), new int[]{0, 0, 4096, 4096});
+		return got;
+	}
+
+	/** Tek yön okları: doğru yöne bakar, çift yönlü yolda, uzaktan ve yol adının altında çizilmez. */
+	@Test
+	public void tekYonOklari() {
+		int[] road = {500, 1000, 1500, 1000};
+		byte[] one = layer("transportation", 2, new String[]{"class", "minor", "oneway", "1"}, road);
+		List<double[]> l = oklar(17, one);
+		assertEquals("256 birim = 128 dp, dört-beş ok", 4.5, l.size(), .6);
+		for (double[] a : l) {
+			assertEquals(1000, a[1], .01);
+			assertEquals("çizim yönünde", 1, a[2], .001);
+		}
+		assertTrue("uzaktan yok", oklar(15, one).isEmpty());
+		assertTrue("dar yolda yok", oklar(16, one).isEmpty());
+		assertTrue("çift yön", oklar(17, layer("transportation", 2, new String[]{"class", "minor"}, road)).isEmpty());
+		assertTrue("tünelde yok", oklar(17, layer("transportation", 2, new String[]{"class", "minor", "oneway", "1", "brunnel", "tunnel"}, road)).isEmpty());
+		assertTrue("kısa parçada yok", oklar(17, layer("transportation", 2, new String[]{"class", "minor", "oneway", "1"}, new int[]{500, 1000, 530, 1000})).isEmpty());
+		byte[] name = layer("transportation_name", 2, new String[]{"class", "minor", "name", "Bağdat Caddesi"}, road);
+		List<double[]> n = oklar(17, one, name);
+		assertTrue("ad var, ok yine var", n.size() >= 2);
+		for (double[] a : n) assertTrue("yazının üstünde ok: " + a[0], Math.abs(a[0] - 1000) > 100);
 	}
 
 	/** Yolun haritası: yakını ayrıntılı, tamamı uzaktan; uzun düz parçada ara kare atlanmaz. */
