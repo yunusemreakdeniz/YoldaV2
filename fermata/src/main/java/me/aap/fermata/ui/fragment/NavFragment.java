@@ -1299,6 +1299,7 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Varınca açık mı: adın hemen altında (alçak ekranda ayrıntılar kaydırmanın altında kalıyordu). */
 	private void headState(Context ctx, LinearLayout head) {
+		headFull = false;
 		if ((spot == null) || (plans == null) || plans.isEmpty()) return;
 		YoldaHours.State h = YoldaHours.at(spot.hours(), java.time.LocalDateTime.now(), plans.get(sel).seconds());
 		if ((h == null) && spot.info().isEmpty()) return;
@@ -1309,6 +1310,7 @@ public class NavFragment extends MainActivityFragment {
 			String t = state.isEmpty() ? i : (state + " · " + i);
 			if (st.getPaint().measureText(t) > room) continue;
 			s = t;
+			headFull = i.equals(info);
 			break;
 		}
 		if (s.isEmpty()) return;
@@ -1324,10 +1326,13 @@ public class NavFragment extends MainActivityFragment {
 		head.addView(box, 0, new LinearLayout.LayoutParams(0, -2, 1f));
 	}
 
+	/** Yerin bilgisi adının altına tam sığdı: aşağıda yinelenmez. */
+	private boolean headFull;
+
 	/** Önizlenen yerin saatleri ve telefonu. */
 	private void placeFacts(Context ctx, LinearLayout info, int after) {
 		if (spot == null) return;
-		if (!spot.info().isEmpty()) fact(ctx, info, R.drawable.yi_place, accent(ctx), spot.info());
+		if (!headFull && !spot.info().isEmpty()) fact(ctx, info, R.drawable.yi_place, accent(ctx), spot.info());
 		YoldaHours.State h = YoldaHours.at(spot.hours(), java.time.LocalDateTime.now(), after);
 		int rest = (h == null) ? -1 : h.text().indexOf(" · "); // ilk bölümü adın altında yazıyor
 		if (rest > 0) fact(ctx, info, R.drawable.yi_clock, tone(h), h.text().substring(rest + 3, rest + 4).toUpperCase(new Locale("tr")) + h.text().substring(rest + 4));
@@ -1888,7 +1893,8 @@ public class NavFragment extends MainActivityFragment {
 		lnl.topMargin = dp(6);
 		tx.addView(lanes, lnl);
 		col.addView(turn, new LinearLayout.LayoutParams(-1, -2));
-		turnThen = YoldaKit.one(ctx, "", 14, true, 0xFFFFFFFF);
+		turnThen = YoldaKit.text(ctx, "", 14, true, 0xFFFFFFFF);
+		turnThen.setMaxLines(2); // dikey telefonda yoğunluğun dakikası kesiliyordu
 		turnThen.setPadding(dp(16), dp(8), dp(16), dp(8));
 		glass(turnThen, 18);
 		LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
