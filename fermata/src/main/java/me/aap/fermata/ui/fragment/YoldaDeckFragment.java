@@ -145,7 +145,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	};
 
 	/** Kartın içeriği kartın içine sığıyor mu: sığmıyorsa payı artırıp desteyi yeniden kur. */
-	private void watchOverflow(LinearLayout v) {
+	private void watchOverflow(LinearLayout v, String type) {
 		int base = fitSlackDp; // bu kart kurulurkenki pay: birden çok kart aynı anda taşarsa paylar toplanmasın
 		v.addOnLayoutChangeListener((x, l, tp, r, b, ol, ot, or, ob) -> {
 			if ((v.getChildCount() == 0) || (v.getHeight() <= 0)) return;
@@ -175,12 +175,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			// pay büyüdü ama taşma hiç azalmadı: içerik payla küçülmüyor; büyütmeyi sürdürmek bütün kartları
 			// tek satıra indiriyordu. Durdur
 			if ((base > 0) && (add >= lastOverAdd) && (lastOverAdd > 0)) {
-				YoldaLog.add("Deste: taşma payla azalmıyor (" + add + " dp, " + desc(culprit) + "): pay " + base + " dp'de kaldı");
+				YoldaLog.add("Deste: " + type + " kartında taşma payla azalmıyor (" + add + " dp, " + desc(culprit) + "): pay " + base + " dp'de kaldı");
 				return;
 			}
 			lastOverAdd = add;
 			float dn = getResources().getDisplayMetrics().density;
-			YoldaLog.add("Deste: kart içeriği " + add + " dp taştı [" + desc(culprit) + "] (kart " + Math.round(cardH / dn) + " dp, iç "
+			YoldaLog.add("Deste: " + type + " kartının içeriği " + add + " dp taştı [" + desc(culprit) + "] (kart " + Math.round(cardH / dn) + " dp, iç "
 					+ Math.round(v.getHeight() / dn) + " dp, pay " + base + "→" + want + ")");
 			fitSlackDp = want;
 			slackKey = playKey();
@@ -5485,6 +5485,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private static String desc(View v) {
 		CharSequence d = v.getContentDescription();
 		String t = (v instanceof TextView tv) ? (" \"" + tv.getText() + "\"") : "";
+		if (v instanceof ViewGroup g) { // hangi satır olduğu anlaşılsın: içindeki ilk yazı ve boyu
+			java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+			q.add(g);
+			while (!q.isEmpty() && t.isEmpty()) {
+				View x = q.poll();
+				if ((x instanceof TextView tv) && (tv.getText().length() > 0)) t = " \"" + tv.getText() + "\"";
+				else if (x instanceof ViewGroup xg) for (int i = 0; i < xg.getChildCount(); i++) q.add(xg.getChildAt(i));
+			}
+			t += " " + Math.round(g.getHeight() / g.getResources().getDisplayMetrics().density) + " dp";
+		}
 		return v.getClass().getSimpleName() + ((d != null) ? (" (" + d + ")") : "") + t;
 	}
 
@@ -11260,7 +11270,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (fz.row()) v.setPadding(dp(18), p, dp(18), p);
 		if (editing && c.isRemovable()) // sağ üstteki ✕ başlığın / düğmelerin üstüne binmesin
 			v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight() + dp(fz.row() ? 54 : 44), v.getPaddingBottom());
-		watchOverflow(v);
+		watchOverflow(v, c.type());
 		f.addView(v, new FrameLayout.LayoutParams(-1, -1));
 
 		// Üst satır: simge, etiket + ad, "Aç"

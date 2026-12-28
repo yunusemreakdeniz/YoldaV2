@@ -103,6 +103,9 @@ public class NavFragment extends MainActivityFragment {
 
 	// önizleme
 	private String target = "", targetName = "";
+	/** Önizlenen yer listeden seçildiyse saatleri ve telefonu bilinir. */
+	@Nullable
+	private YoldaNearby.Spot spot;
 	@Nullable
 	private List<YoldaRoute.Plan> plans;
 	private int sel, seq;
@@ -1166,7 +1169,7 @@ public class NavFragment extends MainActivityFragment {
 		}
 		LinearLayout l = YoldaKit.vbox(ctx);
 		for (YoldaNearby.Spot s : spots) {
-			l.addView(YoldaKit.row(ctx, 0, 0, s.name(), s.info().isEmpty() ? null : s.info(),
+			l.addView(YoldaKit.row(ctx, 0, 0, s.name(), about(s, 0),
 					YoldaKit.one(ctx, YoldaPlaceSuggest.distance(s.meters()), 15, true, accent(ctx)), v -> pick(s)));
 		}
 		p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -1175,6 +1178,33 @@ public class NavFragment extends MainActivityFragment {
 	private void pick(YoldaNearby.Spot s) {
 		if (map != null) map.choose(s);
 		go(String.format(Locale.ROOT, "%.6f,%.6f", s.lat(), s.lon()), s.name(), false);
+		spot = s;
+	}
+
+	/** Bilgi satırı: önce açık mı ({@code after} saniye sonra oraya varınca), sonra bilinenler. */
+	@Nullable
+	private static CharSequence about(YoldaNearby.Spot s, int after) {
+		YoldaHours.State h = YoldaHours.at(s.hours(), java.time.LocalDateTime.now(), after);
+		if (h == null) return s.info().isEmpty() ? null : s.info();
+		android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(h.text());
+		b.setSpan(new android.text.style.ForegroundColorSpan(tone(h)), 0, b.length(), 0);
+		if (!s.info().isEmpty()) b.append(" · ").append(s.info());
+		return b;
+	}
+
+	/** Açık yeşil, yarım saatten az kaldıysa sarı, kapalı kırmızı. */
+	private static int tone(YoldaHours.State h) {
+		return !h.open() ? 0xFFFF8A80 : ((h.left() >= 0) && (h.left() < 30)) ? 0xFFFFC44D : 0xFF4ADE80;
+	}
+
+	/** Önizlenen yerin saatleri ve telefonu. */
+	private void placeFacts(Context ctx, LinearLayout info, int after) {
+		if (spot == null) return;
+		YoldaHours.State h = YoldaHours.at(spot.hours(), java.time.LocalDateTime.now(), after);
+		if (h != null) fact(ctx, info, R.drawable.yi_clock, tone(h), h.text());
+		String no = spot.phone(), name = spot.name();
+		if (no != null) info.addView(YoldaKit.row(ctx, R.drawable.yi_phone, accent(ctx), "Ara", no, null,
+				v -> YoldaCalls.call(getActivityDelegate(), new YoldaCalls.Contact(name, no.replaceAll("[^0-9+]", ""), null))));
 	}
 
 	private void recents() {
@@ -1288,10 +1318,16 @@ public class NavFragment extends MainActivityFragment {
 		boolean none = (alongSpots == null) || alongSpots.isEmpty();
 		if (none) YoldaKit.add(l, YoldaKit.text(ctx, (alongError != null) ? alongError : "Aranıyor…", 16, false, 0xE6FFFFFF), 8);
 		else for (YoldaNearby.Spot s : alongSpots) {
-			l.addView(YoldaKit.row(ctx, 0, 0, s.name(), s.info().isEmpty() ? null : s.info(),
+			l.addView(YoldaKit.row(ctx, 0, 0, s.name(), about(s, reach(s.meters())),
 					YoldaKit.one(ctx, YoldaPlaceSuggest.distance(s.meters()), 15, true, accent(ctx)), v -> alongPick(s)));
 		}
 		alongPins();
+	}
+
+	/** Yol üstündeki yere kaç saniyede varılır (yolun ortalama hızıyla). */
+	private int reach(int meters) {
+		YoldaRoute.Plan p = alongPlan();
+		return ((p == null) || (p.meters() <= 0)) ? 0 : (int) ((long) meters * p.seconds() / p.meters());
 	}
 
 	private void alongPins() {
@@ -1344,6 +1380,7 @@ public class NavFragment extends MainActivityFragment {
 		}
 		target = dest;
 		targetName = name;
+		spot = null;
 		plans = null;
 		sel = 0;
 		tuning = false;
@@ -1468,6 +1505,7 @@ public class NavFragment extends MainActivityFragment {
 		fact(ctx, info, R.drawable.yi_camera, (n > 0) ? 0xFFFF6B5E : 0xFF4ADE80, (n == 0) ? "Yolda radar yok" : (n + " radar · ilki " + YoldaRoute.dist(a.cams().get(0).at())));
 		String w = weatherOf();
 		if (w != null) fact(ctx, info, R.drawable.yi_rain, 0xFF8EC5FF, w);
+		placeFacts(ctx, info, a.seconds());
 		info.addView(stopRow(ctx));
 		LinearLayout go = YoldaKit.hbox(ctx);
 		boolean slim = (wide() ? panelW() : (root.getWidth() - dp(24))) < dp(280); // yanında iki yuvarlak düğme var: yazı kesilmesin
@@ -2174,12 +2212,18 @@ public class NavFragment extends MainActivityFragment {
 		return ((web == null) || !web.isAttachedToWindow()) ? "" : web.url();
 	}
 
+	/** Test: önizlenen yerin saatleri ve telefonu. */
+	@VisibleForTesting
+	@Nullable
+	YoldaNearby.Spot spotForTest;
+
 	/** Test: hazır yollarla önizleme (ağ yok). */
 	@VisibleForTesting
 	void previewForTest(String name, List<YoldaRoute.Plan> l) {
 		seq++;
 		target = name;
 		targetName = name;
+		spot = spotForTest;
 		mode = Mode.PREVIEW;
 		plans = l;
 		sel = 0;

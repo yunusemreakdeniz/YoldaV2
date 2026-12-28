@@ -823,7 +823,7 @@ public final class YoldaKit {
 	// ---- satırlar ----
 
 	/** Liste satırı: simge, başlık + alt satır, sağda öğe. Tüm satır dokunulabilir (click varsa). */
-	public static LinearLayout row(Context c, @DrawableRes int icon, int iconColor, String title, @Nullable String sub,
+	public static LinearLayout row(Context c, @DrawableRes int icon, int iconColor, String title, @Nullable CharSequence sub,
 																 @Nullable View right, @Nullable View.OnClickListener click) {
 		LinearLayout r = hbox(c);
 		r.setMinimumHeight(dp(c, 60));
@@ -840,7 +840,7 @@ public final class YoldaKit {
 		tt.setMaxLines(2);
 		tt.setEllipsize(TextUtils.TruncateAt.END);
 		tl.addView(tt);
-		if ((sub != null) && !sub.isEmpty()) {
+		if ((sub != null) && (sub.length() > 0)) {
 			TextView s = text(c, sub, 13, false, theme(c).muted);
 			s.setMaxLines(2);
 			s.setEllipsize(TextUtils.TruncateAt.END);

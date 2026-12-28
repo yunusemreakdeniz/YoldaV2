@@ -22,9 +22,26 @@ public final class YoldaNearby {
 
 	/**
 	 * Bir yer: ad, konum, uzaklık (m), bilgi satırı (otopark: ücretli / ücretsiz, kapasite, katlı; şarj: priz
-	 * türleri, güç, işletmeci).
+	 * türleri, güç, işletmeci); çalışma saatleri ({@link YoldaHours}) ve telefonu biliniyorsa.
 	 */
-	public record Spot(String name, double lat, double lon, int meters, String info) {
+	public record Spot(String name, double lat, double lon, int meters, String info, @Nullable String hours, @Nullable String phone) {
+		public Spot(String name, double lat, double lon, int meters, String info) {
+			this(name, lat, lon, meters, info, null, null);
+		}
+	}
+
+	/** Çalışma saatleri; "24 saat açık" bilgi satırında zaten yazıyorsa null. */
+	@Nullable
+	private static String hours(JSONObject t, String info) {
+		String h = t.optString("opening_hours", "").trim();
+		return (h.isEmpty() || info.contains("24 saat açık")) ? null : h;
+	}
+
+	/** Aranabilir ilk numara; yoksa null. */
+	@Nullable
+	static String phone(JSONObject t) {
+		String s = t.optString("phone", t.optString("contact:phone", t.optString("contact:mobile", ""))).split("[;,/]")[0].trim();
+		return (s.replaceAll("\\D", "").length() < 7) ? null : s;
 	}
 
 	private YoldaNearby() {
@@ -119,7 +136,8 @@ public final class YoldaNearby {
 			double b = (c != null) ? c.optDouble("lon", Double.NaN) : o.optDouble("lon", Double.NaN);
 			if (Double.isNaN(a) || Double.isNaN(b)) continue;
 			int m = (int) YoldaRadarCore.dist(la, lo, a, b);
-			out.add(new Spot(name(t, charger), a, b, m, charger ? chargerInfo(t) : parkingInfo(t)));
+			String info = charger ? chargerInfo(t) : parkingInfo(t);
+			out.add(new Spot(name(t, charger), a, b, m, info, hours(t, info), phone(t)));
 		}
 		out.sort((x, y) -> Integer.compare(x.meters(), y.meters()));
 		return (out.size() > n) ? new ArrayList<>(out.subList(0, n)) : out;
@@ -254,7 +272,7 @@ public final class YoldaNearby {
 				double a = (YoldaRadarCore.bearing(k.lat(), k.lon(), s.lat(), s.lon()) - k.bearing() + 540) % 360 - 180;
 				side = (a >= 0) ? "sağda" : "solda";
 			}
-			out.add(new Spot(s.name(), s.lat(), s.lon(), k.at() - from, side.isEmpty() ? s.info() : s.info().isEmpty() ? side : (side + " · " + s.info())));
+			out.add(new Spot(s.name(), s.lat(), s.lon(), k.at() - from, side.isEmpty() ? s.info() : s.info().isEmpty() ? side : (side + " · " + s.info()), s.hours(), s.phone()));
 		}
 		out.sort((x, y) -> Integer.compare(x.meters(), y.meters()));
 		return (out.size() > n) ? new ArrayList<>(out.subList(0, n)) : out;
@@ -275,7 +293,8 @@ public final class YoldaNearby {
 			if ("24/7".equals(t.optString("opening_hours"))) p.add("24 saat açık");
 			String street = t.optString("addr:street", "").trim();
 			if (!street.isEmpty()) p.add(street);
-			out.add(new Spot(nm.isEmpty() ? title : nm, a, b, (int) YoldaRadarCore.dist(la, lo, a, b), String.join(" · ", p)));
+			String info = String.join(" · ", p);
+			out.add(new Spot(nm.isEmpty() ? title : nm, a, b, (int) YoldaRadarCore.dist(la, lo, a, b), info, hours(t, info), phone(t)));
 		}
 		out.sort((x, y) -> Integer.compare(x.meters(), y.meters()));
 		return (out.size() > n) ? new ArrayList<>(out.subList(0, n)) : out;

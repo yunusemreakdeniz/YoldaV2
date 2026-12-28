@@ -130,6 +130,45 @@ public class YoldaRouteTest {
 		assertEquals(50, YoldaGuide.round(12));
 	}
 
+	private static String saat(String h, String when, int after) {
+		YoldaHours.State s = YoldaHours.at(h, java.time.LocalDateTime.parse(when), after);
+		return (s == null) ? null : s.text();
+	}
+
+	/** 28 Aralık 2026 pazartesi. */
+	@Test
+	public void calismaSaatleri() {
+		String h = "Mo-Fr 08:00-18:00; Sa 09:00-13:00";
+		assertEquals("Açık · kapanış 18:00", saat(h, "2026-12-28T10:00", 0));
+		assertEquals("Kapalı · açılış 08:00", saat(h, "2026-12-28T06:30", 0));
+		assertEquals("sabah açılacak: gün yazmaz", "Kapalı · açılış 08:00", saat(h, "2026-12-28T22:00", 0));
+		assertEquals("Kapalı · açılış Pzt 08:00", saat(h, "2027-01-02T14:00", 0));
+		assertEquals("yolda geçen süre sayılır", "Vardığında kapalı · açılış 08:00", saat(h, "2026-12-28T17:30", 3600));
+		assertEquals("Vardığında açık · kapanış 18:00", saat(h, "2026-12-28T07:30", 3600));
+		assertEquals("virgülle ayrılan kural", "Açık · kapanış 13:00", saat("Mo-Fr 08:00-18:00, Sa 09:00-13:00", "2027-01-02T10:00", 0));
+		assertEquals("gece yarısını geçer", "Açık · kapanış 02:00", saat("10:00-02:00", "2026-12-29T01:00", 0));
+		assertEquals("öğle arası", "Kapalı · açılış 13:30", saat("Mo-Su 09:00-12:30,13:30-19:00", "2026-12-28T13:00", 0));
+		assertEquals("24 saat açık", saat("24/7", "2026-12-28T03:00", 0));
+		assertEquals("24 saat açık", saat("00:00-23:59", "2026-12-28T03:00", 0));
+		assertEquals("24 saat açık", saat("Mo-Su 00:00-24:00", "2026-12-28T03:00", 0));
+		assertEquals("pazar kapalı", "Kapalı · açılış 09:00", saat("Mo-Su 09:00-22:00; Su off", "2027-01-03T23:30", 0));
+		assertEquals("tatil kuralı atlanır", "Açık · kapanış 22:00", saat("Mo-Su 09:00-22:00; PH off", "2026-12-28T12:00", 0));
+		assertEquals(20, YoldaHours.at(h, java.time.LocalDateTime.parse("2026-12-28T17:40"), 0).left());
+		for (String bad : new String[]{null, "", "sunrise-sunset", "Apr-Oct 09:00-18:00", "08:00+", "Mo-Fr", "belli değil", "Mo[1] 10:00-12:00"})
+			assertNull(bad, saat(bad, "2026-12-28T10:00", 0));
+	}
+
+	@Test
+	public void yerinSaatiVeTelefonu() throws Exception {
+		String js = "{\"elements\":[{\"lat\":41.01,\"lon\":29.0,\"tags\":{\"name\":\"Kahve\",\"opening_hours\":\"08:00-23:00\",\"phone\":\"+90 216 000 00 00; +90 1\"}},"
+				+ "{\"lat\":41.02,\"lon\":29.0,\"tags\":{\"brand\":\"Opet\",\"opening_hours\":\"24/7\",\"phone\":\"yok\"}}]}";
+		List<YoldaNearby.Spot> l = YoldaNearby.parseAmenity(js, 41, 29, "Kafe", 10);
+		assertEquals("08:00-23:00", l.get(0).hours());
+		assertEquals("+90 216 000 00 00", l.get(0).phone());
+		assertNull("bilgi satırında zaten yazıyor", l.get(1).hours());
+		assertNull(l.get(1).phone());
+	}
+
 	@Test
 	public void yakindakiYerler() throws Exception {
 		String js = "{\"elements\":[{\"lat\":41.01,\"lon\":29.0,\"tags\":{\"amenity\":\"fuel\",\"brand\":\"Opet\",\"opening_hours\":\"24/7\"}},"

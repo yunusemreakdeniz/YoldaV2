@@ -1717,12 +1717,12 @@ public class YoldaCarSimTest {
 		double[] s0 = YoldaRoute.at(p, 0);
 		List<YoldaNearby.Spot> spots = new ArrayList<>();
 		for (int i = 0; i < 7; i++) spots.add(new YoldaNearby.Spot(new String[]{"Opet", "Shell", "Petrol Ofisi", "BP Kadıköy", "Total", "Aytemiz", "Lukoil"}[i],
-				s0[0] + .006 * Math.cos(i * 1.7), s0[1] + .009 * Math.sin(i * 1.7), 420 + i * 260, (i % 2 == 0) ? "24 saat açık" : ""));
+				s0[0] + .006 * Math.cos(i * 1.7), s0[1] + .009 * Math.sin(i * 1.7), 420 + i * 260, (i % 2 == 0) ? "24 saat açık" : "Kadıköy", (i % 2 == 0) ? null : (i == 1) ? "Mo-Su 00:01-23:58" : "Mo-Su off", "0216 000 00 00"));
 		List<YoldaNearby.Spot> ahead = new ArrayList<>();
 		for (int i = 0; i < 6; i++) {
 			double[] q = YoldaRoute.at(p, 1500 + i * 900);
 			ahead.add(new YoldaNearby.Spot(new String[]{"Opet", "Shell", "Petrol Ofisi", "BP Kadıköy", "Total", "Aytemiz"}[i], q[0], q[1], 600 + i * 900,
-					(i % 2 == 0) ? "sağda · 24 saat açık" : "solda"));
+					(i % 2 == 0) ? "sağda · 24 saat açık" : "solda", (i % 2 == 0) ? null : "Mo-Su off", null));
 		}
 		double[] hq = YoldaRoute.at(p, 2400);
 		List<YoldaRoute.Step> hs = new ArrayList<>(p.steps());
@@ -1766,7 +1766,9 @@ public class YoldaCarSimTest {
 				android.os.SystemClock.sleep(3500);
 				navShot(nm + "_2yerler", "LIST", fails);
 				onMain(a -> {
+					nav(a).spotForTest = spots.get(1);
 					nav(a).previewForTest("Ev", plans);
+					nav(a).spotForTest = null;
 					return null;
 				});
 				android.os.SystemClock.sleep(4500);
