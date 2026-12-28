@@ -3221,14 +3221,23 @@ public class YoldaCarSimTest {
 					if (strip == null) return b.append("istasyon şeridi yok").toString();
 					int seen = 0;
 					android.graphics.Rect o = new android.graphics.Rect();
-					for (String n : names) {
-						View c = byDesc(strip, "İstasyon: " + n);
-						if (c == null) b.append(n).append(" şeritte yok; ");
-						else if (c.getGlobalVisibleRect(o) && (o.width() > c.getWidth() * .6f)) {
-							seen++;
-							if ((c.getHeight() < 48 * d - 1) || (o.height() < c.getHeight() - 2)) b.append(n).append(" kesik ya da küçük; ");
-						}
+					float mid = strip.getWidth() / 2f, bold = 0;
+					String on = "";
+					for (int i = 0; i < ((ViewGroup) strip).getChildCount(); i++) {
+						View c = ((ViewGroup) strip).getChildAt(i);
+						if (!c.isShown()) continue;
+						if (c.getGlobalVisibleRect(o) && (o.width() > c.getWidth() * .6f)) seen++;
+						if ((c.getHeight() < 48 * d - 1) || (c.getWidth() < 48 * d)) b.append("küçük dokunma alanı; ");
+						if (!c.isSelected()) continue;
+						on = String.valueOf(c.getContentDescription());
+						bold = c.getTranslationX() + c.getWidth() / 2f;
+						ViewGroup g = (ViewGroup) c;
+						View last = g.getChildAt(g.getChildCount() - 1);
+						if (last.getBottom() > c.getHeight()) b.append("ad ya da tür alttan kesik; ");
 					}
+					if (!on.equals("İstasyon: " + names[1])) b.append("ibrenin altında ").append(on).append("; ");
+					if (Math.abs(bold - mid) > 2 * d) b.append("seçili ibrenin altında değil; ");
+					if (strip.getClipBounds() == null) b.append("şerit yana taşar; ");
 					if (seen < 3) b.append("görünen istasyon ").append(seen).append("; ");
 					int[] s = span(strip);
 					if (play != null) {

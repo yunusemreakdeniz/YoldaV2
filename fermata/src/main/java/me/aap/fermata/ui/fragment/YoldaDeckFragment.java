@@ -1919,7 +1919,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				sll.topMargin = -dp(12);
 				sll.bottomMargin = -dp(23); // çizginin ortası son satırın üst kenarında (yan camlardaki çizgiyle aynı)
 				slot.setClipChildren(false); // sararken süre yazısı çizginin üstüne taşar
-				phStrip = new me.aap.fermata.ui.view.YoldaStationStrip(ctx, oneTone(ctx), pi -> {
+				phStrip = new me.aap.fermata.ui.view.YoldaStationStrip(ctx, oneTone(ctx), YoldaStations::genre, pi -> {
 					YoldaLog.add("İstasyon şeridi: " + pi.getName());
 					a.getBody().playItem(pi);
 					root.postDelayed(this::updatePhoneLive, 300);
@@ -4797,7 +4797,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		MediaLib.PlayableItem cur = shownStation(a, pi);
 		List<MediaLib.PlayableItem> l = YoldaStations.ring(a.getContext(), a.getLib(), cur);
 		String id = (cur != null) ? cur.getId() : null;
-		phStrip.show(a.getLib(), l, id);
+		phStrip.show(l, id);
 		if ((phStation == null) && (phNowIcon != null)) phNowIcon.setAlpha(1f); // istasyon listede bulunamazsa simge durur
 		if ((id == null) || id.equals(phStationId) || (phNowPlate == null)) return;
 		FrameLayout plate = phNowPlate;
@@ -4805,9 +4805,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (!p.getId().equals(id)) continue;
 			phStationId = id;
 			if (phStation != null) plate.removeView(phStation);
-			phStation = new me.aap.fermata.ui.view.YoldaStationStrip.Badge(a.getContext(), a.getLib(), p, false);
+			phStation = new me.aap.fermata.ui.view.YoldaStationStrip.Badge(a.getContext(), p);
 			plate.addView(phStation, new FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER));
-			phStation.setElevation(dp(4));
 			if (phNowIcon != null) phNowIcon.setAlpha(0f);
 			sizeOneCover();
 			return;

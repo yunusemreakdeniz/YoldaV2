@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(451, "28 Aralık", List.of("Radyoda istasyonlar frekans çizgisinde: ibre ortada, sağa sola kaydırınca istasyon değişir, dokununca o istasyona geçer. Logolar ve beyaz kutular kalktı, adlar düzgün yazılır, altında türü görünür",
+					"Radyo şeridi sağdaki camın altına taşmıyor; dar ama uzun ekranlarda da çıkar",
+					"Radyo duruyorken önceki ve sonraki düğmeleri her zaman sıradaki istasyonu açar")),
 			new Note(450, "28 Aralık", List.of("YouTube videosu ana sayfadaki küçük ekranda oynar. YouTube, oynatıcısı çok küçülünce videoyu kendisi durduruyordu; artık sayfa küçülmüyor, görüntüsü küçültülüyor",
 					"Radyo şeridi hiç boş kalmaz: favorilerin ve listen azsa Türkiye'de en çok dinlenen istasyonlarla dolar")),
 			new Note(449, "28 Aralık", List.of("Tek Cam'da radyo çalarken orta alan dolu: istasyonun logosu yayın halkalarıyla, altında favorilerin önde olduğu istasyon şeridi. Dokununca hemen geçer",

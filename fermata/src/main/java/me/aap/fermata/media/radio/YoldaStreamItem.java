@@ -45,6 +45,11 @@ public class YoldaStreamItem extends PlayableItemBase {
 		this.tags = tags;
 	}
 
+	@Nullable
+	public String getTags() {
+		return tags;
+	}
+
 	private static ExtRoot root;
 
 	private static synchronized ExtRoot root(MediaLib lib) {

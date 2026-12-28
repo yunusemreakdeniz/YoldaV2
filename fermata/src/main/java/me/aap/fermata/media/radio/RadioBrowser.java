@@ -60,6 +60,20 @@ public final class RadioBrowser {
 			{"Çocuk", "kids", "children", "çocuk", "cocuk"},
 	};
 
+	/** Kısa tür adı, özelden genele: istasyonun etiketleri çoğu kez hem "pop" hem kendi türünü içerir. */
+	private static final String[][] SHORT = {{"Arabesk", "arabes", "damar", "fantazi"}, {"Türkü", "türkü", "turku", "halk", "folk", "thm"},
+			{"Türk sanat", "sanat", "tsm", "turkish classical", "nostalji"}, {"Dini", "islam", "quran", "kuran", "ilahi", "dini", "religious"},
+			{"Çocuk", "kids", "children", "çocuk", "cocuk"}, {"Spor", "spor"}, {"Caz", "jazz", "caz", "blues"}, {"Klasik", "classical", "klasik"},
+			{"Rock", "rock", "metal"}, {"Slow", "slow", "romantic", "love", "chill", "akustik", "acoustic"}, {"Dans", "dance", "electro", "house"},
+			{"Haber", "news", "haber"}, {"Hit", "hit", "top 40", "top40"}, {"Pop", "pop"}};
+
+	/** Etiketlerden ve addan kısa tür; bilinmiyorsa boş. */
+	public static String genreOf(String text) {
+		String t = text.toLowerCase(java.util.Locale.ROOT);
+		for (String[] g : SHORT) for (int i = 1; i < g.length; i++) if (t.contains(g[i])) return g[0];
+		return "";
+	}
+
 	/** İstasyon bu türe uyuyor mu (GENRES satırı). */
 	public static boolean matchesGenre(Station s, String[] genre) {
 		String t = (s.tags() + " " + s.name()).toLowerCase(java.util.Locale.ROOT);

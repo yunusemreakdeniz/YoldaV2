@@ -28,6 +28,8 @@ public final class YoldaStations {
 	static final int ENOUGH = 12;
 	private static final String PREF_TOP = "radio_top", PREF_TOP_AT = "radio_top_at";
 	private static List<String[]> popular;
+	/** Sade ad → tür (istasyon dizininden). */
+	private static final java.util.Map<String, String> genres = new java.util.concurrent.ConcurrentHashMap<>();
 	private static long askedAt;
 	/** Bu oturumda listede olmadığı hâlde çalanlar: şeritte kalır, "önceki" ile dönülebilir. */
 	private static final java.util.LinkedHashMap<String, PlayableItem> played = new java.util.LinkedHashMap<>();
@@ -38,7 +40,7 @@ public final class YoldaStations {
 	/** En çok dinlenenler: {ad, adres, logo}; saklı liste hemen, günde bir tazelenir. */
 	private static List<String[]> popular(Context ctx) {
 		android.content.SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
-		if (popular == null) popular = decode(sp.getString(PREF_TOP, ""));
+		if (popular == null) learn(popular = decode(sp.getString(PREF_TOP, "")));
 		long now = System.currentTimeMillis();
 		boolean stale = popular.isEmpty() || (now - sp.getLong(PREF_TOP_AT, 0) > 24 * 3600_000L);
 		if (stale && (now - askedAt > 60_000)) {
@@ -46,7 +48,8 @@ public final class YoldaStations {
 			me.aap.fermata.media.radio.RadioBrowser.topTurkey().main().onSuccess(l -> {
 				if ((l == null) || l.isEmpty()) return;
 				List<String[]> n = new ArrayList<>();
-				for (var s : l) if (n.size() < 30) n.add(new String[]{s.name(), s.url(), (s.logo() == null) ? "" : s.logo()});
+				for (var s : l) n.add(new String[]{s.name(), s.url(), (s.logo() == null) ? "" : s.logo(), me.aap.fermata.media.radio.RadioBrowser.genreOf(s.name() + ' ' + s.tags())});
+				learn(n);
 				synchronized (YoldaStations.class) {
 					popular = n;
 					sig = null;
@@ -57,9 +60,22 @@ public final class YoldaStations {
 		return popular;
 	}
 
+	private static void learn(List<String[]> l) {
+		for (String[] s : l) if (!s[3].isEmpty()) genres.putIfAbsent(plain(s[0]), s[3]);
+	}
+
+	/** İstasyonun türü ("Pop"); bilinmiyorsa boş. */
+	public static String genre(PlayableItem pi) {
+		String g = genres.get(plain(pi.getName()));
+		if (g != null) return g;
+		String t = pi.getName();
+		if ((pi instanceof YoldaStreamItem s) && (s.getTags() != null)) t += " " + s.getTags();
+		return me.aap.fermata.media.radio.RadioBrowser.genreOf(t);
+	}
+
 	static String encode(List<String[]> l) {
 		StringBuilder b = new StringBuilder();
-		for (String[] s : l) b.append(s[0].replaceAll("[\\t\\n]", " ")).append('\t').append(s[1]).append('\t').append(s[2]).append('\n');
+		for (String[] s : l) b.append(s[0].replaceAll("[\\t\\n]", " ")).append('\t').append(s[1]).append('\t').append(s[2]).append('\t').append(s[3]).append('\n');
 		return b.toString();
 	}
 
@@ -67,7 +83,7 @@ public final class YoldaStations {
 		List<String[]> l = new ArrayList<>();
 		for (String r : s.split("\n")) {
 			String[] c = r.split("\t", -1);
-			if ((c.length == 3) && !c[0].isEmpty() && !c[1].isEmpty()) l.add(c);
+			if ((c.length == 4) && !c[0].isEmpty() && !c[1].isEmpty()) l.add(c);
 		}
 		return l;
 	}

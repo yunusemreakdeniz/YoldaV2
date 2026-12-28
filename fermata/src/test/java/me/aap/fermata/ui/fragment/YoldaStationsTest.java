@@ -31,12 +31,27 @@ public class YoldaStationsTest {
 
 	@Test
 	public void enCokDinlenenlerSaklanir() {
-		List<String[]> l = YoldaStations.decode(YoldaStations.encode(List.of(new String[]{"Kral\tPop", "https://a/1", ""}, new String[]{"TRT FM", "https://a/2", "https://l/2.png"})));
+		List<String[]> l = YoldaStations.decode(YoldaStations.encode(List.of(new String[]{"Kral\tPop", "https://a/1", "", "Pop"}, new String[]{"TRT FM", "https://a/2", "https://l/2.png", ""})));
 		assertEquals(2, l.size());
 		assertEquals("Kral Pop", l.get(0)[0]);
 		assertEquals("https://l/2.png", l.get(1)[2]);
 		assertTrue(YoldaStations.decode("").isEmpty());
 		assertEquals(YoldaStations.plain("Kral Pop"), YoldaStations.plain("KRAL POP FM"));
+	}
+
+	@Test
+	public void adlarDuzgunYazilir() {
+		String[][] t = {{"JOY TÜRK TURKEY", "Joy Türk"}, {"KRAL FM", "Kral FM"}, {"DamarTurk FM", "Damar Turk FM"}, {"Power POP", "Power Pop"},
+				{"TRT FM", "TRT FM"}, {"Virgin Radio Türkiye", "Virgin Radio Türkiye"}, {"VIRGIN RADIO", "Virgin Radio"}, {"Radyo 7 (128 kbps)", "Radyo 7"},
+				{"İSTANBUL FM", "İstanbul FM"}, {"90'lar", "90'lar"}, {"", ""}};
+		for (String[] p : t) assertEquals(p[1], me.aap.fermata.ui.view.YoldaStationStrip.pretty(p[0]));
+	}
+
+	@Test
+	public void turKisaYazilir() {
+		assertEquals("Arabesk", me.aap.fermata.media.radio.RadioBrowser.genreOf("Kral FM arabesk,pop,turkish"));
+		assertEquals("Pop", me.aap.fermata.media.radio.RadioBrowser.genreOf("Kral Pop"));
+		assertEquals("", me.aap.fermata.media.radio.RadioBrowser.genreOf("Radyo 7"));
 	}
 
 	/** YouTube 440×210 dp'de videoyu durduruyor: sayfa hiçbir ana sayfa alanında o kadar küçük yerleşmez. */
