@@ -199,6 +199,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		col.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
 		search = a.createEditText(ctx);
+		me.aap.fermata.ui.view.YoldaSearchMic.skip(search); // kutu klavyeyi açar, sesle yazma klavyenin mikrofonunda (kullanıcı 28 Ara)
 		search.setSingleLine();
 		search.setHint("YouTube'da ara");
 		search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
@@ -287,14 +288,16 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 
 	private void toggleSearch() {
 		if (search == null) return;
-		InputMethodManager imm = (InputMethodManager) search.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-		if (search.getVisibility() == View.VISIBLE) {
+		MainActivityDelegate a = getActivityDelegate();
+		boolean open = search.getVisibility() == View.VISIBLE;
+		if (open && (!a.isCarActivity() || me.aap.fermata.ui.view.YoldaCarKeyboard.isOpen())) {
 			search.setVisibility(View.GONE);
+			me.aap.fermata.ui.view.YoldaCarKeyboard.hide();
+			InputMethodManager imm = (InputMethodManager) search.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
 			if (imm != null) imm.hideSoftInputFromWindow(search.getWindowToken(), 0);
-		} else {
+		} else { // araçta kendi klavyemiz açılır: telefonunki orada görünmüyordu
 			search.setVisibility(View.VISIBLE);
-			search.requestFocus();
-			if (imm != null) imm.showSoftInput(search, 0);
+			me.aap.fermata.ui.view.YoldaSearchMic.activate(a, search);
 		}
 	}
 

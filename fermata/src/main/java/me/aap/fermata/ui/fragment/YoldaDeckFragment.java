@@ -1658,7 +1658,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private View phOverlay;
 	private final Runnable hideOverlay = () -> {
 		View o = phOverlay;
-		if ((o != null) && o.isAttachedToWindow()) o.animate().alpha(0f).setDuration(300).start();
+		if ((o == null) || !o.isAttachedToWindow()) return;
+		o.animate().alpha(0f).setDuration(300).start();
+		View z = phResize; // büyüt / küçült de onlarla gider: videonun köşesinde hep duruyordu
+		if (z == null) return;
+		z.animate().alpha(0f).setDuration(300).start();
+		z.setClickable(false); // görünmezken dokunma videoya geçsin
 	};
 
 	/** Pano videosu: üstteki ad / düğme şeridini göster, 5 sn sonra gizle (videoyu kapatmasın). */
@@ -1667,9 +1672,61 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (o == null) return;
 		o.animate().cancel();
 		o.setAlpha(1f);
+		showResize();
 		o.removeCallbacks(hideOverlay);
 		o.postDelayed(hideOverlay, 5000);
 	}
+
+	private void showResize() {
+		View z = phResize;
+		if (z == null) return;
+		z.animate().cancel();
+		z.setAlpha(1f);
+		z.setClickable(true);
+	}
+
+	/**
+	 * YouTube videosu da TV gibi oynatıcının bütün alanını doldurur: ad ve düğmeler videonun altında ayrı satır değil
+	 * (kullanıcı 28 Ara), üstünde durur ve birkaç saniye sonra kaybolur. Video duruyorken kaybolmazlar.
+	 */
+	private void tubeOver(boolean on, boolean playing) {
+		LinearLayout nr = phNowRow;
+		FrameLayout art = phArt;
+		if (gridBuilt || (nr == null) || (art == null)) return;
+		boolean is = nr.getParent() == art;
+		if (on && !is) {
+			if (!(nr.getParent() instanceof LinearLayout from)) return;
+			tubeRowHome = from;
+			tubeRowLp = nr.getLayoutParams();
+			tubeRowPad = new int[]{nr.getPaddingLeft(), nr.getPaddingTop(), nr.getPaddingRight(), nr.getPaddingBottom()};
+			from.removeView(nr);
+			nr.setPadding(dp(14), dp(18), dp(12), dp(10));
+			GradientDrawable sc = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xB3000000, 0x00000000});
+			float rr = dp(22);
+			sc.setCornerRadii(new float[]{0, 0, 0, 0, rr, rr, rr, rr});
+			nr.setBackground(sc);
+			art.addView(nr, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+			phOverlay = nr;
+			showVideoOverlay();
+		} else if (!on && is) {
+			art.removeView(nr);
+			nr.removeCallbacks(hideOverlay);
+			nr.animate().cancel();
+			nr.setAlpha(1f);
+			nr.setBackground(null);
+			nr.setPadding(tubeRowPad[0], tubeRowPad[1], tubeRowPad[2], tubeRowPad[3]);
+			tubeRowHome.addView(nr, tubeRowLp);
+			tubeRowHome = null;
+			phOverlay = null;
+			showResize();
+		} else if (on && !playing) showVideoOverlay();
+	}
+
+	/** Ad ve düğme satırının video dışındaki yeri. */
+	@Nullable
+	private LinearLayout tubeRowHome;
+	private ViewGroup.LayoutParams tubeRowLp;
+	private int[] tubeRowPad;
 
 	private void placeInlineVideo(@Nullable View area) {
 		try {
@@ -1927,6 +1984,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		tubeTap.setOnClickListener(v -> {
 			me.aap.fermata.ui.view.YoldaTubeInline.restore();
 			YoldaNowPlaying.open(a);
+		});
+		tubeTap.setOnTouchListener((v, e) -> {
+			if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) showVideoOverlay();
+			return false;
 		});
 		phTubeBox.addView(tubeTap, new FrameLayout.LayoutParams(-1, -1));
 		art.addView(phTubeBox, new FrameLayout.LayoutParams(-1, -1));
@@ -3274,6 +3335,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		oneDots = segButton(ctx, R.drawable.yi_more, "Diğer seçenekler", v -> showOneMenu(oneMenu == null));
 		oneDots.setPadding(dp(13), dp(12), dp(13), dp(12));
 		seg.addView(oneDots, new LinearLayout.LayoutParams(dp(50), dp(SEG_DP)));
+		YoldaOne.Sheen.on(seg, 0, a.isCarActivity()); // öteki camlar gibi kenarı çalan sesle parlar (kullanıcı 28 Ara)
 		FrameLayout over = new FrameLayout(ctx); // payı kart sütununkiyle aynı
 		over.setClipChildren(false);
 		over.setPadding(dp(YoldaStyle.GAP), 0, 0, 0);
@@ -4818,7 +4880,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (panoWideBuilt && (phNowTag != null)) { // yatay Pano oynatıcısı: sade durum satırı
 			boolean any = title != null;
 			boolean tubeOn = (phTubeBox != null) && (phTubeBox.getVisibility() == View.VISIBLE);
+			if (!tubeOn) tubeOver(false, playing); // önce satır yerine dönsün
 			songRow(any && !vid && !tubeOn && !gridBuilt && !panoBuiltWithVideo);
+			if (tubeOn) tubeOver(true, playing);
 			String by = (fake != null) ? fake[1] : (any && !vid && !live) ? YoldaNowPlaying.subOf(cb) : null; // sanatçı
 			YtMusic.Track rest = restTrack(ctx);
 			phNowTag.setText(!any ? pickText() : (rest != null) && (rest.artist() != null) && !rest.artist().isEmpty() ? rest.artist()
@@ -4831,7 +4895,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			int skip = (live || ((restNow != null) && (rest == null))) ? View.GONE : cv; // duran şarkıda da dururlar: orta kısım çalarkenki gibi kalır
 			if (phPrev != null) phPrev.setVisibility(skip);
 			if (phNext != null) phNext.setVisibility(skip);
-			if (phNowPlate != null) phNowPlate.setVisibility(panoBuiltWithVideo ? View.GONE : cv);
+			if (phNowPlate != null) phNowPlate.setVisibility((panoBuiltWithVideo || tubeOn) ? View.GONE : cv);
 			if (phLiveBadge != null) phLiveBadge.setVisibility((panoBuiltWithVideo && live && playing) ? View.VISIBLE : View.GONE);
 			updateQuickStart();
 		} else if ((phNowTag != null) && (title == null) && (phNow == null)) { // Pano, boş: ne yapılacağını söyle

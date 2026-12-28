@@ -77,7 +77,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		boolean byUser = (pausedAt - askedAt < 1500) || (pausedAt - touchedAt < 1200);
 		if (!rolling && !((pausedAt > 0) && (now - pausedAt < 2500) && !byUser)) return;
 		if (inCall()) return;
-		holdUntil = now + 6000;
+		holdUntil = now + 12000;
 		tries = 0;
 		if (!rolling) again();
 	}
@@ -92,16 +92,18 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		int n = ++tries;
 		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
 			if (rolling || (n != tries) || (holdUntil == 0) || replaced() || web.yoldaIsDestroyed()) return;
-			if ((n > 5) || inCall()) {
+			if ((n > 9) || inCall()) {
 				holdUntil = 0;
-				me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: ekran değişince duran video sürdürülemedi");
+				AudioManager am = (AudioManager) web.getContext().getSystemService(Context.AUDIO_SERVICE);
+				String sound = ((am != null) && am.isMusicActive()) ? ", başka ses çalıyor" : "";
+				web.yoldaWhy(s -> me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: ekran değişince duran video sürdürülemedi (" + s + sound + ")"));
 				paused();
 				return;
 			}
 			if (n == 1) me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: ekran değişince video durdu, sürdürülüyor");
 			web.play();
 			again();
-		}, (n == 1) ? 150 : 700);
+		}, (n == 1) ? 150 : (n < 5) ? 700 : 1500);
 	}
 
 	@Override

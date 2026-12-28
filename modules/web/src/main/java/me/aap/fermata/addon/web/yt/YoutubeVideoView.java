@@ -28,6 +28,20 @@ public class YoutubeVideoView extends VideoView {
 		addInfoView(context);
 	}
 
+	/**
+	 * Tam ekran video buradadır. Ana sayfaya geçerken gizlenen sayfa videoya "görünmüyorsun" diyor, YouTube onu
+	 * durduruyordu; sayfanın kendisi gibi ({@link YoutubeWebView#onVisibilityChanged}) hep görünür sayılır.
+	 */
+	@Override
+	protected void dispatchVisibilityChanged(@NonNull android.view.View changedView, int visibility) {
+		super.dispatchVisibilityChanged(changedView, android.view.View.VISIBLE);
+	}
+
+	@Override
+	public void dispatchWindowVisibilityChanged(int visibility) {
+		super.dispatchWindowVisibilityChanged(android.view.View.VISIBLE);
+	}
+
 	@NonNull
 	@Override
 	public VideoInfoView getVideoInfoView() {

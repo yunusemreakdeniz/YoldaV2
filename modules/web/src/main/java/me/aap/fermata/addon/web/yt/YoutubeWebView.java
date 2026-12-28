@@ -67,7 +67,31 @@ public class YoutubeWebView extends FermataWebView {
 
 	/** Sayfa ekran değiştirmek üzere: oynayan video sürsün. */
 	void yoldaMoving() {
-		if (js != null) js.engine().moving(touchedAt);
+		if (js == null) return;
+		evaluateJavascript("window.__ykHold = Date.now() + 8000;", null);
+		js.engine().moving(touchedAt);
+	}
+
+	/** Oynatılacak video: en son oynayan, yoksa kaynağı olan ilk video (sayfada birden çok video olabiliyor). */
+	private static final String PICK_JS = "(function() {" +
+			"var l = [].slice.call(document.querySelectorAll('video')), w = window.__ykV;" +
+			"return (w && (l.indexOf(w) >= 0)) ? w : (l.filter(function(x) { return x.currentSrc; })[0] || l[0]); })()";
+
+	/** Kendiliğinden duran videoyu sürdürür; oynatıcının kendi komutu da verilir. Reddedilirse nedeni {@link #yoldaWhy}'de. */
+	void yoldaResume() {
+		evaluateJavascript("(function() { var v = " + PICK_JS + "; if (!v) return;" +
+				"window.__ykErr = '';" +
+				"try { var p = document.querySelector('#movie_player'); if (p && p.contains(v) && p.playVideo) p.playVideo(); } catch (e) {}" +
+				"var r = v.play(); if (r && r.catch) r.catch(function(e) { window.__ykErr = e.name + ' ' + e.message; }); })();", null);
+	}
+
+	/** Video neden sürmedi: sayfa gizli mi, video hazır mı, tarayıcının ret nedeni (tanı günlüğüne; adres yazılmaz). */
+	void yoldaWhy(java.util.function.Consumer<String> to) {
+		evaluateJavascript("(function() { var v = " + PICK_JS + ";" +
+				"return (document.hidden ? 'sayfa gizli' : 'sayfa görünür') + (document.fullscreenElement ? ', tam ekran' : '') +" +
+				"', video ' + document.querySelectorAll('video').length + (v ? (', hazır ' + v.readyState + ', ağ ' + v.networkState) : '') +" +
+				"(window.__ykErr ? (', ' + String(window.__ykErr).replace(/https?:\\S+/g, '').slice(0, 160)) : ''); })()",
+				s -> to.accept(String.valueOf(s).replace("\"", "")));
 	}
 
 	private boolean small;
@@ -428,6 +452,7 @@ public class YoutubeWebView extends FermataWebView {
 				"    e = " + JS_VIDEO_PAUSED + ";\n" +
 				"  }\n" +
 				"  v.fermataPlaying = (e === " + JS_VIDEO_PLAYING + ");\n" +
+				"  if (v.fermataPlaying) window.__ykV = v;\n" +
 				"  " + JS_EVENT + "(e, (e === " + JS_VIDEO_ENDED + ") ? null : v.currentSrc);\n" +
 				"}\n" +
 				"function attachVideoListeners(v) {\n" +
@@ -452,6 +477,15 @@ public class YoutubeWebView extends FermataWebView {
 				"  document.addEventListener('fullscreenchange', function() {\n" +
 				"    var e = document.fullscreenElement;\n" +
 				"    " + JS_EVENT + "(" + JS_FULL_SCREEN + ", e ? e.tagName : null);\n" +
+				"  });\n" +
+				"}\n" +
+				// ekran değiştirirken (yoldaMoving) sayfa bir an gizlenmiş sayılabiliyor: o birkaç saniyede YouTube'a söylenmez
+				"if (!window.__ykHoldOn) {\n" +
+				"  window.__ykHoldOn = true;\n" +
+				"  ['visibilitychange', 'webkitvisibilitychange', 'blur'].forEach(function(n) {\n" +
+				"    window.addEventListener(n, function(e) {\n" +
+				"      if (Date.now() < (window.__ykHold || 0)) e.stopImmediatePropagation();\n" +
+				"    }, true);\n" +
 				"  });\n" +
 				"}\n" +
 				"findVideo();");
@@ -498,7 +532,7 @@ public class YoutubeWebView extends FermataWebView {
 	}
 
 	void play() {
-		loadUrl("javascript:var v = document.querySelector('video'); if (v != null) v.play();");
+		yoldaResume();
 	}
 
 	void pause() {

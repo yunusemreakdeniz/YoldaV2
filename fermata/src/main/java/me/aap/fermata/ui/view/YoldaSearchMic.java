@@ -118,32 +118,41 @@ public final class YoldaSearchMic {
 
 	/** Konuşma tanıma: söyleneni kutuya yaz, imleci sona al, kutunun eylemini çalıştır. */
 	public static void dictate(MainActivityDelegate a, EditText e) {
+		dictate(a, e, true);
+	}
+
+	/** {@code submit} false: yalnız yazar (klavyenin mikrofonu), aramayı kullanıcı klavyedeki "Ara" ile başlatır. */
+	static void dictate(MainActivityDelegate a, EditText e, boolean submit) {
 		a.startSpeechRecognizer().onSuccess(q -> {
-			if ((q == null) || q.isEmpty()) return;
-			String s = q.get(0);
-			// Merhaba Yolda ile aynı tanıma; yazarken kısa sözler: "temizle", "vazgeç", "ara"
-			switch (spokenEdit(s)) {
-				case CLEAR -> {
-					e.setText("");
-					return;
-				}
-				case CANCEL -> {
-					return;
-				}
-				case SUBMIT -> {
-					YoldaCarKeyboard.hide();
-					e.onEditorAction(EditorInfo.IME_ACTION_SEARCH);
-					return;
-				}
-				default -> {
-				}
-			}
-			e.setText(s);
-			e.setSelection(s.length());
-			int act = e.getImeOptions() & EditorInfo.IME_MASK_ACTION;
-			if ((act == EditorInfo.IME_ACTION_SEARCH) || (act == EditorInfo.IME_ACTION_GO) || (act == EditorInfo.IME_ACTION_DONE)
-					|| (act == EditorInfo.IME_ACTION_SEND))
-				e.onEditorAction(act);
+			if ((q != null) && !q.isEmpty()) heard(e, q.get(0), submit);
 		});
+	}
+
+	/** Söylenen yazı kutuya; testler de buradan geçer. */
+	public static void heard(EditText e, String s, boolean submit) {
+		// Merhaba Yolda ile aynı tanıma; yazarken kısa sözler: "temizle", "vazgeç", "ara"
+		switch (spokenEdit(s)) {
+			case CLEAR -> {
+				e.setText("");
+				return;
+			}
+			case CANCEL -> {
+				return;
+			}
+			case SUBMIT -> {
+				YoldaCarKeyboard.hide();
+				e.onEditorAction(EditorInfo.IME_ACTION_SEARCH);
+				return;
+			}
+			default -> {
+			}
+		}
+		e.setText(s);
+		e.setSelection(e.length());
+		if (!submit) return;
+		int act = e.getImeOptions() & EditorInfo.IME_MASK_ACTION;
+		if ((act == EditorInfo.IME_ACTION_SEARCH) || (act == EditorInfo.IME_ACTION_GO) || (act == EditorInfo.IME_ACTION_DONE)
+				|| (act == EditorInfo.IME_ACTION_SEND))
+			e.onEditorAction(act);
 	}
 }

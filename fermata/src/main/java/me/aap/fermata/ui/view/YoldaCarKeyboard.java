@@ -146,7 +146,7 @@ public final class YoldaCarKeyboard {
 		last.addView(key(ctx, "🎤", "Sesle yaz", v -> {
 			EditText e = target;
 			Object a = panel.getTag();
-			if ((e != null) && (a instanceof MainActivityDelegate d)) YoldaSearchMic.dictate(d, e);
+			if ((e != null) && (a instanceof MainActivityDelegate d)) YoldaSearchMic.dictate(d, e, false); // yalnız yazar; aramayı "Ara" başlatır
 		}), keyLp(ctx, 1.2f));
 		last.addView(key(ctx, "boşluk", "Boşluk", v -> type(" ")), keyLp(ctx, 4f));
 		last.addView(key(ctx, "Ara", "Ara", v -> submit()), keyLp(ctx, 1.6f));

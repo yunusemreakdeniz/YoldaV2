@@ -1772,6 +1772,13 @@ public class YoldaAtoZTest {
 			onMain(a -> byDescExact(root, "Sil").performClick());
 			assertEquals("t", onMain(a -> e.getText().toString()));
 			shot("arac_klavyesi");
+			onMain(a -> { // klavyenin mikrofonu yalnız yazar: arama klavyedeki "Ara" ile başlar
+				me.aap.fermata.ui.view.YoldaSearchMic.heard(e, "tarkan", false);
+				return null;
+			});
+			waitIdle(400);
+			assertEquals("tarkan", onMain(a -> e.getText().toString()));
+			assertTrue("Sesle yazınca klavye açık kalmalı", onMain(a -> me.aap.fermata.ui.view.YoldaCarKeyboard.isOpen()));
 			onMain(a -> byDescExact(root, "Klavyeyi kapat").performClick());
 			waitIdle(500);
 			assertFalse("✕ ile kapanmalı", onMain(a -> me.aap.fermata.ui.view.YoldaCarKeyboard.isOpen()));

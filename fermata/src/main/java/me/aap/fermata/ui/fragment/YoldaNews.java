@@ -8,7 +8,11 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(448, "28 Aralık", List.of("Oynatıcıdaki ince dalgalar sessiz bölümde de ayrı ayrı görünür; kapak sağa ve alta doğru daha yumuşak erir",
+			new Note(448, "28 Aralık", List.of("YouTube videosu ana sayfadaki küçük ekranda bütün alanı kaplar; ad ve düğmeler videonun üstünde durur, birkaç saniye sonra kaybolur",
+					"Ana sayfaya dönerken duran YouTube videosu daha ısrarlı sürdürülür",
+					"YouTube'da Ara klavyeyi açar. Sesle yazmak için klavyedeki mikrofona bas, yazı kutuya gelir, sonra klavyedeki Ara'ya bas",
+					"Müzik çalarken Görünüm düğmesinin camı da ötekiler gibi parlar",
+					"Oynatıcıdaki ince dalgalar sessiz bölümde de ayrı ayrı görünür; kapak sağa ve alta doğru daha yumuşak erir",
 					"Yola çıkmadan önce haritadaki her yolun üstünde süresi yazar, ücretli olanda ₺ var; üstüne dokununca o yol seçilir",
 					"YouTube'da durdurduğun video ana sayfaya geçince kendiliğinden başlamıyor",
 					"Tam ekran YouTube'un kenar ışığı renklerini videonun kendisinden alıyor",

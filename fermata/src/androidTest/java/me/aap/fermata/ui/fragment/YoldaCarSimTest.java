@@ -3078,6 +3078,9 @@ public class YoldaCarSimTest {
 			r.ondataavailable = function(e) { b.push(e.data); };
 			r.onstop = function() { clearInterval(t); var v = document.getElementById('v'); v.src = URL.createObjectURL(new Blob(b, {type: r.mimeType})); v.play(); };
 			r.start(); setTimeout(function() { r.stop(); }, 4000);
+			var gizli = 0, dur = 0, vv = document.getElementById('v'); // YouTube gibi: gizlenince ve küçülünce durur
+			document.addEventListener('visibilitychange', function() { if (document.hidden) { gizli++; vv.pause(); } });
+			window.addEventListener('resize', function() { if (innerWidth < screen.width * .8) [300, 1600].forEach(function(t) { setTimeout(function() { dur++; vv.pause(); }, t); }); });
 			</script></body></html>""";
 
 	private String tubeJs(String js) throws Exception {
@@ -3117,13 +3120,25 @@ public class YoldaCarSimTest {
 		org.junit.Assume.assumeTrue("Deneme videosu bu emülatörde oynamadı: " + tubeJs("document.querySelector('video') ? document.querySelector('video').currentSrc : 'video yok'"), on);
 		List<String> fails = new ArrayList<>();
 		onMain(a -> a.showFragment(R.id.home_fragment));
-		android.os.SystemClock.sleep(7000);
+		android.os.SystemClock.sleep(3000);
+		shot("youtube_kucuk_dugmeler"); // ad ve düğmeler videonun üstünde, birazdan kaybolur
+		String over = onMain(a -> {
+			View v = byDesc(a.getActiveFragment().getView(), "YouTube'u tam ekran aç"), p = byDesc(a.getActiveFragment().getView(), "Oynat / duraklat");
+			if ((v == null) || !v.isShown() || (p == null)) return "küçük ekran yok";
+			int[] q = new int[2], r = new int[2];
+			v.getLocationInWindow(q);
+			p.getLocationInWindow(r);
+			return (r[1] + p.getHeight() <= q[1] + v.getHeight()) ? "" : "düğmeler videonun altında ayrı satırda";
+		});
+		if (!over.isEmpty()) fails.add(over);
+		android.os.SystemClock.sleep(5000);
 		String t1 = tubeJs("document.querySelector('video').currentTime + ' ' + document.querySelector('video').paused");
 		shot("youtube_kucuk");
 		android.os.SystemClock.sleep(700);
 		String t2 = tubeJs("document.querySelector('video').currentTime + ' ' + document.querySelector('video').paused");
 		if (t1.contains("true") || t1.equals(t2)) fails.add("küçük ekranda video duruyor: " + t1 + " → " + t2);
 		if (!onMain(a -> a.getMediaSessionCallback().isPlaying())) fails.add("oturum duraklamış");
+		YoldaLog.add("deneme sayfası: " + tubeJs("'gizli ' + gizli + ', durdu ' + dur"));
 		String look = tubeJs("getComputedStyle(document.getElementById('baslik')).visibility + ' ' + Math.round(document.querySelector('video').getBoundingClientRect().width - innerWidth)");
 		boolean whole = onMain(a -> tubeView(a, "ytVideoView").isShown()); // tam ekrandan geçtiyse taşınan zaten yalnız video
 		if (!whole && !look.contains("hidden 0")) fails.add("küçük ekranda yalnız video görünmüyor: " + look);
@@ -4101,6 +4116,8 @@ public class YoldaCarSimTest {
 			if (span(rail.getChildAt(0))[1] > g[0] - 4 * d) out.append("saat camı sol cama yapışık; ");
 			if ((YoldaWeather.cachedNow() != null) && !((TextView) date).getText().toString().contains("°")) out.append("saatin yanında derece yok; ");
 			View pen = byDesc(a.getActiveFragment().getView(), "Görünüm seç");
+			if ((pen != null) && !(((View) pen.getParent()).getForeground() instanceof me.aap.fermata.ui.view.YoldaOne.Sheen))
+				throw new AssertionError("Görünüm camının kenarı müzikle parlamıyor");
 			if (pen == null) out.append("üst kapsül yok; ");
 			else if (sv.getWidth() >= 176 * d) { // kullanıcı isteği 27 Ara: üst kapsül altındaki camla aynı genişlikte
 				View cap = (View) pen.getParent();
