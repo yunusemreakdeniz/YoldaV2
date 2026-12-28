@@ -10,7 +10,8 @@ final class YoldaNews {
 	static final List<Note> ALL = List.of(
 			new Note(436, "28 Aralık", List.of("Ayarlardaki seçimler ayrı pencere yerine sayfanın içinde açılır; Telefondaki simge renklerini logolarıyla gösterir",
 					"TomTom ve Gemini anahtarı, Xtream ve karşılama adı kendi sayfasında girilir: kopyaladığın anahtarı Yapıştır'a dokunup kaydet",
-					"Tanı günlüğü kendi sayfasında")),
+					"Tanı günlüğü kendi sayfasında",
+					"Bellek: araca bağlanınca ya da ekran dönünce kapanan ekran, internetten öneri beklerken bellekte kalmıyor")),
 			new Note(435, "28 Aralık", List.of("Yakındaki ve yol üstündeki yerlerin açık mı kapalı mı olduğu, kaçta kapandığı yazar; sen vardığında kapalıysa önceden görürsün",
 					"Seçtiğin yerin telefonu varsa tek dokunuşla ara", "Harita yakınlaşınca tek yönlü sokakların yönü oklarla görünür",
 					"Ekolayzer temanın renginde; arama düğmelerinde ahize, hazır mesajlarda sohbet simgesi",

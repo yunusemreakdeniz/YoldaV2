@@ -106,6 +106,7 @@ public final class YtMusic {
 	private static <T> FutureSupplier<List<T>> run(String what, java.util.concurrent.Callable<List<T>> c) {
 		Promise<List<T>> p = new Promise<>();
 		QUIET.submit(() -> {
+			if (p.isDone()) return; // isteyen sayfa kapandı: sıradakini bekletme
 			try {
 				init();
 				p.complete(c.call());
@@ -145,6 +146,7 @@ public final class YtMusic {
 	private static FutureSupplier<List<Track>> search(String query, String filter, java.util.concurrent.ExecutorService on) {
 		Promise<List<Track>> p = new Promise<>();
 		on.submit(() -> {
+			if (p.isDone()) return;
 			try {
 				init();
 				SearchExtractor ex = ServiceList.YouTube.getSearchExtractor(query,

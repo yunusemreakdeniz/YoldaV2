@@ -380,7 +380,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		for (int i = 0; i < got.length; i++) {
 			int k = i;
 			boolean news = fresh || "Gündem".equals(names.get(i));
-			gather(asks.get(i), lists -> {
+			waits.gather(asks.get(i), lists -> {
 				for (List<YtMusic.Found> l : lists) for (YtMusic.Found f : l) facts.put(f.track().id(), YtPicks.facts(f));
 				for (Part p : got) if (p != null) for (YtMusic.Track x : p.list()) seen.add(x.id()); // bölümler arası tekrar olmasın
 				got[k] = new Part(names.get(k), YtPicks.videos(lists, seen, home ? 3 : 6, home ? 9 : 30, news));
@@ -417,18 +417,12 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		return l;
 	}
 
-	/** Hepsi bitince (olmayanlar boş liste) ana iş parçacığında haber verir. */
-	static <T> void gather(List<me.aap.utils.async.FutureSupplier<List<T>>> asks, java.util.function.Consumer<List<List<T>>> done) {
-		List<List<T>> out = new ArrayList<>();
-		for (int i = 0; i < asks.size(); i++) out.add(new ArrayList<>());
-		int[] left = {asks.size()};
-		for (int i = 0; i < asks.size(); i++) {
-			int k = i;
-			asks.get(i).main().onCompletion((l, err) -> {
-				if (l != null) out.set(k, l);
-				if (--left[0] == 0) done.accept(out);
-			});
-		}
+	private final YoldaWaits waits = new YoldaWaits();
+
+	@Override
+	public void onDestroyView() {
+		waits.close();
+		super.onDestroyView();
 	}
 
 	private String stageTab = "";
@@ -476,7 +470,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		asks.addAll(find(q));
 		java.util.Set<String> seen = new java.util.HashSet<>();
 		for (YtMusic.Track x : w) seen.add(x.id());
-		gather(asks, l -> {
+		new YoldaWaits().gather(asks, l -> { // sayfaya bağlı değil: kapansa da kart için tazelenir
 			List<YtMusic.Track> best = YtPicks.videos(l, seen, 2, 8, false);
 			if (best.isEmpty()) p.edit().remove("yt_picks_at").apply(); // internet yok: sonra yeniden
 			else p.edit().putString("yt_picks", MusicFragment.encode(best, 8)).apply();
@@ -490,7 +484,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		status.setText("Yükleniyor…");
 		// yüklenirken yer tutucu kartlar (sayfa boş görünmesin)
 		showCards(ctx, null);
-		YtMusic.searchVideos(query).main().onCompletion((list, err) -> {
+		waits.on(YtMusic.searchVideos(query), (list, err) -> {
 			if (!isAdded() || (s != seq)) return;
 			if ((err != null) || (list == null) || list.isEmpty()) {
 				grid.removeAllViews();

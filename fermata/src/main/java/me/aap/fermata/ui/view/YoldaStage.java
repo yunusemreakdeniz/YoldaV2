@@ -403,32 +403,37 @@ public final class YoldaStage extends FrameLayout {
 		if (f.asked || (p == null)) return;
 		f.asked = true;
 		int g = gen;
-		Consumer<Bitmap> got = b -> {
-			if ((g != gen) || (b == null) || b.isRecycled()) return;
-			if (!f.asked) return; // bu arada uzağa kaydırıldı
-			f.pic = b;
-			f.card = null;
-			f.shader = null;
-			try {
-				Bitmap s = Bitmap.createScaledBitmap(b, 12, 12, true);
-				if (s.getConfig() != Bitmap.Config.ARGB_8888) s = s.copy(Bitmap.Config.ARGB_8888, false);
-				int[] px = new int[144];
-				s.getPixels(px, 0, 12, 0, 0, 12, 12);
-				int[] t = YoldaArt.tints(px);
-				f.c1 = t[0];
-				f.c2 = t[1];
-				if ((kind == COVERS) || (kind == CINEMA)) f.blur = Bitmap.createScaledBitmap(s, 72, 72, true); // iki kez yumuşar: ucuz bulanıklık
-				if ((kind == CINEMA) && !bare) f.blur = Bitmap.createScaledBitmap(f.blur, 288, 288, true); // birleşik boyada büyütülünce kare kare görünüyordu
-			} catch (Throwable ignore) { // renk okunamazsa kendi rengi kalır
-			}
-			reel.invalidate();
-			back.invalidate();
-		};
+		java.lang.ref.WeakReference<YoldaStage> me = new java.lang.ref.WeakReference<>(this); // yavaş inen resim kapanan ekranı tutmasın
 		try {
-			p.load(got);
+			p.load(b -> {
+				YoldaStage s = me.get();
+				if (s != null) s.arrived(g, f, b);
+			});
 		} catch (IllegalStateException ex) { // sayfa bu arada kapandı
 			f.asked = false;
 		}
+	}
+
+	private void arrived(int g, Face f, @Nullable Bitmap b) {
+		if ((g != gen) || (b == null) || b.isRecycled()) return;
+		if (!f.asked) return; // bu arada uzağa kaydırıldı
+		f.pic = b;
+		f.card = null;
+		f.shader = null;
+		try {
+			Bitmap s = Bitmap.createScaledBitmap(b, 12, 12, true);
+			if (s.getConfig() != Bitmap.Config.ARGB_8888) s = s.copy(Bitmap.Config.ARGB_8888, false);
+			int[] px = new int[144];
+			s.getPixels(px, 0, 12, 0, 0, 12, 12);
+			int[] t = YoldaArt.tints(px);
+			f.c1 = t[0];
+			f.c2 = t[1];
+			if ((kind == COVERS) || (kind == CINEMA)) f.blur = Bitmap.createScaledBitmap(s, 72, 72, true); // iki kez yumuşar: ucuz bulanıklık
+			if ((kind == CINEMA) && !bare) f.blur = Bitmap.createScaledBitmap(f.blur, 288, 288, true); // birleşik boyada büyütülünce kare kare görünüyordu
+		} catch (Throwable ignore) { // renk okunamazsa kendi rengi kalır
+		}
+		reel.invalidate();
+		back.invalidate();
 	}
 
 	/** Başka yerden (şerit, direksiyon) başlatılan ya da durdurulan yayında düğme de değişsin. */

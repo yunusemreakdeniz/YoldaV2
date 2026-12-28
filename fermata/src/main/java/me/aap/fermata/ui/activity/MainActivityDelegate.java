@@ -3679,7 +3679,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		yoldaBackRun = ((cur0 == yoldaBackId) && (now - yoldaBackAt < 4000)) ? (yoldaBackRun + 1) : 1;
 		yoldaBackId = cur0;
 		yoldaBackAt = now;
-		boolean force = (yoldaBackRun >= 3) && (cur0 != R.id.home_fragment); // ana sayfada kart içi kapanır, çıkılmaz
+		boolean force = (yoldaBackRun >= 3) && (cur0 != R.id.home_fragment) // ana sayfada kart içi kapanır, çıkılmaz
+				&& (cur0 != R.id.yolda_menu_fragment); // Ayarlar'da iç içe bölümler var: art arda Geri bölüm bölüm döner
 		try {
 			if (!force && (af != null) && af.onBackPressed()) return;
 		} catch (Throwable ignore) {

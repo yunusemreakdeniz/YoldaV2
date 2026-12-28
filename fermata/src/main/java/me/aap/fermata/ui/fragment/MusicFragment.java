@@ -74,6 +74,7 @@ public class MusicFragment extends MainActivityFragment {
 	private EditText search;
 	private String chip = HOME;
 	private int requestSeq;
+	private final YoldaWaits waits = new YoldaWaits();
 	/** Liste görünümündeki şarkılar (arama / ruh hâli). */
 	private final List<YtMusic.Track> listTracks = new ArrayList<>();
 	private String listTitle;
@@ -438,7 +439,7 @@ public class MusicFragment extends MainActivityFragment {
 		}
 		List<me.aap.utils.async.FutureSupplier<List<YtMusic.Track>>> l = new ArrayList<>();
 		for (String q : asks.get(i)) l.add(YtMusic.suggest(q));
-		YoutubeHomeFragment.gather(l, lists -> {
+		waits.gather(l, lists -> {
 			if (!isAdded() || (seq != requestSeq)) return;
 			java.util.Set<String> seen = new java.util.HashSet<>();
 			for (YtMusic.Track t : recent(ctx)) seen.add(t.id()); // öneride bilmediğin de olsun
@@ -486,7 +487,7 @@ public class MusicFragment extends MainActivityFragment {
 		status.setText("Aranıyor…");
 		List<me.aap.utils.async.FutureSupplier<List<YtMusic.Track>>> l = new ArrayList<>();
 		for (String q : YtPicks.pick(pool, System.currentTimeMillis() / 86_400_000L, 5)) l.add(YtMusic.suggest(q));
-		YoutubeHomeFragment.gather(l, lists -> {
+		waits.gather(l, lists -> {
 			if (!isAdded() || (seq != requestSeq)) return;
 			List<YtMusic.Track> songs = YtPicks.songs(lists, new java.util.HashSet<>(), 6, 24);
 			fillList(ctx, s, mood, songs, songs.isEmpty() ? new java.io.IOException() : null, false);
@@ -596,7 +597,7 @@ public class MusicFragment extends MainActivityFragment {
 		content.removeAllViews();
 		LinearLayout s = section(ctx, title, null);
 		status.setText("Aranıyor…");
-		YtMusic.search(query).main().onCompletion((list, err) -> {
+		waits.on(YtMusic.search(query), (list, err) -> {
 			if (isAdded() && (seq == requestSeq)) fillList(ctx, s, title, list, err, playFirst);
 		});
 	}
@@ -913,6 +914,7 @@ public class MusicFragment extends MainActivityFragment {
 
 	@Override
 	public void onDestroyView() {
+		waits.close();
 		YoldaMusicPlayer.setListener(null);
 		YtOffline.removeListener(offlineListener);
 		nowView = null;

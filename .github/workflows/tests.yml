@@ -60,8 +60,13 @@ jobs:
           retention-days: 14
 
   # Uygulama emülatörde gerçekten açılır: ekranlar, sesli komutlar, oynatıcı, döndürme, müzik araması
+  # Tam koşu tek emülatörde 170 dakikaya sığmıyordu, son sınıf boş kalıyordu (28 Ara): iki emülatöre bölündü
   fonksiyonel:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(github.event.inputs.classes && '["tek"]' || '["arac", "genel"]') }}
     timeout-minutes: 170
     steps:
       - name: Disk boşalt (emülatöre yer kalsın)
@@ -126,11 +131,11 @@ jobs:
           emulator-boot-timeout: 1200
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
-          script: CLASSES="${{ github.event.inputs.classes }}" bash .github/scripts/android-tests.sh
+          script: PART="${{ matrix.part }}" CLASSES="${{ github.event.inputs.classes }}" bash .github/scripts/android-tests.sh
       - name: Sonuçlar
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fonksiyonel-test-raporu
+          name: fonksiyonel-test-raporu${{ matrix.part == 'arac' && '-arac' || '' }}
           path: test-sonuclari/
           retention-days: 14

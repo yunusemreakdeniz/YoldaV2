@@ -2784,7 +2784,7 @@ public class YoldaCarSimTest {
 					shot("ayar_" + nm);
 				}
 				// seçimler ayrı pencerede değil sayfada açılır; Geri aynı bölüme döner
-				for (String[] q : new String[][]{{YoldaMenuFragment.LOOK, "Telefondaki simge", YoldaMenuFragment.PICK}, {YoldaMenuFragment.PLAY, "Uyku zamanlayıcısı", YoldaMenuFragment.PICK},
+				for (String[] q : new String[][]{{YoldaMenuFragment.PLAY, "Uyku zamanlayıcısı", YoldaMenuFragment.PICK},
 						{YoldaMenuFragment.CAR, "Direksiyon tuşları", YoldaMenuFragment.PICK}, {YoldaMenuFragment.CAR, "Sesli karşılama", YoldaMenuFragment.PICK},
 						{YoldaMenuFragment.ACCOUNTS, "TomTom", YoldaMenuFragment.FORM}, {YoldaMenuFragment.ACCOUNTS, "Gemini", YoldaMenuFragment.FORM},
 						{YoldaMenuFragment.ACCOUNTS, "Xtream Codes", YoldaMenuFragment.FORM}, {YoldaMenuFragment.ABOUT, "Tanı günlüğü", YoldaMenuFragment.LOG}}) {
@@ -2826,6 +2826,7 @@ public class YoldaCarSimTest {
 				YoldaMenuFragment.open(a, YoldaMenuFragment.CAR);
 				byLabel(f.getView(), "Direksiyon tuşları").performClick();
 				byLabel(f.getView(), "Sonraki tuşu · dokun").performClick();
+				if (byLabel(f.getView(), "Merhaba Yolda") == null) r += " (eylem adları Türkçe değil)";
 				r += "," + f.page();
 				a.yoldaBack();
 				r += (byLabel(f.getView(), "Sonraki tuşu · dokun") != null) ? ",liste" : ",liste yok";

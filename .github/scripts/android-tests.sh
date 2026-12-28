@@ -26,7 +26,10 @@ LOGPID=$!
 # Tek sınıf istendiğinde bütün sistem günlüğü de tutulur (emülatör kapanınca geriye yalnız bu kalıyor)
 [ -n "${CLASSES:-}" ] && (adb logcat -v time > "$OUT/tam-gunluk.txt" 2>&1 &)
 # "Sınıf@i/n": sınıfın testleri n parçaya bölünür (tek parça 25 dk sınırına sığmıyordu: 26 Ara; 3 parça da sınırdaydı: 27 Ara)
-ALL="YoldaCarSimTest@0/5 YoldaCarSimTest@1/5 YoldaCarSimTest@2/5 YoldaCarSimTest@3/5 YoldaCarSimTest@4/5 YoldaRemoteTest YoldaWakeTest YoldaFunctionalTest YoldaAtoZTest YoldaPlaybackTest YoldaMusicTest YoldaOfflineTest YoldaTelefonTest YoldaGestureTest YoldaPharmacyTest YoldaUiUxTest YoldaClickAllTest YoldaStabilityTest"  # YoldaLiquidUiTest ayrı koşulur (-f classes=YoldaLiquidUiTest): süre sınırı
+# Tam koşu iki emülatörde (PART): araç ekranı testleri bir yanda, kalan sınıflar ve dayanıklılık öbür yanda
+CAR="YoldaCarSimTest@0/5 YoldaCarSimTest@1/5 YoldaCarSimTest@2/5 YoldaCarSimTest@3/5 YoldaCarSimTest@4/5 YoldaAtoZTest"
+REST="YoldaRemoteTest YoldaWakeTest YoldaFunctionalTest YoldaPlaybackTest YoldaMusicTest YoldaOfflineTest YoldaTelefonTest YoldaGestureTest YoldaPharmacyTest YoldaUiUxTest YoldaClickAllTest YoldaStabilityTest"  # YoldaLiquidUiTest ayrı koşulur (-f classes=YoldaLiquidUiTest): süre sınırı
+case "${PART:-}" in arac) ALL=$CAR;; genel) ALL=$REST;; *) ALL="$CAR $REST";; esac
 for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarken hızlı)
   echo "=== $c başlıyor $(date -u +%H:%M:%S)"
   # -k: TERM ile kapanmazsa 30 sn sonra KILL (Gradle bazen TERM'i yutup takılı kalıyordu)
@@ -88,7 +91,7 @@ PKG=com.yolda.auto.debug
 # Tüm eklentiler içinde tek APK (kullanıcıya verilenle aynı yapı); yalnız ana parça eklentisiz çöker
 APK=$(ls fermata/build/outputs/apk_from_bundle/autoDebug/*.apk 2>/dev/null | head -1)
 echo "Dayanıklılık APK: $APK"
-if [ -n "$APK" ]; then
+if [ -n "$APK" ] && [ "${PART:-}" != arac ]; then
   echo "=== Dayanıklılık testi başlıyor $(date -u +%H:%M:%S)"
   adb uninstall $PKG >/dev/null 2>&1 || true
   adb install -r -g "$APK" || true

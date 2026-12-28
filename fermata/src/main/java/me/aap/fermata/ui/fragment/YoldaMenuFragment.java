@@ -546,7 +546,6 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			ip.topMargin = dp(6);
 			card.addView(line, ip);
 		}
-		LinearLayout bar = YoldaKit.hbox(ctx);
 		List<View> b = new ArrayList<>();
 		b.add(YoldaKit.pill(ctx, f.button(), YoldaKit.Kind.PRIMARY, 0, v -> save.run()));
 		if (phone && (f.site() != null)) b.add(YoldaKit.pill(ctx, "Anahtar al", YoldaKit.Kind.GHOST, 0, v -> Utils.openUrl(ctx, f.site())));
@@ -554,15 +553,23 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			f.remove().run();
 			if (isAdded() && (form == f)) back();
 		}));
-		for (View v : b) {
+		LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+		bp.topMargin = dp(16);
+		card.addView(buttons(ctx, b), bp);
+		YoldaKit.add(col, card, 14);
+	}
+
+	/** Yan yana eşit düğmeler; dar telefonda üçü de yazısı kesilmeden sığar. */
+	private LinearLayout buttons(Context ctx, List<View> all) {
+		LinearLayout bar = YoldaKit.hbox(ctx);
+		for (View v : all) {
+			v.setPadding(dp(6), 0, dp(6), 0);
+			if (v instanceof TextView t) t.setTextSize(15);
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(52), 1f);
 			if (bar.getChildCount() > 0) lp.leftMargin = dp(8);
 			bar.addView(v, lp);
 		}
-		LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
-		bp.topMargin = dp(16);
-		card.addView(bar, bp);
-		YoldaKit.add(col, card, 14);
+		return bar;
 	}
 
 	private void hideKeyboard() {
@@ -1207,7 +1214,6 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		LinearLayout col = YoldaKit.page(root, ctx);
 		col.addView(YoldaKit.header(ctx, "Tanı günlüğü", "Sorun yaşayınca kopyala ya da gönder"));
 		if (!none) {
-			LinearLayout bar = YoldaKit.hbox(ctx);
 			List<View> b = new ArrayList<>();
 			b.add(YoldaKit.pill(ctx, "Kopyala", YoldaKit.Kind.PRIMARY, 0, v -> {
 				android.content.ClipboardManager cm = (android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
@@ -1219,12 +1225,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				YoldaLog.clear(ctx);
 				render();
 			}));
-			for (View v : b) {
-				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(52), 1f);
-				if (bar.getChildCount() > 0) lp.leftMargin = dp(8);
-				bar.addView(v, lp);
-			}
-			YoldaKit.add(col, bar, 12);
+			YoldaKit.add(col, buttons(ctx, b), 12);
 		}
 		TextView t = YoldaKit.text(ctx, text, none ? 16 : 13, false, YoldaKit.theme(ctx).ink);
 		t.setId(android.R.id.message);
@@ -1242,6 +1243,25 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			me.aap.fermata.action.Action.VOLUME_UP, me.aap.fermata.action.Action.VOLUME_DOWN,
 			me.aap.fermata.action.Action.VOLUME_MUTE_UNMUTE, me.aap.fermata.action.Action.ACTIVATE_VOICE_CTRL,
 			me.aap.fermata.action.Action.STOP, me.aap.fermata.action.Action.NONE};
+
+	static String actionName(Context ctx, me.aap.fermata.action.Action a) {
+		return switch (a) {
+			case PREV -> "Önceki";
+			case NEXT -> "Sonraki";
+			case PLAY_PAUSE -> "Oynat / duraklat";
+			case PREV_FOLDER -> "Önceki liste";
+			case NEXT_FOLDER -> "Sonraki liste";
+			case RW -> "Geri sar";
+			case FF -> "İleri sar";
+			case VOLUME_UP -> "Sesi aç";
+			case VOLUME_DOWN -> "Sesi kıs";
+			case VOLUME_MUTE_UNMUTE -> "Sessiz";
+			case ACTIVATE_VOICE_CTRL -> "Merhaba Yolda";
+			case STOP -> "Durdur";
+			case NONE -> "Boş";
+			default -> ctx.getString(a.getName());
+		};
+	}
 
 	static String keyName(me.aap.fermata.action.Key k) {
 		return switch (k) {
@@ -1261,7 +1281,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			for (int n = 0; n < rows.length; n++) {
 				me.aap.fermata.action.Key k = WHEEL_KEYS[n / 3];
 				me.aap.fermata.action.Action cur = wheel(k, n % 3);
-				rows[n] = keyName(k) + " · " + kinds[n % 3] + ": " + ((cur != null) ? ctx.getString(cur.getName()) : "—");
+				rows[n] = keyName(k) + " · " + kinds[n % 3] + ": " + ((cur != null) ? actionName(ctx, cur) : "Boş");
 			}
 			return new Choice("Direksiyon tuşları", "TV'de kanal, radyoda istasyon değiştirir", rows, -1, null, true, n -> {
 				me.aap.fermata.action.Key k = WHEEL_KEYS[n / 3];
@@ -1270,7 +1290,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 					String[] names = new String[WHEEL_ACTIONS.length];
 					int sel = -1;
 					for (int i = 0; i < names.length; i++) {
-						names[i] = ctx.getString(WHEEL_ACTIONS[i].getName());
+						names[i] = actionName(ctx, WHEEL_ACTIONS[i]);
 						if (WHEEL_ACTIONS[i] == wheel(k, kind)) sel = i;
 					}
 					return new Choice(keyName(k), "Tuşa " + new String[]{"dokununca", "çift dokununca", "basılı tutunca"}[kind], names, sel, null, false, w -> {
