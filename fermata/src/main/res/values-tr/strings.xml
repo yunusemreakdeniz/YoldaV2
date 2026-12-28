@@ -380,4 +380,9 @@
     <string name="err_failed_install_module">Modül yüklenemiyor: %1$s</string>
     <string name="err_failed_to_download">İndirilemiyor: %1$s</string>
     <string name="err_no_audio_record_perm">Ses kayıt izni verilmedi</string>
+    <string name="action_prev_folder">Önceki klasörü çal</string>
+    <string name="action_next_folder">Sonraki klasörü çal</string>
+    <string name="nothing_to_resume">Devam edilecek bir şey yok</string>
+    <string name="restart">Yeniden başlat</string>
+    <string name="err_failed_start_service">Hizmet başlatılamadı: %s</string>
 </resources>

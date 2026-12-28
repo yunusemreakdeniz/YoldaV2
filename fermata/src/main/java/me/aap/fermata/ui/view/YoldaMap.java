@@ -768,6 +768,29 @@ public final class YoldaMap extends View {
 		start(1100);
 	}
 
+	/** Sürerken kalan yolun tamamı kuşbakışı; araca dönüş elle kaydırmadaki gibi. Kenar payları px. */
+	public void rest(float l, float t, float r, float b) {
+		if (!driving || (main == null)) return;
+		hold();
+		double[] m = Double.isNaN(meLat) ? YoldaRoute.at(main.plan, (int) passed) : new double[]{meLat, meLon};
+		double x0 = wx(m[1]), x1 = x0, y0 = wy(m[0]), y1 = y0;
+		int[] cum = main.plan.cum();
+		for (int i = 0; i < main.x.length; i++) {
+			if ((cum[i] < passed) && (i < main.x.length - 1)) continue;
+			x0 = Math.min(x0, main.x[i]);
+			x1 = Math.max(x1, main.x[i]);
+			y0 = Math.min(y0, main.y[i]);
+			y1 = Math.max(y1, main.y[i]);
+		}
+		fit(x0, y0, x1, y1, l, t, r, b);
+	}
+
+	/** Bir yerin ekrandaki noktası (test). */
+	public float[] onScreen(double la, double lo) {
+		screen(wx(lo), wy(la));
+		return new float[]{p2[0], p2[1]};
+	}
+
 	/** Rota bilinmeden sürüş (tarifi Google Haritalar veriyor): harita araçla akar, yol çizgisi yok. */
 	public void roam(Follow f) {
 		main = null;
@@ -1440,9 +1463,11 @@ public final class YoldaMap extends View {
 		return hash;
 	}
 
-	/** Yazı konmayacak yerler: düğmeler, kartlar, iğneler, radarlar, araç oku, kaynak yazısı. */
-	private void reserve(List<float[]> out) {
-		if (still && (footer > 0)) out.add(new float[]{0, getHeight() - footer, getWidth(), getHeight()}); // karttaki düğmelerin arkası
+	private final List<float[]> under = new ArrayList<>();
+	private int underAt = -1;
+
+	/** Haritanın üstündeki kart ve düğmelerin yerleri. */
+	private void covered(List<float[]> out) {
 		if (cover != null) for (int i = 0; i < cover.getChildCount(); i++) covers(cover.getChildAt(i), v -> {
 			cr.set(0, 0, v.getWidth(), v.getHeight());
 			try {
@@ -1452,7 +1477,27 @@ public final class YoldaMap extends View {
 			}
 			out.add(new float[]{cr.left, cr.top, cr.right, cr.bottom});
 		});
+	}
+
+	/** Sürerken levha ve radar kartın camından yazının arkasında görünmesin: ortası kartın altındaysa çizilmez. */
+	private boolean behind() {
+		return driving && inside(under, p2[0], p2[1]);
+	}
+
+	static boolean inside(List<float[]> boxes, float x, float y) {
+		for (float[] r : boxes) if ((x > r[0]) && (x < r[2]) && (y > r[1]) && (y < r[3])) return true;
+		return false;
+	}
+
+	/** Yazı konmayacak yerler: düğmeler, kartlar, iğneler, radarlar, araç oku, kaynak yazısı. */
+	private void reserve(List<float[]> out) {
+		if (still && (footer > 0)) out.add(new float[]{0, getHeight() - footer, getWidth(), getHeight()}); // karttaki düğmelerin arkası
+		covered(out);
 		if (main != null) {
+			for (YoldaRoute.Jam j : main.plan.jams()) if (!j.why().isEmpty() && (!driving || (j.from() >= passed))) {
+				double[] q = YoldaRoute.at(main.plan, j.from());
+				spot(out, wx(q[1]), wy(q[0]), 19, 19);
+			}
 			for (YoldaRoute.Cam k : main.plan.cams()) if (!driving || (k.at() >= passed)) spot(out, wx(k.cam().lon()), wy(k.cam().lat()), 17, 17);
 			int n = main.x.length - 1;
 			spot(out, main.x[n], main.y[n], 17, 44);
@@ -1475,6 +1520,12 @@ public final class YoldaMap extends View {
 	}
 
 	private void pins(Canvas c) {
+		int at = coverHash();
+		if (at != underAt) {
+			underAt = at;
+			under.clear();
+			covered(under);
+		}
 		if (!driving) for (Mark k : marks) {
 			screen(wx(k.lon), wy(k.lat));
 			if (off(24)) continue;
@@ -1491,12 +1542,12 @@ public final class YoldaMap extends View {
 				if (j.why().isEmpty() || (driving && (j.from() < passed))) continue;
 				double[] q = YoldaRoute.at(main.plan, j.from());
 				screen(wx(q[1]), wy(q[0]));
-				if (!off(30)) works(c, p2[0], p2[1]);
+				if (!off(30) && !behind()) works(c, p2[0], p2[1]);
 			}
 			for (YoldaRoute.Cam k : main.plan.cams()) {
 				if (driving && (k.at() < passed)) continue;
 				screen(wx(k.cam().lon()), wy(k.cam().lat()));
-				if (off(30)) continue;
+				if (off(30) || behind()) continue;
 				if (driving && (k.cam().limit() > 0)) sign(c, p2[0], p2[1], k.cam().limit());
 				else camera(c, p2[0], p2[1]);
 			}

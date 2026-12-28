@@ -1948,6 +1948,30 @@ public class YoldaCarSimTest {
 					return false;
 				})) fails.add(nm + ": öndeki yoğunluk yazmıyor");
 				navShot(nm + "_4trafik", "DRIVE", fails);
+				// varış saatine dokununca kalan yol bütünüyle, kartların dışında; yeniden dokununca araca döner
+				onMain(a -> byDesc(nav(a).overForTest(), "Kalan yolun tamamını göster").performClick());
+				android.os.SystemClock.sleep(1600);
+				String whole = onMain(a -> {
+					me.aap.fermata.ui.view.YoldaMap m = nav(a).mapForTest();
+					if (m.isFollowing()) return "harita aracı izlemeyi sürdürdü";
+					double[] z = YoldaRoute.at(p, p.meters()), y = YoldaRoute.at(p, 890);
+					ViewGroup g = (ViewGroup) nav(a).overForTest();
+					StringBuilder b = new StringBuilder();
+					for (float[] q : new float[][]{m.onScreen(z[0], z[1]), m.onScreen(y[0], y[1])}) {
+						if ((q[0] < 0) || (q[1] < 0) || (q[0] > m.getWidth()) || (q[1] > m.getHeight())) b.append("yolun ucu ekran dışında ");
+						for (int i = 0; i < g.getChildCount(); i++) {
+							View v = g.getChildAt(i);
+							if (v.isShown() && (q[0] > v.getLeft()) && (q[0] < v.getRight()) && (q[1] > v.getTop()) && (q[1] < v.getBottom())) b.append("yolun ucu ").append(i).append(". kartın altında ");
+						}
+					}
+					return b.toString();
+				});
+				if (!whole.isEmpty()) fails.add(nm + " bütün yol: " + whole);
+				navShot(nm + "_4butunyol", "DRIVE", fails);
+				if (!onMain(a -> {
+					if (!nav(a).mapForTest().isFollowing()) byDesc(nav(a).overForTest(), "Kalan yolun tamamını göster").performClick();
+					return nav(a).mapForTest().isFollowing();
+				})) fails.add(nm + ": bütün yoldan araca dönülmedi");
 				onMain(a -> {
 					YoldaGuide.start(a.getContext(), p, "Ev");
 					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 890)[0], YoldaRoute.at(p, 890)[1], 14, -1);

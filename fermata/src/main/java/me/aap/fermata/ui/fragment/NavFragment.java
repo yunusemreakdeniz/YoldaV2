@@ -1639,6 +1639,8 @@ public class NavFragment extends MainActivityFragment {
 		if ((paid != null) && !onTiles) fact(ctx, info, R.drawable.yi_currency, a.paid() ? 0xFFFFC44D : 0xFF4ADE80, paid);
 		int n = a.cams().size();
 		fact(ctx, info, R.drawable.yi_camera, (n > 0) ? 0xFFFF6B5E : 0xFF4ADE80, (n == 0) ? "Yolda radar yok" : (n + " radar · ilki " + YoldaRoute.dist(a.cams().get(0).at())));
+		YoldaRoute.Slow z = YoldaRoute.slow(a, 0);
+		if ((z != null) && !z.why().isEmpty()) fact(ctx, info, R.drawable.yi_traffic, 0xFFFFC02E, YoldaRoute.slowText(z, 0));
 		String w = weatherOf();
 		if (w != null) fact(ctx, info, R.drawable.yi_rain, 0xFF8EC5FF, w);
 		placeFacts(ctx, info, a.seconds());
@@ -1937,6 +1939,13 @@ public class NavFragment extends MainActivityFragment {
 		LinearLayout pill = YoldaKit.hbox(ctx);
 		pill.setPadding(dp(20), 0, dp(4), 0);
 		glass(pill, 28);
+		pill.setClickable(true);
+		pill.setContentDescription("Kalan yolun tamamını göster");
+		pill.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			if (!map.isFollowing()) follow.run();
+			else rest(col, pill, side);
+		});
 		eta = YoldaKit.one(ctx, "", 20, true, 0xFFFFFFFF);
 		left = YoldaKit.one(ctx, "", 16, true, 0xE6FFFFFF);
 		eta.setFontFeatureSettings("tnum");
@@ -2179,6 +2188,16 @@ public class NavFragment extends MainActivityFragment {
 	static String longer(int gain) {
 		int m = Math.round(-gain / 60f);
 		return (m <= 0) ? "Yolu uzatmaz" : (YoldaRoute.time(m * 60) + " uzatır");
+	}
+
+	/** Kalan yol kuşbakışı: dönüş kartının yanındaki ya da altındaki boşluğun büyüğüne sığar, 8 sn sonra araca döner. */
+	private void rest(View card, View pill, View side) {
+		int w = map.getWidth(), h = map.getHeight(), g = dp(28), pin = dp(40); // hedef iğnesi noktanın üstünde
+		int r = side.isShown() ? (w - side.getLeft() + g) : g, low = h - pill.getTop() + g;
+		if (camPill.isShown() && wide()) low = Math.max(low, h - camPill.getTop() + g);
+		int beside = Math.min(w - card.getRight() - g - r, h - g - pin - low), under = Math.min(w - g - r, h - card.getBottom() - g - pin - low);
+		if (beside > under) map.rest(card.getRight() + g, g + pin, r, low);
+		else map.rest(g, card.getBottom() + g + pin, r, low);
 	}
 
 	/** "6 dk daha hızlı yol" / "4 dk daha uzun yol" / "Aynı sürede başka yol". */
