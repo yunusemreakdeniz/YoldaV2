@@ -1838,6 +1838,16 @@ public class YoldaCarSimTest {
 	 */
 	@Test
 	public void navigasyonTasarimi() throws Exception {
+		navigasyon(new String[][]{{"800x384", "metal"}, {"870x402", "liquid"}, {"640x480", "lens"}});
+	}
+
+	/** Öteki görünümler: beşi tek testte 12 dakikalık sınırı aşıyordu. */
+	@Test
+	public void navigasyonTasarimi2() throws Exception {
+		navigasyon(new String[][]{{"800x384", "classic"}, {"360x740", "metal"}});
+	}
+
+	private void navigasyon(String[][] looks) throws Exception {
 		List<String> fails = new ArrayList<>();
 		boolean gps = YoldaRadar.ignoreGps;
 		String js;
@@ -1892,7 +1902,7 @@ public class YoldaCarSimTest {
 			np.edit().putString("nav_recent", "[\"Kadıköy Rıhtım\",\"Sabiha Gökçen Havalimanı\"]").commit();
 			shell("settings put global animator_duration_scale 1");
 			YoldaRadar.ignoreGps = true;
-			for (String[] k : new String[][]{{"800x384", "metal"}, {"870x402", "liquid"}, {"640x480", "lens"}, {"800x384", "classic"}, {"360x740", "metal"}}) {
+			for (String[] k : looks) {
 				String nm = "navi_" + k[0] + "_" + k[1];
 				boolean tall = k[0].startsWith("360");
 				if (tall) {
