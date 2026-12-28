@@ -4824,7 +4824,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaPlayHistory.Entry e = restNow;
 		if ((cur == null) && (e != null)) { // duran radyo: listedekiyse kendisi, internetten açıldıysa adresiyle
 			if (e.url() != null) cur = YoldaStreamItem.create(a.getLib(), e.url(), e.name(), null, null);
-			else cur = findChannel(radioChannels, e);
+			else {
+				cur = findChannel(radioChannels, e);
+				if (cur == null) cur = findChannel(YoldaStations.ring(a.getContext(), a.getLib(), null), e);
+			}
 		}
 		return cur;
 	}

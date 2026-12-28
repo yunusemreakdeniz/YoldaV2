@@ -103,7 +103,8 @@ public final class YoldaStations {
 	/** Radyo listesinde bu adlı istasyon; yoksa null. */
 	@Nullable
 	static synchronized PlayableItem byName(@Nullable String name) {
-		return named(channels, name, PlayableItem::getName);
+		PlayableItem p = named(channels, name, PlayableItem::getName);
+		return (p != null) ? p : named(base, name, PlayableItem::getName); // favori ya da hazır istasyon
 	}
 
 	/** Listedeki radyolar yüklendi (kullanıcının sırasıyla). */

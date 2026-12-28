@@ -120,6 +120,11 @@ public final class YoldaStationStrip extends ViewGroup {
 			cur = null;
 			for (Slot s : slots) s.at = Integer.MIN_VALUE;
 		}
+		if ((curId == null) && (cur == null) && !drag) { // çalan bilinmiyor: istasyonlar görünür, ibre iki adın arasında
+			stop();
+			move(l.isEmpty() ? 0 : -.5f);
+			return;
+		}
 		if ((curId == null) || curId.equals(cur) || drag) return;
 		boolean first = (cur == null);
 		cur = curId;
