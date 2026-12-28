@@ -127,6 +127,24 @@ public class YoldaMapHandTest {
 		motion(0);
 	}
 
+	/** Çevrenin haritası iner, silinince yer kalmaz. */
+	@Test
+	public void cevreHaritasiIner() {
+		Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+		main(() -> me.aap.fermata.ui.view.YoldaMapArea.start(ctx, 41.01, 28.98, 2));
+		for (int i = 0; (i < 120) && (me.aap.fermata.ui.view.YoldaMapArea.percent() >= 0); i++) SystemClock.sleep(500);
+		assertEquals("indirme bitmedi", -1, me.aap.fermata.ui.view.YoldaMapArea.percent());
+		String err = me.aap.fermata.ui.view.YoldaMapArea.error();
+		org.junit.Assume.assumeTrue("Harita sunucusuna bu ağdan ulaşılamadı: " + err, err == null);
+		assertTrue(me.aap.fermata.ui.view.YoldaMapArea.has(ctx));
+		String note = me.aap.fermata.ui.view.YoldaMapArea.note(ctx);
+		assertTrue(note, note.startsWith("Telefonda · "));
+		java.io.File root = new java.io.File(ctx.getNoBackupFilesDir(), "harita-cevre");
+		assertTrue("kareler yok", new java.io.File(root, "14").isDirectory());
+		main(() -> me.aap.fermata.ui.view.YoldaMapArea.delete(ctx));
+		assertTrue("silinmedi", !root.exists() && !me.aap.fermata.ui.view.YoldaMapArea.has(ctx));
+	}
+
 	@Test
 	public void hizliKaydirincaAkarVeDurur() throws Exception {
 		motion(1);

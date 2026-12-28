@@ -45,6 +45,7 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.YoldaGlass;
 import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaMap;
+import me.aap.fermata.ui.view.YoldaMapArea;
 import me.aap.fermata.ui.view.YoldaMotion;
 import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.fermata.ui.view.YoldaTurn;
@@ -2280,6 +2281,7 @@ public class NavFragment extends MainActivityFragment {
 			build();
 			options();
 		}), 10);
+		areaRows(ctx, l);
 		for (String[] k : new String[][]{{"nav_home", "Ev"}, {"nav_work", "İş"}}) {
 			String s = savedPlace(ctx, k[0]);
 			l.addView(YoldaKit.row(ctx, "Ev".equals(k[1]) ? R.drawable.yi_home_fill : R.drawable.yi_work, accent(ctx), k[1] + " adresi",
@@ -2287,6 +2289,47 @@ public class NavFragment extends MainActivityFragment {
 		}
 		YoldaKit.add(l, YoldaKit.text(ctx, "Yolda'nın yol tarifi OpenStreetMap ile çizilir. Ayarlarda TomTom anahtarın varsa canlı trafik de hesaba katılır.",
 				13, false, 0xCCFFFFFF), 8);
+	}
+
+	/** Çevrenin haritasını telefona indirme: yarıçap, indir / durdur / sil; ilerleme satırı yerinde yenilenir. */
+	private void areaRows(Context ctx, LinearLayout l) {
+		boolean run = YoldaMapArea.percent() >= 0, has = YoldaMapArea.has(ctx);
+		double[] me = YoldaGuide.me();
+		YoldaKit.add(l, YoldaKit.text(ctx, "Çevremin haritası", 14, false, 0xE6FFFFFF), 14);
+		TextView note = YoldaKit.text(ctx, YoldaMapArea.note(ctx), 15, true, 0xFFFFFFFF);
+		note.setContentDescription("Çevre haritası durumu");
+		YoldaKit.add(l, note, 4);
+		if (!run) {
+			String[] n = new String[YoldaMapArea.SIZES.length];
+			int at = 1;
+			for (int i = 0; i < n.length; i++) {
+				n[i] = YoldaMapArea.SIZES[i] + " km";
+				if (YoldaMapArea.SIZES[i] == YoldaMapArea.km(ctx)) at = i;
+			}
+			YoldaKit.add(l, YoldaKit.segmented(ctx, n, at, i -> {
+				YoldaMapArea.setKm(ctx, YoldaMapArea.SIZES[i]);
+				options();
+			}), 8);
+		}
+		LinearLayout r = YoldaKit.hbox(ctx);
+		int km = YoldaMapArea.km(ctx);
+		String down = has ? "Yenile" : (me == null) ? "İndir" : ("İndir · ~" + YoldaMapArea.guess(me[0], me[1], km) + " MB");
+		r.addView(YoldaKit.pill(ctx, run ? "Durdur" : down, run ? YoldaKit.Kind.GHOST : YoldaKit.Kind.PRIMARY, run ? 0 : R.drawable.yi_download, v -> {
+			if (run) YoldaMapArea.stop();
+			else if (me == null) YoldaStyle.toast(ctx, "Konum bekleniyor, birazdan yeniden dokun");
+			else YoldaMapArea.start(ctx, me[0], me[1], km);
+		}), new LinearLayout.LayoutParams(0, dp(52), 1f));
+		if (has && !run) {
+			LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, dp(52), 1f);
+			dl.leftMargin = dp(8);
+			r.addView(YoldaKit.pill(ctx, "Sil", YoldaKit.Kind.GHOST, 0, v -> YoldaMapArea.delete(ctx)), dl);
+		}
+		YoldaKit.add(l, r, 10);
+		YoldaMapArea.listen(() -> {
+			if (!note.isAttachedToWindow() || !isAdded()) return;
+			if (run != (YoldaMapArea.percent() >= 0) || (has != YoldaMapArea.has(ctx))) options();
+			else note.setText(YoldaMapArea.note(ctx));
+		});
 	}
 
 	private static int accent(Context ctx) {
@@ -2366,6 +2409,17 @@ public class NavFragment extends MainActivityFragment {
 		waiting = false;
 		if (map != null) map.setSpots(new ArrayList<>(), null, 0, 0, 0, 0);
 		show(Mode.PREVIEW);
+	}
+
+	/** Test: seçenekler, bu açıklamalı satır görünecek kadar kaydırılmış. */
+	@VisibleForTesting
+	void optionsForTest(String desc) {
+		options();
+		root.post(() -> {
+			ArrayList<View> l = new ArrayList<>();
+			root.findViewsWithText(l, desc, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+			if (!l.isEmpty()) l.get(0).requestRectangleOnScreen(new android.graphics.Rect(0, -dp(30), 10, dp(190)), true);
+		});
 	}
 
 	@VisibleForTesting

@@ -1788,6 +1788,12 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(500);
 				navShot(nm + "_1yanilma", "EXPLORE", fails);
+				onMain(a -> { // seçeneklerin altındaki çevre haritası
+					nav(a).optionsForTest("Çevre haritası durumu");
+					return null;
+				});
+				android.os.SystemClock.sleep(700);
+				navShot(nm + "_1cevre", "LIST", fails);
 				mapCheck(nm + "_1kesif", false, fails);
 				onMain(a -> {
 					nav(a).spotsForTest(0, spots);

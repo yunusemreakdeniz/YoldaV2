@@ -287,6 +287,11 @@ final class YoldaMapTiles {
 			} catch (Exception ignore) { // yarım kalmış dosya: yenisi iner
 				has = false;
 			}
+			if ((t == null) && (app != null)) try { // kullanıcının indirdiği çevre haritası
+				File a = YoldaMapArea.file(YoldaMapArea.root(app), z, x, y);
+				if (a.exists() && (System.currentTimeMillis() - a.lastModified() < 4 * KEEP)) t = parse(java.nio.file.Files.readAllBytes(a.toPath()));
+			} catch (Exception ignore) {
+			}
 			if (t == null) try {
 				byte[] d = download(z, x, y);
 				t = parse(d);
@@ -327,7 +332,7 @@ final class YoldaMapTiles {
 	}
 
 	/** Karenin sıkıştırılmış baytları. Verinin adresi haftada bir değişir: üç günde bir ve kare bulunamayınca yeniden sorulur. */
-	private static byte[] download(int z, int x, int y) throws Exception {
+	static byte[] download(int z, int x, int y) throws Exception {
 		int[] code = new int[1];
 		for (int i = 0; ; i++) {
 			String b = base(i > 0);
@@ -361,7 +366,7 @@ final class YoldaMapTiles {
 		return base = b;
 	}
 
-	private static void save(File f, byte[] d) {
+	static void save(File f, byte[] d) {
 		File p = f.getParentFile(), tmp = new File(f.getPath() + "." + Thread.currentThread().getId());
 		if ((p == null) || !(p.isDirectory() || p.mkdirs() || p.isDirectory())) return;
 		try (FileOutputStream o = new FileOutputStream(tmp)) {
@@ -529,6 +534,14 @@ final class YoldaMapTiles {
 		byte[] b = new byte[16_384];
 		for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
 		return out.toByteArray();
+	}
+
+	/** Kareler ekranda harita yokken inecek: klasör ve bağlam hazır olsun. */
+	static void ready(Context ctx) {
+		synchronized (lock) {
+			if (app == null) app = ctx.getApplicationContext();
+			if (dir == null) dir = new File(ctx.getApplicationContext().getCacheDir(), "harita");
+		}
 	}
 
 	private static volatile int keepSeq;

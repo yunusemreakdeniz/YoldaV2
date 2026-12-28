@@ -222,6 +222,19 @@ public class YoldaVectorTest {
 		for (double[] a : n) assertTrue("yazının üstünde ok: " + a[0], Math.abs(a[0] - 1000) > 100);
 	}
 
+	/** Çevre haritası: daire biçiminde, ortası içinde, yakından uzağa. */
+	@Test
+	public void cevreKareleri() {
+		List<Long> l = YoldaVector.around(41, 29, 25);
+		List<Long> fine = new java.util.ArrayList<>();
+		for (long k : l) if ((k >>> 48) == 14) fine.add(k);
+		assertEquals("bulunulan kare ilk iner", (14L << 48) | (9511L << 24) | 6142, (long) fine.get(0));
+		assertTrue("25 km ≈ 570 + kenar: " + fine.size(), (fine.size() > 540) && (fine.size() < 760));
+		assertEquals("yinelenmez", l.size(), new java.util.HashSet<>(l).size());
+		assertEquals("uzaktan görünüş önce", 6L, l.get(0) >>> 48);
+		assertTrue(YoldaVector.around(41, 29, 50).size() > 3 * fine.size());
+	}
+
 	/** Yolun haritası: yakını ayrıntılı, tamamı uzaktan; uzun düz parçada ara kare atlanmaz. */
 	@Test
 	public void yolBoyuncaKareler() {

@@ -722,6 +722,24 @@ final class YoldaVector {
 		return new ArrayList<>(l);
 	}
 
+	/** Bir yerin çevresinin ({@code km} yarıçap) kare anahtarları: önce uzaktan görünüş, sonra yakından uzağa ayrıntı. */
+	static List<Long> around(double lat, double lon, int km) {
+		List<Long> out = new ArrayList<>();
+		for (int z = 6; z <= MAX_Z; z++) {
+			double n = 1L << z, la = Math.toRadians(lat), x = (lon + 180) / 360 * n, y = (.5 - Math.log(Math.tan(Math.PI / 4 + la / 2)) / (2 * Math.PI)) * n;
+			double r = km * n / (40_075.016 * Math.cos(la));
+			List<double[]> l = new ArrayList<>();
+			for (int ty = (int) Math.max(0, Math.floor(y - r)); ty <= Math.min(n - 1, y + r); ty++)
+				for (int tx = (int) Math.max(0, Math.floor(x - r)); tx <= Math.min(n - 1, x + r); tx++) {
+					double far = Math.hypot(Math.max(0, Math.abs(x - tx - .5) - .5), Math.max(0, Math.abs(y - ty - .5) - .5));
+					if (far <= r) l.add(new double[]{far, tx, ty});
+				}
+			l.sort((a, b) -> Double.compare(a[0], b[0]));
+			for (double[] t : l) out.add(((long) z << 48) | ((long) t[1] << 24) | (long) t[2]);
+		}
+		return out;
+	}
+
 	// ---- çatı ----
 
 	/** Dış halkanın üçgenleri (kulak kesme): çatı üç boyutlu çizilirken. Delikler yok sayılır. */
