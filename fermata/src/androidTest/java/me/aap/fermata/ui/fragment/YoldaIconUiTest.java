@@ -75,7 +75,7 @@ public class YoldaIconUiTest {
 	@Test
 	public void donunceBeklemeSaatiAcilmaz() {
 		me.aap.fermata.ui.activity.MainActivityDelegate.skipSetupThisRun = true;
-		android.content.SharedPreferences p = me.aap.fermata.ui.view.YoldaStyle.prefs(ctx());
+		android.content.SharedPreferences p = ctx().getSharedPreferences("yolda_home", Context.MODE_PRIVATE);
 		int was = p.getInt("idle_clock_min", -1);
 		p.edit().putInt("idle_clock_min", 1).commit();
 		try (ActivityScenario<MainActivity> s = ActivityScenario.launch(YoldaActivity.TYPE)) {
