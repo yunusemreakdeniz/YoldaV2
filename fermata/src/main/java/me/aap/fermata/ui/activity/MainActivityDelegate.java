@@ -1104,7 +1104,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			while (yoldaHistory.size() > 20) yoldaHistory.removeLast();
 		}
 		long t0 = android.os.SystemClock.uptimeMillis();
-		ActivityFragment f;
+		ActivityFragment f, from = getActiveFragment();
 		try {
 			f = super.showFragment(id, input);
 		} catch (IllegalArgumentException ex) { // kurulamayan sayfa (eklenti yok vb.): uygulama düşmesin
@@ -1130,7 +1130,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		// Yeni ekran yumuşakça gelsin (video oynarken ve aynı ekrana dönüşte yok)
 		if ((prev != id) && !b.isVideoMode() && (f != null)) {
 			boolean car = isCarActivity();
-			App.get().getHandler().post(() -> me.aap.fermata.ui.view.YoldaMotion.enter(f.getView(), car));
+			if (!me.aap.fermata.ui.fragment.NavFragment.wide(this)) App.get().getHandler().post(() -> me.aap.fermata.ui.view.YoldaMotion.enter(f.getView(), car));
+			else if ((prev == R.id.home_fragment) && (from != null) && (from.getView() != null)) me.aap.fermata.ui.view.YoldaMotion.recede(from.getView(), from::isHidden); // tam ekran harita kendi açılışını yapar
 		}
 		App.get().getHandler().post(() -> me.aap.fermata.ui.view.YoldaQualityPill.update(this)); // YouTube'a girince / çıkınca
 		ControlPanelView cpv = getControlPanel();
@@ -2916,7 +2917,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			yoldaStageBg = false;
 		}
 		// çalışma alanı: yuvarlak köşeli çerçeve (içerik köşelerden taşmaz)
-		if (stage && !b.getClipToOutline()) {
+		boolean wideMap = me.aap.fermata.ui.fragment.NavFragment.wide(this); // harita alandan taşar: kesilmez
+		if (stage && !wideMap && !b.getClipToOutline()) {
 			float rad = toIntPx(ctx, 24);
 			b.setOutlineProvider(new android.view.ViewOutlineProvider() {
 				@Override
@@ -2925,7 +2927,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				}
 			});
 			b.setClipToOutline(true);
-		} else if (!stage && b.getClipToOutline()) {
+		} else if ((!stage || wideMap) && b.getClipToOutline()) {
 			b.setClipToOutline(false);
 			b.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
 		}

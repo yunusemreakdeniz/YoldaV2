@@ -444,6 +444,20 @@ public final class YoldaRail extends LinearLayout {
 		updateListening();
 	}
 
+	private final YoldaMapShade shade = new YoldaMapShade(this);
+
+	/** Arkasında bütün ekranı kaplayan harita var: camların altı koyulur. */
+	public void setOnMap(boolean on) {
+		shade.set(on);
+	}
+
+	@Override
+	protected void dispatchDraw(@androidx.annotation.NonNull android.graphics.Canvas c) {
+		shade.draw(c, dp(999), head, mic);
+		shade.draw(c, dp(YoldaOne.RADIUS), upper);
+		super.dispatchDraw(c);
+	}
+
 	/** Sesli komut düğmesi (testler ve "dinliyor" göstergesi için). */
 	public View getMicButton() {
 		return mic;

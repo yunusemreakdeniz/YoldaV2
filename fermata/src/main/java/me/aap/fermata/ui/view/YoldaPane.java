@@ -26,6 +26,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.fragment.NavFragment;
 import me.aap.fermata.ui.fragment.YoldaKokpitPalette;
 
 /**
@@ -65,9 +66,9 @@ public final class YoldaPane {
 		View frame = body.findViewById(R.id.frame_layout), host = body.findViewById(R.id.swiperefresh);
 		if ((frame == null) || (host == null)) return;
 		Context ctx = a.getContext();
-		boolean on = wanted(ctx) && page(a);
+		boolean on = wanted(ctx) && page(a), map = NavFragment.wide(a);
 		boolean car = a.isCarActivity();
-		String key = on ? (YoldaGlass.look(ctx) + '|' + YoldaStyle.index(ctx) + '|' + YoldaOne.on(ctx, car)) : "";
+		String key = on ? (YoldaGlass.look(ctx) + '|' + YoldaStyle.index(ctx) + '|' + YoldaOne.on(ctx, car) + (map ? "|harita" : "")) : "";
 		Object was = frame.getTag(R.id.yolda_pane);
 		if (key.equals((was == null) ? "" : was)) return;
 		frame.setTag(R.id.yolda_pane, key);
@@ -75,7 +76,7 @@ public final class YoldaPane {
 		int s = on ? Math.round(YoldaStyle.INSET * d) : 0;
 		host.setPadding(s, on ? Math.round(YoldaStyle.TOP * d) : 0, s, s);
 		bar(a, on, d);
-		if (!on) {
+		if (!on || map) { // tam ekran harita camın içinde değil, camların arkasında
 			frame.setBackground(null);
 			frame.setForeground(null);
 			frame.setClipToOutline(false);
@@ -125,7 +126,7 @@ public final class YoldaPane {
 
 	/** Bu görünüm sayfaların camı mı. */
 	static boolean is(@Nullable View frame) {
-		return (frame != null) && (frame.getTag(R.id.yolda_pane) instanceof String s) && !s.isEmpty();
+		return (frame != null) && (frame.getTag(R.id.yolda_pane) instanceof String s) && !s.isEmpty() && !s.endsWith("|harita");
 	}
 
 	/** Camın görünen bölümü ({@code r}: kabın içinde, px); null: tamamı. Ana sayfadaki cam buradan büyür. */

@@ -186,6 +186,19 @@ public final class YoldaPageBar extends LinearLayout {
 		}
 	}
 
+	private final YoldaMapShade shade = new YoldaMapShade(this);
+
+	/** Arkasında bütün ekranı kaplayan harita var: düğmelerin altı koyulur. */
+	public void setOnMap(boolean on) {
+		shade.set(on);
+	}
+
+	@Override
+	protected void dispatchDraw(@androidx.annotation.NonNull android.graphics.Canvas c) {
+		shade.draw(c, dp(999), getChildAt(0), getChildAt(1), mic);
+		super.dispatchDraw(c);
+	}
+
 	/** Çubuk ekranda mı (gizli çubuktaki gösterge görünür sayılmasın). */
 	public void setActive(boolean on) {
 	}

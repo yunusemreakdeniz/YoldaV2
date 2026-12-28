@@ -387,8 +387,30 @@ public final class YoldaGlow extends Drawable {
 		invalidateSelf();
 	}
 
+	private boolean covered;
+
+	/** Bütün ekranı kaplayan harita açık: görünmeyen manzara boşuna çizilmez, dalgası da ekranı yenilemez. */
+	void cover(boolean on) {
+		if (covered == on) return;
+		covered = on;
+		invalidateSelf();
+	}
+
+	/** Manzarayı kendi zemini yapan katman (arama ekranı): harita açıkken de çizilir. */
+	void drawAlways(@NonNull Canvas c) {
+		boolean was = covered;
+		covered = false;
+		draw(c);
+		covered = was;
+	}
+
 	@Override
 	public void draw(@NonNull Canvas c) {
+		if (covered) {
+			unscheduleSelf(tick);
+			c.drawColor(0xFF000000 | base);
+			return;
+		}
 		paint(c);
 		float to = night ? 1f : 0f;
 		if (nightK != to) {

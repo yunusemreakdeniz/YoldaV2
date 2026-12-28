@@ -152,12 +152,12 @@ final class YoldaMapBlocks {
 
 	private void collect(YoldaMap.View3 v, List<YoldaMapLabels.Source> src) {
 		list.clear();
-		int w = v.width(), h = v.height();
+		int l = v.left(), t = v.top(), w = v.right(), h = v.bottom();
 		float pad = 60 * d;
 		for (YoldaMapLabels.Source s : src) {
 			for (YoldaVector.Block b : s.tile.blocks) {
 				double x = s.x + (b.x0 + b.x1) * .5 * s.unit, y = s.y + (b.y0 + b.y1) * .5 * s.unit;
-				if (!v.at(x, y, 0) || (v.near < .52f) || (v.x < -pad) || (v.x > w + pad) || (v.y < -pad) || (v.y > h + pad * 3)) continue;
+				if (!v.at(x, y, 0) || (v.near < .52f) || (v.x < l - pad) || (v.x > w + pad) || (v.y < t - pad) || (v.y > h + pad * 3)) continue;
 				Near k = new Near();
 				k.b = b;
 				k.x = s.x;

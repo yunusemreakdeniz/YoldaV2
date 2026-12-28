@@ -2012,7 +2012,7 @@ public class YoldaCarSimTest {
 					float[] at = m.onScreen(q[0], q[1]);
 					a.yoldaBack();
 					if (!"PREVIEW".equals(nav(a).modeForTest())) return "Geri adımlardan önizlemeye dönmedi";
-					return ((at == null) || (at[0] < 0) || (at[1] < 0) || (at[0] > m.getWidth()) || (at[1] > m.getHeight())) ? "dönüş haritada görünmüyor" : "";
+					return ((at == null) || (at[0] < 0) || (at[1] < 0) || (at[0] > m.aw()) || (at[1] > m.ah())) ? "dönüş haritada görünmüyor" : "";
 				});
 				if (!near.isEmpty()) fails.add(nm + "_3adimlar: " + near);
 				onMain(a -> {
@@ -2158,9 +2158,9 @@ public class YoldaCarSimTest {
 					ViewGroup g = (ViewGroup) nav(a).overForTest();
 					StringBuilder b = new StringBuilder();
 					float[] c0 = m.onScreen(z[0], z[1]), c1 = m.onScreen(y[0], y[1]);
-					if (Math.max(Math.abs(c0[0] - c1[0]) / m.getWidth(), Math.abs(c0[1] - c1[1]) / m.getHeight()) < .4f) b.append("yol küçücük ");
+					if (Math.max(Math.abs(c0[0] - c1[0]) / m.aw(), Math.abs(c0[1] - c1[1]) / m.ah()) < .4f) b.append("yol küçücük ");
 					for (float[] q : new float[][]{m.onScreen(z[0], z[1]), m.onScreen(y[0], y[1])}) {
-						if ((q[0] < 0) || (q[1] < 0) || (q[0] > m.getWidth()) || (q[1] > m.getHeight())) b.append("yolun ucu ekran dışında ");
+						if ((q[0] < 0) || (q[1] < 0) || (q[0] > m.aw()) || (q[1] > m.ah())) b.append("yolun ucu ekran dışında ");
 						for (int i = 0; i < g.getChildCount(); i++) {
 							View v = g.getChildAt(i);
 							if (v.isShown() && (q[0] > v.getLeft()) && (q[0] < v.getRight()) && (q[1] > v.getTop()) && (q[1] < v.getBottom())) b.append("yolun ucu ").append(i).append(". kartın altında ");
@@ -3361,6 +3361,132 @@ public class YoldaCarSimTest {
 			me.aap.fermata.ui.view.YoldaMapTiles.flowForTest = null;
 			me.aap.fermata.ui.view.YoldaMapTiles.flowDown = false;
 			me.aap.fermata.ui.view.YoldaSky.forced = -1;
+			shell("wm size reset");
+			shell("wm density reset");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	/** Harita ekranın bütün kenarlarına ulaşıyor mu; ulaşmıyorsa ya da bir kap kesiyorsa neden. */
+	private String fullMap(boolean want) {
+		return onMain(a -> {
+			View host = a.findViewById(R.id.main_activity), m = nav(a).mapForTest();
+			int[] h = new int[2], p = new int[2];
+			host.getLocationOnScreen(h);
+			m.getLocationOnScreen(p);
+			boolean all = (p[0] <= h[0]) && (p[1] <= h[1]) && (p[0] + m.getWidth() >= h[0] + host.getWidth()) && (p[1] + m.getHeight() >= h[1] + host.getHeight());
+			if (!want) return "";
+			if (!all) return "harita ekranı kaplamıyor " + p[0] + "," + p[1] + " " + m.getWidth() + "x" + m.getHeight() + " / " + host.getWidth() + "x" + host.getHeight() + "; ";
+			for (View v = (View) m.getParent(); v != host; v = (View) v.getParent()) {
+				if (v.getClipToOutline()) return "kap haritayı kesiyor: " + v.getClass().getSimpleName() + "; ";
+				if (((ViewGroup) v.getParent()).getClipChildren()) return "kap haritayı kesiyor (çocuk): " + v.getParent().getClass().getSimpleName() + "; ";
+			}
+			return "";
+		});
+	}
+
+	/**
+	 * Tam sayfa harita ve geçişleri (kullanıcı onayı 28 Ara): harita ekranın kenarlarına dek uzanır, açılış ve "Yola çık"
+	 * akar, Yolda ile Google arasında gidip gelinir, çıkınca kaplar eski hâline döner ve geride resim kalmaz.
+	 */
+	@Test
+	public void haritaTamEkran() {
+		List<String> fails = new ArrayList<>();
+		boolean gps = YoldaRadar.ignoreGps;
+		try {
+			shell("settings put global animator_duration_scale 1");
+			YoldaRadar.ignoreGps = true;
+			NavFragment.realForTest = x -> {
+			};
+			for (String[] k : new String[][]{{"800x384", "metal"}, {"870x402", "liquid"}, {"800x384", "lens"}, {"640x480", "classic"}, {"360x740", "liquid"}}) {
+				String nm = "tamharita_" + k[0] + "_" + k[1];
+				boolean tall = k[0].startsWith("360");
+				if (tall) {
+					shell("wm size 720x1480");
+					shell("wm density 320");
+				} else carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				if (!tall) setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				for (int i = 0; i < 2; i++) { // ikincide kareler hazır: geçişin gerçek görünüşü
+					onMain(a -> {
+						YoldaGuide.feed(a.getContext(), 40.9905, 29.0405, 0, -1);
+						a.showFragment(R.id.yolda_nav_fragment);
+						return null;
+					});
+					if (i == 1) {
+						shot(nm + "_1acilis");
+						shot(nm + "_2acilis");
+					}
+					android.os.SystemClock.sleep((i == 0) ? 7000 : 2500);
+					String w = fullMap(true);
+					if (!w.isEmpty()) fails.add(nm + ": " + w);
+					double[] e = onMain(a -> nav(a).mapForTest().eye());
+					if ((e[4] > .5) || (Math.abs(e[3]) > .5)) fails.add(nm + ": açılıştan sonra harita eğik kaldı " + e[3] + "/" + e[4]);
+					if ((Math.abs(e[0] - 40.9905) > .002) || (Math.abs(e[1] - 29.0405) > .002)) fails.add(nm + ": açılıştan sonra yer ortada değil " + e[0] + "," + e[1]);
+					if (i == 1) navShot(nm + "_3harita", "EXPLORE", fails);
+					if (i == 0) {
+						onMain(a -> a.showFragment(R.id.home_fragment));
+						android.os.SystemClock.sleep(1500);
+						String left = onMain(a -> {
+							ViewGroup host = a.findViewById(R.id.main_activity);
+							if (host.getChildAt(0) instanceof android.widget.ImageView) return "çıkışta resim kaldı";
+							if (!host.getClipChildren()) return "kaplar eski hâline dönmedi";
+							View f = a.getActiveFragment().getView();
+							return (f.isShown() && (f.getAlpha() > .99f) && (Math.abs(f.getScaleX() - 1) < .01f)) ? "" : "ana sayfa yarım kaldı";
+						});
+						if (!left.isEmpty()) fails.add(nm + ": " + left);
+						shot(nm + "_0ana");
+					}
+				}
+				onMain(a -> { // Google'a geç
+					((ViewGroup) nav(a).overForTest().findViewWithTag("harita_secimi")).getChildAt(1).performClick();
+					return null;
+				});
+				shot(nm + "_4gecis");
+				android.os.SystemClock.sleep(1500);
+				if (onMain(a -> nav(a).mapForTest().getVisibility()) == View.VISIBLE) fails.add(nm + ": Google'da harita altta kaldı");
+				shot(nm + "_5google");
+				onMain(a -> {
+					((ViewGroup) nav(a).overForTest().findViewWithTag("harita_secimi")).getChildAt(0).performClick();
+					return null;
+				});
+				android.os.SystemClock.sleep(1500);
+				String w = fullMap(true);
+				if (!w.isEmpty()) fails.add(nm + " Google'dan dönünce: " + w);
+				navShot(nm + "_6yolda", "EXPLORE", fails);
+				if (!tall) { // sütun gizlenince de kenardan kenara
+					onMain(a -> {
+						a.setYoldaAreaFull(true);
+						return null;
+					});
+					android.os.SystemClock.sleep(1500);
+					w = fullMap(true);
+					if (!w.isEmpty()) fails.add(nm + " tam ekran: " + w);
+					shot(nm + "_7tam");
+					onMain(a -> {
+						a.setYoldaAreaFull(false);
+						return null;
+					});
+					android.os.SystemClock.sleep(700);
+				}
+				onMain(a -> { // başka bir iç sayfa: ortak cam geri gelir
+					a.showFragment(R.id.yolda_weather_fragment);
+					return null;
+				});
+				android.os.SystemClock.sleep(1500);
+				shot(nm + "_8hava");
+			}
+		} catch (Exception ex) {
+			fails.add(String.valueOf(ex));
+		} finally {
+			NavFragment.realForTest = null;
+			YoldaRadar.ignoreGps = gps;
+			NavFragment.prefs(ctx()).edit().putBoolean("nav_own", true).commit();
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
 			shell("wm size reset");
 			shell("wm density reset");
 		}

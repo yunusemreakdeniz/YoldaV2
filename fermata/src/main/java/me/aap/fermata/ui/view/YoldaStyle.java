@@ -1044,6 +1044,11 @@ public final class YoldaStyle {
 		return new YoldaGlow(current(ctx), YoldaGlass.liquid(ctx), YoldaGlass.lens(ctx));
 	}
 
+	/** Zeminin üstünü bütünüyle harita kapladı / açtı. */
+	public static void coverBackdrop(View root, boolean on) {
+		if (root.getBackground() instanceof YoldaGlow g) g.cover(on);
+	}
+
 	/** Görünümün arkasındaki ortak zeminin kökü: aynı pencere, yoksa (açılan pencere) aynı ekran. */
 	static synchronized View backdropFor(View v) {
 		View same = null;

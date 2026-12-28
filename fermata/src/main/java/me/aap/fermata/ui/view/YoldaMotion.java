@@ -78,6 +78,21 @@ public final class YoldaMotion {
 		return car ? 0f : 12f;
 	}
 
+	/** Ana sayfa, yerine açılan haritanın önünde kısa bir an öne doğru dağılır (harita arkasından yayılır). */
+	public static void recede(View v, java.util.function.BooleanSupplier hidden) {
+		if (still()) return;
+		v.animate().cancel();
+		v.setVisibility(View.VISIBLE);
+		v.setPivotX(v.getWidth() / 2f);
+		v.setPivotY(v.getHeight() / 2f);
+		v.setAlpha(1f);
+		v.animate().alpha(0f).scaleX(1.07f).scaleY(1.07f).setStartDelay(0).setDuration(340).setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+				.withEndAction(() -> {
+					if (hidden.getAsBoolean()) v.setVisibility(View.GONE); // bu arada geri dönülmediyse
+					settle(v);
+				}).start();
+	}
+
 	/** Yeni açılan ekranı yumuşakça getir. */
 	public static void enter(@Nullable View v, boolean car) {
 		if (v == null) return;

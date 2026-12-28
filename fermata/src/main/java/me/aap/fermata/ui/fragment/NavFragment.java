@@ -427,6 +427,7 @@ public class NavFragment extends MainActivityFragment {
 		// düğmelerin yeri sayfanın gerçek genişliğine göre: genişlik belli olunca (ve ekran dönünce) kurulur
 		root.addOnLayoutChangeListener((v, l, tp, r, b, ol, ot, or, ob) -> {
 			if (live && ((r - l) != builtW) && (r > l)) root.post(this::build);
+			else if (live) root.post(this::spread);
 		});
 		ViewGroup.LayoutParams lp = view.getLayoutParams();
 		if (lp != null) {
@@ -457,6 +458,7 @@ public class NavFragment extends MainActivityFragment {
 	@Override
 	public void onHiddenChanged(boolean hidden) {
 		super.onHiddenChanged(hidden);
+		if (hidden) fadeAway();
 		live(!hidden && isAdded());
 	}
 
@@ -474,6 +476,7 @@ public class NavFragment extends MainActivityFragment {
 			mirrorOff = false;
 			YoldaRouteWeather.addListener(weather);
 			YoldaGuide.watch(root.getContext(), true);
+			entering = true;
 			if (root.getWidth() > 0) build();
 			return;
 		}
@@ -484,6 +487,7 @@ public class NavFragment extends MainActivityFragment {
 		YoldaGuide.watch(root.getContext(), false);
 		root.removeCallbacks(follow);
 		root.setKeepScreenOn(false);
+		wide(false);
 		root.removeAllViews();
 		dropWeb();
 		map = null;
@@ -503,6 +507,104 @@ public class NavFragment extends MainActivityFragment {
 
 	static SharedPreferences prefs(Context ctx) {
 		return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+	}
+
+	// ---- tam ekran harita (kullanıcı onayı 28 Ara): bütün ekranı kaplar, saat, sol sütun ve kartlar üstünde yüzer ----
+
+	private boolean entering;
+	/** Harita şu an alandan taşıyor mu; taşarken kesmesi kapatılan kaplar (eski hâlleriyle). */
+	private boolean wideOn;
+	private final List<Object[]> opened = new ArrayList<>();
+	@Nullable
+	private View host;
+	private final Runnable coverUp = () -> {
+		if (wideOn && (host != null)) YoldaStyle.coverBackdrop(host, true);
+	};
+
+	/** Ekrandaki sayfa tam ekran harita mı (Google'ın sayfası kendi kutusunda durur: onun arama satırı ve düğmeleri var). */
+	public static boolean wide(MainActivityDelegate a) {
+		return (a.getActiveFragment() instanceof NavFragment f) && f.isAdded() && !f.google();
+	}
+
+	/** Haritayı kapların dışına taşır ya da içine alır. */
+	private void wide(boolean on) {
+		if (wideOn == on) return;
+		if (on) {
+			host = getActivityDelegate().findViewById(R.id.main_activity);
+			if (host == null) return;
+			for (View v = root; v.getParent() instanceof ViewGroup g; v = g) {
+				opened.add(new Object[]{g, g.getClipChildren(), g.getClipToPadding()});
+				g.setClipChildren(false);
+				g.setClipToPadding(false);
+				if (g == host) break;
+			}
+		} else {
+			for (Object[] o : opened) {
+				((ViewGroup) o[0]).setClipChildren((boolean) o[1]);
+				((ViewGroup) o[0]).setClipToPadding((boolean) o[2]);
+			}
+			opened.clear();
+		}
+		wideOn = on;
+		root.setBackgroundColor(on ? 0 : 0xFF101014);
+		root.removeCallbacks(coverUp);
+		if (on) root.postDelayed(coverUp, 900); // önce manzaranın üstüne yayılır
+		else if (host != null) YoldaStyle.coverBackdrop(host, false);
+		if (!isAdded()) return;
+		MainActivityDelegate a = getActivityDelegate();
+		if (a.getYoldaRail() != null) a.getYoldaRail().setOnMap(on);
+		if (a.getYoldaPageBarView() != null) a.getYoldaPageBarView().setOnMap(on);
+		if (live) { // Yolda / Google geçişi: sayfanın camı da değişir
+			if (a.getBody() != null) a.getBody().pane();
+			a.applyYoldaRail();
+		}
+		spread();
+	}
+
+	/** Haritanın kenarları ekranın kenarına: alan yer değiştirdikçe yeniden ölçülür. */
+	private void spread() {
+		if ((map == null) || !(map.getLayoutParams() instanceof FrameLayout.LayoutParams lp)) return;
+		int l = 0, t = 0, r = 0, b = 0;
+		if (wideOn && (host != null)) {
+			int x = 0, y = 0;
+			for (View v = root; v != host; v = (View) v.getParent()) {
+				x += v.getLeft();
+				y += v.getTop();
+				if (!(v.getParent() instanceof View)) return; // sayfa kaldırılıyor
+			}
+			l = Math.max(0, x);
+			t = Math.max(0, y);
+			r = Math.max(0, host.getWidth() - x - root.getWidth());
+			b = Math.max(0, host.getHeight() - y - root.getHeight());
+		}
+		map.setBleed(l, t, r, b);
+		if ((cards != null) && (cards.getLayoutParams() instanceof FrameLayout.LayoutParams cl) && (cl.rightMargin != -r)) { // kayan kartlar ekranın kenarına dek
+			cl.rightMargin = -r;
+			cards.setLayoutParams(cl);
+			cards.setPadding(cards.getPaddingLeft(), 0, dp(12) + r, 0);
+		}
+		if ((lp.leftMargin == -l) && (lp.topMargin == -t) && (lp.rightMargin == -r) && (lp.bottomMargin == -b)) return;
+		lp.setMargins(-l, -t, -r, -b);
+		map.setLayoutParams(lp);
+	}
+
+	/** Sayfadan çıkılıyor: haritanın son görüntüsü ana sayfanın arkasında kısa sürede solar. */
+	private void fadeAway() {
+		if (!wideOn || (map == null) || !isResumed() || me.aap.fermata.ui.view.YoldaMotion.still()
+				|| !(host instanceof androidx.constraintlayout.widget.ConstraintLayout h)) return;
+		android.graphics.Bitmap b = map.shot(.35f);
+		if (b == null) return;
+		ImageView v = new ImageView(h.getContext());
+		v.setImageBitmap(b);
+		v.setScaleType(ImageView.ScaleType.FIT_XY);
+		v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+		androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp = new androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(0, 0);
+		lp.startToStart = lp.endToEnd = lp.topToTop = lp.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+		h.addView(v, 0, lp);
+		v.animate().alpha(0f).setDuration(320).withEndAction(() -> h.removeView(v)).start();
+		h.postDelayed(() -> { // hareket kesilse de resim kalmasın
+			if (v.getParent() == h) h.removeView(v);
+		}, 700);
 	}
 
 	// ---- kurulum ----
@@ -552,7 +654,7 @@ public class NavFragment extends MainActivityFragment {
 				if ((mode == Mode.PREVIEW) && (plans != null) && plans.contains(p)) choose(plans.indexOf(p));
 			}
 		});
-		root.addView(map, new FrameLayout.LayoutParams(-1, -1));
+		root.addView(map, new FrameLayout.LayoutParams(-1, -1, Gravity.TOP | Gravity.LEFT));
 		if ((web != null) && (web.getParent() instanceof ViewGroup g)) g.removeView(web); // ekran döndü: aynı sayfa sürer
 		over = new FrameLayout(ctx);
 		root.addView(over, new FrameLayout.LayoutParams(-1, -1));
@@ -563,7 +665,9 @@ public class NavFragment extends MainActivityFragment {
 		if (YoldaGuide.active()) mode = Mode.DRIVE;
 		else if (mirrors() && (mode != Mode.PREVIEW) && (mode != Mode.LIST)) mode = Mode.MIRROR;
 		else if ((mode == Mode.DRIVE) || (mode == Mode.MIRROR)) mode = Mode.EXPLORE;
+		if (entering && !google()) map.rise();
 		show(mode);
+		entering = false;
 		takePending();
 	}
 
@@ -605,7 +709,11 @@ public class NavFragment extends MainActivityFragment {
 		root.removeCallbacks(follow);
 		root.setKeepScreenOn((m == Mode.DRIVE) || (m == Mode.MIRROR));
 		if (own(ctx)) dropWeb();
-		map.setVisibility(google() ? View.INVISIBLE : View.VISIBLE);
+		if (swapX >= 0) swap(); // Yolda / Google: daire hapın basılan yanından açılır
+		else {
+			map.setVisibility(google() ? View.INVISIBLE : View.VISIBLE);
+			wide(!google());
+		}
 		map.setTraffic((m == Mode.EXPLORE) || (m == Mode.PREVIEW) || (m == Mode.MIRROR) || (m == Mode.DRIVE));
 		switch (m) {
 			case EXPLORE -> explore(ctx);
@@ -633,6 +741,7 @@ public class NavFragment extends MainActivityFragment {
 			case MIRROR -> mirror(ctx);
 		}
 		addSpeed(ctx);
+		spread();
 		if (!YoldaMotion.motionOn()) return;
 		for (int i = 0; i < over.getChildCount(); i++) { // parçalar ardı ardına yerine süzülür
 			View v = over.getChildAt(i);
@@ -640,7 +749,7 @@ public class NavFragment extends MainActivityFragment {
 			boolean top = (((FrameLayout.LayoutParams) v.getLayoutParams()).gravity & Gravity.BOTTOM) != Gravity.BOTTOM;
 			v.setAlpha(0);
 			v.setTranslationY(dp(top ? -14 : 18));
-			v.animate().alpha(1).translationY(0).setStartDelay(40L * i).setDuration(320)
+			v.animate().alpha(1).translationY(0).setStartDelay(40L * i + (entering ? 380 : 0)) // açılışta önce harita.setDuration(320)
 					.setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
 		}
 	}
@@ -799,8 +908,40 @@ public class NavFragment extends MainActivityFragment {
 		if (getActivityDelegate().isCarActivityNotMirror() && !inAppMap(ctx)) openReal(ctx, dest);
 	}
 
+	/** Yolda / Google geçişinin başladığı nokta (kartların alanında, px); -1: geçiş yok. */
+	private float swapX = -1, swapY;
+
+	private void swap() {
+		float x = swapX, y = swapY;
+		swapX = -1;
+		map.setVisibility(View.VISIBLE);
+		if (!google()) {
+			wide(true);
+			map.open(x, y);
+			return;
+		}
+		root.post(() -> { // Google'ın sayfası yerleşince haritanın üstüne açılır
+			if (!live || !google() || (web == null) || !web.isAttachedToWindow() || (web.getWidth() == 0)) return;
+			float cx = x - web.getLeft(), cy = y - web.getTop();
+			android.animation.Animator an = android.view.ViewAnimationUtils.createCircularReveal(web, Math.round(cx), Math.round(cy), 0,
+					(float) Math.hypot(Math.max(cx, web.getWidth() - cx), Math.max(cy, web.getHeight() - cy)));
+			an.setDuration(480);
+			an.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+			an.start();
+		});
+		root.postDelayed(() -> {
+			if (!live || !google() || (map == null)) return;
+			map.setVisibility(View.INVISIBLE);
+			wide(false);
+		}, 540);
+	}
+
 	private void switched() {
 		if (!live || !isAdded()) return;
+		if (!me.aap.fermata.ui.view.YoldaMotion.still() && (mapPill != null) && (mapPill.getWidth() > 0)) {
+			swapX = mapPill.getLeft() + mapPill.getWidth() * (own(requireContext()) ? .25f : .75f);
+			swapY = mapPill.getTop() + mapPill.getHeight() / 2f;
+		}
 		if (own(requireContext())) dropWeb();
 		webUrl = webDest = webTarget = ""; // öteki harita bulunulan yerden başlar
 		show(Mode.EXPLORE);

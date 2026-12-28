@@ -40,7 +40,8 @@ public final class YoldaTwin extends View {
 		h.getLocationOnScreen(at);
 		c.save();
 		c.translate(at[0] - me[0], at[1] - me[1]);
-		b.draw(c);
+		if (b instanceof YoldaGlow g) g.drawAlways(c);
+		else b.draw(c);
 		c.restore();
 		postInvalidateDelayed(ValueAnimator.areAnimatorsEnabled() ? FRAME : STILL); // dalga ve yağış sütunun arkasındakiyle birlikte aksın
 	}
