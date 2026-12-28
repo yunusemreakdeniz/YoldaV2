@@ -8,7 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(447, "28 Aralık", List.of("YouTube videosu ana sayfadaki küçük ekrana geçince durmuyor; orada sayfanın başlığı değil yalnız video görünüyor",
+			new Note(447, "28 Aralık", List.of("Arka plan daha sakin: manzaranın önündeki perde koyulaştı. Koyuluğunu Ayarlar → Görünüm → Perde koyuluğu'ndan seç: Yok, Hafif, Dengeli, Koyu, Daha koyu",
+					"Araç ekranında sol ve sağ sütun biraz dar, ortadaki şarkıya daha çok yer var",
+					"YouTube videosu ana sayfadaki küçük ekrana geçince durmuyor; orada sayfanın başlığı değil yalnız video görünüyor",
 					"Araç ekranında arkadaki müzik dalgaları ince ve derli toplu; çizgiler telefonun ekranına göre kalın çiziliyordu",
 					"YouTube'dan ana sayfaya dönünce alttaki şeridin arkasında köşeli levha kalmıyor",
 					"Yol tarifi sürerken araç ya da uygulama kapanırsa yolculuk unutulmaz: Navigasyon'da \"Yarım kaldı\" kartına dokun ya da \"yola devam et\" de, kalan duraklarıyla yeniden hesaplanır")),

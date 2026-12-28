@@ -87,10 +87,12 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 		screenshot("secici_perde_yok");
 		tap("Manzaranın önündeki perde: Dengeli");
 		assertEquals("Perde açılmadı", 2, YoldaWorld.veil(ctx()));
+		tap("Manzaranın önündeki perde: Daha koyu");
+		assertEquals("Perde koyulaşmadı", 4, YoldaWorld.veil(ctx()));
 		onMain(a -> {
 			{ // seçim satırı görünecek kadar kaydır
 				java.util.ArrayList<View> l = new java.util.ArrayList<>();
-				a.findViewById(R.id.main_activity).findViewsWithText(l, "Manzaranın önündeki perde: Dengeli", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+				a.findViewById(R.id.main_activity).findViewsWithText(l, "Manzaranın önündeki perde: Daha koyu", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
 				if (!l.isEmpty()) l.get(0).requestRectangleOnScreen(new android.graphics.Rect(0, -120, l.get(0).getWidth(), l.get(0).getHeight() + 160), true);
 			}
 			return null;

@@ -37,7 +37,7 @@ import me.aap.fermata.ui.fragment.YoldaWeather;
  * açılır. Kabuk (yüzen düğmeler) bu düzende yoktur.
  */
 public final class YoldaRail extends LinearLayout {
-	public static final int WIDTH_DP = 184;
+	public static final int WIDTH_DP = 184, SLIM_DP = 164;
 	/** Saat camının boyu: sağ üstteki düğme kapsülüyle aynı. */
 	private static final int CLOCK_DP = 48;
 	/**
@@ -46,9 +46,9 @@ public final class YoldaRail extends LinearLayout {
 	 */
 	public static final int STRIP_DP = 54, STRIP_BOTTOM_DP = 12, STRIP_GAP_DP = YoldaStyle.GAP;
 
-	/** Sütun genişliği: dar araç ekranında (720 dp altı) biraz dar, çalışma alanına yer kalsın. */
+	/** Sütun genişliği: araç ekranında ve yatay telefonda dar, orta alan ferah (kullanıcı isteği 28 Ara); tablette geniş. */
 	public static int widthDp(Context ctx) {
-		return (ctx.getResources().getConfiguration().screenWidthDp < 720) ? 164 : WIDTH_DP;
+		return (ctx.getResources().getConfiguration().screenWidthDp < 1100) ? SLIM_DP : WIDTH_DP;
 	}
 	private final MainActivityDelegate a;
 	private final TextView clock, date, sign, speed, speedSub;

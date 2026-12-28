@@ -33,10 +33,13 @@ public final class YoldaWorld {
 	/** Duran manzara (varsayılan, kullanıcı isteği 26 Ara), ipek dalga ya da yalnız ışık. Eski "live" ve "waves" kayıtları manzara sayılır. */
 	public static final String WAVES = "silk", LIVE = "road", PLAIN = "plain";
 	public static final String[][] KINDS = {{LIVE, "Manzara"}, {WAVES, "Dalga"}, {PLAIN, "Sade ışık"}};
-	/** Manzaranın önündeki saydam perde: yok, hafif, dengeli (varsayılan). */
-	public static final String VEIL = "world_veil";
-	public static final String[][] VEILS = {{"0", "Yok"}, {"1", "Hafif"}, {"2", "Dengeli"}};
-	private static final float[] FAINT = {1f, .72f, .48f};
+	/** Manzaranın önündeki saydam perde; varsayılan en koyusu (kullanıcı onayı 28 Ara: arka plan araçta gözü yoruyordu). */
+	public static final String VEIL = "world_veil2";
+	private static final String VEIL_OLD = "world_veil";
+	public static final String[][] VEILS = {{"0", "Yok"}, {"1", "Hafif"}, {"2", "Dengeli"}, {"3", "Koyu"}, {"4", "Daha koyu"}};
+	private static final int VEIL_DEFAULT = 4;
+	/** Yoldaki ışık izleri ve göğün dalgaları resmin üstüne çizilir: perde koyulaştıkça onlar da kısılır. */
+	private static final float[] FAINT = {1f, .72f, .48f, .34f, .22f}, WAVE = {1f, 1f, 1f, .80f, .62f};
 	/** Resmin en çok kaç noktası olsun (≈2 MB). */
 	private static final int PIXELS = 450_000, FROST = 6;
 	private static final long FADE_MS = 700;
@@ -97,7 +100,21 @@ public final class YoldaWorld {
 	}
 
 	public static int veil(Context ctx) {
-		return Math.max(0, Math.min(2, YoldaStyle.prefs(ctx).getInt(VEIL, 2)));
+		android.content.SharedPreferences p = YoldaStyle.prefs(ctx);
+		int old = p.getInt(VEIL_OLD, 2); // eski sürümde bilerek açılmış perde açık kalır; ötekiler yeni varsayılana geçer
+		return Math.max(0, Math.min(VEILS.length - 1, p.getInt(VEIL, (old < 2) ? old : VEIL_DEFAULT)));
+	}
+
+	/** Perdenin adları (ayar satırı). */
+	public static String[] veilNames() {
+		String[] n = new String[VEILS.length];
+		for (int i = 0; i < n.length; i++) n[i] = VEILS[i][1];
+		return n;
+	}
+
+	/** Bu perdede göğün dalgaları ne kadar görünür. */
+	static float waves(int veil) {
+		return WAVE[veil];
 	}
 
 	public static void setVeil(Context ctx, int v) {

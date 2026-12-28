@@ -151,7 +151,10 @@ public final class YoldaGlow extends Drawable {
 		worldColor = (metal != null) ? metal.lo() : YoldaWorld.themeColor(t);
 		world = new YoldaWorld(base, veil, this::arrived);
 		seaColor = worldColor;
-		if (waveGain > 0) sea = YoldaWaves.over(seaTone(worldColor), waveGain, SEA);
+		if (waveGain > 0) {
+			sea = YoldaWaves.over(seaTone(worldColor), waveGain, SEA);
+			sea.dim(YoldaWorld.waves(veil));
+		}
 	}
 
 	private void arrived() {

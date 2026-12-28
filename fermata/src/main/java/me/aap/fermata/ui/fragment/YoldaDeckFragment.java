@@ -1503,7 +1503,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	static final float[] PANO_NOW = {0.36f, 0.5f, 0.70f}; // büyükte video daha geniş
 	static final int[] PANO_COLS = {3, 2, 1};
 	/** Tek Cam: sağdaki cam tek sütun, oynatıcı biraz daha geniş. */
-	static final float[] ONE_NOW = {0.42f, 0.54f, 0.64f}; // büyükte de kart adları kesilmesin
+	private static final float[] ONE_NOW = {0.42f, 0.54f, 0.64f}, ONE_SLIM = {0.47f, 0.59f, 0.68f}; // büyükte de kart adları kesilmesin
+
+	/** Tek Cam'da oynatıcının payı: araç ekranında ve yatay telefonda sağdaki cam da soldaki kadar dar (kullanıcı isteği 28 Ara). */
+	private static float oneNow(Context ctx, int size) {
+		int w = YoldaStyle.widthDp(ctx);
+		return ((w >= 720) && (w < 1100)) ? ONE_SLIM[size] : ONE_NOW[size];
+	}
 
 	private int panoSize() {
 		Context ctx = getContext();
@@ -1674,7 +1680,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		addPanoPlayerChips(ctx, a, bar);
 		int size = panoSize();
-		float nw = oneBuilt ? ONE_NOW[size] : PANO_NOW[size];
+		float nw = oneBuilt ? oneNow(ctx, size) : PANO_NOW[size];
 		if (!gridBuilt) rootRow.addView(now, new LinearLayout.LayoutParams(0, -1, nw)); // ızgarada sol video alanı yok
 		addPanoResizeButton(ctx, art, size);
 		placePanoVideo(ctx, a, outer, now, art, nr);
@@ -3085,7 +3091,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 */
 	private boolean matchCapsule(Context ctx, MainActivityDelegate a, LinearLayout row, LinearLayout.LayoutParams title, LinearLayout seg) {
 		if (!oneBuilt || !v5() || !a.isYoldaRailVisible()) return false;
-		float now = ONE_NOW[panoSize()];
+		float now = oneNow(ctx, panoSize());
 		float glass = (1 - now) * (YoldaStyle.widthDp(ctx) - me.aap.fermata.ui.view.YoldaRail.widthDp(ctx) - 22
 				- YoldaStyle.BODY_LEFT - YoldaStyle.BODY_RIGHT - 2 * YoldaStyle.INSET) - YoldaStyle.GAP;
 		if (glass < 4 * 42 + 4) return false;

@@ -49,9 +49,9 @@ public class YoldaWorldTest {
 	/** Manzaranın önündeki perde: güçlendikçe ışık ve renk sakinleşir, resim siyaha dönmez. */
 	@Test
 	public void perdeSakinlestirir() {
-		long[] sum = new long[3];
-		int[] max = new int[3];
-		for (int k = 0; k < 3; k++) {
+		long[] sum = new long[5];
+		int[] max = new int[5];
+		for (int k = 0; k < 5; k++) {
 			int[] px = draw(200, 96, 0xFFA8704D, false, 0);
 			YoldaWorldArt.veil(px, 200, 96, new YoldaWorldArt.Look(0xFFA8704D, false, 0), k);
 			for (int p : px) {
@@ -60,8 +60,10 @@ public class YoldaWorldTest {
 				max[k] = Math.max(max[k], lum(p));
 			}
 		}
-		assertTrue(sum[0] + " " + sum[1] + " " + sum[2], (sum[0] > sum[1]) && (sum[1] > sum[2]) && (sum[2] > sum[0] / 5));
-		assertTrue("ufkun parlağı " + max[2], (max[2] < 170) && (max[2] > 40));
+		String all = java.util.Arrays.toString(sum) + java.util.Arrays.toString(max);
+		for (int k = 1; k < 5; k++) assertTrue(all, (sum[k] < sum[k - 1]) && (max[k] < max[k - 1]));
+		assertTrue(all, sum[4] > sum[0] / 8);
+		assertTrue("ufkun parlağı " + all, (max[2] < 170) && (max[4] < 110) && (max[4] > 30));
 	}
 
 	@Test

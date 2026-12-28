@@ -20,6 +20,8 @@ final class YoldaWaves {
 	/** Dalgaların yüksekliği (0 üst – 1 alt) ve canlı sahnenin üstünde mi: orada gövde yok, ses yokken çizgiler geri çekilir. */
 	private float level = .6f;
 	private boolean sky;
+	/** Çizgilerin görünürlüğü: manzaranın perdesi koyulaştıkça azalır. */
+	private float dim = 1f;
 	private final float gain;
 	private final float[] env = new float[N + 1];
 	private final float[] band = new float[3], peak = {.05f, .05f, .02f}, avg = new float[3];
@@ -38,6 +40,10 @@ final class YoldaWaves {
 		p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SCREEN)); // toplamada çizginin ortası beyaza doyuyor, koyu camın altında gri görünüyordu
 		p.setStrokeCap(Paint.Cap.BUTT);
 		p.setStrokeJoin(Paint.Join.ROUND);
+	}
+
+	void dim(float k) {
+		dim = k;
 	}
 
 	/** Canlı sahnenin göğünde akan dalgalar. */
@@ -200,7 +206,7 @@ final class YoldaWaves {
 				pts[k + 2] = px0 = x1;
 				pts[k + 3] = py0 = y1;
 			}
-			float a = ((sky ? .36f : .16f) + (sky ? .3f : .46f) * mid * gain) * (1f - Math.abs(l - 3) / 8f) * back;
+			float a = ((sky ? .36f : .16f) + (sky ? .3f : .46f) * mid * gain) * (1f - Math.abs(l - 3) / 8f) * back * dim;
 			p.setShader(line);
 			float sw = px * ((l == 3) ? (2.4f + bass * 3f) : 1.1f), thin = 1f;
 			if (full && sky) { // ana dalga camda çizgi değil, geniş ve silik bir ışık
@@ -215,7 +221,7 @@ final class YoldaWaves {
 			mx.setTranslate(((phase * .16f + l * .17f) % 1.6f - .3f) * w, 0);
 			spark.setLocalMatrix(mx);
 			p.setShader(spark);
-			p.setAlpha(Math.round(255 * Math.min(.8f, a * 1.5f + .16f * back)));
+			p.setAlpha(Math.round(255 * Math.min(.8f, a * 1.5f + .16f * back * dim)));
 			if (thick) c.drawPath(path, p);
 			else c.drawLines(pts, p);
 		}
@@ -224,7 +230,7 @@ final class YoldaWaves {
 		p.setStyle(Paint.Style.FILL);
 		for (int i = 0; i < 18; i++) { // çizgilerden kopan ışık zerreleri
 			float u = (i * .0555f + phase * .03f * (1 + (i % 3) * .4f)) % 1f, k = (phase * .5f + i * .37f) % 1f;
-			p.setColor(YoldaStyle.alpha(tone.hi(), (.15f + .6f * treble) * (1f - k) * back));
+			p.setColor(YoldaStyle.alpha(tone.hi(), (.15f + .6f * treble) * (1f - k) * back * dim));
 			c.drawCircle(u * w, y(h, i % LINES, Math.min(N, (int) (u * N))) - k * h * .16f * gain, px * (1f + (i % 3) * .5f), p);
 		}
 	}

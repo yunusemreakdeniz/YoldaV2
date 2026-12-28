@@ -3025,6 +3025,9 @@ public class YoldaCarSimTest {
 	 */
 	@Test
 	public void youtubeDokunma() throws Exception {
+		carSize("870x402");
+		scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+		waitIdle(4000);
 		for (boolean endInside : new boolean[]{true, false}) {
 			onMain(a -> a.showFragment(R.id.youtube_fragment));
 			waitIdle(3000);

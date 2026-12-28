@@ -648,6 +648,11 @@ public class YoldaMenuFragment extends MainActivityFragment {
 					YoldaStyle.toast(ctx, YoldaWake.inCar() ? "Simge, araç ayrılınca değişir" : me.aap.fermata.ui.view.YoldaIcon.apply(ctx)
 							? "Ana ekrandaki simge değişti" : "Telefon simgeyi değiştirmeye izin vermedi");
 				}));
+		if (me.aap.fermata.ui.view.YoldaWorld.on(ctx))
+			l.add(choice(ctx, R.drawable.yi_contrast, "Perde koyuluğu", me.aap.fermata.ui.view.YoldaWorld.veilNames(), me.aap.fermata.ui.view.YoldaWorld.veil(ctx), w -> {
+				me.aap.fermata.ui.view.YoldaWorld.setVeil(ctx, w);
+				YoldaStyle.invalidateBackdrop();
+			}));
 		int idle = YoldaIdleClock.minutes(ctx);
 		l.add(line(ctx, R.drawable.yi_clock, 0, "Bekleme saati", (idle == 0) ? "Kapalı" : (idle + " dakika dokunulmazsa · "
 				+ (YoldaIdleClock.simpleFace(ctx) ? "sade" : "klasik")), null, v -> showClockDialog(ctx)));

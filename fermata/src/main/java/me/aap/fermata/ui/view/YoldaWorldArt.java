@@ -224,14 +224,17 @@ final class YoldaWorldArt {
 
 	// ---- resim ----
 
+	/** Perdenin güçleri (hafif → daha koyu): kalan renk; üstte, ufukta ve altta örtme. */
+	private static final float[][] VEIL = {{.88f, .34f, .26f, .40f}, {.74f, .62f, .50f, .66f}, {.68f, .73f, .64f, .76f}, {.62f, .82f, .75f, .85f}};
+
 	/**
 	 * Manzaranın önündeki saydam perde (kullanıcı onayı 28 Ara): sahnenin kendi renginde koyu bir katman, renkler biraz
 	 * söner; ufuk ve ışıklar yazılarla yarışmaz. Resme bir kez işlenir, her karede ek iş yok; camlar da perdeli resmi görür.
 	 */
 	static void veil(int[] px, int w, int h, Look l, int kind) {
 		if (kind <= 0) return;
-		boolean full = kind > 1;
-		float keep = full ? .74f : .88f, a0 = full ? .62f : .34f, a1 = full ? .50f : .26f, a2 = full ? .66f : .40f;
+		int n4 = Math.min(kind, VEIL.length) - 1;
+		float keep = VEIL[n4][0], a0 = VEIL[n4][1], a1 = VEIL[n4][2], a2 = VEIL[n4][3];
 		for (int y = 0; y < h; y++) {
 			float t = y / Math.max(1f, h - 1f), a, k; // k: üstte koyu gök, ortada ufkun tonu, altta koyu zemin
 			if (t < .52f) {
