@@ -2991,6 +2991,64 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	/**
+	 * Tam ekran video ana sayfadaki küçük ekrandayken tam ekran biterse, dönünce sayfanın üstünde boş bir katman
+	 * kalıyor ve YouTube'da hiçbir yere tıklanmıyordu (kullanıcı 28 Ara). Sayfa dokunmayı almalı.
+	 */
+	@Test
+	public void youtubeDokunma() throws Exception {
+		for (boolean endInside : new boolean[]{true, false}) {
+			onMain(a -> a.showFragment(R.id.youtube_fragment));
+			waitIdle(3000);
+			assertEquals("açılışta", "", onMain(YoldaCarSimTest::tubeTouch));
+			onMain(a -> {
+				android.webkit.WebView w = tubeView(a, "ytWebView");
+				android.webkit.WebChromeClient c = w.getWebChromeClient();
+				c.onShowCustomView(new android.widget.FrameLayout(w.getContext()), () -> {
+				});
+				a.showFragment(R.id.home_fragment);
+				android.widget.FrameLayout box = new android.widget.FrameLayout(w.getContext());
+				assertTrue("küçük ekrana taşınmalı", me.aap.fermata.ui.view.YoldaTubeInline.show(box));
+				if (a.isVideoMode()) a.setVideoMode(false, null); // ana sayfa böyle yapıyor
+				if (endInside) c.onHideCustomView();
+				return null;
+			});
+			waitIdle(800);
+			onMain(a -> a.showFragment(R.id.youtube_fragment));
+			waitIdle(1500);
+			shot("youtube_dokunma_" + (endInside ? "bitti" : "yarim"));
+			assertEquals(endInside ? "tam ekran küçük ekranda bitti" : "tam ekran yarım kaldı", "", onMain(YoldaCarSimTest::tubeTouch));
+		}
+	}
+
+	private static <T extends View> T tubeView(MainActivityDelegate a, String id) {
+		return a.findViewById(ctx().getResources().getIdentifier(id, "id", ctx().getPackageName()));
+	}
+
+	/** YouTube sayfasının ortasına pencereden gerçek dokunma: sayfaya ulaşıyorsa "", yoksa neden. */
+	static String tubeTouch(MainActivityDelegate a) {
+		android.webkit.WebView w = tubeView(a, "ytWebView");
+		View video = tubeView(a, "ytVideoView");
+		if ((w == null) || (video == null)) return "sayfa kurulmamış";
+		if (!w.isShown()) return "sayfa görünmüyor";
+		if (video.getVisibility() == View.VISIBLE) return "video katmanı sayfanın üstünde";
+		int[] at = new int[2];
+		w.getLocationInWindow(at);
+		boolean[] got = {false};
+		w.setOnTouchListener((v, e) -> {
+			got[0] = true;
+			return true; // sayfada bir bağlantı açılmasın
+		});
+		long t = android.os.SystemClock.uptimeMillis();
+		for (int act : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_CANCEL}) {
+			android.view.MotionEvent e = android.view.MotionEvent.obtain(t, t, act, at[0] + w.getWidth() / 2f, at[1] + w.getHeight() / 2f, 0);
+			w.getRootView().dispatchTouchEvent(e);
+			e.recycle();
+		}
+		w.setOnTouchListener(null);
+		return got[0] ? "" : "dokunma sayfaya ulaşmadı";
+	}
+
 	private void callShot(String nm, int state, boolean mute, List<String> fails) {
 		onMain(a -> {
 			me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, state, "05321234567");

@@ -187,6 +187,33 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	public void onHiddenChanged(boolean hidden) {
 		if (!hidden) me.aap.fermata.ui.view.YoldaTubeInline.restore(); // Pano'ya taşınan görüntü geri gelsin
 		super.onHiddenChanged(hidden);
+		if (!hidden) settle();
+	}
+
+	/**
+	 * Sayfa ekrana gelince video ile uygulamanın tam ekran kipi aynı durumda olsun. Ana sayfa küçük ekranı açarken
+	 * uygulamanın kipini kapatıyor, sayfa kendini hâlâ tam ekranda sanıyordu: küçük ekrana dokunup dönünce ‹, ✕ ve
+	 * kalite düğmeleri yok, dokunma boşa, "tam ekran" bir şey yapmıyordu (kullanıcı 28 Ara).
+	 */
+	private void settle() {
+		TubeHost h = tubeHost;
+		View v = getView();
+		if ((h == null) || (v == null)) return;
+		v.post(() -> {
+			if ((tubeHost != h) || !isAdded() || isHidden() || (h.moved != null)) return;
+			MainActivityDelegate a = MainActivityDelegate.getActivityDelegate(getContext()).peek();
+			if (a == null) return;
+			if (h.chrome.isFullScreen() && !a.isVideoMode()) {
+				if (h.chrome.canEnterFullScreen()) {
+					me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: video tam ekranda sürüyor, düğmeleri geri geldi");
+					h.chrome.setFullScreen(a, true);
+				} else { // bu arada başka bir şey çalmaya başladı: sayfa görünümü
+					me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: yarım kalan tam ekran kapatıldı");
+					h.chrome.exitFullScreen();
+				}
+			}
+			if (h.layers()) me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: sayfanın üstünde kalan boş görüntü katmanı kaldırıldı");
+		});
 	}
 
 	/**
@@ -203,7 +230,6 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		private int origIndex;
 		@Nullable
 		private ViewGroup.LayoutParams origLp;
-		private int origVis;
 
 		TubeHost(View web, View video, YoutubeChromeClient chrome) {
 			this.web = web;
@@ -220,7 +246,6 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			origParent = p;
 			origIndex = p.indexOfChild(v);
 			origLp = v.getLayoutParams();
-			origVis = v.getVisibility();
 			p.removeView(v);
 			target.addView(v, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
 			v.setVisibility(View.VISIBLE);
@@ -264,13 +289,36 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			if ((v == null) || (p == null)) return;
 			if (v.getParent() instanceof ViewGroup cur) cur.removeView(v);
 			p.addView(v, Math.min(origIndex, p.getChildCount()), origLp);
-			v.setVisibility(origVis);
+			layers();
+		}
+
+		/**
+		 * Sayfada hangi katman görünür: tam ekranda video yüzeyi, değilse sayfa. Görüntü küçük ekrandayken tam ekran
+		 * bitebiliyor; yüzey eski hâliyle görünür dönünce boş ve saydam kalıyor, sayfanın üstünde bütün dokunuşları
+		 * yutuyordu (kullanıcı 28 Ara: YouTube'da hiçbir yere tıklanmıyor).
+		 *
+		 * @return düzeltme gerektiyse true
+		 */
+		boolean layers() {
+			boolean full = chrome.isFullScreen();
+			int vv = full ? View.VISIBLE : View.GONE, wv = full ? View.GONE : View.VISIBLE;
+			boolean fixed = false;
+			if ((moved != video) && (video.getVisibility() != vv)) {
+				video.setVisibility(vv);
+				fixed = true;
+			}
+			if ((moved != web) && (web.getVisibility() != wv)) {
+				web.setVisibility(wv);
+				fixed = true;
+			}
+			return fixed;
 		}
 	}
 
 	@Override
 	public void onResume() {
 		super.onResume();
+		if (!isHidden()) settle();
 		if (!playOnResume) return;
 		playOnResume = false;
 		MainActivityDelegate.getActivityDelegate(getContext()).onSuccess(a -> {

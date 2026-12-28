@@ -535,10 +535,28 @@ public class YoldaPlaybackTest {
 		Log.i(TAG, "YouTube tam ekran: " + full + " · " + YoldaLog.read(ctx()).contains("YouTube: video tam ekran"));
 		assertTrue("Video doğrudan tam ekran açılmalı", full);
 		onMain(a -> {
-			a.onBackPressed(); // geri: tam ekrandan sayfaya
+			a.showFragment(R.id.home_fragment); // görüntü ana sayfadaki küçük ekrana taşınır
+			return null;
+		});
+		waitIdle(4000);
+		onMain(a -> a.showFragment(R.id.youtube_fragment));
+		waitIdle(2500);
+		String st = onMain(a -> {
+			try {
+				boolean in = (Boolean) a.getActiveFragment().getClass().getMethod("isVideoFullScreen").invoke(a.getActiveFragment());
+				return (in == a.isVideoMode()) ? "" : "sayfa tam ekran: " + in + ", uygulama: " + a.isVideoMode();
+			} catch (Exception ex) {
+				return String.valueOf(ex);
+			}
+		});
+		assertEquals("Küçük ekrandan dönünce tam ekran yarım kalmamalı", "", st);
+		onMain(a -> {
+			if (a.isVideoMode()) a.onBackPressed(); // geri: tam ekrandan sayfaya
 			return null;
 		});
 		waitIdle(1500);
+		String touch = onMain(a -> YoldaCarSimTest.tubeTouch(a));
+		assertEquals("YouTube sayfası dokunmayı almalı", "", touch);
 	}
 
 	/**
