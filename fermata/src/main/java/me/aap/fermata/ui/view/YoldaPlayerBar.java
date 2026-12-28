@@ -64,6 +64,10 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 	private final ImageView play;
 	private final YoldaSeekLine progress;
 	private final TextView live;
+	/** Sarma düğmeleri: yalnız süresi olan videoda ve yer varken. */
+	private final TextView back, fwd;
+	private final ImageView prev;
+	private final boolean compact;
 	private final YoldaNowPlaying.BusyRing ring;
 	private final Runnable ticker = this::tick;
 	private String itemId;
@@ -170,7 +174,12 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		row.addView(txt, new LinearLayout.LayoutParams(0, -1, 1f)); // tüm yükseklik dokunulabilir
 
 		// Düğmeler (her biri en az 44dp dokunma alanı)
-		if (!compact) row.addView(button(ctx, R.drawable.yi_prev, "Önceki", v -> cb().onSkipToPrevious()), btnLp(52));
+		this.compact = compact;
+		prev = button(ctx, R.drawable.yi_prev, "Önceki", v -> cb().onSkipToPrevious());
+		prev.setVisibility(compact ? GONE : VISIBLE);
+		row.addView(prev, btnLp(52));
+		back = jump(ctx, "−15", "15 saniye geri", false);
+		row.addView(back, btnLp(48));
 		play = button(ctx, R.drawable.yi_pause, "Oynat / duraklat", v -> togglePlay());
 		play.setColorFilter(YoldaGlass.primaryInk(ctx, 0xFF0B0E2A));
 		GradientDrawable pc = new GradientDrawable();
@@ -186,6 +195,8 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		LinearLayout.LayoutParams plp = btnLp(slim ? 56 : 64);
 		plp.leftMargin = plp.rightMargin = dp(slim ? 0 : 2);
 		row.addView(pf, plp);
+		fwd = jump(ctx, "+30", "30 saniye ileri", true);
+		row.addView(fwd, btnLp(48));
 		row.addView(button(ctx, R.drawable.yi_next, "Sonraki", v -> cb().onSkipToNext()), btnLp(slim ? 48 : 52));
 		if (!compact) row.addView(button(ctx, R.drawable.more, "Diğer", v -> clickOriginal(R.id.control_menu_button)),
 				btnLp(40));
@@ -364,6 +375,12 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		// Şarkı hiçbir zaman canlı değildir (akış motoruyla çalsa da)
 		boolean isLive = (dur <= 0) && pi.isStream() && !(pi instanceof me.aap.fermata.media.yt.YtMusicItem);
 		live.setVisibility(isLive ? VISIBLE : GONE);
+		boolean jumps = (dur > 0) && pi.isVideo() && (getWidth() >= dp(560));
+		if (jumps != (back.getVisibility() == VISIBLE)) {
+			back.setVisibility(jumps ? VISIBLE : GONE);
+			fwd.setVisibility(jumps ? VISIBLE : GONE);
+			if (compact) prev.setVisibility(jumps ? VISIBLE : GONE);
+		}
 		progress.setVisibility(isLive ? INVISIBLE : VISIBLE); // canlıda ilerleme yok: yerine CANLI nabzı
 		if (isLive && (live.getAnimation() == null) && ((android.os.Build.VERSION.SDK_INT < 26) || android.animation.ValueAnimator.areAnimatorsEnabled())) {
 			android.view.animation.AlphaAnimation an = new android.view.animation.AlphaAnimation(1f, 0.55f);
@@ -373,6 +390,24 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 			live.startAnimation(an);
 		} else if (!isLive && (live.getAnimation() != null)) live.clearAnimation();
 		if (!dragging) setProg((dur > 0) ? Math.min(1f, pos / (float) dur) : (isLive ? 1f : 0f), dur > 0);
+	}
+
+	private TextView jump(Context ctx, String label, String desc, boolean ahead) {
+		TextView b = new TextView(ctx);
+		b.setText(label);
+		b.setTextColor(0xFFFFFFFF);
+		b.setTextSize(15 * YoldaStyle.textScale(ctx));
+		b.setTypeface(Typeface.DEFAULT_BOLD);
+		b.setGravity(Gravity.CENTER);
+		b.setSingleLine(true);
+		b.setContentDescription(desc);
+		b.setFocusable(true);
+		b.setVisibility(GONE);
+		b.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			me.aap.fermata.ui.fragment.YoldaPlayerOps.skip(MainActivityDelegate.get(getContext()), ahead);
+		});
+		return b;
 	}
 
 	private void setProg(float f, boolean seekable) {

@@ -8,6 +8,12 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(449, "28 Aralık", List.of("Tek Cam'da radyo çalarken orta alan dolu: istasyonun logosu yayın halkalarıyla, altında favorilerin önde olduğu istasyon şeridi. Dokununca hemen geçer",
+					"Radyoda önceki ve sonraki düğmeleri geldi; direksiyon tuşları da aynı sırayla geçer, internetten bulunan istasyonlarda da çalışır",
+					"Telefondaki videolar artık canlı yayın sayılmıyor: ilerleme çizgisi, süre, önceki ve sonraki video, tam ekranda 15 saniye geri ve 30 saniye ileri. Kaldığın yerden sürer",
+					"Podcast bölümlerinde de ilerleme ve sarma var; tünelde kesilirse kaldığı yerden devam eder",
+					"Video oynarken telefonu dikeye çevirince ana sayfanın üst yarısı boş kalmıyor",
+					"Haritada yolların süre baloncukları küçük ekranda üst üste binmiyor")),
 			new Note(448, "28 Aralık", List.of("YouTube videosu ana sayfadaki küçük ekranda bütün alanı kaplar; ad ve düğmeler videonun üstünde durur, birkaç saniye sonra kaybolur",
 					"Ana sayfaya dönerken duran YouTube videosu daha ısrarlı sürdürülür",
 					"Tam ekran YouTube'da video yüklenip yeniden oynayınca geri, kalite ve kapat düğmeleri kaybolmuyor",

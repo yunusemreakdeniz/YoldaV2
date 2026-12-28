@@ -986,7 +986,7 @@ public class CardPageFragment extends MainActivityFragment {
 	}
 
 	private void play(MainActivityDelegate a, YoldaPodcast.Show s, YoldaPodcast.Episode e) {
-		playItem(a, me.aap.fermata.media.radio.YoldaStreamItem.create(a.getLib(), e.audio(), e.title(), s.art(), s.name()));
+		playItem(a, me.aap.fermata.media.radio.YoldaStreamItem.createFile(a.getLib(), e.audio(), e.title(), false, s.art(), s.name(), e.durSec() * 1000));
 	}
 
 	private void playItem(MainActivityDelegate a, MediaLib.PlayableItem pi) {

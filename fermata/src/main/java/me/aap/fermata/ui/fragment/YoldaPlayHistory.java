@@ -87,7 +87,8 @@ public final class YoldaPlayHistory {
 		}
 
 		public boolean isLive() {
-			return "TV".equals(kind) || "Radyo".equals(kind);
+			// eski kayıtlarda telefondaki video "TV" diye duruyor
+			return ("TV".equals(kind) || "Radyo".equals(kind)) && !me.aap.fermata.media.radio.YoldaStreamItem.isLocal(url);
 		}
 
 		public boolean isVideo() {

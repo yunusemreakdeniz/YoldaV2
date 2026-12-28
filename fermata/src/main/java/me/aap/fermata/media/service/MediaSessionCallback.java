@@ -964,7 +964,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	 * @return true: bekleniyor, hata gösterme
 	 */
 	private boolean yoldaWaitNet(MediaEngine eng, @Nullable PlayableItem i, boolean stalled) {
-		boolean music = i instanceof me.aap.fermata.media.yt.YtMusicItem;
+		boolean music = (i instanceof me.aap.fermata.media.yt.YtMusicItem) || yoldaNetFile(i); // yeri olan içerik
 		if ((i == null) || !(i.isStream() || music)) return false;
 		long now = android.os.SystemClock.elapsedRealtime();
 		String id = i.getId();
@@ -1004,6 +1004,12 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		return true;
 	}
 
+	/** İnternetten çalan podcast bölümü: yayın değil ama tünelde o da kesilir. */
+	private static boolean yoldaNetFile(@Nullable PlayableItem i) {
+		return (i instanceof me.aap.fermata.media.radio.YoldaStreamItem s) && s.isFile()
+				&& !me.aap.fermata.media.radio.YoldaStreamItem.isLocal(s.getStreamUrl());
+	}
+
 	@Nullable
 	private MediaEngine yoldaStallEng;
 	private long yoldaStallPos, yoldaStallSince;
@@ -1019,7 +1025,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		PlayableItem i = eng.getSource();
 		handler.removeCallbacks(yoldaStallTick);
 		yoldaStallEng = null;
-		if ((i == null) || !(i.isStream() || (i instanceof me.aap.fermata.media.yt.YtMusicItem))) return;
+		if ((i == null) || !(i.isStream() || yoldaNetFile(i) || (i instanceof me.aap.fermata.media.yt.YtMusicItem))) return;
 		yoldaStallEng = eng;
 		yoldaStallPos = -1;
 		yoldaStallSince = android.os.SystemClock.elapsedRealtime();
@@ -1104,8 +1110,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			});
 			return;
 		}
+		long at = yoldaNetFile(i) ? yoldaNetPos : 0;
 		yoldaNetCancel();
-		yoldaNetPlay(i, 0);
+		yoldaNetPlay(i, at);
 	}
 
 	private void yoldaNetPlay(PlayableItem i, long pos) {
@@ -1214,6 +1221,22 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			});
 		} else {
 			getItem = completed(cur);
+		}
+
+		// Yolda: radyoda favoriler önde bütün istasyonlar (internetten bulunanlarda düğme hiçbir şey yapmıyordu); telefondaki
+		// videoda galerideki komşusu
+		if (!folder && me.aap.fermata.ui.fragment.YoldaStations.isRadio(cur)) {
+			PlayableItem n = me.aap.fermata.ui.fragment.YoldaStations.next(lib.getContext(), lib, cur, next ? 1 : -1);
+			if (n != null) return prepareItem(n).then(pi -> {
+				if (pi != null) skipTo(next, pi);
+				return completedVoid();
+			});
+		}
+		if (!folder && (cur instanceof me.aap.fermata.media.radio.YoldaStreamItem s) && s.isLocalVideo()) {
+			return me.aap.fermata.ui.fragment.YoldaStations.nextVideo(lib.getContext(), lib, s, next ? 1 : -1).then(this::prepareItem).then(pi -> {
+				if (pi != null) skipTo(next, pi);
+				return completedVoid();
+			});
 		}
 
 		// Yolda: canlı kanallar (TV / radyo) kullanıcının sırasıyla geçer ve sondan başa döner
@@ -1507,6 +1530,11 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		if ((started != null) && !started.getId().equals(yoldaStartedId)) {
 			yoldaStartedId = started.getId();
 			yoldaStartedAt = android.os.SystemClock.elapsedRealtime();
+			if ((started instanceof me.aap.fermata.media.radio.YoldaStreamItem s) && s.isFile()) s.getDuration().main().onSuccess(d -> {
+				if ((d == null) || (d <= 0)) engine.getDuration().main().onSuccess(n -> { // süresi yazmayan bölüm: oynatıcının bildirdiği
+					if ((n != null) && (n > 0)) s.setDuration(n);
+				});
+			});
 		}
 		yoldaStallWatch(engine);
 		long t0 = yoldaOpenStart;

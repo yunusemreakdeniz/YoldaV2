@@ -188,6 +188,10 @@ public class BodyLayout extends SplitLayout
 			getActivity().yoldaSplitOn = false;
 			mode = Mode.VIDEO;
 		}
+		// ana sayfa ekranı videoyla bölmez: yatayda kartta oynayan video telefon dikeye dönünce ekranın üst yarısında boş alan,
+		// bölme tutamağı ve kalite düğmesi bırakıyordu (kullanıcı 28 Ara). Ses sürer, yataya dönünce video yine kartta
+		if ((mode == Mode.BOTH) && YoldaStyle.DECK && !getActivity().yoldaSplitOn && !inlineHome(getActivity())
+				&& (getActivity().getActiveFragmentId() == me.aap.fermata.R.id.home_fragment)) mode = Mode.FRAME;
 		if (mode != Mode.VIDEO) getActivity().yoldaUserFull = false;
 		this.mode = mode;
 		boolean inlineCard = (mode == Mode.BOTH) && (yoldaInlineRect != null) && inlineHome(getActivity());

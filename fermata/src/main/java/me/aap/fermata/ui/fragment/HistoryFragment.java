@@ -150,6 +150,12 @@ public class HistoryFragment extends MainActivityFragment {
 	/** Geçmişteki öğeyi aç: adresiyle (radyo dizini / yedek TV) ya da kütüphane kimliğiyle. */
 	static void play(MainActivityDelegate a, YoldaPlayHistory.Entry e) {
 		if (e.url() != null) {
+			if (!e.isLive()) { // telefondaki video, podcast bölümü: kaldığı yerden
+				var f = me.aap.fermata.media.radio.YoldaStreamItem.createFile(a.getLib(), e.url(), e.name(), e.isVideo(), null, e.isVideo() ? "Video" : "Podcast", e.durMs());
+				f.getPrefs().setPositionPref(((e.posMs() > 5000) && ((e.durMs() <= 0) || (e.posMs() < e.durMs() - 10_000))) ? e.posMs() : 0);
+				a.getBody().playItem(f);
+				return;
+			}
 			a.getBody().playItem("TV".equals(e.kind())
 					? me.aap.fermata.media.radio.YoldaStreamItem.createVideo(a.getLib(), e.url(), e.name())
 					: me.aap.fermata.media.radio.YoldaStreamItem.create(a.getLib(), e.url(), e.name(), null, null));

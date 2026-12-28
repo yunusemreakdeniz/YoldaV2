@@ -37,6 +37,11 @@ public final class YoldaFavs {
 	private YoldaFavs() {
 	}
 
+	/** Kaydın kendisi: favoriler değişti mi anlamak için. */
+	static String raw(Context ctx) {
+		return prefs(ctx).getString(PREF, "");
+	}
+
 	public static List<YoldaDeck.Card> load(Context ctx) {
 		return decode(prefs(ctx).getString(PREF, ""));
 	}
@@ -141,6 +146,7 @@ public final class YoldaFavs {
 			return new String[]{SONG, t.title() + ((t.artist() != null) ? " · " + t.artist() : ""), songData(t), t.thumb()};
 		}
 		if (pi instanceof YoldaStreamItem s) {
+			if (s.isFile()) return null; // telefondaki video ve podcast bölümü: yayın favorisi değil
 			return new String[]{YoldaDeck.RADIO_STREAM, s.getName(), s.getStreamUrl(), s.getLogo()};
 		}
 		MediaLib.BrowsableItem p = pi.getParent();

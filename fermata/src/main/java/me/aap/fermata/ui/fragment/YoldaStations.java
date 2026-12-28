@@ -1,0 +1,111 @@
+package me.aap.fermata.ui.fragment;
+
+import android.content.Context;
+
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+import me.aap.fermata.media.lib.MediaLib;
+import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.media.radio.YoldaStreamItem;
+import me.aap.utils.async.FutureSupplier;
+
+/**
+ * Önceki / sonraki için sıralar. Radyo: favori istasyonlar (listeden ya da internetten) önde, ardından listedeki öteki
+ * istasyonlar kullanıcının sırasıyla; ana sayfadaki istasyon şeridi ile direksiyon tuşları aynı sırayı kullanır. Telefondaki
+ * video: Medya kartındaki sıra (en yeni önde).
+ */
+public final class YoldaStations {
+	private static volatile List<PlayableItem> channels = List.of();
+	/** Favoriler ve liste değişmedikçe aynı liste döner (şerit yeniden kurulmasın); çalan listede yoksa başına eklenmişi. */
+	private static String sig, curSig;
+	private static List<PlayableItem> base = List.of(), withCur = List.of();
+
+	private YoldaStations() {
+	}
+
+	/** Listedeki radyolar yüklendi (kullanıcının sırasıyla). */
+	static synchronized void set(List<PlayableItem> l) {
+		channels = List.copyOf(l);
+		sig = null;
+	}
+
+	public static boolean isRadio(@Nullable PlayableItem pi) {
+		return (pi != null) && pi.isStream() && !pi.isVideo();
+	}
+
+	/** İstasyon sırası; {@code cur} (çalan) her zaman içindedir. */
+	public static synchronized List<PlayableItem> ring(Context ctx, MediaLib lib, @Nullable PlayableItem cur) {
+		String s = YoldaFavs.raw(ctx);
+		if (!s.equals(sig)) {
+			List<PlayableItem> favs = new ArrayList<>(), rest = new ArrayList<>();
+			for (YoldaDeck.Card c : YoldaFavs.load(ctx)) {
+				if (YoldaDeck.RADIO_STREAM.equals(c.type())) favs.add(YoldaStreamItem.create(lib, c.data(), c.title(), c.logo(), "Radyo"));
+				else if (YoldaDeck.RADIO_CHANNEL.equals(c.type())) for (PlayableItem p : channels) if (p.getId().equals(c.data())) favs.add(p);
+			}
+			for (PlayableItem p : channels) if (!YoldaChannelOrder.isHidden(ctx, p.getName())) rest.add(p);
+			base = merge(favs, rest, null, PlayableItem::getId);
+			sig = s;
+			curSig = null;
+		}
+		if (cur == null) return base;
+		for (PlayableItem p : base) if (p.getId().equals(cur.getId())) return base;
+		if (!cur.getId().equals(curSig)) {
+			withCur = merge(base, List.of(), cur, PlayableItem::getId);
+			curSig = cur.getId();
+		}
+		return withCur;
+	}
+
+	/** Favoriler, sonra ötekiler; yinelenen yok, çalan listede değilse başta. */
+	static <T> List<T> merge(List<T> favs, List<T> rest, @Nullable T cur, Function<T, String> id) {
+		java.util.Map<String, T> m = new java.util.LinkedHashMap<>();
+		for (T t : favs) m.putIfAbsent(id.apply(t), t);
+		for (T t : rest) m.putIfAbsent(id.apply(t), t);
+		List<T> l = new ArrayList<>(m.values());
+		if ((cur != null) && !m.containsKey(id.apply(cur))) l.add(0, cur);
+		return l;
+	}
+
+	/** Sıradaki komşu (uçta başa döner); tek öğe varsa ya da {@code id} listede yoksa null. */
+	@Nullable
+	static <T> T neighbour(List<T> l, @Nullable String id, int dir, Function<T, String> key) {
+		if ((id == null) || (l.size() < 2)) return null;
+		for (int i = 0; i < l.size(); i++) if (id.equals(key.apply(l.get(i)))) return l.get(Math.floorMod(i + dir, l.size()));
+		return null;
+	}
+
+	/** Yayının oturumdaki adı sıra numarası içerebiliyor ("2. TRT Radyo 1"): öğenin kendi adında yoksa atılır. */
+	@Nullable
+	static String noNumber(@Nullable String title, @Nullable String name) {
+		if (title == null) return null;
+		int i = 0;
+		while ((i < title.length()) && Character.isDigit(title.charAt(i))) i++;
+		if ((i == 0) || (i > 4) || !title.startsWith(". ", i)) return title;
+		return ((name != null) && name.startsWith(title.substring(0, i + 1))) ? title : title.substring(i + 2);
+	}
+
+	/** Radyoda önceki / sonraki istasyon; başka istasyon yoksa null. */
+	@Nullable
+	public static PlayableItem next(Context ctx, MediaLib lib, PlayableItem cur, int dir) {
+		return neighbour(ring(ctx, lib, cur), cur.getId(), dir, PlayableItem::getId);
+	}
+
+	/** Telefondaki video, baştan. */
+	static PlayableItem video(MediaLib lib, YoldaMedia.Item v) {
+		YoldaStreamItem i = YoldaStreamItem.createFile(lib, v.uri().toString(), v.name(), true, null, "Video", v.durMs());
+		i.getPrefs().setPositionPref(0); // geçmişten açılırken yazılan eski yer kalmasın
+		return i;
+	}
+
+	/** Telefondaki videoda önceki / sonraki video (galeriden, arka planda). */
+	public static FutureSupplier<PlayableItem> nextVideo(Context ctx, MediaLib lib, YoldaStreamItem cur, int dir) {
+		Context app = ctx.getApplicationContext();
+		me.aap.utils.function.CheckedSupplier<YoldaMedia.Item, Throwable> job =
+				() -> neighbour(YoldaMedia.videos(app, 500), cur.getStreamUrl(), dir, i -> i.uri().toString());
+		return me.aap.utils.app.App.get().execute(job).main().map(n -> (n == null) ? null : video(lib, n));
+	}
+}

@@ -745,9 +745,9 @@ public final class YoldaMap extends View {
 			if (off(0)) continue;
 			String s = YoldaRoute.time(n.plan.seconds()) + ((paid && free && n.plan.paid()) ? " ₺" : "");
 			float w = tagInk.measureText(s) / 2 + 11 * d, h = 14 * d, x = p2[0], y = p2[1];
-			boolean hit = false;
-			for (float[] o : tags) hit |= (x - w < o[2] + 4 * d) && (x + w > o[0] - 4 * d) && (y - h < o[3] + 4 * d) && (y + h > o[1] - 4 * d);
-			if (hit) y += 2 * h + 6 * d; // aynı yerdeyse altına
+			float[] at = clear(tags, x, y, w, h, 4 * d, fitTop * .4f, getWidth(), getHeight() - Math.max(0, fitBottom - 14 * d));
+			x = at[0];
+			y = at[1];
 			tags.add(new float[]{x - w, y - h, x + w, y + h});
 			tagged.add(n.plan);
 			boolean on = n == main;
@@ -759,6 +759,24 @@ public final class YoldaMap extends View {
 			c.drawText(s, x, y - (tagInk.ascent() + tagInk.descent()) / 2, tagInk);
 		}
 	}
+
+	/** Baloncuğun ortası için boş yer: kendi yeri, yoksa çevresi (yakından uzağa); önce açık haritada, olmazsa her yerde. */
+	static float[] clear(List<float[]> taken, float x, float y, float w, float h, float gap, float top, float right, float bottom) {
+		for (int pass = 0; pass < 2; pass++) for (int ring = 0; ring < 4; ring++) for (int[] s : SIDES) {
+			if ((ring == 0) && ((s[0] != 0) || (s[1] != 1))) continue;
+			float cx = x + s[0] * ring * (w + gap), cy = y + s[1] * ring * (2 * h + gap + 1);
+			if (s[1] == 0) cx = x + s[0] * ring * (2 * w + gap + 1);
+			if ((cx - w < 0) || (cx + w > right)) continue;
+			if ((pass == 0) && ((cy - h < top) || (cy + h > bottom))) continue;
+			boolean hit = false;
+			for (float[] o : taken) hit |= (cx - w < o[2] + gap) && (cx + w > o[0] - gap) && (cy - h < o[3] + gap) && (cy + h > o[1] - gap);
+			if (!hit) return new float[]{cx, cy};
+		}
+		return new float[]{x, y};
+	}
+
+	private static final int[][] SIDES = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
+	private float fitTop, fitBottom;
 
 	/** Süre baloncukları: {sol, üst, sağ, alt} (testler). */
 	public List<float[]> tagsForTest() {
@@ -834,6 +852,8 @@ public final class YoldaMap extends View {
 
 	private void fit(double x0, double y0, double x1, double y1, float l, float t, float r, float b) {
 		placed = true;
+		fitTop = t;
+		fitBottom = b;
 		pending = () -> {
 			float w = Math.max(Math.min(80 * d, getWidth() * .5f), getWidth() - l - r), h = Math.max(Math.min(80 * d, getHeight() * .4f), getHeight() - t - b);
 			double z = Math.log(Math.min(w / Math.max(1e-7, x1 - x0), h / Math.max(1e-7, y1 - y0)) / tp) / Math.log(2);

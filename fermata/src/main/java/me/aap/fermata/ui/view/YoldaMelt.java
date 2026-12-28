@@ -30,6 +30,10 @@ public final class YoldaMelt extends Drawable {
 	@Nullable
 	private Bitmap art, baked;
 	private int bw, bh;
+	/** Radyo: kapak yerine tek tonda alan ve istasyon logosunun çevresinde yayın halkaları (0: yok). */
+	private int tone;
+	private int room;
+	private float cx, cy;
 
 	public YoldaMelt(Context ctx) {
 		radius = YoldaOne.RADIUS * ctx.getResources().getDisplayMetrics().density;
@@ -43,6 +47,17 @@ public final class YoldaMelt extends Drawable {
 		invalidateSelf();
 	}
 
+	/** Radyo çalarken: {@code color} tonunda alan, halkaların ortası ve alanın boyu (px); 0: radyo değil. */
+	public void radio(int color, float x, float y, int height) {
+		if ((tone == color) && (cx == x) && (cy == y) && (room == height)) return;
+		tone = color;
+		cx = x;
+		cy = y;
+		room = height;
+		baked = null;
+		invalidateSelf();
+	}
+
 	public boolean shown() {
 		return art != null;
 	}
@@ -50,13 +65,14 @@ public final class YoldaMelt extends Drawable {
 	@Override
 	public void draw(@NonNull Canvas c) {
 		Rect b = getBounds();
-		if ((art == null) || art.isRecycled() || b.isEmpty()) return;
-		int w = Math.round(Math.min(b.width() * WIDE, b.height() * TALL)), h = b.height();
+		boolean radio = (tone != 0) && (art == null) && (room > 0);
+		if ((!radio && ((art == null) || art.isRecycled())) || b.isEmpty()) return;
+		int w = Math.round(Math.min(b.width() * WIDE, b.height() * TALL)), h = radio ? Math.min(room, b.height()) : b.height();
 		if ((w < 8) || (h < 8)) return;
 		if ((baked == null) || (bw != w) || (bh != h)) {
 			bw = w;
 			bh = h;
-			baked = bake(art, w, h, radius);
+			baked = radio ? waves(tone, w, h, radius, cx, cy) : bake(art, w, h, radius);
 		}
 		c.drawBitmap(baked, b.left, b.top, p);
 	}
@@ -88,6 +104,37 @@ public final class YoldaMelt extends Drawable {
 		g.setShader(new LinearGradient(0, 0, w, 0, new int[]{0xFF000000, 0xFF000000, 0xE0000000, 0x8C000000, 0x33000000, 0}, new float[]{0, .28f, .42f, .62f, .82f, .98f}, Shader.TileMode.CLAMP));
 		c.drawRect(0, 0, w, h, g);
 		g.setShader(new LinearGradient(0, h * .84f, 0, h, 0xFF000000, 0, Shader.TileMode.CLAMP)); // altta da kutu kenarı kalmaz
+		c.drawRect(0, 0, w, h, g);
+		return out;
+	}
+
+	/** Radyonun alanı: tek ton, ortasında yayın halkaları; kenarları kapak gibi manzarada erir. */
+	static Bitmap waves(int tone, int w, int h, float r, float cx, float cy) {
+		Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+		Canvas c = new Canvas(out);
+		Path clip = new Path();
+		clip.addRoundRect(0, 0, w + r, h + r, r, r, Path.Direction.CW);
+		Paint q = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+		int ink = 0xFF0E0A0C;
+		q.setShader(new android.graphics.RadialGradient(cx, cy, Math.max(1, w * .72f), new int[]{
+				me.aap.fermata.ui.fragment.YoldaKokpitPalette.blend(tone, ink, .38f), me.aap.fermata.ui.fragment.YoldaKokpitPalette.blend(tone, ink, .66f),
+				me.aap.fermata.ui.fragment.YoldaKokpitPalette.blend(tone, ink, .86f)}, new float[]{0, .5f, 1}, Shader.TileMode.CLAMP));
+		c.save();
+		c.clipPath(clip);
+		c.drawRect(0, 0, w, h, q);
+		q.setShader(null);
+		q.setStyle(Paint.Style.STROKE);
+		q.setStrokeWidth(Math.max(1.5f, h / 110f));
+		for (int i = 0; i < 4; i++) {
+			q.setColor((Math.round(255 * (.36f - .07f * i)) << 24) | 0xFFFFFF);
+			c.drawCircle(cx, cy, h * (.36f + .12f * i), q);
+		}
+		c.restore();
+		Paint g = new Paint();
+		g.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+		g.setShader(new LinearGradient(0, 0, w, 0, new int[]{0xE6000000, 0xD9000000, 0x8C000000, 0x33000000, 0}, new float[]{0, .4f, .62f, .82f, .98f}, Shader.TileMode.CLAMP));
+		c.drawRect(0, 0, w, h, g);
+		g.setShader(new LinearGradient(0, h * .62f, 0, h, 0xFF000000, 0, Shader.TileMode.CLAMP));
 		c.drawRect(0, 0, w, h, g);
 		return out;
 	}
