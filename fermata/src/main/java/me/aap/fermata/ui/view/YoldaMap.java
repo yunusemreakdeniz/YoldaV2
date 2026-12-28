@@ -1329,6 +1329,7 @@ public final class YoldaMap extends View {
 		fading = false;
 		full = YoldaMapTiles.vector();
 		budget = 90;
+		flowShown = 0;
 		flows = 0;
 		int n, x0, x1, y0, y1;
 		while (true) {
@@ -1414,6 +1415,7 @@ public final class YoldaMap extends View {
 		if (f == null) return;
 		rf.set(l, t, r, b);
 		c.drawBitmap(f.bmp, null, rf, flowPaint);
+		flowShown++;
 	}
 
 	/** Kare gelene dek daha uzak yakınlıktaki karenin o parçası (boş kare görünmesin). */
@@ -1485,6 +1487,14 @@ public final class YoldaMap extends View {
 		if (p < 0) cut0 = Math.max(cut0, t);
 		else cut1 = Math.min(cut1, t);
 		return cut0 < cut1;
+	}
+
+	private int flowShown;
+
+	/** Test: son çizimde trafiği görünen kare sayısı. */
+	@androidx.annotation.VisibleForTesting
+	public int flowShownForTest() {
+		return flowShown;
 	}
 
 	/** Test: elle yakınlaşılmış gibi bu noktaya bak. */

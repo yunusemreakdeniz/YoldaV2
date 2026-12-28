@@ -704,6 +704,11 @@ public class NavFragment extends MainActivityFragment {
 		return lp;
 	}
 
+	/** İçeride kapanacak bir basamak var (yol, liste, adres girişi): Geri sayfadan çıkmaz. */
+	public boolean nested() {
+		return (mode == Mode.PREVIEW) || (mode == Mode.LIST) || along || picking || (saving != null);
+	}
+
 	private void close() {
 		seq++;
 		plans = null;

@@ -3296,6 +3296,77 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	/**
+	 * Duran harita kendi kendine değişmez (kullanıcı 28 Ara: "haritalarda parlama gidip gelme"). Yüksek çözünürlüklü telefonda
+	 * ekrandaki kareler belleğe sığmıyordu: silinen kare yeniden çizilip soluklaşarak geliyor, bu hiç bitmiyordu. Trafik renkleri
+	 * de yakınlık değişince ya da sunucu susunca kaybolup geliyordu.
+	 */
+	@Test
+	public void haritaTitremez() {
+		List<String> fails = new ArrayList<>();
+		android.graphics.Bitmap fake = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888);
+		new android.graphics.Canvas(fake).drawLine(0, 128, 256, 128, new android.graphics.Paint() {{
+			setColor(0xFF22CC55);
+			setStrokeWidth(8);
+		}});
+		try {
+			me.aap.fermata.ui.view.YoldaSky.forced = me.aap.fermata.ui.view.YoldaSky.NONE;
+			me.aap.fermata.ui.view.YoldaMapTiles.flowForTest = fake;
+			shell("wm size 1280x2772");
+			shell("wm density 520");
+			if (scenario != null) scenario.close();
+			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			waitIdle(5000);
+			onMain(a -> {
+				YoldaGuide.feed(a.getContext(), 40.9825, 29.0265, 0, -1);
+				a.showFragment(R.id.yolda_nav_fragment);
+				return null;
+			});
+			android.os.SystemClock.sleep(3000);
+			for (double z : new double[]{14.5, 12.5, 16.5}) {
+				onMain(a -> {
+					nav(a).mapForTest().lookForTest(40.9905, 29.0405, z);
+					return null;
+				});
+				int was = -1, now = me.aap.fermata.ui.view.YoldaMapTiles.madeForTest(); // kareler gelsin: 4 sn yeni kare yoksa oturdu
+				for (int i = 0; (i < 12) && (was != now); i++) {
+					android.os.SystemClock.sleep(4000);
+					was = now;
+					now = me.aap.fermata.ui.view.YoldaMapTiles.madeForTest();
+				}
+				shot("harita_titreme_" + z);
+				int shown = onMain(a -> nav(a).mapForTest().flowShownForTest());
+				if (was != now) {
+					onMain(a -> {
+						nav(a).mapForTest().invalidate();
+						return null;
+					});
+					android.os.SystemClock.sleep(6000);
+					fails.add("z" + z + ": duran harita yeniden yeniden çiziliyor, 6 sn'de " + (me.aap.fermata.ui.view.YoldaMapTiles.madeForTest() - now) + " kare");
+				}
+				if (shown < 6) fails.add("z" + z + ": trafik " + shown + " karede");
+			}
+			me.aap.fermata.ui.view.YoldaMapTiles.flowDown = true; // sunucu sustu: gelmiş renkler kalır, yakınlaşınca da kaybolmaz
+			for (double z : new double[]{16.5, 17.2}) {
+				onMain(a -> {
+					nav(a).mapForTest().lookForTest(40.9905, 29.0405, z);
+					return null;
+				});
+				android.os.SystemClock.sleep(1500);
+				int shown = onMain(a -> nav(a).mapForTest().flowShownForTest());
+				if (shown < 3) fails.add("sunucu susunca z" + z + ": trafik " + shown + " karede");
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaMapTiles.flowForTest = null;
+			me.aap.fermata.ui.view.YoldaMapTiles.flowDown = false;
+			me.aap.fermata.ui.view.YoldaSky.forced = -1;
+			shell("wm size reset");
+			shell("wm density reset");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
 	@SuppressWarnings("unchecked")
 	private static <T extends View> T tubeView(MainActivityDelegate a, String id) {
 		List<View> all = new ArrayList<>(); // web eklentisinin kaynakları ayrı pakette: getIdentifier uygulamanın paketinde bulamıyordu

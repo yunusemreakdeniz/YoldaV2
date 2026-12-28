@@ -30,7 +30,7 @@ import me.aap.fermata.ui.fragment.YoldaTomTom;
  * yoğunluğunda ve temada keskin. Veri alınamazsa OpenStreetMap'in hazır resimleri kullanılır. Görünenler bellekte,
  * gezilen yerler diskte 30 gün durur: aynı yol internetsiz de çizilir. Yalnız ekranda görünen kareler istenir.
  */
-final class YoldaMapTiles {
+public final class YoldaMapTiles {
 	private static final int MEM = 20 << 20, SRC_MEM = (Runtime.getRuntime().maxMemory() >= (240L << 20)) ? (14 << 20) : (7 << 20);
 	/** Trafik katmanının karesi (TomTom): diske yazılmaz, 4 dakikada bir tazelenir. */
 	static final long FLOW = 1L << 56, FLOW_FRESH = 4 * 60_000L;
@@ -144,7 +144,22 @@ final class YoldaMapTiles {
 
 	/** Trafik katmanı çizilebilir mi: kullanıcının TomTom anahtarı var ve sunucu kapatmadı. */
 	static boolean flow(Context ctx) {
+		if (flowForTest != null) return !flowDown;
 		return YoldaTomTom.tileKey(ctx) != null; // izin, istek sınırı ve bekleme orada (yeni anahtar girilince hemen açılır)
+	}
+
+	/** Test: TomTom yerine bu kare; {@link #flowDown}: sunucu şu an yanıt vermiyor. */
+	@androidx.annotation.VisibleForTesting
+	@Nullable
+	public static volatile Bitmap flowForTest;
+	@androidx.annotation.VisibleForTesting
+	public static volatile boolean flowDown;
+	/** Açılıştan beri belleğe konan kare: harita dururken artmamalı (testler bakar). */
+	private static volatile int made;
+
+	@androidx.annotation.VisibleForTesting
+	public static int madeForTest() {
+		return made;
 	}
 
 	@Nullable
@@ -224,7 +239,10 @@ final class YoldaMapTiles {
 			}
 			if (ok) {
 				failed.remove(k);
-				if (b != null) cache.put(k, b);
+				if (b != null) {
+					cache.put(k, b);
+					made++;
+				}
 			} else failed.put(k, SystemClock.elapsedRealtime());
 			synchronized (lock) {
 				busy.remove(k);
@@ -238,6 +256,7 @@ final class YoldaMapTiles {
 	@Nullable
 	private static Bitmap loadFlow(int z, int x, int y) throws Exception {
 		Context c = app;
+		if (flowForTest != null) return flowDown ? null : flowForTest.copy(Bitmap.Config.ARGB_8888, false);
 		String key = (c == null) ? null : YoldaTomTom.tileKey(c);
 		if (key == null) return null;
 		int[] code = new int[1];
