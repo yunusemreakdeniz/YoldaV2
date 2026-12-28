@@ -10,6 +10,7 @@ final class YoldaNews {
 	static final List<Note> ALL = List.of(
 			new Note(435, "28 Aralık", List.of("Yakındaki ve yol üstündeki yerlerin açık mı kapalı mı olduğu, kaçta kapandığı yazar; sen vardığında kapalıysa önceden görürsün",
 					"Seçtiğin yerin telefonu varsa tek dokunuşla ara", "Harita yakınlaşınca tek yönlü sokakların yönü oklarla görünür",
+					"Ekolayzer temanın renginde; arama düğmelerinde ahize, hazır mesajlarda sohbet simgesi",
 					"Kaldığın yerden kartı alçak ekranda taşmıyor, ana sayfa bir kez daha kurulmuyor")),
 			new Note(434, "28 Aralık", List.of("Yol üstünde ara: sürerken ya da yola çıkmadan önündeki benzin, şarj, yemek ve kafeleri sırayla gör, birine dokununca durak eklenir",
 					"Tarif sürerken \"yol üstünde benzinlik\" ya da \"en yakın kafe\" de: yalnız önündeki yolda aranır",
