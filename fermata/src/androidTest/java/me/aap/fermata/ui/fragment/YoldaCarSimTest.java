@@ -3137,8 +3137,18 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	@SuppressWarnings("unchecked")
 	private static <T extends View> T tubeView(MainActivityDelegate a, String id) {
-		return a.findViewById(ctx().getResources().getIdentifier(id, "id", ctx().getPackageName()));
+		List<View> all = new ArrayList<>(); // web eklentisinin kaynakları ayrı pakette: getIdentifier uygulamanın paketinde bulamıyordu
+		collectAll(a.findViewById(R.id.main_activity), all);
+		for (View v : all) {
+			if (v.getId() == View.NO_ID) continue;
+			try {
+				if (id.equals(v.getResources().getResourceEntryName(v.getId()))) return (T) v;
+			} catch (android.content.res.Resources.NotFoundException ignore) {
+			}
+		}
+		return null;
 	}
 
 	/** YouTube sayfasının ortasına pencereden gerçek dokunma: sayfaya ulaşıyorsa "", yoksa neden. */
