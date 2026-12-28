@@ -2783,7 +2783,55 @@ public class YoldaCarSimTest {
 					if (!why.isEmpty()) fails.add(nm + ": " + why);
 					shot("ayar_" + nm);
 				}
+				// seçimler ayrı pencerede değil sayfada açılır; Geri aynı bölüme döner
+				for (String[] q : new String[][]{{YoldaMenuFragment.LOOK, "Telefondaki simge", YoldaMenuFragment.PICK}, {YoldaMenuFragment.PLAY, "Uyku zamanlayıcısı", YoldaMenuFragment.PICK},
+						{YoldaMenuFragment.CAR, "Direksiyon tuşları", YoldaMenuFragment.PICK}, {YoldaMenuFragment.CAR, "Sesli karşılama", YoldaMenuFragment.PICK},
+						{YoldaMenuFragment.ABOUT, "Tanı günlüğü", YoldaMenuFragment.LOG}}) {
+					String nm = k[0] + "_" + k[1] + "_" + q[1];
+					onMain(a -> {
+						YoldaMenuFragment.open(a, q[0]);
+						return null;
+					});
+					waitIdle(900);
+					String at = onMain(a -> {
+						YoldaMenuFragment f = (YoldaMenuFragment) a.getActiveFragment();
+						View row = byLabel(f.getView(), q[1]);
+						if (row == null) return "satır yok";
+						row.performClick();
+						return f.page();
+					});
+					waitIdle(900);
+					if (!q[2].equals(at)) {
+						fails.add(nm + ": sayfa açılmadı (" + at + ")");
+						continue;
+					}
+					String why = onMain(YoldaCarSimTest::faults);
+					if (!why.isEmpty()) fails.add(nm + ": " + why);
+					shot("ayar_" + k[0] + "_" + k[1] + "_sec_" + q[1].substring(0, 4).trim().toLowerCase(java.util.Locale.ROOT));
+					at = onMain(a -> {
+						a.yoldaBack();
+						return ((YoldaMenuFragment) a.getActiveFragment()).page();
+					});
+					if (!q[0].equals(at)) fails.add(nm + ": Geri bölüme dönmedi (" + at + ")");
+				}
 			}
+			String slept = onMain(a -> { // seçince uygulanır ve bölüme döner; tuşlarda iki basamak
+				YoldaMenuFragment.open(a, YoldaMenuFragment.PLAY);
+				YoldaMenuFragment f = (YoldaMenuFragment) a.getActiveFragment();
+				byLabel(f.getView(), "Uyku zamanlayıcısı").performClick();
+				byLabel(f.getView(), "15 dakika").performClick();
+				String r = f.page() + ((YoldaVoice.sleepAt > 0) ? "" : " (uyku kurulmadı)");
+				YoldaVoice.cancelSleep();
+				YoldaMenuFragment.open(a, YoldaMenuFragment.CAR);
+				byLabel(f.getView(), "Direksiyon tuşları").performClick();
+				byLabel(f.getView(), "Sonraki tuşu · dokun").performClick();
+				r += "," + f.page();
+				a.yoldaBack();
+				r += (byLabel(f.getView(), "Sonraki tuşu · dokun") != null) ? ",liste" : ",liste yok";
+				a.yoldaBack();
+				return r + "," + f.page();
+			});
+			if (!"oynatma,secim,liste,arac".equals(slept)) fails.add("seçim: " + slept);
 			// Geri ve kalınan yer
 			onMain(a -> {
 				YoldaMenuFragment.open(a, YoldaMenuFragment.HOME);

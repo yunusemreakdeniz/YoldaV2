@@ -146,6 +146,13 @@ public class YoldaTelefonTest {
 		assertTrue("Telefondaki simge satırı yok ya da tıklanmıyor", ok);
 		SystemClock.sleep(1500);
 		shot("tel_simge_sec");
+		String s = onMain(a -> {
+			YoldaMenuFragment f = (YoldaMenuFragment) a.getActiveFragment();
+			String p = f.page() + ((byText(f.getView(), "Turkuaz") != null) ? "" : " (renkler yok)");
+			a.yoldaBack();
+			return p + " → " + f.page();
+		});
+		assertEquals("Simge renkleri sayfa içinde açılır, Geri Görünüm'e döner", YoldaMenuFragment.PICK + " → " + YoldaMenuFragment.LOOK, s);
 	}
 
 	/** Uygulamanın alanı kamera çentiği yüzünden ekrandan darken de radar uyarısı içinde kalır (sağdan taşıyordu). */

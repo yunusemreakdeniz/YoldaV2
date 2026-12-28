@@ -51,7 +51,19 @@ public final class YoldaIcon {
 	/** Olması gereken simge. */
 	static String wanted(Context ctx) {
 		String s = YoldaStyle.prefs(ctx).getString(PREF, AUTO);
-		if (index(s) >= 0) return s;
+		return (index(s) >= 0) ? s : themed(ctx);
+	}
+
+	/** Seçeneklerin resimleri, {@link #options()} sırasıyla. */
+	public static int[] arts(Context ctx) {
+		int[] a = new int[ICONS.length + 1];
+		a[0] = drawable(themed(ctx));
+		System.arraycopy(ICONS, 0, a, 1, ICONS.length);
+		return a;
+	}
+
+	/** Temanın simgesi. */
+	private static String themed(Context ctx) {
 		if (YoldaMetal.on(ctx)) return forTheme("Metal " + YoldaMetal.tone(ctx).name());
 		// gündüz / gece kendiliğinden değişen temada simge günde iki kez yer değiştirmesin: gece teması esas
 		YoldaStyle.Theme t = YoldaStyle.isAuto(ctx) ? YoldaStyle.THEMES[YoldaStyle.nightTheme(ctx)] : YoldaStyle.current(ctx);
