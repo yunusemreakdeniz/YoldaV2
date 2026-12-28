@@ -2771,6 +2771,9 @@ public class YoldaCarSimTest {
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 				waitIdle(5000);
+				String spill = String.join(" | ", YoldaLog.read(ctx()).lines().filter(x -> x.contains("Deste: ") && x.contains(" taştı")).toList());
+				if (!spill.isEmpty()) fails.add("ana " + k[0] + ": " + spill);
+				YoldaLog.clear(ctx());
 				shot("ana_" + k[0] + "_" + k[1]);
 				for (String p : pages) {
 					String nm = k[0] + "_" + k[1] + "_" + (p.isEmpty() ? "bas" : p);

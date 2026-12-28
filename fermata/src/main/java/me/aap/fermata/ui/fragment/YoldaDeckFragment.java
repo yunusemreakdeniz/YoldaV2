@@ -11194,6 +11194,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				s.power(0.9f);
 				sub.setMaxLines(3);
 				sub.setLayoutParams(new LinearLayout.LayoutParams(sceneTextW(fz), -2));
+				shrinkSub(sub, sceneTextW(fz), cardH - dp(2 * fz.pad() + fz.chip() + 8 + 16) - (sp.acts.isEmpty() ? 0 : (primaryH(ctx, fz) + dp(10))));
 			} else s.power(!flat ? ((sp.body == null) ? 0.9f : 0.38f) : 0.12f); // satırlar ve kutular bütün eni kullanır: çizim yazıların arkasında karışıklık yapıyordu
 			return -1;
 		}
@@ -11224,6 +11225,17 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Sahnenin solunda yazıya kalan genişlik (px). */
 	private int sceneTextW(Fit fz) {
 		return Math.round(cardW * (1 - YoldaScene.SIDE)) - dp(fz.pad() + 6);
+	}
+
+	/** Açıklama başlıkla düğmelerin arasına sığana dek küçülür: büyük yazı üç satıra çıkıp düğmeleri kartın dışına itiyordu. */
+	private static void shrinkSub(TextView sub, int width, int height) {
+		float dens = sub.getResources().getDisplayMetrics().scaledDensity;
+		for (int i = 0; (i < 12) && (sub.getTextSize() > 14 * dens); i++) {
+			android.text.StaticLayout l = android.text.StaticLayout.Builder.obtain(sub.getText(), 0, sub.length(), sub.getPaint(), Math.max(1, width))
+					.setLineSpacing(sub.getLineSpacingExtra(), sub.getLineSpacingMultiplier()).setIncludePad(sub.getIncludeFontPadding()).build();
+			if ((l.getHeight() + sub.getPaddingTop() + sub.getPaddingBottom() <= height) && (l.getLineCount() <= 3)) return;
+			sub.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, sub.getTextSize() - dens);
+		}
 	}
 
 	/** Açıklama sahnenin solunda durur, gerekirse bir satır daha alır. */
