@@ -554,6 +554,28 @@ public final class YoldaMap extends View {
 		invalidate();
 	}
 
+	private float unsure;
+
+	/** Konumun yanılma payı (m): keşifte noktanın çevresinde soluk daire. */
+	public void setAccuracy(float m) {
+		if (Math.abs(m - unsure) < 1) return;
+		unsure = m;
+		invalidate();
+	}
+
+	/** Kapalı otopark, tünel çıkışı, dar sokak: nokta kesin değilse ne kadar yanılabileceği görünür. */
+	private void unsure(Canvas c, float x, float y) {
+		float r = (float) (Math.min(unsure, 1500) * perMeter(cur.zoom, cur.y));
+		if (r < 24 * d) return;
+		float ry = r * (float) Math.cos(Math.toRadians(cur.tilt));
+		fill.setShader(null);
+		fill.setColor(YoldaStyle.alpha(accent, .13f));
+		c.drawOval(x - r, y - ry, x + r, y + ry, fill);
+		line.setColor(YoldaStyle.alpha(accent, .5f));
+		line.setStrokeWidth(1.5f * d);
+		c.drawOval(x - r, y - ry, x + r, y + ry, line);
+	}
+
 	/** Haritanın üstündeki camların zemini (temanın koyusu, arkası harita olduğu için neredeyse dolu). */
 	public static int glass(Context ctx) {
 		int t = (YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx).deep() : YoldaStyle.current(ctx).base) | 0xFF000000;
@@ -1496,6 +1518,7 @@ public final class YoldaMap extends View {
 		}
 		if (Double.isNaN(meLat) || ((main != null) && !driving)) return;
 		screen(wx(meLon), wy(meLat));
+		if (!driving) unsure(c, p2[0], p2[1]);
 		if (off(40)) return;
 		if (driving) puck(c, p2[0], p2[1], (float) (meHead - cur.rot));
 		else dot(c, p2[0], p2[1], true);

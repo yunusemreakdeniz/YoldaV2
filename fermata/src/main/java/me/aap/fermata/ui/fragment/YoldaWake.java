@@ -380,12 +380,21 @@ public final class YoldaWake {
 
 	private static long renewedAt;
 
+	/**
+	 * Yenileme zamanı mı. Video ya da müzik açıkken konuşma hiç bitmez, bellek dakikada 150 MB büyüyebiliyor (28 Ara
+	 * günlüğü): çok büyüdüyse bir dakika beklenmez.
+	 */
+	static boolean due(long grownMb, long sinceMs) {
+		if (grownMb < GROW_MB) return false;
+		return sinceMs >= ((grownMb >= 2 * GROW_MB) ? 10_000 : 60_000);
+	}
+
 	/** Cümle bitince: önbelleği büyüyen tanıyıcı kapatılıp yenisiyle sürdürülür (ana iş parçacığı beklemez). */
 	private static void renewIfStale() {
 		SpeechService s = service;
 		MainActivityDelegate a = owner;
 		long now = android.os.SystemClock.elapsedRealtime();
-		if ((s == null) || (a == null) || paused || ((renewedAt != 0) && (now - renewedAt < 60_000)) || !stale()) return;
+		if ((s == null) || (a == null) || paused || (freshMb < 0) || !due(nativeMb() - freshMb, (renewedAt == 0) ? Long.MAX_VALUE : (now - renewedAt))) return;
 		renewedAt = now;
 		gen++;
 		service = null;

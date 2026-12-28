@@ -324,6 +324,12 @@ public class YoldaLogicTest {
 	public void merhabaYolda() {
 		String ok = mw(0.97, 0.30, 0.82, 0.95, 0.84, 1.25, "yolda");
 		assertTrue(YoldaWake.isWake(ok));
+		// tanıyıcı yenileme: az büyüdüyse hiç, büyüdüyse dakikada bir, video sesiyle hızla büyüdüyse 10 saniyede bir
+		org.junit.Assert.assertFalse(YoldaWake.due(39, Long.MAX_VALUE));
+		org.junit.Assert.assertFalse(YoldaWake.due(45, 30_000));
+		assertTrue(YoldaWake.due(45, 60_000));
+		org.junit.Assert.assertFalse(YoldaWake.due(120, 5_000));
+		assertTrue(YoldaWake.due(120, 10_000));
 		assertTrue(YoldaWake.isWake(ok.replace("\"text\" : \"merhaba", "\"text\" : \"[unk] merhaba"))); // önünde bir "ee"
 		assertTrue(YoldaWake.isWake(ok.replace("merhaba", "MERHABA").replace("yolda", "Yolda")));
 		assertTrue(YoldaWake.isWake(mw(0.9, 0.3, 0.8, 0.8, 0.82, 1.1, "yola"))); // model "yola" verebilir

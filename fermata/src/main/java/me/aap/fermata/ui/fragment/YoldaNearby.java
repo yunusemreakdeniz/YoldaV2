@@ -300,6 +300,94 @@ public final class YoldaNearby {
 		return (out.size() > n) ? new ArrayList<>(out.subList(0, n)) : out;
 	}
 
+	// ---- haritada dokunulan yer ----
+
+	private static final String[][] SORTS = {{"hospital", "Hastane"}, {"clinic", "Klinik"}, {"doctors", "Muayenehane"}, {"dentist", "Diş hekimi"},
+			{"pharmacy", "Eczane"}, {"school", "Okul"}, {"kindergarten", "Anaokulu"}, {"university", "Üniversite"}, {"college", "Yüksekokul"},
+			{"library", "Kütüphane"}, {"restaurant", "Restoran"}, {"fast_food", "Hızlı yemek"}, {"cafe", "Kafe"}, {"bar", "Bar"}, {"pub", "Bar"},
+			{"bank", "Banka"}, {"atm", "ATM"}, {"fuel", "Benzinlik"}, {"charging_station", "Şarj istasyonu"}, {"parking", "Otopark"},
+			{"car_wash", "Oto yıkama"}, {"car_repair", "Oto tamir"}, {"tyres", "Lastikçi"}, {"place_of_worship", "İbadet yeri"}, {"police", "Polis"},
+			{"post_office", "Postane"}, {"townhall", "Belediye"}, {"theatre", "Tiyatro"}, {"cinema", "Sinema"}, {"supermarket", "Süpermarket"},
+			{"convenience", "Market"}, {"bakery", "Fırın"}, {"butcher", "Kasap"}, {"greengrocer", "Manav"}, {"mall", "Alışveriş merkezi"},
+			{"clothes", "Giyim"}, {"hairdresser", "Kuaför"}, {"electronics", "Elektronik"}, {"furniture", "Mobilya"}, {"hotel", "Otel"},
+			{"guest_house", "Pansiyon"}, {"museum", "Müze"}, {"attraction", "Gezi yeri"}, {"viewpoint", "Seyir yeri"}, {"park", "Park"},
+			{"playground", "Oyun parkı"}, {"stadium", "Stadyum"}, {"sports_centre", "Spor merkezi"}, {"fitness_centre", "Spor salonu"}};
+
+	/** Yerin türü ("Eczane"); bilinmiyorsa boş. */
+	static String sort(JSONObject t) {
+		for (String k : new String[]{"amenity", "shop", "tourism", "leisure"}) {
+			String v = t.optString(k, "");
+			for (String[] s : SORTS) if (s[0].equals(v)) return s[1];
+		}
+		return "";
+	}
+
+	static String placeQuery(double la, double lo) {
+		return String.format(Locale.ROOT, "[out:json][timeout:15];nwr(around:90,%.5f,%.5f)[\"name\"][~\"^(amenity|shop|tourism|leisure|office)$\"~\".\"];out center tags 60;", la, lo);
+	}
+
+	/** Haritadaki adla aynı yerin türü, sokağı, saatleri ve telefonu; eşleşen yoksa null (komşunun bilgisi yazılmaz). */
+	@Nullable
+	static Spot parsePlace(String json, Spot s) throws Exception {
+		JSONArray el = new JSONObject(json).optJSONArray("elements");
+		String want = YoldaPlaceSuggest.fold(s.name());
+		Spot best = null;
+		for (int i = 0; (el != null) && (i < el.length()); i++) {
+			JSONObject o = el.getJSONObject(i), t = o.optJSONObject("tags"), c = o.optJSONObject("center");
+			if (t == null) continue;
+			boolean same = false;
+			for (String k : new String[]{"name", "name:tr", "short_name", "brand"}) same |= YoldaPlaceSuggest.fold(t.optString(k, "")).equals(want);
+			double a = ((c != null) ? c : o).optDouble("lat", Double.NaN), b = ((c != null) ? c : o).optDouble("lon", Double.NaN);
+			if (!same || want.isEmpty() || Double.isNaN(a) || Double.isNaN(b)) continue;
+			int m = (int) YoldaRadarCore.dist(s.lat(), s.lon(), a, b);
+			if ((best != null) && (best.meters() <= m)) continue;
+			List<String> p = new ArrayList<>();
+			String kind = sort(t), street = t.optString("addr:street", "").trim(), no = t.optString("addr:housenumber", "").trim();
+			if (!kind.isEmpty() && !YoldaPlaceSuggest.fold(s.name()).contains(YoldaPlaceSuggest.fold(kind))) p.add(kind);
+			if ("24/7".equals(t.optString("opening_hours"))) p.add("24 saat açık");
+			if (!street.isEmpty()) p.add(no.isEmpty() ? street : (street + " " + no));
+			String info = String.join(" · ", p);
+			best = new Spot(s.name(), s.lat(), s.lon(), m, info, hours(t, info), phone(t));
+		}
+		return best;
+	}
+
+	/** Dokunulan yerin bilgileri; bulunamazsa null. */
+	@Nullable
+	static Spot place(Spot s) throws Exception {
+		Exception last = null;
+		for (String u : OVERPASS) {
+			try {
+				return parsePlace(YoldaInfo.get(u + "?data=" + URLEncoder.encode(placeQuery(s.lat(), s.lon()), "UTF-8"), YoldaInfo.APP_UA), s);
+			} catch (Exception ex) {
+				last = ex;
+			}
+		}
+		throw (last != null) ? last : new java.io.IOException("Overpass yok");
+	}
+
+	/** Photon ters arama → "Bağdat Cd. 120, Kadıköy"; sokak da yer adı da yoksa null. */
+	@Nullable
+	static String parseAddress(String json) throws Exception {
+		JSONArray f = new JSONObject(json).optJSONArray("features");
+		JSONObject p = ((f == null) || (f.length() == 0)) ? null : f.getJSONObject(0).optJSONObject("properties");
+		if (p == null) return null;
+		String street = p.optString("street", "").trim(), no = p.optString("housenumber", "").trim(), name = p.optString("name", "").trim();
+		String first = !street.isEmpty() ? (no.isEmpty() ? street : (street + " " + no)) : name;
+		if (first.isEmpty()) return null;
+		for (String k : new String[]{"county", "city", "district", "state"}) {
+			String v = p.optString(k, "").trim();
+			if (!v.isEmpty() && !v.equals(first)) return first + ", " + v;
+		}
+		return first;
+	}
+
+	/** Haritada basılı tutulan noktanın adresi; bulunamazsa null. */
+	@Nullable
+	static String address(double la, double lo) throws Exception {
+		return parseAddress(YoldaPlaceSuggest.photonGet(String.format(Locale.ROOT, "https://photon.komoot.io/reverse?lat=%.5f&lon=%.5f&lang=default", la, lo), 8000, 12000));
+	}
+
 	/** Yer adını koordinata çevir (Photon; ulaşılamaz ya da boşsa telefonun adres araması). Bulunamazsa null. */
 	@Nullable
 	public static double[] geocode(String place, double la, double lo) throws Exception {

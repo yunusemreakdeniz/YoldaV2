@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(441, "28 Aralık", List.of("Haritada bir yere dokununca türü, adresi, açık mı kapalı mı olduğu ve telefonu gelir; basılı tuttuğun noktanın sokağı yazar",
+					"Konum kesin değilken haritada noktanın çevresinde yanılma payı dairesi görünür",
+					"Video ya da müzik açıkken Merhaba Yolda'nın tuttuğu bellek çok daha erken boşaltılıyor")),
 			new Note(440, "28 Aralık", List.of("Uyarılar Liquid camda: renk kutuyu boyamıyor, ışıkta, kenarda ve ilerleme çizgisinde; kısa bildirimler de aynı camdan",
 					"Manzaranın önünde kendi renginde saydam perde: arka plan sakin, yazılar önde. Gücünü Tema ekranından seç: Yok, Hafif, Dengeli",
 					"Saat, imza, tarih ve hava sağ üstteki düğmelerle aynı boyda bir camda",

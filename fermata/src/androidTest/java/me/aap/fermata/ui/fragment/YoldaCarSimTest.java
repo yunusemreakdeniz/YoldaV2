@@ -1782,6 +1782,12 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(6000); // kareler insin
 				navShot(nm + "_1kesif", "EXPLORE", fails);
+				onMain(a -> { // konum kesin değil: noktanın çevresinde yanılma payı
+					nav(a).mapForTest().setAccuracy(220);
+					return null;
+				});
+				android.os.SystemClock.sleep(500);
+				navShot(nm + "_1yanilma", "EXPLORE", fails);
 				mapCheck(nm + "_1kesif", false, fails);
 				onMain(a -> {
 					nav(a).spotsForTest(0, spots);
@@ -1797,6 +1803,12 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(4500);
 				navShot(nm + "_3onizleme", "PREVIEW", fails);
+				onMain(a -> { // haritada dokunulan yerin bilgisi yol hesaplandıktan sonra gelir
+					nav(a).knownForTest(new YoldaNearby.Spot("Ev", 41, 29, 12, "Eczane · Çınar Sokağı 4", "Mo-Su 00:01-23:58", "0216 000 00 00"));
+					return null;
+				});
+				android.os.SystemClock.sleep(500);
+				navShot(nm + "_3yer", "PREVIEW", fails);
 				onMain(a -> {
 					nav(a).tuneForTest(true);
 					return null;

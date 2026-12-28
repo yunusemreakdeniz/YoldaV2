@@ -475,12 +475,12 @@ public class NavFragment extends MainActivityFragment {
 
 			@Override
 			public void onHold(double lat, double lon) {
-				if ((mode == Mode.EXPLORE) || (mode == Mode.LIST)) go(String.format(Locale.ROOT, "%.6f,%.6f", lat, lon), "Seçilen yer", false);
+				if ((mode == Mode.EXPLORE) || (mode == Mode.LIST)) held(lat, lon);
 			}
 
 			@Override
 			public void onPlace(String name, double lat, double lon) {
-				if ((mode == Mode.EXPLORE) || (mode == Mode.LIST)) pick(new YoldaNearby.Spot(name, lat, lon, 0, ""));
+				if ((mode == Mode.EXPLORE) || (mode == Mode.LIST)) tapped(new YoldaNearby.Spot(name, lat, lon, 0, ""));
 			}
 
 			@Override
@@ -499,6 +499,7 @@ public class NavFragment extends MainActivityFragment {
 		root.addView(over, new FrameLayout.LayoutParams(-1, -1));
 		map.setCover(over);
 		double[] me = YoldaGuide.me();
+		map.setAccuracy(YoldaGuide.accuracy());
 		if (me != null) map.setMe(me[0], me[1], me[2]);
 		if (YoldaGuide.active()) mode = Mode.DRIVE;
 		else if (mirrors() && (mode != Mode.PREVIEW) && (mode != Mode.LIST)) mode = Mode.MIRROR;
@@ -1233,6 +1234,49 @@ public class NavFragment extends MainActivityFragment {
 		spot = s;
 	}
 
+	/** Haritadaki bir ada dokunuldu: yol hesaplanırken türü, saatleri ve telefonu da bulunur. */
+	private void tapped(YoldaNearby.Spot s) {
+		pick(s);
+		if (google()) return;
+		String d = target;
+		NET.submit(() -> {
+			try {
+				YoldaNearby.Spot f = YoldaNearby.place(s);
+				if (f != null) App.get().getHandler().post(() -> known(d, f, null));
+			} catch (Throwable ex) {
+				Log.d(ex, "Yerin bilgileri alınamadı");
+			}
+		});
+	}
+
+	/** Haritaya basılı tutuldu: adı sokağı olur. */
+	private void held(double lat, double lon) {
+		go(String.format(Locale.ROOT, "%.6f,%.6f", lat, lon), "Seçilen yer", false);
+		if (google()) return;
+		String d = target;
+		NET.submit(() -> {
+			try {
+				String ad = YoldaNearby.address(lat, lon);
+				if (ad != null) App.get().getHandler().post(() -> known(d, null, ad));
+			} catch (Throwable ex) {
+				Log.d(ex, "Adres alınamadı");
+			}
+		});
+	}
+
+	/** Seçili yerin ayrıntısı geldi; bu arada başka yer seçildiyse atılır. */
+	private void known(String dest, @Nullable YoldaNearby.Spot s, @Nullable String name) {
+		if (!isAdded() || (mode != Mode.PREVIEW) || !dest.equals(target)) return;
+		if (s != null) spot = s;
+		if (name != null) targetName = name;
+		if (!tuning && !along) refreshPreview();
+	}
+
+	@VisibleForTesting
+	void knownForTest(YoldaNearby.Spot s) {
+		known(target, s, null);
+	}
+
 	/** Bilgi satırı: önce açık mı ({@code after} saniye sonra oraya varınca), sonra bilinenler. */
 	@Nullable
 	private static CharSequence about(YoldaNearby.Spot s, int after) {
@@ -1266,6 +1310,7 @@ public class NavFragment extends MainActivityFragment {
 	/** Önizlenen yerin saatleri ve telefonu. */
 	private void placeFacts(Context ctx, LinearLayout info, int after) {
 		if (spot == null) return;
+		if (!spot.info().isEmpty()) fact(ctx, info, R.drawable.yi_place, accent(ctx), spot.info());
 		YoldaHours.State h = YoldaHours.at(spot.hours(), java.time.LocalDateTime.now(), after);
 		int rest = (h == null) ? -1 : h.text().indexOf(" · "); // ilk bölümü adın altında yazıyor
 		if (rest > 0) fact(ctx, info, R.drawable.yi_clock, tone(h), h.text().substring(rest + 3, rest + 4).toUpperCase(new Locale("tr")) + h.text().substring(rest + 4));
@@ -2164,6 +2209,7 @@ public class NavFragment extends MainActivityFragment {
 			return;
 		}
 		if (me == null) return;
+		map.setAccuracy(YoldaGuide.accuracy());
 		map.setMe(me[0], me[1], me[2]);
 		if (!waiting) return;
 		waiting = false;

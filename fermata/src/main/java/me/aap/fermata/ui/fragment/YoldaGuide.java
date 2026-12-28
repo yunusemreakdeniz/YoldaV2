@@ -692,7 +692,10 @@ public final class YoldaGuide {
 					Location x = l.getLastKnownLocation(pr);
 					if ((x != null) && ((last == null) || (x.getTime() > last.getTime()))) last = x;
 				}
-				if ((last != null) && Double.isNaN(lat)) seen(last.getLatitude(), last.getLongitude(), -1);
+				if ((last != null) && Double.isNaN(lat)) {
+					seen(last.getLatitude(), last.getLongitude(), -1);
+					accuracy = last.hasAccuracy() ? last.getAccuracy() : 0;
+				}
 			} else if ((watchers == 0) && (lm != null)) {
 				lm.removeUpdates(GPS);
 				lm = null;
@@ -704,6 +707,13 @@ public final class YoldaGuide {
 
 	/** Son bilinen yer (radar kapalı olsa da). */
 	private static double lat = Double.NaN, lon = Double.NaN, head = -1;
+
+	private static float accuracy;
+
+	/** Konumun yanılma payı (m); bilinmiyorsa 0. */
+	public static float accuracy() {
+		return accuracy;
+	}
 
 	/** {enlem, boylam, yön}; bilinmiyorsa null. */
 	@Nullable
@@ -722,6 +732,7 @@ public final class YoldaGuide {
 		@Override
 		public void onLocationChanged(Location l) {
 			if (YoldaRadar.ignoreGps) return;
+			accuracy = l.hasAccuracy() ? l.getAccuracy() : 0;
 			feed(App.get(), l.getLatitude(), l.getLongitude(), l.hasSpeed() ? l.getSpeed() : 0, l.hasBearing() ? l.getBearing() : -1);
 		}
 
@@ -756,6 +767,7 @@ public final class YoldaGuide {
 		stop();
 		lat = lon = Double.NaN;
 		head = roamHead = -1;
+		accuracy = 0;
 		roamAt = 0;
 		roam = null;
 	}

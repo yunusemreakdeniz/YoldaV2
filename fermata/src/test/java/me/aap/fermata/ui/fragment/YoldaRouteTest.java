@@ -171,6 +171,30 @@ public class YoldaRouteTest {
 	}
 
 	@Test
+	public void dokunulanYerinBilgisi() throws Exception {
+		YoldaNearby.Spot s = new YoldaNearby.Spot("Şifa Eczanesi", 41, 29, 0, "");
+		String js = "{\"elements\":[{\"lat\":41.0001,\"lon\":29.0,\"tags\":{\"name\":\"Komşu Kafe\",\"amenity\":\"cafe\",\"phone\":\"+90 216 111 11 11\"}},"
+				+ "{\"lat\":41.0002,\"lon\":29.0,\"tags\":{\"name\":\"ŞİFA ECZANESİ\",\"amenity\":\"pharmacy\",\"addr:street\":\"Çınar Sokağı\",\"addr:housenumber\":\"4\","
+				+ "\"opening_hours\":\"Mo-Sa 09:00-19:00\",\"phone\":\"+90 216 222 22 22\"}}]}";
+		YoldaNearby.Spot r = YoldaNearby.parsePlace(js, s);
+		assertEquals("ad zaten eczane diyor", "Çınar Sokağı 4", r.info());
+		assertEquals("Mo-Sa 09:00-19:00", r.hours());
+		assertEquals("+90 216 222 22 22", r.phone());
+		assertEquals("yeri değişmez", 41, r.lat(), 0);
+		assertNull("komşunun bilgisi yazılmaz", YoldaNearby.parsePlace(js, new YoldaNearby.Spot("Başka Yer", 41, 29, 0, "")));
+		assertEquals("Kafe", YoldaNearby.parsePlace(js.replace("Komşu Kafe", "Çardak"), new YoldaNearby.Spot("Çardak", 41, 29, 0, "")).info());
+	}
+
+	@Test
+	public void basiliTutulanAdres() throws Exception {
+		String a = "{\"features\":[{\"properties\":{", b = "}}]}";
+		assertEquals("Bağdat Caddesi 120, Kadıköy", YoldaNearby.parseAddress(a + "\"street\":\"Bağdat Caddesi\",\"housenumber\":\"120\",\"county\":\"Kadıköy\",\"state\":\"İstanbul\"" + b));
+		assertEquals("Moda Parkı, İstanbul", YoldaNearby.parseAddress(a + "\"name\":\"Moda Parkı\",\"state\":\"İstanbul\"" + b));
+		assertNull(YoldaNearby.parseAddress(a + "\"state\":\"İstanbul\"" + b));
+		assertNull(YoldaNearby.parseAddress("{\"features\":[]}"));
+	}
+
+	@Test
 	public void yakindakiYerler() throws Exception {
 		String js = "{\"elements\":[{\"lat\":41.01,\"lon\":29.0,\"tags\":{\"amenity\":\"fuel\",\"brand\":\"Opet\",\"opening_hours\":\"24/7\"}},"
 				+ "{\"center\":{\"lat\":41.001,\"lon\":29.0},\"tags\":{\"name\":\"Kıyı Petrol\",\"brand\":\"Shell\"}},{\"lat\":41.02,\"lon\":29.0},{\"type\":\"way\"}]}";
