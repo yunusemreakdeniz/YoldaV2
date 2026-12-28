@@ -33,7 +33,8 @@ public final class YoldaScrim extends Drawable {
 		android.graphics.RadialGradient g = new android.graphics.RadialGradient(0, 0, 1, new int[]{color, YoldaStyle.alpha(color, (color >>> 24) / 255f * .6f), color & 0xFFFFFF},
 				new float[]{0f, .55f, 1f}, Shader.TileMode.CLAMP);
 		android.graphics.Matrix m = new android.graphics.Matrix();
-		m.setScale(b.width() * .5f, b.height() * .5f);
+		m.setScale(b.width() * .42f, // solda da kenarı görünmeden biter
+				 b.height() * .5f);
 		m.postTranslate(b.left + b.width() * .42f, b.exactCenterY());
 		g.setLocalMatrix(m);
 		p.setShader(g);

@@ -85,6 +85,12 @@ public final class YoldaRoute {
 	}
 
 	/** "1,2 km sonra yavaş trafik, +4 dk"; içindeyken "Yavaş trafik, 800 m daha". */
+	/** Dar yer için kısası: "Yol çalışması, +4 dk". */
+	static String slowShort(Slow s) {
+		String n = s.name();
+		return n.substring(0, 1).toUpperCase(new java.util.Locale("tr")) + n.substring(1) + ((s.delay() >= 60) ? (", +" + time(s.delay())) : "");
+	}
+
 	static String slowText(Slow s, int at) {
 		String n = s.name();
 		if (s.from() > at + 30) return dist(s.from() - at) + " sonra " + n + ((s.delay() >= 60) ? (", +" + time(s.delay())) : "");

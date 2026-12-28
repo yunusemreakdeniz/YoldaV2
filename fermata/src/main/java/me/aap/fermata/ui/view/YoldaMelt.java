@@ -82,10 +82,12 @@ public final class YoldaMelt extends Drawable {
 		g.setShader(new LinearGradient(0, h * .40f, 0, h, new int[]{0x000A0608, 0xB00A0608, 0xD90A0608}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP));
 		c.drawRect(0, 0, w, h, g);
 		// yazının başladığı yerde kapak artık koyu ve soluk: beyaz kapakta da ad okunur
-		g.setShader(new LinearGradient(w * .42f, 0, w, 0, new int[]{0x000A0608, 0x990A0608, 0xB30A0608}, new float[]{0, .45f, 1}, Shader.TileMode.CLAMP));
+		g.setShader(new LinearGradient(w * .30f, 0, w, 0, new int[]{0x000A0608, 0x4D0A0608, 0x990A0608, 0xB30A0608}, new float[]{0, .28f, .56f, 1}, Shader.TileMode.CLAMP));
 		c.drawRect(0, 0, w, h, g);
 		g.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-		g.setShader(new LinearGradient(0, 0, w, 0, new int[]{0xFF000000, 0xFF000000, 0x8C000000, 0x33000000, 0}, new float[]{0, .38f, .62f, .82f, .98f}, Shader.TileMode.CLAMP));
+		g.setShader(new LinearGradient(0, 0, w, 0, new int[]{0xFF000000, 0xFF000000, 0xE0000000, 0x8C000000, 0x33000000, 0}, new float[]{0, .28f, .42f, .62f, .82f, .98f}, Shader.TileMode.CLAMP));
+		c.drawRect(0, 0, w, h, g);
+		g.setShader(new LinearGradient(0, h * .84f, 0, h, 0xFF000000, 0, Shader.TileMode.CLAMP)); // altta da kutu kenarı kalmaz
 		c.drawRect(0, 0, w, h, g);
 		return out;
 	}

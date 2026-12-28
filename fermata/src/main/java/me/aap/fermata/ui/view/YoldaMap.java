@@ -108,6 +108,8 @@ public final class YoldaMap extends View {
 	private static final class Line {
 		final YoldaRoute.Plan plan;
 		final double[] x, y;
+		/** Süre baloncuğunun durduğu nokta (yolun ötekilerden en uzak yeri); -1: henüz seçilmedi. */
+		int tag = -1;
 
 		Line(YoldaRoute.Plan p) {
 			plan = p;
@@ -671,6 +673,10 @@ public final class YoldaMap extends View {
 	@Nullable
 	private YoldaRoute.Plan altAt(float x, float y) {
 		if (driving || (main == null)) return null;
+		for (int i = 0; i < tags.size(); i++) {
+			float[] r = tags.get(i);
+			if ((x > r[0] - 8 * d) && (x < r[2] + 8 * d) && (y > r[1] - 10 * d) && (y < r[3] + 10 * d)) return (tagged.get(i) == main.plan) ? null : tagged.get(i);
+		}
 		double[] w = world(x, y);
 		double px = w[0], py = w[1], r = 26 * d / size(cur.zoom);
 		if (near(main, px, py) < r / 2) return null;
@@ -682,6 +688,70 @@ public final class YoldaMap extends View {
 			best = n;
 		}
 		return (best == null) ? null : best.plan;
+	}
+
+	/** Önizlemede yolların süre baloncukları: her biri kendi yolunun ötekilerden ayrıldığı yerde (dokununca o yol seçilir). */
+	private final List<float[]> tags = new ArrayList<>();
+	private final List<YoldaRoute.Plan> tagged = new ArrayList<>();
+	private final Paint tagInk = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+	/** {@code n} yolunun, {@code rest} yollarına en uzak noktası; uçlardan %12 içeride. Uzun yolda seyrek bakılır. */
+	private static int apart(Line n, List<Line> rest) {
+		int len = n.x.length, lo = len * 12 / 100, hi = Math.max(lo + 1, len - lo), step = Math.max(1, (hi - lo) / 48), best = len / 2;
+		double far = -1;
+		for (int i = lo; i < hi; i += step) {
+			double m = Double.MAX_VALUE;
+			for (Line o : rest) {
+				if (o == n) continue;
+				int st = Math.max(1, o.x.length / 400);
+				for (int k = 0; k < o.x.length; k += st) m = Math.min(m, Math.hypot(n.x[i] - o.x[k], n.y[i] - o.y[k]));
+			}
+			if (m <= far) continue;
+			far = m;
+			best = i;
+		}
+		return best;
+	}
+
+	private void tags(Canvas c) {
+		tags.clear();
+		tagged.clear();
+		if (driving || (main == null) || alts.isEmpty()) return;
+		List<Line> all = new ArrayList<>(alts);
+		all.add(main); // seçili yolunki en üstte
+		boolean paid = false, free = false;
+		for (Line n : all) {
+			paid |= n.plan.paid();
+			free |= !n.plan.paid();
+		}
+		tagInk.setTextSize(15 * d);
+		tagInk.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+		tagInk.setTextAlign(Paint.Align.CENTER);
+		for (int i = all.size() - 1; i >= 0; i--) { // yer önce seçili yolun
+			Line n = all.get(i);
+			if (n.tag < 0) n.tag = apart(n, all);
+			screen(n.x[n.tag], n.y[n.tag]);
+			if (off(0)) continue;
+			String s = YoldaRoute.time(n.plan.seconds()) + ((paid && free && n.plan.paid()) ? " ₺" : "");
+			float w = tagInk.measureText(s) / 2 + 11 * d, h = 14 * d, x = p2[0], y = p2[1];
+			boolean hit = false;
+			for (float[] o : tags) hit |= (x - w < o[2] + 4 * d) && (x + w > o[0] - 4 * d) && (y - h < o[3] + 4 * d) && (y + h > o[1] - 4 * d);
+			if (hit) y += 2 * h + 6 * d; // aynı yerdeyse altına
+			tags.add(new float[]{x - w, y - h, x + w, y + h});
+			tagged.add(n.plan);
+			boolean on = n == main;
+			fill.setColor(0x59000000);
+			c.drawRoundRect(x - w - d, y - h + d, x + w + d, y + h + 2.5f * d, h, h, fill);
+			fill.setColor(on ? 0xFFFFFFFF : 0xF02A2F36);
+			c.drawRoundRect(x - w, y - h, x + w, y + h, h, h, fill);
+			tagInk.setColor(on ? 0xFF14171C : 0xFFF2F4F7);
+			c.drawText(s, x, y - (tagInk.ascent() + tagInk.descent()) / 2, tagInk);
+		}
+	}
+
+	/** Süre baloncukları: {sol, üst, sağ, alt} (testler). */
+	public List<float[]> tagsForTest() {
+		return tags;
 	}
 
 	private static double near(Line n, double x, double y) {
@@ -1532,7 +1602,7 @@ public final class YoldaMap extends View {
 	private int hash;
 
 	private int coverHash() {
-		hash = marks.size() * 3 + spots.size() * 7 + ((chosen == null) ? 0 : chosen.hashCode());
+		hash = marks.size() * 3 + tags.size() * 13 + spots.size() * 7 + ((chosen == null) ? 0 : chosen.hashCode());
 		if (cover != null) for (int i = 0; i < cover.getChildCount(); i++) covers(cover.getChildAt(i), v -> hash = hash * 31 + v.getTop() * 7 + v.getWidth() * 3 + v.getHeight());
 		return hash;
 	}
@@ -1578,6 +1648,7 @@ public final class YoldaMap extends View {
 			for (YoldaRoute.Stop st : main.plan.stops()) if (!driving || (passed < st.at())) spot(out, wx(st.lon()), wy(st.lat()), 15, 38);
 			if (!driving) spot(out, main.x[0], main.y[0], 12, 12);
 		}
+		if (!driving) out.addAll(tags);
 		for (YoldaNearby.Spot s : spots) spot(out, wx(s.lon()), wy(s.lat()), 15, 38);
 		if (!driving) for (Mark k : marks) spot(out, wx(k.lon), wy(k.lat), 17, 17);
 		if (!Double.isNaN(meLat)) spot(out, wx(meLon), wy(meLat), driving ? 28 : 13, driving ? 28 : 13);
@@ -1637,6 +1708,7 @@ public final class YoldaMap extends View {
 			screen(main.x[n], main.y[n]);
 			if (!off(60)) drop(c, p2[0], p2[1], null, 1.15f);
 		}
+		tags(c);
 		places(c);
 		if (chosen != null) {
 			screen(wx(chosen.lon()), wy(chosen.lat()));

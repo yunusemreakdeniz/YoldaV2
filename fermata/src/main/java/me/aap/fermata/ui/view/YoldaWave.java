@@ -64,14 +64,14 @@ public final class YoldaWave extends View {
 			int a = p.getAlpha(), mid = n / 2, seg = (amp <= 0f) ? 0 : Math.max(2, Math.min(90, (int) Math.ceil((x - l) / (wl / 14f))));
 			if (seg > 0) {
 				if (pts.length < seg * 4) pts = new float[seg * 4];
-				float len = x - l;
+				float len = x - l, open = Math.min(1f, amp * 6), high = open * (.40f + .60f * amp); // sessiz yerde de teller ayrı durur
 				for (int s = 0; s < n; s++) {
 					int off = Math.abs(s - mid);
 					float px = l, py = y;
 					for (int i = 1; i <= seg; i++) {
 						float t = len * i / seg, edge = Math.max(0f, Math.min(1f, Math.min(t, len - t) / wl));
 						float swell = .66f + .34f * (float) Math.sin(t / wl * 2.1f + phase * .21f);
-						float nx = l + t, ny = y + ((s - mid) * gap + (float) Math.sin(t / wl * 2 * Math.PI - phase + s * .34f) * h * (1 - .13f * off) * swell) * amp * edge;
+						float nx = l + t, ny = y + ((s - mid) * gap * open + (float) Math.sin(t / wl * 2 * Math.PI - phase + s * .34f) * h * (1 - .13f * off) * swell * high) * edge;
 						int o = (i - 1) * 4;
 						pts[o] = px;
 						pts[o + 1] = py;

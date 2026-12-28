@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(448, "28 Aralık", List.of("Oynatıcıdaki ince dalgalar sessiz bölümde de ayrı ayrı görünür; kapak sağa ve alta doğru daha yumuşak erir",
+					"Yola çıkmadan önce haritadaki her yolun üstünde süresi yazar, ücretli olanda ₺ var; üstüne dokununca o yol seçilir",
+					"Alçak araç ekranında radar ve yol çalışması kaydırmadan görünür")),
 			new Note(447, "28 Aralık", List.of("Arka plan daha sakin: manzaranın önündeki perde koyulaştı. Koyuluğunu Ayarlar → Görünüm → Perde koyuluğu'ndan seç: Yok, Hafif, Dengeli, Koyu, Daha koyu",
 					"Araç ekranında sol ve sağ sütun biraz dar, ortadaki şarkıya daha çok yer var",
 					"Tek Cam oynatıcısı yenilendi: kapak kutusuz, sağa doğru manzarada erir; çalınan kısım ince bir dalga demeti, altında geçen ve toplam süre",

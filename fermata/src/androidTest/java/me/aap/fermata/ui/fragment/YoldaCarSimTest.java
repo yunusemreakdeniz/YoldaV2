@@ -1964,6 +1964,21 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(4500);
 				navShot(nm + "_3onizleme", "PREVIEW", fails);
+				String tag = onMain(a -> { // her yolun süresi haritada, üst üste binmeden; dokununca o yol seçilir
+					me.aap.fermata.ui.view.YoldaMap m = nav(a).mapForTest();
+					List<float[]> g = new ArrayList<>(m.tagsForTest());
+					if (g.size() != plans.size()) return "süre baloncuğu " + g.size() + ", yol " + plans.size();
+					for (int i = 0; i < g.size(); i++) {
+						float[] r = g.get(i);
+						if ((r[0] < 0) || (r[1] < 0) || (r[2] > m.getWidth()) || (r[3] > m.getHeight())) return "baloncuk ekrandan taşıyor";
+						for (int j = 0; j < i; j++) {
+							float[] o = g.get(j);
+							if ((r[0] < o[2]) && (r[2] > o[0]) && (r[1] < o[3]) && (r[3] > o[1])) return "baloncuklar üst üste";
+						}
+					}
+					return "";
+				});
+				if (!tag.isEmpty()) fails.add(nm + "_3onizleme: " + tag);
 				// yakınlaşınca yol çizgisi kaybolmaz: çizilen parça ekrana göre kırpılır (sığmayan çizgiyi ekran kartı çizmiyordu)
 				lineCheck(nm + "_3yakin", p, 3200, fails);
 				onMain(a -> {

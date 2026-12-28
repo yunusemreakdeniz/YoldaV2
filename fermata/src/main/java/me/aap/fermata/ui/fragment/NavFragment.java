@@ -2000,7 +2000,8 @@ public class NavFragment extends MainActivityFragment {
 		YoldaRoute.Plan a = plans.get(sel);
 		LinearLayout r = YoldaKit.hbox(ctx);
 		String[] tm = split(YoldaRoute.time(a.seconds()));
-		TextView big = YoldaKit.big(ctx, tm[0], tm[1], 44);
+		boolean low = root.getHeight() < dp(420); // alçak araç ekranı: radar ve yol çalışması kaydırmadan görünsün
+		TextView big = YoldaKit.big(ctx, tm[0], tm[1], low ? 38 : 44);
 		big.setSingleLine(true);
 		r.addView(big, new LinearLayout.LayoutParams(0, -2, 1f));
 		LinearLayout ar = YoldaKit.vbox(ctx);
@@ -2012,18 +2013,18 @@ public class NavFragment extends MainActivityFragment {
 		r.addView(ar);
 		info.addView(r);
 		LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(7));
-		bl.topMargin = dp(8);
-		bl.bottomMargin = dp(8);
+		bl.topMargin = bl.bottomMargin = dp(low ? 5 : 8);
 		info.addView(new Bar(ctx, a, accent(ctx)), bl);
 		info.addView(YoldaKit.text(ctx, YoldaRoute.dist(a.meters()) + (a.via().isEmpty() ? "" : (" · " + a.via())) + (!a.live() ? " · trafik hariç" : (a.delay() < 60) ? " · trafik açık"
 				: (" · trafik +" + YoldaRoute.time(a.delay()))), 15, false, 0xE6FFFFFF));
 		String paid = toll(a, YoldaRoute.avoid(ctx).toll());
-		boolean onTiles = (plans.size() > 1) && tileNote(plans, sel).startsWith("Ücret"); // kutuda zaten yazıyor
+		boolean onTiles = (plans.size() > 1) && (tileNote(plans, sel).startsWith("Ücret") || tileNote(plans, sel).startsWith("₺")); // kutuda zaten yazıyor
 		if ((paid != null) && !onTiles) fact(ctx, info, R.drawable.yi_currency, a.paid() ? 0xFFFFC44D : 0xFF4ADE80, paid);
 		int n = a.cams().size();
 		fact(ctx, info, R.drawable.yi_camera, (n > 0) ? 0xFFFF6B5E : 0xFF4ADE80, (n == 0) ? "Yolda radar yok" : (n + " radar · ilki " + YoldaRoute.dist(a.cams().get(0).at())));
 		YoldaRoute.Slow z = YoldaRoute.slow(a, 0);
-		if ((z != null) && !z.why().isEmpty()) fact(ctx, info, R.drawable.yi_traffic, 0xFFFFC02E, YoldaRoute.slowText(z, 0));
+		if ((z != null) && !z.why().isEmpty()) fact(ctx, info, R.drawable.yi_traffic, 0xFFFFC02E, low ? YoldaRoute.slowShort(z) : YoldaRoute.slowText(z, 0));
+		if (low) for (int i = 0; i < info.getChildCount(); i++) if (info.getChildAt(i).getTag() == FACT) ((LinearLayout.LayoutParams) info.getChildAt(i).getLayoutParams()).topMargin = dp(5);
 		String w = weatherOf();
 		if (w != null) fact(ctx, info, R.drawable.yi_rain, 0xFF8EC5FF, w);
 		placeFacts(ctx, info, a.seconds());
@@ -2062,7 +2063,7 @@ public class NavFragment extends MainActivityFragment {
 		for (int i = 0; i < plans.size(); i++) {
 			int k = i;
 			boolean on = i == sel;
-			String tm = YoldaRoute.time(plans.get(i).seconds()), nt = tileNote(plans, i);
+			String tm = YoldaRoute.time(plans.get(i).seconds()), nt = tileNote(plans, i); // "₺ O-4"
 			LinearLayout t = YoldaKit.vbox(ctx);
 			t.setGravity(Gravity.CENTER);
 			t.setPadding(dp(3), 0, dp(3), 0);
@@ -2076,7 +2077,7 @@ public class NavFragment extends MainActivityFragment {
 			b.setGravity(Gravity.CENTER);
 			t.addView(a, new LinearLayout.LayoutParams(-1, -2));
 			t.addView(b, new LinearLayout.LayoutParams(-1, -2));
-			t.setContentDescription((i + 1) + ". yol, " + tm + ", " + nt + (on ? ", seçili" : ""));
+			t.setContentDescription((i + 1) + ". yol, " + tm + ", " + nt.replace("₺", "ücretli,") + (on ? ", seçili" : ""));
 			t.setClickable(true);
 			t.setOnClickListener(v -> {
 				YoldaStyle.haptic(v);
@@ -2101,7 +2102,17 @@ public class NavFragment extends MainActivityFragment {
 			paid |= p.paid();
 			free |= !p.paid() && (p.toll() >= 0);
 		}
-		if (paid && free) return l.get(i).paid() ? "Ücretli" : "Ücretsiz";
+		if (paid && free) {
+			if (!l.get(i).paid()) return "Ücretsiz";
+			String via = l.get(i).via(); // birden çok ücretli yol: hangisi olduğu ana yolunun koduyla ayrılır
+			int same = 0, twin = 0;
+			for (YoldaRoute.Plan p : l) {
+				if (!p.paid()) continue;
+				same++;
+				if (via.equals(p.via())) twin++;
+			}
+			return ((same > 1) && (twin == 1) && !via.isEmpty() && (via.length() <= 6)) ? ("₺ " + via) : "Ücretli";
+		}
 		int min = Integer.MAX_VALUE;
 		for (YoldaRoute.Plan p : l) min = Math.min(min, p.seconds());
 		int d = Math.round((l.get(i).seconds() - min) / 60f);
@@ -2169,8 +2180,11 @@ public class NavFragment extends MainActivityFragment {
 		r.addView(t, lp);
 		LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
 		rl.topMargin = dp(8);
+		r.setTag(FACT);
 		to.addView(r, rl);
 	}
+
+	private static final Object FACT = "yolda_fact";
 
 	/** Yolda ilk yağışlı durak ("Bolu'da yağmur · 14:20"); yoksa null. */
 	@Nullable

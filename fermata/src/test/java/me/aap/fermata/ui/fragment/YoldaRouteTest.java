@@ -331,6 +331,11 @@ public class YoldaRouteTest {
 		assertEquals(3, f.size());
 		assertEquals("Ücretli", NavFragment.tileNote(f, 0));
 		assertEquals("Ücretsiz", NavFragment.tileNote(f, 2));
+		YoldaRoute.Plan o1 = with(1600, 5000), named = new YoldaRoute.Plan("Ev", o1.pts(), o1.cum(), o1.meters(), 1600, 0, true, o1.steps(), List.of(), List.of(), 5000, "O-1");
+		List<YoldaRoute.Plan> two = List.of(with(1500, 8000), named, with(4000, 0));
+		assertEquals("iki ücretli yol adıyla ayrılır", "₺ O-4", NavFragment.tileNote(two, 0));
+		assertEquals("₺ O-1", NavFragment.tileNote(two, 1));
+		assertEquals("Ücretsiz", NavFragment.tileNote(two, 2));
 		assertFalse("ücretsizi zaten var", YoldaRoute.needsFree(f));
 		assertEquals("ücretsizi de ücretliyse eklenmez", 2, YoldaRoute.withFree(t, List.of(with(3000, 7000))).size());
 		assertEquals("En hızlı", NavFragment.tileNote(t, 0));
