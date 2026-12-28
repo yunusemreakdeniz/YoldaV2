@@ -124,6 +124,12 @@ public final class YoldaWelcome {
 		return prefs(ctx).getBoolean(ONCE, true);
 	}
 
+	/** Kayıtlı doğum günü "GG.AA" olarak; yoksa boş. */
+	public static String birthday(Context ctx) {
+		String b = prefs(ctx).getString(BIRTHDAY, "");
+		return (b.length() == 5) ? (b.substring(3) + "." + b.substring(0, 2)) : "";
+	}
+
 	/** Doğum günü ("GG.AA"); geçersizse silinir. */
 	public static void setBirthday(Context ctx, @Nullable String ddmm) {
 		prefs(ctx).edit().putString(BIRTHDAY, parseBirthday(ddmm)).apply();

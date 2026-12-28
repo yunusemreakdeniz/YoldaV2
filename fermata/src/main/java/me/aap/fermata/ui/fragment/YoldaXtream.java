@@ -5,10 +5,8 @@ import android.net.Uri;
 
 import androidx.annotation.Nullable;
 
-import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.YoldaStyle;
-import me.aap.utils.ui.UiUtils;
 
 /**
  * Xtream Codes kaynağı (Mola'dan): sunucu, kullanıcı adı ve şifreyle IPTV sağlayıcısının kanal listesi (M3U)
@@ -44,27 +42,19 @@ public final class YoldaXtream {
 		return server(server) + "/xmltv.php?username=" + Uri.encode(user.trim()) + "&password=" + Uri.encode(pass.trim());
 	}
 
-	/** Menüden: sunucu → kullanıcı → şifre sorulur, kaynak eklenir. */
-	public static void ask(MainActivityDelegate a) {
+	/** Kaynağı ekler; sonuç bildirimle gelir. TV eklentisi hazır değilse false. */
+	static boolean add(MainActivityDelegate a, String srv, String user, String pass) {
 		Context ctx = a.getContext();
 		Adder ad = adder;
 		if (ad == null) {
 			YoldaStyle.toast(ctx, "TV eklentisi hazır değil: önce TV ekranını bir kez aç");
-			return;
+			return false;
 		}
-		UiUtils.queryText(ctx, R.string.yolda_xtream_server, R.drawable.yi_tv).onSuccess(srv -> {
-			if ((srv == null) || srv.trim().isEmpty()) return;
-			UiUtils.queryText(ctx, R.string.yolda_xtream_user, R.drawable.yi_edit).onSuccess(user -> {
-				if ((user == null) || user.trim().isEmpty()) return;
-				UiUtils.queryText(ctx, R.string.yolda_xtream_pass, R.drawable.yi_edit).onSuccess(pass -> {
-					if ((pass == null) || pass.isEmpty()) return;
-					String host = Uri.parse(server(srv)).getHost();
-					String name = "Xtream · " + ((host != null) ? host : "IPTV");
-					YoldaLog.add("Xtream kaynağı ekleniyor: " + host); // kullanıcı / şifre günlüğe yazılmaz
-					ad.add(name, m3uUrl(srv, user, pass), epgUrl(srv, user, pass), ok -> YoldaStyle.toast(ctx,
-							ok ? (name + " eklendi; kanallar TV'de") : "Xtream listesi alınamadı: sunucu, kullanıcı ya da şifre yanlış olabilir"));
-				});
-			});
-		});
+		String host = Uri.parse(server(srv)).getHost();
+		String name = "Xtream · " + ((host != null) ? host : "IPTV");
+		YoldaLog.add("Xtream kaynağı ekleniyor: " + host); // kullanıcı / şifre günlüğe yazılmaz
+		ad.add(name, m3uUrl(srv, user, pass), epgUrl(srv, user, pass), ok -> YoldaStyle.toast(ctx,
+				ok ? (name + " eklendi; kanallar TV'de") : "Xtream listesi alınamadı: sunucu, kullanıcı ya da şifre yanlış olabilir"));
+		return true;
 	}
 }

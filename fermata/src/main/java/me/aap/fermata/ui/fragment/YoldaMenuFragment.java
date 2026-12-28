@@ -54,7 +54,7 @@ import me.aap.utils.ui.fragment.ActivityFragment;
 public class YoldaMenuFragment extends MainActivityFragment {
 	/** Bölümler. */
 	public static final String HOME = "", LOOK = "gorunum", VOICE = "ses", PLAY = "oynatma", CAR = "arac", ACCOUNTS = "hesaplar",
-			REPAIR = "onarim", NEWS = "yenilikler", ABOUT = "hakkinda", PRIVACY = "gizlilik", LICENSES = "lisans", PICK = "secim", LOG = "gunluk";
+			REPAIR = "onarim", NEWS = "yenilikler", ABOUT = "hakkinda", PRIVACY = "gizlilik", LICENSES = "lisans", PICK = "secim", LOG = "gunluk", FORM = "giris";
 	static final String SOURCE = "https://github.com/yunusemreakdeniz/YoldaV2";
 	private static final int GOOD = 0xFF9BE3B0, WARN = 0xFFFFC46B;
 
@@ -75,6 +75,14 @@ public class YoldaMenuFragment extends MainActivityFragment {
 
 	/** Açık seçimler, en üstteki görünen; her çizimde baştan kurulur ki durumları güncel olsun. */
 	private final ArrayDeque<java.util.function.Supplier<Choice>> picks = new ArrayDeque<>();
+
+	/** Yazı girişi sayfası. {@code values} yazdıkça dolar ki ekran dönünce yazılan kaybolmasın; {@code site}: anahtarın alındığı adres. */
+	private record Form(String title, String note, @Nullable String site, boolean code, String[] labels, String[] hints, String[] values, String button,
+											java.util.function.Predicate<String[]> done, @Nullable Runnable remove) {
+	}
+
+	@Nullable
+	private Form form;
 	private String page = HOME;
 	private boolean keep;
 	private FrameLayout root;
@@ -139,10 +147,11 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		leavePicks();
 	}
 
-	/** Seçim sayfası ekranla birlikte kapanır (kurulurkenki ekranı tutar): ait olduğu bölüme dönülür. */
+	/** Seçim ve giriş sayfası ekranla birlikte kapanır (kurulurkenki ekranı tutar): ait olduğu bölüme dönülür. */
 	private void leavePicks() {
 		picks.clear();
-		while (PICK.equals(page)) page = trail.isEmpty() ? HOME : trail.pop();
+		form = null;
+		while (PICK.equals(page) || FORM.equals(page)) page = trail.isEmpty() ? HOME : trail.pop();
 	}
 
 	private void go(String to) {
@@ -170,6 +179,10 @@ public class YoldaMenuFragment extends MainActivityFragment {
 
 	private void back() {
 		if (PICK.equals(page) && !picks.isEmpty()) picks.pop();
+		if (FORM.equals(page)) {
+			hideKeyboard();
+			form = null;
+		}
 		turn(trail.isEmpty() ? HOME : trail.pop());
 	}
 
@@ -254,6 +267,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			case LICENSES -> licenses(ctx);
 			case LOG -> log(ctx, a);
 			case PICK -> choose(ctx);
+			case FORM -> fill(ctx, a);
 			default -> home(ctx, a);
 		}
 	}
@@ -439,7 +453,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			LinearLayout r = YoldaKit.row(ctx, 0, 0, name, sub, right, v -> {
 				YoldaStyle.haptic(v);
 				c.pick().accept(n);
-				if (!c.deeper() && isAdded()) back();
+				if (!c.deeper() && isAdded() && PICK.equals(page)) back(); // seçim bir giriş sayfası açtıysa o kalır
 			});
 			if (c.arts() != null) {
 				ImageView art = new ImageView(ctx);
@@ -452,6 +466,116 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			rows.add(r);
 		}
 		group(ctx, c.title(), c.note(), rows);
+	}
+
+	private void write(Form f) {
+		form = f;
+		go(FORM);
+	}
+
+	/** Giriş sayfası: her alanın adı üstünde; telefonda kopyalanan metin tek dokunuşla yapışır. */
+	private void fill(Context ctx, MainActivityDelegate a) {
+		Form f = java.util.Objects.requireNonNull(form);
+		YoldaStyle.Theme t = YoldaKit.theme(ctx);
+		LinearLayout col = YoldaKit.page(root, ctx);
+		col.addView(YoldaKit.header(ctx, f.title(), null));
+		LinearLayout card = YoldaKit.card(ctx, 16, 20);
+		TextView note = YoldaKit.text(ctx, f.note(), 14, false, t.muted);
+		card.addView(note, new LinearLayout.LayoutParams(-1, -2));
+		boolean phone = !a.isCarActivityNotMirror();
+		Runnable save = () -> {
+			if (!f.done().test(f.values())) return;
+			if (isAdded() && (form == f)) back();
+		};
+		for (int i = 0; i < f.labels().length; i++) {
+			int n = i;
+			TextView lb = YoldaKit.text(ctx, f.labels()[i], 14, true, t.ink);
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+			lp.topMargin = dp(14);
+			card.addView(lb, lp);
+			android.widget.EditText in = a.createEditText(ctx);
+			if (f.site() != null) me.aap.fermata.ui.view.YoldaSearchMic.skip(in); // anahtar sesle yazılmaz
+			in.setTag("giris" + i);
+			in.setSingleLine();
+			in.setText(f.values()[i]);
+			in.setHint(f.hints()[i]);
+			in.setContentDescription(f.labels()[i]);
+			in.setTextSize(16);
+			in.setTextColor(t.ink);
+			in.setHintTextColor(t.muted);
+			in.setInputType(android.text.InputType.TYPE_CLASS_TEXT | (f.code() ? (android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+					| android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) : android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS)); // anahtar ve şifre düzeltilmesin
+			boolean lastOne = i == f.labels().length - 1;
+			in.setImeOptions((lastOne ? android.view.inputmethod.EditorInfo.IME_ACTION_DONE : android.view.inputmethod.EditorInfo.IME_ACTION_NEXT)
+					| android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+			in.setBackground(YoldaKit.fill(ctx, 0x1FFFFFFF, 16));
+			in.setPadding(dp(16), 0, dp(12), 0);
+			in.addTextChangedListener(new android.text.TextWatcher() {
+				@Override
+				public void beforeTextChanged(CharSequence c, int st, int b, int x) {
+				}
+
+				@Override
+				public void onTextChanged(CharSequence c, int st, int b, int x) {
+				}
+
+				@Override
+				public void afterTextChanged(android.text.Editable e) {
+					f.values()[n] = e.toString();
+				}
+			});
+			if (lastOne) in.setOnEditorActionListener((v, act, ev) -> {
+				if ((ev != null) && (ev.getAction() != android.view.KeyEvent.ACTION_DOWN)) return true;
+				save.run();
+				return true;
+			});
+			LinearLayout line = YoldaKit.hbox(ctx);
+			line.addView(in, new LinearLayout.LayoutParams(0, dp(52), 1f));
+			if (phone && (f.site() != null)) {
+				LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, dp(52));
+				pp.leftMargin = dp(8);
+				line.addView(YoldaKit.pill(ctx, "Yapıştır", YoldaKit.Kind.GHOST, 0, v -> {
+					android.content.ClipboardManager cm = (android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+					android.content.ClipData d = (cm == null) ? null : cm.getPrimaryClip();
+					CharSequence c = ((d == null) || (d.getItemCount() == 0)) ? null : d.getItemAt(0).coerceToText(ctx);
+					if ((c == null) || c.toString().trim().isEmpty()) YoldaStyle.toast(ctx, "Kopyalanmış bir metin yok");
+					else in.setText(c.toString().trim());
+				}), pp);
+			}
+			LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
+			ip.topMargin = dp(6);
+			card.addView(line, ip);
+		}
+		LinearLayout bar = YoldaKit.hbox(ctx);
+		List<View> b = new ArrayList<>();
+		b.add(YoldaKit.pill(ctx, f.button(), YoldaKit.Kind.PRIMARY, 0, v -> save.run()));
+		if (phone && (f.site() != null)) b.add(YoldaKit.pill(ctx, "Anahtar al", YoldaKit.Kind.GHOST, 0, v -> Utils.openUrl(ctx, f.site())));
+		if (f.remove() != null) b.add(YoldaKit.pill(ctx, "Kaldır", YoldaKit.Kind.GHOST, 0, v -> {
+			f.remove().run();
+			if (isAdded() && (form == f)) back();
+		}));
+		for (View v : b) {
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(52), 1f);
+			if (bar.getChildCount() > 0) lp.leftMargin = dp(8);
+			bar.addView(v, lp);
+		}
+		LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+		bp.topMargin = dp(16);
+		card.addView(bar, bp);
+		YoldaKit.add(col, card, 14);
+	}
+
+	private void hideKeyboard() {
+		if (root == null) return;
+		android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+				root.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+		if (imm != null) imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
+		root.clearFocus();
+	}
+
+	/** Arkadan gelen sonuç yalnız kendi bölümü açıkken çizilir: başka sayfada yazılanı bozmasın. */
+	private void refresh(String of) {
+		if (isAdded() && !isHidden() && of.equals(page)) render();
 	}
 
 	/** Bölüm sayfası: genişse iki sütun, darsa alt alta. */
@@ -639,32 +763,32 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		List<View> l = new ArrayList<>();
 		boolean gem = YoldaGemini.isEnabled(ctx);
 		l.add(key(ctx, R.drawable.yi_spark, "Gemini", gem ? "Bağlı: sohbet ve bilgi soruları" : "Bağlı değil, anahtar gir", gem, false,
-				() -> me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_gemini_key, R.drawable.yi_edit).onSuccess(k -> {
-					if ((k == null) || k.trim().isEmpty()) return;
+				"https://aistudio.google.com/apikey", "Sohbet ve bilgi soruları için. Google AI Studio'da ücretsiz anahtar oluştur, kopyala, buraya yapıştır.", k -> {
 					YoldaGemini.setKey(ctx, k);
+					if (k == null) return;
 					YoldaStyle.toast(ctx, "Gemini deneniyor…");
 					YoldaGemini.ask(ctx, "Tek kısa cümleyle merhaba de.", ans -> {
 						YoldaStyle.toast(ctx, "Gemini bağlandı: " + ans);
-						if (isAdded()) render();
+						refresh(ACCOUNTS);
 					}, err -> {
 						YoldaStyle.toast(ctx, err);
-						if (isAdded()) render();
+						refresh(ACCOUNTS);
 					});
-				}), () -> YoldaGemini.setKey(ctx, null)));
+				}));
 		boolean tt = YoldaTomTom.isEnabled(ctx);
-		YoldaTomTom.check(ctx, false, () -> { // eskiden kalan "geçersiz" kaydı sayfa açılınca kendiliğinden yenilensin
-			if (isAdded() && !isHidden()) render();
-		});
+		// eskiden kalan "geçersiz" kaydı sayfa açılınca kendiliğinden yenilensin
+		YoldaTomTom.check(ctx, false, () -> refresh(ACCOUNTS));
 		l.add(key(ctx, R.drawable.yi_nav, "TomTom", tt ? YoldaTomTom.summary() : "Bağlı değil, anahtar gir", tt, tt && YoldaTomTom.trouble(),
-				() -> me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_tomtom_key, R.drawable.yi_edit).onSuccess(k -> {
-					if ((k == null) || k.trim().isEmpty()) return;
+				"https://developer.tomtom.com/user/me/apps", "Canlı trafik ve hız sınırı için. developer.tomtom.com'da ücretsiz anahtar oluştur, tamamını kopyala, buraya yapıştır."
+						+ (tt ? YoldaTomTom.help() : ""), k -> {
 					YoldaTomTom.setKey(ctx, k);
+					if (k == null) return;
 					YoldaStyle.toast(ctx, "TomTom deneniyor…");
 					YoldaTomTom.check(ctx, true, () -> {
 						YoldaStyle.toast(ctx, "TomTom · " + YoldaTomTom.summary());
-						if (isAdded()) render();
+						refresh(ACCOUNTS);
 					});
-				}), () -> YoldaTomTom.setKey(ctx, null)));
+				}));
 		if (tt) { // anahtar geçerli mi, hangi hizmeti çalışıyor: tahmin ettirmeden yazar
 			int[] ic = {R.drawable.yi_gauge, R.drawable.yi_routes, R.drawable.yi_traffic};
 			for (int i = 0; i < ic.length; i++) {
@@ -676,7 +800,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				YoldaStyle.toast(ctx, "TomTom deneniyor…");
 				YoldaTomTom.check(ctx, true, () -> {
 					YoldaStyle.toast(ctx, "TomTom · " + YoldaTomTom.summary());
-					if (isAdded() && !isHidden()) render();
+					refresh(ACCOUNTS);
 				});
 			});
 			full(r);
@@ -687,31 +811,39 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				ChannelsFragment.bypassOnce();
 				a.showFragment(R.id.tv_fragment);
 			}));
-			l.add(line(ctx, R.drawable.yi_tv, 0, "Xtream Codes", "Sunucu, kullanıcı adı ve şifreyle IPTV", null, v -> YoldaXtream.ask(a)));
+			l.add(line(ctx, R.drawable.yi_tv, 0, "Xtream Codes", "Sunucu, kullanıcı adı ve şifreyle IPTV", null, v -> xtream(ctx, a)));
 		}
 		return l;
 	}
 
-	/**
-	 * Anahtar satırı. Anahtar yokken dokununca girilir; varken dokunmak da basılı tutmak da önce sorar
-	 * (Değiştir / Kaldır / Vazgeç): anahtar yanlışlıkla silinmesin.
-	 */
-	private View key(Context ctx, @DrawableRes int icon, String name, String state, boolean has, boolean bad, Runnable enter, Runnable remove) {
-		Runnable ask = () -> getActivityDelegate().createDialogBuilder(ctx).setTitle(name)
-				.setMessage("Bu telefonda kayıtlı " + name + " anahtarı ne yapılsın?" + ("TomTom".equals(name) ? YoldaTomTom.help() : ""))
-				.setPositiveButton("Değiştir", (d, w) -> enter.run())
-				.setNeutralButton("Kaldır", (d, w) -> {
-					remove.run();
-					YoldaStyle.toast(ctx, name + " bağlantısı kaldırıldı");
-					if (isAdded()) render();
-				})
-				.setNegativeButton("Vazgeç", null).show();
-		View v = line(ctx, icon, bad ? WARN : 0, name, state, null, x -> (has ? ask : enter).run());
-		if (has) v.setOnLongClickListener(x -> {
-			ask.run();
+	private void xtream(Context ctx, MainActivityDelegate a) {
+		write(new Form("Xtream Codes", "IPTV sağlayıcının verdiği üç bilgi. Kanallar TV'ye eklenir.", null, true, new String[]{"Sunucu", "Kullanıcı adı", "Şifre"},
+				new String[]{"http://iptv.ornek.com:8080", "", ""}, new String[]{"", "", ""}, "Ekle", v -> {
+			for (int i = 0; i < 3; i++) {
+				if (!v[i].trim().isEmpty()) continue;
+				YoldaStyle.toast(ctx, new String[]{"Sunucu", "Kullanıcı adı", "Şifre"}[i] + " boş");
+				return false;
+			}
+			return YoldaXtream.add(a, v[0], v[1], v[2]);
+		}, null));
+	}
+
+	/** Anahtar satırı: giriş sayfasını açar; kayıtlı anahtar orada değiştirilir ya da kaldırılır. {@code set}: null gelirse silinir. */
+	private View key(Context ctx, @DrawableRes int icon, String name, String state, boolean has, boolean bad, String site, String note,
+									 java.util.function.Consumer<String> set) {
+		return line(ctx, icon, bad ? WARN : 0, name, state, null, x -> write(new Form(name, note, site, true, new String[]{has ? "Yeni anahtar" : "Anahtar"},
+				new String[]{"Yapıştır ya da yaz"}, new String[]{""}, "Kaydet", v -> {
+			String k = v[0].trim();
+			if (k.isEmpty()) {
+				YoldaStyle.toast(ctx, "Önce anahtarı yapıştır");
+				return false;
+			}
+			set.accept(k);
 			return true;
-		});
-		return v;
+		}, !has ? null : () -> {
+			set.accept(null);
+			YoldaStyle.toast(ctx, name + " bağlantısı kaldırıldı");
+		})));
 	}
 
 	// ---- Kurulum ve onarım ----
@@ -1338,18 +1470,19 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		return b;
 	}
 
-	/** Sesli karşılamada söylenecek isim; ardından günde bir kez mi her bağlanışta mı. */
+	/** Sesli karşılamada söylenecek ad ve isteğe bağlı doğum günü (o gün karşılamada kutlanır). */
 	private void askWelcomeName(Context ctx) {
-		me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_welcome_name, R.drawable.yi_edit).onSuccess(n -> {
-			if (n == null) return;
-			YoldaWelcome.set(ctx, true, n, YoldaWelcome.once(ctx));
-			// ardından isteğe bağlı doğum günü (o gün karşılamada kutlanır)
-			me.aap.utils.ui.UiUtils.queryText(ctx, R.string.yolda_welcome_birthday, R.drawable.yi_edit).onSuccess(b -> {
-				YoldaWelcome.setBirthday(ctx, b);
-				YoldaStyle.toast(ctx, "Örnek: " + YoldaWelcome.text(9, YoldaWelcome.name(ctx), null));
-				if (isAdded()) render();
-			});
-		});
+		write(new Form("Karşılama adı", "Arabaya bağlanınca seni bu adla selamlar. İkisini de boş bırakabilirsin.", null, false, new String[]{"Adın", "Doğum günün"},
+				new String[]{"Adını yaz", "GG.AA, örnek 21.11"}, new String[]{YoldaWelcome.name(ctx), YoldaWelcome.birthday(ctx)}, "Kaydet", v -> {
+			if (!v[1].trim().isEmpty() && YoldaWelcome.parseBirthday(v[1]).isEmpty()) {
+				YoldaStyle.toast(ctx, "Doğum gününü gün.ay olarak yaz, örnek 21.11");
+				return false;
+			}
+			YoldaWelcome.set(ctx, true, v[0], YoldaWelcome.once(ctx));
+			YoldaWelcome.setBirthday(ctx, v[1]);
+			YoldaStyle.toast(ctx, "Örnek: " + YoldaWelcome.text(9, YoldaWelcome.name(ctx), null));
+			return true;
+		}, null));
 	}
 
 	private int dp(int v) {

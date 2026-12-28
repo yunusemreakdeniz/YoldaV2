@@ -2786,7 +2786,8 @@ public class YoldaCarSimTest {
 				// seçimler ayrı pencerede değil sayfada açılır; Geri aynı bölüme döner
 				for (String[] q : new String[][]{{YoldaMenuFragment.LOOK, "Telefondaki simge", YoldaMenuFragment.PICK}, {YoldaMenuFragment.PLAY, "Uyku zamanlayıcısı", YoldaMenuFragment.PICK},
 						{YoldaMenuFragment.CAR, "Direksiyon tuşları", YoldaMenuFragment.PICK}, {YoldaMenuFragment.CAR, "Sesli karşılama", YoldaMenuFragment.PICK},
-						{YoldaMenuFragment.ABOUT, "Tanı günlüğü", YoldaMenuFragment.LOG}}) {
+						{YoldaMenuFragment.ACCOUNTS, "TomTom", YoldaMenuFragment.FORM}, {YoldaMenuFragment.ACCOUNTS, "Gemini", YoldaMenuFragment.FORM},
+						{YoldaMenuFragment.ACCOUNTS, "Xtream Codes", YoldaMenuFragment.FORM}, {YoldaMenuFragment.ABOUT, "Tanı günlüğü", YoldaMenuFragment.LOG}}) {
 					String nm = k[0] + "_" + k[1] + "_" + q[1];
 					onMain(a -> {
 						YoldaMenuFragment.open(a, q[0]);
@@ -2807,7 +2808,7 @@ public class YoldaCarSimTest {
 					}
 					String why = onMain(YoldaCarSimTest::faults);
 					if (!why.isEmpty()) fails.add(nm + ": " + why);
-					shot("ayar_" + k[0] + "_" + k[1] + "_sec_" + q[1].substring(0, 4).trim().toLowerCase(java.util.Locale.ROOT));
+					shot("ayar_" + k[0] + "_" + k[1] + "_sec_" + q[1].substring(0, 4).trim().toLowerCase(java.util.Locale.ROOT).replace('ı', 'i'));
 					at = onMain(a -> {
 						a.yoldaBack();
 						return ((YoldaMenuFragment) a.getActiveFragment()).page();
@@ -2832,6 +2833,25 @@ public class YoldaCarSimTest {
 				return r + "," + f.page();
 			});
 			if (!"oynatma,secim,liste,arac".equals(slept)) fails.add("seçim: " + slept);
+			String form = onMain(a -> { // boş kaydedilmez; yazılan yeniden çizimde durur; Kaldır anahtarı siler
+				YoldaMenuFragment.open(a, YoldaMenuFragment.ACCOUNTS);
+				YoldaMenuFragment f = (YoldaMenuFragment) a.getActiveFragment();
+				byLabel(f.getView(), "TomTom").performClick();
+				byLabel(f.getView(), "Kaydet").performClick();
+				String r = f.page();
+				((android.widget.TextView) f.getView().findViewWithTag("giris0")).setText("abc");
+				f.onConfigurationChanged(a.getContext().getResources().getConfiguration());
+				return r;
+			});
+			waitIdle(700);
+			form += onMain(a -> {
+				YoldaMenuFragment f = (YoldaMenuFragment) a.getActiveFragment();
+				android.widget.TextView in = f.getView().findViewWithTag("giris0");
+				String r = "," + ((in == null) ? "kutu yok" : in.getText());
+				byLabel(f.getView(), "Kaldır").performClick();
+				return r + "," + f.page() + "," + YoldaTomTom.isEnabled(ctx());
+			});
+			if (!"giris,abc,hesaplar,false".equals(form)) fails.add("giriş: " + form);
 			// Geri ve kalınan yer
 			onMain(a -> {
 				YoldaMenuFragment.open(a, YoldaMenuFragment.HOME);
