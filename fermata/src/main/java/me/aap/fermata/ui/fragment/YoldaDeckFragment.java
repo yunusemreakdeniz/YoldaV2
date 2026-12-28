@@ -7809,7 +7809,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		// alçak hücrede uzun yazı tek satıra insin: iki satır düğmenin kenarına dayanıyordu
 		if (cellHdp < 60) for (View cell : cells)
-			if ((cell instanceof TextView t) && (t.length() > 24)) t.setTextSize(15 * YoldaStyle.textScale(ctx));
+			if ((cell instanceof TextView t) && (t.length() > 14)) t.setTextSize(15 * YoldaStyle.textScale(ctx));
 		for (int r = 0; r < rows; r++) {
 			LinearLayout row = hrow(ctx);
 			for (int i = 0; i < cols; i++) {

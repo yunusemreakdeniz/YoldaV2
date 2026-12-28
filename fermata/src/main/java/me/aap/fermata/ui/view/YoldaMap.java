@@ -1369,6 +1369,7 @@ public final class YoldaMap extends View {
 
 	/** Yazı konmayacak yerler: düğmeler, kartlar, iğneler, radarlar, araç oku, kaynak yazısı. */
 	private void reserve(List<float[]> out) {
+		if (still && (footer > 0)) out.add(new float[]{0, getHeight() - footer, getWidth(), getHeight()}); // karttaki düğmelerin arkası
 		if (cover != null) for (int i = 0; i < cover.getChildCount(); i++) covers(cover.getChildAt(i), v -> {
 			cr.set(0, 0, v.getWidth(), v.getHeight());
 			try {
