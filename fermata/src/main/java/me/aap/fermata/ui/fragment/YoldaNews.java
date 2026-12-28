@@ -9,6 +9,7 @@ final class YoldaNews {
 
 	static final List<Note> ALL = List.of(
 			new Note(437, "28 Aralık", List.of("Küçük araç ekranında ana kartların açıklaması düğmeleri kartın dışına itmiyor",
+					"Hazır mesaj, Tarayıcı ve Ses ayarı kartlarında son satırın altı kesilmiyor",
 					"Şarkı durunca oynatıcının üstünde ÇALIYOR yazmıyor")),
 			new Note(436, "28 Aralık", List.of("Ayarlardaki seçimler ayrı pencere yerine sayfanın içinde açılır; Telefondaki simge renklerini logolarıyla gösterir",
 					"TomTom ve Gemini anahtarı, Xtream ve karşılama adı kendi sayfasında girilir: kopyaladığın anahtarı Yapıştır'a dokunup kaydet",

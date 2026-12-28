@@ -7811,11 +7811,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			LinearLayout row = hrow(ctx);
 			for (int i = 0; i < cols; i++) {
 				int k = r * cols + i;
-				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(cellHdp), 1f);
+				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
 				if (i > 0) lp.leftMargin = dp(8);
 				row.addView((k < cells.size()) ? cells.get(k) : new View(ctx), lp);
 			}
-			col.addView(row, topLp(-1, -2, (r > 0) ? dp(8) : 0));
+			// ağırlık: yer hesaptan birkaç dp az çıkarsa bütün satırlar eşit kısalır, son satırın altı kesilmez
+			LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, dp(cellHdp), 1f);
+			rp.topMargin = (r > 0) ? dp(8) : 0;
+			col.addView(row, rp);
 		}
 		return col;
 	}
