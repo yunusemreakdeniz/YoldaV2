@@ -125,6 +125,12 @@ public class MainActivity extends SplitCompatActivityBase
 	}
 
 	@Override
+	protected void onStart() {
+		super.onStart();
+		me.aap.fermata.ui.view.YoldaIdleClock.screen(true);
+	}
+
+	@Override
 	protected void onResume() {
 		super.onResume();
 		activeInstance = this;
@@ -140,6 +146,7 @@ public class MainActivity extends SplitCompatActivityBase
 	@Override
 	protected void onStop() {
 		super.onStop();
+		me.aap.fermata.ui.view.YoldaIdleClock.screen(false);
 		if (isChangingConfigurations()) return;
 		me.aap.fermata.ui.fragment.YoldaMemWatch.tidySoon();
 		me.aap.fermata.ui.view.YoldaIcon.leave();

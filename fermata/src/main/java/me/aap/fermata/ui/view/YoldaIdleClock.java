@@ -217,19 +217,23 @@ public final class YoldaIdleClock extends View {
 		lastTouch = SystemClock.elapsedRealtime();
 	}
 
-	/** Uygulama ekrandan çekildiği an (0: bu süreçte daha hiç açılmadı). */
+	/** Telefonda açık ekran sayısı ve hepsinin kapandığı an (0: bu süreçte daha hiç kapanmadı). */
+	private static int screens;
 	private static long goneAt;
 
 	/**
-	 * Uygulamaya dönüldü: süre baştan. Arka planda geçen dakikalar da sayılıyor, uygulama açılır açılmaz saat geliyordu
-	 * (günlük 28 Ara 09:53). Ekran dönmesi ve yeniden kurulma (1,5 sn'den kısa) sayılmaz.
+	 * Telefonda ekran açıldı / kapandı. Uygulamaya dönülünce süre baştan başlar: arka planda geçen dakikalar da sayılıyor,
+	 * uygulama açılır açılmaz saat geliyordu (günlük 28 Ara 09:53). Ekran dönmesi (1,5 sn'den kısa) sayılmaz. Pencerenin
+	 * kendi görünürlük bildirimi ekran durunca gelmediği için etkinlikten haber alınır.
 	 */
-	@Override
-	protected void onWindowVisibilityChanged(int v) {
-		super.onWindowVisibilityChanged(v);
+	public static void screen(boolean on) {
 		long now = SystemClock.elapsedRealtime();
-		if (v != VISIBLE) goneAt = now;
-		else if ((goneAt == 0) || (now - goneAt > 1500)) touched();
+		if (on) {
+			if ((screens++ == 0) && ((goneAt == 0) || (now - goneAt > 1500))) touched();
+		} else {
+			screens = Math.max(0, screens - 1);
+			if (screens == 0) goneAt = now;
+		}
 	}
 
 	// ---- kurulum ----
@@ -301,7 +305,7 @@ public final class YoldaIdleClock extends View {
 			return;
 		}
 		// açılırken: konuşma sürüyorsa bekle (kapatmaz; yalnız açılmayı erteler)
-		if (!a.isCarActivity() && (getWindowVisibility() != VISIBLE)) return; // telefonda arka planda açılmaz
+		if (!a.isCarActivity() && (screens == 0)) return; // telefonda arka planda açılmaz
 		if ((why == null) && !YoldaSpeak.isSpeaking() && (now - lastTouch >= min * 60_000L)) show();
 	}
 
