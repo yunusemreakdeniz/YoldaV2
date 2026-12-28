@@ -1846,7 +1846,7 @@ public class YoldaCarSimTest {
 		while (hs.get(hk).at() <= 2400) hk++;
 		hs.add(hk, new YoldaRoute.Step(2400, YoldaRoute.STOP, 0, "Shell", false));
 		YoldaRoute.Plan halted = new YoldaRoute.Plan("Ev", p.pts(), p.cum(), p.meters(), 1700, 130, true, hs, p.jams(), p.cams(), 4200, "O-1",
-				new YoldaRoute.Stop("Shell", hq[0], hq[1], 2400));
+				List.of(new YoldaRoute.Stop("Shell", hq[0], hq[1], 2400)));
 		double[] tq = YoldaRoute.at(p, 4600);
 		List<YoldaRoute.Step> ts = new ArrayList<>(hs);
 		int tk = 0;
