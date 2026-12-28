@@ -344,9 +344,10 @@ public final class YoldaCallScreen extends FrameLayout {
 		col.setOrientation(LinearLayout.VERTICAL);
 		// sol sütun varken saat camı, kartlar ve Merhaba Yolda ile aynı çizgilerde
 		boolean grid = a.isYoldaRailVisible() && YoldaStyle.v5(ctx);
-		if (grid) col.setPadding(dp(YoldaStyle.BODY_LEFT), dp(YoldaStyle.TOP + (YoldaStyle.TITLE_ROW - HEAD) / 2), dp(YoldaStyle.BODY_RIGHT), dp(YoldaRail.STRIP_BOTTOM_DP));
+		if (grid) col.setPadding(dp(YoldaStyle.INSET), dp(YoldaStyle.TOP + (YoldaStyle.TITLE_ROW - HEAD) / 2), dp(YoldaStyle.INSET), dp(YoldaRail.STRIP_BOTTOM_DP - YoldaStyle.BODY_BOTTOM)); // gövdenin kendi payı düşülür
 		else col.setPadding(dp(16), dp(16), dp(16), dp(14));
 		col.setClipChildren(false);
+		col.setClipToPadding(false); // uyarı camının ışığı kenarda köşeli kesilmesin
 		addView(col, new LayoutParams(-1, -1));
 
 		LinearLayout head = new LinearLayout(ctx);
@@ -711,6 +712,10 @@ public final class YoldaCallScreen extends FrameLayout {
 		return null;
 	}
 
+	static boolean stripShown(MainActivityDelegate a) {
+		return findStrip(a) != null;
+	}
+
 	private static void showStrip(MainActivityDelegate a) {
 		View host = a.findViewById(R.id.main_activity);
 		if (!(host instanceof ConstraintLayout cl)) return;
@@ -722,10 +727,10 @@ public final class YoldaCallScreen extends FrameLayout {
 			int anchor = YoldaStyle.v5(a.getContext()) ? R.id.body_layout : ConstraintLayout.LayoutParams.PARENT_ID;
 			lp.startToStart = lp.endToEnd = lp.topToTop = anchor;
 			if (s.flat) { // sütun varken saat camının eşi: aynı çizgide, aynı boyda, sayfanın camlarıyla aynı kenarlarda
-				lp.height = s.dp(HEAD);
-				lp.leftMargin = s.dp(YoldaStyle.BODY_LEFT);
-				lp.rightMargin = s.dp(YoldaStyle.BODY_RIGHT);
-				lp.topMargin = s.dp(YoldaStyle.TOP + (YoldaStyle.TITLE_ROW - HEAD) / 2);
+				// 1 dp pay: altındaki düğme kapsülünün kenarı şeridin çevresinden görünmesin
+				lp.height = s.dp(HEAD + 2);
+				lp.leftMargin = lp.rightMargin = s.dp(YoldaStyle.INSET);
+				lp.topMargin = s.dp(YoldaStyle.TOP + (YoldaStyle.TITLE_ROW - HEAD) / 2 - 1);
 			} else {
 				// v5: ana sayfanın düğme çubuğunu kenarlarıyla birlikte örter (sağdan ucu görünüyordu), karta değmez
 				lp.leftMargin = lp.rightMargin = s.dp(YoldaStyle.v5(a.getContext()) ? 6 : 10);
@@ -733,6 +738,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			}
 			s.setElevation(s.dp(30));
 			cl.addView(s, lp);
+			cl.setClipChildren(false); // yeşil ışık kutu biçiminde kesiliyordu
 			YoldaIdleClock.setTopSpace(cl, s.dp(s.flat ? (YoldaStyle.TOP + YoldaStyle.TITLE_ROW + YoldaStyle.GAP) : 76)); // şerit kadranın tepesini kesiyordu
 		}
 		s.render();
@@ -746,6 +752,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		if (s.getParent() instanceof ViewGroup g) {
 			g.removeView(s);
 			YoldaIdleClock.setTopSpace(g, 0);
+			if (!YoldaIdleClock.isOpen(g)) g.setClipChildren(true);
 		}
 	}
 

@@ -266,9 +266,16 @@ public final class YoldaIdleClock extends View {
 		c.post(c.tick);
 	}
 
+	/** Saat şu an ekranda mı. */
+	static boolean isOpen(@Nullable View host) {
+		return find(host) != null;
+	}
+
 	/** Üstteki görüşme şeridinin yeri (px): kadran ve düğmeler onun altında kalır (araç fotoğrafı 28 Ara). */
 	static void setTopSpace(@Nullable View host, int px) {
-		YoldaIdleClock c = find(host);
+		YoldaIdleClock c = null; // kapalıyken de: şerit çoğu kez saatten önce geliyor
+		if (host instanceof android.view.ViewGroup g)
+			for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof YoldaIdleClock k) c = k;
 		if ((c == null) || !(c.getLayoutParams() instanceof ConstraintLayout.LayoutParams lp) || (lp.topMargin == px)) return;
 		lp.topMargin = px;
 		c.setLayoutParams(lp);
@@ -544,7 +551,7 @@ public final class YoldaIdleClock extends View {
 
 	/** Kadranın ışığı çalışma alanının kenarında kesilmesin: saat açıkken sol sütunun altına da taşar. */
 	private void spill(boolean on) {
-		if (getParent() instanceof android.view.ViewGroup g) g.setClipChildren(!on);
+		if (getParent() instanceof android.view.ViewGroup g) g.setClipChildren(!on && !YoldaCallScreen.stripShown(a));
 	}
 
 	/** Solarken de ışık taşabilsin (ayrı katmana çizilince görünümün kenarında kesilir). */

@@ -2979,6 +2979,13 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(900);
 				shot(nm + "_5tuslar");
+				String pad = onMain(a -> { // numara ve başlık tam görünür, tuşlar içeride
+					ViewGroup h = a.findViewById(R.id.main_activity);
+					for (int i = 0; i < h.getChildCount(); i++)
+						if (h.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaDialPad d) return cutText(d) + small(d);
+					return "tuş takımı yok";
+				});
+				if (!pad.isEmpty()) fails.add(nm + "_5tuslar: " + pad);
 				onMain(a -> {
 					me.aap.fermata.ui.view.YoldaDialPad.close(a);
 					return null;
@@ -3718,6 +3725,7 @@ public class YoldaCarSimTest {
 		if (v.getVisibility() != View.VISIBLE) return "";
 		if ((v instanceof android.widget.TextView t) && (t.getLayout() != null)) {
 			for (int i = 0; i < t.getLayout().getLineCount(); i++) if (t.getLayout().getEllipsisCount(i) > 0) return "kesik yazı: " + t.getText();
+			if ((t.getMaxLines() == 1) && (t.getLayout().getLineCount() > 1)) return "tek satıra sığmıyor: " + t.getText(); // üç noktasız kesilen
 		}
 		StringBuilder b = new StringBuilder();
 		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) b.append(cutText(g.getChildAt(i)));
