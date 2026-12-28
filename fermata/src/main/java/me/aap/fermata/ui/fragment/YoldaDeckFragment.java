@@ -4824,7 +4824,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		YoldaPlayHistory.Entry e = restNow;
 		if ((cur == null) && (e != null)) { // duran radyo: listedekiyse kendisi, internetten açıldıysa adresiyle
 			if (e.url() != null) cur = YoldaStreamItem.create(a.getLib(), e.url(), e.name(), null, null);
-			else for (MediaLib.PlayableItem p : radioChannels) if (p.getId().equals(e.id())) cur = p;
+			else cur = findChannel(radioChannels, e);
 		}
 		return cur;
 	}
@@ -6822,7 +6822,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	@Nullable
 	private static MediaLib.PlayableItem findChannel(List<MediaLib.PlayableItem> l, YoldaPlayHistory.Entry e) {
 		for (MediaLib.PlayableItem pi : l) if (pi.getId().equals(e.id())) return pi;
-		return null;
+		return YoldaStations.named(l, e.name(), MediaLib.PlayableItem::getName);
 	}
 
 	/** Kanal logosu kutusu (beyaz plaka); radyoda logo gelene dek radyo simgesi. */

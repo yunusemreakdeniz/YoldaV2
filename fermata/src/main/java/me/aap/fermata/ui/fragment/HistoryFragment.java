@@ -170,7 +170,9 @@ public class HistoryFragment extends MainActivityFragment {
 			return;
 		}
 		a.getLib().getItem(e.id()).main().onCompletion((it, err) -> {
+			MediaLib.PlayableItem same = ((it == null) && "Radyo".equals(e.kind())) ? YoldaStations.byName(e.name()) : null;
 			if (it instanceof MediaLib.PlayableItem pi) a.getBody().playItem(pi);
+			else if (same != null) a.getBody().playItem(same); // liste yenilenmiş: aynı istasyonun yeni kaydı
 			else YoldaStyle.toast(a.getContext(), e.name() + " bulunamadı");
 		});
 	}

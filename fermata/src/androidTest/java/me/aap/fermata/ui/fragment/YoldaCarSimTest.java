@@ -3345,6 +3345,31 @@ public class YoldaCarSimTest {
 				return names[2].equals(got[0]);
 			}));
 			if (!ok) fails.add("sonraki: " + names[2] + " yerine " + got[0]);
+			onMain(a -> {
+				a.getMediaSessionCallback().onStop();
+				return null;
+			});
+			// kanal listesi yenilenince kimlik değişiyor: ortada yine son dinlenen durur (29 Ara: "TRT Türkü" yazarken ibre TRT FM'deydi)
+			String old1 = onMain(a -> {
+				var l = YoldaStations.ring(a.getContext(), a.getLib(), null);
+				String n = l.get(l.size() - 1).getName();
+				return java.util.Arrays.asList(names).contains(n) ? null : n;
+			});
+			if (old1 != null) {
+				YoldaPlayHistory.add(ctx(), "yolda:eski:kimlik", old1, "Radyo", null, 0, 0);
+				carSize("800x384");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(7000);
+				shot("radyo_eskikimlik");
+				String on = onMain(a -> {
+					ViewGroup s = (ViewGroup) byDesc(a.getActiveFragment().getView(), "İstasyonlar");
+					if (s != null) for (int i = 0; i < s.getChildCount(); i++) if (s.getChildAt(i).isSelected() && s.getChildAt(i).isShown()) return String.valueOf(s.getChildAt(i).getContentDescription());
+					return "yok";
+				});
+				if (!on.equals("İstasyon: " + old1)) fails.add("eski kimlikli " + old1 + " yerine ibrede " + on);
+			}
 		} finally {
 			YoldaFavs.setAll(ctx(), favs);
 			hist.edit().putString("l", old).commit();
@@ -4521,11 +4546,14 @@ public class YoldaCarSimTest {
 			boolean side = (a.getActiveFragment() instanceof YoldaDeckFragment df) && df.oneSide;
 			if (side && (play != null) && play.isShown()) { // eriyen kapak: ad, düğmeler ve ilerleme birbirine binmeden sığar
 				View title = byDesc(row, "Şimdi çalıyor: oynatıcıyı aç"), seek = byDesc(row, "İlerleme: sarmak için kaydır"), next = byDesc(row, "Sonraki"), prev = byDesc(row, "Önceki");
+				boolean radio = (seek == null); // son çalan radyo: ilerlemenin yerinde istasyon çizgisi
+				if (radio) seek = byDesc(row, "İstasyonlar");
+				if (seek == null) return out + "ne ilerleme ne istasyon çizgisi var";
 				int[] p = span(play), t = span(title), s = span(seek), c = new int[2], q = new int[2];
 				if (t[0] < g[0] - 1) out.append("şarkı adı kapağın üstünden taşıyor; ");
 				if (p[0] < t[1] - 1) out.append("düğmeler ada biniyor; ");
 				if (p[1] > s[0] + 8 * d) out.append("düğmeler ilerlemeye biniyor; ");
-				if (Math.abs(s[1] - g[1]) > 1) out.append("ilerleme alanı camlarla aynı çizgide bitmiyor ").append(s[1]).append('/').append(g[1]).append("; ");
+				if (!radio && (Math.abs(s[1] - g[1]) > 1)) out.append("ilerleme alanı camlarla aynı çizgide bitmiyor ").append(s[1]).append('/').append(g[1]).append("; ");
 				next.getLocationOnScreen(c);
 				sv.getLocationOnScreen(q);
 				if (c[0] + next.getWidth() > q[0]) out.append("sonraki düğmesi sağ cama biniyor; ");

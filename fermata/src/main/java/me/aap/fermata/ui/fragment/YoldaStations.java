@@ -92,6 +92,20 @@ public final class YoldaStations {
 		return name.toLowerCase(new java.util.Locale("tr")).replaceAll("\\b(fm|radyo|radio|türkiye)\\b", "").replaceAll("[^\\p{L}\\p{N}]", "");
 	}
 
+	/** Liste yenilenince kanalın kimliği değişebiliyor: geçmişteki kayıt adından bulunur; yoksa null. */
+	@Nullable
+	static <T> T named(List<T> l, @Nullable String name, Function<T, String> of) {
+		String n = plain(name);
+		if (!n.isEmpty()) for (T t : l) if (n.equals(plain(of.apply(t)))) return t;
+		return null;
+	}
+
+	/** Radyo listesinde bu adlı istasyon; yoksa null. */
+	@Nullable
+	static synchronized PlayableItem byName(@Nullable String name) {
+		return named(channels, name, PlayableItem::getName);
+	}
+
 	/** Listedeki radyolar yüklendi (kullanıcının sırasıyla). */
 	static synchronized void set(List<PlayableItem> l) {
 		channels = List.copyOf(l);
