@@ -249,7 +249,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		card.setClickable(true);
 		card.setOnClickListener(v -> finish());
 		card.setGravity(Gravity.CENTER_VERTICAL);
-		if (roomy) card.setMinimumHeight(box + dp(56)); // yol çizgisi olan ve olmayan uyarı aynı boyda
+		if (roomy) card.setMinimumHeight(box + dp(12) * 2 + dp(6) + dp(26)); // aşağıdaki paylarla aynı yuvarlanır: // yol çizgisi olan ve olmayan uyarı aynı boyda
 		card.setPadding(dp(16), dp(12), dp(8), dp(12));
 		bg = new YoldaFrost(ctx, light, 34, 1f);
 		setClipChildren(false); // camın çevresine düşen ışık kesilmesin
