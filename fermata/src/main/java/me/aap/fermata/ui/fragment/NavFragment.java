@@ -147,6 +147,9 @@ public class NavFragment extends MainActivityFragment {
 	@Nullable
 	private String thenText;
 	private TextView turnDist, turnRoad, turnThen, eta, left, camPill;
+	/** Varış camındaki trafik şeridi (yalnız kendi tarifimizde). */
+	@Nullable
+	private Bar restBar;
 	/** Otoyol çıkışının numarası ("K-9") ve gidilecek şeritler (sürüşte). */
 	@Nullable
 	private TextView turnGate;
@@ -480,6 +483,7 @@ public class NavFragment extends MainActivityFragment {
 		cards = null;
 		panel = null;
 		turnIcon = null;
+		restBar = null;
 		builtW = 0;
 	}
 
@@ -586,6 +590,7 @@ public class NavFragment extends MainActivityFragment {
 		cards = null;
 		panel = null;
 		turnIcon = null;
+		restBar = null;
 		shownStep = null;
 		root.removeCallbacks(follow);
 		root.setKeepScreenOn((m == Mode.DRIVE) || (m == Mode.MIRROR));
@@ -2159,29 +2164,52 @@ public class NavFragment extends MainActivityFragment {
 		return null;
 	}
 
-	/** Yolun sıkışıklığı baştan sona (canlı trafik yoksa tek renk). */
+	/** Yolun sıkışıklığı baştan sona, duraklar beyaz nokta (canlı trafik yoksa tek renk). Sürerken yalnız kalan yol. */
 	private static final class Bar extends View {
 		private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-		private final YoldaRoute.Plan plan;
-		private final int calm;
+		private final int accent;
+		private YoldaRoute.Plan plan;
+		private int from;
 
 		Bar(Context c, YoldaRoute.Plan plan, int accent) {
 			super(c);
+			this.accent = accent;
 			this.plan = plan;
-			calm = plan.live() ? 0xFF4ADE80 : accent;
+			setClipToOutline(true);
+			setOutlineProvider(new android.view.ViewOutlineProvider() {
+				@Override
+				public void getOutline(View v, android.graphics.Outline o) {
+					o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getHeight() / 2f);
+				}
+			});
+		}
+
+		/** Kalan yol: {@code at} metreden sona. Yarım nokta bile kaymadıysa yeniden çizilmez. */
+		void set(YoldaRoute.Plan plan, int at) {
+			int left = Math.max(1, plan.meters() - at);
+			if ((plan == this.plan) && ((long) Math.abs(at - from) * getWidth() < left / 2)) return;
+			this.plan = plan;
+			from = at;
+			invalidate();
 		}
 
 		@Override
 		protected void onDraw(@NonNull Canvas c) {
-			float w = getWidth(), h = getHeight(), k = w / Math.max(1, plan.meters());
-			p.setStrokeCap(Paint.Cap.ROUND);
-			p.setStrokeWidth(h);
-			p.setColor(calm);
-			c.drawLine(h / 2, h / 2, w - h / 2, h / 2, p);
-			p.setStrokeCap(Paint.Cap.BUTT);
+			float w = getWidth(), h = getHeight(), k = w / Math.max(1, plan.meters() - from);
+			c.drawColor(plan.live() ? 0xFF4ADE80 : accent);
 			for (YoldaRoute.Jam j : plan.jams()) {
+				if (j.to() <= from) continue;
+				float l = Math.max(0, (j.from() - from) * k);
 				p.setColor(YoldaMap.jam(j.level()));
-				c.drawLine(Math.max(h / 2, j.from() * k), h / 2, Math.min(w - h / 2, Math.max(j.from() * k + h, j.to() * k)), h / 2, p);
+				c.drawRect(l, 0, Math.max(l + h, (j.to() - from) * k), h, p);
+			}
+			for (YoldaRoute.Stop s : plan.stops()) {
+				if (s.at() <= from) continue;
+				float x = Math.min(w - h, Math.max(h, (s.at() - from) * k));
+				p.setColor(0xFF15151A);
+				c.drawRect(x - h, 0, x + h, h, p);
+				p.setColor(0xFFFFFFFF);
+				c.drawCircle(x, h / 2, h / 2, p);
 			}
 		}
 	}
@@ -2309,11 +2337,20 @@ public class NavFragment extends MainActivityFragment {
 		left = YoldaKit.one(ctx, "", 16, true, 0xE6FFFFFF);
 		eta.setFontFeatureSettings("tnum");
 		left.setFontFeatureSettings("tnum");
-		pill.addView(eta);
+		LinearLayout sum = YoldaKit.vbox(ctx), nums = YoldaKit.hbox(ctx);
+		nums.addView(eta);
 		LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
 		ll.leftMargin = dp(14);
-		ll.rightMargin = dp(8);
-		pill.addView(left, ll);
+		nums.addView(left, ll);
+		sum.addView(nums);
+		restBar = new Bar(ctx, p, accent(ctx));
+		restBar.setTag("trafik_seridi");
+		LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(5));
+		rl.topMargin = dp(4);
+		sum.addView(restBar, rl);
+		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
+		sl.rightMargin = dp(8);
+		pill.addView(sum, sl);
 		pill.addView(YoldaKit.round(ctx, R.drawable.yi_close, "Yol tarifini bitir", YoldaKit.Kind.GHOST, 48, v -> {
 			if (YoldaGuide.following()) YoldaMapsSync.userStopped();
 			mirrorOff = false;
@@ -2495,6 +2532,10 @@ public class NavFragment extends MainActivityFragment {
 		fillSpeed();
 		eta.setText(YoldaRoute.arrive(YoldaGuide.seconds()));
 		left.setText(YoldaRoute.time(YoldaGuide.seconds()) + "   " + YoldaRoute.dist(YoldaGuide.left()));
+		if (restBar != null) {
+			restBar.setVisibility((p.live() || !p.jams().isEmpty()) ? View.VISIBLE : View.GONE); // trafik bilinmiyorken düz çizgi bir şey söylemez
+			restBar.set(p, at);
+		}
 		YoldaRoute.Cam c = YoldaGuide.cam();
 		int cm = (c == null) ? Integer.MAX_VALUE : (c.at() - at);
 		camPill.setVisibility(((cm <= 10_000) && !whole) ? View.VISIBLE : View.GONE);

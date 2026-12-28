@@ -1996,6 +1996,10 @@ public class YoldaCarSimTest {
 				}
 				navShot(nm + "_4surus", "DRIVE", fails);
 				mapCheck(nm + "_4surus", true, fails);
+				if (onMain(a -> {
+					View b = nav(a).overForTest().findViewWithTag("trafik_seridi");
+					return (b == null) || !b.isShown() || (b.getWidth() < 90 * b.getResources().getDisplayMetrics().density) || (b.getHeight() < 4);
+				})) fails.add(nm + ": varış camında trafik şeridi yok");
 				speedCheck(nm, tall, p, fails);
 				lineCheck(nm + "_4yakin", p, 4000, fails);
 				onMain(a -> byDesc(nav(a).overForTest(), "Ortala").performClick());

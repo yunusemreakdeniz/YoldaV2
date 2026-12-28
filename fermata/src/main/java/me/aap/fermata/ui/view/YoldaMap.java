@@ -1637,11 +1637,7 @@ public final class YoldaMap extends View {
 			screen(main.x[n], main.y[n]);
 			if (!off(60)) drop(c, p2[0], p2[1], null, 1.15f);
 		}
-		for (YoldaNearby.Spot s : spots) {
-			if (s == chosen) continue;
-			screen(wx(s.lon()), wy(s.lat()));
-			if (!off(40)) drop(c, p2[0], p2[1], spotIcon, .92f);
-		}
+		places(c);
 		if (chosen != null) {
 			screen(wx(chosen.lon()), wy(chosen.lat()));
 			drop(c, p2[0], p2[1], spotIcon, 1.25f);
@@ -1652,6 +1648,43 @@ public final class YoldaMap extends View {
 		if (off(40)) return;
 		if (driving) puck(c, p2[0], p2[1], (float) (meHead - cur.rot));
 		else dot(c, p2[0], p2[1], true);
+	}
+
+	private float[] kept = new float[32];
+	private final List<YoldaNearby.Spot> full = new ArrayList<>();
+
+	/** Yerler: üst üste binenlerden öndeki (yakın olan) damla, ötekiler küçük nokta; yakınlaşınca onlar da açılır. */
+	private void places(Canvas c) {
+		if (spots.isEmpty()) return;
+		if (kept.length < spots.size() * 2 + 2) kept = new float[spots.size() * 2 + 2];
+		full.clear();
+		int n = 0;
+		if (chosen != null) {
+			screen(wx(chosen.lon()), wy(chosen.lat()));
+			kept[n++] = p2[0];
+			kept[n++] = p2[1];
+		}
+		for (YoldaNearby.Spot s : spots) {
+			if (s == chosen) continue;
+			screen(wx(s.lon()), wy(s.lat()));
+			if (off(40)) continue;
+			boolean fits = true;
+			for (int i = 0; fits && (i < n); i += 2) fits = (Math.abs(kept[i] - p2[0]) > 24 * d) || (Math.abs(kept[i + 1] - p2[1]) > 30 * d);
+			if (fits) {
+				kept[n++] = p2[0];
+				kept[n++] = p2[1];
+				full.add(s);
+			} else {
+				circle(c, p2[0], p2[1], 6.5f * d, deep);
+				circle(c, p2[0], p2[1], 5 * d, light);
+			}
+		}
+		for (int i = full.size() - 1; i >= 0; i--) { // yakındaki en üstte
+			YoldaNearby.Spot s = full.get(i);
+			screen(wx(s.lon()), wy(s.lat()));
+			drop(c, p2[0], p2[1], spotIcon, .92f);
+		}
+		full.clear();
 	}
 
 	private boolean off(float dp) {
