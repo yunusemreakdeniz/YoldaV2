@@ -17,6 +17,8 @@ import android.view.Surface;
 import android.view.SurfaceView;
 import android.view.View;
 
+import android.widget.FrameLayout;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -27,7 +29,8 @@ import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 
 /**
- * Video ışıması: oynayan görüntünün kenar renkleri videonun arkasından zemine yayılır (televizyon arkası ışık gibi).
+ * Video ışıması, yalnız büyük (tam ekran) görüntüde, YouTube'da da; ana sayfadaki küçük ekranda yok, orada renk
+ * kalabalığı yapıyordu (kullanıcı isteği 28 Ara). Oynayan görüntünün kenar renkleri videonun arkasından zemine yayılır (televizyon arkası ışık gibi).
  * Görüntüden saniyede bir iki kez çok küçük bir örnek alınır (ayrı iş parçacığında), renkler yumuşakça geçer; zemine
  * tek küçük resim büyütülerek çizilir. Radar uyarısında söner, görüntü yokken hiç çalışmaz.
  */
@@ -38,7 +41,7 @@ public final class YoldaAmbient {
 	private static final WeakHashMap<MainActivityDelegate, YoldaAmbient> all = new WeakHashMap<>();
 	@Nullable
 	private static Handler worker;
-	/** YouTube görüntüsünün taşındığı kutu (Pano, Panel). */
+	/** Tam ekrandaki YouTube görüntüsünün kabı (web oynatıcısı, ayrı yüzeyi yok). */
 	@Nullable
 	private static WeakReference<View> tube;
 	@Nullable
@@ -53,7 +56,7 @@ public final class YoldaAmbient {
 	private final float[] cur = new float[W * H * 3];
 	private float[] target = new float[W * H * 3];
 	private final Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
-	private final Rect dst = new Rect(), old = new Rect();
+	private final Rect dst = new Rect(), old = new Rect(), box = new Rect();
 	private final int[] at = new int[2];
 	private float level;
 	private boolean running, lit, seen;
@@ -76,9 +79,9 @@ public final class YoldaAmbient {
 		ui.post(m.loop);
 	}
 
-	/** YouTube görüntüsü bu kutuda. */
-	public static void tube(@Nullable View box) {
-		tube = (box == null) ? null : new WeakReference<>(box);
+	/** YouTube videosu bu kapta tam ekran oldu; null: tam ekrandan çıktı. */
+	public static void tube(@Nullable View full) {
+		tube = (full == null) ? null : new WeakReference<>(full);
 	}
 
 	/** Testler: verilen kare, verilen alanda oynuyormuş gibi; null: bitti. */
@@ -184,26 +187,42 @@ public final class YoldaAmbient {
 
 	private final Runnable loop = this::step;
 
-	/** Işığın geldiği görüntü: ekrandaki yeri ve (ayrı yüzeyse) yüzeyi. */
-	private record Source(View view, @Nullable SurfaceView surface, @Nullable VideoView full) {
+	/** Işığın geldiği görüntü: ekrandaki yeri, (ayrı yüzeyse) yüzeyi, siyah kenarı ışıyan kap; {@code web}: görüntü kabın ortasında, kenarları sayfanın siyahı. */
+	private record Source(View view, @Nullable SurfaceView surface, @Nullable FrameLayout full, float web) {
 	}
 
 	@Nullable
 	private static Source find(MainActivityDelegate a) {
 		try {
 			View t = (testView == null) ? null : testView.get();
-			if (testFrame != null) return ((t != null) && t.isShown()) ? new Source(t, null, null) : null;
-			View box = (tube == null) ? null : tube.get();
-			if ((box != null) && box.isShown() && (box.getWidth() > 0) && (box.getRootView() == a.findViewById(R.id.main_activity).getRootView()))
-				return new Source(box, null, null);
+			if (testFrame != null) return ((t != null) && t.isShown()) ? new Source(t, null, null, 0) : null;
+			if (!a.isVideoMode()) return null;
+			if ((tube != null) && (a.getActiveFragmentId() == R.id.youtube_fragment)) {
+				return ((tube.get() instanceof FrameLayout f) && f.isShown() && (f.getWidth() > 0)
+						&& (f.getRootView() == a.findViewById(R.id.main_activity).getRootView())) ? new Source(f, null, f, aspect(a)) : null;
+			}
 			BodyLayout b = a.getBody();
-			if ((b == null) || !(b.isVideoMode() || b.isBothMode())) return null;
+			if ((b == null) || !b.isVideoMode()) return null; // küçük pencerede ışık yok
 			VideoView vv = b.getVideoView();
 			if ((vv == null) || !vv.isShown() || !(vv.getChildAt(0) instanceof SurfaceView s) || !s.isShown() || (s.getWidth() <= 0)) return null;
-			return new Source(s, s, vv);
+			return new Source(s, s, vv, 0);
 		} catch (Throwable ex) {
 			return null;
 		}
+	}
+
+	/** Web oynatıcısındaki videonun eni / boyu. */
+	private static float aspect(MainActivityDelegate a) {
+		me.aap.fermata.media.engine.MediaEngine e = a.getMediaSessionCallback().getEngine();
+		float w = (e == null) ? 0 : e.getVideoWidth(), h = (e == null) ? 0 : e.getVideoHeight();
+		return ((w > 0) && (h > 0)) ? Math.max(.4f, Math.min(3f, w / h)) : 16f / 9;
+	}
+
+	/** Kabın ortasına sığan görüntü (web oynatıcısı böyle yerleştirir). */
+	static Rect fit(int left, int top, int w, int h, float aspect) {
+		int vw = Math.min(w, Math.round(h * aspect)), vh = Math.min(h, Math.round(w / aspect));
+		int x = left + (w - vw) / 2, y = top + (h - vh) / 2;
+		return new Rect(x, y, x + vw, y + vh);
 	}
 
 	private void step() {
@@ -230,7 +249,7 @@ public final class YoldaAmbient {
 				fails = 0;
 				asked = 0;
 			}
-			place(s.view(), main);
+			place(s, main);
 			if (playing && !busy && (now - asked >= (still ? 2500 : car ? 500 : 400) * (long) ((fails > 4) ? 5 : 1))) {
 				asked = now;
 				busy = true;
@@ -274,10 +293,13 @@ public final class YoldaAmbient {
 		return 150 * v.getResources().getDisplayMetrics().density;
 	}
 
-	private void place(View v, View main) {
+	private void place(Source s, View main) {
 		int m = Math.round(margin(main));
+		View v = s.view();
 		v.getLocationInWindow(at);
-		dst.set(at[0] - m, at[1] - m, at[0] + v.getWidth() + m, at[1] + v.getHeight() + m);
+		if (s.web() > 0) box.set(fit(at[0], at[1], v.getWidth(), v.getHeight(), s.web()));
+		else box.set(at[0], at[1], at[0] + v.getWidth(), at[1] + v.getHeight());
+		dst.set(box.left - m, box.top - m, box.right + m, box.bottom + m);
 	}
 
 	/** Işığı gösteren yerler: sayfanın zemini ve videonun kendi siyah kenarları. */
@@ -286,8 +308,12 @@ public final class YoldaAmbient {
 			glow.setAmbient((level > 0) ? this : null, main);
 			glow.invalidateSelf();
 		}
-		VideoView vv = (s == null) ? null : s.full();
-		if (vv != null) {
+		FrameLayout vv = (s == null) ? null : s.full();
+		if ((vv != null) && (s.web() > 0)) { // sayfanın siyahı opak: ışık önüne, görüntünün dışına eklenir
+			if (!(vv.getForeground() instanceof Front f) || (f.of != this)) vv.setForeground(new Front(this, vv));
+			else f.invalidateSelf();
+			host = new WeakReference<>(vv);
+		} else if (vv != null) {
 			if (!(vv.getBackground() instanceof Back b) || (b.of != this)) vv.setBackground(new Back(this, vv));
 			else b.invalidateSelf();
 			host = new WeakReference<>(vv);
@@ -315,9 +341,7 @@ public final class YoldaAmbient {
 		Bitmap tf = testFrame;
 		Surface sf = (s.surface() == null) ? null : s.surface().getHolder().getSurface();
 		android.view.Window win = (s.surface() == null) ? a.getWindow() : null;
-		int[] q = new int[2];
-		s.view().getLocationInWindow(q);
-		Rect r = new Rect(q[0], q[1], q[0] + s.view().getWidth(), q[1] + s.view().getHeight());
+		Rect r = new Rect(box);
 		worker.post(() -> {
 			try {
 				if (tf != null) {
@@ -379,6 +403,49 @@ public final class YoldaAmbient {
 		c.translate(-x, -y);
 		c.drawBitmap(light, null, dst, p);
 		c.restore();
+	}
+
+	/**
+	 * Tam ekran YouTube: ışık sayfanın üstüne, yalnız görüntünün dışına eklenir. Toplanarak karıştığı için kenardaki
+	 * oynatıcı düğmeleri okunur kalır; dokunmayı yutmaz.
+	 */
+	private static final class Front extends Drawable {
+		final YoldaAmbient of;
+		private final WeakReference<View> v;
+		private final int[] q = new int[2];
+		private final Paint add = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+		Front(YoldaAmbient of, View v) {
+			this.of = of;
+			this.v = new WeakReference<>(v);
+			add.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD));
+		}
+
+		@Override
+		public void draw(@NonNull Canvas c) {
+			View w = v.get();
+			if ((w == null) || (of.level <= 0)) return;
+			w.getLocationInWindow(q);
+			c.save();
+			c.translate(-q[0], -q[1]);
+			c.clipOutRect(of.box);
+			add.setAlpha(Math.round(200 * of.level));
+			c.drawBitmap(of.light, null, of.dst, add);
+			c.restore();
+		}
+
+		@Override
+		public void setAlpha(int alpha) {
+		}
+
+		@Override
+		public void setColorFilter(@Nullable ColorFilter f) {
+		}
+
+		@Override
+		public int getOpacity() {
+			return PixelFormat.TRANSLUCENT;
+		}
 	}
 
 	/** Videonun siyah kenarları: ışık oraya da taşar. */

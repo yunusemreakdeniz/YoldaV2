@@ -243,7 +243,7 @@ public class BodyLayout extends SplitLayout
 		} catch (Throwable ignore) {
 		}
 		pane();
-		if (mode != Mode.FRAME) YoldaAmbient.poke(a);
+		if (mode == Mode.VIDEO) YoldaAmbient.poke(a);
 		a.fireBroadcastEvent(MODE_CHANGED);
 	}
 

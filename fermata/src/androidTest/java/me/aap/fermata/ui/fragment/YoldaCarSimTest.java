@@ -501,7 +501,7 @@ public class YoldaCarSimTest {
 		View strip = findStrip(a.getBody());
 		if (strip == null) return "alt şerit yok";
 		int w = -1;
-		for (String n : new String[]{"Favoriler", "Kişiler", "Müzik", "TV"}) {
+		for (String n : new String[]{"Kişiler", "Müzik", "TV"}) {
 			View c = byDesc(strip, n);
 			if (c == null) return "şeritte " + n + " yok";
 			int[] s = span(c);
@@ -544,11 +544,11 @@ public class YoldaCarSimTest {
 		return out.toString();
 	}
 
-	/** Dört düğmeli alt şerit (Favoriler ile başlayan satır). */
+	/** Üç düğmeli alt şerit (Kişiler ile başlayan satır). */
 	private static View findStrip(View v) {
 		if (!(v instanceof android.view.ViewGroup g) || !v.isShown()) return null;
-		if ((g.getChildCount() == 4) && (g.getChildAt(0).getContentDescription() != null)
-				&& "Favoriler".contentEquals(g.getChildAt(0).getContentDescription())) return g;
+		if ((g.getChildCount() == 3) && (g.getChildAt(0).getContentDescription() != null)
+				&& "Kişiler".contentEquals(g.getChildAt(0).getContentDescription())) return g;
 		for (int i = g.getChildCount() - 1; i >= 0; i--) {
 			View r = findStrip(g.getChildAt(i));
 			if (r != null) return r;
@@ -3092,6 +3092,7 @@ public class YoldaCarSimTest {
 		waitIdle(6000);
 		onMain(a -> {
 			android.webkit.WebView w = tubeView(a, "ytWebView");
+			if (w == null) throw new AssertionError("YouTube sayfası kurulmadı: " + a.getActiveFragment());
 			String u = "https://m.youtube.com/watch?v=yolda_test1";
 			w.stopLoading();
 			w.loadDataWithBaseURL(u, FAKE_TUBE, "text/html", "utf-8", u);
@@ -3111,11 +3112,17 @@ public class YoldaCarSimTest {
 		String look = tubeJs("getComputedStyle(document.getElementById('baslik')).visibility + ' ' + Math.round(document.querySelector('video').getBoundingClientRect().width - innerWidth)");
 		if (!look.contains("hidden 0")) fails.add("küçük ekranda yalnız video görünmüyor: " + look);
 		if (onMain(a -> a.getControlPanel().isShown())) fails.add("ana sayfada eski oynatıcı çubuğu açık");
+		if (onMain(me.aap.fermata.ui.view.YoldaAmbient::levelForTest) > 0) fails.add("küçük ekranda video ışığı yanıyor");
 		onMain(a -> a.showFragment(R.id.youtube_fragment));
 		android.os.SystemClock.sleep(4000);
 		shot("youtube_kucukten_donus");
 		look = tubeJs("getComputedStyle(document.getElementById('baslik')).visibility + ' ' + document.querySelector('video').paused");
 		if (!look.contains("visible false")) fails.add("dönünce sayfa eski hâline gelmedi ya da video durdu: " + look);
+		if (onMain(a -> tubeView(a, "ytVideoView").isShown())) { // tam ekrandaysa kenar ışığı yanar
+			boolean lit = waitFor(12_000, () -> onMain(me.aap.fermata.ui.view.YoldaAmbient::levelForTest) > .9f);
+			shot("youtube_tam_isik");
+			if (!lit) fails.add("tam ekran YouTube'da kenar ışığı yanmadı");
+		}
 		onMain(a -> { // kullanıcının durdurduğu video ekran değişince kendiliğinden başlamaz
 			a.getMediaSessionCallback().onPause();
 			a.showFragment(R.id.home_fragment);
@@ -3877,6 +3884,30 @@ public class YoldaCarSimTest {
 				shot("tek_" + nm + "_sarki");
 				why = onMain(YoldaCarSimTest::oneGlass);
 				if (!why.isEmpty()) fails.add(nm + " şarkı: " + why);
+				why = onMain(a -> { // üç nokta: menü sağ camda açılır, ayrı pencere yok
+					View dots = byDesc(a.getActiveFragment().getView(), "Diğer seçenekler");
+					if (dots == null) return "üç nokta düğmesi yok";
+					dots.performClick();
+					return "";
+				});
+				android.os.SystemClock.sleep(900);
+				shot("tek_" + nm + "_menu");
+				if (why.isEmpty()) why = onMain(a -> {
+					float d = a.getContext().getResources().getDisplayMetrics().density;
+					View fv = a.getActiveFragment().getView(), x = byDesc(fv, "Menüyü kapat"), set = byDesc(fv, "Ayarlar"), ed = byDesc(fv, "Düzenle: Kartların yeri");
+					if ((x == null) || (set == null) || (ed == null)) return "menü açılmadı";
+					StringBuilder o = new StringBuilder();
+					ViewGroup m = (ViewGroup) set.getParent();
+					int[] ms = span(m), rg = span(a.getYoldaRail().getGlass());
+					same(o, "menü camı üstü / sol cam üstü", ms[0], rg[0]);
+					same(o, "menü camı altı / sol cam altı", ms[1], rg[1]);
+					for (int i = 0; i < m.getChildCount(); i++) if (m.getChildAt(i).getHeight() < 48 * d - 1) o.append("menü satırı küçük; ");
+					x.performClick();
+					if (byDesc(fv, "Diğer seçenekler") == null) o.append("✕ menüyü kapatmıyor; ");
+					return o.toString();
+				});
+				if (!why.isEmpty()) fails.add(nm + " menü: " + why);
+				android.os.SystemClock.sleep(500);
 				onMain(a -> { // şeritten Müzik'e: cam akar
 					View st = findStrip(a.getBody());
 					if (st != null) byDesc(st, "Müzik").performClick();
@@ -4042,8 +4073,8 @@ public class YoldaCarSimTest {
 				same(out, (i + 1) + ". kısayol satırı / sağdaki satır", span(menu.getChildAt(i))[0], span(grid.getChildAt(n - 2 + i))[0]);
 			View play = byDesc(row, "Oynat / duraklat"), cover = byDesc(row, "Çalanın kapağı: oynatıcıyı aç"), date = rail.getDateView();
 			if (span(rail.getChildAt(0))[1] > g[0] - 4 * d) out.append("saat camı sol cama yapışık; ");
-			if ((YoldaWeather.cachedNow() != null) && !((TextView) date).getText().toString().contains("°")) out.append("tarihin yanında hava yok; ");
-			View pen = byDesc(a.getActiveFragment().getView(), "Kartları düzenle");
+			if ((YoldaWeather.cachedNow() != null) && !((TextView) date).getText().toString().contains("°")) out.append("saatin yanında derece yok; ");
+			View pen = byDesc(a.getActiveFragment().getView(), "Görünüm seç");
 			if (pen == null) out.append("üst kapsül yok; ");
 			else if (sv.getWidth() >= 176 * d) { // kullanıcı isteği 27 Ara: üst kapsül altındaki camla aynı genişlikte
 				View cap = (View) pen.getParent();
@@ -4055,7 +4086,19 @@ public class YoldaCarSimTest {
 				same(out, "üst kapsül solu / sağ cam solu", c[0], q[0]);
 				same(out, "üst kapsül sağı / sağ cam sağı", c[0] + cap.getWidth(), q[0] + sv.getWidth());
 			}
-			if ((play != null) && play.isShown()) {
+			boolean side = (a.getActiveFragment() instanceof YoldaDeckFragment df) && df.oneSide;
+			if (side && (play != null) && play.isShown()) { // eriyen kapak: ad, düğmeler ve ilerleme birbirine binmeden sığar
+				View title = byDesc(row, "Şimdi çalıyor: oynatıcıyı aç"), seek = byDesc(row, "İlerleme: sarmak için kaydır"), next = byDesc(row, "Sonraki"), prev = byDesc(row, "Önceki");
+				int[] p = span(play), t = span(title), s = span(seek), c = new int[2], q = new int[2];
+				if (t[0] < g[0] - 1) out.append("şarkı adı kapağın üstünden taşıyor; ");
+				if (p[0] < t[1] - 1) out.append("düğmeler ada biniyor; ");
+				if (p[1] > s[0] + 8 * d) out.append("düğmeler ilerlemeye biniyor; ");
+				if (Math.abs(s[1] - g[1]) > 1) out.append("ilerleme alanı camlarla aynı çizgide bitmiyor ").append(s[1]).append('/').append(g[1]).append("; ");
+				next.getLocationOnScreen(c);
+				sv.getLocationOnScreen(q);
+				if (c[0] + next.getWidth() > q[0]) out.append("sonraki düğmesi sağ cama biniyor; ");
+				for (View b : new View[]{prev, play, next}) if ((b.getWidth() < 48 * d - 1) || (b.getHeight() < 48 * d - 1)) out.append("küçük düğme: ").append(b.getContentDescription()).append("; ");
+			} else if ((play != null) && play.isShown()) {
 				int[] p = span(play), l = span(grid.getChildAt(n - 1));
 				if (Math.abs(p[0] + p[1] - l[0] - l[1]) > 6) out.append("oynat düğmesi son satırın ortasında değil; ");
 			}
@@ -4130,7 +4173,7 @@ public class YoldaCarSimTest {
 		assertTrue("Bekleme saati: " + fails, fails.isEmpty());
 	}
 
-	private static final String[] STRIP = {"Favoriler", "Kişiler", "Müzik", "TV"};
+	private static final String[] STRIP = {"Kişiler", "Müzik", "TV"};
 
 	/** Şerit düğmelerinin yeri: "sol-en-yükseklik" (dp), görünümler arasında karşılaştırılır. */
 	private static String strip(MainActivityDelegate a) {

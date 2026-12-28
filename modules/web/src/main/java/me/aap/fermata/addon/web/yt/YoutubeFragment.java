@@ -214,6 +214,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 					h.chrome.exitFullScreen();
 				}
 			}
+			if (h.chrome.isFullScreen()) me.aap.fermata.ui.view.YoldaAmbient.poke(a); // küçük ekrandan döndü: kenar ışığı yine yansın
 			if (h.layers()) me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: sayfanın üstünde kalan boş görüntü katmanı kaldırıldı");
 		});
 	}

@@ -41,7 +41,7 @@ public final class YoldaRail extends LinearLayout {
 	/** Saat camının boyu: sağ üstteki düğme kapsülüyle aynı. */
 	private static final int CLOCK_DP = 48;
 	/**
-	 * Ana sayfanın alt şeridi (Favoriler, Kişiler, Müzik, TV) ile "Merhaba Yolda" aynı yükseklikte ve aynı çizgide
+	 * Ana sayfanın alt şeridi (Kişiler, Müzik, TV) ile "Merhaba Yolda" aynı yükseklikte ve aynı çizgide
 	 * (kullanıcı isteği 25 Ara): düğme boyu, ekranın altından payı ve üstündeki kartlarla arası.
 	 */
 	public static final int STRIP_DP = 54, STRIP_BOTTOM_DP = 12, STRIP_GAP_DP = YoldaStyle.GAP;
@@ -65,7 +65,6 @@ public final class YoldaRail extends LinearLayout {
 	private final LinearLayout mic;
 	private final TextView micSub;
 	private final FrameLayout micDot;
-	private final TextView sig;
 	private final LinearLayout speedBox;
 	/** Saatin altındaki her şey; taşıyıcı. */
 	private final LinearLayout body;
@@ -79,7 +78,7 @@ public final class YoldaRail extends LinearLayout {
 	private boolean one;
 	private String speedKey = "";
 	private boolean shortRail; // alçak ekran
-	private static final float DATE_SP = 12.5f;
+	private static final float SKY_DP = 17;
 	private final Runnable radarListener = this::updateSpeed;
 	private final Runnable tick = new Runnable() {
 		@Override
@@ -105,7 +104,7 @@ public final class YoldaRail extends LinearLayout {
 		setClipChildren(false);
 		setClickable(false);
 
-		// saat, tarih, hava: sağ üstteki düğme kapsülünün eşi olan cam (kullanıcı onayı 28 Ara), dokununca hava durumu
+		// saat ve hava (kullanıcı onayı 28 Ara: imza ve tarih yok): sağ üstteki düğme kapsülünün eşi olan cam (kullanıcı onayı 28 Ara), dokununca hava durumu
 		LinearLayout tb = head = new LinearLayout(ctx);
 		tb.setGravity(Gravity.CENTER_VERTICAL);
 		tb.setClickable(true);
@@ -116,35 +115,17 @@ public final class YoldaRail extends LinearLayout {
 		clock.setLetterSpacing(-0.03f);
 		clock.setSingleLine(true);
 		tb.addView(clock, new LayoutParams(-2, -2)); // saat kendi genişliğinde (kesilmesin)
-		View bar = new View(ctx);
-		bar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00FFFFFF, 0x59FFFFFF, 0x59FFFFFF, 0x00FFFFFF}));
-		LayoutParams bl = new LayoutParams(Math.max(1, dp(1)), dp(30));
-		bl.leftMargin = dp(8);
-		bl.rightMargin = dp(8);
-		tb.addView(bar, bl);
-		LinearLayout tx = new LinearLayout(ctx);
-		tx.setOrientation(VERTICAL);
-		TextView sig = this.sig = new TextView(ctx);
-		sig.setText("Akdeniz");
-		try {
-			sig.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.yolda_signature));
-		} catch (Throwable ignore) {
-		}
-		sig.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-		sig.setTextColor(0xD9F5F2F6);
-		sig.setIncludeFontPadding(false);
-		sig.setSingleLine(true);
-		sig.setTag("yolda_signature");
-		sig.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-		tx.addView(sig, new LayoutParams(-2, -2));
-		date = text(ctx, "", DATE_SP, false, 0xE6FFFFFF); // "28 Ara ⛅ 7°"
+		date = text(ctx, "", SKY_DP, true, 0xF2FFFFFF); // "⛅ 7°"
+		date.setTextSize(TypedValue.COMPLEX_UNIT_DIP, SKY_DP);
 		date.setIncludeFontPadding(false);
-		YoldaKit.shrinkable(date);
+		date.setSingleLine(true);
+		date.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
 		date.addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, or, ob) -> {
 			if ((r - l) != (or - ol)) post(this::weatherChanged); // yer belli olunca sığan en uzun biçim
 		});
-		tx.addView(date, new LayoutParams(-1, -2));
-		tb.addView(tx, new LayoutParams(0, -2, 1f));
+		LayoutParams dl = new LayoutParams(0, -2, 1f);
+		dl.leftMargin = dp(6);
+		tb.addView(date, dl);
 		addView(tb);
 		body = new LinearLayout(ctx);
 		body.setOrientation(VERTICAL);
@@ -317,7 +298,7 @@ public final class YoldaRail extends LinearLayout {
 		hl.height = dp(CLOCK_DP);
 		hl.topMargin = edge + (dp(YoldaStyle.TITLE_ROW) - hl.height) / 2;
 		hl.bottomMargin = all - hl.topMargin - hl.height;
-		head.setPadding(dp(14), 0, dp(8), 0);
+		head.setPadding(dp(16), 0, dp(16), 0);
 		GradientDrawable g = YoldaOne.glass(ctx);
 		g.setCornerRadius(dp(999));
 		YoldaGlass.paint(head, g);
@@ -371,10 +352,10 @@ public final class YoldaRail extends LinearLayout {
 	}
 
 	private void sizeClock() { // yeri sabit: çok büyük yazı ayarında da taşmaz
-		clock.setTextSize(TypedValue.COMPLEX_UNIT_DIP, narrow ? 25 : 28);
+		clock.setTextSize(TypedValue.COMPLEX_UNIT_DIP, narrow ? 27 : 29);
 	}
 
-	/** Tarih ve hava yazısı (testler). */
+	/** Saatin yanındaki hava yazısı (testler). */
 	public TextView getDateView() {
 		return date;
 	}
@@ -631,24 +612,14 @@ public final class YoldaRail extends LinearLayout {
 		if (c.equals(lastClock)) return;
 		lastClock = c;
 		clock.setText(c);
-		Locale tr = new Locale("tr");
 		YoldaWeather.Now w = (YoldaWeather.cachedNow() != null) ? YoldaWeather.cachedNow() : wx;
-		String deg = (w == null) ? "" : (w.temp() + "°"), day = new SimpleDateFormat("d MMM", tr).format(now), long1 = new SimpleDateFormat("d MMM EEE", tr).format(now),
-				sky = (w == null) ? "" : (" " + YoldaWeather.emojiNow(w.code()) + " " + deg);
-		// ayrılan yere sığan en uzun biçim; derece hiç kesilmez
-		String[] all = {long1 + sky, day + sky, (w == null) ? day : (day + " " + deg), (w == null) ? day : deg};
-		android.text.TextPaint p = new android.text.TextPaint(date.getPaint());
-		p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, DATE_SP, getResources().getDisplayMetrics()));
-		float room = ((date.getWidth() > 0) ? date.getWidth() : dp(narrow ? 56 : 76)) - 1;
-		String s = all[all.length - 1];
-		for (int i = all.length - 1; i >= 0; i--) if (p.measureText(all[i]) * 1.03f <= room) s = all[i]; // derece kalın: biraz pay
-		android.text.SpannableString t = new android.text.SpannableString(s);
-		if ((w != null) && s.endsWith(deg)) {
-			int at = s.length() - deg.length();
-			t.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), at, s.length(), 0);
-			t.setSpan(new android.text.style.ForegroundColorSpan(YoldaStyle.current(getContext()).ink), at, s.length(), 0);
+		if (w == null) {
+			date.setText("");
+			return;
 		}
-		date.setText(t);
+		String deg = w.temp() + "°", full = YoldaWeather.emojiNow(w.code()) + " " + deg;
+		int room = date.getWidth();
+		date.setText(((room > 0) && (date.getPaint().measureText(full) > room)) ? deg : full); // derece hiç kesilmez
 	}
 
 	/** Son alınan hava (internet yokken saklanan). */

@@ -10,6 +10,10 @@ final class YoldaNews {
 	static final List<Note> ALL = List.of(
 			new Note(447, "28 Aralık", List.of("Arka plan daha sakin: manzaranın önündeki perde koyulaştı. Koyuluğunu Ayarlar → Görünüm → Perde koyuluğu'ndan seç: Yok, Hafif, Dengeli, Koyu, Daha koyu",
 					"Araç ekranında sol ve sağ sütun biraz dar, ortadaki şarkıya daha çok yer var",
+					"Tek Cam oynatıcısı yenilendi: kapak kutusuz, sağa doğru manzarada erir; çalınan kısım ince bir dalga demeti, altında geçen ve toplam süre",
+					"Tek Cam'da üst satır sadeleşti: solda saat ve derece, sağda Görünüm ve üç nokta. Üç noktaya basınca Düzenle, Tema, Perde ve Ayarlar sağdaki camda açılır",
+					"Alt şeritte Kişiler, Müzik ve TV var; Favoriler kartı ve sesli komut duruyor",
+					"Video ışığı yalnız tam ekranda yanar, artık YouTube'da da",
 					"YouTube videosu ana sayfadaki küçük ekrana geçince durmuyor; orada sayfanın başlığı değil yalnız video görünüyor",
 					"Araç ekranında arkadaki müzik dalgaları ince ve derli toplu; çizgiler telefonun ekranına göre kalın çiziliyordu",
 					"YouTube'dan ana sayfaya dönünce alttaki şeridin arkasında köşeli levha kalmıyor",

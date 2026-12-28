@@ -1013,7 +1013,8 @@ public class NavFragment extends MainActivityFragment {
 		if (!recent(ctx).isEmpty()) l.add(2, card(ctx, R.drawable.yi_history, "Son", "Gidilenler", v -> recents()));
 		if (trip != null) l.add(0, card(ctx, R.drawable.yi_nav, trip.name(), "Yarım kaldı", v -> resume(trip)));
 		for (int i = 0; i < l.size(); i++) {
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cw, dp(68));
+			boolean trek = (trip != null) && (i == 0); // yarım kalan yolun adı uzun: kesilmesin
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(trek ? Math.max(cw, dp(210)) : cw, dp(68));
 			if (i > 0) lp.leftMargin = gap;
 			row.addView(l.get(i), lp);
 		}

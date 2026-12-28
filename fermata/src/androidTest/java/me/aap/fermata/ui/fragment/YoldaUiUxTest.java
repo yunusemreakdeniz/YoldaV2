@@ -882,8 +882,7 @@ public class YoldaUiUxTest {
 				View mic = r.getMicButton();
 				if ((mic.getWidth() < 150 * d) || (mic.getHeight() < 52 * d)) err.append("ses düğmesi dar: ").append(mic.getWidth() / d).append("; ");
 				if (a.getYoldaVoiceButton() != mic) err.append("sesli düğme sütundaki değil; ");
-				View sig = r.findViewWithTag("yolda_signature");
-				if ((sig == null) || !sig.isShown()) err.append("imza sütunda yok; ");
+				if (r.getDateView().getText().toString().contains("Ara")) err.append("saatin yanında tarih var; "); // kullanıcı isteği 28 Ara: yalnız saat ve derece
 				// kabuk yok: sütun dışında görünür sesli / geri / ana sayfa düğmesi kalmamalı
 				View db = a.getDeckBackButton();
 				if ((db != null) && db.isShown()) err.append("kabuktaki ana sayfa düğmesi görünüyor; ");
@@ -911,8 +910,8 @@ public class YoldaUiUxTest {
 				waitIdle(2500);
 				boolean edit = onMain(a -> hasDesc(a.getActiveFragment().getView(), "Kartları düzenle"));
 				if (!edit) all.add("v5 " + view + ": Düzenle düğmesi yok");
-				// alt şerit (Panel'de çipler): Favoriler, Kişiler, Müzik, TV; Ses ve Klasörler yok (kullanıcı isteği)
-				for (String q : new String[]{"Favoriler", "Kişiler", "Müzik", "TV"})
+				// alt şerit (Panel'de çipler): Kişiler, Müzik, TV; Ses ve Klasörler yok (kullanıcı isteği)
+				for (String q : new String[]{"Kişiler", "Müzik", "TV"})
 					if (!onMain(a -> hasDesc(a.getActiveFragment().getView(), q))) all.add("v5 " + view + ": şeritte yok: " + q);
 				for (String q : new String[]{"Ses", "Klasörler", "Listeler"})
 					if (onMain(a -> hasDesc(a.getActiveFragment().getView(), q))) all.add("v5 " + view + ": şeritte olmamalı: " + q);

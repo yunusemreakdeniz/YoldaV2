@@ -44,6 +44,8 @@ public class YoutubeChromeClient extends FermataChromeClient {
 
 	protected void setFullScreen(MainActivityDelegate a, boolean fullScreen) {
 		a.setVideoMode(fullScreen, getFullScreenView());
+		me.aap.fermata.ui.view.YoldaAmbient.tube(fullScreen ? getFullScreenView() : null); // tam ekranda kenar ışığı
+		if (fullScreen) me.aap.fermata.ui.view.YoldaAmbient.poke(a);
 	}
 
 	@Override

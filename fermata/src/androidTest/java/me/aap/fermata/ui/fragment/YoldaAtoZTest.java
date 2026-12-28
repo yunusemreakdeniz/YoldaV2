@@ -1012,9 +1012,9 @@ public class YoldaAtoZTest {
 				waitIdle(2500);
 				assertEquals("grid", onMain(a -> (String) call(deck(a), "homeView")));
 				View root = onMain(a -> ((android.app.Activity) a.getContext()).getWindow().getDecorView());
-				// alt şerit her iki yönde Favoriler, Kişiler, Müzik, TV; yol kısayolları yalnız yatayda
+				// alt şerit her iki yönde Kişiler, Müzik, TV; yol kısayolları yalnız yatayda
 				for (String desc : land ? new String[]{"Görünüm seç", "Ayarlar", "Kişiler", "Benzinlik", "Otopark", "YouTube"}
-						: new String[]{"Görünüm seç", "Ayarlar", "Favoriler", "Kişiler", "YouTube"}) {
+						: new String[]{"Görünüm seç", "Ayarlar", "Kişiler", "YouTube"}) {
 					View v = onMain(a -> byDescShown(root, desc));
 					assertNotNull("Izgarada olmalı (" + (land ? "yatay" : "dikey") + "): " + desc, v);
 					assertTrue(desc + " en az 48dp", onMain(a -> v.getHeight()) >= Math.round(48 * d) - 1);
@@ -1057,7 +1057,7 @@ public class YoldaAtoZTest {
 				waitIdle(2500);
 				assertEquals("dash", onMain(a -> (String) call(deck(a), "homeView")));
 				View root = onMain(a -> ((android.app.Activity) a.getContext()).getWindow().getDecorView());
-				for (String desc : new String[]{"Şimdi çalıyor", "Oynat / duraklat", "Önceki", "Sonraki", "Favoriler", "YouTube", "Görünüm seç"}) {
+				for (String desc : new String[]{"Şimdi çalıyor", "Oynat / duraklat", "Önceki", "Sonraki", "Kişiler", "YouTube", "Görünüm seç"}) {
 					View v = onMain(a -> byDescExact(root, desc));
 					assertNotNull("Panelde olmalı (" + (land ? "yatay" : "dikey") + "): " + desc, v);
 					assertTrue(desc + " en az 48dp", onMain(a -> v.getHeight()) >= Math.round(48 * d) - 1);

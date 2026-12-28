@@ -53,6 +53,47 @@ public final class YoldaWave extends View {
 			c.drawPath(path, p);
 		}
 
+		private float[] pts = new float[0];
+
+		/**
+		 * İnce dalga demeti (kullanıcı onayı 28 Ara): tek tonda {@code n} çizgi, ortadaki belirgin, dıştakiler ince ve soluk.
+		 * Çalmazken hepsi ortadaki çizgide birleşir. {@code gap}: çizgilerin arası (px).
+		 */
+		void bundle(Canvas c, Paint p, float l, float x, float y, float h, float wl, int n, float gap, float thick) {
+			if (x <= l) return;
+			int a = p.getAlpha(), mid = n / 2, seg = (amp <= 0f) ? 0 : Math.max(2, Math.min(90, (int) Math.ceil((x - l) / (wl / 14f))));
+			if (seg > 0) {
+				if (pts.length < seg * 4) pts = new float[seg * 4];
+				float len = x - l;
+				for (int s = 0; s < n; s++) {
+					int off = Math.abs(s - mid);
+					float px = l, py = y;
+					for (int i = 1; i <= seg; i++) {
+						float t = len * i / seg, edge = Math.max(0f, Math.min(1f, Math.min(t, len - t) / wl));
+						float swell = .66f + .34f * (float) Math.sin(t / wl * 2.1f + phase * .21f);
+						float nx = l + t, ny = y + ((s - mid) * gap + (float) Math.sin(t / wl * 2 * Math.PI - phase + s * .34f) * h * (1 - .13f * off) * swell) * amp * edge;
+						int o = (i - 1) * 4;
+						pts[o] = px;
+						pts[o + 1] = py;
+						pts[o + 2] = px = nx;
+						pts[o + 3] = py = ny;
+					}
+					p.setStrokeWidth(thick * ((off == 0) ? .7f : .36f));
+					p.setAlpha(Math.round(a * Math.max(.16f, 1 - .24f * off)));
+					p.setStrokeCap((off == 0) ? Paint.Cap.ROUND : Paint.Cap.BUTT); // saydam çizgide yuvarlak uçlar üst üste binip noktalanıyor
+					c.drawLines(pts, 0, seg * 4, p);
+				}
+				p.setAlpha(a);
+				p.setStrokeCap(Paint.Cap.ROUND);
+			}
+			if (amp < 1f) { // yavaşlarken düz çizgi yerini alır
+				p.setStrokeWidth(thick * .85f);
+				p.setAlpha(Math.round(a * (1 - Math.min(1f, amp * 6))));
+				if (p.getAlpha() > 0) c.drawLine(l, y, x, y, p);
+				p.setAlpha(a);
+			}
+		}
+
 		/** Çember yayı: {@code from}'dan {@code sweep} derece, yarıçap {@code r}. */
 		void arc(Canvas c, Paint p, float cx, float cy, float r, float from, float sweep, float h, float wl) {
 			if (sweep <= 0f) return;

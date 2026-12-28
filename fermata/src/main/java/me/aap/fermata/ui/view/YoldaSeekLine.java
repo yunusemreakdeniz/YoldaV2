@@ -33,6 +33,8 @@ public class YoldaSeekLine extends View {
 	private float thin = 6;
 	/** Çalan kısım sesle hafifçe dalgalansın (büyük oynatıcı). */
 	private boolean wave;
+	/** Çalan kısım tek tonda ince dalga demeti (Tek Cam ana sayfası); altında geçen ve toplam süre. */
+	private boolean bundle, times;
 	private final YoldaWave.Line line = new YoldaWave.Line();
 	private final Paint wp = new Paint(Paint.ANTI_ALIAS_FLAG);
 	@Nullable
@@ -70,6 +72,19 @@ public class YoldaSeekLine extends View {
 	public void setWave(boolean w) {
 		if (wave == w) return;
 		wave = w;
+		invalidate();
+	}
+
+	public void setBundle(boolean b) {
+		if (bundle == b) return;
+		bundle = b;
+		invalidate();
+	}
+
+	/** Çizginin altında geçen ve toplam süre ({@link #setBubble} süresiyle). */
+	public void setTimes(boolean t) {
+		if (times == t) return;
+		times = t;
 		invalidate();
 	}
 
@@ -117,7 +132,9 @@ public class YoldaSeekLine extends View {
 			wp.setStrokeJoin(Paint.Join.ROUND);
 			wp.setStrokeWidth(h * 0.85f);
 			wp.setColor(fg.getColor());
-			line.draw(c, wp, l + h / 2, x, y, 5.5f * d, 30 * d);
+			if (bundle) line.bundle(c, wp, l + h / 2, x, y, 11 * d, 62 * d, 7, 1.1f * d, h);
+			else line.draw(c, wp, l + h / 2, x, y, 5.5f * d, 30 * d);
+			if (times) times(c, l, r, y, d);
 			if (seekable) c.drawCircle(x, y, dragging ? thin * 2.2f : thin * 1.35f, knob);
 			bubble(c, x, y);
 			if (more) postInvalidateDelayed(YoldaWave.FRAME);
@@ -127,6 +144,21 @@ public class YoldaSeekLine extends View {
 		c.drawRoundRect(l, y - h / 2, Math.max(l + h, x), y + h / 2, h, h, fg);
 		if (seekable) c.drawCircle(x, y, dragging ? thin * 2.2f : thin * 1.35f, knob);
 		bubble(c, x, y);
+	}
+
+	private void times(Canvas c, float l, float r, float y, float d) {
+		long ms = (bubble == null) ? 0 : bubble.getAsLong();
+		if (ms <= 0) return;
+		tp.setTextSize(14 * d);
+		tp.setFakeBoldText(true);
+		tp.setColor(0xE6FFFFFF);
+		tp.setShadowLayer(4 * d, 0, d, 0xC0000000);
+		float b = y + 30 * d;
+		tp.setTextAlign(Paint.Align.LEFT);
+		c.drawText(me.aap.fermata.ui.fragment.MusicFragment.fmt((long) (ms * frac) / 1000), l, b, tp);
+		tp.setTextAlign(Paint.Align.RIGHT);
+		c.drawText(me.aap.fermata.ui.fragment.MusicFragment.fmt(ms / 1000), r, b, tp);
+		tp.clearShadowLayer();
 	}
 
 	private void bubble(Canvas c, float x, float y) {
