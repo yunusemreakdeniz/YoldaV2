@@ -49,6 +49,7 @@ public final class YoldaStationStrip extends ViewGroup {
 	private final int accent, slop;
 	private final Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG), shade = new Paint();
 	private final Rect clip = new Rect();
+	private final Paint measure = new Paint(Paint.ANTI_ALIAS_FLAG);
 	@Nullable
 	private List<PlayableItem> items;
 	private String cur;
@@ -214,6 +215,7 @@ public final class YoldaStationStrip extends ViewGroup {
 				s.at = at;
 				PlayableItem pi = items.get(Math.floorMod(at, n));
 				s.name.setText(pretty(pi.getName()));
+				fit(s);
 				String g = genre.apply(pi);
 				s.kind.setText((g == null) ? "" : g);
 				s.setContentDescription("İstasyon: " + pi.getName());
@@ -244,8 +246,21 @@ public final class YoldaStationStrip extends ViewGroup {
 		boolean tight = h - top < dp(50); // iki satır ad ve tür sığmaz
 		for (Slot s : slots) {
 			if (s.name.getMaxLines() != (tight ? 1 : 2)) s.name.setMaxLines(tight ? 1 : 2);
+			fit(s);
 			s.measure(sw, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
 		}
+	}
+
+	/** Tek satıra sığmayan uzun ad kesilmez, biraz küçülür. */
+	private void fit(Slot s) {
+		float base = 14.5f * YoldaStyle.textScale(getContext()) * getResources().getDisplayMetrics().scaledDensity, size = base, room = per * .92f;
+		if ((s.name.getMaxLines() == 1) && (room > 0)) {
+			measure.setTypeface(Typeface.DEFAULT_BOLD);
+			measure.setTextSize(base);
+			float w = measure.measureText(s.name.getText().toString());
+			if (w > room) size = base * Math.max(.76f, room / w);
+		}
+		if (Math.abs(s.name.getTextSize() - size) > .5f) s.name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
 	}
 
 	/** İki istasyonun arası: beş ad rahat sığıyorsa beş, dar yerde üç (kenarda yarım ad kalmasın). */
@@ -393,13 +408,30 @@ public final class YoldaStationStrip extends ViewGroup {
 
 	/** Büyük oynatıcıda istasyonun adı, camın üstünde (beyaz logo kutusu ekranın tonunu bozuyordu; kullanıcı onayı 28 Ara). */
 	public static final class Badge extends FrameLayout {
+		private final TextView word;
+
+		/** En uzun sözcük bir satıra sığsın: "dina / mo.fm" diye ortasından bölünüyordu. */
+		@Override
+		protected void onSizeChanged(int w, int h, int ow, int oh) {
+			super.onSizeChanged(w, h, ow, oh);
+			float d = getResources().getDisplayMetrics().density, room = w - 20 * d;
+			if (room <= 0) return;
+			Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+			p.setTypeface(Typeface.DEFAULT_BOLD);
+			p.setTextSize(22 * d);
+			float longest = 1;
+			for (String s : word.getText().toString().split("\\s+")) longest = Math.max(longest, p.measureText(s));
+			int max = Math.max(9, Math.min(22, (int) (22 * room / longest)));
+			post(() -> androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(word, 8, max, 1, android.util.TypedValue.COMPLEX_UNIT_DIP));
+		}
+
 		public Badge(Context ctx, PlayableItem pi) {
 			super(ctx);
 			GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x3DFFFFFF, 0x1FFFFFFF});
 			g.setCornerRadius(24 * getResources().getDisplayMetrics().density);
 			g.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)), 0x66FFFFFF);
 			YoldaGlass.paint(this, g);
-			TextView word = new TextView(ctx);
+			word = new TextView(ctx);
 			String n = pretty(pi.getName());
 			word.setText((n.length() <= 14) ? n.replace(' ', '\n') : n);
 			word.setTextColor(0xFFFFFFFF);

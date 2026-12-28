@@ -3368,6 +3368,24 @@ public class YoldaCarSimTest {
 					if (s != null) for (int i = 0; i < s.getChildCount(); i++) if (s.getChildAt(i).isSelected() && s.getChildAt(i).isShown()) return String.valueOf(s.getChildAt(i).getContentDescription());
 					return "yok";
 				});
+				String split = onMain(a -> { // rozette sözcük ortasından bölünmez, çizgide ad kesilmez
+					StringBuilder b = new StringBuilder();
+					List<View> all = new ArrayList<>();
+					collectAll(a.getActiveFragment().getView(), all);
+					for (View v : all) {
+						if (!(v instanceof android.widget.TextView t) || !v.isShown() || (t.getLayout() == null)) continue;
+						android.text.Layout l = t.getLayout();
+						String s = l.getText().toString();
+						if (v.getParent() instanceof me.aap.fermata.ui.view.YoldaStationStrip.Badge) for (int i = 0; i < l.getLineCount() - 1; i++) {
+							int e = l.getLineEnd(i);
+							if ((e > 0) && (e < s.length()) && !Character.isWhitespace(s.charAt(e - 1))) b.append("rozette bölünen sözcük ").append(s.replace('\n', ' ')).append("; ");
+						}
+						if ((v.getParent() instanceof View p) && p.isSelected() && String.valueOf(p.getContentDescription()).startsWith("İstasyon: ") && (l.getEllipsisCount(l.getLineCount() - 1) > 0))
+							b.append("ibredeki ad kesik ").append(s).append("; ");
+					}
+					return b.toString();
+				});
+				if (!split.isEmpty()) fails.add("eski kimlikli: " + split);
 				if (!on.equals("İstasyon: " + old1)) fails.add("eski kimlikli " + old1 + " yerine ibrede " + on);
 			}
 		} finally {
