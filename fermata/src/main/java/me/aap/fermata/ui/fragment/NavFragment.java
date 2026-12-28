@@ -1228,9 +1228,14 @@ public class NavFragment extends MainActivityFragment {
 		YoldaTrip trip = YoldaTrip.pending(ctx);
 		if (!recent(ctx).isEmpty()) l.add(2, card(ctx, R.drawable.yi_history, "Son", "Gidilenler", v -> recents()));
 		if (trip != null) l.add(0, card(ctx, R.drawable.yi_nav, trip.name(), "Yarım kaldı", v -> resume(trip)));
+		int tw = Math.max(cw, dp(210));
+		if (grid() && wide && (trip != null)) { // geniş ilk karttan sonra da son görünen kart sağ çizgide biter
+			int k = Math.max(1, (room - tw) / (dp(140) + gap));
+			cw = (room - tw - gap * k) / k;
+		}
 		for (int i = 0; i < l.size(); i++) {
 			boolean trek = (trip != null) && (i == 0); // yarım kalan yolun adı uzun: kesilmesin
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(trek ? Math.max(cw, dp(210)) : cw, lowH(68));
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(trek ? tw : cw, lowH(68));
 			if (i > 0) lp.leftMargin = gap;
 			row.addView(l.get(i), lp);
 		}

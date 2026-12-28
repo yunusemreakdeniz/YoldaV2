@@ -2988,6 +2988,16 @@ public class YoldaCarSimTest {
 				same(o, "alt satır altı / Merhaba Yolda", span(v)[1], mic[1]);
 				same(o, "alt satır üstü / Merhaba Yolda", span(v)[0], mic[0]);
 			}
+			if (low && (v instanceof android.widget.HorizontalScrollView hs) && (right > 0) && (over.getWidth() > over.getHeight() * 1.3f)) {
+				ViewGroup row = (ViewGroup) hs.getChildAt(0);
+				int near = 9999;
+				for (int j = 0; j < row.getChildCount(); j++) {
+					int[] p = new int[2];
+					row.getChildAt(j).getLocationOnScreen(p);
+					near = Math.min(near, Math.abs(p[0] + row.getChildAt(j).getWidth() - right));
+				}
+				if (near > 6) o.append("alt sırada sağ çizgide biten kart yok (").append(near).append("); ");
+			}
 			if (low && v.isShown() && String.valueOf(v.getContentDescription()).startsWith("Sıradaki radar") && (over.getWidth() > over.getHeight())
 					&& (nav(a).mapForTest().creditForTest() < v.getHeight())) o.append("kaynak yazısı radar uyarısının altında; ");
 			if (!low && (lp.topMargin < 30 * v.getResources().getDisplayMetrics().density)) same(o, "üst satır / saat üstü", span(v)[0], clock[0]);
