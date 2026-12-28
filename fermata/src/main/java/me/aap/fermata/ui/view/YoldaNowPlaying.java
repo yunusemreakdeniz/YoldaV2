@@ -558,8 +558,9 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	private YoldaDownloadButton downBtn;
 
 	/** Dar ekranda üst satırda dört düğme var: "ŞİMDİ Ç…" diye kesilmesin, kısası yazılır. */
-	private String nowText() {
-		return wide ? "" : (YoldaStyle.widthDp(getContext()) < 480) ? "ÇALIYOR" : "ŞİMDİ ÇALIYOR"; // yatayda yeri düğmelerin; kapak ve ad zaten söylüyor
+	private String nowText(boolean playing) {
+		boolean narrow = YoldaStyle.widthDp(getContext()) < 480;
+		return wide ? "" : playing ? (narrow ? "ÇALIYOR" : "ŞİMDİ ÇALIYOR") : narrow ? "DURDU" : "DURAKLATILDI"; // yatayda yeri düğmelerin; kapak ve ad zaten söylüyor
 	}
 	private final ImageView listBtn;
 	private final BusyRing ring;
@@ -643,7 +644,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		LinearLayout.LayoutParams dll = new LinearLayout.LayoutParams(dp(48), dp(48));
 		dll.leftMargin = dp(8);
 		if (!wide) top.addView(downBtn, dll);
-		label = text(ctx, nowText(), 12 * ts, true, t.muted);
+		label = text(ctx, nowText(true), 12 * ts, true, t.muted);
 		label.setLetterSpacing(0.14f);
 		label.setGravity(wide ? Gravity.START : Gravity.CENTER);
 		label.setSingleLine(true);
@@ -1091,7 +1092,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 				fillQueue(a, ex.queue(), ex.index(), true);
 			}
 			live.setVisibility(GONE);
-			label.setText(busy ? busyText().toUpperCase(new java.util.Locale("tr")) : nowText());
+			label.setText(busy ? busyText().toUpperCase(new java.util.Locale("tr")) : nowText(cb.isPlaying()));
 			long d = Math.max(0, ex.track().durationSec()) * 1000;
 			setProgress(position(cb), d, true);
 			return;
@@ -1116,7 +1117,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		boolean isLive = (d <= 0) && pi.isStream() && !(pi instanceof YtMusicItem);
 		live.setVisibility(isLive ? VISIBLE : GONE);
 		label.setText(isError(cb) ? "AÇILAMADI · TEKRAR DENEMEK İÇİN ▶" : busy ? busyText().toUpperCase(new java.util.Locale("tr"))
-				: isLive ? "CANLI YAYIN" : nowText());
+				: isLive ? "CANLI YAYIN" : nowText(cb.isPlaying()));
 		setProgress(position(cb), d, !isLive);
 	}
 
