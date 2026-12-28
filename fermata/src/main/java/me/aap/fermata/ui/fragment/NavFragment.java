@@ -588,7 +588,7 @@ public class NavFragment extends MainActivityFragment {
 		root.setKeepScreenOn((m == Mode.DRIVE) || (m == Mode.MIRROR));
 		if (own(ctx)) dropWeb();
 		map.setVisibility(google() ? View.INVISIBLE : View.VISIBLE);
-		map.setTraffic((m == Mode.EXPLORE) || (m == Mode.PREVIEW) || (m == Mode.MIRROR));
+		map.setTraffic((m == Mode.EXPLORE) || (m == Mode.PREVIEW) || (m == Mode.MIRROR) || (m == Mode.DRIVE));
 		switch (m) {
 			case EXPLORE -> explore(ctx);
 			case LIST -> {
@@ -1597,6 +1597,7 @@ public class NavFragment extends MainActivityFragment {
 		YoldaRoute.Plan p = alongPlan();
 		List<YoldaRoute.Stop> now = dr ? YoldaGuide.pendings() : via;
 		int from = dr ? YoldaGuide.progress() : 0;
+		l.addView(YoldaKit.row(ctx, R.drawable.yi_place, accent(ctx), "Haritadan seç", "İstediğin noktaya dokun", null, v -> pickOpen()));
 		for (int i = 0; i < now.size(); i++) {
 			int k = i;
 			YoldaRoute.Stop s = now.get(i);
@@ -1620,10 +1621,12 @@ public class NavFragment extends MainActivityFragment {
 					stopsChanged();
 				}
 			}));
-			l.addView(YoldaKit.row(ctx, narrow() ? 0 : R.drawable.yi_pause, YoldaKit.WARN, s.name(),
-					((p == null) || (at <= from)) ? ((i + 1) + ". durak") : (YoldaRoute.time(YoldaRoute.seconds(p, from, at)) + " · " + YoldaRoute.dist(at - from)), b, null));
+			LinearLayout r = YoldaKit.row(ctx, (narrow() || (now.size() > 1)) ? 0 : R.drawable.yi_pause, YoldaKit.WARN, (now.size() > 1) ? ((i + 1) + ". " + s.name()) : s.name(),
+					((p == null) || (at <= from)) ? "Durak" : (YoldaRoute.time(YoldaRoute.seconds(p, from, at)) + " · " + YoldaRoute.dist(at - from)), b, null);
+			for (int c = 0; c < r.getChildCount(); c++) // uzun ad iki düğmenin yanında kesilmesin
+				if ((r.getChildAt(c) != b) && (r.getChildAt(c) instanceof LinearLayout t) && (t.getChildCount() > 0) && (t.getChildAt(0) instanceof TextView n)) n.setMaxLines(4);
+			l.addView(r);
 		}
-		l.addView(YoldaKit.row(ctx, R.drawable.yi_place, accent(ctx), "Haritadan seç", "İstediğin noktaya dokun", null, v -> pickOpen()));
 		String[][] saved = {{"nav_home", "Ev"}, {"nav_work", "İş"}};
 		for (String[] s : saved) {
 			String d = savedPlace(ctx, s[0]);

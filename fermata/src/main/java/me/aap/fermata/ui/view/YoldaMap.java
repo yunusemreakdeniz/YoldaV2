@@ -732,6 +732,8 @@ public final class YoldaMap extends View {
 	}
 
 	private boolean picking;
+	/** Bu karede çizilen trafik karesi sayısı (sürüşte sınırlı). */
+	private int flows;
 
 	/** Haritadan yer seçiliyor: her dokunuş bir yer bildirir (ada dokununca onu, boşluğa dokununca o noktayı). */
 	public void setPicking(boolean on) {
@@ -1217,6 +1219,7 @@ public final class YoldaMap extends View {
 		fading = false;
 		full = YoldaMapTiles.vector();
 		budget = 90;
+		flows = 0;
 		int n, x0, x1, y0, y1;
 		while (true) {
 			n = 1 << z;
@@ -1295,6 +1298,7 @@ public final class YoldaMap extends View {
 			}
 		}
 		if (!fl || (z < 6)) return;
+		if (driving && ((far > Math.max(w, h) * .75) || (flows++ >= 14))) return; // sürerken yalnız yakındaki yollar: bellek haritanın kendisine kalsın
 		YoldaMapTiles.Tile f = YoldaMapTiles.get(YoldaMapTiles.FLOW | YoldaMapTiles.key(z, xx, y));
 		if ((f == null) || (now - f.at > YoldaMapTiles.FLOW_FRESH)) order.add(new double[]{1e6 + far, z, xx, y, YoldaMapTiles.FLOW}); // önce haritanın kendisi
 		if (f == null) return;
