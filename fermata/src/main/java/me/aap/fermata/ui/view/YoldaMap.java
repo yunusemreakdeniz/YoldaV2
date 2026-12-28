@@ -730,9 +730,15 @@ public final class YoldaMap extends View {
 	}
 
 	public void setCredit(float right, float bottom) {
+		if ((creditX == right) && (footer == bottom)) return;
 		creditX = right;
 		footer = bottom;
 		invalidate();
+	}
+
+	@androidx.annotation.VisibleForTesting
+	public float creditForTest() {
+		return footer;
 	}
 
 	/** Bulunulan yeri ortala. */

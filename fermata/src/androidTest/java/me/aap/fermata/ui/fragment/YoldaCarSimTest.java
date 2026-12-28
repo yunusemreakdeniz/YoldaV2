@@ -2988,6 +2988,8 @@ public class YoldaCarSimTest {
 				same(o, "alt satır altı / Merhaba Yolda", span(v)[1], mic[1]);
 				same(o, "alt satır üstü / Merhaba Yolda", span(v)[0], mic[0]);
 			}
+			if (low && v.isShown() && String.valueOf(v.getContentDescription()).startsWith("Sıradaki radar") && (over.getWidth() > over.getHeight())
+					&& (nav(a).mapForTest().creditForTest() < v.getHeight())) o.append("kaynak yazısı radar uyarısının altında; ");
 			if (!low && (lp.topMargin < 30 * v.getResources().getDisplayMetrics().density)) same(o, "üst satır / saat üstü", span(v)[0], clock[0]);
 			if (lp.leftMargin == 0 && (lp.gravity & android.view.Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK) == android.view.Gravity.START) {
 				int[] p = new int[2], q = new int[2];
@@ -4639,7 +4641,7 @@ public class YoldaCarSimTest {
 						if (!bad.isEmpty()) fails.add(where + ": " + bad);
 						shot("uyum_" + size + "_" + look + "_" + view);
 						String s = onMain(a -> strip(a));
-						if (s.split(";").length < 5) fails.add(where + " şerit eksik: " + s);
+						if (s.split(";").length < 4) fails.add(where + " şerit eksik: " + s); // Kişiler, Müzik, TV (Favoriler v2-447'de kalktı)
 						else if (first == null) first = s;
 						else if (!first.equals(s)) fails.add(where + " şerit farklı: " + s + " / " + first);
 						String cut = onMain(a -> cutTiles(tallest(a.getBody())));

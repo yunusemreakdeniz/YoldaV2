@@ -2892,6 +2892,7 @@ public class NavFragment extends MainActivityFragment {
 		YoldaRoute.Cam c = YoldaGuide.cam();
 		int cm = (c == null) ? Integer.MAX_VALUE : (c.at() - at);
 		camPill.setVisibility(((cm <= 10_000) && !whole) ? View.VISIBLE : View.GONE);
+		driveCredit();
 		if (cm <= 10_000) {
 			camPill.setText(YoldaRoute.dist(cm));
 			camPill.setContentDescription("Sıradaki radar " + YoldaRoute.dist(cm));
@@ -2955,6 +2956,13 @@ public class NavFragment extends MainActivityFragment {
 	/** Dönüşe bu kadar kala (m) kart kendiliğinden geri gelir. */
 	private static final int WHOLE_TO = 200;
 
+	/** Haritanın kaynak yazısı radar uyarısının altında kalmaz: uyarı varken onun üstünde. */
+	private void driveCredit() {
+		if ((map == null) || !grid()) return;
+		boolean up = wide() && (camPill != null) && (camPill.getParent() != null) && (camPill.getVisibility() == View.VISIBLE);
+		map.setCredit(-dp(12), up ? (footer() + lowH(0)) : (footer() - dp(4)));
+	}
+
 	private void rest(View pill) {
 		int g = dp(32);
 		map.rest(g, g + dp(40), g, map.ah() - pill.getTop() + g); // hedef iğnesi noktanın üstünde: üstte pay
@@ -2963,6 +2971,7 @@ public class NavFragment extends MainActivityFragment {
 		wholeAt = ((s != null) && (s.at() - YoldaGuide.progress() < WHOLE_TO)) ? s : null; // zaten yakındı: kullanıcı yine de bakmak istedi
 		for (View v : new View[]{turnCol, sideBox}) if (v != null) v.setVisibility(View.INVISIBLE);
 		camPill.setVisibility(View.GONE);
+		driveCredit();
 		fillSpeed();
 	}
 
