@@ -696,7 +696,17 @@ public final class YoldaMap extends View {
 	private final Paint tagInk = new Paint(Paint.ANTI_ALIAS_FLAG);
 
 	/** {@code n} yolunun, {@code rest} yollarına en uzak noktası; uçlardan %12 içeride. Uzun yolda seyrek bakılır. */
-	private static int apart(Line n, List<Line> rest) {
+	private static int apart(Line n, Line main, List<Line> rest) {
+		double[] far = {0};
+		int best = apart(n, rest, far);
+		double size = Math.hypot(n.x[n.x.length - 1] - n.x[0], n.y[n.y.length - 1] - n.y[0]);
+		if ((n == main) || (far[0] > size * .02)) return best;
+		// başka bir seçenekle neredeyse aynı yol: hiç ayrılmadığı için baloncuk başlangıca yapışıyordu; seçili yoldan ayrıldığı yer
+		int own = apart(n, List.of(main), far);
+		return (far[0] > 0) ? own : best;
+	}
+
+	private static int apart(Line n, List<Line> rest, double[] dist) {
 		int len = n.x.length, lo = len * 12 / 100, hi = Math.max(lo + 1, len - lo), step = Math.max(1, (hi - lo) / 48), best = len / 2;
 		double far = -1;
 		for (int i = lo; i < hi; i += step) {
@@ -710,6 +720,7 @@ public final class YoldaMap extends View {
 			far = m;
 			best = i;
 		}
+		dist[0] = far;
 		return best;
 	}
 
@@ -729,7 +740,7 @@ public final class YoldaMap extends View {
 		tagInk.setTextAlign(Paint.Align.CENTER);
 		for (int i = all.size() - 1; i >= 0; i--) { // yer önce seçili yolun
 			Line n = all.get(i);
-			if (n.tag < 0) n.tag = apart(n, all);
+			if (n.tag < 0) n.tag = apart(n, main, all);
 			screen(n.x[n.tag], n.y[n.tag]);
 			if (off(0)) continue;
 			String s = YoldaRoute.time(n.plan.seconds()) + ((paid && free && n.plan.paid()) ? " ₺" : "");
