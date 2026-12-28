@@ -7,7 +7,7 @@ mkdir -p "$OUT"
 code=0
 # Donan emülatörde adb sonsuza dek bekliyordu (26 Ara: 1 saat): cihaz cevap vermiyorsa komut süreyle kesilir
 alive() { [ "$(timeout 30 adb shell echo var 2>/dev/null | tr -d '\r')" = "var" ]; }
-LIMIT=25; [ -n "${CLASSES:-}" ] && LIMIT=80
+LIMIT=40; [ -n "${CLASSES:-}" ] && LIMIT=80
 # Yeni açılan emülatörde Google servisleri işlemciyi doldururken ilk test 5 sn takılıp "yanıt vermiyor" ile düşüyordu
 # (27 Ara): işlemci üst üste iki ölçümde yarıdan çok boşalana dek beklenir (en çok 2 dk)
 cpu() { timeout 20 adb shell "head -1 /proc/stat" 2>/dev/null | tr -d '\r' | awk '{t=0; for (i=2;i<=9;i++) t+=$i; print $5+$6, t}'; }
@@ -25,7 +25,7 @@ adb logcat -v time -s YoldaTest:I YoldaUiUx:I YoldaClick:I AndroidRuntime:E Yold
 LOGPID=$!
 # Tek sınıf istendiğinde bütün sistem günlüğü de tutulur (emülatör kapanınca geriye yalnız bu kalıyor)
 [ -n "${CLASSES:-}" ] && (adb logcat -v time > "$OUT/tam-gunluk.txt" 2>&1 &)
-# "Sınıf@i/n": sınıfın testleri n parçaya bölünür (tek parça 25 dk sınırına sığmıyordu: 26 Ara; 3 parça da sınırdaydı: 27 Ara)
+# "Sınıf@i/n": sınıfın testleri n parçaya bölünür (tek parça süre sınırına sığmıyordu: 26 Ara; 3 parça da sınırdaydı: 27 Ara)
 # Tam koşu iki emülatörde (PART): araç ekranı testleri bir yanda, kalan sınıflar ve dayanıklılık öbür yanda
 CAR="YoldaCarSimTest@0/5 YoldaCarSimTest@1/5 YoldaCarSimTest@2/5 YoldaCarSimTest@3/5 YoldaCarSimTest@4/5 YoldaAtoZTest"
 REST="YoldaRemoteTest YoldaWakeTest YoldaFunctionalTest YoldaPlaybackTest YoldaMusicTest YoldaOfflineTest YoldaTelefonTest YoldaGestureTest YoldaPharmacyTest YoldaUiUxTest YoldaClickAllTest YoldaStabilityTest"  # YoldaLiquidUiTest ayrı koşulur (-f classes=YoldaLiquidUiTest): süre sınırı

@@ -776,7 +776,27 @@ public class YoldaCarSimTest {
 	 */
 	@Test
 	public void aracDesteKartlari() {
-		String[][] runs = {{"800x480", me.aap.fermata.ui.view.YoldaGlass.CLASSIC, ""}, {"800x384", me.aap.fermata.ui.view.YoldaGlass.CLASSIC, "384_"}, {"800x384", me.aap.fermata.ui.view.YoldaGlass.LIQUID, "384_liquid_"}, {"800x384", me.aap.fermata.ui.view.YoldaGlass.METAL, "384_metal_"}};
+		cardsOf("800x480", me.aap.fermata.ui.view.YoldaGlass.CLASSIC, "");
+	}
+
+	// Dört görünüm tek testken 25 dk sınırında hep kesiliyor, sonucu hiç görünmüyordu (28 Ara): her biri ayrı test
+	@Test
+	public void aracDesteKartlariAlcak() {
+		cardsOf("800x384", me.aap.fermata.ui.view.YoldaGlass.CLASSIC, "384_");
+	}
+
+	@Test
+	public void aracDesteKartlariLiquid() {
+		cardsOf("800x384", me.aap.fermata.ui.view.YoldaGlass.LIQUID, "384_liquid_");
+	}
+
+	@Test
+	public void aracDesteKartlariMetal() {
+		cardsOf("800x384", me.aap.fermata.ui.view.YoldaGlass.METAL, "384_metal_");
+	}
+
+	private void cardsOf(String... one) {
+		String[][] runs = {one};
 		List<String> fails = new ArrayList<>();
 		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
 		try {
