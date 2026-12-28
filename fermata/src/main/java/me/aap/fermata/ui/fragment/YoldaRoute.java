@@ -701,7 +701,7 @@ public final class YoldaRoute {
 
 	/** "850 m", "2,4 km", "18 km". */
 	public static String dist(int m) {
-		if (m < 1000) return Math.max(0, (m >= 100) ? (Math.round(m / 10f) * 10) : (Math.round(m / 5f) * 5)) + " m";
+		if (m < 995) return Math.max(0, (m >= 100) ? (Math.round(m / 10f) * 10) : (Math.round(m / 5f) * 5)) + " m";
 		return String.format(new Locale("tr"), (m < 10_000) ? "%.1f km" : "%.0f km", m / 1000f);
 	}
 

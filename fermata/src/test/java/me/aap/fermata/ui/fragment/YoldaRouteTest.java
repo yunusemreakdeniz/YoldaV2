@@ -100,6 +100,8 @@ public class YoldaRouteTest {
 		assertEquals("Hedefine vardın", YoldaRoute.say(v, 0));
 		assertEquals("850 m", YoldaRoute.dist(848));
 		assertEquals("35 m", YoldaRoute.dist(33));
+		assertEquals("990 m", YoldaRoute.dist(994));
+		assertEquals("1,0 km", YoldaRoute.dist(998));
 		assertEquals("2,4 km", YoldaRoute.dist(2400));
 		assertEquals("18 km", YoldaRoute.dist(18200));
 		assertEquals("1 sa 10 dk", YoldaRoute.time(4200));
