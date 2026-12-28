@@ -1766,7 +1766,7 @@ public class YoldaCarSimTest {
 				android.os.SystemClock.sleep(3500);
 				navShot(nm + "_2yerler", "LIST", fails);
 				onMain(a -> {
-					nav(a).spotForTest = spots.get(1);
+					nav(a).spotForTest = spots.get(nm.contains("_360x") ? 1 : 3); // biri açık, biri kapalı
 					nav(a).previewForTest("Ev", plans);
 					nav(a).spotForTest = null;
 					return null;

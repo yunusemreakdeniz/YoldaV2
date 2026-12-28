@@ -3445,7 +3445,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Kaldığın yerden kartının ortası: kaynak simgesi, ad, "TV · az önce · %38", ilerleme çubuğu. */
-	private View resumeBox(Context ctx) {
+	private View resumeBox(Context ctx, int room) {
 		YoldaPlayHistory.Entry e = resumeTarget(ctx);
 		LinearLayout box = new LinearLayout(ctx);
 		box.setOrientation(LinearLayout.VERTICAL);
@@ -3470,10 +3470,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ki.setImageTintList(ColorStateList.valueOf(YoldaKokpitPalette.blend(kc | 0xFF000000, 0xFFFFFFFF, 0.28f)));
 		kb.addView(ki, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
 		boolean xl = bigCard();
-		r.addView(kb, new LinearLayout.LayoutParams(dp(xl ? 84 : 44), dp(xl ? 84 : 44)));
+		// geniş kartta simge yere göre: alçak kartta kutu sığmayıp ilerleme çubuğu kesiliyordu
+		int side = xl ? Math.max(44, Math.min(84, room - 24 - ((e.percent() >= 1) ? 18 : 0))) : 44;
+		r.addView(kb, new LinearLayout.LayoutParams(dp(side), dp(side)));
 		if (xl) {
-			kg.setCornerRadius(dp(24));
-			ki.setLayoutParams(new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
+			kg.setCornerRadius(dp(Math.min(24, side * .29f)));
+			ki.setLayoutParams(new FrameLayout.LayoutParams(dp(side * .52f), dp(side * .52f), Gravity.CENTER));
 			bg.setCornerRadius(dp(28));
 		}
 		LinearLayout tx = new LinearLayout(ctx);
@@ -7583,8 +7585,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			sub.setVisibility(View.GONE); // açıklama yerine kartın canlı bilgisi
 			// geniş kartta kısa gövde ortada durur (altı boş kalmasın), uzun gövde zaten doldurur
 			// kısa yazılı gövde her kartta başlıkla düğmelerin tam ortasında durur (kimi üste yapışıktı, kimi ortadaydı)
-			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(sceneBody(c, sp, sub, fz, ctx), sp.hero ? -1 : -2, (bigCard() || (sp.body == sideBody)) ? Gravity.CENTER_VERTICAL : Gravity.TOP);
-			bl.topMargin = (sp.hero || ((sp.body == sideBody) && wideCard())) ? 0 : dp(12); // kısa gövde ortada: alt satır düğmeye yapışmasın
+			boolean centred = bigCard() || (sp.body == sideBody);
+			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(sceneBody(c, sp, sub, fz, ctx), sp.hero ? -1 : -2, centred ? Gravity.CENTER_VERTICAL : Gravity.TOP);
+			if (!sp.hero && !((sp.body == sideBody) && wideCard())) {
+				// ortalanan gövdede pay iki yana bölünür: yalnız üstte olunca dolu gövde aşağı kayıp taşıyor, taşma
+				// payı da bütün kartları bir kez daha kurduruyordu
+				bl.topMargin = dp(centred ? 8 : 12);
+				bl.bottomMargin = centred ? dp(4) : 0;
+			}
 			mid.addView(sp.body, bl);
 			fade.add(sp.body);
 		} else if ((cardScene != null) && !wideCard() && (cardW > cardH * 1.35f)) sceneBody(c, sp, sub, fz, ctx); // dar, yatık kart: yazı çizimin solunda
@@ -7970,7 +7978,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		});
 		s.act("Geçmiş", R.drawable.yi_history, false, "Geçmiş: son çalınanların tamamı",
 				v -> a.showFragment(R.id.yolda_history_fragment));
-		if (room(s) >= 64) s.body = resumeBox(ctx);
+		int room = room(s);
+		if (room >= 64) s.body = resumeBox(ctx, room);
 		return s;
 	}
 
@@ -11645,7 +11654,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			FrameLayout mid = new FrameLayout(ctx);
 			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
 			bl.topMargin = dp(12);
-			View rbox = resumeBox(ctx);
+			View rbox = resumeBox(ctx, 200);
 			mid.addView(rbox, bl);
 			mid.addOnLayoutChangeListener((mv, l2, t2, r2, b2, ol2, ot2, or2, ob2) -> { // alçak kartta kesik görünmesin
 				rbox.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, r2 - l2), View.MeasureSpec.EXACTLY),

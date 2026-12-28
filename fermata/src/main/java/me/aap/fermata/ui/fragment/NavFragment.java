@@ -1197,6 +1197,20 @@ public class NavFragment extends MainActivityFragment {
 		return !h.open() ? 0xFFFF8A80 : ((h.left() >= 0) && (h.left() < 30)) ? 0xFFFFC44D : 0xFF4ADE80;
 	}
 
+	/** Varınca açık mı: adın hemen altında (alçak ekranda ayrıntılar kaydırmanın altında kalıyordu). */
+	private void headState(Context ctx, LinearLayout head) {
+		if ((spot == null) || (plans == null) || plans.isEmpty()) return;
+		YoldaHours.State h = YoldaHours.at(spot.hours(), java.time.LocalDateTime.now(), plans.get(sel).seconds());
+		if (h == null) return;
+		TextView name = (TextView) head.getChildAt(0);
+		head.removeViewAt(0);
+		name.setMaxLines(1);
+		LinearLayout box = YoldaKit.vbox(ctx);
+		box.addView(name, new LinearLayout.LayoutParams(-1, -2));
+		box.addView(YoldaKit.one(ctx, h.text().split(" · ")[0], 14, true, tone(h)), new LinearLayout.LayoutParams(-1, -2));
+		head.addView(box, 0, new LinearLayout.LayoutParams(0, -2, 1f));
+	}
+
 	/** Önizlenen yerin saatleri ve telefonu. */
 	private void placeFacts(Context ctx, LinearLayout info, int after) {
 		if (spot == null) return;
@@ -1464,7 +1478,9 @@ public class NavFragment extends MainActivityFragment {
 			tune(ctx, p);
 			return;
 		}
-		p.addView(head(ctx, targetName));
+		LinearLayout hd = head(ctx, targetName);
+		p.addView(hd);
+		headState(ctx, hd);
 		LinearLayout info = YoldaKit.vbox(ctx);
 		p.addView(scroll(ctx, info), new LinearLayout.LayoutParams(-1, 0, 1f));
 		boolean ok = (plans != null) && !plans.isEmpty();
