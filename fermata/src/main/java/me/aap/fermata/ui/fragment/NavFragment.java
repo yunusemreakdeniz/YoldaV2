@@ -1119,7 +1119,7 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private int panelH() {
-		return wide() ? (root.getHeight() - dp(24)) : Math.min(dp(404), Math.round(root.getHeight() * ((root.getHeight() < dp(560)) ? .67f : .6f))); // kare araç ekranında uzaklık satırı sığsın
+		return wide() ? (root.getHeight() - dp(24)) : Math.min(dp(404), Math.round(root.getHeight() * (((mode != Mode.DRIVE) && (root.getHeight() < dp(560))) ? .67f : .6f))); // kare araç ekranında uzaklık satırı sığsın
 	}
 
 	private void panel(Context ctx) {
@@ -1299,16 +1299,24 @@ public class NavFragment extends MainActivityFragment {
 		if ((spot == null) || (plans == null) || plans.isEmpty()) return;
 		YoldaHours.State h = YoldaHours.at(spot.hours(), java.time.LocalDateTime.now(), plans.get(sel).seconds());
 		if ((h == null) && spot.info().isEmpty()) return;
-		android.text.SpannableStringBuilder s = new android.text.SpannableStringBuilder((h == null) ? "" : h.text().split(" · ")[0]);
-		if (h != null) s.setSpan(new android.text.style.ForegroundColorSpan(tone(h)), 0, s.length(), 0);
-		if (!spot.info().isEmpty()) s.append((h == null) ? "" : " · ").append(spot.info());
+		TextView st = YoldaKit.one(ctx, "", 14, true, 0xD9FFFFFF);
+		String state = (h == null) ? "" : h.text().split(" · ")[0], info = spot.info(), s = state;
+		int room = (wide() ? panelW() : (root.getWidth() - dp(24))) - dp(32) - dp(60);
+		for (String i = info; !i.isEmpty(); i = i.contains(" · ") ? i.substring(0, i.lastIndexOf(" · ")) : "") { // sığan kadarı; tamamı aşağıdaki satırda
+			String t = state.isEmpty() ? i : (state + " · " + i);
+			if (st.getPaint().measureText(t) > room) continue;
+			s = t;
+			break;
+		}
+		if (s.isEmpty()) return;
+		android.text.SpannableString line = new android.text.SpannableString(s);
+		if (h != null) line.setSpan(new android.text.style.ForegroundColorSpan(tone(h)), 0, state.length(), 0);
 		TextView name = (TextView) head.getChildAt(0);
 		head.removeViewAt(0);
 		name.setMaxLines(1);
 		LinearLayout box = YoldaKit.vbox(ctx);
 		box.addView(name, new LinearLayout.LayoutParams(-1, -2));
-		TextView st = YoldaKit.one(ctx, "", 14, true, 0xD9FFFFFF);
-		st.setText(s);
+		st.setText(line);
 		box.addView(st, new LinearLayout.LayoutParams(-1, -2));
 		head.addView(box, 0, new LinearLayout.LayoutParams(0, -2, 1f));
 	}

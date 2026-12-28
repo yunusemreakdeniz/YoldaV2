@@ -1097,6 +1097,13 @@ public final class YoldaMusicPlayer {
 		if (a != null) play(a, q, index + 1, false);
 	}
 
+	private static volatile long askedAt;
+
+	/** Oynat'a basıldı, sayfa yeniden açılıyor; ses birkaç saniye içinde gelecek. */
+	static boolean opening() {
+		return (askedAt != 0) && (SystemClock.elapsedRealtime() - askedAt < 20_000);
+	}
+
 	private static void recover(String why) {
 		adPlaying = false;
 		MainActivityDelegate a = act();
@@ -1120,7 +1127,11 @@ public final class YoldaMusicPlayer {
 			return;
 		}
 		pausedHold = false;
-		if (ask) userPaused = false; // oynat'a basıldı
+		if (ask) { // oynat'a basıldı: sayfa açılana dek düğme yanıtsız sanılmasın
+			userPaused = false;
+			askedAt = SystemClock.elapsedRealtime();
+			me.aap.fermata.ui.view.YoldaStyle.toast(a.getContext(), "Şarkı açılıyor…");
+		}
 		closedAt = 0;
 		if (reloads >= 3) {
 			if (reloads++ == 3) YoldaLog.add("Müzik: sayfa toparlanamadı (" + why + "), sıradaki deneniyor");

@@ -11,6 +11,7 @@ final class YoldaNews {
 			new Note(441, "28 Aralık", List.of("Haritada bir yere dokununca türü, adresi, açık mı kapalı mı olduğu ve telefonu gelir; basılı tuttuğun noktanın sokağı yazar",
 					"Çevrenin haritasını telefona indir (Navigasyon seçenekleri): 10, 25 ya da 50 km; internet çekmeyen yerde de açılır",
 					"Konum kesin değilken haritada noktanın çevresinde yanılma payı dairesi görünür",
+					"Bekleyen şarkıda oynat'a basınca \"Şarkı açılıyor\" yazar",
 					"Video ya da müzik açıkken Merhaba Yolda'nın tuttuğu bellek çok daha erken boşaltılıyor")),
 			new Note(440, "28 Aralık", List.of("Uyarılar Liquid camda: renk kutuyu boyamıyor, ışıkta, kenarda ve ilerleme çizgisinde; kısa bildirimler de aynı camdan",
 					"Manzaranın önünde kendi renginde saydam perde: arka plan sakin, yazılar önde. Gücünü Tema ekranından seç: Yok, Hafif, Dengeli",

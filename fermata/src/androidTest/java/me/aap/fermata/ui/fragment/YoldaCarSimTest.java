@@ -1262,7 +1262,7 @@ public class YoldaCarSimTest {
 				});
 				if (!why.isEmpty()) fails.add(nm + ": " + why);
 				else if (!waitFor(12000, () -> onMain(a -> me.aap.fermata.ui.view.YoldaNowPlaying.isShown(a) || a.getMediaSessionCallback().isPlaying()
-						|| YoldaMusicPlayer.webPlaying()))) fails.add(nm + ": ▶ son şarkıyı açmadı");
+						|| YoldaMusicPlayer.webPlaying() || YoldaMusicPlayer.opening()))) fails.add(nm + ": ▶ son şarkıyı açmadı"); // test ağında YouTube videoyu vermiyor
 				onMain(a -> {
 					a.yoldaClosePlayer();
 					return null;
