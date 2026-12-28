@@ -141,17 +141,18 @@ public class YoldaRouteTest {
 		String h = "Mo-Fr 08:00-18:00; Sa 09:00-13:00";
 		assertEquals("Açık · kapanış 18:00", saat(h, "2026-12-28T10:00", 0));
 		assertEquals("Kapalı · açılış 08:00", saat(h, "2026-12-28T06:30", 0));
-		assertEquals("sabah açılacak: gün yazmaz", "Kapalı · açılış 08:00", saat(h, "2026-12-28T22:00", 0));
+		assertEquals("Kapalı · açılış yarın 08:00", saat(h, "2026-12-28T22:00", 0));
 		assertEquals("Kapalı · açılış Pzt 08:00", saat(h, "2027-01-02T14:00", 0));
-		assertEquals("yolda geçen süre sayılır", "Vardığında kapalı · açılış 08:00", saat(h, "2026-12-28T17:30", 3600));
+		assertEquals("yolda geçen süre sayılır", "Vardığında kapalı · açılış yarın 08:00", saat(h, "2026-12-28T17:30", 3600));
 		assertEquals("Vardığında açık · kapanış 18:00", saat(h, "2026-12-28T07:30", 3600));
 		assertEquals("virgülle ayrılan kural", "Açık · kapanış 13:00", saat("Mo-Fr 08:00-18:00, Sa 09:00-13:00", "2027-01-02T10:00", 0));
+		assertEquals("gece yarısından sonra gün aynı", "Kapalı · açılış 08:00", saat(h, "2026-12-29T01:00", 0));
 		assertEquals("gece yarısını geçer", "Açık · kapanış 02:00", saat("10:00-02:00", "2026-12-29T01:00", 0));
 		assertEquals("öğle arası", "Kapalı · açılış 13:30", saat("Mo-Su 09:00-12:30,13:30-19:00", "2026-12-28T13:00", 0));
 		assertEquals("24 saat açık", saat("24/7", "2026-12-28T03:00", 0));
 		assertEquals("24 saat açık", saat("00:00-23:59", "2026-12-28T03:00", 0));
 		assertEquals("24 saat açık", saat("Mo-Su 00:00-24:00", "2026-12-28T03:00", 0));
-		assertEquals("pazar kapalı", "Kapalı · açılış 09:00", saat("Mo-Su 09:00-22:00; Su off", "2027-01-03T23:30", 0));
+		assertEquals("pazar kapalı", "Kapalı · açılış yarın 09:00", saat("Mo-Su 09:00-22:00; Su off", "2027-01-03T23:30", 0));
 		assertEquals("tatil kuralı atlanır", "Açık · kapanış 22:00", saat("Mo-Su 09:00-22:00; PH off", "2026-12-28T12:00", 0));
 		assertEquals(20, YoldaHours.at(h, java.time.LocalDateTime.parse("2026-12-28T17:40"), 0).left());
 		for (String bad : new String[]{null, "", "sunrise-sunset", "Apr-Oct 09:00-18:00", "08:00+", "Mo-Fr", "belli değil", "Mo[1] 10:00-12:00"})

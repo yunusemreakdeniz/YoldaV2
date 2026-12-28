@@ -116,6 +116,8 @@ final class YoldaHours {
 		int c = (m + left) % WEEK, day = c / DAY;
 		String hm = String.format(Locale.ROOT, "%02d:%02d", (c % DAY) / 60, c % 60);
 		if (open) return new State(true, left, (later ? "Vardığında açık" : "Açık") + ((left >= DAY) ? "" : (" · kapanış " + hm)));
-		return new State(false, 0, (later ? "Vardığında kapalı" : "Kapalı") + " · açılış " + ((day == m / DAY) || (left < 12 * 60) ? "" : (SHORT[day] + " ")) + hm);
+		int today = now.getDayOfWeek().getValue() - 1;
+		String when = (day == today) && (left < 6 * DAY) ? "" : (day == (today + 1) % 7) ? "yarın " : (SHORT[day] + " ");
+		return new State(false, 0, (later ? "Vardığında kapalı" : "Kapalı") + " · açılış " + when + hm);
 	}
 }
