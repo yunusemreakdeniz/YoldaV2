@@ -1707,6 +1707,23 @@ public class YoldaCarSimTest {
 		assertTrue("Canlı kartlar: " + fails, fails.isEmpty());
 	}
 
+	/** Yolun ortasına yakınlaşınca çizgi görünür ve ekran kartına sığar. */
+	private void lineCheck(String nm, YoldaRoute.Plan p, int at, List<String> fails) {
+		double[] q = YoldaRoute.at(p, at);
+		for (double z : new double[]{13, 16, 18}) {
+			String why = onMain(a -> {
+				me.aap.fermata.ui.view.YoldaMap m = nav(a).mapForTest();
+				m.lookForTest(q[0], q[1], z);
+				android.graphics.RectF r = m.lineForTest();
+				if (Math.max(r.width(), r.height()) < 40) return "çizgi yok";
+				return (Math.max(r.width(), r.height()) > 6 * Math.max(m.getWidth(), m.getHeight())) ? "çizgi kırpılmadı " + r : "";
+			});
+			if (!why.isEmpty()) fails.add(nm + " z" + z + ": " + why);
+			android.os.SystemClock.sleep(1200);
+			if (z == 18) shot(nm);
+		}
+	}
+
 	/**
 	 * Kullanıcı isteği (26 Ara): navigasyon baştan. Keşif, yerler, önizleme ve sürüş ekranları her ölçüde sığar, yazılar
 	 * kesilmez; Geri önizlemeyi kapatır; sayfadan çıkınca tarif şeritte sürer; varınca biter. Yol gerçek (Kadıköy - Üsküdar).
@@ -1812,6 +1829,13 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(4500);
 				navShot(nm + "_3onizleme", "PREVIEW", fails);
+				// yakınlaşınca yol çizgisi kaybolmaz: çizilen parça ekrana göre kırpılır (sığmayan çizgiyi ekran kartı çizmiyordu)
+				lineCheck(nm + "_3yakin", p, 3200, fails);
+				onMain(a -> {
+					nav(a).previewForTest("Ev", plans);
+					return null;
+				});
+				android.os.SystemClock.sleep(1500);
 				onMain(a -> { // haritada dokunulan yerin bilgisi yol hesaplandıktan sonra gelir
 					nav(a).knownForTest(new YoldaNearby.Spot("Ev", 41, 29, 12, "Eczane · Çınar Sokağı 4", "Mo-Su 00:01-23:58", "0216 000 00 00"));
 					return null;
@@ -1857,6 +1881,9 @@ public class YoldaCarSimTest {
 				}
 				navShot(nm + "_4surus", "DRIVE", fails);
 				mapCheck(nm + "_4surus", true, fails);
+				lineCheck(nm + "_4yakin", p, 4000, fails);
+				onMain(a -> byDesc(nav(a).overForTest(), "Ortala").performClick());
+				android.os.SystemClock.sleep(1400);
 				// yol üstünde ara: panel açıkken harita aracı izler; seçilen yer durak olur, uzattığı süre yazar
 				onMain(a -> {
 					nav(a).alongForTest(ahead);

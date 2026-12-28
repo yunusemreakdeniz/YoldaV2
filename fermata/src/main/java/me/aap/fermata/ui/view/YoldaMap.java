@@ -1305,30 +1305,88 @@ public final class YoldaMap extends View {
 		}
 	}
 
-	/** Yolun iki metre arasındaki parçası (kameranın ortasına göre px) {@link #path}'e; sık noktalar atlanır. */
+	/**
+	 * Yolun iki metre arasındaki parçası (kameranın ortasına göre px) {@link #path}'e; sık noktalar atlanır, ekranın dışı
+	 * kırpılır: yakınlaşınca on binlerce px'e uzayan çizgiyi ekran kartı hiç çizmiyordu (kullanıcı bildirdi, 28 Ara).
+	 */
 	private void trace(Line n, double a, double b) {
 		path.rewind();
 		int[] cum = n.plan.cum();
-		double s = size(cur.zoom);
-		float lx = 0, ly = 0;
+		double s = size(cur.zoom), lx = 0, ly = 0;
 		boolean on = false;
+		pen = false;
 		for (int i = 0; i < cum.length - 1; i++) {
 			if (cum[i + 1] < a) continue;
 			if (cum[i] > b) break;
 			double len = Math.max(1, cum[i + 1] - cum[i]), t0 = Math.max(0, (a - cum[i]) / len), t1 = Math.min(1, (b - cum[i]) / len);
 			if (!on) {
-				lx = (float) ((n.x[i] + (n.x[i + 1] - n.x[i]) * t0 - cur.x) * s);
-				ly = (float) ((n.y[i] + (n.y[i + 1] - n.y[i]) * t0 - cur.y) * s);
-				path.moveTo(lx, ly);
+				lx = (n.x[i] + (n.x[i + 1] - n.x[i]) * t0 - cur.x) * s;
+				ly = (n.y[i] + (n.y[i + 1] - n.y[i]) * t0 - cur.y) * s;
 				on = true;
 			}
-			float x = (float) ((n.x[i] + (n.x[i + 1] - n.x[i]) * t1 - cur.x) * s), y = (float) ((n.y[i] + (n.y[i + 1] - n.y[i]) * t1 - cur.y) * s);
+			double x = (n.x[i] + (n.x[i + 1] - n.x[i]) * t1 - cur.x) * s, y = (n.y[i] + (n.y[i + 1] - n.y[i]) * t1 - cur.y) * s;
 			boolean last = (i == cum.length - 2) || (t1 < 1);
 			if (!last && (Math.abs(x - lx) + Math.abs(y - ly) < 3)) continue;
-			path.lineTo(x, y);
+			segment(lx, ly, x, y);
 			lx = x;
 			ly = y;
 		}
+	}
+
+	/** Son parça görünen alanın içinde bitti: çizgi kesilmeden sürer. */
+	private boolean pen;
+	private double cut0, cut1;
+
+	/** Parçanın görünen (ve kameranın önünde kalan) bölümünü {@link #path}'e ekler. */
+	private void segment(double x0, double y0, double x1, double y1) {
+		double g = 48 * d, dx = x1 - x0, dy = y1 - y0;
+		cut0 = 0;
+		cut1 = 1;
+		boolean in = cut(-dx, x0 - (view.left - g)) && cut(dx, view.right + g - x0) && cut(-dy, y0 - (view.top - g)) && cut(dy, view.bottom + g - y0)
+				&& cut((dx * v3.sin + dy * v3.cos) * v3.ts, v3.dist * .86 - (x0 * v3.sin + y0 * v3.cos) * v3.ts);
+		if (!in) {
+			pen = false;
+			return;
+		}
+		if (!pen || (cut0 > 0)) path.moveTo((float) (x0 + dx * cut0), (float) (y0 + dy * cut0));
+		path.lineTo((float) (x0 + dx * cut1), (float) (y0 + dy * cut1));
+		pen = cut1 >= 1;
+	}
+
+	/** Sınırın bir yanı: {@code p * t <= q} kalan aralık boşsa false. */
+	private boolean cut(double p, double q) {
+		if (p == 0) return q >= 0;
+		double t = q / p;
+		if (p < 0) cut0 = Math.max(cut0, t);
+		else cut1 = Math.min(cut1, t);
+		return cut0 < cut1;
+	}
+
+	/** Test: elle yakınlaşılmış gibi bu noktaya bak. */
+	@androidx.annotation.VisibleForTesting
+	public void lookForTest(double lat, double lon, double zoom) {
+		hold();
+		cur.x = wx(lon);
+		cur.y = wy(lat);
+		cur.zoom = zoom;
+		cur.fx = getWidth() / 2f;
+		cur.fy = getHeight() / 2f;
+		to.set(cur);
+		invalidate();
+	}
+
+	/** Test: çizilen yolun ekrandaki kutusu (görünmüyorsa boş). */
+	@androidx.annotation.VisibleForTesting
+	public RectF lineForTest() {
+		RectF r = new RectF();
+		if (main == null) return r;
+		matrix();
+		quad(0, 0, getWidth(), getHeight());
+		inv.mapPoints(q);
+		view.set(min(0), min(1), max(0), max(1));
+		trace(main, driving ? Math.max(0, passed) : 0, main.plan.meters());
+		path.computeBounds(r, true);
+		return r;
 	}
 
 	private void stroke(Canvas c, int color, float width) {
@@ -1341,7 +1399,8 @@ public final class YoldaMap extends View {
 		if (main == null) return false;
 		int total = main.plan.meters();
 		if (driving) {
-			double pm = perMeter(cur.zoom, cur.y), at = Math.max(0, passed), reach = at + Math.max(getHeight(), getWidth()) * 3.2 / Math.max(.01, pm);
+			double pm = perMeter(cur.zoom, cur.y), at = Math.max(0, passed), reach = !following ? Double.MAX_VALUE // elle bakılıyor: aracın uzağındaki yol da görünsün
+					: (at + Math.max(getHeight(), getWidth()) * 3.2 / Math.max(.01, pm));
 			for (Line n : alts) { // daha hızlı yol önerisi
 				trace(n, 0, Math.min(n.plan.meters(), reach));
 				stroke(c, 0x66000000, 11 * d);
