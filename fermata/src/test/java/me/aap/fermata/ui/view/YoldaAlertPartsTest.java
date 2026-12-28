@@ -48,4 +48,12 @@ public class YoldaAlertPartsTest {
 		org.junit.Assert.assertEquals("21 dk · 20:30", YoldaNavStrip.fitEta(s, x -> x.length() <= 15));
 		org.junit.Assert.assertEquals("20:30", YoldaNavStrip.fitEta(s, x -> false));
 	}
+
+	@Test
+	public void bildirimdeEmojiYinelenmez() {
+		org.junit.Assert.assertEquals("Radar listesi", YoldaStyle.plain("📡 Radar listesi"));
+		org.junit.Assert.assertEquals("“Merhaba Yolda” hazır", YoldaStyle.plain("“Merhaba Yolda” hazır"));
+		org.junit.Assert.assertEquals("3 radar", YoldaStyle.plain("⚠️ 3 radar"));
+		org.junit.Assert.assertEquals("✓", YoldaStyle.plain("✓"));
+	}
 }

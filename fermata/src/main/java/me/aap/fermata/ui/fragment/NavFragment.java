@@ -2273,7 +2273,7 @@ public class NavFragment extends MainActivityFragment {
 			options();
 		}), 8);
 		YoldaKit.add(l, YoldaKit.text(ctx, "Haritanın rengi", 14, false, 0xE6FFFFFF), 14);
-		YoldaKit.add(l, YoldaKit.segmented(ctx, new String[]{"Koyu", "Açık", "Otomatik"}, YoldaMap.tone(ctx), i -> {
+		YoldaKit.add(l, YoldaKit.segmented(ctx, new String[]{"Koyu", "Açık", "Oto"}, YoldaMap.tone(ctx), i -> {
 			YoldaMap.setTone(ctx, i);
 			build();
 			options();

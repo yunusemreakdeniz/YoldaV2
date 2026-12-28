@@ -96,7 +96,7 @@ public final class YoldaRouteRadars {
 		YoldaLog.add("Radar kaynağı: " + text);
 		if (!YoldaRadar.isEnabled(c)) return;
 		me.aap.utils.app.App.get().getHandler().post(() -> {
-			me.aap.fermata.ui.view.YoldaStyle.toast(c, "📡 " + text);
+			me.aap.fermata.ui.view.YoldaStyle.toast(c, text);
 			if (YoldaRadar.voice(c)) YoldaSpeak.sayAlways(c, text);
 		});
 	}

@@ -698,11 +698,18 @@ public final class YoldaStyle {
 		lastHost = new java.lang.ref.WeakReference<>(a);
 	}
 
+	/** Baştaki emoji atılır: camın kendi simgesi var, ikisi yan yana duruyordu. */
+	static String plain(String text) {
+		String s = text.replaceFirst("^[^\\p{L}\\p{N}“\"‘'(%+-]+", "");
+		return s.isEmpty() ? text : s;
+	}
+
 	/** Kısa bildirimin simgesi: ne olduğu bir bakışta anlaşılsın. */
 	@androidx.annotation.DrawableRes
 	static int toastIcon(String text) {
 		String s = text.toLowerCase(new java.util.Locale("tr"));
 		if (s.contains("favori")) return me.aap.fermata.R.drawable.yi_star;
+		if (s.contains("radar")) return me.aap.fermata.R.drawable.yi_radar;
 		if (s.contains("indir")) return me.aap.fermata.R.drawable.yi_download;
 		if (s.contains("park")) return me.aap.fermata.R.drawable.yi_parking;
 		if (s.contains("internet") || s.contains("bağlantı")) return me.aap.fermata.R.drawable.yi_wifi;
@@ -735,7 +742,7 @@ public final class YoldaStyle {
 			View host = a.findViewById(me.aap.fermata.R.id.main_activity);
 			if (!(host instanceof androidx.constraintlayout.widget.ConstraintLayout cl)) return;
 			android.widget.TextView t = new android.widget.TextView(ctx);
-			t.setText(text);
+			t.setText(plain(text));
 			t.setTextSize(16);
 			t.setTextColor(0xFFFFFFFF);
 			t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
