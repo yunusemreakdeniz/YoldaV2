@@ -165,19 +165,7 @@ public final class YoldaDialPad extends FrameLayout {
 		// Tasarım 15-17: zemin seçili temanın ışıkları (arama ekranıyla aynı), vurgu temanın rengi; siyah düz zemin yok
 		YoldaStyle.Theme th = YoldaStyle.current(ctx);
 		int accent = th.accent | 0xFF000000;
-		addView(new YoldaStyle.Backdrop(ctx, th), new LayoutParams(-1, -1));
-		View shade = new View(ctx); // yazılar her temada okunaklı kalsın
-		shade.setBackgroundColor(0x2E000000);
-		addView(shade, new LayoutParams(-1, -1));
-		if (YoldaStyle.v5(a.getContext())) {
-			setOutlineProvider(new android.view.ViewOutlineProvider() {
-				@Override
-				public void getOutline(View v, android.graphics.Outline o) {
-					o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(24));
-				}
-			});
-			setClipToOutline(true);
-		}
+		addView(new YoldaTwin(ctx), new LayoutParams(-1, -1)); // zemin uygulamanın manzarası: ayrı levha yok
 		// ilk tahmin: tuş takımının kaplayacağı alana göre; asıl karar ölçülünce (onMeasure), ekran dönerse yeniden kurulur
 		Configuration cfg = getResources().getConfiguration();
 		View area = a.findViewById(YoldaStyle.v5(a.getContext()) ? R.id.body_layout : R.id.main_activity);
@@ -476,7 +464,7 @@ public final class YoldaDialPad extends FrameLayout {
 	private android.graphics.drawable.Drawable glass(int radiusDp) {
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(radiusDp));
-		g.setColor(KEY);
+		g.setColor(YoldaGlass.pick(getContext(), KEY, 0x660A0608)); // manzaranın parlak yerinde rakam okunsun
 		g.setStroke(Math.max(1, dp(1)), 0x29FFFFFF);
 		return YoldaGlass.wrap(getContext(), g);
 	}

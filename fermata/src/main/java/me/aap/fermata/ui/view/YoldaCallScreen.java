@@ -330,19 +330,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		YoldaStyle.Theme th = YoldaStyle.current(ctx);
 		accent = th.accent | 0xFF000000;
 		base = th.base | 0xFF000000;
-		addView(new YoldaStyle.Backdrop(ctx, th), new LayoutParams(-1, -1));
-		View shade = new View(ctx); // yazılar her temada okunaklı kalsın
-		shade.setBackgroundColor(0x2E000000);
-		addView(shade, new LayoutParams(-1, -1));
-		if (YoldaStyle.v5(a.getContext())) {
-			setOutlineProvider(new android.view.ViewOutlineProvider() {
-				@Override
-				public void getOutline(View v, android.graphics.Outline o) {
-					o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(24));
-				}
-			});
-			setClipToOutline(true);
-		}
+		addView(new YoldaTwin(ctx), new LayoutParams(-1, -1)); // zemin uygulamanın manzarası: ayrı levha yok
 		Configuration cfg = getResources().getConfiguration();
 		// geniş yatay (araç): avatar solda büyük, sağda ad ve altında düğmeler; dar / dikey: hepsi ortada alt alta
 		// karar, arama ekranının gerçekten kaplayacağı alana göre (araçta v5 çalışma alanı dikeye yakın olabiliyor)
@@ -353,7 +341,10 @@ public final class YoldaCallScreen extends FrameLayout {
 		wide = (aw > ah * 1.15f) && (aw >= 520);
 		LinearLayout col = new LinearLayout(ctx);
 		col.setOrientation(LinearLayout.VERTICAL);
-		col.setPadding(dp(24), dp(16), dp(24), dp(14));
+		// sol sütun varken saat camı, kartlar ve Merhaba Yolda ile aynı çizgilerde
+		boolean grid = a.isYoldaRailVisible() && YoldaStyle.v5(ctx);
+		if (grid) col.setPadding(dp(YoldaStyle.BODY_LEFT), dp(YoldaStyle.TOP + (YoldaStyle.TITLE_ROW - HEAD) / 2), dp(YoldaStyle.BODY_RIGHT), dp(YoldaRail.STRIP_BOTTOM_DP));
+		else col.setPadding(dp(16), dp(16), dp(16), dp(14));
 		col.setClipChildren(false);
 		addView(col, new LayoutParams(-1, -1));
 
@@ -366,35 +357,43 @@ public final class YoldaCallScreen extends FrameLayout {
 		dot.setBackground(dg);
 		LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(8), dp(8));
 		dl.rightMargin = dp(10);
-		head.addView(dot, dl);
+		LinearLayout state = new LinearLayout(ctx); // durum ve süre tek kapsülde: saat camının eşi
+		state.setGravity(Gravity.CENTER_VERTICAL);
+		state.setPadding(dp(18), 0, dp(18), 0);
+		state.setBackground(capsule());
+		state.setTag("arama_baslik");
+		state.addView(dot, dl);
 		cap = text(ctx, "", 13, true, accent);
 		cap.setLetterSpacing(0.14f);
 		cap.setSingleLine(true);
 		cap.setEllipsize(TextUtils.TruncateAt.END);
-		head.addView(cap, new LinearLayout.LayoutParams(0, -2, 1f));
-		timer = text(ctx, "", 16, true, INK);
+		state.addView(cap, new LinearLayout.LayoutParams(-2, -2, 1f)); // sığmazsa süre değil durum kısalır
+		timer = text(ctx, "", 18, true, INK);
 		timer.setFontFeatureSettings("tnum");
+		timer.setSingleLine(true);
 		timer.setGravity(Gravity.CENTER);
-		timer.setPadding(dp(12), 0, dp(12), 0);
-		timer.setBackground(fill(0x1FFFFFFF, 0, 999));
-		head.addView(timer, new LinearLayout.LayoutParams(-2, dp(34)));
+		timer.setPadding(dp(12), 0, 0, 0);
+		state.addView(timer, new LinearLayout.LayoutParams(-2, -2));
+		FrameLayout left = new FrameLayout(ctx);
+		left.addView(state, new FrameLayout.LayoutParams(-2, dp(HEAD)));
+		head.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
 		minBtn = pill(ctx, R.drawable.yi_down, "Küçült", v -> minimize(a));
 		minBtn.setContentDescription("Arama ekranını küçült");
-		LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, dp(44));
+		LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, dp(HEAD));
 		hl.leftMargin = dp(12);
 		head.addView(minBtn, hl);
 		col.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
-		banner = text(ctx, "Mikrofon kapalı · seni duymuyor", 16, true, 0xFF431407);
+		banner = text(ctx, "Mikrofon kapalı · seni duymuyor", 16, true, INK);
 		banner.setGravity(Gravity.CENTER_VERTICAL);
 		banner.setPadding(dp(16), 0, dp(16), 0);
 		banner.setSingleLine(true);
 		banner.setEllipsize(TextUtils.TruncateAt.END);
-		banner.setBackground(fill(0xFFFDBA74, 0, 14));
+		banner.setBackground(new YoldaFrost(ctx, 0xFFFDBA74, 23, 1f)); // renk kutuyu boyamaz: ışıkta ve kenarda
 		banner.setVisibility(GONE);
 		banner.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
 		LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(46));
-		bl.topMargin = dp(10);
+		bl.topMargin = dp(12);
 		col.addView(banner, bl);
 
 		// buzlu cam panel: kişi ve düğmeler
@@ -402,7 +401,8 @@ public final class YoldaCallScreen extends FrameLayout {
 		panel.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
 		panel.setGravity(wide ? Gravity.CENTER_VERTICAL : Gravity.CENTER);
 		panel.setPadding(dp(wide ? 28 : 20), dp(18), dp(wide ? 28 : 20), dp(18));
-		panel.setBackground(fill(0x17FFFFFF, 0x26FFFFFF, 28));
+		YoldaGlass.paint(panel, YoldaOne.page(ctx)); // iç sayfaların camı: manzara bulanık geçer, yazı okunur
+		panel.setTag("arama_cami");
 		panel.setClipChildren(false);
 		int as = wide ? dp(Math.max(96, Math.min(168, (cfg.screenHeightDp - 190) * 0.75f))) : dp(116);
 		FrameLayout av = new FrameLayout(ctx);
@@ -417,7 +417,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			rings[i] = r;
 		}
 		GradientDrawable ag = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-				new int[]{(accent & 0x00FFFFFF) | 0x8C000000, (accent & 0x00FFFFFF) | 0x26000000});
+				new int[]{mix(.52f), mix(.20f)}); // dolu: manzaranın yolu harfin arkasından geçmesin
 		ag.setShape(GradientDrawable.OVAL);
 		ag.setStroke(dp(3), (accent & 0x00FFFFFF) | 0x59000000);
 		FrameLayout circle = new FrameLayout(ctx);
@@ -477,6 +477,21 @@ public final class YoldaCallScreen extends FrameLayout {
 		hint.setPadding(0, dp(6), 0, 0);
 		col.addView(hint, new LinearLayout.LayoutParams(-1, -2));
 		post(tick);
+	}
+
+	/** Üst satırın boyu: saat camıyla aynı. */
+	private static final int HEAD = 48;
+
+	/** Temanın tabanından vurgusuna {@code k} kadar. */
+	private int mix(float k) {
+		return me.aap.fermata.ui.fragment.YoldaKokpitPalette.blend(base, accent, k) | 0xFF000000;
+	}
+
+	/** Üst satırın kapsülü: saat camının eşi. */
+	private android.graphics.drawable.Drawable capsule() {
+		GradientDrawable g = YoldaOne.page(getContext());
+		g.setCornerRadius(dp(999));
+		return YoldaGlass.wrap(getContext(), g);
 	}
 
 	/** Dolgu / çerçeve: köşe yarıçapı dp (999: hap / daire). */
@@ -560,6 +575,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			bar.animate().scaleX(0f).setDuration(left).setInterpolator(new android.view.animation.LinearInterpolator()).start();
 			sub.setText(endedMissed ? (numLine.isEmpty() ? "Cevapsız" : numLine) : duration(endedSecs) + " konuşuldu");
 			hint.setText("Birazdan kendiliğinden kapanır");
+			hint.setVisibility(VISIBLE);
 			dot.setVisibility(GONE);
 			minBtn.setVisibility(GONE);
 			if ((endedNumber != null) && !endedNumber.isEmpty())
@@ -574,7 +590,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			cap.setTextColor(accent);
 			dot.setVisibility(VISIBLE);
 			sub.setText(numLine.isEmpty() ? "Arıyor…" : numLine);
-			hint.setText("");
+			hint.setVisibility(GONE); // boş satır camı aşağıdaki çizgiden yukarıda bitiriyordu
 			minBtn.setVisibility(VISIBLE);
 			actions.addView(button("Reddet", R.drawable.yi_call, RED, 0xFFFFFFFF, true, big, v -> end()));
 			actions.addView(button("Cevapla", R.drawable.yi_call, GREEN, GREEN_INK, false, big, v -> answer()));
@@ -584,7 +600,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			dot.setVisibility(VISIBLE);
 			boolean car = a.isCarActivity();
 			sub.setText(!numLine.isEmpty() ? numLine : (speaker ? "Telefon hoparlöründen" : (car ? "Araç hoparlöründen" : "Görüşmede")));
-			hint.setText("");
+			hint.setVisibility(GONE); // boş satır camı aşağıdaki çizgiden yukarıda bitiriyordu
 			minBtn.setVisibility(VISIBLE);
 			actions.addView(button(muted ? "Sesi aç" : "Sessiz", R.drawable.yi_mic, muted ? accent : GHOST, muted ? base : INK,
 					false, mid, v -> toggleMute(a)));
@@ -612,7 +628,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		}
 		if ((w <= 0) || (h <= 0)) return new int[]{dp(big ? 76 : 68), dp(wide ? 140 : 104)};
 		float W = w / d - 48 - (wide ? 56 : 40); // panelin iç genişliği
-		float H = h / d - 30 - 44 - 12 - 36 - 28 - (banner ? 56 : 0) - (ended ? 15 : 0); // panelin iç yüksekliği
+		float H = h / d - 30 - HEAD - 12 - 36 - (banner ? 58 : 0) - (ended ? 43 : 0); // panelin iç yüksekliği
 		float base = wide ? (big ? 88 : 72) : (big ? 76 : 68);
 		float b, av;
 		if (wide) {
@@ -642,7 +658,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		if (minBtn instanceof TextView mt) {
 			boolean narrow = w / d < 420;
 			mt.setText(narrow ? "" : "Küçült");
-			mt.setPadding(dp(narrow ? 13 : 14), 0, dp(narrow ? 13 : 18), 0);
+			mt.setPadding(dp(narrow ? 15 : 14), 0, dp(narrow ? 15 : 18), 0);
 			mt.setCompoundDrawablePadding(narrow ? 0 : dp(6));
 		}
 		return new int[]{Math.round(b * d), avPx};
@@ -926,10 +942,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			t.setCompoundDrawables(d, null, null, null);
 			t.setCompoundDrawablePadding(dp(6));
 		}
-		GradientDrawable g = new GradientDrawable();
-		g.setCornerRadius(dp(999));
-		g.setColor(GHOST);
-		YoldaGlass.paint(t, g);
+		t.setBackground(capsule());
 		t.setClickable(true);
 		t.setFocusable(true);
 		t.setOnClickListener(v -> {

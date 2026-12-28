@@ -1660,7 +1660,7 @@ public class YoldaUiUxTest {
 				ViewGroup host = a.findViewById(R.id.main_activity);
 				for (int i = 0; i < host.getChildCount(); i++)
 					if ((host.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaDialPad dp) && (dp.getChildCount() > 0))
-						return dp.getChildAt(0) instanceof me.aap.fermata.ui.view.YoldaStyle.Backdrop;
+						return dp.getChildAt(0) instanceof me.aap.fermata.ui.view.YoldaTwin;
 				return false;
 			}));
 			if (mode.equals("dikey")) assertTrue("Tuşlarda harfler görünmeli", findText("ABC"));

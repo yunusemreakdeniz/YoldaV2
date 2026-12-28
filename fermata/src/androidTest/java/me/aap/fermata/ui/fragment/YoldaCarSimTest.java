@@ -2902,6 +2902,90 @@ public class YoldaCarSimTest {
 		shot(nm);
 	}
 
+	/**
+	 * Arama ekranı ve tuş takımı uygulamanın manzarasında (araç fotoğrafı 28 Ara: manzaranın ortasında mavi levha): cam
+	 * sütunla aynı alt çizgide biter, yazı kesilmez, düğme küçük değil.
+	 */
+	@Test
+	public void aramaTasarimi() throws Exception {
+		List<String> fails = new ArrayList<>();
+		String[] who = {me.aap.fermata.ui.view.YoldaCallScreen.lastName, me.aap.fermata.ui.view.YoldaCallScreen.lastNumber};
+		int idle = android.telephony.TelephonyManager.CALL_STATE_IDLE, ring = android.telephony.TelephonyManager.CALL_STATE_RINGING,
+				talk = android.telephony.TelephonyManager.CALL_STATE_OFFHOOK;
+		try {
+			me.aap.fermata.ui.view.YoldaCallScreen.lastName = "Cihan";
+			me.aap.fermata.ui.view.YoldaCallScreen.lastNumber = "05321234567";
+			for (String[] k : new String[][]{{"870x402", "liquid"}, {"800x384", "metal"}, {"640x480", "lens"}, {"800x384", "classic"}, {"360x740", "liquid"}}) {
+				String nm = "arama_" + k[0] + "_" + k[1];
+				boolean tall = k[0].startsWith("360");
+				if (tall) {
+					shell("wm size 720x1480");
+					shell("wm density 320");
+				} else carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				if (!tall) setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				callShot(nm + "_1gelen", ring, false, fails);
+				callShot(nm + "_2gorusme", talk, false, fails);
+				callShot(nm + "_3sessiz", talk, true, fails);
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaCallScreen.setMutedForTest(a, false);
+					me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, idle, null);
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				shot(nm + "_4bitti");
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaCallScreen.hide(a);
+					me.aap.fermata.ui.view.YoldaDialPad.open(a);
+					me.aap.fermata.ui.view.YoldaDialPad.typeForTest(a, "05321234567");
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				shot(nm + "_5tuslar");
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaDialPad.close(a);
+					return null;
+				});
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaCallScreen.lastName = who[0];
+			me.aap.fermata.ui.view.YoldaCallScreen.lastNumber = who[1];
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	private void callShot(String nm, int state, boolean mute, List<String> fails) {
+		onMain(a -> {
+			me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, state, "05321234567");
+			me.aap.fermata.ui.view.YoldaCallScreen.setMutedForTest(a, mute);
+			return null;
+		});
+		android.os.SystemClock.sleep(1300);
+		String why = onMain(a -> {
+			ViewGroup h = a.findViewById(R.id.main_activity);
+			View s = null;
+			for (int i = 0; i < h.getChildCount(); i++) if (h.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaCallScreen v) s = v;
+			if (s == null) return "arama ekranı yok";
+			StringBuilder b = new StringBuilder(cutText(s)).append(small(s));
+			View glass = s.findViewWithTag("arama_cami"), rail = a.getYoldaRail();
+			if ((rail != null) && rail.isShown()) {
+				int[] p = new int[2], q = new int[2];
+				View mic = a.getYoldaRail().getMicButton();
+				glass.getLocationOnScreen(p);
+				mic.getLocationOnScreen(q);
+				int off = Math.abs(p[1] + glass.getHeight() - q[1] - mic.getHeight());
+				if (off > 3 * s.getResources().getDisplayMetrics().density) b.append("cam Merhaba Yolda ile aynı çizgide bitmiyor (").append(off).append(" px) ");
+			}
+			return b.toString();
+		});
+		if (!why.isEmpty()) fails.add(nm + ": " + why);
+		shot(nm);
+	}
+
 	/** 48 dp'den küçük dokunma alanı. */
 	private static String small(View v) {
 		if (v.getVisibility() != View.VISIBLE) return "";
