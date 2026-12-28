@@ -21,6 +21,8 @@ public final class YoldaIntents {
 	public enum Kind {
 		PAUSE, PLAY, NEXT, PREV, STOP, VOL_UP, VOL_DOWN, MUTE, VOL_SET, SLEEP, SLEEP_CANCEL, TIME, WEATHER,
 		WHAT_PLAYING, SONG_DOWNLOAD, PLAY_DOWNLOADS, FAV_ADD, FAV_OPEN, THEME_NEXT, HOME, BACK, OPEN_APP, NAV_HOME, NAV_WORK, NAV_TO, NAV_NEARBY,
+		/** Yola durak ekle (arg: yer; boş: durak paneli). */
+		NAV_STOP,
 		YT_SEARCH, SONG, RADIO_SEARCH, RESUME, HELP, REPEAT, THEME_AUTO, SPEAK_ON, SPEAK_OFF, SPEAK_FAST, SPEAK_SLOW, SPEAK_NORMAL, RADAR_ON, RADAR_OFF, RADAR_INFO, RADAR_ADD, PARK_WHERE, PARK_SET, TRIP_INFO, CALL, CHANNEL,
 		/** Kısa sohbet (arg: temizlenmiş cümle; yanıtı {@link YoldaChat} verir). */
 		CHAT,
@@ -181,6 +183,10 @@ public final class YoldaIntents {
 			"^(?:yol(?:umun|un)? üst(?:ü|ünde|ündeki)|yolumdaki|önümdeki)(?: bir)? (.+?)(?: git| götür| nerede| var mı| bul| göster| ara)?$");
 	private static final java.util.Set<String> PLACES = java.util.Set.of("benzin istasyonu", "eczane", "hastane", "otopark", "market", "tuvalet",
 			"dinlenme tesisi", "elektrikli araç şarj istasyonu", "restoran", "kafe", "atm", "cami");
+	/** "Migros'a uğrayalım", "yolda eve uğra", "Kadıköy'ü durak ekle", "durak ekle". */
+	private static final Pattern STOP_AT = Pattern.compile(
+			"^(?:önce |yolda |yol üstünde |yol üzerinde |giderken |bir de )*(.+?)(?:['’]?(?:ye|ya|e|a|ne|na))? (?:da |de )?uğra(?:yalım|yayım|yacağım|yacağız|mak istiyorum|mamız lazım)?$"
+					+ "|^(.+?)(?:['’]?(?:yi|yı|yu|yü|i|ı|u|ü))? (?:durak ekle|durağı ekle|durak olarak ekle|durak yap)$|^(?:yeni )?(?:ara )?durak ekle:?(?: (.+))?$");
 	private static final Pattern NAV_DEST = Pattern.compile(
 			"^(.+?)(?:['’]?(?:ye|ya|e|a|ne|na))? (git|götür|gidelim|yol tarifi(?: ver)?|navigasyon(?: başlat)?|rota(?: oluştur)?)$");
 	private static final Pattern YT = Pattern.compile(
@@ -547,6 +553,11 @@ public final class YoldaIntents {
 		// navigasyon
 		if (c.matches("(eve|evime) (git|götür|gidelim|yol tarifi( ver)?|dönelim)")) return Intent.of(Kind.NAV_HOME);
 		if (c.matches("(işe|işyerine|iş yerine|ofise) (git|götür|gidelim|yol tarifi( ver)?)")) return Intent.of(Kind.NAV_WORK);
+		if (c.matches("(yeni |ara )?durak ekle")) return Intent.of(Kind.NAV_STOP, "");
+		if ((m = STOP_AT.matcher(c)).matches()) {
+			String d = (m.group(1) != null) ? m.group(1) : (m.group(2) != null) ? m.group(2) : m.group(3);
+			if (d != null) return Intent.of(Kind.NAV_STOP, d.replaceAll("['’]$", "").trim());
+		}
 		if ((m = ON_WAY.matcher(c)).matches() && PLACES.contains(nearbyQuery(m.group(1)))) return Intent.of(Kind.NAV_NEARBY, nearbyQuery(m.group(1)));
 		if ((m = NEARBY.matcher(c)).matches()) return Intent.of(Kind.NAV_NEARBY, nearbyQuery(m.group(1)));
 		if ((m = WIKI.matcher(c)).matches()) {

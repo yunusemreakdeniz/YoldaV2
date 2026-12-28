@@ -275,7 +275,7 @@ public final class YoldaMap extends View {
 
 			@Override
 			public void onLongPress(@NonNull MotionEvent e) {
-				if (driving || fingers.busy()) return;
+				if (fingers.busy()) return;
 				double[] w = world(e.getX(), e.getY());
 				YoldaStyle.haptic(YoldaMap.this);
 				YoldaMap.this.events.onHold(lat(w[1]), lon(w[0]));
@@ -290,7 +290,7 @@ public final class YoldaMap extends View {
 				YoldaNearby.Spot best = null;
 				float bd = 34 * d;
 				matrix();
-				for (YoldaNearby.Spot s : spots) {
+				if (!picking) for (YoldaNearby.Spot s : spots) {
 					screen(wx(s.lon()), wy(s.lat()));
 					float r = (float) Math.hypot(p2[0] - e.getX(), p2[1] - 20 * d - e.getY());
 					if (r >= bd) continue;
@@ -307,14 +307,18 @@ public final class YoldaMap extends View {
 					YoldaMap.this.events.onMark(k);
 					return true;
 				}
-				YoldaRoute.Plan p = altAt(e.getX(), e.getY());
+				YoldaRoute.Plan p = picking ? null : altAt(e.getX(), e.getY());
 				if (p != null) {
 					YoldaMap.this.events.onRoute(p);
 					return true;
 				}
-				YoldaMapLabels.Place l = driving ? null : labels.hit(e.getX(), e.getY());
+				YoldaMapLabels.Place l = (driving && !picking) ? null : labels.hit(e.getX(), e.getY());
 				if (l != null) YoldaMap.this.events.onPlace(l.name, lat(l.y), lon(l.x));
-				return l != null;
+				else if (picking) {
+					double[] w = world(e.getX(), e.getY());
+					YoldaMap.this.events.onHold(lat(w[1]), lon(w[0]));
+				}
+				return (l != null) || picking;
 			}
 		});
 	}
@@ -725,6 +729,13 @@ public final class YoldaMap extends View {
 		spotIcon = icon;
 		chosen = null;
 		invalidate();
+	}
+
+	private boolean picking;
+
+	/** Haritadan yer seçiliyor: her dokunuş bir yer bildirir (ada dokununca onu, boşluğa dokununca o noktayı). */
+	public void setPicking(boolean on) {
+		picking = on;
 	}
 
 	/** Ev, İş, park yeri: sürüş dışında haritada durur. */
@@ -1455,7 +1466,7 @@ public final class YoldaMap extends View {
 	}
 
 	public static int jam(int level) {
-		return (level >= 2) ? 0xFFFF4D3D : 0xFFFF9F2E;
+		return (level >= 3) ? 0xFFB3122B : (level == 2) ? 0xFFFF4D3D : 0xFFFF9F2E; // koyu kırmızı: çok ağır ya da kapalı
 	}
 
 	/** Dönüşün üstünde beyaz ok. */
@@ -1560,8 +1571,7 @@ public final class YoldaMap extends View {
 			for (YoldaRoute.Cam k : main.plan.cams()) if (!driving || (k.at() >= passed)) spot(out, wx(k.cam().lon()), wy(k.cam().lat()), 17, 17);
 			int n = main.x.length - 1;
 			spot(out, main.x[n], main.y[n], 17, 44);
-			YoldaRoute.Stop st = main.plan.stop();
-			if ((st != null) && (!driving || (passed < st.at()))) spot(out, wx(st.lon()), wy(st.lat()), 15, 38);
+			for (YoldaRoute.Stop st : main.plan.stops()) if (!driving || (passed < st.at())) spot(out, wx(st.lon()), wy(st.lat()), 15, 38);
 			if (!driving) spot(out, main.x[0], main.y[0], 12, 12);
 		}
 		for (YoldaNearby.Spot s : spots) spot(out, wx(s.lon()), wy(s.lat()), 15, 38);
@@ -1615,8 +1625,8 @@ public final class YoldaMap extends View {
 				screen(main.x[0], main.y[0]);
 				dot(c, p2[0], p2[1], false);
 			}
-			YoldaRoute.Stop st = main.plan.stop();
-			if ((st != null) && (!driving || (passed < st.at()))) {
+			for (YoldaRoute.Stop st : main.plan.stops()) {
+				if (driving && (passed >= st.at())) continue;
 				screen(wx(st.lon()), wy(st.lat()));
 				if (!off(40)) drop(c, p2[0], p2[1], stopIcon(), 1);
 			}

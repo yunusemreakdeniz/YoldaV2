@@ -154,6 +154,12 @@ public class YoldaIntentsTest {
 		kind(Kind.NAV_TO, "taksim", "Taksim'e git");
 		kind(Kind.NAV_TO, "ankara", "Ankara'ya yol tarifi");
 		kind(Kind.NAV_TO, "kadıköy", "kadıköy'e navigasyon başlat");
+		kind(Kind.NAV_STOP, "migros", "Migros'a uğra");
+		kind(Kind.NAV_STOP, "migros", "önce Migros'a uğrayalım");
+		kind(Kind.NAV_STOP, "ev", "eve uğra");
+		kind(Kind.NAV_STOP, "kadıköy rıhtım", "yolda Kadıköy Rıhtım'a uğrayalım");
+		kind(Kind.NAV_STOP, "", "durak ekle");
+		kind(Kind.NAV_STOP, "sabiha gökçen", "durak ekle Sabiha Gökçen");
 		kind(Kind.NAV_NEARBY, "benzin istasyonu", "en yakın benzinlik");
 		kind(Kind.NAV_NEARBY, "benzin istasyonu", "en yakın benzinliğe git");
 		kind(Kind.NAV_NEARBY, "eczane", "en yakın eczaneye götür");

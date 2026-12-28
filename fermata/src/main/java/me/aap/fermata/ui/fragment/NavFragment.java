@@ -122,13 +122,22 @@ public class NavFragment extends MainActivityFragment {
 	private List<YoldaNearby.Spot> spots;
 	// yol üstü: sürerken ya da önizlemede açık panel, sonuçları ve (önizlemede) seçilen durak
 	private boolean along;
-	private int alongKind, alongSeq;
+	/** Seçili tür; -1: tür seçilmedi (duraklar, haritadan seçme, kayıtlı ve son gidilen yerler). */
+	private int alongKind = -1, alongSeq;
 	@Nullable
 	private List<YoldaNearby.Spot> alongSpots;
 	@Nullable
 	private String alongError;
+	/** Önizlemede seçilen duraklar, sırayla. */
+	private List<YoldaRoute.Stop> via = new ArrayList<>();
+	/** Durak haritadan seçiliyor; seçilen yer (henüz yoksa null) ve panelden mi gelindi. */
+	private boolean picking, pickFrom;
 	@Nullable
-	private YoldaRoute.Stop via;
+	private YoldaRoute.Stop picked;
+	private int pickSeq;
+	/** Sesle istenen durak: {yer, görünen adı}. */
+	@Nullable
+	private static String[] pendingStop;
 	/** Yol üstünde aranan türler ({@link #KINDS} sırası; otopark hedefte aranır). */
 	private static final int[] ALONG = {0, 2, 3, 4};
 	// sürüş
@@ -289,8 +298,7 @@ public class NavFragment extends MainActivityFragment {
 				int al = alongOf(g[0]);
 				if (al >= 0) { // tarif sürerken geridekiler değil, önümüzdeki yolun üstündekiler
 					mode = Mode.DRIVE;
-					alongKind = al;
-					alongOpen();
+					alongOpen(al);
 					return;
 				}
 				nearby(k);
@@ -299,17 +307,32 @@ public class NavFragment extends MainActivityFragment {
 			go(g[0], g[1], false);
 			return;
 		}
+		if (pendingStop != null) {
+			String[] s = pendingStop;
+			pendingStop = null;
+			if (YoldaGuide.active()) mode = Mode.DRIVE;
+			if (s[0].isEmpty()) alongOpen(-1);
+			else stopTo(s[0], s[1]);
+			return;
+		}
 		if (!pendingSearch) return;
 		if (mode != Mode.EXPLORE) {
 			if (mode == Mode.MIRROR) mirrorOff = true;
-			if (mode == Mode.DRIVE) { // tarif sürüyor: arama onu bozmaz
+			if (mode == Mode.DRIVE) { // tarif sürüyor: aranan yer durak olur
 				pendingSearch = false;
+				if (YoldaGuide.following()) return;
+				alongOpen(-1);
+				activate(input);
 				return;
 			}
 			show(Mode.EXPLORE);
 		}
 		pendingSearch = false;
-		EditText e = input;
+		activate(input);
+	}
+
+	/** Kutu yazmaya hazır: klavye (araçta kendi klavyemiz) açılır. */
+	private void activate(@Nullable EditText e) {
 		if (e != null) e.postDelayed(() -> {
 			if (isAdded() && (getActivityDelegate() != null) && e.isAttachedToWindow())
 				me.aap.fermata.ui.view.YoldaSearchMic.activate(getActivityDelegate(), e);
@@ -344,8 +367,17 @@ public class NavFragment extends MainActivityFragment {
 	@Override
 	public boolean onBackPressed() {
 		if (map != null) {
+			if (picking) {
+				pickEnd();
+				return true;
+			}
 			if ((sugBox != null) && (sugBox.getVisibility() == View.VISIBLE) && (input != null)) {
 				typed = "";
+				if (along) { // yazılan silinir, panel kalır
+					input.setText("");
+					hideKeyboard();
+					return true;
+				}
 				saving = null;
 				show(Mode.EXPLORE);
 				return true;
@@ -477,19 +509,26 @@ public class NavFragment extends MainActivityFragment {
 				else pick(s);
 			}
 
+			private boolean stops() {
+				return (mode == Mode.PREVIEW) || ((mode == Mode.DRIVE) && !YoldaGuide.following());
+			}
+
 			@Override
 			public void onHold(double lat, double lon) {
 				if ((mode == Mode.EXPLORE) || (mode == Mode.LIST)) held(lat, lon);
+				else if (picking || stops()) pickAt("Seçilen yer", lat, lon, true);
 			}
 
 			@Override
 			public void onPlace(String name, double lat, double lon) {
 				if ((mode == Mode.EXPLORE) || (mode == Mode.LIST)) tapped(new YoldaNearby.Spot(name, lat, lon, 0, ""));
+				else if (picking) pickAt(name, lat, lon, false);
 			}
 
 			@Override
 			public void onMark(YoldaMap.Mark k) {
 				if ((mode == Mode.EXPLORE) || (mode == Mode.LIST)) go(k.dest(), k.name(), false);
+				else if (picking) pickAt(k.name(), k.lat(), k.lon(), false);
 			}
 
 			@Override
@@ -530,7 +569,14 @@ public class NavFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		mode = m;
 		if (m != Mode.EXPLORE) saving = null;
-		if ((m != Mode.DRIVE) && (m != Mode.PREVIEW)) along = false;
+		if ((m != Mode.DRIVE) && (m != Mode.PREVIEW)) {
+			if (along) typed = "";
+			along = picking = false;
+		}
+		map.setPicking(picking);
+		stopBody = null;
+		stopList = null;
+		stopTiles = null;
 		over.removeAllViews();
 		input = null;
 		sugBox = null;
@@ -550,13 +596,18 @@ public class NavFragment extends MainActivityFragment {
 				fillSpots();
 			}
 			case PREVIEW -> {
-				panel(ctx);
+				if (picking) pickBar(ctx);
+				else panel(ctx);
 				refreshPreview();
 				route();
 			}
 			case DRIVE -> {
 				drive(ctx);
-				if (along) {
+				if (picking) {
+					pickBar(ctx);
+					int g = dp(44);
+					map.rest(g, wide() ? dp(84) : (header() + dp(150)), wide() ? (panelW() + g) : g, wide() ? (footer() + dp(80)) : (footer() + dp(190)));
+				} else if (along) {
 					panel(ctx);
 					fillAlong();
 				}
@@ -606,8 +657,8 @@ public class NavFragment extends MainActivityFragment {
 		spots = null;
 		kind = null;
 		waiting = false;
-		along = false;
-		via = null;
+		along = picking = false;
+		via = new ArrayList<>();
 		if (map == null) return;
 		if (!YoldaMapsNav.active()) YoldaRouteWeather.clear();
 		map.setRoute(null, null, 0, 0, 0, 0);
@@ -810,28 +861,38 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private View searchBox(Context ctx) {
+		return searchBox(ctx, false);
+	}
+
+	/** {@code stop}: durak panelindeki dar kutu. */
+	private View searchBox(Context ctx, boolean stop) {
 		LinearLayout s = YoldaKit.hbox(ctx);
-		s.setPadding(dp(18), 0, dp(6), 0);
-		glass(s, 28);
-		s.addView(icon(ctx, (saving == null) ? R.drawable.yi_search : "nav_home".equals(saving[0]) ? R.drawable.yi_home_fill : R.drawable.yi_work,
+		s.setPadding(dp(stop ? 14 : 18), 0, dp(stop ? 2 : 6), 0);
+		if (stop) {
+			GradientDrawable g = new GradientDrawable();
+			g.setCornerRadius(dp(26));
+			g.setColor(0x24FFFFFF);
+			s.setBackground(g);
+		} else glass(s, 28);
+		s.addView(icon(ctx, stop ? R.drawable.yi_add_location : (saving == null) ? R.drawable.yi_search : "nav_home".equals(saving[0]) ? R.drawable.yi_home_fill : R.drawable.yi_work,
 				0xE6FFFFFF), new LinearLayout.LayoutParams(dp(24), dp(24)));
 		EditText e = getActivityDelegate().createEditText(ctx);
 		input = e;
 		e.setSingleLine();
-		e.setHint((saving == null) ? "Nereye gidelim?" : placeHint(saving[1]));
-		e.setTextSize(18);
+		e.setHint(stop ? "Durak ara" : (saving == null) ? "Nereye gidelim?" : placeHint(saving[1]));
+		e.setTextSize(stop ? 17 : 18);
 		e.setTextColor(0xFFFFFFFF);
 		e.setHintTextColor(0xCCFFFFFF);
 		e.setBackground(null);
 		e.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-		e.setPadding(dp(12), 0, dp(12), 0);
+		e.setPadding(dp(stop ? 8 : 12), 0, dp(stop ? 6 : 12), 0);
 		e.setOnEditorActionListener((v, act, ev) -> {
 			boolean go = (act == EditorInfo.IME_ACTION_GO) || ((ev != null) && (ev.getKeyCode() == KeyEvent.KEYCODE_ENTER));
 			if (go) typedGo();
 			return go;
 		});
 		s.addView(e, new LinearLayout.LayoutParams(0, -1, 1f));
-		ImageView go = YoldaKit.round(ctx, (saving == null) ? R.drawable.yi_nav : R.drawable.yi_check, (saving == null) ? "Yol tarifi" : "Adresi kaydet",
+		ImageView go = YoldaKit.round(ctx, stop ? R.drawable.yi_check : (saving == null) ? R.drawable.yi_nav : R.drawable.yi_check, stop ? "Bu yeri durak yap" : (saving == null) ? "Yol tarifi" : "Adresi kaydet",
 				YoldaKit.Kind.PRIMARY, 48, v -> typedGo());
 		go.setVisibility(View.GONE);
 		s.addView(go);
@@ -842,7 +903,8 @@ public class NavFragment extends MainActivityFragment {
 			show(Mode.EXPLORE);
 		}));
 		e.setOnFocusChangeListener((v, on) -> {
-			if (on && (e.length() < 2)) suggest(ctx, "");
+			if (stop) lift(on);
+			else if (on && (e.length() < 2)) suggest(ctx, "");
 		});
 		e.addTextChangedListener(new android.text.TextWatcher() {
 			@Override
@@ -867,7 +929,7 @@ public class NavFragment extends MainActivityFragment {
 		if (input == null) return;
 		String d = input.getText().toString().trim();
 		if (d.isEmpty()) {
-			me.aap.fermata.ui.view.YoldaStyle.toast(requireContext(), (saving == null) ? "Önce nereye gideceğini yaz" : "Önce adresi yaz");
+			me.aap.fermata.ui.view.YoldaStyle.toast(requireContext(), along ? "Önce durağın adını ya da adresini yaz" : (saving == null) ? "Önce nereye gideceğini yaz" : "Önce adresi yaz");
 			return;
 		}
 		hideKeyboard();
@@ -968,15 +1030,16 @@ public class NavFragment extends MainActivityFragment {
 		saving = new String[]{key, title};
 		typed = "";
 		show(Mode.EXPLORE);
-		EditText e = input;
-		if (e != null) e.postDelayed(() -> {
-			if (isAdded() && (getActivityDelegate() != null) && e.isAttachedToWindow())
-				me.aap.fermata.ui.view.YoldaSearchMic.activate(getActivityDelegate(), e);
-		}, 250);
+		activate(input);
 	}
 
 	/** Yazılan ya da önerilerden seçilen yer: adres giriliyorsa kaydedilir, değilse yol tarifi başlar. */
 	private void picked(String dest, String name) {
+		if (along) {
+			keep(requireContext(), dest);
+			stopTo(dest, name);
+			return;
+		}
 		String[] s = saving;
 		if (s == null) {
 			go(dest, name, true);
@@ -1023,6 +1086,8 @@ public class NavFragment extends MainActivityFragment {
 		int v = on ? View.VISIBLE : View.GONE;
 		sugBox.setVisibility(v);
 		((View) sugBox.getParent()).setVisibility(v);
+		if (stopBody != null) stopBody.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+		if (stopTiles != null) stopTiles.setVisibility(on ? View.GONE : View.VISIBLE);
 		if (cards != null) cards.setVisibility(on ? View.INVISIBLE : View.VISIBLE); // öneriler kartların üstüne binmesin
 		if ((mapPill != null) && (((FrameLayout.LayoutParams) mapPill.getLayoutParams()).leftMargin == dp(12))) mapPill.setVisibility(v == View.VISIBLE ? View.INVISIBLE : View.VISIBLE);
 	}
@@ -1035,7 +1100,7 @@ public class NavFragment extends MainActivityFragment {
 		if (sugPending[0] != null) h.removeCallbacks(sugPending[0]);
 		if (q.length() < 2) {
 			List<YoldaPlaceSuggest.Suggestion> l = new ArrayList<>();
-			if ((input != null) && input.hasFocus()) for (String r : recent(ctx)) l.add(new YoldaPlaceSuggest.Suggestion(r, "Son gidilen", r, -1));
+			if (!along && (input != null) && input.hasFocus()) for (String r : recent(ctx)) l.add(new YoldaPlaceSuggest.Suggestion(r, "Son gidilen", r, -1));
 			showSuggestions(ctx, l, null);
 			return;
 		}
@@ -1350,21 +1415,41 @@ public class NavFragment extends MainActivityFragment {
 
 	// ---- yol üstünde ----
 
-	/** Benzin, şarj, yemek ve kafe: yolun önümüzdeki bölümünde, sırayla. Seçilen yer durak olur. */
-	private void alongOpen() {
+	/** Durak paneli: yazarak, haritadan, kayıtlı ve son gidilenlerden ya da türüne göre yol üstünden. {@code k}: tür (-1 yok). */
+	private void alongOpen(int k) {
 		along = true;
+		typed = "";
+		alongKind = k;
+		alongSpots = null;
+		alongError = null;
 		if (mode == Mode.DRIVE) show(Mode.DRIVE);
-		alongFind(alongKind);
+		if (k >= 0) alongFind(k);
+		else {
+			alongSeq++;
+			fillAlong();
+		}
 	}
 
 	private void alongClose() {
-		along = false;
+		boolean bar = picking;
+		if (input != null) hideKeyboard();
+		along = picking = false;
+		pickSeq++;
+		picked = null;
+		typed = "";
 		alongSeq++;
 		alongSpots = null;
 		alongError = null;
 		if (map != null) map.setAhead(new ArrayList<>(), null);
-		if (mode == Mode.DRIVE) show(Mode.DRIVE);
-		else refreshPreview();
+		if ((mode == Mode.DRIVE) || bar) show(mode);
+		else {
+			input = null;
+			sugBox = null;
+			stopBody = null;
+			stopTiles = null;
+			lift(false);
+			refreshPreview();
+		}
 	}
 
 	@Nullable
@@ -1404,14 +1489,19 @@ public class NavFragment extends MainActivityFragment {
 		});
 	}
 
+	/** Türler, durak listesi ve bütün gövde: yazarken kutu yerinde kalsın diye çerçeve bir kez kurulur. */
+	@Nullable
+	private LinearLayout stopTiles, stopList;
+	@Nullable
+	private View stopBody;
+
 	private void fillAlong() {
 		LinearLayout p = panel;
-		if ((p == null) || !along || (getContext() == null)) return;
+		if ((p == null) || !along || picking || (getContext() == null)) return;
 		Context ctx = requireContext();
-		p.removeAllViews();
-		p.addView(head(ctx, "Yol üstünde", this::alongClose));
-		LinearLayout names = YoldaKit.hbox(ctx); // simge üstte, adı altta: dar panelde yazı kesilmesin
-		for (int i = 0; i < ALONG.length; i++) {
+		if (stopList == null) stopFrame(ctx, p);
+		stopTiles.removeAllViews();
+		for (int i = 0; i < ALONG.length; i++) { // simge üstte, adı altta: dar panelde yazı kesilmesin
 			int k = i;
 			boolean on = i == alongKind;
 			Kind kd = KINDS[ALONG[i]];
@@ -1430,32 +1520,259 @@ public class NavFragment extends MainActivityFragment {
 			t.setClickable(true);
 			t.setOnClickListener(v -> {
 				YoldaStyle.haptic(v);
-				alongFind(k);
+				if (on) alongOpen(-1); // yeniden dokununca bütün seçenekler
+				else alongFind(k);
 			});
 			LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, dp(56), 1f);
 			if (i > 0) tl.leftMargin = dp(6);
-			names.addView(t, tl);
+			stopTiles.addView(t, tl);
 		}
-		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
-		sl.topMargin = dp(6);
-		sl.bottomMargin = dp(6);
-		p.addView(names, sl);
-		LinearLayout l = YoldaKit.vbox(ctx);
-		p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
-		YoldaRoute.Stop now = (mode == Mode.DRIVE) ? YoldaGuide.pending() : via;
-		if (now != null) l.addView(YoldaKit.row(ctx, R.drawable.yi_close, YoldaKit.BAD, "Durağı kaldır", now.name(), null, v -> {
-			if (mode == Mode.DRIVE) {
-				YoldaGuide.dropStop(ctx);
-				alongClose();
-			} else stopAt(null);
-		}));
-		boolean none = (alongSpots == null) || alongSpots.isEmpty();
-		if (none) YoldaKit.add(l, YoldaKit.text(ctx, (alongError != null) ? alongError : "Aranıyor…", 16, false, 0xE6FFFFFF), 8);
+		LinearLayout l = stopList;
+		l.removeAllViews();
+		if (alongKind < 0) stopHome(ctx, l);
+		else if ((alongSpots == null) || alongSpots.isEmpty())
+			YoldaKit.add(l, YoldaKit.text(ctx, (alongError != null) ? alongError : "Aranıyor…", 16, false, 0xE6FFFFFF), 8);
 		else for (YoldaNearby.Spot s : alongSpots) {
 			l.addView(YoldaKit.row(ctx, 0, 0, s.name(), about(s, reach(s.meters())),
 					YoldaKit.one(ctx, YoldaPlaceSuggest.distance(s.meters()), 15, true, accent(ctx)), v -> alongPick(s)));
 		}
 		alongPins();
+	}
+
+	/** Panelin durmayan bölümü: arama kutusu, kapat, türler; altında liste ile öneriler aynı yerde. */
+	private void stopFrame(Context ctx, LinearLayout p) {
+		p.removeAllViews();
+		View box = searchBox(ctx, true);
+		if (narrow() || (panelH() >= dp(400))) { // yer var: başlık ayrı satırda
+			p.addView(head(ctx, "Durak ekle", this::alongClose));
+			LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(52));
+			bl.topMargin = dp(4);
+			p.addView(box, bl);
+		} else {
+			LinearLayout h = YoldaKit.hbox(ctx);
+			h.addView(box, new LinearLayout.LayoutParams(0, dp(52), 1f));
+			ImageView x = YoldaKit.round(ctx, R.drawable.yi_close, "Kapat", YoldaKit.Kind.GHOST, 48, v -> alongClose());
+			((LinearLayout.LayoutParams) x.getLayoutParams()).leftMargin = dp(8);
+			h.addView(x);
+			p.addView(h);
+		}
+		stopTiles = YoldaKit.hbox(ctx);
+		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+		sl.topMargin = dp(8);
+		sl.bottomMargin = dp(6);
+		p.addView(stopTiles, sl);
+		FrameLayout area = new FrameLayout(ctx);
+		stopList = YoldaKit.vbox(ctx);
+		stopBody = scroll(ctx, stopList);
+		area.addView(stopBody, new FrameLayout.LayoutParams(-1, -1));
+		LinearLayout sug = YoldaKit.vbox(ctx);
+		ScrollView sv = scroll(ctx, sug);
+		sv.setVisibility(View.GONE);
+		sug.setVisibility(View.GONE);
+		area.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+		sugBox = sug;
+		p.addView(area, new LinearLayout.LayoutParams(-1, 0, 1f));
+		restoreTyped();
+	}
+
+	/** Dar panel (kare araç ekranı): satırda ikinci düğmeye yer yok. */
+	private boolean narrow() {
+		return (wide() ? panelW() : (root.getWidth() - dp(24))) < dp(280);
+	}
+
+	/** Dikey telefonda panel altta: yazarken klavyenin arkasında kalmasın diye yukarı alınır. */
+	private void lift(boolean up) {
+		LinearLayout p = panel;
+		if (wide() || (p == null) || !(p.getLayoutParams() instanceof FrameLayout.LayoutParams lp)) return;
+		lp.gravity = up ? Gravity.TOP : Gravity.BOTTOM;
+		lp.topMargin = up ? header() : 0;
+		lp.bottomMargin = up ? 0 : footer();
+		lp.height = up ? Math.min(panelH(), Math.round(root.getHeight() * .5f)) : panelH();
+		p.setLayoutParams(lp);
+	}
+
+	/** Tür seçilmemişken: eklenmiş duraklar, haritadan seçme, Ev, İş ve son gidilenler. */
+	private void stopHome(Context ctx, LinearLayout l) {
+		boolean dr = mode == Mode.DRIVE;
+		YoldaRoute.Plan p = alongPlan();
+		List<YoldaRoute.Stop> now = dr ? YoldaGuide.pendings() : via;
+		int from = dr ? YoldaGuide.progress() : 0;
+		for (int i = 0; i < now.size(); i++) {
+			int k = i;
+			YoldaRoute.Stop s = now.get(i);
+			int at = dr ? s.at() : ((p != null) && (p.stops().size() == now.size())) ? p.stops().get(i).at() : 0;
+			LinearLayout b = YoldaKit.hbox(ctx);
+			if ((i > 0) && !narrow()) b.addView(YoldaKit.round(ctx, R.drawable.yi_up, s.name() + ": bir öne al", YoldaKit.Kind.GHOST, 48, v -> {
+				if (dr) {
+					alongClose();
+					YoldaGuide.raiseStop(ctx, k);
+				} else {
+					java.util.Collections.swap(via, k, k - 1);
+					stopsChanged();
+				}
+			}));
+			b.addView(YoldaKit.round(ctx, R.drawable.yi_close, s.name() + ": durağı kaldır", YoldaKit.Kind.GHOST, 48, v -> {
+				if (dr) {
+					alongClose();
+					YoldaGuide.dropStop(ctx, k);
+				} else {
+					via.remove(k);
+					stopsChanged();
+				}
+			}));
+			l.addView(YoldaKit.row(ctx, narrow() ? 0 : R.drawable.yi_pause, YoldaKit.WARN, s.name(),
+					((p == null) || (at <= from)) ? ((i + 1) + ". durak") : (YoldaRoute.time(YoldaRoute.seconds(p, from, at)) + " · " + YoldaRoute.dist(at - from)), b, null));
+		}
+		l.addView(YoldaKit.row(ctx, R.drawable.yi_place, accent(ctx), "Haritadan seç", "İstediğin noktaya dokun", null, v -> pickOpen()));
+		String[][] saved = {{"nav_home", "Ev"}, {"nav_work", "İş"}};
+		for (String[] s : saved) {
+			String d = savedPlace(ctx, s[0]);
+			if ((d == null) || d.equals(target) && !dr) continue;
+			l.addView(YoldaKit.row(ctx, "Ev".equals(s[1]) ? R.drawable.yi_home_fill : R.drawable.yi_work, accent(ctx), s[1], (YoldaRouteRadars.parseLatLon(d) == null) ? d : null, null, v -> stopTo(d, s[1])));
+		}
+		for (String r : recent(ctx)) {
+			if (r.equals(target) && !dr) continue;
+			l.addView(YoldaKit.row(ctx, R.drawable.yi_history, accent(ctx), r, null, null, v -> stopTo(r, r)));
+		}
+	}
+
+	/** Yazılan, kayıtlı ya da söylenen yer durak olur; adresse yeri aranır. */
+	private void stopTo(String dest, String name) {
+		Context ctx = requireContext();
+		double[] q = YoldaRouteRadars.parseLatLon(dest), me = YoldaGuide.me();
+		if (along) alongClose();
+		if (q != null) {
+			stopAdd(new YoldaRoute.Stop(name, q[0], q[1], 0));
+			return;
+		}
+		YoldaStyle.toast(ctx, name + " aranıyor…");
+		String to = target;
+		Mode was = mode;
+		NET.submit(() -> {
+			double[] f = null;
+			boolean net = true;
+			try {
+				f = YoldaNearby.geocode(dest, (me == null) ? Double.NaN : me[0], (me == null) ? Double.NaN : me[1]);
+			} catch (Throwable ex) {
+				net = false;
+				YoldaLog.add("Durak aranamadı: " + ex.getClass().getSimpleName());
+			}
+			double[] at = f;
+			boolean ok = net;
+			App.get().getHandler().post(() -> {
+				if (!isAdded() || (map == null) || (mode != was) || !to.equals(target)) return; // bu arada başka hedefe geçildi
+				if (at != null) stopAdd(new YoldaRoute.Stop(name, at[0], at[1], 0));
+				else YoldaStyle.toast(ctx, ok ? ("Bulunamadı: " + name) : "Yer aranamadı · internetini kontrol et");
+			});
+		});
+	}
+
+	private void stopAdd(YoldaRoute.Stop s) {
+		Context ctx = requireContext();
+		if (mode == Mode.DRIVE) {
+			if (along) alongClose();
+			YoldaGuide.addStop(ctx, s.name(), s.lat(), s.lon());
+			if (YoldaGuide.looking()) YoldaStyle.toast(ctx, s.name() + " için yol hesaplanıyor…");
+			return;
+		}
+		if (mode != Mode.PREVIEW) return;
+		if (via.size() >= YoldaRoute.STOPS) {
+			YoldaStyle.toast(ctx, "En çok " + YoldaRoute.STOPS + " durak eklenir · önce birini kaldır");
+			return;
+		}
+		double[] me = YoldaGuide.me(), to = YoldaRouteRadars.parseLatLon(target);
+		if ((plans != null) && !plans.isEmpty()) {
+			double[] q = plans.get(0).pts();
+			to = new double[]{q[q.length - 2], q[q.length - 1]};
+		}
+		if ((me != null) && (to != null)) via = YoldaRoute.insert(via, s, me, to);
+		else via.add(s);
+		stopsChanged();
+	}
+
+	// ---- durağı haritadan seçme ----
+
+	private void pickOpen() {
+		pickFrom = along;
+		along = picking = true; // sürüş ekranı panel açıkmış gibi yerleşir
+		picked = null;
+		typed = "";
+		alongSpots = null;
+		show(mode);
+	}
+
+	private void pickEnd() {
+		picking = false;
+		pickSeq++;
+		picked = null;
+		map.setAhead(new ArrayList<>(), null);
+		if (pickFrom) {
+			alongKind = -1;
+			show(mode);
+		} else alongClose();
+	}
+
+	/** Haritada bir yere dokunuldu ({@code bare}: adı yok, sokağı bulunur). */
+	private void pickAt(String name, double lat, double lon, boolean bare) {
+		if (!picking) {
+			pickOpen();
+			pickFrom = false; // basılı tutarak gelindi: vazgeçince panel açılmaz
+		}
+		Context ctx = requireContext();
+		int n = ++pickSeq;
+		picked = new YoldaRoute.Stop(name, lat, lon, 0);
+		Drawable d = ctx.getDrawable(R.drawable.yi_f_place);
+		map.setAhead(new ArrayList<>(), (d == null) ? null : d.mutate());
+		map.choose(new YoldaNearby.Spot(name, lat, lon, 0, ""));
+		fillPick(ctx);
+		if (!bare) return;
+		NET.submit(() -> {
+			try {
+				String ad = YoldaNearby.address(lat, lon);
+				if (ad != null) App.get().getHandler().post(() -> {
+					if ((n != pickSeq) || !picking || !isAdded()) return;
+					picked = new YoldaRoute.Stop(ad, lat, lon, 0);
+					fillPick(requireContext());
+				});
+			} catch (Throwable ex) {
+				Log.d(ex, "Adres alınamadı");
+			}
+		});
+	}
+
+	@Nullable
+	private LinearLayout pickBox;
+
+	private void pickBar(Context ctx) {
+		LinearLayout p = YoldaKit.vbox(ctx);
+		p.setPadding(dp(16), dp(10), dp(16), dp(14));
+		glass(p, 24);
+		p.setClickable(true);
+		pickBox = p;
+		boolean wide = wide();
+		over.addView(p, wide ? at(panelW(), -2, Gravity.END | Gravity.TOP, 0, dp(12), dp(12), 0) : at(-1, -2, Gravity.BOTTOM, dp(12), 0, dp(12), footer()));
+		if (map != null) map.setCredit(wide ? (panelW() + dp(12)) : 0, wide ? 0 : (dp(150) + footer()));
+		fillPick(ctx);
+	}
+
+	private void fillPick(Context ctx) {
+		LinearLayout p = pickBox;
+		YoldaRoute.Stop s = picked;
+		if (p == null) return;
+		p.removeAllViews();
+		p.addView(head(ctx, (s == null) ? "Haritaya dokun" : s.name(), this::pickEnd));
+		double[] me = YoldaGuide.me();
+		p.addView(YoldaKit.text(ctx, (s == null) ? "Durak olacak yere ya da bir yerin adına dokun. Haritayı kaydırıp yakınlaştırabilirsin."
+				: ((me == null) ? "" : (YoldaRoute.dist((int) YoldaRadarCore.dist(me[0], me[1], s.lat(), s.lon())) + " uzakta · ")) + "başka yer için yeniden dokun", 15, false, 0xE6FFFFFF));
+		if (s == null) return;
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52));
+		lp.topMargin = dp(10);
+		p.addView(YoldaKit.pill(ctx, "Durak ekle", YoldaKit.Kind.PRIMARY, narrow() ? 0 : R.drawable.yi_add_location, v -> {
+			YoldaRoute.Stop q = picked;
+			if (q == null) return;
+			alongClose();
+			stopAdd(q);
+		}), lp);
 	}
 
 	/** Yol üstündeki yere kaç saniyede varılır (yolun ortalama hızıyla). */
@@ -1465,36 +1782,32 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private void alongPins() {
-		if ((map == null) || (getContext() == null)) return;
-		Drawable d = requireContext().getDrawable(pinIcon(KINDS[ALONG[alongKind]].icon()));
-		map.setAhead((alongSpots == null) ? new ArrayList<>() : alongSpots, (d == null) ? null : d.mutate());
+		if ((map == null) || (getContext() == null) || picking) return;
+		Drawable d = (alongKind < 0) ? null : requireContext().getDrawable(pinIcon(KINDS[ALONG[alongKind]].icon()));
+		map.setAhead(((alongSpots == null) || (alongKind < 0)) ? new ArrayList<>() : alongSpots, (d == null) ? null : d.mutate());
 	}
 
 	private void alongPick(YoldaNearby.Spot s) {
-		if (mode != Mode.DRIVE) {
-			stopAt(new YoldaRoute.Stop(s.name(), s.lat(), s.lon(), 0));
-			return;
-		}
-		Context ctx = requireContext();
-		alongClose();
-		YoldaGuide.addStop(ctx, s.name(), s.lat(), s.lon());
+		if (picking) return;
+		stopAdd(new YoldaRoute.Stop(s.name(), s.lat(), s.lon(), 0));
 	}
 
-	/** Önizlemede durak seçildi (null: kaldırıldı): yollar yeniden sorulur. */
-	private void stopAt(@Nullable YoldaRoute.Stop s) {
-		via = s;
+	/** Önizlemede duraklar değişti: yollar yeniden sorulur. */
+	private void stopsChanged() {
 		plans = null;
 		alongClose();
 		if (map != null) map.setRoute(null, null, 0, 0, 0, 0);
 		request();
 	}
 
-	/** Durak satırı: ekli değilse ekler, ekliyse adını yazar. */
+	/** Durak satırı: ekli değilse ekler, ekliyse adlarını yazar. */
 	private View stopRow(Context ctx) {
-		return YoldaKit.row(ctx, R.drawable.yi_add_location, accent(ctx), (via == null) ? "Durak ekle" : via.name(),
-				(via == null) ? "Yol üstünde benzin, şarj, yemek" : "Durak · değiştir ya da kaldır", null, v -> {
+		StringBuilder b = new StringBuilder();
+		for (YoldaRoute.Stop s : via) b.append((b.length() == 0) ? "" : " · ").append(s.name());
+		return YoldaKit.row(ctx, R.drawable.yi_add_location, accent(ctx), via.isEmpty() ? "Durak ekle" : (via.size() == 1) ? via.get(0).name() : (via.size() + " durak"),
+				via.isEmpty() ? "Adres, haritadan yer, benzin, yemek" : (via.size() == 1) ? "Durak · ekle, değiştir ya da kaldır" : b, null, v -> {
 					tuning = false;
-					alongOpen();
+					alongOpen(-1);
 				});
 	}
 
@@ -1518,8 +1831,8 @@ public class NavFragment extends MainActivityFragment {
 		plans = null;
 		sel = 0;
 		tuning = false;
-		along = false;
-		via = null;
+		along = picking = false;
+		via = new ArrayList<>();
 		error = null;
 		if (map != null) {
 			map.setSpots(new ArrayList<>(), null, 0, 0, 0, 0);
@@ -1540,12 +1853,12 @@ public class NavFragment extends MainActivityFragment {
 		if (me == null) return; // konum gelince yeniden (onGuide)
 		Context app = requireContext().getApplicationContext();
 		String d = target;
-		YoldaRoute.Stop stop = via;
+		List<YoldaRoute.Stop> stops = List.copyOf(via);
 		NET.submit(() -> {
 			List<YoldaRoute.Plan> l = null;
 			String err = null;
 			try {
-				l = YoldaRoute.options(app, d, me[0], me[1], stop);
+				l = YoldaRoute.options(app, d, me[0], me[1], stops);
 			} catch (java.io.FileNotFoundException ex) {
 				err = ex.getMessage();
 			} catch (Throwable ex) {
@@ -1594,6 +1907,7 @@ public class NavFragment extends MainActivityFragment {
 			return;
 		}
 		p.removeAllViews();
+		stopList = null;
 		if (tuning) {
 			tune(ctx, p);
 			return;
@@ -1835,8 +2149,8 @@ public class NavFragment extends MainActivityFragment {
 	private void start(YoldaRoute.Plan p) {
 		Context ctx = requireContext();
 		if (YoldaRouteRadars.parseLatLon(target) == null) YoldaRouteRadars.onDestination(ctx, target); // rotanın resmi radarları
-		along = false;
-		via = null;
+		along = picking = false;
+		via = new ArrayList<>();
 		mode = Mode.DRIVE; // başlarken gelen ilk bilgi sürüş ekranına
 		if (YoldaMapsNav.fromMaps()) YoldaGuide.follow(ctx, p, targetName); // Haritalar da konuşuyor: iki ses olmasın
 		else YoldaGuide.start(ctx, p, targetName);
@@ -1920,7 +2234,7 @@ public class NavFragment extends MainActivityFragment {
 			routesBtn = round(ctx, R.drawable.yi_routes, "Başka yollar", v -> YoldaGuide.others(ctx));
 			((LinearLayout.LayoutParams) routesBtn.getLayoutParams()).topMargin = dp(8);
 			side.addView(routesBtn);
-			ImageView al = round(ctx, R.drawable.yi_add_location, "Yol üstünde ara, durak ekle", v -> alongOpen());
+			ImageView al = round(ctx, R.drawable.yi_add_location, "Yol üstünde ara, durak ekle", v -> alongOpen(-1));
 			((LinearLayout.LayoutParams) al.getLayoutParams()).topMargin = dp(8);
 			if (along) al.setVisibility(View.GONE);
 			side.addView(al);
@@ -2165,10 +2479,11 @@ public class NavFragment extends MainActivityFragment {
 		}
 		turnThen.setVisibility(View.GONE); // ikisi birden küçük ekrana sığmaz
 		YoldaRoute.Plan p = o.plan();
-		boolean stop = o.stop() && (p.stop() != null);
-		offerBox.addView(YoldaKit.text(ctx, stop ? longer(o.gain()) : difference(o.gain()), 19, true, 0xFFFFFFFF));
+		YoldaRoute.Stop added = o.added(); // en öne girmemiş olabilir
+		boolean stop = added != null, shut = !stop && !o.asked() && (YoldaGuide.plan() != null) && YoldaRoute.closed(YoldaGuide.plan(), YoldaGuide.progress());
+		offerBox.addView(YoldaKit.text(ctx, stop ? longer(o.gain()) : shut ? ("Önün kapalı · " + difference(o.gain())) : difference(o.gain()), shut ? 17 : 19, true, 0xFFFFFFFF));
 		String paid = toll(p, true);
-		if (stop) offerBox.addView(YoldaKit.text(ctx, p.stop().name() + (wide() ? " · " : "\n") + YoldaRoute.dist(p.stop().at()) + " sonra · varış " + YoldaRoute.arrive(p.seconds()),
+		if (stop) offerBox.addView(YoldaKit.text(ctx, added.name() + (wide() ? " · " : "\n") + YoldaRoute.dist(added.at()) + " sonra · varış " + YoldaRoute.arrive(p.seconds()),
 				15, false, 0xE6FFFFFF));
 		else offerBox.addView(YoldaKit.text(ctx, (p.via().isEmpty() ? "" : (p.via() + (wide() ? " · " : "\n"))) + (wide() ? (YoldaRoute.dist(p.meters()) + " · ") : "") + "varış " + YoldaRoute.arrive(p.seconds())
 				+ ((paid == null) ? "" : p.paid() ? " · ücretli" : " · ücretsiz"), 15, false, 0xE6FFFFFF));
@@ -2237,7 +2552,7 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Harita elle kaydırıldı: sürüşte 8 sn sonra araca geri döner. */
 	private void moved() {
-		if (((mode != Mode.DRIVE) && (mode != Mode.MIRROR)) || (recenter == null)) return;
+		if (((mode != Mode.DRIVE) && (mode != Mode.MIRROR)) || (recenter == null) || picking) return; // yer seçerken harita kaçmasın
 		if (whole) { // elle kaydırınca düğmeler geri gelsin
 			restDone();
 			fillDrive();
@@ -2254,7 +2569,7 @@ public class NavFragment extends MainActivityFragment {
 			return;
 		}
 		YoldaRoute.Plan p = YoldaGuide.plan();
-		if ((mode != Mode.DRIVE) || (map == null) || (p == null)) return;
+		if ((mode != Mode.DRIVE) || (map == null) || (p == null) || picking) return;
 		boolean was = whole;
 		restDone();
 		map.drive(p, YoldaGuide::position);
@@ -2270,7 +2585,8 @@ public class NavFragment extends MainActivityFragment {
 		if (mode == Mode.DRIVE) {
 			YoldaRoute.Plan p = YoldaGuide.plan();
 			if (p == null) { // varıldı ya da bitirildi
-				along = false;
+				if (along) typed = "";
+				along = picking = false;
 				map.setRoute(null, null, 0, 0, 0, 0);
 				show(Mode.EXPLORE);
 				map.center(true);
@@ -2502,7 +2818,19 @@ public class NavFragment extends MainActivityFragment {
 		refreshPreview();
 	}
 
-	/** Test: yol üstü paneli hazır yerlerle (ağ yok). */
+	/** Test: durak kutusuna yaz (öneriler görünsün); boşsa sil. */
+	@VisibleForTesting
+	void typeForTest(String s) {
+		if (input != null) input.setText(s);
+	}
+
+	/** Test: haritadan durak seçme; seçilen yerin adı (yoksa ""). */
+	@VisibleForTesting
+	String pickedForTest() {
+		return !picking ? "kapalı" : (picked == null) ? "" : picked.name();
+	}
+
+	/** Test: yol üstü paneli hazır yerlerle (ağ yok); boş liste: durak seçenekleri. */
 	@VisibleForTesting
 	void alongForTest(@Nullable List<YoldaNearby.Spot> l) {
 		if (l == null) {
@@ -2512,7 +2840,7 @@ public class NavFragment extends MainActivityFragment {
 		along = true;
 		if (mode == Mode.DRIVE) show(Mode.DRIVE);
 		alongSeq++;
-		alongKind = 0;
+		alongKind = l.isEmpty() ? -1 : 0;
 		alongSpots = l;
 		alongError = null;
 		if (mode == Mode.DRIVE) fillAlong();
@@ -2752,6 +3080,29 @@ public class NavFragment extends MainActivityFragment {
 		if (a.isCarActivityNotMirror() && !inAppMap(ctx) && carNav(a, d)) return d;
 		navigateTo(ctx, d, which == null);
 		return d;
+	}
+
+	/** "Migros'a uğra": tarif sürerken durak, sürmüyorsa hedef. Söylenecek yanıtı döndürür. */
+	static String voiceStop(MainActivityDelegate a, String place) {
+		Context ctx = a.getContext();
+		boolean on = own(ctx) && YoldaGuide.active() && !YoldaGuide.following();
+		if (!on && place.isEmpty()) return "Önce yol tarifi başlat, sonra durak ekleyelim";
+		String kind = YoldaIntents.nearbyQuery(place);
+		if (isKind(kind)) {
+			voiceGo(a, null, kind);
+			return (on ? "Yolunun üstünde " : "En yakın ") + kind + " aranıyor";
+		}
+		String saved = place.equals("ev") ? savedPlace(ctx, "nav_home") : place.equals("iş") ? savedPlace(ctx, "nav_work") : null;
+		String to = (saved != null) ? saved : place;
+		if (!on) {
+			voiceGo(a, null, to);
+			return place + " için rota başlatılıyor";
+		}
+		StringBuilder name = new StringBuilder(); // söylenen küçük harfle gelir
+		for (String w : place.split(" ")) if (!w.isEmpty()) name.append((name.length() == 0) ? "" : " ").append(w.substring(0, 1).toUpperCase(new Locale("tr"))).append(w.substring(1));
+		pendingStop = new String[]{to, name.toString()};
+		if (a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) f.takePending();
+		return place.isEmpty() ? "Nereye uğrayalım? Durağı seç ya da yaz" : (name + " durak olarak aranıyor");
 	}
 
 	/** Araçta haritayı Yolda'nın içinde mi açalım (Android Auto navigasyonu bu araçta açılmıyorsa). */

@@ -100,10 +100,16 @@ public final class YoldaRoute {
 	 * bölüm (m; -1 bilinmiyor); {@code via} en uzun gidilen yolun adı.
 	 */
 	public record Plan(String dest, double[] pts, int[] cum, int meters, int seconds, int delay, boolean live,
-										 List<Step> steps, List<Jam> jams, List<Cam> cams, int toll, String via, @Nullable Stop stop) {
+										 List<Step> steps, List<Jam> jams, List<Cam> cams, int toll, String via, List<Stop> stops) {
 		public Plan(String dest, double[] pts, int[] cum, int meters, int seconds, int delay, boolean live,
 								List<Step> steps, List<Jam> jams, List<Cam> cams, int toll, String via) {
-			this(dest, pts, cum, meters, seconds, delay, live, steps, jams, cams, toll, via, null);
+			this(dest, pts, cum, meters, seconds, delay, live, steps, jams, cams, toll, via, List.of());
+		}
+
+		/** İlk durak (yoksa null). */
+		@Nullable
+		public Stop stop() {
+			return stops.isEmpty() ? null : stops.get(0);
 		}
 
 		public Plan(String dest, double[] pts, int[] cum, int meters, int seconds, int delay, boolean live,
@@ -121,15 +127,21 @@ public final class YoldaRoute {
 		}
 
 		Plan with(List<Cam> c) {
-			return new Plan(dest, pts, cum, meters, seconds, delay, live, steps, jams, c, toll, via, stop);
+			return new Plan(dest, pts, cum, meters, seconds, delay, live, steps, jams, c, toll, via, stops);
 		}
 
-		/** Servisin adsız durağına adını ver; durak yoksa kendisi. */
-		Plan named(Stop s) {
-			if (stop == null) return this;
+		/** Servisin adsız duraklarına sırayla adlarını ver; durak yoksa kendisi. */
+		Plan named(List<Stop> names) {
+			if (stops.isEmpty()) return this;
 			List<Step> l = new ArrayList<>();
-			for (Step x : steps) l.add(x.stop() ? new Step(x.at(), STOP, 0, s.name(), false) : x);
-			return new Plan(dest, pts, cum, meters, seconds, delay, live, l, jams, cams, toll, via, new Stop(s.name(), s.lat(), s.lon(), stop.at()));
+			int k = 0;
+			for (Step x : steps) l.add((x.stop() && (k < names.size())) ? new Step(x.at(), STOP, 0, names.get(k++).name(), false) : x);
+			List<Stop> st = new ArrayList<>();
+			for (int i = 0; i < stops.size(); i++) {
+				Stop s = names.get(Math.min(i, names.size() - 1));
+				st.add(new Stop(s.name(), s.lat(), s.lon(), stops.get(i).at()));
+			}
+			return new Plan(dest, pts, cum, meters, seconds, delay, live, l, jams, cams, toll, via, st);
 		}
 	}
 
@@ -169,6 +181,51 @@ public final class YoldaRoute {
 	private YoldaRoute() {
 	}
 
+	// ---- duraklar ----
+
+	/** En çok durak. */
+	static final int STOPS = 5;
+
+	/** Yeni durağı yolu en az uzatan yere koyar (kuş uçuşu); ötekilerin sırası bozulmaz. */
+	static List<Stop> insert(List<Stop> l, Stop s, double[] from, double[] to) {
+		int best = 0;
+		double min = Double.MAX_VALUE;
+		for (int i = 0; i <= l.size(); i++) {
+			double la = (i == 0) ? from[0] : l.get(i - 1).lat(), lo = (i == 0) ? from[1] : l.get(i - 1).lon();
+			double la2 = (i == l.size()) ? to[0] : l.get(i).lat(), lo2 = (i == l.size()) ? to[1] : l.get(i).lon();
+			double more = YoldaRadarCore.dist(la, lo, s.lat(), s.lon()) + YoldaRadarCore.dist(s.lat(), s.lon(), la2, lo2) - YoldaRadarCore.dist(la, lo, la2, lo2);
+			if (more >= min) continue;
+			min = more;
+			best = i;
+		}
+		List<Stop> out = new ArrayList<>(l);
+		out.add(best, s);
+		return out;
+	}
+
+	/**
+	 * Yolun iki metresi arası kaç saniye: sıkışık yerlerin gecikmesi kendi yerinde sayılır, kalanı uzunluğa bölünür.
+	 * Eskiden bütün süre uzunluğa bölünüyordu; öndeki sıkışıklık geçilene dek varış erken görünüyordu.
+	 */
+	static int seconds(Plan p, int from, int to) {
+		from = Math.max(0, from);
+		to = Math.min(p.meters(), to);
+		if ((to <= from) || (p.meters() <= 0)) return 0;
+		double all = 0, in = 0;
+		for (Jam j : p.jams()) {
+			all += j.delay();
+			in += j.delay() * (double) Math.max(0, Math.min(to, j.to()) - Math.max(from, j.from())) / Math.max(1, j.to() - j.from());
+		}
+		double k = (all <= p.seconds() * .7) ? 1 : (p.seconds() * .7 / all); // iç içe bildirimler süreyi aşmasın
+		return (int) Math.round((p.seconds() - all * k) * (to - from) / p.meters() + in * k);
+	}
+
+	/** Önde kapalı yol var mı. */
+	static boolean closed(Plan p, int at) {
+		for (Jam j : p.jams()) if (CLOSED.equals(j.why()) && (j.to() > at)) return true;
+		return false;
+	}
+
 	// ---- alma ----
 
 	/** Hedefe giden en iyi yol (kart haritaları). Arka planda çağır. */
@@ -178,11 +235,11 @@ public final class YoldaRoute {
 
 	/** Seçenekler (en çok üç; ilki önerilen). En iyisi ücretliyse ücretsiz bir yol da aranır. Arka planda çağır. */
 	public static List<Plan> options(Context ctx, String dest, double la, double lo) throws Exception {
-		return options(ctx, dest, la, lo, null);
+		return options(ctx, dest, la, lo, List.of());
 	}
 
-	/** {@code via}: önce uğranacak durak (yoksa null). */
-	static List<Plan> options(Context ctx, String dest, double la, double lo, @Nullable Stop via) throws Exception {
+	/** {@code via}: önce uğranacak duraklar, sırayla. */
+	static List<Plan> options(Context ctx, String dest, double la, double lo, List<Stop> via) throws Exception {
 		List<Plan> l = fetch(ctx, dest, la, lo, -1, 2, via);
 		Avoid av = avoid(ctx);
 		if (av.toll() || !needsFree(l)) return l;
@@ -198,15 +255,15 @@ public final class YoldaRoute {
 
 	/** {@code heading}: gidilen yön (-1 bilinmiyor; yoldayken ters yöne yol verilmesin), {@code alts}: başka seçenek sayısı. */
 	static List<Plan> fetch(Context ctx, String dest, double la, double lo, double heading, int alts) throws Exception {
-		return fetch(ctx, dest, la, lo, heading, alts, null);
+		return fetch(ctx, dest, la, lo, heading, alts, List.of());
 	}
 
-	static List<Plan> fetch(Context ctx, String dest, double la, double lo, double heading, int alts, @Nullable Stop via) throws Exception {
+	static List<Plan> fetch(Context ctx, String dest, double la, double lo, double heading, int alts, List<Stop> via) throws Exception {
 		double[] to = YoldaRouteRadars.parseLatLon(dest);
 		if (to == null) to = YoldaNearby.geocode(dest, la, lo);
 		if (to == null) throw new java.io.FileNotFoundException("Yer bulunamadı");
 		Avoid av = avoid(ctx);
-		List<Plan> l = ask(ctx, dest, la, lo, to, heading, (via == null) ? alts : 0, av, via); // servisler duraklı yolda seçenek vermez
+		List<Plan> l = ask(ctx, dest, la, lo, to, heading, alts, av, via);
 		return cams(tidy(l, !av.letters().isEmpty()));
 	}
 
@@ -217,14 +274,14 @@ public final class YoldaRoute {
 		return l;
 	}
 
-	private static List<Plan> ask(Context ctx, String dest, double la, double lo, double[] to, double heading, int alts, Avoid av, @Nullable Stop via) throws Exception {
+	private static List<Plan> ask(Context ctx, String dest, double la, double lo, double[] to, double heading, int alts, Avoid av, List<Stop> via) throws Exception {
 		List<Plan> out = null;
 		String key = YoldaTomTom.takeKey(ctx);
 		if (key != null) {
 			try {
 				int[] code = new int[1];
 				String u = tomTomUrl(key, la, lo, to[0], to[1], heading, alts, av, via), s = YoldaTomTom.fetch(u, code);
-				if (code[0] == 400) s = YoldaTomTom.fetch(u.replace("&sectionType=lanes", ""), code); // şeritsiz de olur
+				if (code[0] == 400) s = YoldaTomTom.fetch(simpler(u, !via.isEmpty()), code); // istenen ek bilgilerden biri kabul edilmedi
 				YoldaTomTom.onCode(YoldaTomTom.ROUTE, code[0], (code[0] == 200) ? null : s);
 				if (code[0] == 200) out = parseTomTom(s, dest);
 				else {
@@ -236,7 +293,7 @@ public final class YoldaRoute {
 		}
 		if ((out == null) || out.isEmpty()) {
 			try {
-				out = parseValhalla(YoldaInfo.get(valhallaUrl(la, lo, to[0], to[1], heading, alts, av, via), YoldaInfo.APP_UA), dest);
+				out = parseValhalla(YoldaInfo.get(valhallaUrl(la, lo, to[0], to[1], heading, via.isEmpty() ? alts : 0, av, via), YoldaInfo.APP_UA), dest);
 			} catch (Exception ex) {
 				YoldaLog.add("Rota: ilk servis yanıt vermedi, " + ex.getClass().getSimpleName());
 			}
@@ -244,8 +301,14 @@ public final class YoldaRoute {
 		// OSRM ücretli yol bilmez: yalnız son çare
 		if ((out == null) || out.isEmpty()) out = parseOsrm(YoldaInfo.get(osrmUrl(la, lo, to[0], to[1], via), YoldaInfo.APP_UA), dest);
 		if (out.isEmpty()) throw new java.io.FileNotFoundException("Yol bulunamadı");
-		if (via != null) out.replaceAll(p -> p.named(via));
+		if (!via.isEmpty()) out.replaceAll(p -> p.named(via));
 		return out;
+	}
+
+	/** Aynı istek en yalın hâliyle: şeritsiz, ücretli yolun yeni adıyla; duraklıysa seçeneksiz. */
+	static String simpler(String url, boolean stops) {
+		String u = url.replace("&sectionType=lanes", "").replace("&sectionType=tollRoad", "&sectionType=toll");
+		return stops ? u.replaceAll("maxAlternatives=\\d+", "maxAlternatives=0") : u;
 	}
 
 	/** Çok dolambaçlı seçenekler atılır; yol kapatılmadıysa en hızlısı başa gelir (kapatıldıysa servisin önerdiği). */
@@ -273,19 +336,22 @@ public final class YoldaRoute {
 		return out;
 	}
 
-	static String osrmUrl(double la, double lo, double la2, double lo2, @Nullable Stop via) {
+	static String osrmUrl(double la, double lo, double la2, double lo2, List<Stop> via) {
+		StringBuilder mid = new StringBuilder();
+		for (Stop s : via) mid.append(String.format(Locale.ROOT, "%.5f,%.5f;", s.lon(), s.lat()));
 		return String.format(Locale.ROOT, "https://router.project-osrm.org/route/v1/driving/%.5f,%.5f;", lo, la)
-				+ ((via == null) ? "" : String.format(Locale.ROOT, "%.5f,%.5f;", via.lon(), via.lat()))
-				+ String.format(Locale.ROOT, "%.5f,%.5f?overview=full&geometries=geojson&steps=true&alternatives=", lo2, la2) + (via == null);
+				+ mid
+				+ String.format(Locale.ROOT, "%.5f,%.5f?overview=full&geometries=geojson&steps=true&alternatives=", lo2, la2) + via.isEmpty();
 	}
 
 	static String tomTomUrl(String key, double la, double lo, double la2, double lo2, double heading, int alts, Avoid av) throws Exception {
-		return tomTomUrl(key, la, lo, la2, lo2, heading, alts, av, null);
+		return tomTomUrl(key, la, lo, la2, lo2, heading, alts, av, List.of());
 	}
 
-	static String tomTomUrl(String key, double la, double lo, double la2, double lo2, double heading, int alts, Avoid av, @Nullable Stop via) throws Exception {
-		return String.format(Locale.ROOT, "https://api.tomtom.com/routing/1/calculateRoute/%.5f,%.5f:", la, lo)
-				+ ((via == null) ? "" : String.format(Locale.ROOT, "%.5f,%.5f:", via.lat(), via.lon())) + String.format(Locale.ROOT, "%.5f,%.5f/json", la2, lo2)
+	static String tomTomUrl(String key, double la, double lo, double la2, double lo2, double heading, int alts, Avoid av, List<Stop> via) throws Exception {
+		StringBuilder mid = new StringBuilder();
+		for (Stop s : via) mid.append(String.format(Locale.ROOT, "%.5f,%.5f:", s.lat(), s.lon()));
+		return String.format(Locale.ROOT, "https://api.tomtom.com/routing/1/calculateRoute/%.5f,%.5f:", la, lo) + mid + String.format(Locale.ROOT, "%.5f,%.5f/json", la2, lo2)
 				+ "?traffic=true&travelMode=car&routeType=fastest&maxAlternatives=" + alts + "&instructionsType=text&language=tr-TR"
 				+ "&sectionType=traffic&sectionType=tollRoad&sectionType=lanes" + tomTomAvoid(av)
 				+ ((heading >= 0) ? ("&vehicleHeading=" + (Math.round(heading) % 360)) : "")
@@ -297,17 +363,17 @@ public final class YoldaRoute {
 	}
 
 	static String valhallaUrl(double la, double lo, double la2, double lo2, double heading, int alts, Avoid av) throws Exception {
-		return valhallaUrl(la, lo, la2, lo2, heading, alts, av, null);
+		return valhallaUrl(la, lo, la2, lo2, heading, alts, av, List.of());
 	}
 
-	static String valhallaUrl(double la, double lo, double la2, double lo2, double heading, int alts, Avoid av, @Nullable Stop via) throws Exception {
+	static String valhallaUrl(double la, double lo, double la2, double lo2, double heading, int alts, Avoid av, List<Stop> via) throws Exception {
 		JSONObject from = new JSONObject().put("lat", la).put("lon", lo), opt = new JSONObject();
 		if (heading >= 0) from.put("heading", Math.round(heading) % 360);
 		if (av.toll()) opt.put("use_tolls", 0); // tamamen yasaklanınca köprü yerine denizin çevresini dolaştırıyor
 		if (av.motorway()) opt.put("exclude_highways", true);
 		if (av.ferry()) opt.put("use_ferry", 0);
 		JSONArray where = new JSONArray().put(from);
-		if (via != null) where.put(new JSONObject().put("lat", via.lat()).put("lon", via.lon()));
+		for (Stop s : via) where.put(new JSONObject().put("lat", s.lat()).put("lon", s.lon()));
 		JSONObject q = new JSONObject().put("locations", where.put(new JSONObject().put("lat", la2).put("lon", lo2)))
 				.put("costing", "auto").put("alternates", alts).put("units", "kilometers").put("directions_type", "maneuvers").put("turn_lanes", true).put("language", "tr-TR")
 				.put("costing_options", new JSONObject().put("auto", opt));
@@ -336,9 +402,9 @@ public final class YoldaRoute {
 			double at = 0, len = Math.max(1, r.optDouble("distance", total));
 			Map<String, Double> roads = new HashMap<>();
 			JSONArray legs = r.optJSONArray("legs");
-			Stop stop = null;
+			List<Stop> stops = new ArrayList<>();
 			for (int l = 0; (legs != null) && (l < legs.length()); l++) {
-				if (l == 1) stop = halt(st, pts, cum, (int) Math.round(at * total / len));
+				if (l > 0) stops.add(halt(st, pts, cum, (int) Math.round(at * total / len)));
 				JSONArray ss = legs.getJSONObject(l).optJSONArray("steps");
 				for (int k = 0; (ss != null) && (k < ss.length()); k++) {
 					JSONObject s = ss.getJSONObject(k), m = s.getJSONObject("maneuver");
@@ -358,7 +424,7 @@ public final class YoldaRoute {
 					at += s.optDouble("distance", 0);
 				}
 			}
-			out.add(new Plan(dest, pts, cum, total, (int) Math.round(r.optDouble("duration")), 0, false, st, new ArrayList<>(), new ArrayList<>(), -1, longest(roads), stop));
+			out.add(new Plan(dest, pts, cum, total, (int) Math.round(r.optDouble("duration")), 0, false, st, new ArrayList<>(), new ArrayList<>(), -1, longest(roads), stops));
 		}
 		return out;
 	}
@@ -380,9 +446,9 @@ public final class YoldaRoute {
 			JSONObject r = rs.getJSONObject(i), sum = r.getJSONObject("summary");
 			List<double[]> q = new ArrayList<>();
 			JSONArray legs = r.getJSONArray("legs");
-			int half = -1;
+			List<Integer> ends = new ArrayList<>(); // durakların noktaları
 			for (int l = 0; l < legs.length(); l++) {
-				if (l == 1) half = q.size() - 1;
+				if ((l > 0) && !q.isEmpty()) ends.add(q.size() - 1);
 				JSONArray p = legs.getJSONObject(l).getJSONArray("points");
 				for (int k = 0; k < p.length(); k++) q.add(new double[]{p.getJSONObject(k).getDouble("latitude"), p.getJSONObject(k).getDouble("longitude")});
 			}
@@ -426,12 +492,13 @@ public final class YoldaRoute {
 				if (!"TRAFFIC".equals(s.optString("sectionType")) || (lvl < 1) || (a < 0) || (b <= a) || (b >= cum.length)) continue;
 				{
 					String why = s.optString("simpleCategory");
-					jams.add(new Jam(cum[a], cum[b], (lvl >= 2) ? 2 : 1, Math.max(0, s.optInt("delayInSeconds", 0)), (WORK.equals(why) || CLOSED.equals(why)) ? why : ""));
+					jams.add(new Jam(cum[a], cum[b], CLOSED.equals(why) ? 3 : Math.min((lvl == 4) ? 2 : 3, lvl), Math.max(0, s.optInt("delayInSeconds", 0)), (WORK.equals(why) || CLOSED.equals(why)) ? why : ""));
 				}
 			}
-			Stop stop = (half > 0) ? halt(st, pts, cum, cum[half]) : null;
+			List<Stop> stops = new ArrayList<>();
+			for (int k : ends) stops.add(halt(st, pts, cum, cum[k]));
 			out.add(new Plan(dest, pts, cum, total, sum.optInt("travelTimeInSeconds"), sum.optInt("trafficDelayInSeconds", 0), true, st, jams, new ArrayList<>(),
-					toll, longest(roads), stop));
+					toll, longest(roads), stops));
 		}
 		return out;
 	}
@@ -446,13 +513,16 @@ public final class YoldaRoute {
 		for (JSONObject t : trips) {
 			JSONArray legs = t.getJSONArray("legs");
 			double[] pts = shape(legs.getJSONObject(0).getString("shape"));
-			int half = pts.length / 2 - 1;
+			int[] ends = new int[legs.length()]; // parçaların son noktası
+			ends[0] = pts.length / 2 - 1;
 			for (int l = 1; l < legs.length(); l++) { // duraklı yol: parçalar uç uca (ortak nokta bir kez)
 				double[] more = shape(legs.getJSONObject(l).getString("shape"));
-				if (more.length < 4) continue;
-				int n = pts.length;
-				pts = java.util.Arrays.copyOf(pts, n + more.length - 2);
-				System.arraycopy(more, 2, pts, n, more.length - 2);
+				if (more.length >= 4) {
+					int n = pts.length;
+					pts = java.util.Arrays.copyOf(pts, n + more.length - 2);
+					System.arraycopy(more, 2, pts, n, more.length - 2);
+				}
+				ends[l] = pts.length / 2 - 1;
 			}
 			if (pts.length < 4) continue;
 			int[] cum = cum(pts);
@@ -467,7 +537,7 @@ public final class YoldaRoute {
 					if ((l < legs.length() - 1) && (k == a.length() - 1)) continue; // durağa varış aşağıda eklenir
 					ms.put(m.put("begin_shape_index", from + m.optInt("begin_shape_index")));
 				}
-				from = half;
+				from = ends[l];
 			}
 			for (int k = 0; k < ms.length(); k++) {
 				JSONObject m = ms.getJSONObject(k);
@@ -496,9 +566,10 @@ public final class YoldaRoute {
 						valhallaLanes(m.optJSONArray("lanes"))));
 			}
 			JSONObject sum = t.getJSONObject("summary");
-			Stop stop = (legs.length() > 1) ? halt(st, pts, cum, cum[half]) : null;
+			List<Stop> stops = new ArrayList<>();
+			for (int l = 0; l < legs.length() - 1; l++) stops.add(halt(st, pts, cum, cum[ends[l]]));
 			out.add(new Plan(dest, pts, cum, cum[cum.length - 1], (int) Math.round(sum.getDouble("time")), 0, false, st, new ArrayList<>(),
-					new ArrayList<>(), (int) Math.round(toll), longest(roads), stop));
+					new ArrayList<>(), (int) Math.round(toll), longest(roads), stops));
 		}
 		return out;
 	}
