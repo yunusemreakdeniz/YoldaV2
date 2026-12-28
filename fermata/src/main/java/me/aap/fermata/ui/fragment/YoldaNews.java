@@ -8,7 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(438, "28 Aralık", List.of("Telefonun ana ekranındaki simge, arka planda müzik ya da Merhaba Yolda açıkken de temanın rengine geçer; Ayarlar → Görünüm'den seçtiğin renk hemen uygulanır",
+			new Note(438, "28 Aralık", List.of("Harita elle daha rahat: hızlı kaydırınca akar, iki parmakla döner ve eğilir, iki kez dokunup sürükleyince tek parmakla yakınlaşır, iki parmakla dokununca uzaklaşır",
+					"Harita dönükken pusula çıkar, dokununca kuzey yukarı gelir; yakınlaştırırken ölçek görünür",
+					"Telefonun ana ekranındaki simge, arka planda müzik ya da Merhaba Yolda açıkken de temanın rengine geçer; Ayarlar → Görünüm'den seçtiğin renk hemen uygulanır",
 					"Deprem ve şarj kartlarında harita yazıları düğmelerin arkasından görünmüyor")),
 			new Note(437, "28 Aralık", List.of("Küçük araç ekranında ana kartların açıklaması düğmeleri kartın dışına itmiyor",
 					"Hazır mesaj, Tarayıcı ve Ses ayarı kartlarında son satırın altı kesilmiyor",

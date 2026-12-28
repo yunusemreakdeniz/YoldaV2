@@ -19,7 +19,6 @@ import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
-import android.view.ScaleGestureDetector;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -155,7 +154,7 @@ public final class YoldaMap extends View {
 	private int budget;
 	private final Runnable loaded = this::postInvalidate;
 	private final GestureDetector tap;
-	private final ScaleGestureDetector pinch;
+	private final Fingers fingers = new Fingers();
 
 	private boolean still, credit = true, flow;
 
@@ -211,6 +210,7 @@ public final class YoldaMap extends View {
 
 			@Override
 			public boolean onScroll(@Nullable MotionEvent a, @NonNull MotionEvent b, float dx, float dy) {
+				if (fingers.busy()) return true;
 				hold();
 				double[] w = world(b.getX() + dx, b.getY() + dy);
 				anchor(b.getX(), b.getY(), w);
@@ -218,16 +218,53 @@ public final class YoldaMap extends View {
 				return true;
 			}
 
+			/** Hızlı bırakılan harita biraz daha akar. */
+			@Override
+			public boolean onFling(@Nullable MotionEvent a, @NonNull MotionEvent b, float vx, float vy) {
+				if (fingers.busy() || !YoldaMotion.motionOn()) return true;
+				float v = (float) Math.hypot(vx, vy), max = 3200 * d;
+				if (v < 260 * d) return true;
+				float k = Math.min(1, max / v);
+				slideX = vx * k;
+				slideY = vy * k;
+				lastFrame = 0;
+				invalidate();
+				return true;
+			}
+
 			@Override
 			public boolean onDoubleTap(@NonNull MotionEvent e) {
-				hold();
-				zoomBy(1, e.getX(), e.getY());
+				tap.setIsLongpressEnabled(false); // basılı tutup sürüklerken yakınlaşma kesilmesin
+				oneY = e.getY();
+				oneZoom = Double.NaN;
+				return true;
+			}
+
+			/** İki kez dokun: yakınlaş; ikincisini bırakmadan aşağı / yukarı sürükle: tek parmakla yakınlaş / uzaklaş. */
+			@Override
+			public boolean onDoubleTapEvent(@NonNull MotionEvent e) {
+				int act = e.getActionMasked();
+				if (fingers.busy()) return true;
+				if (act == MotionEvent.ACTION_MOVE) {
+					float dy = e.getY() - oneY;
+					if (Double.isNaN(oneZoom)) {
+						if (Math.abs(dy) < 10 * d) return true;
+						hold();
+						oneY = e.getY();
+						oneZoom = cur.zoom;
+						dy = 0;
+					}
+					zoomTo(oneZoom + dy / (95 * d), cur.fx, cur.fy);
+				} else if ((act == MotionEvent.ACTION_UP) && Double.isNaN(oneZoom)) {
+					hold();
+					zoomBy(1, e.getX(), e.getY());
+				}
 				return true;
 			}
 
 			@Override
 			public void onLongPress(@NonNull MotionEvent e) {
-				if (driving || pinch.isInProgress()) return;
+				if (driving || fingers.busy()) return;
 				double[] w = world(e.getX(), e.getY());
 				YoldaStyle.haptic(YoldaMap.this);
 				YoldaMap.this.events.onHold(lat(w[1]), lon(w[0]));
@@ -235,6 +272,10 @@ public final class YoldaMap extends View {
 
 			@Override
 			public boolean onSingleTapUp(@NonNull MotionEvent e) {
+				if (!Float.isNaN(compassX) && (Math.hypot(e.getX() - compassX, e.getY() - compassY) < 28 * d)) {
+					north();
+					return true;
+				}
 				YoldaNearby.Spot best = null;
 				float bd = 34 * d;
 				matrix();
@@ -257,17 +298,6 @@ public final class YoldaMap extends View {
 				YoldaMapLabels.Place l = driving ? null : labels.hit(e.getX(), e.getY());
 				if (l != null) YoldaMap.this.events.onPlace(l.name, lat(l.y), lon(l.x));
 				return l != null;
-			}
-		});
-		pinch = new ScaleGestureDetector(ctx, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
-			@Override
-			public boolean onScale(@NonNull ScaleGestureDetector g) {
-				hold();
-				double[] w = world(g.getFocusX(), g.getFocusY());
-				cur.zoom = clampZoom(cur.zoom + Math.log(g.getScaleFactor()) / Math.log(2));
-				anchor(g.getFocusX(), g.getFocusY(), w);
-				invalidate();
-				return true;
 			}
 		});
 	}
@@ -744,12 +774,14 @@ public final class YoldaMap extends View {
 		cur.x = x;
 		cur.y = y;
 		start(260);
+		scaleAt = animAt + 260;
 	}
 
 	/** Kullanıcı eline aldı: süren hareket durur, araç izlenmez. */
 	private void hold() {
 		place();
 		animMs = 0;
+		slideX = slideY = 0;
 		pending = null;
 		following = false;
 		placed = true;
@@ -759,6 +791,7 @@ public final class YoldaMap extends View {
 
 	private void start(long ms) {
 		from.set(cur);
+		slideX = slideY = 0;
 		animAt = SystemClock.uptimeMillis();
 		animMs = YoldaMotion.motionOn() ? Math.max(1, ms) : 1;
 		invalidate();
@@ -805,9 +838,145 @@ public final class YoldaMap extends View {
 	public boolean onTouchEvent(MotionEvent e) {
 		if (still) return false;
 		if ((e.getActionMasked() == MotionEvent.ACTION_DOWN) && (getParent() != null)) getParent().requestDisallowInterceptTouchEvent(true);
-		pinch.onTouchEvent(e);
-		if (!pinch.isInProgress()) tap.onTouchEvent(e);
+		if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+			slideX = slideY = 0; // akan harita parmağın altında durur
+			tap.setIsLongpressEnabled(true);
+		}
+		fingers.touch(e);
+		tap.onTouchEvent(e);
 		return true;
+	}
+
+	/** Bırakılan haritanın hızı (px/sn); 0: akmıyor. */
+	private float slideX, slideY;
+	/** Tek parmakla yakınlaştırma: başladığı yer ve yakınlık (NaN: henüz sürüklenmedi). */
+	private float oneY;
+	private double oneZoom = Double.NaN;
+
+	private void zoomTo(double z, float sx, float sy) {
+		double[] w = world(sx, sy);
+		cur.zoom = clampZoom(z);
+		anchor(sx, sy, w);
+		scaleAt = SystemClock.uptimeMillis();
+		invalidate();
+	}
+
+	/** Kuzey yukarı, kuş bakışı. */
+	private void north() {
+		YoldaStyle.haptic(this);
+		hold();
+		to.rot = to.tilt = 0;
+		start(380);
+	}
+
+	/**
+	 * İki parmak: aç / kapa yakınlaşır, çevir döner, birlikte yukarı / aşağı kaydır eğilir, iki parmakla kısa dokunuş
+	 * uzaklaşır. Dönme ancak belirgin bir çevirmeyle başlar: yakınlaştırırken harita kendiliğinden yan yatmasın.
+	 */
+	private final class Fingers {
+		private static final int NONE = 0, WAIT = 1, FREE = 2, TILT = 3;
+		private static final float TURN = 11, MAX_TILT = 58;
+		private int mode;
+		private boolean turning;
+		private long since, endAt;
+		private float x, y, span, angle, turned, y0, y1, x0s, y0s, span0;
+
+		/** İki parmak sürüyor ya da yeni kalktı: kalan parmağın kıpırtısı haritayı sıçratmasın. */
+		boolean busy() {
+			return (mode != NONE) || (SystemClock.uptimeMillis() - endAt < 180);
+		}
+
+		private void read(MotionEvent e) {
+			float dx = e.getX(1) - e.getX(0), dy = e.getY(1) - e.getY(0);
+			x = (e.getX(0) + e.getX(1)) / 2;
+			y = (e.getY(0) + e.getY(1)) / 2;
+			span = Math.max(1, (float) Math.hypot(dx, dy));
+			angle = (float) Math.toDegrees(Math.atan2(dy, dx));
+		}
+
+		void touch(MotionEvent e) {
+			switch (e.getActionMasked()) {
+				case MotionEvent.ACTION_POINTER_DOWN -> {
+					if (e.getPointerCount() != 2) {
+						mode = NONE; // üç parmak: harita durur
+						return;
+					}
+					read(e);
+					mode = WAIT;
+					turning = false;
+					turned = 0;
+					since = e.getEventTime();
+					y0 = e.getY(0);
+					y1 = e.getY(1);
+					x0s = x;
+					y0s = y;
+					span0 = span;
+				}
+				case MotionEvent.ACTION_MOVE -> {
+					if ((mode != NONE) && (e.getPointerCount() == 2)) move(e);
+				}
+				case MotionEvent.ACTION_POINTER_UP -> {
+					if ((mode == WAIT) && (e.getEventTime() - since < 260)) {
+						hold();
+						zoomBy(-1, x, y);
+					}
+					end();
+				}
+				case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+					if (mode != NONE) end();
+				}
+			}
+		}
+
+		private void end() {
+			if (mode != NONE) endAt = SystemClock.uptimeMillis();
+			mode = NONE;
+		}
+
+		private void move(MotionEvent e) {
+			float ox = x, oy = y, os = span, oa = angle;
+			read(e);
+			float da = ((angle - oa) % 360 + 540) % 360 - 180;
+			if (mode == WAIT) {
+				turned += da;
+				float a = e.getY(0) - y0, b = e.getY(1) - y1;
+				boolean level = Math.abs(e.getX(1) - e.getX(0)) > Math.abs(e.getY(1) - e.getY(0)) * 1.2f, grew = Math.abs(span - span0) > 12 * d;
+				if (level && !grew && (a * b > 0) && (Math.min(Math.abs(a), Math.abs(b)) > 12 * d)) mode = TILT;
+				else if (grew || (Math.abs(turned) > TURN) || (Math.hypot(x - x0s, y - y0s) > 26 * d)) {
+					mode = FREE;
+					turning = Math.abs(turned) > TURN;
+				} else return;
+				hold();
+				return;
+			}
+			if (mode == TILT) {
+				cur.tilt = Math.max(0, Math.min(MAX_TILT, cur.tilt - (y - oy) / d * .32f));
+				invalidate();
+				return;
+			}
+			if (!turning) {
+				turned += da;
+				if (Math.abs(turned) > TURN) turning = true;
+				da = 0;
+			}
+			double[] w = world(ox, oy);
+			if (span != os) scaleAt = SystemClock.uptimeMillis();
+			cur.zoom = clampZoom(cur.zoom + Math.log(span / os) / Math.log(2));
+			cur.rot = ((cur.rot - da) % 360 + 540) % 360 - 180;
+			anchor(x, y, w);
+			invalidate();
+		}
+	}
+
+	/** Bakış (test): enlem, boylam, yakınlık, dönüş, eğim. */
+	public double[] eye() {
+		return new double[]{lat(cur.y), lon(cur.x), cur.zoom, cur.rot, cur.tilt};
+	}
+
+	/** Pusulanın yeri (test); görünmüyorsa null. */
+	@Nullable
+	public float[] compassAt() {
+		return Float.isNaN(compassX) ? null : new float[]{compassX, compassY};
 	}
 
 	// ---- çizim ----
@@ -869,6 +1038,16 @@ public final class YoldaMap extends View {
 			}
 			return true;
 		}
+		if ((slideX != 0) || (slideY != 0)) {
+			double[] w = world(cur.fx, cur.fy);
+			anchor(cur.fx + slideX * dt, cur.fy + slideY * dt, w);
+			float k = (float) Math.exp(-dt * 3.4);
+			slideX *= k;
+			slideY *= k;
+			if (Math.hypot(slideX, slideY) < 24 * d) slideX = slideY = 0;
+			to.set(cur);
+			return true;
+		}
 		if (following && (f != null)) cur.set(to);
 		return move;
 	}
@@ -910,7 +1089,11 @@ public final class YoldaMap extends View {
 		haze(c, w, h);
 		pins(c);
 		credit(c, w, h);
-		if (grow || (animMs > 0)) postInvalidateOnAnimation();
+		if (!still && (events != null)) {
+			compass(c, w, h);
+			fade |= scale(c, w, now);
+		}
+		if (grow || (animMs > 0) || (slideX != 0) || (slideY != 0)) postInvalidateOnAnimation();
 		else if (move || fade) postInvalidateDelayed(YoldaMotion.motionOn() ? 24 : 400);
 		else lastFrame = 0;
 	}
@@ -1352,6 +1535,91 @@ public final class YoldaMap extends View {
 		line.setStrokeWidth(3 * d);
 		c.drawPath(shape, line);
 		c.restore();
+	}
+
+	private float compassX = Float.NaN, compassY;
+	private long scaleAt;
+	private final List<RectF> taken = new ArrayList<>();
+
+	/** Haritanın üstündeki düğme ve kartların yerleri {@link #taken}'a. */
+	private void taken() {
+		taken.clear();
+		if (cover != null) for (int i = 0; i < cover.getChildCount(); i++) covers(cover.getChildAt(i), v -> {
+			cr.set(0, 0, v.getWidth(), v.getHeight());
+			try {
+				cover.offsetDescendantRectToMyCoords(v, cr);
+				taken.add(new RectF(cr));
+			} catch (IllegalArgumentException ignore) { // bu sırada kaldırıldı
+			}
+		});
+	}
+
+	private boolean free(float l, float t, float r, float b) {
+		for (RectF o : taken) if (o.intersects(l, t, r, b)) return false;
+		return true;
+	}
+
+	/** Pusula: harita dönük ya da eğikse sağda (yer yoksa solda) ilk boş yerde; dokununca kuzey yukarı. */
+	private void compass(Canvas c, int w, int h) {
+		compassX = Float.NaN;
+		if (following || ((Math.abs(cur.rot % 360) < 1) && (cur.tilt < 1))) return;
+		taken();
+		float r = 21 * d, g = 6 * d;
+		for (float x : new float[]{w - creditX - 12 * d - r, coverLeft + 12 * d + r}) {
+			for (float y = 12 * d + r; y < h - footer - 24 * d - r; y += 8 * d) {
+				if (!free(x - r - g, y - r - g, x + r + g, y + r + g)) continue;
+				compassX = x;
+				compassY = y;
+				break;
+			}
+			if (!Float.isNaN(compassX)) break;
+		}
+		if (Float.isNaN(compassX)) return;
+		circle(c, compassX, compassY, r, glass(getContext()));
+		line.setColor(0x40FFFFFF);
+		line.setStrokeWidth(d);
+		c.drawCircle(compassX, compassY, r, line);
+		c.save();
+		c.translate(compassX, compassY);
+		c.rotate(-cur.rot);
+		for (int i = 0; i < 2; i++) { // kırmızı uç kuzey
+			shape.rewind();
+			shape.moveTo(0, (i == 0) ? -14 * d : 14 * d);
+			shape.lineTo(5.5f * d, 0);
+			shape.lineTo(-5.5f * d, 0);
+			shape.close();
+			fill.setColor((i == 0) ? 0xFFFF4B3E : 0xFFFFFFFF);
+			c.drawPath(shape, fill);
+		}
+		c.restore();
+	}
+
+	/** Ölçek çubuğu: yakınlık değişince kaynak yazısının üstünde kısa süre görünür. @return sürüyor mu */
+	private boolean scale(Canvas c, int w, long now) {
+		float left = 2000 - (now - scaleAt);
+		if ((scaleAt == 0) || (left <= 0) || (cur.tilt > 12) || (creditY <= 0)) return false;
+		double m1 = perMeter(cur.zoom, cur.y), max = 92 * d / m1, step = Math.pow(10, Math.floor(Math.log10(max)));
+		double len = (step * 5 <= max) ? step * 5 : (step * 2 <= max) ? step * 2 : step;
+		float px = (float) (len * m1), right = w - creditX - 12 * d, y = creditY - 17 * d;
+		String s = (len >= 1000) ? (Math.round(len / 1000) + " km") : (Math.round(len) + " m");
+		taken();
+		if (!free(right - Math.max(px, 40 * d), y - 18 * d, right, y + 3 * d)) return true;
+		int a = Math.round(255 * Math.min(1, left / 400));
+		int col = day ? 0xFF202430 : 0xFFFFFFFF;
+		line.setColor(YoldaStyle.alpha(col, a / 255f));
+		line.setStrokeWidth(2 * d);
+		path.rewind();
+		path.moveTo(right - px, y - 5 * d);
+		path.lineTo(right - px, y);
+		path.lineTo(right, y);
+		path.lineTo(right, y - 5 * d);
+		c.drawPath(path, line);
+		ink.setTextAlign(Paint.Align.RIGHT);
+		ink.setTextSize(12 * d);
+		ink.setColor(YoldaStyle.alpha(col, a / 255f));
+		c.drawText(s, right - 5 * d, y - 5 * d, ink);
+		ink.setTextAlign(Paint.Align.CENTER);
+		return true;
 	}
 
 	/** Harita verisinin kaynağı (lisans gereği hep görünür). */

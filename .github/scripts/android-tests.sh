@@ -28,7 +28,7 @@ LOGPID=$!
 # "Sınıf@i/n": sınıfın testleri n parçaya bölünür (tek parça süre sınırına sığmıyordu: 26 Ara; 3 parça da sınırdaydı: 27 Ara)
 # Tam koşu iki emülatörde (PART): araç ekranı testleri bir yanda, kalan sınıflar ve dayanıklılık öbür yanda
 CAR="YoldaCarSimTest@0/5 YoldaCarSimTest@1/5 YoldaCarSimTest@2/5 YoldaCarSimTest@3/5 YoldaCarSimTest@4/5 YoldaAtoZTest"
-REST="YoldaRemoteTest YoldaWakeTest YoldaFunctionalTest YoldaPlaybackTest YoldaMusicTest YoldaOfflineTest YoldaTelefonTest YoldaGestureTest YoldaPharmacyTest YoldaUiUxTest YoldaClickAllTest YoldaStabilityTest"  # YoldaLiquidUiTest ayrı koşulur (-f classes=YoldaLiquidUiTest): süre sınırı
+REST="YoldaRemoteTest YoldaIconUiTest YoldaMapHandTest YoldaWakeTest YoldaFunctionalTest YoldaPlaybackTest YoldaMusicTest YoldaOfflineTest YoldaTelefonTest YoldaGestureTest YoldaPharmacyTest YoldaUiUxTest YoldaClickAllTest YoldaStabilityTest"  # YoldaLiquidUiTest ayrı koşulur (-f classes=YoldaLiquidUiTest): süre sınırı
 case "${PART:-}" in arac) ALL=$CAR;; genel) ALL=$REST;; *) ALL="$CAR $REST";; esac
 for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarken hızlı)
   echo "=== $c başlıyor $(date -u +%H:%M:%S)"
