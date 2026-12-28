@@ -9,6 +9,7 @@ final class YoldaNews {
 
 	static final List<Note> ALL = List.of(
 			new Note(446, "28 Aralık", List.of("Görüşme ve numara çevirme ekranı uygulamanın manzarasının üstünde tek cam: arkasındaki mavi levha kalktı, saat ve Merhaba Yolda ile aynı çizgilerde",
+					"Küçültülen görüşme şeridi saat camıyla aynı boyda ve aynı camdan; bekleme saatinin üstüne binmiyor",
 					"Sürerken varış saatinin altında kalan yolun trafiği ince şerit olarak görünür: nerede sıkışık, durakların nerede",
 					"Haritada birbirine çok yakın benzinlik ve yerler üst üste binmiyor: yakındaki damla, ötekiler nokta")),
 			new Note(445, "28 Aralık", List.of("Harita tam ekrandayken hızın ve yolun hız sınırı haritanın üstünde görünür; dikey telefonda da öyle",

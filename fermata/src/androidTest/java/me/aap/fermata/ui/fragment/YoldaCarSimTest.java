@@ -2931,8 +2931,41 @@ public class YoldaCarSimTest {
 				callShot(nm + "_1gelen", ring, false, fails);
 				callShot(nm + "_2gorusme", talk, false, fails);
 				callShot(nm + "_3sessiz", talk, true, fails);
-				onMain(a -> {
+				onMain(a -> { // küçültülen görüşme: ana sayfada ve bekleme saatinin üstünde
 					me.aap.fermata.ui.view.YoldaCallScreen.setMutedForTest(a, false);
+					me.aap.fermata.ui.view.YoldaCallScreen.minimizeForTest(a);
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				shot(nm + "_6serit");
+				if (!tall) {
+					android.content.SharedPreferences ip = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
+					ip.edit().putInt("idle_clock_min", 1).commit();
+					me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+					waitFor(8000, this::clockShown);
+					android.os.SystemClock.sleep(1500);
+					ip.edit().remove("idle_clock_min").commit();
+					shot(nm + "_7saat");
+					String over = onMain(a -> {
+						ViewGroup h = a.findViewById(R.id.main_activity);
+						View bar = null, clock = null;
+						for (int i = 0; i < h.getChildCount(); i++) {
+							View c = h.getChildAt(i);
+							if (c instanceof me.aap.fermata.ui.view.YoldaIdleClock) clock = c;
+							else if ("Arama ekranını aç: Cihan".contentEquals(String.valueOf(c.getContentDescription()))) bar = c;
+						}
+						if ((bar == null) || (clock == null) || !clock.isShown()) return "şerit ya da saat yok";
+						return ((bar.getBottom() > clock.getTop()) ? "şerit saatin üstüne biniyor " : "") + cutText(bar) + small(bar);
+					});
+					if (!over.isEmpty()) fails.add(nm + ": " + over);
+					onMain(a -> {
+						me.aap.fermata.ui.view.YoldaIdleClock.wakeForTest(a.findViewById(R.id.main_activity));
+						return null;
+					});
+					android.os.SystemClock.sleep(900);
+				}
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaCallScreen.tapStripForTest(a);
 					me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, idle, null);
 					return null;
 				});

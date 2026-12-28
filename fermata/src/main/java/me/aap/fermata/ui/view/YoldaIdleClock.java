@@ -266,6 +266,14 @@ public final class YoldaIdleClock extends View {
 		c.post(c.tick);
 	}
 
+	/** Üstteki görüşme şeridinin yeri (px): kadran ve düğmeler onun altında kalır (araç fotoğrafı 28 Ara). */
+	static void setTopSpace(@Nullable View host, int px) {
+		YoldaIdleClock c = find(host);
+		if ((c == null) || !(c.getLayoutParams() instanceof ConstraintLayout.LayoutParams lp) || (lp.topMargin == px)) return;
+		lp.topMargin = px;
+		c.setLayoutParams(lp);
+	}
+
 	private final Runnable tick = new Runnable() {
 		@Override
 		public void run() {

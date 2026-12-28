@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.database.Cursor;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioDeviceInfo;
@@ -720,11 +721,19 @@ public final class YoldaCallScreen extends FrameLayout {
 			ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT);
 			int anchor = YoldaStyle.v5(a.getContext()) ? R.id.body_layout : ConstraintLayout.LayoutParams.PARENT_ID;
 			lp.startToStart = lp.endToEnd = lp.topToTop = anchor;
-			// v5: ana sayfanın düğme çubuğunu kenarlarıyla birlikte örter (sağdan ucu görünüyordu), karta değmez
-			lp.leftMargin = lp.rightMargin = s.dp(YoldaStyle.v5(a.getContext()) ? 6 : 10);
-			lp.topMargin = s.dp(10);
+			if (s.flat) { // sütun varken saat camının eşi: aynı çizgide, aynı boyda, sayfanın camlarıyla aynı kenarlarda
+				lp.height = s.dp(HEAD);
+				lp.leftMargin = s.dp(YoldaStyle.BODY_LEFT);
+				lp.rightMargin = s.dp(YoldaStyle.BODY_RIGHT);
+				lp.topMargin = s.dp(YoldaStyle.TOP + (YoldaStyle.TITLE_ROW - HEAD) / 2);
+			} else {
+				// v5: ana sayfanın düğme çubuğunu kenarlarıyla birlikte örter (sağdan ucu görünüyordu), karta değmez
+				lp.leftMargin = lp.rightMargin = s.dp(YoldaStyle.v5(a.getContext()) ? 6 : 10);
+				lp.topMargin = s.dp(10);
+			}
 			s.setElevation(s.dp(30));
 			cl.addView(s, lp);
+			YoldaIdleClock.setTopSpace(cl, s.dp(s.flat ? (YoldaStyle.TOP + YoldaStyle.TITLE_ROW + YoldaStyle.GAP) : 76)); // şerit kadranın tepesini kesiyordu
 		}
 		s.render();
 	}
@@ -734,7 +743,10 @@ public final class YoldaCallScreen extends FrameLayout {
 		if (s == null) return;
 		s.setTag(TAG_STRIP, null);
 		s.removeCallbacks(s.tick);
-		if (s.getParent() instanceof ViewGroup g) g.removeView(s);
+		if (s.getParent() instanceof ViewGroup g) {
+			g.removeView(s);
+			YoldaIdleClock.setTopSpace(g, 0);
+		}
 	}
 
 	/** Küçültülmüş arama: kartların üstünde tek satır (kim, süre, sessiz, kapat / reddet, cevapla); dokununca açılır. */
@@ -743,6 +755,8 @@ public final class YoldaCallScreen extends FrameLayout {
 		private final TextView name, time;
 		private final LinearLayout btns;
 		private final View ring;
+		/** Sol sütunun yanında: tek satır, saat camıyla aynı boy. */
+		private final boolean flat;
 		@Nullable
 		private android.animation.Animator beat;
 		private final Runnable tick = new Runnable() {
@@ -758,7 +772,9 @@ public final class YoldaCallScreen extends FrameLayout {
 			this.a = a;
 			Context ctx = getContext();
 			setGravity(Gravity.CENTER_VERTICAL);
-			setPadding(dp(8), dp(5), dp(8), dp(5));
+			flat = YoldaStyle.v5(ctx) && a.isYoldaRailVisible();
+			if (flat) setPadding(dp(4), 0, dp(4), 0);
+			else setPadding(dp(8), dp(5), dp(8), dp(5));
 			// Tasarım 12: şeridin tamamı dokunulabilir → arama ekranı ("Aç" düğmesi yok)
 			setClickable(true);
 			setFocusable(true);
@@ -767,13 +783,7 @@ public final class YoldaCallScreen extends FrameLayout {
 				minimized = false;
 				show(a);
 			});
-			int base = YoldaStyle.current(ctx).base | 0xFF000000;
-			GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{
-					androidx.core.graphics.ColorUtils.blendARGB(base, GREEN, 0.22f) | 0xFF000000, // saydam değil: arkadaki düğmeler silik görünüyordu
-					androidx.core.graphics.ColorUtils.blendARGB(base, 0xFFFFFFFF, 0.06f) | 0xFF000000});
-			g.setCornerRadius(dp(999));
-			g.setStroke(Math.max(1, dp(1)), 0x804ADE80);
-			YoldaGlass.paint(this, g);
+			setBackground(new YoldaFrost(ctx, GREEN, 40, .7f)); // yeşil kutuyu boyamaz: soldan vuran ışıkta ve kenarda
 			setClipChildren(false);
 			// solda atan yeşil telefon: arama sürüyor
 			FrameLayout ph = new FrameLayout(ctx);
@@ -787,7 +797,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			ImageView pi = new ImageView(ctx);
 			pi.setImageResource(R.drawable.yi_call);
 			pi.setImageTintList(ColorStateList.valueOf(GREEN_INK));
-			int pp = dp(12);
+			int pp = dp(flat ? 10 : 12);
 			pi.setPadding(pp, pp, pp, pp);
 			GradientDrawable pg = new GradientDrawable();
 			pg.setShape(GradientDrawable.OVAL);
@@ -795,9 +805,11 @@ public final class YoldaCallScreen extends FrameLayout {
 			pi.setBackground(pg);
 			ph.addView(pi, new FrameLayout.LayoutParams(-1, -1));
 			ph.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-			addView(ph, new LayoutParams(dp(48), dp(48)));
+			LayoutParams phl = new LayoutParams(dp(flat ? 40 : 48), dp(flat ? 40 : 48));
+			addView(ph, phl);
 			LinearLayout info = new LinearLayout(ctx);
-			info.setOrientation(VERTICAL);
+			info.setOrientation(flat ? HORIZONTAL : VERTICAL);
+			info.setGravity(flat ? Gravity.CENTER_VERTICAL : Gravity.START);
 			info.setPadding(dp(12), 0, dp(6), 0);
 			name = label(ctx, 17, true, INK);
 			name.setSingleLine(false);
@@ -807,8 +819,17 @@ public final class YoldaCallScreen extends FrameLayout {
 					android.util.TypedValue.COMPLEX_UNIT_SP);
 			time = label(ctx, 14, true, 0xCCFFFFFF);
 			time.setFontFeatureSettings("tnum");
-			info.addView(name);
-			info.addView(time);
+			if (flat) {
+				time.setTextSize(16);
+				info.addView(name, new LayoutParams(0, dp(30), 1f));
+				name.setGravity(Gravity.CENTER_VERTICAL);
+				LayoutParams tl = new LayoutParams(-2, -2);
+				tl.leftMargin = dp(10);
+				info.addView(time, tl);
+			} else {
+				info.addView(name);
+				info.addView(time);
+			}
 			addView(info, new LayoutParams(0, -2, 1f));
 			btns = new LinearLayout(ctx);
 			btns.setGravity(Gravity.CENTER_VERTICAL);
@@ -866,11 +887,12 @@ public final class YoldaCallScreen extends FrameLayout {
 		}
 
 		private void updateTime() {
+			String open = flat ? "" : " · dokun, aç";
 			if (state == TelephonyManager.CALL_STATE_RINGING) {
-				time.setText("Arıyor… · dokun, aç");
+				time.setText("Arıyor…" + open);
 				time.setTextColor(0xCCFFFFFF);
 			} else if ((state == TelephonyManager.CALL_STATE_OFFHOOK) && (since > 0)) {
-				time.setText(clock((SystemClock.elapsedRealtime() - since) / 1000) + (muted ? " · sessiz" : " · dokun, aç"));
+				time.setText(clock((SystemClock.elapsedRealtime() - since) / 1000) + (muted ? " · sessiz" : open));
 				time.setTextColor(muted ? 0xFFFDBA74 : 0xCCFFFFFF);
 			} else {
 				time.setText("dokun, aç");
@@ -886,7 +908,10 @@ public final class YoldaCallScreen extends FrameLayout {
 			GradientDrawable g = new GradientDrawable();
 			g.setShape(GradientDrawable.OVAL);
 			g.setColor(bg);
-			YoldaGlass.paint(b, g);
+			if (Color.alpha(bg) < 0x80) g.setStroke(Math.max(1, dp(1)), 0x4DFFFFFF);
+			// dokunma alanı 48 dp, görünen daire şeridin içinde kalır (kenarına biniyordu)
+			b.setBackground(flat ? new android.graphics.drawable.InsetDrawable(g, dp(4)) : g);
+			b.setPadding(p, p, p, p);
 			b.setContentDescription(label);
 			b.setClickable(true);
 			b.setFocusable(true);
@@ -895,7 +920,7 @@ public final class YoldaCallScreen extends FrameLayout {
 				click.onClick(v);
 			});
 			LayoutParams l = new LayoutParams(dp(48), dp(48));
-			l.leftMargin = dp(6);
+			l.leftMargin = dp(flat ? 2 : 6);
 			b.setLayoutParams(l);
 			return b;
 		}
