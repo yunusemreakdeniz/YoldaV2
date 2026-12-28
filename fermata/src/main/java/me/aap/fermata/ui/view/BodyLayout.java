@@ -204,7 +204,9 @@ public class BodyLayout extends SplitLayout
 				getSplitHandle().setVisibility(GONE);
 				getSwipeRefresh().setVisibility(VISIBLE);
 				lp.guidePercent = isPortrait() ? 0f : 1f;
-				a.setVideoMode(false, vv);
+				// YouTube'un tam ekranı gövdenin değil sayfanın: video her yeniden oynamaya başlayınca (yükleme bitince) gövde
+				// liste kipine dönüyor, tam ekranın düğmeleri kayboluyordu
+				if (!YoldaAmbient.tubeFull(a)) a.setVideoMode(false, vv);
 			}
 			case VIDEO -> {
 				vv.setVisibility(VISIBLE);

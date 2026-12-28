@@ -4816,23 +4816,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			var eng0 = cb.getEngine();
 			boolean tube = show && (eng0 != null) && eng0.getClass().getName().contains("Youtube") && isResumed() && !isHidden();
 			boolean firstMove = tube && (phTubeBox != null) && (phTubeBox.getChildCount() <= 1);
-			boolean wasPlaying = playing;
 			if (tube && (phTubeBox != null) && me.aap.fermata.ui.view.YoldaTubeInline.show(phTubeBox)) { // gerçek görüntü
 				// bekleme saati açıksa gövde gizli: sayfa orada durmasın (araç günlüğü 20 Ara)
 				me.aap.fermata.ui.view.YoldaIdleClock.pageMoved(a.findViewById(R.id.main_activity));
 				// ekran yeniden kurulurken şarkının sayfası tam ekran kipini açık bırakabiliyor: ‹, HD ve ✕ ana sayfanın üstüne biniyordu
 				if (a.isVideoMode()) a.setVideoMode(false, null);
-				if (firstMove) { // taşıma sırasında sayfa duraklarsa yeniden başlat (küçük ekranda oynamıyordu)
-					YoldaLog.add("YouTube küçük ekrana taşındı, çalıyor: " + wasPlaying);
-					phTubeBox.postDelayed(() -> {
-						if (!isAdded()) return;
-						var c2 = getActivityDelegate().getMediaSessionCallback();
-						if (wasPlaying && !c2.isPlaying()) {
-							YoldaLog.add("YouTube küçük ekranda durmuştu, yeniden başlatıldı");
-							c2.onPlay();
-						}
-					}, 1200);
-				}
+				// taşınırken duran videoyu motorun kendisi sürdürür (YoutubeMediaEngine.moving): buradan yeniden başlatmak,
+				// kullanıcının az önce durdurduğu videoyu da oynatıyordu (emülatör testi 28 Ara)
+				if (firstMove) YoldaLog.add("YouTube küçük ekrana taşındı, çalıyor: " + playing);
 				if (phTubeBox.getVisibility() != View.VISIBLE) phTubeBox.setVisibility(View.VISIBLE);
 				phArtCover.setVisibility(View.GONE);
 				if (!panoWideBuilt && (phPlay != null)) phPlay.setVisibility(View.INVISIBLE);

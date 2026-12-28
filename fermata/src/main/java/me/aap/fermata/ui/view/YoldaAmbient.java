@@ -84,6 +84,13 @@ public final class YoldaAmbient {
 		tube = (full == null) ? null : new WeakReference<>(full);
 	}
 
+	/** YouTube sayfası açık ve videosu tam ekranda mı. */
+	static boolean tubeFull(MainActivityDelegate a) {
+		View f = (tube == null) ? null : tube.get();
+		return (f != null) && f.isShown() && (a.getActiveFragmentId() == R.id.youtube_fragment)
+				&& (f.getContext() != null) && (f.getRootView() == a.findViewById(R.id.main_activity).getRootView());
+	}
+
 	/** Testler: verilen kare, verilen alanda oynuyormuş gibi; null: bitti. */
 	public static void forTest(@Nullable Bitmap frame, @Nullable View where) {
 		testFrame = frame;

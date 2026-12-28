@@ -10,6 +10,7 @@ final class YoldaNews {
 	static final List<Note> ALL = List.of(
 			new Note(448, "28 Aralık", List.of("YouTube videosu ana sayfadaki küçük ekranda bütün alanı kaplar; ad ve düğmeler videonun üstünde durur, birkaç saniye sonra kaybolur",
 					"Ana sayfaya dönerken duran YouTube videosu daha ısrarlı sürdürülür",
+					"Tam ekran YouTube'da video yüklenip yeniden oynayınca geri, kalite ve kapat düğmeleri kaybolmuyor",
 					"YouTube'da Ara klavyeyi açar. Sesle yazmak için klavyedeki mikrofona bas, yazı kutuya gelir, sonra klavyedeki Ara'ya bas",
 					"Müzik çalarken Görünüm düğmesinin camı da ötekiler gibi parlar",
 					"Oynatıcıdaki ince dalgalar sessiz bölümde de ayrı ayrı görünür; kapak sağa ve alta doğru daha yumuşak erir",
