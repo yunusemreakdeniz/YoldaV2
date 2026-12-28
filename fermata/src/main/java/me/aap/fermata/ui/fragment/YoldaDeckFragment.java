@@ -2021,7 +2021,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		addRecord(ctx, art);
 		phArtCoverKey = null;
 		// YouTube görüntüsü (web oynatıcısı) buraya taşınır; üstündeki saydam katman dokununca tam ekran açar
-		phTubeBox = new me.aap.fermata.ui.view.YoldaPerch(ctx); // YouTube sayfası buraya pencereden ayrılmadan geçer
+		phTubeBox = me.aap.fermata.ui.view.YoldaPerch.mini(ctx); // YouTube sayfası buraya pencereden ayrılmadan geçer
 		phTubeBox.setVisibility(View.GONE);
 		phTubeBox.setClipToOutline(true);
 		phTubeBox.setOutlineProvider(new android.view.ViewOutlineProvider() {
@@ -2659,7 +2659,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phRecord = null;
 		if (wide) addRecord(ctx, art);
 		phArtCoverKey = null;
-		phTubeBox = new me.aap.fermata.ui.view.YoldaPerch(ctx); // YouTube sayfası buraya pencereden ayrılmadan geçer
+		phTubeBox = me.aap.fermata.ui.view.YoldaPerch.mini(ctx); // YouTube sayfası buraya pencereden ayrılmadan geçer
 		phTubeBox.setVisibility(View.GONE);
 		View tubeTap = new View(ctx);
 		tubeTap.setClickable(true);

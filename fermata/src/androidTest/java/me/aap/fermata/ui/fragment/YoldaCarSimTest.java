@@ -3080,7 +3080,7 @@ public class YoldaCarSimTest {
 			r.start(); setTimeout(function() { r.stop(); }, 4000);
 			var gizli = 0, dur = 0, vv = document.getElementById('v'); // YouTube gibi: gizlenince ve küçülünce durur
 			document.addEventListener('visibilitychange', function() { if (document.hidden) { gizli++; vv.pause(); } });
-			window.addEventListener('resize', function() { if (innerWidth < screen.width * .8) [300, 1600].forEach(function(t) { setTimeout(function() { dur++; vv.pause(); }, t); }); });
+			setInterval(function() { if (!vv.paused && ((innerHeight < 235) || (innerWidth < 400))) { dur++; vv.pause(); } }, 250); // gerçek YouTube: oynatıcı küçükse sürekli durdurur
 			</script></body></html>""";
 
 	private String tubeJs(String js) throws Exception {

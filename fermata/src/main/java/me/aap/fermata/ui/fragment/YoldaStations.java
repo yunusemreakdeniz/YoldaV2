@@ -24,7 +24,58 @@ public final class YoldaStations {
 	private static String sig, curSig;
 	private static List<PlayableItem> base = List.of(), withCur = List.of();
 
+	/** Listedeki ve favorilerdeki radyo azsa şerit Türkiye'de en çok dinlenenlerle dolar: tek istasyon kalmasın (kullanıcı 28 Ara). */
+	static final int ENOUGH = 12;
+	private static final String PREF_TOP = "radio_top", PREF_TOP_AT = "radio_top_at";
+	private static List<String[]> popular;
+	private static long askedAt;
+	/** Bu oturumda listede olmadığı hâlde çalanlar: şeritte kalır, "önceki" ile dönülebilir. */
+	private static final java.util.LinkedHashMap<String, PlayableItem> played = new java.util.LinkedHashMap<>();
+
 	private YoldaStations() {
+	}
+
+	/** En çok dinlenenler: {ad, adres, logo}; saklı liste hemen, günde bir tazelenir. */
+	private static List<String[]> popular(Context ctx) {
+		android.content.SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
+		if (popular == null) popular = decode(sp.getString(PREF_TOP, ""));
+		long now = System.currentTimeMillis();
+		boolean stale = popular.isEmpty() || (now - sp.getLong(PREF_TOP_AT, 0) > 24 * 3600_000L);
+		if (stale && (now - askedAt > 60_000)) {
+			askedAt = now;
+			me.aap.fermata.media.radio.RadioBrowser.topTurkey().main().onSuccess(l -> {
+				if ((l == null) || l.isEmpty()) return;
+				List<String[]> n = new ArrayList<>();
+				for (var s : l) if (n.size() < 30) n.add(new String[]{s.name(), s.url(), (s.logo() == null) ? "" : s.logo()});
+				synchronized (YoldaStations.class) {
+					popular = n;
+					sig = null;
+				}
+				sp.edit().putString(PREF_TOP, encode(n)).putLong(PREF_TOP_AT, now).apply();
+			});
+		}
+		return popular;
+	}
+
+	static String encode(List<String[]> l) {
+		StringBuilder b = new StringBuilder();
+		for (String[] s : l) b.append(s[0].replaceAll("[\\t\\n]", " ")).append('\t').append(s[1]).append('\t').append(s[2]).append('\n');
+		return b.toString();
+	}
+
+	static List<String[]> decode(String s) {
+		List<String[]> l = new ArrayList<>();
+		for (String r : s.split("\n")) {
+			String[] c = r.split("\t", -1);
+			if ((c.length == 3) && !c[0].isEmpty() && !c[1].isEmpty()) l.add(c);
+		}
+		return l;
+	}
+
+	/** Aynı istasyon listede başka adresle varsa ikinci kez gösterilmez: "Kral Pop" ile "KRAL POP FM" aynıdır. */
+	static String plain(@Nullable String name) {
+		if (name == null) return "";
+		return name.toLowerCase(new java.util.Locale("tr")).replaceAll("\\b(fm|radyo|radio|türkiye)\\b", "").replaceAll("[^\\p{L}\\p{N}]", "");
 	}
 
 	/** Listedeki radyolar yüklendi (kullanıcının sırasıyla). */
@@ -47,15 +98,26 @@ public final class YoldaStations {
 				else if (YoldaDeck.RADIO_CHANNEL.equals(c.type())) for (PlayableItem p : channels) if (p.getId().equals(c.data())) favs.add(p);
 			}
 			for (PlayableItem p : channels) if (!YoldaChannelOrder.isHidden(ctx, p.getName())) rest.add(p);
+			rest.addAll(played.values());
 			base = merge(favs, rest, null, PlayableItem::getId);
+			if (base.size() < ENOUGH) {
+				java.util.Set<String> names = new java.util.HashSet<>();
+				for (PlayableItem p : base) names.add(plain(p.getName()));
+				for (String[] c : popular(ctx))
+					if ((base.size() < 24) && names.add(plain(c[0]))) base.add(YoldaStreamItem.create(lib, c[1], c[0], c[2].isEmpty() ? null : c[2], "Radyo"));
+			}
 			sig = s;
 			curSig = null;
 		}
 		if (cur == null) return base;
 		for (PlayableItem p : base) if (p.getId().equals(cur.getId())) return base;
 		if (!cur.getId().equals(curSig)) {
-			withCur = merge(base, List.of(), cur, PlayableItem::getId);
+			List<PlayableItem> others = new ArrayList<>();
+			for (PlayableItem p : base) if (!plain(p.getName()).equals(plain(cur.getName()))) others.add(p); // aynısı başka adresle
+			withCur = merge(others, List.of(), cur, PlayableItem::getId);
 			curSig = cur.getId();
+			if (cur.isStream()) played.put(cur.getId(), cur); // liste yeniden kurulunca da şeritte kalsın
+			base = withCur;
 		}
 		return withCur;
 	}

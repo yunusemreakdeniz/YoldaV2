@@ -30,6 +30,26 @@ public class YoldaStationsTest {
 	}
 
 	@Test
+	public void enCokDinlenenlerSaklanir() {
+		List<String[]> l = YoldaStations.decode(YoldaStations.encode(List.of(new String[]{"Kral\tPop", "https://a/1", ""}, new String[]{"TRT FM", "https://a/2", "https://l/2.png"})));
+		assertEquals(2, l.size());
+		assertEquals("Kral Pop", l.get(0)[0]);
+		assertEquals("https://l/2.png", l.get(1)[2]);
+		assertTrue(YoldaStations.decode("").isEmpty());
+		assertEquals(YoldaStations.plain("Kral Pop"), YoldaStations.plain("KRAL POP FM"));
+	}
+
+	/** YouTube 440×210 dp'de videoyu durduruyor: sayfa hiçbir ana sayfa alanında o kadar küçük yerleşmez. */
+	@Test
+	public void kucukEkrandaSayfaKuculmez() {
+		for (float[] s : new float[][]{{390, 160}, {300, 240}, {250, 140}, {900, 200}, {200, 500}}) {
+			float k = me.aap.fermata.ui.view.YoldaPerch.zoom(s[0], s[1]);
+			assertTrue((s[0] * k >= 639) && (s[1] * k >= 329));
+		}
+		assertEquals(1f, me.aap.fermata.ui.view.YoldaPerch.zoom(900, 420), 0f);
+	}
+
+	@Test
 	public void siraNumarasiAtilir() {
 		assertEquals("TRT Radyo 1", YoldaStations.noNumber("2. TRT Radyo 1", "TRT Radyo 1"));
 		assertEquals("100. Yıl Radyosu", YoldaStations.noNumber("100. Yıl Radyosu", "100. Yıl Radyosu"));
