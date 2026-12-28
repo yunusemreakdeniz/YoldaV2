@@ -45,8 +45,50 @@ public final class YoldaRoute {
 	/** Şeridin yönleri ({@link Step#lanes()}: soldan sağa, bit bit) ve gidilecek şeridin işareti. */
 	public static final int LANE_THROUGH = 2, LANE_LEFT = 8, LANE_SLIGHT_LEFT = 16, LANE_SLIGHT_RIGHT = 32, LANE_RIGHT = 64, LANE_UTURN = 256, LANE_GO = 1 << 16;
 
-	/** Sıkışık bölüm (baş ve son metre; ağırlık 1 yavaş, 2 sıkışık). */
-	public record Jam(int from, int to, int level) {
+	/** Sıkışık bölüm (baş ve son metre; ağırlık 1 yavaş, 2 sıkışık; gecikme sn; {@code why}: "", {@link #WORK}, {@link #CLOSED}). */
+	public record Jam(int from, int to, int level, int delay, String why) {
+		public Jam(int from, int to, int level) {
+			this(from, to, level, 0, "");
+		}
+	}
+
+	static final String WORK = "ROAD_WORK", CLOSED = "ROAD_CLOSURE";
+
+	/** Öndeki yoğunluk: birbirine yakın sıkışık bölümlerin bütünü ({@code delay} kalan gecikme, sn). */
+	public record Slow(int from, int to, int delay, String why) {
+		String name() {
+			return CLOSED.equals(why) ? "kapalı yol" : WORK.equals(why) ? "yol çalışması" : "yavaş trafik";
+		}
+	}
+
+	/** Söylemeye değer ilk yoğunluk: en az 1 dakika geciktiren, 300 m'den uzun sıkışan ya da nedeni bilinen (yoksa null). */
+	@Nullable
+	static Slow slow(Plan p, int at) {
+		List<Jam> js = new ArrayList<>(p.jams());
+		js.sort(java.util.Comparator.comparingInt(Jam::from));
+		for (int i = 0; i < js.size(); ) {
+			int from = js.get(i).from(), to = js.get(i).to(), heavy = 0;
+			double delay = 0;
+			String why = "";
+			for (; (i < js.size()) && (js.get(i).from() <= to + 300); i++) {
+				Jam j = js.get(i);
+				to = Math.max(to, j.to());
+				int rest = Math.max(0, j.to() - Math.max(at, j.from()));
+				if (rest == 0) continue;
+				delay += j.delay() * (double) rest / Math.max(1, j.to() - j.from());
+				if (j.level() >= 2) heavy += rest;
+				if (why.isEmpty()) why = j.why();
+			}
+			if ((to > at + 50) && ((delay >= 60) || (heavy >= 300) || !why.isEmpty())) return new Slow(from, to, (int) Math.round(delay), why);
+		}
+		return null;
+	}
+
+	/** "1,2 km sonra yavaş trafik, +4 dk"; içindeyken "Yavaş trafik, 800 m daha". */
+	static String slowText(Slow s, int at) {
+		String n = s.name();
+		if (s.from() > at + 30) return dist(s.from() - at) + " sonra " + n + ((s.delay() >= 60) ? (", +" + time(s.delay())) : "");
+		return n.substring(0, 1).toUpperCase(new java.util.Locale("tr")) + n.substring(1) + ", " + dist(s.to() - at) + " daha";
 	}
 
 	/** Yolun üstündeki radar: kaç metrede. */
@@ -382,7 +424,10 @@ public final class YoldaRoute {
 				if (s.optString("sectionType").startsWith("TOLL") && (a >= 0) && (b > a) && (b < cum.length)) toll += cum[b] - cum[a];
 				if ("LANES".equals(s.optString("sectionType")) && (b >= 0) && (b < cum.length)) tomTomLanes(st, s.optJSONArray("lanes"), cum[b]);
 				if (!"TRAFFIC".equals(s.optString("sectionType")) || (lvl < 1) || (a < 0) || (b <= a) || (b >= cum.length)) continue;
-				jams.add(new Jam(cum[a], cum[b], (lvl >= 2) ? 2 : 1));
+				{
+					String why = s.optString("simpleCategory");
+					jams.add(new Jam(cum[a], cum[b], (lvl >= 2) ? 2 : 1, Math.max(0, s.optInt("delayInSeconds", 0)), (WORK.equals(why) || CLOSED.equals(why)) ? why : ""));
+				}
 			}
 			Stop stop = (half > 0) ? halt(st, pts, cum, cum[half]) : null;
 			out.add(new Plan(dest, pts, cum, total, sum.optInt("travelTimeInSeconds"), sum.optInt("trafficDelayInSeconds", 0), true, st, jams, new ArrayList<>(),

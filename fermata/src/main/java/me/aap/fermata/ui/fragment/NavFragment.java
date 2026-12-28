@@ -134,6 +134,9 @@ public class NavFragment extends MainActivityFragment {
 	// sürüş
 	@Nullable
 	private ImageView turnIcon;
+	/** "Ardından …" (iki dönüş arka arkaya değilse null). */
+	@Nullable
+	private String thenText;
 	private TextView turnDist, turnRoad, turnThen, eta, left, camPill;
 	/** Otoyol çıkışının numarası ("K-9") ve gidilecek şeritler (sürüşte). */
 	@Nullable
@@ -2091,13 +2094,19 @@ public class NavFragment extends MainActivityFragment {
 			map.setTurn(s);
 			YoldaRoute.Step t = YoldaRoute.next(p, s.at());
 			boolean soon = (t != null) && (t.at() - s.at() < 350) && !s.arrive() && (!along || wide()); // dar ekranda yeri panelin
-			turnThen.setTag(soon);
-			turnThen.setVisibility((soon && (shownOffer == null)) ? View.VISIBLE : View.GONE);
+			thenText = null;
 			if (soon) {
 				String v = YoldaRoute.verb(t);
-				turnThen.setText("Ardından " + (t.arrive() ? "hedefindesin" : (v.substring(0, 1).toLowerCase(new Locale("tr")) + v.substring(1))));
+				thenText = "Ardından " + (t.arrive() ? "hedefindesin" : (v.substring(0, 1).toLowerCase(new Locale("tr")) + v.substring(1)));
 			}
 		}
+		// dönüş yakın değilse öndeki yoğunluk, yakınsa ardındaki dönüş
+		YoldaRoute.Slow z = (along && !wide()) ? null : YoldaRoute.slow(p, at);
+		String jam = ((z != null) && (z.from() - at <= 3000)) ? YoldaRoute.slowText(z, at) : null;
+		String then = ((jam != null) && ((thenText == null) || ((s != null) && (s.at() - at > 400)))) ? jam : thenText;
+		turnThen.setTag(then != null);
+		if ((then != null) && !then.contentEquals(turnThen.getText())) turnThen.setText(then);
+		turnThen.setVisibility(((then != null) && (shownOffer == null)) ? View.VISIBLE : View.GONE);
 		turnDist.setText(YoldaRoute.dist((s == null) ? YoldaGuide.left() : (s.at() - at)));
 		int apart = YoldaGuide.apart();
 		if (apart > 0) { // otopark, site içi: yolun başına noktalı çizgi götürür

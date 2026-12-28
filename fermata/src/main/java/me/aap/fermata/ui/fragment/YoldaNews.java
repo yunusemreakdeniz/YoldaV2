@@ -8,6 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(443, "28 Aralık", List.of("Sürerken öndeki yoğunluk, kaç dakika geciktirdiği ve nedeni (yol çalışması, kapalı yol) dönüş kartının altında yazar, bir kez de söylenir",
+					"Otoparkta yol tarifi başlarken eski konum yüzünden yol yeniden yeniden hesaplanmıyor")),
 			new Note(442, "28 Aralık", List.of("Sol sütun her görünümde tek cam: hız, sınır ve kısayollar bir arada, iç sayfalarda da aynı",
 					"Küçük yatay telefonda Canlı yayın, Müzik ve YouTube araması üst satırdan açılır: kutu İzle düğmesinin üstüne binmiyor")),
 			new Note(441, "28 Aralık", List.of("Haritada bir yere dokununca türü, adresi, açık mı kapalı mı olduğu ve telefonu gelir; basılı tuttuğun noktanın sokağı yazar",

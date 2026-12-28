@@ -196,7 +196,8 @@ public final class YoldaGuide {
 				+ ". " + ((n != null) && !n.arrive() ? (YoldaRoute.say(n, round(n.at())) + ".") : ""));
 		if (n != null) level(n, n.at());
 		publish(ctx);
-		if (!Double.isNaN(YoldaRadar.lat)) fix(ctx, YoldaRadar.lat, YoldaRadar.lon, Math.max(0, YoldaRadar.speed) / 3.6, YoldaRadar.heading);
+		// yalnız taze konum: önceki yolculuktan kalan yer "yoldaydın, saptın" saydırıyor, otoparkta yol yeniden yeniden hesaplanıyordu
+		if (YoldaRadar.hasFix() && !Double.isNaN(YoldaRadar.lat)) fix(ctx, YoldaRadar.lat, YoldaRadar.lon, Math.max(0, YoldaRadar.speed) / 3.6, YoldaRadar.heading);
 		changed();
 	}
 
@@ -209,7 +210,7 @@ public final class YoldaGuide {
 	}
 
 	private static void end() {
-		plan = null;
+		plan = slowPlan = null;
 		offer = null;
 		offRoute = follow = false;
 		watch(App.get(), false);
@@ -639,6 +640,7 @@ public final class YoldaGuide {
 	private static void announce(Context ctx, YoldaRoute.Plan p) {
 		YoldaRoute.Step s = YoldaRoute.next(p, at);
 		if (s == null) return;
+		if (warnSlow(ctx, p, s.at() - at)) return;
 		int m = s.at() - at, lv = level(m, speed);
 		if (s != saidStep) {
 			saidStep = s;
@@ -648,6 +650,30 @@ public final class YoldaGuide {
 		saidLevel = lv;
 		if (s.arrive() && (lv == 3)) return; // varınca söylenir
 		say(ctx, YoldaRoute.say(s, (lv == 3) ? 0 : round(m)));
+	}
+
+	private static long slowSaidAt;
+	private static int slowSaid;
+
+	/** Öndeki yoğunluğu bir kez söyler: 300 m - 2 km kala, dönüş yakın değilken; yol yenilense de 4 dakika yinelemez. */
+	private static boolean warnSlow(Context ctx, YoldaRoute.Plan p, int turn) {
+		YoldaRoute.Slow z = YoldaRoute.slow(p, at);
+		if ((z == null) || !warns(z, at, turn)) return false;
+		long now = SystemClock.elapsedRealtime();
+		if ((slowSaidAt != 0) && ((now - slowSaidAt < 4 * 60_000L) || ((slowPlan == p) && (z.from() < slowSaid)))) return false;
+		slowSaidAt = now;
+		slowSaid = z.to();
+		slowPlan = p;
+		say(ctx, spoken(z.from() - at) + " sonra " + z.name() + ((z.delay() >= 60) ? (", yaklaşık " + Math.round(z.delay() / 60f) + " dakika") : ""));
+		return true;
+	}
+
+	@Nullable
+	private static YoldaRoute.Plan slowPlan;
+
+	static boolean warns(YoldaRoute.Slow z, int at, int turn) {
+		int m = z.from() - at;
+		return (m >= 300) && (m <= 2000) && (turn > 400) && ((z.delay() >= 120) || !z.why().isEmpty());
 	}
 
 	/** Söylenecek mesafe: 50 m'nin katı, 1 km üstü olduğu gibi. */

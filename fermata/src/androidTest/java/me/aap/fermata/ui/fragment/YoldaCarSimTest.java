@@ -1726,7 +1726,7 @@ public class YoldaCarSimTest {
 			for (YoldaRoute.Step q : p.steps()) st.add(q.arrive() ? q : new YoldaRoute.Step(q.at(), q.angle(), q.exit(), q.road(), false, "K-15",
 					List.of(YoldaRoute.LANE_LEFT, YoldaRoute.LANE_LEFT | YoldaRoute.LANE_THROUGH, YoldaRoute.LANE_THROUGH | YoldaRoute.LANE_GO, YoldaRoute.LANE_SLIGHT_RIGHT | YoldaRoute.LANE_GO)));
 			plans.add(new YoldaRoute.Plan("Ev", p.pts(), p.cum(), p.meters(), 1440, 130, true, st,
-					List.of(new YoldaRoute.Jam(1250, 1900, 1), new YoldaRoute.Jam(1900, 2300, 2)),
+					List.of(new YoldaRoute.Jam(1250, 1900, 1, 60, ""), new YoldaRoute.Jam(1900, 2300, 2, 180, YoldaRoute.WORK)),
 					List.of(new YoldaRoute.Cam(new YoldaRadarCore.Cam(1, a[0], a[1], 50, -1, 'r'), 1700),
 							new YoldaRoute.Cam(new YoldaRadarCore.Cam(2, b[0], b[1], 70, -1, 'r'), 5200)), 4200, "O-1"));
 		}
@@ -1734,6 +1734,9 @@ public class YoldaCarSimTest {
 		YoldaRoute.Plan fr = plans.get(plans.size() - 1);
 		plans.add(new YoldaRoute.Plan("Ev", fr.pts(), fr.cum(), fr.meters(), 4320, 0, true, fr.steps(), List.of(), List.of(), 0, "Harem Sahil Yolu"));
 		YoldaRoute.Plan p = plans.get(0);
+		List<YoldaRoute.Step> far = new ArrayList<>(); // dönüşü uzakta olan yol
+		for (YoldaRoute.Step q : p.steps()) if (q.at() > 1500) far.add(q);
+		YoldaRoute.Plan thin = new YoldaRoute.Plan("Ev", p.pts(), p.cum(), p.meters(), 1440, 240, true, far, p.jams(), p.cams(), 0, "O-1");
 		double[] s0 = YoldaRoute.at(p, 0);
 		List<YoldaNearby.Spot> spots = new ArrayList<>();
 		for (int i = 0; i < 7; i++) spots.add(new YoldaNearby.Spot(new String[]{"Opet", "Shell", "Petrol Ofisi", "BP Kadıköy", "Total", "Aytemiz", "Lukoil"}[i],
@@ -1913,7 +1916,12 @@ public class YoldaCarSimTest {
 					double side = Math.toRadians(q[2] + 90), m = 150 - i * 8;
 					boolean first = i == 0;
 					onMain(a -> {
-						if (first) YoldaGuide.start(a.getContext(), p, "Ev");
+						if (first) { // önceki yolculuktan kalan bayat konum yolun başını bozmasın (tam koşuda düşmüştü)
+							YoldaRadar.lat = 41.01;
+							YoldaRadar.lon = 28.98;
+							YoldaRadar.fixAt = 0;
+							YoldaGuide.start(a.getContext(), p, "Ev");
+						}
 						YoldaGuide.feed(a.getContext(), q[0] + m * Math.cos(side) / 111_320, q[1] + m * Math.sin(side) / (111_320 * Math.cos(Math.toRadians(q[0]))), 2, q[2]);
 						return null;
 					});
@@ -1923,6 +1931,25 @@ public class YoldaCarSimTest {
 				if (YoldaGuide.rerouting()) fails.add(nm + ": otoparkta yol yeniden hesaplandı");
 				navShot(nm + "_4otopark", "DRIVE", fails);
 				onMain(a -> {
+					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 890)[0], YoldaRoute.at(p, 890)[1], 14, -1);
+					return null;
+				});
+				// öndeki yoğunluk: dönüş kartının altında tam yazılır
+				onMain(a -> {
+					YoldaGuide.start(a.getContext(), thin, "Ev");
+					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 890)[0], YoldaRoute.at(p, 890)[1], 14, -1);
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				if (!onMain(a -> {
+					List<TextView> tv = new ArrayList<>();
+					collect(a.getActiveFragment().getView(), tv);
+					for (TextView t : tv) if (t.isShown() && t.getText().toString().endsWith("sonra yol çalışması, +4 dk")) return true;
+					return false;
+				})) fails.add(nm + ": öndeki yoğunluk yazmıyor");
+				navShot(nm + "_4trafik", "DRIVE", fails);
+				onMain(a -> {
+					YoldaGuide.start(a.getContext(), p, "Ev");
 					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 890)[0], YoldaRoute.at(p, 890)[1], 14, -1);
 					return null;
 				});

@@ -50,7 +50,7 @@ public class YoldaRouteTest {
 	public void tomTom() throws Exception {
 		String js = "{\"routes\":[{\"summary\":{\"lengthInMeters\":2000,\"travelTimeInSeconds\":300,\"trafficDelayInSeconds\":120},"
 				+ "\"legs\":[{\"points\":[{\"latitude\":41.0,\"longitude\":29.0},{\"latitude\":41.0,\"longitude\":29.0119},{\"latitude\":41.009,\"longitude\":29.0119}]}],"
-				+ "\"sections\":[{\"sectionType\":\"TRAFFIC\",\"startPointIndex\":1,\"endPointIndex\":2,\"magnitudeOfDelay\":3},"
+				+ "\"sections\":[{\"sectionType\":\"TRAFFIC\",\"startPointIndex\":1,\"endPointIndex\":2,\"magnitudeOfDelay\":3,\"simpleCategory\":\"ROAD_WORK\",\"delayInSeconds\":120},"
 				+ "{\"sectionType\":\"TRAVEL_MODE\",\"startPointIndex\":0,\"endPointIndex\":2}],"
 				+ "\"guidance\":{\"instructions\":[{\"routeOffsetInMeters\":0,\"maneuver\":\"DEPART\"},{\"routeOffsetInMeters\":1000,\"maneuver\":\"TURN_LEFT\",\"street\":\"Bağdat Caddesi\"},"
 				+ "{\"routeOffsetInMeters\":2000,\"maneuver\":\"ARRIVE\"}]}}]}";
@@ -62,6 +62,32 @@ public class YoldaRouteTest {
 		assertEquals(1, p.jams().size());
 		assertEquals(2, p.jams().get(0).level());
 		assertEquals(1000, p.jams().get(0).from(), 15);
+		assertEquals(YoldaRoute.WORK, p.jams().get(0).why());
+		YoldaRoute.Slow s = YoldaRoute.slow(p, 0);
+		assertEquals(120, s.delay());
+		assertTrue(YoldaRoute.slowText(s, 0), YoldaRoute.slowText(s, 0).endsWith(" km sonra yol çalışması, +2 dk"));
+	}
+
+	private static YoldaRoute.Plan jammed(YoldaRoute.Jam... j) {
+		return new YoldaRoute.Plan("Ev", new double[0], new int[0], 9000, 900, 0, true, java.util.List.of(), java.util.List.of(j), java.util.List.of(), 0, "");
+	}
+
+	@Test
+	public void ondekiYogunluk() {
+		YoldaRoute.Plan p = jammed(new YoldaRoute.Jam(500, 700, 1), new YoldaRoute.Jam(2000, 2600, 1, 60, ""), new YoldaRoute.Jam(2800, 3400, 2, 120, ""));
+		YoldaRoute.Slow s = YoldaRoute.slow(p, 0); // önemsiz ilk yavaşlama atlanır, yakın iki bölüm tek yoğunluk
+		assertEquals(2000, s.from());
+		assertEquals(3400, s.to());
+		assertEquals("2,0 km sonra yavaş trafik, +3 dk".replace(",0", ""), YoldaRoute.slowText(s, 0).replace(",0", ""));
+		s = YoldaRoute.slow(p, 3100); // içindeyken kalan
+		assertEquals(60, s.delay());
+		assertEquals("Yavaş trafik, 300 m daha", YoldaRoute.slowText(s, 3100));
+		org.junit.Assert.assertNull("geçildi", YoldaRoute.slow(p, 3400));
+		org.junit.Assert.assertNull(YoldaRoute.slow(jammed(), 0));
+		s = YoldaRoute.slow(p, 800);
+		assertTrue(YoldaGuide.warns(s, 800, 900));
+		assertTrue("dönüş yakın", !YoldaGuide.warns(s, 800, 200));
+		assertTrue("çok uzak", !YoldaGuide.warns(s, -200, 900));
 	}
 
 	@Test

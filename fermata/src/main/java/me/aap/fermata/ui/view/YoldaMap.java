@@ -1487,6 +1487,12 @@ public final class YoldaMap extends View {
 			k.icon.draw(c);
 		}
 		if (main != null) {
+			for (YoldaRoute.Jam j : main.plan.jams()) {
+				if (j.why().isEmpty() || (driving && (j.from() < passed))) continue;
+				double[] q = YoldaRoute.at(main.plan, j.from());
+				screen(wx(q[1]), wy(q[0]));
+				if (!off(30)) works(c, p2[0], p2[1]);
+			}
 			for (YoldaRoute.Cam k : main.plan.cams()) {
 				if (driving && (k.at() < passed)) continue;
 				screen(wx(k.cam().lon()), wy(k.cam().lat()));
@@ -1561,6 +1567,25 @@ public final class YoldaMap extends View {
 		shape.lineTo(x + 7.5f * d, y + 3.8f * d);
 		shape.close();
 		c.drawPath(shape, fill);
+	}
+
+	/** Yol çalışması ya da kapalı yol: sarı baklava içinde ünlem. */
+	private void works(Canvas c, float x, float y) {
+		for (int i = 0; i < 3; i++) {
+			float r = ((i == 0) ? 19 : (i == 1) ? 17.5f : 14.5f) * d, cy = (i == 0) ? (y + d) : y;
+			shape.rewind();
+			shape.moveTo(x, cy - r);
+			shape.lineTo(x + r, cy);
+			shape.lineTo(x, cy + r);
+			shape.lineTo(x - r, cy);
+			shape.close();
+			fill.setColor((i == 0) ? 0x55000000 : (i == 1) ? 0xFF101014 : 0xFFFFC02E);
+			c.drawPath(shape, fill);
+		}
+		fill.setColor(0xFF101014);
+		rf.set(x - 1.6f * d, y - 7.5f * d, x + 1.6f * d, y + 2 * d);
+		c.drawRoundRect(rf, 1.6f * d, 1.6f * d, fill);
+		circle(c, x, y + 5.5f * d, 1.9f * d, 0xFF101014);
 	}
 
 	private void sign(Canvas c, float x, float y, int limit) {
