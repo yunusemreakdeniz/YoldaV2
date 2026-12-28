@@ -91,6 +91,11 @@ public class YoldaMusicTest {
 		int all = onMain(this::coverSlots);
 		shot("muzik_ana");
 		Log.i(TAG, "Müzik ana sayfa: " + all + " kapak yeri, " + covers + " resim yüklendi");
+		if (all < 6) try { // YouTube bu ağa sonuç yerine doğrulama sayfası veriyorsa uygulama hatası değil (28 Ara)
+			YtMusic.search("Tarkan").get(null, 45, TimeUnit.SECONDS);
+		} catch (Exception ex) {
+			Assume.assumeNoException("YouTube bu ağa arama sonucu vermiyor", ex);
+		}
 		assertTrue("Öneriler gelmeli (kapak yeri: " + all + ")", all >= 6);
 		assertTrue("Kapak resimleri yüklenmeli (" + covers + "/" + all + ")", ok);
 	}

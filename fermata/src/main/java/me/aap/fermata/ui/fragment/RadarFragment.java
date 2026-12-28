@@ -154,8 +154,8 @@ public class RadarFragment extends MainActivityFragment {
 
 		boolean on = YoldaRadar.isEnabled(ctx);
 		boolean perm = YoldaRadar.hasPermission(ctx);
-		String gps = !on ? "Radar uyarıları kapalı" : !perm ? "Konum izni gerekli" : YoldaRadar.hasFix() ? "GPS hazır" : "GPS bekleniyor…";
-		col.addView(YoldaKit.header(ctx, "Sürüş ve radar", gps,
+		// GPS durumu burada yazmaz: başlık canlı değil, konum gelince de "bekleniyor" kalıyordu; hızın yanında canlı yazar
+		col.addView(YoldaKit.header(ctx, "Sürüş ve radar", "Hızın, hız sınırı ve önündeki radarlar",
 				YoldaKit.round(ctx, R.drawable.yi_volume, "Radar uyarısını dinle", YoldaKit.Kind.GHOST, 48, v -> YoldaRadar.testAlert(ctx, false))));
 		if (on && !perm) YoldaKit.add(col, YoldaKit.note(ctx, R.drawable.yi_radar, YoldaKit.WARN,
 				"Radar uyarıları için konum izni gerekiyor. Dokun: izin ver."), 12).setOnClickListener(v -> askPermission(a));

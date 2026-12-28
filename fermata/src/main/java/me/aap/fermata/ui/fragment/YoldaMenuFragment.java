@@ -786,8 +786,8 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		// eskiden kalan "geçersiz" kaydı sayfa açılınca kendiliğinden yenilensin
 		YoldaTomTom.check(ctx, false, () -> refresh(ACCOUNTS));
 		l.add(key(ctx, R.drawable.yi_nav, "TomTom", tt ? YoldaTomTom.summary() : "Bağlı değil, anahtar gir", tt, tt && YoldaTomTom.trouble(),
-				"https://developer.tomtom.com/user/me/apps", "Canlı trafik ve hız sınırı için. developer.tomtom.com'da ücretsiz anahtar oluştur, tamamını kopyala, buraya yapıştır."
-						+ (tt ? YoldaTomTom.help() : ""), k -> {
+				"https://developer.tomtom.com/user/me/apps", (tt && !YoldaTomTom.help().isEmpty()) ? YoldaTomTom.help().trim() // sorun varsa yalnız çözümü yazsın
+						: "Canlı trafik ve hız sınırı için. developer.tomtom.com'da ücretsiz anahtar oluştur, tamamını kopyala, buraya yapıştır.", k -> {
 					YoldaTomTom.setKey(ctx, k);
 					if (k == null) return;
 					YoldaStyle.toast(ctx, "TomTom deneniyor…");
@@ -825,7 +825,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 
 	private void xtream(Context ctx, MainActivityDelegate a) {
 		write(new Form("Xtream Codes", "IPTV sağlayıcının verdiği üç bilgi. Kanallar TV'ye eklenir.", null, true, new String[]{"Sunucu", "Kullanıcı adı", "Şifre"},
-				new String[]{"http://iptv.ornek.com:8080", "", ""}, new String[]{"", "", ""}, "Ekle", v -> {
+				new String[]{"iptv.ornek.com:8080", "", ""}, new String[]{"", "", ""}, "Ekle", v -> {
 			for (int i = 0; i < 3; i++) {
 				if (!v[i].trim().isEmpty()) continue;
 				YoldaStyle.toast(ctx, new String[]{"Sunucu", "Kullanıcı adı", "Şifre"}[i] + " boş");
