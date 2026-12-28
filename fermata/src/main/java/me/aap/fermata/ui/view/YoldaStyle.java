@@ -817,6 +817,11 @@ public final class YoldaStyle {
 		return glassActive && v5Wanted(ctx);
 	}
 
+	/** Arama kutusu başlıkta mı: araçta ve yatay telefonda altta yüzen kutu listeyi kapatıyor. */
+	public static boolean searchOnTop(Context ctx, boolean car) {
+		return car || v5Wanted(ctx) || ((widthDp(ctx) > heightDp(ctx)) && (heightDp(ctx) < 480));
+	}
+
 	/** Ekran v5 düzenine uygun mu (yatay, en az 720 dp genişlik). */
 	public static boolean v5Wanted(Context ctx) {
 		if (!DECK) return false;

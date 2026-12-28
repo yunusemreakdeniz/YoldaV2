@@ -154,7 +154,7 @@ public class MusicFragment extends MainActivityFragment {
 		status.setMaxLines(1);
 		status.setEllipsize(TextUtils.TruncateAt.END);
 		top.addView(status, new LinearLayout.LayoutParams(0, -2, 1f));
-		boolean car = a.isCarActivity() || YoldaStyle.v5Wanted(ctx); // yatay telefonda da arama başlıkta: altta yüzen kutu listeyi kapatıyordu
+		boolean car = YoldaStyle.searchOnTop(ctx, a.isCarActivity()); // yatay telefonda da arama başlıkta: altta yüzen kutu listeyi kapatıyordu
 		if (car) {
 			TextView ara = text(ctx, "Ara", 15, true, t.ink);
 			ara.setGravity(Gravity.CENTER);

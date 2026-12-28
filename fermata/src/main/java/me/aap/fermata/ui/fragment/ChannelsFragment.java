@@ -154,7 +154,7 @@ public class ChannelsFragment extends MainActivityFragment {
 			a.showFragment(R.id.tv_fragment);
 		});
 		// yatay telefonda da: altta yüzen arama kutusu karoların yarısını kapatıyordu (kullanıcı ekran görüntüsü 27 Ara)
-		boolean car = a.isCarActivity() || YoldaStyle.v5Wanted(ctx);
+		boolean car = YoldaStyle.searchOnTop(ctx, a.isCarActivity());
 		if (car) { // araçta ara: kapsülde simge (yazılı düğme ikinci satırı taşırıyor, düzenle kırpılıyordu)
 			ImageView ara = capButton(ctx, R.drawable.yi_search, "Kanal ara");
 			ara.setOnClickListener(v -> toggleSearch());

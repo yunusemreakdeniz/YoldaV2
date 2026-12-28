@@ -156,7 +156,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 		full.setPadding(dp(slim ? 11 : 14), dp(8), dp(slim ? 11 : 14), dp(8));
 		full.setBackground(YoldaStyle.glass(ctx, t, 999));
 		full.setOnClickListener(v -> a.showFragment(R.id.youtube_fragment));
-		boolean car = a.isCarActivity();
+		boolean car = a.isCarActivity() || (!YoldaStyle.v5(ctx) && YoldaStyle.searchOnTop(ctx, false)); // v5 telefonda kutu üst satırda
 		if (car) { // araç: arama sağ üstte (içeriğin üstüne binen yüzen kutu yok)
 			TextView ara = text(ctx, "Ara", 15, true, t.ink);
 			ara.setGravity(Gravity.CENTER);
