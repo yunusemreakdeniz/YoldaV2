@@ -1939,7 +1939,8 @@ public class YoldaCarSimTest {
 				android.util.Log.i("HARITA", nm + " yazi=" + m.shownLabels() + " bina=" + m.shownBlocks() + " fark=" + m.projectionError());
 				if (m.projectionError() > 1.5f) return "yazılar haritadan kayık: " + m.projectionError() + " px";
 				if (m.shownLabels().isEmpty()) return "haritada yazı yok";
-				return (drive && (m.shownBlocks() == 0)) ? "binalar yükselmedi" : "";
+				boolean lean = me.aap.fermata.ui.view.YoldaMap.angle(ctx()) == 0; // düz bakışta bina yükselmez
+				return (drive && lean && (m.shownBlocks() == 0)) ? "binalar yükselmedi" : "";
 			});
 			if (r.isEmpty()) return;
 			android.os.SystemClock.sleep(1000);

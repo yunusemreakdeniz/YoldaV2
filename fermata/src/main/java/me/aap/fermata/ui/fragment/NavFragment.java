@@ -2215,7 +2215,7 @@ public class NavFragment extends MainActivityFragment {
 			build();
 			options();
 		}), 8);
-		YoldaKit.add(l, YoldaKit.switchRow(ctx, "Üç boyutlu binalar", "Sürerken yakındaki binalar yükselir", YoldaMap.tall(ctx), () -> {
+		YoldaKit.add(l, YoldaKit.switchRow(ctx, "Üç boyutlu binalar", "Eğik bakışta yakındaki binalar yükselir", YoldaMap.tall(ctx), () -> {
 			YoldaMap.setTall(ctx, !YoldaMap.tall(ctx));
 			build();
 			options();
