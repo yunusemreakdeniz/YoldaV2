@@ -3418,7 +3418,8 @@ public class YoldaCarSimTest {
 					return null;
 				});
 				waitIdle(2500);
-				if (onMain(a -> a.getYoldaRail().getGlass() != null)) fails.add(nm + ": Pano'da sol sütun birleşik kaldı");
+				String side = onMain(YoldaCarSimTest::sideGlass);
+				if (!side.isEmpty()) fails.add(nm + ": Pano'da " + side);
 			}
 		} finally {
 			YoldaDeckFragment.songForTest = null;
@@ -3460,7 +3461,8 @@ public class YoldaCarSimTest {
 						ViewGroup h = (ViewGroup) a.getYoldaRail().getChildAt(0);
 						return cutText(h) + ((h.getHeight() < 47 * a.getContext().getResources().getDisplayMetrics().density) ? "saat camı alçak " + h.getHeight() : "");
 					});
-					if ("metal".equals(look) || "tek".equals(view)) shot("saat_" + look + "_" + view);
+					why += onMain(YoldaCarSimTest::sideGlass);
+					shot("saat_" + look + "_" + view);
 					why += onMain(a -> { // müzik başlayınca oynatıcı böyle yapar (v2-413: ana sayfada içi boş yuvarlak)
 						a.getFloatingButton().setVisibility(View.VISIBLE);
 						a.getFloatingButton().setScale(1f);
@@ -3476,7 +3478,8 @@ public class YoldaCarSimTest {
 					return null;
 				});
 				waitIdle(1800);
-				String why = onMain(a -> railHas(a, "Geri", "Ana sayfa"));
+				String why = onMain(a -> railHas(a, "Geri", "Ana sayfa", "Tam ekran") + sideGlass(a));
+				shot("saat_" + look + "_ic");
 				if (!why.isEmpty()) fails.add(look + "/iç sayfa: " + why);
 			}
 			for (String s : YoldaLog.read(ctx()).split("\n")) if (s.contains("Kurulum hatası")) fails.add(s);
@@ -3498,6 +3501,23 @@ public class YoldaCarSimTest {
 			View v = byDesc(r, n);
 			if ((v == null) || !v.isShown() || (v.getHeight() < 40 * d) || (v.getWidth() < 48 * d)) out.append(n).append((v == null) ? " yok; " : " küçük; ");
 		}
+		return out.toString();
+	}
+
+	/** Sol sütunun camı (her görünümde tek): kutular birbirine ve kenarlara bitişik, ayrı zeminleri yok, yazılar tam. */
+	private static String sideGlass(MainActivityDelegate a) {
+		ViewGroup g = (ViewGroup) a.getYoldaRail().getGlass();
+		StringBuilder out = new StringBuilder(cutText(g));
+		if (g.getBackground() == null) out.append("sol camın zemini yok; ");
+		int at = span(g)[0], end = span(g)[1];
+		for (int i = 0; i < g.getChildCount(); i++) {
+			View c = g.getChildAt(i);
+			if (!c.isShown()) continue;
+			int[] s = span(c);
+			if (Math.abs(s[0] - at) > 3) out.append("sol camda ").append(s[0] - at).append(" px boşluk; ");
+			at = s[1];
+		}
+		if (Math.abs(at - end) > 8) out.append("sol camın altı ").append(end - at).append(" px boş; ");
 		return out.toString();
 	}
 

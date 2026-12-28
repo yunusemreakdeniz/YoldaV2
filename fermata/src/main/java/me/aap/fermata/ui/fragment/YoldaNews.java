@@ -8,7 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(442, "28 Aralık", List.of("Küçük yatay telefonda Canlı yayın, Müzik ve YouTube araması üst satırdan açılır: kutu İzle düğmesinin üstüne binmiyor")),
+			new Note(442, "28 Aralık", List.of("Sol sütun her görünümde tek cam: hız, sınır ve kısayollar bir arada, iç sayfalarda da aynı",
+					"Küçük yatay telefonda Canlı yayın, Müzik ve YouTube araması üst satırdan açılır: kutu İzle düğmesinin üstüne binmiyor")),
 			new Note(441, "28 Aralık", List.of("Haritada bir yere dokununca türü, adresi, açık mı kapalı mı olduğu ve telefonu gelir; basılı tuttuğun noktanın sokağı yazar",
 					"Çevrenin haritasını telefona indir (Navigasyon seçenekleri): 10, 25 ya da 50 km; internet çekmeyen yerde de açılır",
 					"Konum kesin değilken haritada noktanın çevresinde yanılma payı dairesi görünür",

@@ -122,7 +122,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 				onMain(a -> {
 					View b = findDesc(a.findViewById(R.id.main_activity), "Hız sınırı ve radar");
 					assertNotNull("Hız göstergesi yok", b);
-					assertNotNull("Hız göstergesi camda değil", b.getBackground());
+					assertNotNull("Hız göstergesi camda değil", a.getYoldaRail().getGlass().getBackground());
 					assertNotNull("Dört kısayol da sığmalı", findDesc(a.findViewById(R.id.main_activity), "Otopark"));
 					StringBuilder cut = new StringBuilder();
 					cutText(b, cut);
@@ -133,7 +133,7 @@ public class YoldaLiquidUiTest extends YoldaUiUxTest {
 			YoldaGlass.setStyle(ctx(), YoldaGlass.CLASSIC);
 			onMain(a -> {
 				a.getYoldaRail().applyTheme();
-				assertNotNull("Klasik'te de hız kutusu kart", findDesc(a.findViewById(R.id.main_activity), "Hız sınırı ve radar").getBackground());
+				assertNotNull("Klasik'te de hız kutusu kart", a.getYoldaRail().getGlass().getBackground());
 				return null;
 			});
 		} finally {
