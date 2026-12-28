@@ -30,6 +30,7 @@ final class YoldaFrost extends Drawable {
 	private final float d, radius, light;
 	private int tone;
 	private boolean fresh;
+	private static final float STEP = 1.4f;
 
 	/** @param radiusDp en büyük köşe (alçak camda yarı boy) @param light renkli ışığın gücü (0: yalnız cam) */
 	YoldaFrost(Context ctx, int tone, float radiusDp, float light) {
@@ -42,7 +43,7 @@ final class YoldaFrost extends Drawable {
 		rim.setStyle(Paint.Style.STROKE);
 		rim.setStrokeWidth(1.4f * d);
 		halo.setStyle(Paint.Style.STROKE);
-		halo.setStrokeWidth(3.2f * d);
+		halo.setStrokeWidth(STEP * d * 1.05f); // halkalar üst üste binmez: çizgi görünmesin
 	}
 
 	void setTone(int c) {
@@ -63,8 +64,8 @@ final class YoldaFrost extends Drawable {
 
 	private void shade(Rect b) {
 		fresh = true;
-		fill.setShader(new LinearGradient(b.left, b.top, b.left + b.width() * .35f, b.bottom, new int[]{YoldaStyle.alpha(YoldaKokpitPalette.blend(base, 0xFFFFFFFF, .11f), .93f),
-				YoldaStyle.alpha(base, .95f), YoldaStyle.alpha(YoldaKokpitPalette.blend(base, 0xFF000000, .40f), .96f)}, new float[]{0f, .55f, 1f}, Shader.TileMode.CLAMP));
+		fill.setShader(new LinearGradient(b.left, b.top, b.left + b.width() * .35f, b.bottom, new int[]{YoldaStyle.alpha(YoldaKokpitPalette.blend(base, 0xFFFFFFFF, .11f), .975f),
+				YoldaStyle.alpha(base, .985f), YoldaStyle.alpha(YoldaKokpitPalette.blend(base, 0xFF000000, .40f), .99f)}, new float[]{0f, .55f, 1f}, Shader.TileMode.CLAMP));
 		glow.setShader((light <= 0) ? null : new RadialGradient(b.left, b.exactCenterY(), Math.max(1, b.width() * .62f), new int[]{YoldaStyle.alpha(tone, .34f * light),
 				YoldaStyle.alpha(tone, .11f * light), YoldaStyle.alpha(tone, 0f)}, new float[]{0f, .5f, 1f}, Shader.TileMode.CLAMP));
 		int side = YoldaKokpitPalette.blend(shine, tone, (light <= 0) ? .15f : .8f);
@@ -78,9 +79,9 @@ final class YoldaFrost extends Drawable {
 		if (b.isEmpty()) return;
 		if (!fresh) shade(b);
 		float q = round(), in = .7f * d;
-		if (light > 0) for (int i = 1; i <= 6; i++) { // bulanıklık hesaplamadan, dışa doğru sönen ışık
-			float o = i * 2.6f * d;
-			halo.setColor(YoldaStyle.alpha(tone, .15f * light * (7 - i) / 6f));
+		if (light > 0) for (int i = 0; i < 12; i++) { // bulanıklık hesaplamadan, dışa doğru sönen ışık
+			float o = (i + .5f) * STEP * d, k = 1 - i / 12f;
+			halo.setColor(YoldaStyle.alpha(tone, .24f * light * k * k));
 			c.drawRoundRect(b.left - o, b.top - o, b.right + o, b.bottom + o, q + o, q + o, halo);
 		}
 		r.set(b);

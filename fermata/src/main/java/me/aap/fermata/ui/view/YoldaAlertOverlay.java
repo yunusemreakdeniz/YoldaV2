@@ -414,6 +414,10 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		road.set(1f - meters / Math.max(1f, from));
 		int sp = YoldaRadar.speed, over = (parts.limit() > 0) && (sp >= 0) ? (sp - parts.limit()) : Integer.MIN_VALUE;
 		if ((sp <= 0) && (over <= 0)) over = Integer.MIN_VALUE; // hız bilinmiyor ya da araç duruyor: "Hızın uygun" denmesin
+		if (speedOk != (over <= 0)) {
+			speedOk = over <= 0;
+			paintSlow();
+		}
 		slow.setVisibility((passed || (over == Integer.MIN_VALUE)) ? GONE : VISIBLE);
 		if (over > 0) {
 			String top = "−" + over + " km/s";
@@ -482,13 +486,21 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		recolor = va;
 	}
 
+	/** Hız uygunsa kutusu, uyarı kırmızı da olsa yeşil. */
+	private boolean speedOk;
+
+	private void paintSlow() {
+		int c = speedOk ? LIGHT[GREEN] : light;
+		slowBg.setColor(YoldaStyle.alpha(c, .20f));
+		slowBg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(c, .55f));
+	}
+
 	private void repaintCard() {
 		bg.setTone(light);
 		iconBg.setColor(YoldaStyle.alpha(light, .18f));
 		iconBg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(light, .60f));
 		icon.setImageTintList(ColorStateList.valueOf(light));
-		slowBg.setColor(YoldaStyle.alpha(light, .20f));
-		slowBg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(light, .55f));
+		paintSlow();
 		road.tone(light);
 		shaded = 0;
 		invalidate();
@@ -523,7 +535,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		int key = light ^ (w * 31 + h);
 		if ((top == null) || (shaded != key)) {
 			shaded = key;
-			int a = (light & 0xFFFFFF) | ((tone == RED) ? 0x9C000000 : 0x78000000), z = light & 0xFFFFFF;
+			int a = (light & 0xFFFFFF) | ((tone == RED) ? 0x80000000 : 0x54000000), z = light & 0xFFFFFF;
 			top = new LinearGradient(0, 0, 0, s, a, z, Shader.TileMode.CLAMP);
 			bottom = new LinearGradient(0, h, 0, h - s, a, z, Shader.TileMode.CLAMP);
 			left = new LinearGradient(0, 0, s, 0, a, z, Shader.TileMode.CLAMP);

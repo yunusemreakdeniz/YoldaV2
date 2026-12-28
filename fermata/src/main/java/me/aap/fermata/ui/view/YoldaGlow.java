@@ -183,8 +183,8 @@ public final class YoldaGlow extends Drawable {
 		boolean fall = (scene != YoldaSky.NONE) && (!"auto".equals(YoldaSky.mode) || (scene == YoldaSky.RAIN) || (scene == YoldaSky.STORM) || (scene == YoldaSky.SNOW));
 		if (fall) YoldaSky.draw(c, sky, bd, scene, skyTime(now, go));
 		if (alert != 0) {
-			c.drawColor(YoldaStyle.alpha(alert, 0.14f));
-			YoldaSky.glow(c, p, bd.exactCenterX(), bd.top + bd.height() * .46f, Math.max(bd.width(), bd.height()) * .62f, alert | 0xFF000000, 0xB8);
+			c.drawColor(YoldaStyle.alpha(alert, 0.05f)); // zemin boyanmaz, ufuk hafifçe uyarının rengine döner (tasarım 28 Ara)
+			YoldaSky.glow(c, p, bd.exactCenterX(), bd.top + bd.height() * .46f, Math.max(bd.width(), bd.height()) * .62f, alert | 0xFF000000, 0x40);
 		}
 		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
 		unscheduleSelf(tick);
@@ -261,7 +261,7 @@ public final class YoldaGlow extends Drawable {
 	}
 
 	private void apply() {
-		if (alert != 0) aim(alert, YoldaStyle.alpha(alert, 1f));
+		if (alert != 0) aim(YoldaKokpitPalette.blend(alert, base, .45f), YoldaKokpitPalette.blend(alert, base, .60f));
 		else if (metal != null) {
 			YoldaStyle.glowTint = metal.lo();
 			if ((t1 == first1) && (t2 == first2)) return;
