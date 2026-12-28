@@ -484,6 +484,11 @@ public class NavFragment extends MainActivityFragment {
 			}
 
 			@Override
+			public void onMark(YoldaMap.Mark k) {
+				if ((mode == Mode.EXPLORE) || (mode == Mode.LIST)) go(k.dest(), k.name(), false);
+			}
+
+			@Override
 			public void onRoute(YoldaRoute.Plan p) {
 				if ((mode == Mode.PREVIEW) && (plans != null) && plans.contains(p)) choose(plans.indexOf(p));
 			}
@@ -687,7 +692,54 @@ public class NavFragment extends MainActivityFragment {
 		show(Mode.EXPLORE);
 	}
 
+	/** Ev, İş ve park edilen araç haritada. Yazıyla kayıtlı adresin yeri bir kez aranır, sonra saklanır. */
+	private void marks(Context ctx) {
+		List<YoldaMap.Mark> l = new ArrayList<>();
+		for (int i = 0; i < 2; i++) {
+			String key = (i == 0) ? "nav_home" : "nav_work", dest = savedPlace(ctx, key);
+			if (dest == null) continue;
+			double[] at = YoldaRouteRadars.parseLatLon(dest);
+			if (at == null) {
+				String[] known = prefs(ctx).getString(key + "_at", "").split("\\|");
+				if ((known.length == 2) && known[0].equals(String.valueOf(dest.hashCode()))) at = YoldaRouteRadars.parseLatLon(known[1]);
+				else locate(ctx.getApplicationContext(), key, dest);
+			}
+			if (at != null) l.add(mark(ctx, (i == 0) ? "Ev" : "İş", dest, at, (i == 0) ? R.drawable.yi_home_fill : R.drawable.yi_work, (i == 0) ? 0xFF1A73E8 : 0xFF7C5CD6));
+		}
+		double[] p = YoldaRadar.park(ctx);
+		if (p != null) l.add(mark(ctx, "Aracım", String.format(Locale.ROOT, "%.6f,%.6f", p[0], p[1]), p, R.drawable.yi_parking, 0xFF0F9D58));
+		map.setMarks(l);
+	}
+
+	private static YoldaMap.Mark mark(Context ctx, String name, String dest, double[] at, int icon, int color) {
+		return new YoldaMap.Mark(name, dest, at[0], at[1], java.util.Objects.requireNonNull(ctx.getDrawable(icon)).mutate(), color);
+	}
+
+	/** Bu oturumda aranan adresler: bulunamayan her açılışta yeniden sorulmasın. */
+	private static final java.util.Set<String> asked = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	private void locate(Context app, String key, String dest) {
+		if (!asked.add(key + dest)) return;
+		double[] me = YoldaGuide.me();
+		java.lang.ref.WeakReference<NavFragment> self = new java.lang.ref.WeakReference<>(this);
+		App.get().getExecutor().submit(() -> {
+			double[] at = null;
+			try {
+				at = YoldaNearby.geocode(dest, (me == null) ? Double.NaN : me[0], (me == null) ? Double.NaN : me[1]);
+			} catch (Exception ex) { // iğne ek bilgi: ağ yoksa bir dahaki açılışta
+				asked.remove(key + dest);
+			}
+			if (at == null) return;
+			prefs(app).edit().putString(key + "_at", dest.hashCode() + "|" + String.format(Locale.ROOT, "%.6f,%.6f", at[0], at[1])).apply();
+			App.get().getHandler().post(() -> {
+				NavFragment f = self.get();
+				if ((f != null) && f.isAdded() && (f.map != null)) f.marks(f.requireContext());
+			});
+		});
+	}
+
 	private void explore(Context ctx) {
+		marks(ctx);
 		int m = dp(12), top = header(), bot = footer(), w = root.getWidth(), g8 = dp(8), pw = dp(164);
 		boolean wide = wide(), goog = !own(ctx);
 		// geniş ekranda harita seçimi aramanın yanında, dar ekranda altında
@@ -2154,6 +2206,12 @@ public class NavFragment extends MainActivityFragment {
 		YoldaKit.add(l, YoldaKit.text(ctx, "Haritanın rengi", 14, false, 0xE6FFFFFF), 14);
 		YoldaKit.add(l, YoldaKit.segmented(ctx, new String[]{"Koyu", "Açık", "Gündüz açık"}, YoldaMap.tone(ctx), i -> {
 			YoldaMap.setTone(ctx, i);
+			build();
+			options();
+		}), 8);
+		YoldaKit.add(l, YoldaKit.text(ctx, "Sürerken bakış", 14, false, 0xE6FFFFFF), 14);
+		YoldaKit.add(l, YoldaKit.segmented(ctx, new String[]{"Eğik", "Düz", "Kuzey yukarı"}, YoldaMap.angle(ctx), i -> {
+			YoldaMap.setAngle(ctx, i);
 			build();
 			options();
 		}), 8);

@@ -29,6 +29,7 @@ public class YoldaMapHandTest {
 	private Canvas canvas;
 	private float d;
 	private long down;
+	private String marked;
 
 	private static void main(Runnable r) {
 		InstrumentationRegistry.getInstrumentation().runOnMainSync(r);
@@ -51,6 +52,11 @@ public class YoldaMapHandTest {
 
 				@Override
 				public void onHold(double lat, double lon) {
+				}
+
+				@Override
+				public void onMark(YoldaMap.Mark k) {
+					marked = k.name();
 				}
 			});
 			map.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
@@ -172,6 +178,16 @@ public class YoldaMapHandTest {
 		assertEquals("Pusula kuzeyi yukarı almalı", 0, eye()[3], .01);
 		main(() -> k[0] = map.compassAt());
 		assertNull("Kuzey yukarıdayken pusula gizli", k[0]);
+	}
+
+	@Test
+	public void kayitliYereDokununca() {
+		Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+		main(() -> map.setMarks(java.util.List.of(new YoldaMap.Mark("İş", "41.01,28.98", 41.01, 28.98, ctx.getDrawable(me.aap.fermata.R.drawable.yi_work).mutate(), 0xFF7C5CD6))));
+		frames(2);
+		send(MotionEvent.ACTION_DOWN, 400, 240);
+		send(MotionEvent.ACTION_UP, 400, 240);
+		assertEquals("İş", marked);
 	}
 
 	@Test

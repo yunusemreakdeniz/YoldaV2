@@ -52,9 +52,17 @@ public final class YoldaMap extends View {
 		default void onPlace(String name, double lat, double lon) {
 		}
 
+		/** Kayıtlı yere (Ev, İş, park edilen araç) dokunuldu. */
+		default void onMark(Mark m) {
+		}
+
 		/** Soluk çizilen başka yol seçeneğine dokunuldu. */
 		default void onRoute(YoldaRoute.Plan p) {
 		}
+	}
+
+	/** Haritada hep duran kayıtlı yer; {@code dest}: yol tarifine verilecek adres. */
+	public record Mark(String name, String dest, double lat, double lon, Drawable icon, int color) {
 	}
 
 	/** Sürüşte aracın yeri: {enlem, boylam, yön, yolun metresi, hız m/sn}; bilinmiyorsa null. */
@@ -137,6 +145,7 @@ public final class YoldaMap extends View {
 	private Drawable spotIcon;
 	@Nullable
 	private YoldaNearby.Spot chosen;
+	private List<Mark> marks = new ArrayList<>();
 	private float footer, creditX;
 	private long routeAt;
 	private int hazeW, hazeH;
@@ -151,6 +160,7 @@ public final class YoldaMap extends View {
 	private final View3 v3 = new View3();
 	private boolean fading, full;
 	private final boolean tall;
+	private final int look3;
 	private int budget;
 	private final Runnable loaded = this::postInvalidate;
 	private final GestureDetector tap;
@@ -189,6 +199,7 @@ public final class YoldaMap extends View {
 		labels = new YoldaMapLabels(ctx, look.ink, d);
 		blocks = new YoldaMapBlocks(look.ink, d);
 		tall = tall(ctx);
+		look3 = angle(ctx);
 		line.setStyle(Paint.Style.STROKE);
 		line.setStrokeCap(Paint.Cap.ROUND);
 		line.setStrokeJoin(Paint.Join.ROUND);
@@ -290,6 +301,12 @@ public final class YoldaMap extends View {
 					YoldaMap.this.events.onSpot(best);
 					return true;
 				}
+				if (!driving) for (Mark k : marks) {
+					screen(wx(k.lon), wy(k.lat));
+					if (Math.hypot(p2[0] - e.getX(), p2[1] - e.getY()) > 24 * d) continue;
+					YoldaMap.this.events.onMark(k);
+					return true;
+				}
 				YoldaRoute.Plan p = altAt(e.getX(), e.getY());
 				if (p != null) {
 					YoldaMap.this.events.onRoute(p);
@@ -325,6 +342,15 @@ public final class YoldaMap extends View {
 
 	public static void setTall(Context ctx, boolean on) {
 		ctx.getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE).edit().putBoolean("nav_map_3d", on).apply();
+	}
+
+	/** Sürerken bakış: 0 eğik, 1 düz (kuş bakışı), 2 kuzey yukarı. */
+	public static int angle(Context ctx) {
+		return ctx.getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE).getInt("nav_map_angle", 0);
+	}
+
+	public static void setAngle(Context ctx, int a) {
+		ctx.getSharedPreferences(YoldaStyle.PREFS, Context.MODE_PRIVATE).edit().putInt("nav_map_angle", a).apply();
 	}
 
 	/** Yolun haritası önceden iner: tünelde, çekmeyen yerde harita kaybolmaz. */
@@ -679,6 +705,12 @@ public final class YoldaMap extends View {
 		invalidate();
 	}
 
+	/** Ev, İş, park yeri: sürüş dışında haritada durur. */
+	public void setMarks(List<Mark> l) {
+		marks = l;
+		invalidate();
+	}
+
 	public void choose(@Nullable YoldaNearby.Spot s) {
 		chosen = s;
 		invalidate();
@@ -1005,10 +1037,10 @@ public final class YoldaMap extends View {
 			to.x = wx(meLon);
 			to.y = wy(meLat);
 			to.zoom = driveZoom;
-			to.rot = (float) driveRot;
-			to.tilt = 48;
+			to.rot = (look3 == 2) ? 0 : (float) driveRot;
+			to.tilt = (look3 == 0) ? 48 : 0;
 			int h = getHeight(); // araç açık panelin ve kartın altında kalmaz, boş yere kayar
-			float fx = (coverLeft + getWidth() - creditX) / 2f, fy = (footer > h * .3f) ? Math.max(h * .3f, h - footer - 26 * d) : h * ((coverLeft > 0) ? .62f : .74f);
+			float fx = (coverLeft + getWidth() - creditX) / 2f, fy = (footer > h * .3f) ? Math.max(h * .3f, h - footer - 26 * d) : h * ((look3 == 2) ? .56f : (coverLeft > 0) ? .62f : .74f);
 			if (Float.isNaN(driveX)) {
 				driveX = fx;
 				driveY = fy;
@@ -1362,7 +1394,7 @@ public final class YoldaMap extends View {
 	private int hash;
 
 	private int coverHash() {
-		hash = spots.size() * 7 + ((chosen == null) ? 0 : chosen.hashCode());
+		hash = marks.size() * 3 + spots.size() * 7 + ((chosen == null) ? 0 : chosen.hashCode());
 		if (cover != null) for (int i = 0; i < cover.getChildCount(); i++) covers(cover.getChildAt(i), v -> hash = hash * 31 + v.getTop() * 7 + v.getWidth() * 3 + v.getHeight());
 		return hash;
 	}
@@ -1388,6 +1420,7 @@ public final class YoldaMap extends View {
 			if (!driving) spot(out, main.x[0], main.y[0], 12, 12);
 		}
 		for (YoldaNearby.Spot s : spots) spot(out, wx(s.lon()), wy(s.lat()), 15, 38);
+		if (!driving) for (Mark k : marks) spot(out, wx(k.lon), wy(k.lat), 17, 17);
 		if (!Double.isNaN(meLat)) spot(out, wx(meLon), wy(meLat), driving ? 28 : 13, driving ? 28 : 13);
 		if (credit) {
 			float y = (creditY > 0) ? (creditY + 5 * d) : (getHeight() - footer);
@@ -1401,6 +1434,17 @@ public final class YoldaMap extends View {
 	}
 
 	private void pins(Canvas c) {
+		if (!driving) for (Mark k : marks) {
+			screen(wx(k.lon), wy(k.lat));
+			if (off(24)) continue;
+			glow(c, p2[0], p2[1] + 2 * d, 20 * d, 0x66000000);
+			circle(c, p2[0], p2[1], 15 * d, 0xFFFFFFFF);
+			circle(c, p2[0], p2[1], 13 * d, k.color);
+			int i = Math.round(8.5f * d), x = Math.round(p2[0]), y = Math.round(p2[1]);
+			k.icon.setTint(0xFFFFFFFF);
+			k.icon.setBounds(x - i, y - i, x + i, y + i);
+			k.icon.draw(c);
+		}
 		if (main != null) {
 			for (YoldaRoute.Cam k : main.plan.cams()) {
 				if (driving && (k.at() < passed)) continue;

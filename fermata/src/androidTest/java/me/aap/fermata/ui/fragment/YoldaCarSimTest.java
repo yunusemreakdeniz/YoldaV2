@@ -1752,7 +1752,7 @@ public class YoldaCarSimTest {
 		YoldaRoute.Plan halted = new YoldaRoute.Plan("Ev", p.pts(), p.cum(), p.meters(), 1700, 130, true, hs, p.jams(), p.cams(), 4200, "O-1",
 				new YoldaRoute.Stop("Shell", hq[0], hq[1], 2400));
 		android.content.SharedPreferences np = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
-		String rec = np.getString("nav_recent", null);
+		String rec = np.getString("nav_recent", null), job = np.getString("nav_work", null);
 		try {
 			np.edit().putString("nav_recent", "[\"Kadıköy Rıhtım\",\"Sabiha Gökçen Havalimanı\"]").commit();
 			shell("settings put global animator_duration_scale 1");
@@ -1764,6 +1764,10 @@ public class YoldaCarSimTest {
 					shell("wm size 720x1480");
 					shell("wm density 320");
 				} else carSize(k[0]);
+				// kayıtlı yer haritada iğneyle: açık haritada, alçak ekranda ve kuzey yukarı bakışta da görülsün
+				if (tall) np.edit().remove("nav_work").commit();
+				else np.edit().putString("nav_work", String.format(java.util.Locale.ROOT, "%.6f,%.6f", s0[0] + .0035, s0[1] - .004)).commit();
+				me.aap.fermata.ui.view.YoldaMap.setAngle(ctx(), "lens".equals(k[1]) ? 2 : "classic".equals(k[1]) ? 1 : 0);
 				me.aap.fermata.ui.view.YoldaMap.setTone(ctx(), "liquid".equals(k[1]) ? 1 : 0); // biri açık renkli haritayla
 				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
 				if (!tall) setCarView("tek");
@@ -1907,6 +1911,8 @@ public class YoldaCarSimTest {
 				});
 			}
 		} finally {
+			me.aap.fermata.ui.view.YoldaMap.setAngle(ctx(), 0);
+			np.edit().putString("nav_work", job).commit();
 			me.aap.fermata.ui.view.YoldaMap.setTone(ctx(), 0);
 			np.edit().putString("nav_recent", rec).commit();
 			onMain(a -> {
