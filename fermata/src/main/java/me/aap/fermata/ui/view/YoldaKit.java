@@ -713,7 +713,7 @@ public final class YoldaKit {
 	}
 
 	/** Ana düğme / seçili çip dolgusu: Klasik'te açık renk, Liquid'de temanın canlı rengi. */
-	private static Drawable primaryFill(Context c, float radiusDp) {
+	public static Drawable primaryFill(Context c, float radiusDp) {
 		return YoldaGlass.wrap(c, (GradientDrawable) fill(c, YoldaGlass.primary(c, PRIMARY_BG), radiusDp));
 	}
 

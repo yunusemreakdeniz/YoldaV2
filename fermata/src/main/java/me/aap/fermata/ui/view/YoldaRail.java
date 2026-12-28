@@ -39,7 +39,7 @@ import me.aap.fermata.ui.fragment.YoldaWeather;
 public final class YoldaRail extends LinearLayout {
 	public static final int WIDTH_DP = 184, SLIM_DP = 164;
 	/** Saat camının boyu: sağ üstteki düğme kapsülüyle aynı. */
-	private static final int CLOCK_DP = 48;
+	public static final int CLOCK_DP = 48;
 	/**
 	 * Ana sayfanın alt şeridi (Kişiler, Müzik, TV) ile "Merhaba Yolda" aynı yükseklikte ve aynı çizgide
 	 * (kullanıcı isteği 25 Ara): düğme boyu, ekranın altından payı ve üstündeki kartlarla arası.
@@ -358,6 +358,11 @@ public final class YoldaRail extends LinearLayout {
 	/** Saatin yanındaki hava yazısı (testler). */
 	public TextView getDateView() {
 		return date;
+	}
+
+	/** Saat camı (testler). */
+	public View getHead() {
+		return head;
 	}
 
 	/** Hız ve kısayolların tek camı (testler). */

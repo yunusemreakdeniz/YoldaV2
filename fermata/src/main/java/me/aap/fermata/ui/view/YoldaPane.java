@@ -66,7 +66,7 @@ public final class YoldaPane {
 		View frame = body.findViewById(R.id.frame_layout), host = body.findViewById(R.id.swiperefresh);
 		if ((frame == null) || (host == null)) return;
 		Context ctx = a.getContext();
-		boolean on = wanted(ctx) && page(a), map = NavFragment.wide(a);
+		boolean on = wanted(ctx) && page(a), map = NavFragment.here(a);
 		boolean car = a.isCarActivity();
 		String key = on ? (YoldaGlass.look(ctx) + '|' + YoldaStyle.index(ctx) + '|' + YoldaOne.on(ctx, car) + (map ? "|harita" : "")) : "";
 		Object was = frame.getTag(R.id.yolda_pane);

@@ -2949,10 +2949,55 @@ public class YoldaCarSimTest {
 							&& (v.getTop() < w.getBottom()) && (w.getTop() < v.getBottom())) b.append("üst üste: ").append(i).append('/').append(j).append(' ');
 				}
 			}
-			return b.toString();
+			return b.append(navLines(a, g, mode)).toString();
 		});
 		if (!why.isEmpty()) fails.add(nm + ": " + why);
 		shot(nm);
+	}
+
+	/**
+	 * Haritadaki kutular sol sütunun çizgilerinde (kullanıcı bildirimi 28 Ara: "yerleşimde düzensizlikler var"): üst satır
+	 * saatle, alt satır Merhaba Yolda ile aynı boyda, aradakiler ortadaki camın çizgilerinde; sağ kenar tek.
+	 */
+	private static String navLines(MainActivityDelegate a, ViewGroup over, String mode) {
+		me.aap.fermata.ui.view.YoldaRail r = a.getYoldaRail();
+		StringBuilder o = new StringBuilder();
+		if (!me.aap.fermata.ui.view.YoldaStyle.v5Wanted(a.getContext()) || (r == null) || !r.isShown() || (r.getGlass() == null) || (r.getHead() == null)) return "";
+		int[] clock = span(r.getHead()), glass = span(r.getGlass()), mic = span(r.getMicButton());
+		int right = -1;
+		for (String d : new String[]{"Navigasyon seçenekleri", "Yakınlaş", "Bulunduğum yer", "Sesli tarifi kapat", "Sesli tarifi aç", "Başka yollar", "Hedef ara"}) {
+			View v = byDesc(over, d);
+			if ((v == null) || !v.isShown()) continue;
+			int[] p = new int[2];
+			v.getLocationOnScreen(p);
+			if (right < 0) right = p[0] + v.getWidth();
+			same(o, d + " sağ kenarı", p[0] + v.getWidth(), right);
+			if (d.equals("Yakınlaş")) same(o, d + " / orta cam üstü", span(v)[0], glass[0]);
+			else if (d.equals("Bulunduğum yer")) same(o, d + " / orta cam altı", span(v)[1], glass[1]);
+			else if (!d.equals("Başka yollar")) {
+				same(o, d + " / saat üstü", span(v)[0], clock[0]);
+				same(o, d + " / saat altı", span(v)[1], clock[1]);
+			}
+		}
+		for (int i = 0; i < over.getChildCount(); i++) {
+			View v = over.getChildAt(i);
+			if (!v.isShown() || !(v.getLayoutParams() instanceof android.widget.FrameLayout.LayoutParams lp)) continue;
+			boolean low = (lp.gravity & android.view.Gravity.VERTICAL_GRAVITY_MASK) == android.view.Gravity.BOTTOM;
+			if (low && (lp.gravity & android.view.Gravity.HORIZONTAL_GRAVITY_MASK) != (android.view.Gravity.END & android.view.Gravity.HORIZONTAL_GRAVITY_MASK)
+					&& !mode.equals("PREVIEW") && !mode.equals("LIST") && (v.getHeight() < 80 * v.getResources().getDisplayMetrics().density) && (lp.bottomMargin == 0)) {
+				same(o, "alt satır altı / Merhaba Yolda", span(v)[1], mic[1]);
+				same(o, "alt satır üstü / Merhaba Yolda", span(v)[0], mic[0]);
+			}
+			if (!low && (lp.topMargin < 30 * v.getResources().getDisplayMetrics().density)) same(o, "üst satır / saat üstü", span(v)[0], clock[0]);
+			if (lp.leftMargin == 0 && (lp.gravity & android.view.Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK) == android.view.Gravity.START) {
+				int[] p = new int[2], q = new int[2];
+				v.getLocationOnScreen(p);
+				r.getGlass().getLocationOnScreen(q);
+				int g = Math.round((p[0] - q[0] - r.getGlass().getWidth()) / v.getResources().getDisplayMetrics().density);
+				if ((g < 8) || (g > 18)) o.append("sütunla arası ").append(g).append(" dp; ");
+			}
+		}
+		return o.toString();
 	}
 
 	/**

@@ -8,6 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(455, "29 Aralık", List.of("Haritadaki kutular sol sütunla aynı çizgilerde: arama satırı saatle, alttaki kartlar Merhaba Yolda ile aynı boyda ve hizada; kenar boşlukları her yerde eşit",
+					"Yolda / Google seçimi yanındaki kutularla aynı camdan, yuvarlak kenarlı")),
 			new Note(454, "28 Aralık", List.of("Navigasyonda harita bütün ekranı kaplar; saat, sol sütun ve kartlar üstünde yüzer",
 					"Harita yoldan havalanarak açılır, \"Yola çık\" deyince aracın arkasına iner, Yolda ile Google arasında daire biçiminde geçer. İstemezsen Ayarlar'daki \"Animasyonları azalt\" hepsini kapatır")),
 			new Note(453, "28 Aralık", List.of("Haritada parlama gidip gelmiyor: duran harita olduğu gibi durur, trafik renkleri yakınlaşınca kaybolmaz",
