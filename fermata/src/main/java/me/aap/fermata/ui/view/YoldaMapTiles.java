@@ -31,9 +31,11 @@ import me.aap.fermata.ui.fragment.YoldaTomTom;
  * gezilen yerler diskte 30 gün durur: aynı yol internetsiz de çizilir. Yalnız ekranda görünen kareler istenir.
  */
 public final class YoldaMapTiles {
+	/** En çok yer: görseller Java belleğinde değil, ama arka planda kapatılmamak için sınırlı. */
+	private static final int MEM_MAX = 44 << 20, FLOW_MEM = 12 << 20;
 	private static final int MEM = 20 << 20, SRC_MEM = (Runtime.getRuntime().maxMemory() >= (240L << 20)) ? (14 << 20) : (7 << 20);
 	/** Trafik katmanının karesi (TomTom): diske yazılmaz, 4 dakikada bir tazelenir. */
-	static final long FLOW = 1L << 56, FLOW_FRESH = 4 * 60_000L;
+	static final long FLOW = 1L << 56, FLOW_FRESH = 4 * 60_000L, FLOW_KEEP = 20 * 60_000L;
 	@Nullable
 	private static volatile Context app;
 	/** Yalnız çizgi verisi istenir (yazılar ve binalar için), resmi çizilmez. */
@@ -48,7 +50,11 @@ public final class YoldaMapTiles {
 		/** Hazır resim (yedek kaynak): çizilirken temaya boyanır, yazısı içindedir. */
 		final boolean raster;
 
-		Tile(Bitmap b, long at, boolean raster) {
+		/** Az önce de görünüyordu: soluklaşmadan çizilir. */
+		final boolean back;
+
+		Tile(Bitmap b, long at, boolean raster, boolean back) {
+			this.back = back;
 			bmp = b;
 			this.at = at;
 			this.raster = raster;
@@ -123,6 +129,34 @@ public final class YoldaMapTiles {
 			return t.bmp.getAllocationByteCount();
 		}
 	};
+	/** Trafik kareleri ayrı durur: haritanın karelerini bellekten atmasın. */
+	private static final LruCache<Long, Tile> flows = new LruCache<Long, Tile>(FLOW_MEM) {
+		@Override
+		protected int sizeOf(Long k, Tile t) {
+			return t.bmp.getAllocationByteCount();
+		}
+	};
+	/** Yakında çizilmiş kareler: bellekten düşüp geri gelen kare soluklaşarak (parlayarak) açılmaz. */
+	private static final LruCache<Long, Boolean> known = new LruCache<>(600);
+
+	/**
+	 * Ekrandaki karelerin tümü belleğe sığmalı: sığmazsa her gelen kare görünen bir başkasını atıyor, o da yeniden çizilip
+	 * soluklaşarak geliyordu; harita dururken bile durmadan parlıyordu (kullanıcı 28 Ara; yüksek çözünürlüklü telefon).
+	 * Yer {@code bytes} kadar büyür. @return kullanılabilecek yer; ekranınki bunu aşıyorsa fazlası istenmez.
+	 */
+	static int room(int bytes) {
+		int want = Math.max(MEM, Math.min(MEM_MAX, bytes / 4 * 5));
+		if (want > cache.maxSize()) cache.resize(want);
+		return cache.maxSize();
+	}
+
+	/** {@link #room} gibi, çizgi verisi için. */
+	static int sourceRoom(int bytes) {
+		int want = Math.max(SRC_MEM, Math.min(SRC_MEM * 2, bytes / 4 * 5));
+		if (want > sources.maxSize()) sources.resize(want);
+		return sources.maxSize();
+	}
+
 	private static final Object lock = new Object();
 	/** Sıradaki istekler: en önemlisi başta; harita her çiziminde yeniler. */
 	private static List<Long> queue = new ArrayList<>();
@@ -164,7 +198,7 @@ public final class YoldaMapTiles {
 
 	@Nullable
 	static Tile get(long k) {
-		return cache.get(k);
+		return (((k & FLOW) != 0) ? flows : cache).get(k);
 	}
 
 	/** Bellekteki kare sayısı (test). */
@@ -186,7 +220,10 @@ public final class YoldaMapTiles {
 			queue = new ArrayList<>();
 		}
 		if (listeners.isEmpty()) {
+			cache.resize(MEM);
 			cache.trimToSize(MEM / 5);
+			flows.trimToSize(FLOW_MEM / 4);
+			sources.resize(SRC_MEM);
 			sources.trimToSize(SRC_MEM / 4);
 		}
 		else for (Runnable r : listeners) r.run(); // başka bir harita görünüyor: isteğini yenilesin
@@ -233,6 +270,7 @@ public final class YoldaMapTiles {
 				else if ((k & FLOW) != 0) b = tile(loadFlow(z, x, y), true);
 				else b = load(looks[(int) (k >>> LOOK) & 31], z, x, y);
 				ok |= b != null;
+				if ((b != null) && ((k & FLOW) == 0) && (known.put(k, Boolean.TRUE) != null)) b = new Tile(b.bmp, b.at, b.raster, true);
 			} catch (Throwable ex) {
 				if (!logged) YoldaLog.add("Harita karesi alınamadı: " + ex.getClass().getSimpleName());
 				logged = true;
@@ -240,7 +278,7 @@ public final class YoldaMapTiles {
 			if (ok) {
 				failed.remove(k);
 				if (b != null) {
-					cache.put(k, b);
+					(((k & FLOW) != 0) ? flows : cache).put(k, b);
 					made++;
 				}
 			} else failed.put(k, SystemClock.elapsedRealtime());
@@ -269,7 +307,7 @@ public final class YoldaMapTiles {
 
 	@Nullable
 	private static Tile tile(@Nullable Bitmap b, boolean raster) {
-		return (b == null) ? null : new Tile(b, SystemClock.uptimeMillis(), raster);
+		return (b == null) ? null : new Tile(b, SystemClock.uptimeMillis(), raster, false);
 	}
 
 	/** Kareyi çizgi verisinden çizer; veri gelmiyorsa hazır resmini alır. */

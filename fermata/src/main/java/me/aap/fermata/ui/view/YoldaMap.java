@@ -1330,7 +1330,7 @@ public final class YoldaMap extends View {
 		full = YoldaMapTiles.vector();
 		budget = 90;
 		flowShown = 0;
-		flows = 0;
+		flows = cells = held = srcCells = srcHeld = 0;
 		int n, x0, x1, y0, y1;
 		while (true) {
 			n = 1 << z;
@@ -1348,7 +1348,17 @@ public final class YoldaMap extends View {
 		if (!order.isEmpty()) {
 			order.sort((a, b) -> Double.compare(a[0], b[0])); // aracın / ortanın yakını önce
 			missing.clear();
-			for (double[] o : order) missing.add((long) o[4] | YoldaMapTiles.key((int) o[1], (int) o[2], (int) o[3]));
+			int one = look.px * look.px * 2, room = YoldaMapTiles.room(cells * one) - held; // ekrandakiler atılmadan sığacak kadarı istenir
+			int srcOne = sources.isEmpty() ? (300 << 10) : (srcHeld / sources.size()), srcRoom = YoldaMapTiles.sourceRoom(srcCells * srcOne) - srcHeld;
+			for (double[] o : order) {
+				long kind = (long) o[4];
+				if (kind == YoldaMapTiles.SOURCE) {
+					if ((srcRoom -= srcOne) < 0) continue;
+				} else if (kind != YoldaMapTiles.FLOW) {
+					if ((room -= one) < 0) continue;
+				}
+				missing.add(kind | YoldaMapTiles.key((int) o[1], (int) o[2], (int) o[3]));
+			}
 			YoldaMapTiles.want(getContext(), missing);
 		}
 		return fading;
@@ -1390,7 +1400,9 @@ public final class YoldaMap extends View {
 		if ((a != null) && a.raster && full) a = null; // veri yeniden geliyor: hazır resmin yerine çizilsin
 		rf.set(l - .7f, t - .7f, r + .7f, b + .7f);
 		boolean motion = YoldaMotion.motionOn();
-		int alpha = (a == null) ? 0 : !motion ? 255 : (int) Math.min(255, 40 + (now - a.at) * 1.1f);
+		cells++;
+		if (a != null) held += a.bmp.getAllocationByteCount();
+		int alpha = (a == null) ? 0 : (!motion || a.back) ? 255 : (int) Math.min(255, 40 + (now - a.at) * 1.1f);
 		if (alpha < 255) parent(c, z, xx, y);
 		if (a == null) order.add(new double[]{far, z, xx, y, look.key});
 		else {
@@ -1404,18 +1416,36 @@ public final class YoldaMap extends View {
 			long sk = YoldaMapTiles.key(z - up, xx >> up, y >> up);
 			if (seen.add(sk)) {
 				YoldaVector.Tile v = YoldaMapTiles.source(z - up, xx >> up, y >> up);
-				if (v != null) sources.add(new YoldaMapLabels.Source(v, z - up, x >> up, y >> up));
+				srcCells++;
+				if (v != null) {
+					srcHeld += v.bytes + 256;
+					sources.add(new YoldaMapLabels.Source(v, z - up, x >> up, y >> up));
+				}
 				else order.add(new double[]{far + 1e5, z - up, xx >> up, y >> up, YoldaMapTiles.SOURCE});
 			}
 		}
-		if (!fl || (z < 6)) return;
-		if (driving && ((far > Math.max(w, h) * .75) || (flows++ >= 14))) return; // sürerken yalnız yakındaki yollar: bellek haritanın kendisine kalsın
+		if (!flow || (z < 6)) return;
+		long now2 = now - YoldaMapTiles.FLOW_KEEP;
 		YoldaMapTiles.Tile f = YoldaMapTiles.get(YoldaMapTiles.FLOW | YoldaMapTiles.key(z, xx, y));
-		if ((f == null) || (now - f.at > YoldaMapTiles.FLOW_FRESH)) order.add(new double[]{1e6 + far, z, xx, y, YoldaMapTiles.FLOW}); // önce haritanın kendisi
-		if (f == null) return;
+		if ((f != null) && (f.at < now2)) f = null; // çok eski trafik yanıltır
+		// yeni istek: anahtar varsa ve (sürerken) yalnız yakındaki yollar; gelmiş olan her durumda çizilir, yoksa renkler yanıp sönüyordu
+		if (fl && ((f == null) || (now - f.at > YoldaMapTiles.FLOW_FRESH)) && (!driving || ((far <= Math.max(w, h) * .75) && (flows++ < 14))))
+			order.add(new double[]{1e6 + far, z, xx, y, YoldaMapTiles.FLOW}); // önce haritanın kendisi
 		rf.set(l, t, r, b);
-		c.drawBitmap(f.bmp, null, rf, flowPaint);
-		flowShown++;
+		if (f != null) {
+			c.drawBitmap(f.bmp, null, rf, flowPaint);
+			flowShown++;
+			return;
+		}
+		for (int up = 1; (up <= 3) && (z - up >= 6); up++) { // yakınlaşınca yenisi gelene dek eldekinin o parçası
+			f = YoldaMapTiles.get(YoldaMapTiles.FLOW | YoldaMapTiles.key(z - up, xx >> up, y >> up));
+			if ((f == null) || (f.at < now2)) continue;
+			int s2 = f.bmp.getWidth() >> up, mask = (1 << up) - 1;
+			src.set((xx & mask) * s2, (y & mask) * s2, ((xx & mask) + 1) * s2, ((y & mask) + 1) * s2);
+			c.drawBitmap(f.bmp, src, rf, flowPaint);
+			flowShown++;
+			return;
+		}
 	}
 
 	/** Kare gelene dek daha uzak yakınlıktaki karenin o parçası (boş kare görünmesin). */
@@ -1490,6 +1520,8 @@ public final class YoldaMap extends View {
 	}
 
 	private int flowShown;
+	/** Son çizimde ekrana düşen kare ve çizgi verisi sayısı, bellekteki baytları. */
+	private int cells, held, srcCells, srcHeld;
 
 	/** Test: son çizimde trafiği görünen kare sayısı. */
 	@androidx.annotation.VisibleForTesting

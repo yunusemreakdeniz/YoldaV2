@@ -8,7 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(453, "28 Aralık", List.of("Yola çıkmadan önce yolun bütün dönüşlerini sırayla gör (Adımlar); birine dokununca harita oraya yakından bakar",
+			new Note(453, "28 Aralık", List.of("Haritada parlama gidip gelmiyor: duran harita olduğu gibi durur, trafik renkleri yakınlaşınca kaybolmaz",
+					"Yola çıkmadan önce yolun bütün dönüşlerini sırayla gör (Adımlar); birine dokununca harita oraya yakından bakar",
 					"Uygulama ekrandan çekilince gizli sayfalar ve görseller bellekten bırakılır: Android arka planda daha geç kapatır")),
 			new Note(452, "28 Aralık", List.of("Frekans çizgisinde kenardaki adlar yarım kesilmez, yumuşakça solar; dar ekranda üç istasyon görünür",
 					"Aynı istasyon başka adresle çalınca çizgideki yeri değişmez")),
