@@ -178,7 +178,8 @@ final class YoldaCardMap extends FrameLayout {
 		int[] cl = {YoldaStyle.alpha(c, .94f), YoldaStyle.alpha(c, .74f), YoldaStyle.alpha(c, 0)};
 		shade.setShader(wide() ? new LinearGradient(0, 0, w, 0, cl, at, Shader.TileMode.CLAMP) : new LinearGradient(0, 0, 0, h, cl, at, Shader.TileMode.CLAMP));
 		float ft = Math.max(1, footer * 1.7f);
-		foot.setShader(new LinearGradient(0, h - ft, 0, h, YoldaStyle.alpha(c, 0), YoldaStyle.alpha(c, .8f), Shader.TileMode.CLAMP));
+		foot.setShader(new LinearGradient(0, h - ft, 0, h, new int[]{YoldaStyle.alpha(c, 0), YoldaStyle.alpha(c, .84f), YoldaStyle.alpha(c, .92f)},
+				new float[]{0, .40f, 1}, Shader.TileMode.CLAMP));
 		placed = false;
 		post(this::update);
 	}
