@@ -250,8 +250,8 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			origParent = p;
 			origIndex = p.indexOfChild(v);
 			origLp = v.getLayoutParams();
-			p.removeView(v);
-			target.addView(v, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
+			if (!me.aap.fermata.ui.view.YoldaPerch.move(v, target, 0, new android.widget.FrameLayout.LayoutParams(-1, -1)))
+				me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: görüntü küçük ekrana pencereden ayrılarak geçti");
 			v.setVisibility(View.VISIBLE);
 			moved = v;
 			if ((v == web) && (web instanceof YoutubeWebView yw)) yw.yoldaSmall(true);
@@ -321,8 +321,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 				yw.yoldaMoving();
 				yw.yoldaSmall(false);
 			}
-			if (v.getParent() instanceof ViewGroup cur) cur.removeView(v);
-			p.addView(v, Math.min(origIndex, p.getChildCount()), origLp);
+			me.aap.fermata.ui.view.YoldaPerch.move(v, p, origIndex, origLp);
 			layers();
 		}
 

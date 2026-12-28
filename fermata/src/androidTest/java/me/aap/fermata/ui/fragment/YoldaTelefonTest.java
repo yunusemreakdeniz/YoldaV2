@@ -129,6 +129,58 @@ public class YoldaTelefonTest {
 		}
 	}
 
+	/**
+	 * Telefondaki kendi videon "CANLI TV" görünüyor, ilerlemesi ve sarması yoktu; telefon dikeye dönünce ana sayfanın üst
+	 * yarısı boş kalıyordu (kullanıcı 28 Ara).
+	 */
+	@Test
+	public void telefonVideosu() throws Exception {
+		java.io.File f = new java.io.File(ctx().getCacheDir(), "yolda_video.mp4");
+		shell("screenrecord --time-limit 6 --size 640x360 /data/local/tmp/yolda_video.mp4");
+		try (ParcelFileDescriptor p = ui().executeShellCommand("cat /data/local/tmp/yolda_video.mp4"); FileInputStream in = new FileInputStream(p.getFileDescriptor());
+				 java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+			byte[] buf = new byte[65536];
+			for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+		}
+		org.junit.Assume.assumeTrue("Deneme videosu çekilemedi: " + f.length(), f.length() > 2000);
+		onMain(a -> {
+			var it = new YoldaMedia.Item(android.net.Uri.fromFile(f), "Tatil videosu", "Kamera", 6000, 0);
+			a.getBody().playItem(YoldaStations.video(a.getLib(), it));
+			return null;
+		});
+		assertTrue("Video açılmadı", waitFor(15_000, () -> onMain(a -> a.getCurrentPlayable() != null)));
+		SystemClock.sleep(1200);
+		shot("tel_kendi_videom");
+		String why = onMain(a -> {
+			var pi = a.getCurrentPlayable();
+			StringBuilder b = new StringBuilder();
+			if (pi == null) return "çalan yok";
+			if (pi.isStream()) b.append("canlı yayın sayılıyor ");
+			if (!pi.isSeekable()) b.append("sarılamıyor ");
+			if (me.aap.fermata.ui.view.YoldaNowPlaying.durationOf(pi) <= 0) b.append("süresi yok ");
+			for (View v : all(a.findViewById(R.id.main_activity)))
+				if ((v instanceof TextView t) && v.isShown() && (t.getText().toString().contains("CANLI") || t.getText().toString().contains("canlı yayın"))) b.append("ekranda \"").append(t.getText()).append("\" ");
+			return b.toString();
+		});
+		assertTrue("Kendi videom: " + why, why.isEmpty());
+		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+		SystemClock.sleep(5000);
+		shot("tel_kendi_videom_dikey");
+		why = onMain(a -> {
+			if (a.getActiveFragmentId() != R.id.home_fragment) return "";
+			View srl = a.getBody().findViewById(R.id.swiperefresh);
+			return a.getBody().isBothMode() || (srl.getTop() > a.getBody().getHeight() / 8) ? "ana sayfanın üstü boş: " + srl.getTop() : "";
+		});
+		assertTrue(why, why.isEmpty());
+	}
+
+	private static List<View> all(View v) {
+		List<View> l = new ArrayList<>();
+		l.add(v);
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) l.addAll(all(g.getChildAt(i)));
+		return l;
+	}
+
 	/** Ana ekrandaki simgenin rengi telefonda Görünüm sayfasından seçilir (araçta bu satır yok). */
 	@Test
 	public void simgeRengiSecilir() {

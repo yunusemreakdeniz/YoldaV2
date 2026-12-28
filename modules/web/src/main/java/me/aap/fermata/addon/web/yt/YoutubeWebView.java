@@ -85,6 +85,22 @@ public class YoutubeWebView extends FermataWebView {
 				"var r = v.play(); if (r && r.catch) r.catch(function(e) { window.__ykErr = e.name + ' ' + e.message; }); })();", null);
 	}
 
+	/** Tarayıcı motoru sayfayı gizli sanıyorsa yeniden değerlendirsin: gizli sayfada video oynatılmaz. */
+	void yoldaNudge() {
+		onPause();
+		onResume();
+		resumeTimers();
+	}
+
+	/** Video hiçbir yolla sürmüyorsa sayfası kaldığı saniyeden yeniden açılır. Video sayfası değilse false. */
+	boolean yoldaReload(long pos) {
+		String u = getUrl();
+		if (!isVideoUrl(u) || u.contains("music.youtube.com")) return false;
+		onResume();
+		reopen(new Video(u, pos, true));
+		return true;
+	}
+
 	/** Video neden sürmedi: sayfa gizli mi, video hazır mı, tarayıcının ret nedeni (tanı günlüğüne; adres yazılmaz). */
 	void yoldaWhy(java.util.function.Consumer<String> to) {
 		evaluateJavascript("(function() { var v = " + PICK_JS + ";" +

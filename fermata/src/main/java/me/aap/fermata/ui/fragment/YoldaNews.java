@@ -13,6 +13,7 @@ final class YoldaNews {
 					"Telefondaki videolar artık canlı yayın sayılmıyor: ilerleme çizgisi, süre, önceki ve sonraki video, tam ekranda 15 saniye geri ve 30 saniye ileri. Kaldığın yerden sürer",
 					"Podcast bölümlerinde de ilerleme ve sarma var; tünelde kesilirse kaldığı yerden devam eder",
 					"Video oynarken telefonu dikeye çevirince ana sayfanın üst yarısı boş kalmıyor",
+					"YouTube videosu ana sayfadaki küçük ekrana geçerken artık hiç kopmuyor, oynamayı sürdürür. Yine de durursa kaldığı yerden yeniden açılır",
 					"Haritada yolların süre baloncukları küçük ekranda üst üste binmiyor")),
 			new Note(448, "28 Aralık", List.of("YouTube videosu ana sayfadaki küçük ekranda bütün alanı kaplar; ad ve düğmeler videonun üstünde durur, birkaç saniye sonra kaybolur",
 					"Ana sayfaya dönerken duran YouTube videosu daha ısrarlı sürdürülür",

@@ -64,6 +64,8 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	/** Bu ana dek sayfanın kendiliğinden durması duraklatma sayılmaz: video sürdürülür (0: yok). */
 	private long holdUntil;
 	private int tries;
+	/** Sürdürülemeyen video için sayfa en son ne zaman yeniden açıldı: art arda açılmasın. */
+	private long reloadAt;
 
 	/**
 	 * Sayfa ekran değiştiriyor (ana sayfaya geçiş, küçük ekrana taşınma, geri dönüş). Görünüm pencereden ayrılınca
@@ -77,7 +79,12 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		boolean byUser = (pausedAt - askedAt < 1500) || (pausedAt - touchedAt < 1200);
 		if (!rolling && !((pausedAt > 0) && (now - pausedAt < 2500) && !byUser)) return;
 		if (inCall()) return;
-		holdUntil = now + 12000;
+		hold();
+	}
+
+	/** Video sürsün: durursa yeniden oynatılır. */
+	private void hold() {
+		holdUntil = android.os.SystemClock.elapsedRealtime() + 12000;
 		tries = 0;
 		if (!rolling) again();
 	}
@@ -96,14 +103,33 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 				holdUntil = 0;
 				AudioManager am = (AudioManager) web.getContext().getSystemService(Context.AUDIO_SERVICE);
 				String sound = ((am != null) && am.isMusicActive()) ? ", başka ses çalıyor" : "";
-				web.yoldaWhy(s -> me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: ekran değişince duran video sürdürülemedi (" + s + sound + ")"));
+				web.yoldaWhy(s -> me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: duran video sürdürülemedi (" + s + sound + ")"));
+				long now = android.os.SystemClock.elapsedRealtime();
+				if (!inCall() && sound.isEmpty() && (now - reloadAt > 60000)) reload(now);
+				else paused();
+				return;
+			}
+			if (n == 1) me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: video durdu, sürdürülüyor");
+			if ((n == 3) || (n == 6)) web.yoldaNudge();
+			web.yoldaResume();
+			again();
+		}, (n == 1) ? 150 : (n < 5) ? 700 : 1100);
+	}
+
+	/** Son çare: video sayfası kaldığı saniyeden yeniden açılır; bu arada durdurulduysa açılmaz. */
+	private void reload(long now) {
+		reloadAt = now;
+		web.getPosition().main().onCompletion((pos, err) -> {
+			if (rolling || replaced() || web.yoldaIsDestroyed() || (askedAt > now)) return;
+			if (!web.yoldaReload((pos == null) ? 0 : pos)) {
 				paused();
 				return;
 			}
-			if (n == 1) me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: ekran değişince video durdu, sürdürülüyor");
-			web.play();
-			again();
-		}, (n == 1) ? 150 : (n < 5) ? 700 : 1500);
+			me.aap.fermata.ui.fragment.YoldaLog.add("YouTube: video kaldığı yerden yeniden açılıyor");
+			me.aap.utils.app.App.get().getHandler().postDelayed(() -> { // açılmadıysa oynuyor görünmesin
+				if (!rolling && (reloadAt == now) && (askedAt <= now) && !web.yoldaIsDestroyed()) paused();
+			}, 20000);
+		});
 	}
 
 	@Override
@@ -222,6 +248,12 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	public void start() {
 		askedAt = 0;
 		web.play();
+		// "oynat" dendi ama video başlamadı: ekranda oynuyor görünüp duruk kalmasın, sürdürme yolları denensin
+		if ((current == null) || (current == end) || rolling) return;
+		YoutubeItem was = current;
+		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
+			if (!rolling && (askedAt == 0) && (holdUntil == 0) && (current == was) && !replaced() && !web.yoldaIsDestroyed()) hold();
+		}, 1500);
 	}
 
 	@Override

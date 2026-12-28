@@ -2021,7 +2021,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		addRecord(ctx, art);
 		phArtCoverKey = null;
 		// YouTube görüntüsü (web oynatıcısı) buraya taşınır; üstündeki saydam katman dokununca tam ekran açar
-		phTubeBox = new FrameLayout(ctx);
+		phTubeBox = new me.aap.fermata.ui.view.YoldaPerch(ctx); // YouTube sayfası buraya pencereden ayrılmadan geçer
 		phTubeBox.setVisibility(View.GONE);
 		phTubeBox.setClipToOutline(true);
 		phTubeBox.setOutlineProvider(new android.view.ViewOutlineProvider() {
@@ -2659,7 +2659,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phRecord = null;
 		if (wide) addRecord(ctx, art);
 		phArtCoverKey = null;
-		phTubeBox = new FrameLayout(ctx);
+		phTubeBox = new me.aap.fermata.ui.view.YoldaPerch(ctx); // YouTube sayfası buraya pencereden ayrılmadan geçer
 		phTubeBox.setVisibility(View.GONE);
 		View tubeTap = new View(ctx);
 		tubeTap.setClickable(true);
@@ -4797,7 +4797,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		String id = (pi != null) ? pi.getId() : (restNow != null) ? restNow.id() : null;
 		phStrip.show(a.getLib(), l, id);
 		if ((phStation == null) && (phNowIcon != null)) phNowIcon.setAlpha(1f); // istasyon listede bulunamazsa simge durur
-		if ((id == null) || id.equals(phStationId) || !(phNowPlate instanceof FrameLayout plate)) return;
+		if ((id == null) || id.equals(phStationId) || (phNowPlate == null)) return;
+		FrameLayout plate = phNowPlate;
 		for (MediaLib.PlayableItem p : l) {
 			if (!p.getId().equals(id)) continue;
 			phStationId = id;

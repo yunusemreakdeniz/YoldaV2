@@ -3119,6 +3119,21 @@ public class YoldaCarSimTest {
 		boolean on = waitFor(30_000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying()));
 		org.junit.Assume.assumeTrue("Deneme videosu bu emülatörde oynamadı: " + tubeJs("document.querySelector('video') ? document.querySelector('video').currentSrc : 'video yok'"), on);
 		List<String> fails = new ArrayList<>();
+		// sayfa küçük ekrana pencereden kopmadan geçmeli: kopunca tarayıcı motoru videoyu durduruyor (telefon, 28 Ara)
+		int[] torn = {0};
+		onMain(a -> {
+			for (String id : new String[]{"ytWebView", "ytVideoView"}) ((View) tubeView(a, id)).addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+				@Override
+				public void onViewAttachedToWindow(View v) {
+				}
+
+				@Override
+				public void onViewDetachedFromWindow(View v) {
+					torn[0]++;
+				}
+			});
+			return null;
+		});
 		onMain(a -> a.showFragment(R.id.home_fragment));
 		android.os.SystemClock.sleep(3000);
 		shot("youtube_kucuk_dugmeler"); // ad ve düğmeler videonun üstünde, birazdan kaybolur
@@ -3148,6 +3163,7 @@ public class YoldaCarSimTest {
 		android.os.SystemClock.sleep(4000);
 		shot("youtube_kucukten_donus");
 		look = tubeJs("getComputedStyle(document.getElementById('baslik')).visibility + ' ' + document.querySelector('video').paused");
+		if (torn[0] > 0) fails.add("görüntü taşınırken pencereden koptu: " + torn[0]);
 		if (!look.contains("visible false")) fails.add("dönünce sayfa eski hâline gelmedi ya da video durdu: " + look);
 		if (onMain(a -> tubeView(a, "ytVideoView").isShown())) { // tam ekrandaysa kenar ışığı yanar
 			boolean lit = waitFor(12_000, () -> onMain(me.aap.fermata.ui.view.YoldaAmbient::levelForTest) > .9f);
@@ -3165,6 +3181,89 @@ public class YoldaCarSimTest {
 			a.getMediaSessionCallback().onStop();
 			return null;
 		});
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	/**
+	 * Tek Cam'da radyo: ortada istasyon ve altında istasyon şeridi, önceki / sonraki düğmeleriyle (kullanıcı onayı 28 Ara). İnternet
+	 * istemez: istasyon "kaldığın yer" olarak durur, "sonraki" şeritteki komşusunu açmaya başlar.
+	 */
+	@Test
+	public void radyoSeridi() {
+		var hist = YoldaPlayHistory.prefsForTest(ctx());
+		String old = hist.getString("l", null);
+		List<YoldaDeck.Card> favs = YoldaFavs.load(ctx());
+		List<String> fails = new ArrayList<>();
+		String[] names = {"TRT FM", "Kral FM", "Süper FM", "Joy Türk", "Power Türk", "Virgin Radio Türkiye"};
+		try {
+			YoldaFavs.setAll(ctx(), new ArrayList<>());
+			for (int i = 0; i < names.length; i++) YoldaFavs.add(ctx(), YoldaDeck.RADIO_STREAM, names[i], "https://yolda.invalid/radyo" + i, null);
+			me.aap.fermata.ui.view.YoldaSky.forced = me.aap.fermata.ui.view.YoldaSky.NONE;
+			for (String[] k : new String[][]{{"800x384", "metal"}, {"870x402", "liquid"}, {"800x384", "lens"}, {"640x480", "metal"}, {"1280x720", "liquid"}}) {
+				String nm = k[0] + "_" + k[1];
+				YoldaPlayHistory.add(ctx(), "yolda:test:radyo", names[1], "Radyo", "https://yolda.invalid/radyo1", 0, 0);
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(7000);
+				shot("radyo_" + nm);
+				String why = onMain(a -> {
+					View r = a.getActiveFragment().getView();
+					float d = r.getResources().getDisplayMetrics().density;
+					View play = byDesc(r, "Oynat / duraklat"), prev = byDesc(r, "Önceki"), next = byDesc(r, "Sonraki"), strip = byDesc(r, "İstasyonlar");
+					StringBuilder b = new StringBuilder();
+					for (View v : new View[]{prev, play, next})
+						if (v == null) b.append("önceki / oynat / sonraki eksik; ");
+						else if ((v.getWidth() < 48 * d - 1) || (v.getHeight() < 48 * d - 1)) b.append("küçük düğme ").append(v.getContentDescription()).append("; ");
+					if (strip == null) return b.append("istasyon şeridi yok").toString();
+					int seen = 0;
+					android.graphics.Rect o = new android.graphics.Rect();
+					for (String n : names) {
+						View c = byDesc(strip, "İstasyon: " + n);
+						if (c == null) b.append(n).append(" şeritte yok; ");
+						else if (c.getGlobalVisibleRect(o) && (o.width() > c.getWidth() * .6f)) {
+							seen++;
+							if ((c.getHeight() < 48 * d - 1) || (o.height() < c.getHeight() - 2)) b.append(n).append(" kesik ya da küçük; ");
+						}
+					}
+					if (seen < 3) b.append("görünen istasyon ").append(seen).append("; ");
+					int[] s = span(strip);
+					if (play != null) {
+						int[] p = span(play);
+						if ((p[0] < s[1] - 1) && (s[0] < p[1] - 1)) b.append("düğmeler şeride biniyor; ");
+					}
+					return b.toString();
+				});
+				if (!why.isEmpty()) fails.add(nm + ": " + why);
+			}
+			onMain(a -> {
+				View n = byDesc(a.getActiveFragment().getView(), "Sonraki");
+				if (n != null) n.performClick();
+				return null;
+			});
+			String[] got = {""};
+			boolean ok = waitFor(8000, () -> onMain(a -> {
+				var pi = me.aap.fermata.media.service.MediaSessionCallback.yoldaOpeningItem();
+				if (pi == null) pi = a.getCurrentPlayable();
+				if (pi != null) got[0] = pi.getName();
+				return names[2].equals(got[0]);
+			}));
+			if (!ok) fails.add("sonraki: " + names[2] + " yerine " + got[0]);
+		} finally {
+			YoldaFavs.setAll(ctx(), favs);
+			hist.edit().putString("l", old).commit();
+			me.aap.fermata.ui.view.YoldaSky.forced = -1;
+			try {
+				onMain(a -> {
+					a.getMediaSessionCallback().onStop();
+					return null;
+				});
+			} catch (Throwable ignore) {
+			}
+		}
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
