@@ -4708,7 +4708,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private void oneSong(boolean song, @Nullable android.graphics.Bitmap pic) {
 		if (!(oneNow instanceof LinearLayout now) || (oneCol == null) || (phLineSlot == null)) return;
 		boolean side = song && (now.getWidth() >= dp(ONE_SIDE_DP));
-		boolean radio = side && nowRadio;
+		boolean radio = song && nowRadio && (side || (now.getHeight() >= dp(290))); // dar ama uzun alanda (640×480) da şerit sığar
 		if (phMelt != null) {
 			phMelt.set((side && !radio) ? pic : null);
 			if (!radio) phMelt.radio(0, 0, 0, 0);
@@ -4751,7 +4751,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			gap = Math.max(dp(3), Math.min(dp(18), Math.round((room - dp(48 + 66 + 48)) / 2) - dp(4)));
 		} else {
 			(song ? phSongRow : phNowRow).addView(phNowTexts, 1, new LinearLayout.LayoutParams(0, -2, 1f));
-			now.addView(phNowRow, new LinearLayout.LayoutParams(-1, -2));
+			// radyoda önce düğmeler, en altta istasyonlar
+			now.addView(phNowRow, radio ? now.indexOfChild(phLineSlot) : -1, new LinearLayout.LayoutParams(-1, -2));
 		}
 		if (play != null) {
 			play.leftMargin = play.rightMargin = gap;
@@ -4762,8 +4763,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phLineSlot.setVisibility(song ? View.VISIBLE : View.GONE);
 		LinearLayout.LayoutParams sl = (LinearLayout.LayoutParams) phLineSlot.getLayoutParams();
 		sl.height = radio ? stripH(now.getHeight()) : dp(side ? 64 : 46);
-		sl.topMargin = side ? 0 : -dp(12);
-		sl.bottomMargin = side ? 0 : -dp(23);
+		sl.topMargin = radio ? dp(side ? 0 : 6) : side ? 0 : -dp(12);
+		sl.bottomMargin = (side || radio) ? 0 : -dp(23);
 		phLineSlot.setLayoutParams(sl);
 		if (phProgress != null) {
 			phProgress.setTimes(side);
@@ -4793,8 +4794,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Şeritteki istasyonlar ve büyük logo; {@code id} çalanın (yoksa son dinlenenin) kimliği. */
 	private void showStations(MainActivityDelegate a, @Nullable MediaLib.PlayableItem pi) {
 		if (!oneRadio || (phStrip == null)) return;
-		List<MediaLib.PlayableItem> l = stationRing(a, pi);
-		String id = (pi != null) ? pi.getId() : (restNow != null) ? restNow.id() : null;
+		MediaLib.PlayableItem cur = shownStation(a, pi);
+		List<MediaLib.PlayableItem> l = YoldaStations.ring(a.getContext(), a.getLib(), cur);
+		String id = (cur != null) ? cur.getId() : null;
 		phStrip.show(a.getLib(), l, id);
 		if ((phStation == null) && (phNowIcon != null)) phNowIcon.setAlpha(1f); // istasyon listede bulunamazsa simge durur
 		if ((id == null) || id.equals(phStationId) || (phNowPlate == null)) return;
@@ -4816,14 +4818,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		return Math.max(dp(66), Math.min(dp(96), nowH - dp(152)));
 	}
 
-	private List<MediaLib.PlayableItem> stationRing(MainActivityDelegate a, @Nullable MediaLib.PlayableItem pi) {
+	/** Oynatıcıda görünen istasyon: çalan, yoksa son dinlenen. */
+	@Nullable
+	private MediaLib.PlayableItem shownStation(MainActivityDelegate a, @Nullable MediaLib.PlayableItem pi) {
 		MediaLib.PlayableItem cur = pi;
 		YoldaPlayHistory.Entry e = restNow;
 		if ((cur == null) && (e != null)) { // duran radyo: listedekiyse kendisi, internetten açıldıysa adresiyle
 			if (e.url() != null) cur = YoldaStreamItem.create(a.getLib(), e.url(), e.name(), null, null);
 			else for (MediaLib.PlayableItem p : radioChannels) if (p.getId().equals(e.id())) cur = p;
 		}
-		return YoldaStations.ring(a.getContext(), a.getLib(), cur);
+		return cur;
 	}
 
 	/** Geniş düzende kapağın oynatıcıdaki payı; dar araç ekranında düğmelere yer kalsın diye biraz az. */
@@ -4870,6 +4874,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		int s = Math.min(phSongRow.getHeight(), Math.round(phSongRow.getWidth() * .46f));
 		if (s < dp(48)) return;
+		if (oneRadio && (phStation != null) && (phStation.getLayoutParams().width != s)) {
+			phStation.getLayoutParams().width = phStation.getLayoutParams().height = s;
+			phStation.requestLayout();
+		}
 		LinearLayout.LayoutParams l = (LinearLayout.LayoutParams) phNowPlate.getLayoutParams();
 		// satırdan az kısaysa üstü yan camlarla aynı çizgide; çok kısaysa (uzun ekran) ortada
 		int g = (s > phSongRow.getHeight() * .8f) ? Gravity.TOP : Gravity.CENTER_VERTICAL;
@@ -14023,7 +14031,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			return;
 		}
 		if ((a.getCurrentPlayable() == null) && nowRadio && (restNow != null)) { // duran radyo: şeritteki komşusu
-			MediaLib.PlayableItem n = YoldaStations.neighbour(stationRing(a, null), restNow.id(), dir, MediaLib.PlayableItem::getId);
+			MediaLib.PlayableItem at = shownStation(a, null), n = (at == null) ? null : YoldaStations.next(a.getContext(), a.getLib(), at, dir);
 			if (n != null) a.getBody().playItem(n);
 			return;
 		}
