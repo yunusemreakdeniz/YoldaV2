@@ -136,6 +136,15 @@ public class MainActivity extends SplitCompatActivityBase
 		activeInstance = null;
 	}
 
+	/** Yolda: ekrandan çekilince yapılacaklar. onTrimMemory(UI_HIDDEN) müzik / dinleme servisi açıkken gelmediğinden burada. */
+	@Override
+	protected void onStop() {
+		super.onStop();
+		if (isChangingConfigurations()) return;
+		me.aap.fermata.ui.fragment.YoldaMemWatch.tidySoon();
+		me.aap.fermata.ui.view.YoldaIcon.leave();
+	}
+
 	@Override
 	public boolean isCarActivity() {
 		return false;

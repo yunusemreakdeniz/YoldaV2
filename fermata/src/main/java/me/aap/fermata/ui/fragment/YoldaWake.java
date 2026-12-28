@@ -75,7 +75,10 @@ public final class YoldaWake {
 	/** Ekran kapandı: ona bağlı dinleyici sahipliği bırakılır. */
 	public static void forget(MainActivityDelegate a) {
 		visible.remove(a);
-		if (carOwner == a) carOwner = null;
+		if (carOwner == a) {
+			carOwner = null;
+			me.aap.fermata.ui.view.YoldaIcon.leave(); // araçtayken ertelenen simge
+		}
 		if (owner == a) owner = (carOwner != null) ? carOwner : null;
 		releaseIfHidden(a.getContext());
 	}
@@ -95,6 +98,11 @@ public final class YoldaWake {
 	/** Yolda ne telefonda ne araçta ekranda. */
 	public static boolean hidden() {
 		return !allowed();
+	}
+
+	/** Araç ekranı bağlı. */
+	static boolean inCar() {
+		return carOwner != null;
 	}
 
 	/** Ekran öne geldi: dinlemeye izin ver ve başla (açıksa). */

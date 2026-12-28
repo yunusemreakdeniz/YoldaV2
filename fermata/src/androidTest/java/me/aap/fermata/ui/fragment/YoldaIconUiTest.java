@@ -13,6 +13,10 @@ import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.os.ParcelFileDescriptor;
 
+import android.os.SystemClock;
+
+import androidx.lifecycle.Lifecycle;
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -22,10 +26,13 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import me.aap.fermata.ui.activity.MainActivity;
+import me.aap.fermata.ui.activity.YoldaActivity;
 import me.aap.fermata.ui.view.YoldaIcon;
 
 /** Telefonun ana ekranındaki simge: hangi renk seçilirse seçilsin tam bir simge olmalı ve uygulamayı açmalı. */
@@ -33,6 +40,35 @@ import me.aap.fermata.ui.view.YoldaIcon;
 public class YoldaIconUiTest {
 	private static Context ctx() {
 		return InstrumentationRegistry.getInstrumentation().getTargetContext();
+	}
+
+	/**
+	 * Gerçek telefonda görülen hata: servis açıkken Android "ekrandan çekildin" bildirimini göndermiyor, simge hiç
+	 * değişmiyordu. Test altında da gelmediği için eski kod burada düşer.
+	 */
+	@Test
+	public void ekrandanCikincaVeSecinceDegisir() {
+		me.aap.fermata.ui.activity.MainActivityDelegate.skipSetupThisRun = true;
+		try (ActivityScenario<MainActivity> s = ActivityScenario.launch(YoldaActivity.TYPE)) {
+			SystemClock.sleep(4000);
+			YoldaIcon.select(ctx(), 1 + Arrays.asList(YoldaIcon.IDS).indexOf("bakir"));
+			assertTrue("Ekrandayken kendiliğinden değişmez: " + YoldaIcon.state(ctx()), YoldaIcon.state(ctx()).startsWith("Mavi"));
+			InstrumentationRegistry.getInstrumentation().getUiAutomation()
+					.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
+			long end = SystemClock.uptimeMillis() + 15_000;
+			while (!"Bakır".equals(YoldaIcon.state(ctx())) && (SystemClock.uptimeMillis() < end)) SystemClock.sleep(200);
+			assertEquals("Bakır", YoldaIcon.state(ctx()));
+			ctx().startActivity(new Intent(ctx(), YoldaActivity.TYPE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+			SystemClock.sleep(4000);
+			YoldaIcon.select(ctx(), 1 + Arrays.asList(YoldaIcon.IDS).indexOf("gul")); // elle seçim: uygulama açıkken hemen
+			assertTrue(YoldaIcon.apply(ctx()));
+			assertEquals("Gül", YoldaIcon.state(ctx()));
+			SystemClock.sleep(12_000); // Android paket değişikliğini en geç 10 sn'de duyurur
+			assertEquals("Simge değişince uygulama kapanmamalı", Lifecycle.State.RESUMED, s.getState());
+		} finally {
+			YoldaIcon.select(ctx(), 0);
+			YoldaIcon.set(ctx(), "mavi");
+		}
 	}
 
 	@Test

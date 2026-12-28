@@ -3950,7 +3950,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		// Yolda tanı günlüğü: çökmeleri ve açılışları kaydet (araçta yeniden başlama nedenini bulmak için)
 		me.aap.fermata.ui.fragment.YoldaLog.install(getContext());
 		me.aap.fermata.ui.fragment.YoldaLog.add("Açılış: " + (isCarActivity() ? "ARAÇ" : "telefon")
-				+ " · " + me.aap.fermata.BuildConfig.VERSION_NAME);
+				+ " · " + me.aap.fermata.BuildConfig.VERSION_NAME + " · simge " + me.aap.fermata.ui.view.YoldaIcon.state(getContext()));
 		// araç tanısı kurulumun başında zamanlanır: kurulum yarıda kalsa da (hata) satır yazılsın
 		if (isCarActivity()) App.get().getHandler().postDelayed(this::yoldaCarDiag, 3000);
 		a.setContentView(getLayout());
@@ -3961,9 +3961,6 @@ public class MainActivityDelegate extends ActivityDelegate
 			public void onTrimMemory(int level) {
 				if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
 					me.aap.fermata.ui.fragment.YoldaMemWatch.tidySoon();
-					App.get().getHandler().postDelayed(() -> { // araçta ya da geri dönüldüyse simgeye dokunulmaz
-						if (me.aap.fermata.ui.fragment.YoldaWake.hidden()) me.aap.fermata.ui.view.YoldaIcon.apply(App.get());
-					}, 1500);
 				}
 				if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
 					me.aap.fermata.ui.fragment.YoldaLog.add("Bellek azaldı (düzey " + level + ", kullanılan "

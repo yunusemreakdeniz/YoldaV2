@@ -644,7 +644,9 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		if (!a.isCarActivity()) l.add(choice(ctx, R.drawable.yi_phone, "Telefondaki simge", me.aap.fermata.ui.view.YoldaIcon.options(),
 				me.aap.fermata.ui.view.YoldaIcon.selected(ctx), me.aap.fermata.ui.view.YoldaIcon.arts(ctx), w -> {
 					me.aap.fermata.ui.view.YoldaIcon.select(ctx, w);
-					YoldaStyle.toast(ctx, "Simge, uygulamadan çıkınca değişir");
+					// elle seçim hemen uygulanır; araç bağlıyken Android Auto uygulamayı yeniden yüklemesin diye bekler
+					YoldaStyle.toast(ctx, YoldaWake.inCar() ? "Simge, araç ayrılınca değişir" : me.aap.fermata.ui.view.YoldaIcon.apply(ctx)
+							? "Ana ekrandaki simge değişti" : "Telefon simgeyi değiştirmeye izin vermedi");
 				}));
 		int idle = YoldaIdleClock.minutes(ctx);
 		l.add(line(ctx, R.drawable.yi_clock, 0, "Bekleme saati", (idle == 0) ? "Kapalı" : (idle + " dakika dokunulmazsa · "
