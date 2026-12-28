@@ -111,8 +111,19 @@ public class YoldaMapHandTest {
 		SystemClock.sleep(400);
 	}
 
+	/** CI emülatöründe sistem animasyonları kapalı; harita o zaman bilerek akmaz. */
+	private static void motion(float scale) throws Exception {
+		android.animation.ValueAnimator.class.getMethod("setDurationScale", float.class).invoke(null, scale);
+	}
+
+	@org.junit.After
+	public void still() throws Exception {
+		motion(0);
+	}
+
 	@Test
-	public void hizliKaydirincaAkarVeDurur() {
+	public void hizliKaydirincaAkarVeDurur() throws Exception {
+		motion(1);
 		send(MotionEvent.ACTION_DOWN, 600, 240);
 		for (int i = 1; i <= 8; i++) {
 			SystemClock.sleep(8);

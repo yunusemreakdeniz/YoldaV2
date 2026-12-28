@@ -1215,7 +1215,8 @@ public class NavFragment extends MainActivityFragment {
 	private void placeFacts(Context ctx, LinearLayout info, int after) {
 		if (spot == null) return;
 		YoldaHours.State h = YoldaHours.at(spot.hours(), java.time.LocalDateTime.now(), after);
-		if (h != null) fact(ctx, info, R.drawable.yi_clock, tone(h), h.text());
+		int rest = (h == null) ? -1 : h.text().indexOf(" · "); // ilk bölümü adın altında yazıyor
+		if (rest > 0) fact(ctx, info, R.drawable.yi_clock, tone(h), h.text().substring(rest + 3, rest + 4).toUpperCase(new Locale("tr")) + h.text().substring(rest + 4));
 		String no = spot.phone(), name = spot.name();
 		if (no != null) info.addView(YoldaKit.row(ctx, R.drawable.yi_call, accent(ctx), "Ara", no, null,
 				v -> YoldaCalls.call(getActivityDelegate(), new YoldaCalls.Contact(name, no.replaceAll("[^0-9+]", ""), null))));
