@@ -261,7 +261,7 @@ public final class YoldaGlow extends Drawable {
 	}
 
 	private void apply() {
-		if (alert != 0) aim(YoldaKokpitPalette.blend(alert, base, .45f), YoldaKokpitPalette.blend(alert, base, .60f));
+		if (alert != 0) aim(towards(alert | 0xFF000000, base, .45f), towards(alert | 0xFF000000, base, .60f));
 		else if (metal != null) {
 			YoldaStyle.glowTint = metal.lo();
 			if ((t1 == first1) && (t2 == first2)) return;
