@@ -381,6 +381,18 @@ public class YoldaRouteTest {
 		assertEquals("Yolu uzatmaz", NavFragment.longer(20));
 	}
 
+	/** Otopark: yolun başı uzaktayken sapma sayılmaz; yola çıkınca, uzaklaşınca ve çok uzakta yine sayılır. */
+	@Test
+	public void yolaCikis() {
+		assertEquals(150, YoldaGuide.gap(-1, 150), 0);
+		assertEquals(110, YoldaGuide.gap(150, 110), 0);
+		assertEquals("biraz dolanıyor", 110, YoldaGuide.gap(110, 160), 0);
+		assertEquals("yola çıktı", 0, YoldaGuide.gap(110, 40), 0);
+		assertEquals("uzaklaşıyor", 0, YoldaGuide.gap(110, 175), 0);
+		assertEquals("başka yerde", 0, YoldaGuide.gap(-1, 2000), 0);
+		assertEquals("yoldayken sapma", 0, YoldaGuide.gap(0, 90), 0);
+	}
+
 	@Test
 	public void yolUstu() throws Exception {
 		YoldaRoute.Plan p = plan(); // 1 km doğuya, 1 km kuzeye

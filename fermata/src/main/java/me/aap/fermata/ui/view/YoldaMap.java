@@ -1312,6 +1312,7 @@ public final class YoldaMap extends View {
 				stroke(c, jam(j.level()), 12 * d);
 			}
 			if ((turn != null) && !turn.arrive() && !turn.stop() && (turn.at() > at) && (turn.at() < reach)) arrow(c, pm, at);
+			link(c, pm, at);
 			return false;
 		}
 		float p = YoldaMotion.motionOn() ? Math.min(1, (now - routeAt) / 1100f) : 1, e = 1 - (float) Math.pow(1 - p, 3);
@@ -1329,6 +1330,24 @@ public final class YoldaMap extends View {
 			stroke(c, jam(j.level()), 6 * d);
 		}
 		return p < 1;
+	}
+
+	/** Araç yolda değilse (otopark, sapma) araçtan yola noktalı çizgi. */
+	private void link(Canvas c, double pm, double at) {
+		if (Double.isNaN(meLat)) return;
+		double[] e = YoldaRoute.at(main.plan, at);
+		double s = size(cur.zoom);
+		float x0 = (float) ((wx(meLon) - cur.x) * s), y0 = (float) ((wy(meLat) - cur.y) * s), x1 = (float) ((wx(e[1]) - cur.x) * s), y1 = (float) ((wy(e[0]) - cur.y) * s);
+		float len = (float) Math.hypot(x1 - x0, y1 - y0);
+		if (len < 25 * pm) return;
+		int n = Math.max(2, Math.min(60, Math.round(len / (15 * d))));
+		for (int i = 1; i < n; i++) {
+			float x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+			fill.setColor(0x80000000);
+			c.drawCircle(x, y, 5.5f * d, fill);
+			fill.setColor(light);
+			c.drawCircle(x, y, 4 * d, fill);
+		}
 	}
 
 	public static int jam(int level) {

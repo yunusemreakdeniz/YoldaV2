@@ -71,6 +71,37 @@ public class YoldaIconUiTest {
 		}
 	}
 
+	/** Kullanıcı günlüğü (28 Ara): uygulama arka planda beklemişse açılınca ana ekran gelmeli, bekleme saati değil. */
+	@Test
+	public void donunceBeklemeSaatiAcilmaz() {
+		me.aap.fermata.ui.activity.MainActivityDelegate.skipSetupThisRun = true;
+		android.content.SharedPreferences p = me.aap.fermata.ui.view.YoldaStyle.prefs(ctx());
+		int was = p.getInt("idle_clock_min", -1);
+		p.edit().putInt("idle_clock_min", 1).commit();
+		try (ActivityScenario<MainActivity> s = ActivityScenario.launch(YoldaActivity.TYPE)) {
+			SystemClock.sleep(3000);
+			InstrumentationRegistry.getInstrumentation().getUiAutomation()
+					.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
+			SystemClock.sleep(2500);
+			me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+			SystemClock.sleep(4500); // arka planda da açılmamalı
+			ctx().startActivity(new Intent(ctx(), YoldaActivity.TYPE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+			SystemClock.sleep(6000);
+			boolean[] on = {false, false};
+			s.onActivity(a -> {
+				on[0] = me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(me.aap.fermata.R.id.main_activity));
+				me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+			});
+			assertTrue("Dönünce saat açıldı", !on[0]);
+			SystemClock.sleep(5000);
+			s.onActivity(a -> on[1] = me.aap.fermata.ui.view.YoldaIdleClock.isShowing(a.findViewById(me.aap.fermata.R.id.main_activity)));
+			assertTrue("Süre dolunca saat yine açılmalı", on[1]);
+		} finally {
+			if (was < 0) p.edit().remove("idle_clock_min").commit();
+			else p.edit().putInt("idle_clock_min", was).commit();
+		}
+	}
+
 	@Test
 	public void herRenkteTekSimgeKalir() throws Exception {
 		PackageManager pm = ctx().getPackageManager();

@@ -1889,6 +1889,26 @@ public class YoldaCarSimTest {
 					return ok;
 				});
 				if (!moved) fails.add(nm + ": önerilen yola geçilmedi");
+				// otopark: yolun başı 150 m ötede, yaklaşırken yeniden hesaplanmaz; yola noktalı çizgi çizilir
+				for (int i = 0; i < 5; i++) {
+					double[] q = YoldaRoute.at(p, 890);
+					double side = Math.toRadians(q[2] + 90), m = 150 - i * 8;
+					boolean first = i == 0;
+					onMain(a -> {
+						if (first) YoldaGuide.start(a.getContext(), p, "Ev");
+						YoldaGuide.feed(a.getContext(), q[0] + m * Math.cos(side) / 111_320, q[1] + m * Math.sin(side) / (111_320 * Math.cos(Math.toRadians(q[0]))), 2, q[2]);
+						return null;
+					});
+					android.os.SystemClock.sleep(700);
+				}
+				if (YoldaGuide.apart() <= 0) fails.add(nm + ": yola çıkış uzaklığı yok");
+				if (YoldaGuide.rerouting()) fails.add(nm + ": otoparkta yol yeniden hesaplandı");
+				navShot(nm + "_4otopark", "DRIVE", fails);
+				onMain(a -> {
+					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 890)[0], YoldaRoute.at(p, 890)[1], 14, -1);
+					return null;
+				});
+				if (YoldaGuide.apart() != 0) fails.add(nm + ": yola çıkınca noktalı çizgi kalktı sayılmadı");
 				if (!onMain(a -> YoldaGuide.active() && (Math.abs(YoldaGuide.progress() - 890) < 40))) fails.add(nm + ": konum yola oturmadı " + YoldaGuide.progress());
 				onMain(a -> a.showFragment(R.id.home_fragment));
 				android.os.SystemClock.sleep(1800);

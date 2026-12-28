@@ -217,6 +217,21 @@ public final class YoldaIdleClock extends View {
 		lastTouch = SystemClock.elapsedRealtime();
 	}
 
+	/** Uygulama ekrandan çekildiği an (0: bu süreçte daha hiç açılmadı). */
+	private static long goneAt;
+
+	/**
+	 * Uygulamaya dönüldü: süre baştan. Arka planda geçen dakikalar da sayılıyor, uygulama açılır açılmaz saat geliyordu
+	 * (günlük 28 Ara 09:53). Ekran dönmesi ve yeniden kurulma (1,5 sn'den kısa) sayılmaz.
+	 */
+	@Override
+	protected void onWindowVisibilityChanged(int v) {
+		super.onWindowVisibilityChanged(v);
+		long now = SystemClock.elapsedRealtime();
+		if (v != VISIBLE) goneAt = now;
+		else if ((goneAt == 0) || (now - goneAt > 1500)) touched();
+	}
+
 	// ---- kurulum ----
 
 	/**
@@ -286,6 +301,7 @@ public final class YoldaIdleClock extends View {
 			return;
 		}
 		// açılırken: konuşma sürüyorsa bekle (kapatmaz; yalnız açılmayı erteler)
+		if (!a.isCarActivity() && (getWindowVisibility() != VISIBLE)) return; // telefonda arka planda açılmaz
 		if ((why == null) && !YoldaSpeak.isSpeaking() && (now - lastTouch >= min * 60_000L)) show();
 	}
 

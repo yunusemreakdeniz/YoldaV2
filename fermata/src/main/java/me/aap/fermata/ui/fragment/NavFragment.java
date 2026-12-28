@@ -2040,6 +2040,15 @@ public class NavFragment extends MainActivityFragment {
 			}
 		}
 		turnDist.setText(YoldaRoute.dist((s == null) ? YoldaGuide.left() : (s.at() - at)));
+		int apart = YoldaGuide.apart();
+		if (apart > 0) { // otopark, site içi: yolun başına noktalı çizgi götürür
+			shownStep = null;
+			turnDist.setText(YoldaRoute.dist(apart));
+			turnRoad.setText("Önce yola çık");
+			turnThen.setVisibility(View.GONE);
+			if (turnGate != null) turnGate.setVisibility(View.GONE);
+			if (lanes != null) lanes.setVisibility(View.GONE);
+		}
 		eta.setText(YoldaRoute.arrive(YoldaGuide.seconds()));
 		left.setText(YoldaRoute.time(YoldaGuide.seconds()) + "   " + YoldaRoute.dist(YoldaGuide.left()));
 		YoldaRoute.Cam c = YoldaGuide.cam();

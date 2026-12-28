@@ -44,6 +44,12 @@ public final class YoldaGuide {
 	private static double speed, shown = -1, offLat, offLon, offHead;
 	private static long fixAt, frameAt, routeAt;
 	private static boolean busy, offRoute;
+	/**
+	 * Yolun başı uzaktaysa (otopark, site içi) aracın yola şimdiye dek en çok yaklaştığı uzaklık (m); 0: yolda, -1: yeni yol,
+	 * daha ölçülmedi. Böyleyken sapma sayılmaz: her 15 sn'de aynı yol yeniden hesaplanıyordu (günlük 28 Ara 09:39).
+	 */
+	private static double gap = -1;
+	private static int apart;
 	/** Yolculuk Google Haritalar'da da sürüyor: ses onda, burada yalnız harita ve kartlar. */
 	private static boolean follow;
 	/** Son söylenen dönüş ve kademesi. */
@@ -171,6 +177,8 @@ public final class YoldaGuide {
 		speed = 0;
 		shown = -1;
 		offRoute = false;
+		gap = -1;
+		apart = 0;
 		saidStep = null;
 		saidLevel = 0;
 		stopDone = false;
@@ -253,7 +261,10 @@ public final class YoldaGuide {
 		frameAt = now;
 		if ((shown < 0) || (Math.abs(est - shown) > 250)) shown = est;
 		else shown += (est - shown) * Math.min(1, dt * 3);
-		if (offRoute) return new double[]{offLat, offLon, (offHead >= 0) ? offHead : 0, at, 0};
+		if (offRoute || (apart > 0)) {
+			double[] r = ((roamAt != 0) && (now - roamAt < 10_000)) ? roam(now) : null; // saniyede bir sıçramasın, aksın
+			return (r != null) ? new double[]{r[0], r[1], r[2], at, r[4]} : new double[]{offLat, offLon, (offHead >= 0) ? offHead : 0, at, 0};
+		}
 		double[] a = YoldaRoute.at(p, shown), b = YoldaRoute.at(p, Math.min(p.meters(), shown + 14));
 		double hd = (p.meters() - shown > 14) ? YoldaRadarCore.bearing(a[0], a[1], b[0], b[1]) : a[2];
 		return new double[]{a[0], a[1], hd, shown, speed + ((Math.abs(est - shown) > 1) ? 1 : 0)};
@@ -295,6 +306,19 @@ public final class YoldaGuide {
 		if ((halt != null) && reached(halt, YoldaRadarCore.dist(la, lo, halt.lat(), halt.lon()), sp, s.off() <= OFF, s.at())) {
 			stopDone = true;
 			YoldaLog.add("Yol tarifi: durağa varıldı");
+		}
+		gap = gap(gap, s.off());
+		apart = (gap > 0) ? (int) Math.round(s.off()) : 0;
+		if (apart > 0) {
+			off = 0;
+			offRoute = false;
+			at = s.at();
+			offLat = la;
+			offLon = lo;
+			offHead = head;
+			publish(ctx);
+			changed();
+			return;
 		}
 		if (s.off() > OFF) {
 			offRoute = true;
@@ -539,12 +563,26 @@ public final class YoldaGuide {
 		shown = -1;
 		fixAt = 0;
 		offRoute = false;
+		gap = -1;
+		apart = 0;
 		saidStep = null;
 		routeAt = SystemClock.elapsedRealtime();
 		YoldaRoute.Step s = YoldaRoute.next(p, at);
 		say(ctx, lead + ((s != null) ? YoldaRoute.say(s, round(s.at() - at)) : ""));
 		if (s != null) level(s, s.at() - at);
 		publish(ctx);
+	}
+
+	/** Yola daha çıkılmadıysa en yakın geçiş (m); yoldaysa, çok uzaksa ya da yeniden uzaklaşıyorsa 0 (sapma sayılır). */
+	static double gap(double was, double off) {
+		if (was < 0) return ((off > OFF) && (off < 400)) ? off : 0;
+		if ((was == 0) || (off <= OFF) || (off > was + 60)) return 0;
+		return Math.min(was, off);
+	}
+
+	/** Yola çıkmaya kalan (m, kuş uçuşu); 0: zaten yolda. */
+	public static int apart() {
+		return (plan == null) ? 0 : apart;
 	}
 
 	private static void reroute(Context ctx, double la, double lo, double head) {
@@ -631,7 +669,7 @@ public final class YoldaGuide {
 		YoldaRoute.Step s = next();
 		if (p == null) return;
 		int m = (s == null) ? left() : (s.at() - at);
-		String what = offRoute ? "Yol yeniden hesaplanıyor" : (s == null) ? label
+		String what = offRoute ? "Yol yeniden hesaplanıyor" : (apart > 0) ? ("Yola çık, " + YoldaRoute.dist(apart)) : (s == null) ? label
 				: s.arrive() ? ("Hedef: " + label) : (YoldaRoute.verb(s) + (s.road().isEmpty() ? "" : (" · " + s.road())));
 		YoldaMapsNav.own(YoldaRoute.dist(m), m, what, YoldaRoute.time(seconds()) + " · " + YoldaRoute.dist(left()) + " · varış "
 				+ YoldaRoute.arrive(seconds()), (s == null) ? null : YoldaTurn.bitmap(ctx, s));

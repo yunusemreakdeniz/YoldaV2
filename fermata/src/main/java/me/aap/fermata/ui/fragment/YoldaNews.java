@@ -8,6 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(440, "28 Aralık", List.of("Otoparktan ya da site içinden çıkarken yol yeniden yeniden hesaplanmıyor: haritada araçtan yola noktalı çizgi ve kalan uzaklık görünür",
+					"Yoldan sapınca araç haritada sıçramadan akar", "Uygulamaya dönünce bekleme saati hemen açılmıyor")),
 			new Note(439, "28 Aralık", List.of("Ev, İş ve park ettiğin araç haritada simgeyle durur, dokununca yol tarifi açılır",
 					"Sürerken harita bakışını seç: eğik, düz ya da kuzey yukarı (Navigasyon seçenekleri)")),
 			new Note(438, "28 Aralık", List.of("Harita elle daha rahat: hızlı kaydırınca akar, iki parmakla döner ve eğilir, iki kez dokunup sürükleyince tek parmakla yakınlaşır, iki parmakla dokununca uzaklaşır",
