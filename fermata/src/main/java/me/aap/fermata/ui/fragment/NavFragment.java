@@ -2241,7 +2241,7 @@ public class NavFragment extends MainActivityFragment {
 		LinearLayout p = panel;
 		if (p == null) return;
 		p.removeAllViews();
-		p.addView(head(ctx, "Navigasyon seçenekleri"));
+		p.addView(head(ctx, "Seçenekler"));
 		LinearLayout l = YoldaKit.vbox(ctx);
 		p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
 		l.addView(YoldaKit.text(ctx, "Eve, İşe, Benzin düğmeleri ve sesli komut neyle açılsın", 14, false, 0xE6FFFFFF));
@@ -2273,13 +2273,13 @@ public class NavFragment extends MainActivityFragment {
 			options();
 		}), 8);
 		YoldaKit.add(l, YoldaKit.text(ctx, "Haritanın rengi", 14, false, 0xE6FFFFFF), 14);
-		YoldaKit.add(l, YoldaKit.segmented(ctx, new String[]{"Koyu", "Açık", "Gündüz açık"}, YoldaMap.tone(ctx), i -> {
+		YoldaKit.add(l, YoldaKit.segmented(ctx, new String[]{"Koyu", "Açık", "Otomatik"}, YoldaMap.tone(ctx), i -> {
 			YoldaMap.setTone(ctx, i);
 			build();
 			options();
 		}), 8);
 		YoldaKit.add(l, YoldaKit.text(ctx, "Sürerken bakış", 14, false, 0xE6FFFFFF), 14);
-		YoldaKit.add(l, YoldaKit.segmented(ctx, new String[]{"Eğik", "Düz", "Kuzey yukarı"}, YoldaMap.angle(ctx), i -> {
+		YoldaKit.add(l, YoldaKit.segmented(ctx, new String[]{"Eğik", "Düz", "Kuzey"}, YoldaMap.angle(ctx), i -> {
 			YoldaMap.setAngle(ctx, i);
 			build();
 			options();
