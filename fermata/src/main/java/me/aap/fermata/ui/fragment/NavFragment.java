@@ -2108,7 +2108,7 @@ public class NavFragment extends MainActivityFragment {
 		}
 		// dönüş yakın değilse öndeki yoğunluk, yakınsa ardındaki dönüş
 		YoldaRoute.Slow z = (along && !wide()) ? null : YoldaRoute.slow(p, at);
-		String jam = ((z != null) && (z.from() - at <= 3000)) ? YoldaRoute.slowText(z, at) : null;
+		String jam = ((z != null) && (z.from() - at <= 3000)) ? YoldaRoute.slowText(z, at).replace(" dk", "\u00a0dk") : null; // satır sayıyla birimi arasından bölünmesin
 		String then = ((jam != null) && ((thenText == null) || ((s != null) && (s.at() - at > 400)))) ? jam : thenText;
 		turnThen.setTag(then != null);
 		if ((then != null) && !then.contentEquals(turnThen.getText())) turnThen.setText(then);

@@ -1944,7 +1944,7 @@ public class YoldaCarSimTest {
 				if (!onMain(a -> {
 					List<TextView> tv = new ArrayList<>();
 					collect(a.getActiveFragment().getView(), tv);
-					for (TextView t : tv) if (t.isShown() && t.getText().toString().endsWith("sonra yol çalışması, +4 dk")) return true;
+					for (TextView t : tv) if (t.isShown() && t.getText().toString().replace('\u00a0', ' ').endsWith("sonra yol çalışması, +4 dk")) return true;
 					return false;
 				})) fails.add(nm + ": öndeki yoğunluk yazmıyor");
 				navShot(nm + "_4trafik", "DRIVE", fails);
