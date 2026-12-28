@@ -3197,7 +3197,7 @@ public class YoldaCarSimTest {
 		String[] names = {"TRT FM", "Kral FM", "Süper FM", "Joy Türk", "Power Türk", "Virgin Radio Türkiye"};
 		try {
 			YoldaFavs.setAll(ctx(), new ArrayList<>());
-			for (int i = 0; i < names.length; i++) YoldaFavs.add(ctx(), YoldaDeck.RADIO_STREAM, names[i], "https://yolda.invalid/radyo" + i, null);
+			for (int i = names.length - 1; i >= 0; i--) YoldaFavs.add(ctx(), YoldaDeck.RADIO_STREAM, names[i], "https://yolda.invalid/radyo" + i, null);
 			me.aap.fermata.ui.view.YoldaSky.forced = me.aap.fermata.ui.view.YoldaSky.NONE;
 			for (String[] k : new String[][]{{"800x384", "metal"}, {"870x402", "liquid"}, {"800x384", "lens"}, {"640x480", "metal"}, {"1280x720", "liquid"}}) {
 				String nm = k[0] + "_" + k[1];

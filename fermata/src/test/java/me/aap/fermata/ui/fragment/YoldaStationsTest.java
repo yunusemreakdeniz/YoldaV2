@@ -20,6 +20,13 @@ public class YoldaStationsTest {
 	}
 
 	@Test
+	public void ayniIstasyonYerindeKalir() {
+		Function<String, String> name = s -> s.substring(1);
+		assertEquals(List.of("1a", "2b", "1c"), YoldaStations.place(List.of("1a", "1b", "1c", "3b"), "2b", name));
+		assertEquals(List.of("2x", "1a"), YoldaStations.place(List.of("1a"), "2x", name));
+	}
+
+	@Test
 	public void komsu() {
 		List<String> l = List.of("a", "b", "c");
 		assertEquals("c", YoldaStations.neighbour(l, "b", 1, ID));

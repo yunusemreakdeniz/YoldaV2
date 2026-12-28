@@ -114,7 +114,10 @@ public final class YoldaStations {
 				else if (YoldaDeck.RADIO_CHANNEL.equals(c.type())) for (PlayableItem p : channels) if (p.getId().equals(c.data())) favs.add(p);
 			}
 			for (PlayableItem p : channels) if (!YoldaChannelOrder.isHidden(ctx, p.getName())) rest.add(p);
-			rest.addAll(played.values());
+			java.util.Set<String> known = new java.util.HashSet<>();
+			for (PlayableItem p : favs) known.add(plain(p.getName()));
+			for (PlayableItem p : rest) known.add(plain(p.getName()));
+			for (PlayableItem p : played.values()) if (known.add(plain(p.getName()))) rest.add(p);
 			base = merge(favs, rest, null, PlayableItem::getId);
 			if (base.size() < ENOUGH) {
 				java.util.Set<String> names = new java.util.HashSet<>();
@@ -128,14 +131,25 @@ public final class YoldaStations {
 		if (cur == null) return base;
 		for (PlayableItem p : base) if (p.getId().equals(cur.getId())) return base;
 		if (!cur.getId().equals(curSig)) {
-			List<PlayableItem> others = new ArrayList<>();
-			for (PlayableItem p : base) if (!plain(p.getName()).equals(plain(cur.getName()))) others.add(p); // aynısı başka adresle
-			withCur = merge(others, List.of(), cur, PlayableItem::getId);
+			withCur = place(base, cur, p -> plain(p.getName()));
 			curSig = cur.getId();
 			if (cur.isStream()) played.put(cur.getId(), cur); // liste yeniden kurulunca da şeritte kalsın
 			base = withCur;
 		}
 		return withCur;
+	}
+
+	/** Çalan, aynı adlı istasyonun (başka adresle) yerine geçer; adı da yoksa başa eklenir. */
+	static <T> List<T> place(List<T> l, T cur, Function<T, String> name) {
+		List<T> r = new ArrayList<>();
+		String n = name.apply(cur);
+		boolean in = false;
+		for (T t : l) {
+			if (!n.equals(name.apply(t))) r.add(t);
+			else if (!in) in = r.add(cur);
+		}
+		if (!in) r.add(0, cur);
+		return r;
 	}
 
 	/** Favoriler, sonra ötekiler; yinelenen yok, çalan listede değilse başta. */
