@@ -2962,6 +2962,13 @@ public class YoldaCarSimTest {
 	private static String navLines(MainActivityDelegate a, ViewGroup over, String mode) {
 		me.aap.fermata.ui.view.YoldaRail r = a.getYoldaRail();
 		StringBuilder o = new StringBuilder();
+		View note = a.findViewById(R.id.main_activity).findViewWithTag("yolda_toast");
+		if ((note != null) && (note.getWidth() > 0) && (r != null) && r.isShown() && (r.getGlass() != null)) {
+			int[] p = new int[2], q = new int[2];
+			note.getLocationOnScreen(p);
+			r.getGlass().getLocationOnScreen(q);
+			if (p[0] < q[0] + r.getGlass().getWidth()) o.append("bilgi yazısı sol sütunun üstünde; ");
+		}
 		if (!me.aap.fermata.ui.view.YoldaStyle.v5Wanted(a.getContext()) || (r == null) || !r.isShown() || (r.getGlass() == null) || (r.getHead() == null)) return "";
 		int[] clock = span(r.getHead()), glass = span(r.getGlass()), mic = span(r.getMicButton());
 		int right = -1;

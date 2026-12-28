@@ -768,6 +768,15 @@ public final class YoldaStyle {
 			lp.constrainedWidth = true; // uzun yazı ekranın dışına taşmasın, ikinci satıra insin
 			lp.leftMargin = lp.rightMargin = Math.round(16 * d);
 			lp.bottomMargin = Math.round((VOICE_DP + VOICE_BOTTOM_DP + 16) * d);
+			YoldaRail rail = v5(ctx) ? a.getYoldaRail() : null;
+			View side = ((rail != null) && rail.isShown()) ? rail.getGlass() : null;
+			if ((side != null) && (side.getWidth() > 0)) { // sol sütunun düğmelerine binmez: sayfanın ortasında, alt satırın hemen üstünde
+				int[] p = new int[2], q = new int[2];
+				side.getLocationOnScreen(p);
+				cl.getLocationOnScreen(q);
+				lp.leftMargin = Math.max(lp.leftMargin, p[0] + side.getWidth() - q[0] - cl.getPaddingLeft() + Math.round(16 * d));
+				lp.bottomMargin = Math.round((INSET + YoldaRail.STRIP_DP + GAP) * d);
+			}
 			t.setTag("yolda_toast");
 			for (int i = cl.getChildCount() - 1; i >= 0; i--) { // önceki yazı varsa hemen kalksın
 				View c = cl.getChildAt(i);

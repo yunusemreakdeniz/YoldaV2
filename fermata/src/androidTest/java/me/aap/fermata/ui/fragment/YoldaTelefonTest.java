@@ -149,19 +149,18 @@ public class YoldaTelefonTest {
 			return null;
 		});
 		assertTrue("Video açılmadı", waitFor(15_000, () -> onMain(a -> a.getCurrentPlayable() != null)));
-		SystemClock.sleep(1200);
+		// duran ekranın kaydı bir iki saniye sürebiliyor: bitmeden hemen bakılır, biterse yeniden açılır
+		String why = "";
+		for (int i = 0; i < 12; i++) {
+			SystemClock.sleep(400);
+			if (i > 0 && onMain(a -> a.getCurrentPlayable() == null)) onMain(a -> {
+				a.getBody().playItem(YoldaStations.video(a.getLib(), new YoldaMedia.Item(android.net.Uri.fromFile(f), "Tatil videosu", "Kamera", 6000, 0)));
+				return null;
+			});
+			why = ownVideo();
+			if (why.isEmpty()) break;
+		}
 		shot("tel_kendi_videom");
-		String why = onMain(a -> {
-			var pi = a.getCurrentPlayable();
-			StringBuilder b = new StringBuilder();
-			if (pi == null) return "çalan yok";
-			if (pi.isStream()) b.append("canlı yayın sayılıyor ");
-			if (!pi.isSeekable()) b.append("sarılamıyor ");
-			if (me.aap.fermata.ui.view.YoldaNowPlaying.durationOf(pi) <= 0) b.append("süresi yok ");
-			for (View v : all(a.findViewById(R.id.main_activity)))
-				if ((v instanceof TextView t) && v.isShown() && (t.getText().toString().contains("CANLI") || t.getText().toString().contains("canlı yayın"))) b.append("ekranda \"").append(t.getText()).append("\" ");
-			return b.toString();
-		});
 		assertTrue("Kendi videom: " + why, why.isEmpty());
 		YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 		SystemClock.sleep(5000);
@@ -172,6 +171,20 @@ public class YoldaTelefonTest {
 			return a.getBody().isBothMode() || (srl.getTop() > a.getBody().getHeight() / 8) ? "ana sayfanın üstü boş: " + srl.getTop() : "";
 		});
 		assertTrue(why, why.isEmpty());
+	}
+
+	private String ownVideo() {
+		return onMain(a -> {
+			var pi = a.getCurrentPlayable();
+			StringBuilder b = new StringBuilder();
+			if (pi == null) return "çalan yok";
+			if (pi.isStream()) b.append("canlı yayın sayılıyor ");
+			if (!pi.isSeekable()) b.append("sarılamıyor ");
+			if (me.aap.fermata.ui.view.YoldaNowPlaying.durationOf(pi) <= 0) b.append("süresi yok ");
+			for (View v : all(a.findViewById(R.id.main_activity)))
+				if ((v instanceof TextView t) && v.isShown() && (t.getText().toString().contains("CANLI") || t.getText().toString().contains("canlı yayın"))) b.append("ekranda \"").append(t.getText()).append("\" ");
+			return b.toString();
+		});
 	}
 
 	private static List<View> all(View v) {
