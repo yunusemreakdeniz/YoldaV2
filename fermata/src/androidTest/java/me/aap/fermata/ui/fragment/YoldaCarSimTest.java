@@ -3228,6 +3228,9 @@ public class YoldaCarSimTest {
 						if (!c.isShown()) continue;
 						if (c.getGlobalVisibleRect(o) && (o.width() > c.getWidth() * .6f)) seen++;
 						if ((c.getHeight() < 48 * d - 1) || (c.getWidth() < 48 * d)) b.append("küçük dokunma alanı; ");
+						float half = ((ViewGroup) c).getChildAt(0) instanceof android.widget.TextView t ? t.getPaint().measureText(t.getText().toString()) / 2f : 0;
+						float at = c.getTranslationX() + c.getWidth() / 2f;
+						if ((Math.abs(at - mid) < mid * .72f) && ((at - half < -d) || (at + half > strip.getWidth() + d))) b.append("yarım ad ").append(c.getContentDescription()).append("; ");
 						if (!c.isSelected()) continue;
 						on = String.valueOf(c.getContentDescription());
 						bold = c.getTranslationX() + c.getWidth() / 2f;

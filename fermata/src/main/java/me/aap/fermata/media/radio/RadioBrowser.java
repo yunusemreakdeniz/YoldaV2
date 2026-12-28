@@ -67,8 +67,13 @@ public final class RadioBrowser {
 			{"Rock", "rock", "metal"}, {"Slow", "slow", "romantic", "love", "chill", "akustik", "acoustic"}, {"Dans", "dance", "electro", "house"},
 			{"Haber", "news", "haber"}, {"Hit", "hit", "top 40", "top40"}, {"Pop", "pop"}};
 
-	/** Etiketlerden ve addan kısa tür; bilinmiyorsa boş. */
-	public static String genreOf(String text) {
+	/** Önce addan ("Power Pop" dizinde "rock" etiketli), yoksa etiketlerden kısa tür; bilinmiyorsa boş. */
+	public static String genreOf(String name, @androidx.annotation.Nullable String tags) {
+		String g = genreIn(name);
+		return (!g.isEmpty() || (tags == null)) ? g : genreIn(tags);
+	}
+
+	private static String genreIn(String text) {
 		String t = text.toLowerCase(java.util.Locale.ROOT);
 		for (String[] g : SHORT) for (int i = 1; i < g.length; i++) if (t.contains(g[i])) return g[0];
 		return "";

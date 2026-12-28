@@ -48,7 +48,7 @@ public final class YoldaStations {
 			me.aap.fermata.media.radio.RadioBrowser.topTurkey().main().onSuccess(l -> {
 				if ((l == null) || l.isEmpty()) return;
 				List<String[]> n = new ArrayList<>();
-				for (var s : l) n.add(new String[]{s.name(), s.url(), (s.logo() == null) ? "" : s.logo(), me.aap.fermata.media.radio.RadioBrowser.genreOf(s.name() + ' ' + s.tags())});
+				for (var s : l) n.add(new String[]{s.name(), s.url(), (s.logo() == null) ? "" : s.logo(), me.aap.fermata.media.radio.RadioBrowser.genreOf(s.name(), s.tags())});
 				learn(n);
 				synchronized (YoldaStations.class) {
 					popular = n;
@@ -68,9 +68,7 @@ public final class YoldaStations {
 	public static String genre(PlayableItem pi) {
 		String g = genres.get(plain(pi.getName()));
 		if (g != null) return g;
-		String t = pi.getName();
-		if ((pi instanceof YoldaStreamItem s) && (s.getTags() != null)) t += " " + s.getTags();
-		return me.aap.fermata.media.radio.RadioBrowser.genreOf(t);
+		return me.aap.fermata.media.radio.RadioBrowser.genreOf(pi.getName(), (pi instanceof YoldaStreamItem s) ? s.getTags() : null);
 	}
 
 	static String encode(List<String[]> l) {

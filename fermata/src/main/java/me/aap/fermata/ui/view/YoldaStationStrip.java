@@ -101,6 +101,8 @@ public final class YoldaStationStrip extends ViewGroup {
 		slop = ViewConfiguration.get(ctx).getScaledTouchSlop();
 		setWillNotDraw(false);
 		setContentDescription("İstasyonlar");
+		setHorizontalFadingEdgeEnabled(true);
+		setFadingEdgeLength(dp(16));
 		for (int i = 0; i < SLOTS; i++) {
 			Slot s = slots[i] = new Slot(ctx);
 			s.setOnClickListener(v -> {
@@ -219,7 +221,7 @@ public final class YoldaStationStrip extends ViewGroup {
 			}
 			float z = 1f + .16f * k;
 			s.setPivotX(s.getWidth() / 2f);
-			s.setPivotY(0);
+			s.setPivotY(s.getPaddingTop() + s.name.getTextSize() * .6f); // büyürken satırı kaymasın
 			s.setScaleX(z);
 			s.setScaleY(z);
 			s.setAlpha(Math.max(0f, Math.min(1f, 1.06f - .17f * far - .12f * Math.max(0f, far - 1f))));
@@ -232,13 +234,29 @@ public final class YoldaStationStrip extends ViewGroup {
 	protected void onMeasure(int ws, int hs) {
 		int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs);
 		setMeasuredDimension(w, h);
-		per = Math.max(dp(78), w / 5f);
+		per = perOf(w, getResources().getDisplayMetrics().density);
 		int top = scaleH(h), sw = MeasureSpec.makeMeasureSpec(Math.round(per * .94f), MeasureSpec.EXACTLY);
 		boolean tight = h - top < dp(50); // iki satır ad ve tür sığmaz
 		for (Slot s : slots) {
 			if (s.name.getMaxLines() != (tight ? 1 : 2)) s.name.setMaxLines(tight ? 1 : 2);
 			s.measure(sw, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
 		}
+	}
+
+	/** İki istasyonun arası: beş ad rahat sığıyorsa beş, dar yerde üç (kenarda yarım ad kalmasın). */
+	static float perOf(int w, float density) {
+		return (w >= 370 * density) ? (w / 5f) : Math.max(72 * density, w / 3.1f);
+	}
+
+	/** Kayan adlar kenarda kesilmez, solar. */
+	@Override
+	protected float getLeftFadingEdgeStrength() {
+		return 1f;
+	}
+
+	@Override
+	protected float getRightFadingEdgeStrength() {
+		return 1f;
 	}
 
 	/** Çizginin payı; altında adlar. */
@@ -252,7 +270,6 @@ public final class YoldaStationStrip extends ViewGroup {
 		for (Slot s : slots) { // dokunma alanı bütün boy; yazı çizginin altında başlar
 			if (s.getPaddingTop() != top) s.setPadding(0, top, 0, 0);
 			s.layout(0, 0, s.getMeasuredWidth(), s.getMeasuredHeight());
-			s.setPivotY(top);
 		}
 		move(pos);
 	}
@@ -266,8 +283,13 @@ public final class YoldaStationStrip extends ViewGroup {
 		// adların arkasında yumuşak karartma: yol ışıklarının üstünde okunsun
 		shade.setShader(new ComposeShader(new LinearGradient(0, 0, 0, h, new int[]{0, 0x73000000, 0x73000000, 0}, new float[]{.12f, .5f, .8f, 1f}, Shader.TileMode.CLAMP),
 				new LinearGradient(0, 0, w, 0, new int[]{0, 0xFF000000, 0xFF000000, 0}, new float[]{0, .22f, .78f, 1f}, Shader.TileMode.CLAMP), PorterDuff.Mode.DST_IN));
-		float cy = scaleH(h) * .5f;
-		glow.setShader(new RadialGradient(w / 2f, cy, dp(38), YoldaStyle.alpha(accent, .42f), YoldaStyle.alpha(accent, 0f), Shader.TileMode.CLAMP));
+		float cy = scaleH(h) * .5f; // ışık çizginin payına sığan bir elips: üstü düz kesilmesin
+		RadialGradient g = new RadialGradient(0, 0, dp(38), YoldaStyle.alpha(accent, .42f), YoldaStyle.alpha(accent, 0f), Shader.TileMode.CLAMP);
+		android.graphics.Matrix m = new android.graphics.Matrix();
+		m.setScale(1f, cy / dp(38));
+		m.postTranslate(w / 2f, cy);
+		g.setLocalMatrix(m);
+		glow.setShader(g);
 	}
 
 	@Override
@@ -289,7 +311,7 @@ public final class YoldaStationStrip extends ViewGroup {
 			float len = big ? (base - dp(4)) : (base - dp(4)) * .56f;
 			c.drawRoundRect(x - d1 * .6f, base - len, x + d1 * .6f, base, d1, d1, tick);
 		}
-		c.drawRect(mid - dp(38), 0, mid + dp(38), top + dp(20), glow);
+		c.drawRect(mid - dp(38), 0, mid + dp(38), top, glow);
 		tick.setColor(accent);
 		c.drawRoundRect(mid - dp(3) / 2f, dp(1), mid + dp(3) / 2f, base + dp(4), dp(2), dp(2), tick);
 	}

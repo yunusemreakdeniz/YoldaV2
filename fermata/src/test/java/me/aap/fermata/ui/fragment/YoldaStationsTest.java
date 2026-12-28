@@ -56,9 +56,9 @@ public class YoldaStationsTest {
 
 	@Test
 	public void turKisaYazilir() {
-		assertEquals("Arabesk", me.aap.fermata.media.radio.RadioBrowser.genreOf("Kral FM arabesk,pop,turkish"));
-		assertEquals("Pop", me.aap.fermata.media.radio.RadioBrowser.genreOf("Kral Pop"));
-		assertEquals("", me.aap.fermata.media.radio.RadioBrowser.genreOf("Radyo 7"));
+		assertEquals("Arabesk", me.aap.fermata.media.radio.RadioBrowser.genreOf("Kral FM", "arabesk,pop,turkish"));
+		assertEquals("Pop", me.aap.fermata.media.radio.RadioBrowser.genreOf("Power POP", "rock,pop"));
+		assertEquals("", me.aap.fermata.media.radio.RadioBrowser.genreOf("Radyo 7", null));
 	}
 
 	/** YouTube 440×210 dp'de videoyu durduruyor: sayfa hiçbir ana sayfa alanında o kadar küçük yerleşmez. */

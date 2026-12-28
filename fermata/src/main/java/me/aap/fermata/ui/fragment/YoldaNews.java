@@ -8,6 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(452, "28 Aralık", List.of("Frekans çizgisinde kenardaki adlar yarım kesilmez, yumuşakça solar; dar ekranda üç istasyon görünür",
+					"Aynı istasyon başka adresle çalınca çizgideki yeri değişmez")),
 			new Note(451, "28 Aralık", List.of("Radyoda istasyonlar frekans çizgisinde: ibre ortada, sağa sola kaydırınca istasyon değişir, dokununca o istasyona geçer. Logolar ve beyaz kutular kalktı, adlar düzgün yazılır, altında türü görünür",
 					"Radyo şeridi sağdaki camın altına taşmıyor; dar ama uzun ekranlarda da çıkar",
 					"Radyo duruyorken önceki ve sonraki düğmeleri her zaman sıradaki istasyonu açar")),
