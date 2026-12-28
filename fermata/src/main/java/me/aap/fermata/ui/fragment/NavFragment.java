@@ -2184,6 +2184,15 @@ public class NavFragment extends MainActivityFragment {
 			});
 		}
 
+		/** Sürüşte: cam yazıların boyunda kalır, şerit ona uyar (varış camını ekran boyuna uzatıyordu). */
+		private boolean snug;
+
+		@Override
+		protected void onMeasure(int w, int h) {
+			boolean free = snug && (MeasureSpec.getMode(w) != MeasureSpec.EXACTLY);
+			setMeasuredDimension(free ? 0 : MeasureSpec.getSize(w), MeasureSpec.getSize(h));
+		}
+
 		/** Kalan yol: {@code at} metreden sona. Yarım nokta bile kaymadıysa yeniden çizilmez. */
 		void set(YoldaRoute.Plan plan, int at) {
 			int left = Math.max(1, plan.meters() - at);
@@ -2345,6 +2354,7 @@ public class NavFragment extends MainActivityFragment {
 		sum.addView(nums);
 		restBar = new Bar(ctx, p, accent(ctx));
 		restBar.setTag("trafik_seridi");
+		restBar.snug = true;
 		LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(5));
 		rl.topMargin = dp(4);
 		sum.addView(restBar, rl);
