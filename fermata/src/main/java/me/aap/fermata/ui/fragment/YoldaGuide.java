@@ -197,6 +197,7 @@ public final class YoldaGuide {
 		routeAt = checkAt = SystemClock.elapsedRealtime();
 		offer = null;
 		refusedAt = 0;
+		if (!quiet) YoldaTrip.save(ctx, p, name, p.stops());
 		YoldaMapsNav.onDestination(name);
 		if (!was) watch(ctx, true);
 		me.aap.fermata.ui.view.YoldaMap.keep(ctx, p);
@@ -221,6 +222,7 @@ public final class YoldaGuide {
 	}
 
 	private static void end() {
+		if (!follow) YoldaTrip.clear();
 		plan = slowPlan = null;
 		offer = null;
 		lookSeq++;
@@ -319,6 +321,7 @@ public final class YoldaGuide {
 		speed = (sp < .7) ? 0 : sp;
 		if ((halt != null) && reached(halt, YoldaRadarCore.dist(la, lo, halt.lat(), halt.lon()), sp, s.off() <= OFF, s.at())) {
 			done++;
+			if (!follow) YoldaTrip.save(ctx, p, label, pendings());
 			YoldaLog.add("Yol tarifi: durağa varıldı" + ((pending() != null) ? ", sıradaki durağa" : ""));
 		}
 		gap = gap(gap, s.off());
@@ -621,6 +624,7 @@ public final class YoldaGuide {
 		YoldaRoute.Step s = YoldaRoute.next(p, at);
 		say(ctx, lead + ((s != null) ? YoldaRoute.say(s, round(s.at() - at)) : ""));
 		if (s != null) level(s, s.at() - at);
+		if (!follow) YoldaTrip.save(ctx, p, label, pendings());
 		publish(ctx);
 	}
 

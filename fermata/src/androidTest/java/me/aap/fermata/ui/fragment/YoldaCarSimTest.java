@@ -1920,6 +1920,8 @@ public class YoldaCarSimTest {
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
+				double[] zl = YoldaRoute.at(p, p.meters());
+				YoldaTrip.putForTest(ctx(), new YoldaTrip("Üsküdar Meydanı", zl[0], zl[1], List.of(halted.stop()), System.currentTimeMillis() - 1_800_000L)); // araç kapanınca yarım kalan yol
 				onMain(a -> {
 					YoldaGuide.feed(a.getContext(), s0[0], s0[1], 0, -1);
 					a.showFragment(R.id.yolda_nav_fragment);
@@ -1927,6 +1929,14 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(6000); // kareler insin
 				navShot(nm + "_1kesif", "EXPLORE", fails);
+				if (!onMain(a -> { // yarım kalan yolculuk durağıyla açılır, geri dönünce kart yerinde
+					View c = byDesc(nav(a).overForTest(), "Üsküdar Meydanı, Yarım kaldı");
+					if (c == null) return false;
+					c.performClick();
+					boolean ok = "PREVIEW".equals(nav(a).modeForTest()) && (nav(a).viaForTest() == 1);
+					a.onBackPressed();
+					return ok && (byDesc(nav(a).overForTest(), "Üsküdar Meydanı, Yarım kaldı") != null);
+				})) fails.add(nm + ": yarım kalan yolculuk açılmadı");
 				onMain(a -> { // konum kesin değil: noktanın çevresinde yanılma payı
 					nav(a).mapForTest().setAccuracy(220);
 					return null;
@@ -2161,6 +2171,7 @@ public class YoldaCarSimTest {
 			}
 		} finally {
 			me.aap.fermata.ui.view.YoldaMap.setAngle(ctx(), 0);
+			YoldaTrip.putForTest(ctx(), null);
 			np.edit().putString("nav_work", job).commit();
 			me.aap.fermata.ui.view.YoldaMap.setTone(ctx(), 0);
 			np.edit().putString("nav_recent", rec).commit();

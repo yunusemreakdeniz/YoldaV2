@@ -310,6 +310,12 @@ public class NavFragment extends MainActivityFragment {
 			go(g[0], g[1], false);
 			return;
 		}
+		if (pendingTrip) {
+			pendingTrip = false;
+			YoldaTrip t = YoldaTrip.pending(requireContext());
+			if (t != null) resume(t);
+			return;
+		}
 		if (pendingStop != null) {
 			String[] s = pendingStop;
 			pendingStop = null;
@@ -1003,7 +1009,9 @@ public class NavFragment extends MainActivityFragment {
 		l.add(place(ctx, R.drawable.yi_work, "İş", "nav_work"));
 		for (Kind k : KINDS) l.add(card(ctx, k.icon(), k.title(), "Yakındakiler", v -> nearby(k)));
 		l.add(card(ctx, R.drawable.yi_pharmacy, "Eczane", "Nöbetçiler", v -> getActivityDelegate().showFragment(R.id.yolda_pharmacy_fragment)));
+		YoldaTrip trip = YoldaTrip.pending(ctx);
 		if (!recent(ctx).isEmpty()) l.add(2, card(ctx, R.drawable.yi_history, "Son", "Gidilenler", v -> recents()));
+		if (trip != null) l.add(0, card(ctx, R.drawable.yi_nav, trip.name(), "Yarım kaldı", v -> resume(trip)));
 		for (int i = 0; i < l.size(); i++) {
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cw, dp(68));
 			if (i > 0) lp.leftMargin = gap;
@@ -1861,7 +1869,20 @@ public class NavFragment extends MainActivityFragment {
 	// ---- önizleme ----
 
 	/** Hedefe giden yolları göster. */
+	/** Yarım kalan yolculuğu kalan duraklarıyla aç: yol bulunulan yerden yeniden hesaplanır. */
+	private void resume(YoldaTrip t) {
+		YoldaLog.add("Yol tarifi: yarım kalan yolculuk açıldı, " + t.stops().size() + " durak");
+		carry = t.stops();
+		go(t.dest(), t.name(), false);
+	}
+
+	/** {@link #go} ile açılan yola baştan eklenecek duraklar. */
+	@Nullable
+	private List<YoldaRoute.Stop> carry;
+
 	private void go(String dest, String name, boolean remember) {
+		List<YoldaRoute.Stop> with = (carry != null) ? carry : List.of();
+		carry = null;
 		Context ctx = requireContext();
 		if (remember) keep(ctx, dest);
 		typed = "";
@@ -1879,7 +1900,7 @@ public class NavFragment extends MainActivityFragment {
 		sel = 0;
 		tuning = false;
 		along = picking = false;
-		via = new ArrayList<>();
+		via = new ArrayList<>(with);
 		error = null;
 		if (map != null) {
 			map.setSpots(new ArrayList<>(), null, 0, 0, 0, 0);
@@ -2966,6 +2987,11 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	@VisibleForTesting
+	int viaForTest() {
+		return via.size();
+	}
+
+	@VisibleForTesting
 	String modeForTest() {
 		return (map == null) ? "" : mode.name();
 	}
@@ -3200,6 +3226,23 @@ public class NavFragment extends MainActivityFragment {
 		pendingStop = new String[]{to, name.toString()};
 		if (a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) f.takePending();
 		return place.isEmpty() ? "Nereye uğrayalım? Durağı seç ya da yaz" : (name + " durak olarak aranıyor");
+	}
+
+	private static boolean pendingTrip;
+
+	/** "Yola devam et": yarım kalan yolculuk. Söylenecek yanıtı döndürür. */
+	static String voiceResume(MainActivityDelegate a) {
+		Context ctx = a.getContext();
+		if (YoldaGuide.active()) return "Yol tarifi zaten sürüyor";
+		YoldaTrip t = YoldaTrip.pending(ctx);
+		if (t == null) return "Yarım kalan yolculuk yok";
+		if (!own(ctx)) {
+			voiceGo(a, null, t.dest());
+			return t.name() + " için rota başlatılıyor";
+		}
+		pendingTrip = true;
+		if (a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) f.takePending();
+		return t.name() + " yolu yeniden hesaplanıyor";
 	}
 
 	/** Araçta haritayı Yolda'nın içinde mi açalım (Android Auto navigasyonu bu araçta açılmıyorsa). */

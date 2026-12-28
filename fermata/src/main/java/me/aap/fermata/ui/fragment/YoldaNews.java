@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(447, "28 Aralık", List.of("Yol tarifi sürerken araç ya da uygulama kapanırsa yolculuk unutulmaz: Navigasyon'da \"Yarım kaldı\" kartına dokun ya da \"yola devam et\" de, kalan duraklarıyla yeniden hesaplanır")),
 			new Note(446, "28 Aralık", List.of("YouTube'da ana sayfadaki küçük ekrandan dönünce sayfa dokunmaya yanıt veriyor; tam ekran, geri ve kapat düğmeleri yerinde",
 					"Görüşme ve numara çevirme ekranı uygulamanın manzarasının üstünde tek cam: arkasındaki mavi levha kalktı, saat ve Merhaba Yolda ile aynı çizgilerde",
 					"Küçültülen görüşme şeridi saat camıyla aynı boyda ve aynı camdan; bekleme saatinin üstüne binmiyor",

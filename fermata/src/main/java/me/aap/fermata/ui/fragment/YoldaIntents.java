@@ -23,6 +23,8 @@ public final class YoldaIntents {
 		WHAT_PLAYING, SONG_DOWNLOAD, PLAY_DOWNLOADS, FAV_ADD, FAV_OPEN, THEME_NEXT, HOME, BACK, OPEN_APP, NAV_HOME, NAV_WORK, NAV_TO, NAV_NEARBY,
 		/** Yola durak ekle (arg: yer; boş: durak paneli). */
 		NAV_STOP,
+		/** Yarım kalan yolculuğu sürdür. */
+		NAV_RESUME,
 		YT_SEARCH, SONG, RADIO_SEARCH, RESUME, HELP, REPEAT, THEME_AUTO, SPEAK_ON, SPEAK_OFF, SPEAK_FAST, SPEAK_SLOW, SPEAK_NORMAL, RADAR_ON, RADAR_OFF, RADAR_INFO, RADAR_ADD, PARK_WHERE, PARK_SET, TRIP_INFO, CALL, CHANNEL,
 		/** Kısa sohbet (arg: temizlenmiş cümle; yanıtı {@link YoldaChat} verir). */
 		CHAT,
@@ -553,6 +555,8 @@ public final class YoldaIntents {
 		// navigasyon
 		if (c.matches("(eve|evime) (git|götür|gidelim|yol tarifi( ver)?|dönelim)")) return Intent.of(Kind.NAV_HOME);
 		if (c.matches("(işe|işyerine|iş yerine|ofise) (git|götür|gidelim|yol tarifi( ver)?)")) return Intent.of(Kind.NAV_WORK);
+		if (c.matches("(yola|yolculuğa|rotaya|tarife|yol tarifine) devam( et| edelim)?|yarım kalan (yolu?|yola|yolculuğu?|yolculuğa|rotayı?)( aç| sürdür| devam( et| edelim)?)?"))
+			return Intent.of(Kind.NAV_RESUME);
 		if (c.matches("(yeni |ara )?durak ekle")) return Intent.of(Kind.NAV_STOP, "");
 		if ((m = STOP_AT.matcher(c)).matches()) {
 			String d = (m.group(1) != null) ? m.group(1) : (m.group(2) != null) ? m.group(2) : m.group(3);
