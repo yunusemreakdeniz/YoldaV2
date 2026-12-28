@@ -817,11 +817,11 @@ public class CardPageFragment extends MainActivityFragment {
 					}));
 				})));
 		if (all.isEmpty()) {
-			YoldaKit.add(cs[1], YoldaKit.empty(ctx, R.drawable.yi_phone, "Hazır cevap yok. ＋ ile ekleyebilirsin.", null), 0);
+			YoldaKit.add(cs[1], YoldaKit.empty(ctx, R.drawable.yi_chat, "Hazır cevap yok. ＋ ile ekleyebilirsin.", null), 0);
 			return;
 		}
 		List<View> rows = new ArrayList<>();
-		for (String s : all) rows.add(YoldaKit.row(ctx, R.drawable.yi_phone, YoldaKit.GOOD, s, null, YoldaKit.chevron(ctx),
+		for (String s : all) rows.add(YoldaKit.row(ctx, R.drawable.yi_chat, YoldaKit.GOOD, s, null, YoldaKit.chevron(ctx),
 				v -> YoldaStyle.toast(ctx, YoldaQuickMsg.send(ctx, s))));
 		YoldaKit.add(cs[1], YoldaKit.list(ctx, rows), 0);
 	}

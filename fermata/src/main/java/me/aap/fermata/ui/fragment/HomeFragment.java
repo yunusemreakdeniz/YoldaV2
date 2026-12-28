@@ -485,7 +485,7 @@ public class HomeFragment extends MainActivityFragment {
 				return appCard(ctx, "YouTube Music", YoldaStyle.appIcon(ctx, 0xFFFF2A2A, 0xFFE00000, 28), glyph(ctx, R.drawable.yi_brand_ytmusic, false), 70,
 						v -> a.showFragment(R.id.yolda_music));
 			case "phone":
-				return appCard(ctx, "Telefon", YoldaStyle.appIcon(ctx, 0xFF5EE07B, 0xFF1DB954, 28), glyph(ctx, R.drawable.yi_phone, true), 54,
+				return appCard(ctx, "Telefon", YoldaStyle.appIcon(ctx, 0xFF5EE07B, 0xFF1DB954, 28), glyph(ctx, R.drawable.yi_call, true), 54,
 						v -> phone(ctx));
 			case "web":
 				return appCard(ctx, "Tarayıcı", YoldaStyle.appIcon(ctx, 0xFF6BB8FF, 0xFF1E6FE6, 28), glyph(ctx, R.drawable.yi_globe, true), 54,

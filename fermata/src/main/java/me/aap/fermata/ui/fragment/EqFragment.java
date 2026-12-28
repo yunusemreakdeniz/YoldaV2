@@ -171,7 +171,7 @@ public class EqFragment extends MainActivityFragment {
 		} else box.addView(text(ctx, custom ? "Bantlar · Özel" : ("Bantlar · " + cur + " (oynatınca Özel olur)"), 17, true, t.ink));
 		int[] g = YoldaEq.gains(ctx, cur);
 		// eğri (Mola'dan): bantların birlikte nasıl bir ses verdiği bir bakışta
-		YoldaEqCurve curve = new YoldaEqCurve(ctx, 0xFFFFD27A);
+		YoldaEqCurve curve = new YoldaEqCurve(ctx, YoldaKit.accent(ctx));
 		curve.setGains(g);
 		LinearLayout.LayoutParams cvl = new LinearLayout.LayoutParams(-1, dp(pane ? 44 : a.isCarActivity() ? 64 : 88));
 		cvl.topMargin = dp(10);
@@ -192,7 +192,7 @@ public class EqFragment extends MainActivityFragment {
 			v.setGravity(Gravity.CENTER);
 			vals[i] = v;
 			c.addView(v, new LinearLayout.LayoutParams(-1, -2));
-			YoldaEqBand band = new YoldaEqBand(ctx, g[i], 0xFFFFD27A);
+			YoldaEqBand band = new YoldaEqBand(ctx, g[i], YoldaKit.accent(ctx));
 			band.setContentDescription(YoldaEq.bandLabel(i) + " bandı, " + YoldaEqBand.fmt(g[i]) + " desibel");
 			band.listener = (db, done) -> {
 				g[bi] = db;

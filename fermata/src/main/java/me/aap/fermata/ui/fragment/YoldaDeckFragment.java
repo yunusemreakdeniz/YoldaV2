@@ -9452,7 +9452,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				: up(YoldaCalendar.when(e, now));
 		if (!e.location().isEmpty()) s.act("Yol tarifi", R.drawable.yi_nav, true, "Yol tarifi: " + e.location(),
 				v -> NavFragment.navigateTo(ctx, e.location(), true));
-		s.act("Geç kalıyorum", R.drawable.yi_phone, e.location().isEmpty(), "Geç kalacağını haber ver",
+		s.act("Geç kalıyorum", R.drawable.yi_chat, e.location().isEmpty(), "Geç kalacağını haber ver",
 				v -> YoldaStyle.toast(ctx, YoldaQuickMsg.send(ctx, "Biraz gecikeceğim, yoldayım")));
 		int room = room(s);
 		String l2 = e.location().isEmpty() ? ((evs.size() > 1) ? ((evs.size() - 1) + " etkinlik daha") : null) : ("📍 " + e.location());
@@ -11100,7 +11100,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			case YoldaDeck.PODCAST -> new Look(0xFFC4B5FD, 0xFF5B21B6, R.drawable.yi_mic, true, "PODCAST", podcastLine());
 			case YoldaDeck.CALENDAR -> new Look(0xFF93C5FD, 0xFF1D4ED8, R.drawable.yi_list, true, "TAKVİM", calendarLine());
 			case YoldaDeck.CARCARE -> new Look(0xFFFCA5A5, 0xFF991B1B, R.drawable.yi_settings, true, "ARAÇ BAKIMI", carCareLine());
-			case YoldaDeck.QUICKMSG -> new Look(0xFF86EFAC, 0xFF166534, R.drawable.yi_phone, true, "HIZLI MESAJ", quickMsgLine());
+			case YoldaDeck.QUICKMSG -> new Look(0xFF86EFAC, 0xFF166534, R.drawable.yi_chat, true, "HIZLI MESAJ", quickMsgLine());
 			case YoldaDeck.NOTES -> new Look(0xFFFDE68A, 0xFFB45309, R.drawable.yi_edit, true, "NOTLAR · HATIRLATMA", notesLine());
 			case YoldaDeck.CHARGER -> new Look(0xFF2DD4BF, 0xFF0D9488, R.drawable.yi_ev, true, "ŞARJ İSTASYONLARI", chargerLine());
 			case YoldaDeck.STATUS -> new Look(0xFF93C5FD, 0xFF1E3A8A, R.drawable.yi_phone, true, "TELEFON DURUMU",

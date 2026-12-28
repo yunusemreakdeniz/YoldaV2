@@ -279,7 +279,7 @@ public class PharmacyFragment extends MainActivityFragment {
 			sub = YoldaPharmacy.fmtKm(YoldaPharmacy.km(myLoc[0], myLoc[1], p.lat(), p.lon())) + " · " + sub;
 		LinearLayout right = hrow(ctx);
 		if (!p.phone().isEmpty()) {
-			View call = YoldaKit.round(ctx, R.drawable.yi_phone, "Ara: " + p.phone(), YoldaKit.Kind.GHOST, 44, v -> call(p));
+			View call = YoldaKit.round(ctx, R.drawable.yi_call, "Ara: " + p.phone(), YoldaKit.Kind.GHOST, 44, v -> call(p));
 			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(44), dp(44));
 			cl.rightMargin = dp(6);
 			right.addView(call, cl);
@@ -352,7 +352,7 @@ public class PharmacyFragment extends MainActivityFragment {
 		TextView go = button(ctx, R.drawable.yi_nav, "Yol tarifi", true, v -> navigate(p));
 		btns.addView(go, new LinearLayout.LayoutParams(0, dp(48), 1f));
 		if (!p.phone().isEmpty()) {
-			TextView call = button(ctx, R.drawable.yi_phone, "Ara", false, v -> call(p));
+			TextView call = button(ctx, R.drawable.yi_call, "Ara", false, v -> call(p));
 			call.setContentDescription("Ara: " + p.phone());
 			LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(48), 1f);
 			clp.leftMargin = dp(10);
