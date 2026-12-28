@@ -1651,13 +1651,13 @@ public final class YoldaMap extends View {
 	}
 
 	private float[] kept = new float[32];
-	private final List<YoldaNearby.Spot> full = new ArrayList<>();
+	private final List<YoldaNearby.Spot> open = new ArrayList<>();
 
 	/** Yerler: üst üste binenlerden öndeki (yakın olan) damla, ötekiler küçük nokta; yakınlaşınca onlar da açılır. */
 	private void places(Canvas c) {
 		if (spots.isEmpty()) return;
 		if (kept.length < spots.size() * 2 + 2) kept = new float[spots.size() * 2 + 2];
-		full.clear();
+		open.clear();
 		int n = 0;
 		if (chosen != null) {
 			screen(wx(chosen.lon()), wy(chosen.lat()));
@@ -1673,18 +1673,18 @@ public final class YoldaMap extends View {
 			if (fits) {
 				kept[n++] = p2[0];
 				kept[n++] = p2[1];
-				full.add(s);
+				open.add(s);
 			} else {
 				circle(c, p2[0], p2[1], 6.5f * d, deep);
 				circle(c, p2[0], p2[1], 5 * d, light);
 			}
 		}
-		for (int i = full.size() - 1; i >= 0; i--) { // yakındaki en üstte
-			YoldaNearby.Spot s = full.get(i);
+		for (int i = open.size() - 1; i >= 0; i--) { // yakındaki en üstte
+			YoldaNearby.Spot s = open.get(i);
 			screen(wx(s.lon()), wy(s.lat()));
 			drop(c, p2[0], p2[1], spotIcon, .92f);
 		}
-		full.clear();
+		open.clear();
 	}
 
 	private boolean off(float dp) {
