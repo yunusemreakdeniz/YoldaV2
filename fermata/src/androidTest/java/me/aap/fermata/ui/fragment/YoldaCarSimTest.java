@@ -3438,6 +3438,11 @@ public class YoldaCarSimTest {
 					});
 					waitIdle(1800);
 					String why = onMain(a -> railHas(a, "Eve git", "İşe git", "Benzinlik", "Otopark"));
+					why += onMain(a -> { // saat camı her görünümde: yazısı tam, kapsülün içinde
+						ViewGroup h = (ViewGroup) a.getYoldaRail().getChildAt(0);
+						return cutText(h) + ((h.getHeight() < 47 * a.getContext().getResources().getDisplayMetrics().density) ? "saat camı alçak " + h.getHeight() : "");
+					});
+					if ("metal".equals(look) || "tek".equals(view)) shot("saat_" + look + "_" + view);
 					why += onMain(a -> { // müzik başlayınca oynatıcı böyle yapar (v2-413: ana sayfada içi boş yuvarlak)
 						a.getFloatingButton().setVisibility(View.VISIBLE);
 						a.getFloatingButton().setScale(1f);
@@ -3511,13 +3516,15 @@ public class YoldaCarSimTest {
 			ViewGroup menu = (ViewGroup) rail.getLastMenuRow().getParent();
 			if ((n >= 3) && (menu.getChildCount() == 2)) for (int i = 0; i < 2; i++)
 				same(out, (i + 1) + ". kısayol satırı / sağdaki satır", span(menu.getChildAt(i))[0], span(grid.getChildAt(n - 2 + i))[0]);
-			View play = byDesc(row, "Oynat / duraklat"), cover = byDesc(row, "Çalanın kapağı: oynatıcıyı aç"), date = ((ViewGroup) rail.getChildAt(0)).getChildAt(1);
-			if (span(date)[1] > g[0]) out.append("tarih sol cama biniyor; ");
+			View play = byDesc(row, "Oynat / duraklat"), cover = byDesc(row, "Çalanın kapağı: oynatıcıyı aç"), date = rail.getDateView();
+			if (span(rail.getChildAt(0))[1] > g[0] - 4 * d) out.append("saat camı sol cama yapışık; ");
 			if ((YoldaWeather.cachedNow() != null) && !((TextView) date).getText().toString().contains("°")) out.append("tarihin yanında hava yok; ");
 			View pen = byDesc(a.getActiveFragment().getView(), "Kartları düzenle");
 			if (pen == null) out.append("üst kapsül yok; ");
 			else if (sv.getWidth() >= 176 * d) { // kullanıcı isteği 27 Ara: üst kapsül altındaki camla aynı genişlikte
 				View cap = (View) pen.getParent();
+				same(out, "saat camı üstü / düğme kapsülü üstü", span(rail.getChildAt(0))[0], span(cap)[0]);
+				same(out, "saat camı altı / düğme kapsülü altı", span(rail.getChildAt(0))[1], span(cap)[1]);
 				int[] c = new int[2], q = new int[2];
 				cap.getLocationOnScreen(c);
 				sv.getLocationOnScreen(q);

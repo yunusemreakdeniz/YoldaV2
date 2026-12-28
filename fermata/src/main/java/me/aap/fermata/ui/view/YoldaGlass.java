@@ -51,7 +51,8 @@ public final class YoldaGlass {
 		String s = style(ctx);
 		if (METAL.equals(s)) s += YoldaMetal.toneIndex(ctx) + YoldaMetal.kind(ctx) + '/' + YoldaMetal.waves(ctx);
 		else if (YoldaWorld.backed(ctx)) s += YoldaMetal.waves(ctx);
-		return s + '/' + YoldaMetal.gauge(ctx) + '/' + (liquid(ctx) ? YoldaWorld.kind(ctx) : YoldaWorld.PLAIN);
+		return s + '/' + YoldaMetal.gauge(ctx) + '/' + (liquid(ctx) ? YoldaWorld.kind(ctx) : YoldaWorld.PLAIN)
+				+ (YoldaWorld.on(ctx) ? YoldaWorld.veil(ctx) : "");
 	}
 
 	/** Liquid görünümlerinden biri mi (renkler ve ana düğmeler ortak). */

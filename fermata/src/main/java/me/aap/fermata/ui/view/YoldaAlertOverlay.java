@@ -8,7 +8,6 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
 import android.text.TextUtils;
@@ -37,9 +36,10 @@ import me.aap.fermata.ui.fragment.YoldaRadar;
 import me.aap.fermata.ui.fragment.YoldaRadarCore;
 
 /**
- * Sürüş uyarısı (her ekranda, videonun da üstünde; tasarım 26 Ara): üstten süzülen renkli cam. Solda sınır tabelası ya
+ * Sürüş uyarısı (her ekranda, videonun da üstünde; tasarım 26 Ara): üstten süzülen koyu buzlu cam ({@link YoldaFrost}). Solda sınır tabelası ya
  * da uyarının simgesi, büyük yazıyla kalan yol (radarda canlı azalır), sağda kaç km/s yavaşlanacağı, altta radara
- * yaklaşan nokta. Uzakta turuncu, yakında kırmızı, geçince yeşil; ekranın kenarları aynı renkte ışır. Kendiliğinden
+ * yaklaşan nokta. Uzakta turuncu, yakında kırmızı, geçince yeşil, bilgi mavi: renk yalnız ışıkta,
+ * kenarda ve çizgide; ekranın kenarları da aynı renkte hafifçe ışır. Kendiliğinden
  * kapanır; ✕ ya da cama dokunuş kapatır. Camın dışına dokunuş alttaki ekrana geçer.
  */
 public final class YoldaAlertOverlay extends FrameLayout {
@@ -48,8 +48,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 	/** Radarın dibinde uyarı radar geçilene dek kalır, ama en çok bu kadar. */
 	private static final long NEAR_MAX_MS = 16_000;
 	private static final int AMBER = 0, RED = 1, GREEN = 2, BLUE = 3;
-	private static final int[] LIGHT = {0xFFFFAA3C, 0xFFFF4A3C, 0xFF4ADE80, 0xFF60A5FA};
-	private static final int[][] FILL = {{0xFFC2761C, 0xFF5C3310}, {0xFFD7352A, 0xFF7C1512}, {0xFF2C9A5A, 0xFF11492B}, {0xFF2E6FC4, 0xFF143563}};
+	private static final int[] LIGHT = {0xFFFFB24D, 0xFFFF5C4D, 0xFF5BE08F, 0xFF7DB8FF};
 
 	/** Sırada bekleyen uyarı varken okunan uyarının ekranda kaldığı en az süre. */
 	private static final long READ_MS = 3500;
@@ -109,9 +108,9 @@ public final class YoldaAlertOverlay extends FrameLayout {
 	private final TextView sign, big, small, slow;
 	private final ImageView icon;
 	private final Road road;
-	private final GradientDrawable bg;
+	private final YoldaFrost bg;
+	private final GradientDrawable slowBg = new GradientDrawable(), iconBg = new GradientDrawable();
 	private final Runnable close = this::timeUp;
-	private final int[] fill = FILL[AMBER].clone();
 	private int light = LIGHT[AMBER], tone = -1;
 	private float glow = 1f;
 	@Nullable
@@ -252,9 +251,8 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		card.setGravity(Gravity.CENTER_VERTICAL);
 		if (roomy) card.setMinimumHeight(box + dp(56)); // yol çizgisi olan ve olmayan uyarı aynı boyda
 		card.setPadding(dp(16), dp(12), dp(8), dp(12));
-		bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, fill);
-		bg.setCornerRadius(dp(32));
-		bg.setStroke(Math.max(1, dp(1.5f)), 0x73FFFFFF);
+		bg = new YoldaFrost(ctx, light, 34, 1f);
+		setClipChildren(false); // camın çevresine düşen ışık kesilmesin
 		card.setBackground(bg);
 		card.setElevation(dp(14));
 
@@ -272,11 +270,8 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		sign.setBackground(sg);
 		badge.addView(sign, new LayoutParams(-1, -1));
 		icon = new ImageView(ctx);
-		icon.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
-		GradientDrawable ig = new GradientDrawable();
-		ig.setShape(GradientDrawable.OVAL);
-		ig.setColor(0x33FFFFFF);
-		icon.setBackground(ig);
+		iconBg.setShape(GradientDrawable.OVAL);
+		icon.setBackground(iconBg);
 		int ip = box / 4;
 		icon.setPadding(ip, ip, ip, ip);
 		badge.addView(icon, new LayoutParams(-1, -1));
@@ -295,17 +290,27 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		small.setEllipsize(TextUtils.TruncateAt.END);
 		tx.addView(small);
 		row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
-		slow = text(ctx, 22);
-		slow.setGravity(Gravity.END);
-		slow.setPadding(0, 0, dp(6), 0);
+		slow = text(ctx, 21);
+		slow.setGravity(Gravity.CENTER);
+		slow.setIncludeFontPadding(false);
+		slow.setPadding(dp(16), dp(7), dp(16), dp(8));
+		slowBg.setCornerRadius(dp(999));
+		slow.setBackground(slowBg);
 		slow.setFontFeatureSettings("tnum");
 		slow.setMaxLines(2);
-		if (roomy) row.addView(slow, new LinearLayout.LayoutParams(-2, -2));
+		LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-2, -2);
+		wl.rightMargin = dp(4);
+		if (roomy) row.addView(slow, wl);
 
 		ImageView x = new ImageView(ctx);
 		x.setImageResource(R.drawable.yi_close);
 		x.setImageTintList(ColorStateList.valueOf(0xE6FFFFFF));
-		x.setPadding(dp(14), dp(14), dp(14), dp(14));
+		GradientDrawable xg = new GradientDrawable();
+		xg.setShape(GradientDrawable.OVAL);
+		xg.setColor(0x1FFFFFFF);
+		xg.setStroke(Math.max(1, dp(1)), 0x40FFFFFF);
+		x.setBackground(new android.graphics.drawable.InsetDrawable(xg, dp(4)));
+		x.setPadding(dp(16), dp(16), dp(16), dp(16));
 		x.setContentDescription("Uyarıyı kapat");
 		x.setOnClickListener(v -> finish());
 		row.addView(x, new LinearLayout.LayoutParams(dp(52), dp(52)));
@@ -410,8 +415,16 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		int sp = YoldaRadar.speed, over = (parts.limit() > 0) && (sp >= 0) ? (sp - parts.limit()) : Integer.MIN_VALUE;
 		if ((sp <= 0) && (over <= 0)) over = Integer.MIN_VALUE; // hız bilinmiyor ya da araç duruyor: "Hızın uygun" denmesin
 		slow.setVisibility((passed || (over == Integer.MIN_VALUE)) ? GONE : VISIBLE);
-		if (over > 0) slow.setText("−" + over + " km/s\nyavaşla");
-		else if (over != Integer.MIN_VALUE) slow.setText("Hızın\nuygun");
+		if (over > 0) {
+			String top = "−" + over + " km/s";
+			android.text.SpannableString s = new android.text.SpannableString(top + "\nyavaşla");
+			s.setSpan(new android.text.style.RelativeSizeSpan(.70f), top.length(), s.length(), 0);
+			slow.setText(s);
+		} else if (over != Integer.MIN_VALUE) {
+			android.text.SpannableString s = new android.text.SpannableString("Hızın\nuygun");
+			s.setSpan(new android.text.style.RelativeSizeSpan(.80f), 0, s.length(), 0);
+			slow.setText(s);
+		}
 	}
 
 	/** Radara yaklaşırken: kalan yol canlı azalır, 200 m'den sonra kırmızı; radar arkada kalınca "Geçtin". */
@@ -452,11 +465,8 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		if (tone == t) return;
 		tone = t;
 		if (recolor != null) recolor.cancel();
-		int[] f0 = fill.clone(), f1 = FILL[t];
 		int l0 = light, l1 = LIGHT[t];
 		if (!anim || !ValueAnimator.areAnimatorsEnabled()) {
-			fill[0] = f1[0];
-			fill[1] = f1[1];
 			light = l1;
 			repaintCard();
 			return;
@@ -465,8 +475,6 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		ValueAnimator va = ValueAnimator.ofFloat(0f, 1f).setDuration(320);
 		va.addUpdateListener(x -> {
 			float k = (float) x.getAnimatedValue();
-			fill[0] = (int) ev.evaluate(k, f0[0], f1[0]);
-			fill[1] = (int) ev.evaluate(k, f0[1], f1[1]);
 			light = (int) ev.evaluate(k, l0, l1);
 			repaintCard();
 		});
@@ -475,7 +483,13 @@ public final class YoldaAlertOverlay extends FrameLayout {
 	}
 
 	private void repaintCard() {
-		bg.setColors(fill);
+		bg.setTone(light);
+		iconBg.setColor(YoldaStyle.alpha(light, .18f));
+		iconBg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(light, .60f));
+		icon.setImageTintList(ColorStateList.valueOf(light));
+		slowBg.setColor(YoldaStyle.alpha(light, .20f));
+		slowBg.setStroke(Math.max(1, dp(1)), YoldaStyle.alpha(light, .55f));
+		road.tone(light);
 		shaded = 0;
 		invalidate();
 	}
@@ -509,7 +523,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		int key = light ^ (w * 31 + h);
 		if ((top == null) || (shaded != key)) {
 			shaded = key;
-			int a = (light & 0xFFFFFF) | 0xB8000000, z = light & 0xFFFFFF;
+			int a = (light & 0xFFFFFF) | ((tone == RED) ? 0x9C000000 : 0x78000000), z = light & 0xFFFFFF;
 			top = new LinearGradient(0, 0, 0, s, a, z, Shader.TileMode.CLAMP);
 			bottom = new LinearGradient(0, h, 0, h - s, a, z, Shader.TileMode.CLAMP);
 			left = new LinearGradient(0, 0, s, 0, a, z, Shader.TileMode.CLAMP);
@@ -527,7 +541,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		edge.setShader(right);
 		c.drawRect(w - s, 0, w, h, edge);
 		rim.setColor(light);
-		rim.setAlpha(Math.round(120 + 110 * glow));
+		rim.setAlpha(Math.round(40 + 60 * glow));
 		c.drawRect(dp(1.5f), dp(1.5f), w - dp(1.5f), h - dp(1.5f), rim);
 		if (ValueAnimator.areAnimatorsEnabled()) postInvalidateDelayed(24);
 	}
@@ -545,18 +559,25 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		return Math.round(v * d);
 	}
 
-	/** Radara giden yol: dolan çizgi, ilerleyen nokta, uçta kamera. */
+	/** Radara giden yol: uyarının renginde dolan çizgi, ilerleyen beyaz nokta, uçta radarın yeri. */
 	private final class Road extends View {
 		private final Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
-		@Nullable
-		private final Drawable end;
 		private float at;
+		private int tone = LIGHT[AMBER];
+		@Nullable
+		private Shader run;
+		private float runTo;
 
 		Road(Context ctx) {
 			super(ctx);
 			q.setStrokeCap(Paint.Cap.ROUND);
-			end = ctx.getDrawable(R.drawable.yi_radar);
-			if (end != null) end.mutate().setTint(0xFFFFFFFF);
+		}
+
+		void tone(int c) {
+			if (c == tone) return;
+			tone = c;
+			run = null;
+			invalidate();
 		}
 
 		void set(float k) {
@@ -568,20 +589,26 @@ public final class YoldaAlertOverlay extends FrameLayout {
 
 		@Override
 		protected void onDraw(@NonNull Canvas c) {
-			float h = getHeight(), y = h / 2f, r = 6 * d, x0 = r, x1 = getWidth() - h - 6 * d, x = x0 + (x1 - x0) * at;
-			q.setStrokeWidth(5 * d);
-			q.setColor(0x40FFFFFF);
+			float h = getHeight(), y = h / 2f, r = 6 * d, x0 = 12 * d, x1 = getWidth() - 12 * d, x = x0 + (x1 - x0) * at;
+			q.setShader(null);
+			q.setStrokeWidth(4.5f * d);
+			q.setColor(0x30FFFFFF);
 			c.drawLine(x0, y, x1, y, q);
-			q.setColor(0xE6FFFFFF);
+			if ((run == null) || (Math.abs(runTo - x) > 2 * d)) {
+				runTo = x;
+				run = new LinearGradient(x0, 0, Math.max(x0 + 1, x), 0, YoldaStyle.alpha(tone, .20f), tone, Shader.TileMode.CLAMP);
+			}
+			q.setColor(0xFFFFFFFF);
+			q.setShader(run);
 			c.drawLine(x0, y, x, y, q);
-			q.setColor(0x4DFFFFFF);
-			c.drawCircle(x, y, r * 1.7f, q);
+			q.setShader(null);
+			q.setColor(YoldaStyle.alpha(tone, .30f));
+			c.drawCircle(x1, y, r * 1.55f, q);
+			c.drawCircle(x, y, r * 1.8f, q);
+			q.setColor(tone);
+			c.drawCircle(x1, y, r * .9f, q);
 			q.setColor(0xFFFFFFFF);
 			c.drawCircle(x, y, r, q);
-			if (end == null) return;
-			int l = Math.round(getWidth() - h);
-			end.setBounds(l, 0, getWidth(), getHeight());
-			end.draw(c);
 		}
 	}
 }

@@ -129,7 +129,7 @@ public final class YoldaGlow extends Drawable {
 	}
 
 	/** Arkasında canlı sahne olan zemin; {@code metal}: Liquid Metal'in tonu (yoksa null). */
-	YoldaGlow(YoldaStyle.Theme t, @Nullable YoldaMetal.Tone metal, boolean bend, float waveGain) {
+	YoldaGlow(YoldaStyle.Theme t, @Nullable YoldaMetal.Tone metal, boolean bend, float waveGain, int veil) {
 		liquid = true;
 		this.metal = metal;
 		waves = null;
@@ -140,7 +140,7 @@ public final class YoldaGlow extends Drawable {
 		c2 = t2 = first2 = lit(t.blobs[1]);
 		if (metal != null) YoldaStyle.glowTint = metal.lo();
 		worldColor = (metal != null) ? metal.lo() : YoldaWorld.themeColor(t);
-		world = new YoldaWorld(base, this::arrived);
+		world = new YoldaWorld(base, veil, this::arrived);
 		seaColor = worldColor;
 		if (waveGain > 0) sea = YoldaWaves.over(seaTone(worldColor), waveGain, SEA);
 	}

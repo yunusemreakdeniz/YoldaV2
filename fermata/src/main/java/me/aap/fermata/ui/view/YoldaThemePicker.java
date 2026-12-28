@@ -247,6 +247,14 @@ public final class YoldaThemePicker extends FrameLayout {
 		note(ctx, w, YoldaWorld.WAVES.equals(YoldaWorld.kind(ctx)) ? "Camın arkasında ışıklı dalgalar ağır ağır akar; rengi temadan ya da çalan kapaktan gelir."
 				: YoldaWorld.on(ctx) ? "Camın arkasında gün batımı ve yol. Resim durur, üstünde dalgalar akar."
 				: metal ? "Camın arkasında metal ışık." : "Camın arkasında temanın ışığı.");
+		if (YoldaWorld.on(ctx)) {
+			LinearLayout p = box(ctx, "Manzaranın önündeki perde");
+			segs(ctx, p, YoldaWorld.VEILS, String.valueOf(YoldaWorld.veil(ctx)), "Manzaranın önündeki perde", k -> {
+				YoldaWorld.setVeil(ctx, Integer.parseInt(k));
+				YoldaStyle.invalidateBackdrop();
+			});
+			note(ctx, p, "Manzaranın kendi renginde saydam katman: arka plan sakinleşir, yazılar ve düğmeler öne çıkar.");
+		}
 		if (!YoldaWorld.backed(ctx)) return;
 		LinearLayout v = box(ctx, "Dalgalar");
 		segs(ctx, v, YoldaMetal.WAVES, YoldaMetal.waves(ctx), "Dalgalar", k -> YoldaMetal.setWaves(ctx, k));

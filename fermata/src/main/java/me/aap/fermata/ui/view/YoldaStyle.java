@@ -698,6 +698,18 @@ public final class YoldaStyle {
 		lastHost = new java.lang.ref.WeakReference<>(a);
 	}
 
+	/** Kısa bildirimin simgesi: ne olduğu bir bakışta anlaşılsın. */
+	@androidx.annotation.DrawableRes
+	static int toastIcon(String text) {
+		String s = text.toLowerCase(new java.util.Locale("tr"));
+		if (s.contains("favori")) return me.aap.fermata.R.drawable.yi_star;
+		if (s.contains("indir")) return me.aap.fermata.R.drawable.yi_download;
+		if (s.contains("park")) return me.aap.fermata.R.drawable.yi_parking;
+		if (s.contains("internet") || s.contains("bağlantı")) return me.aap.fermata.R.drawable.yi_wifi;
+		if (s.contains("kopyala") || s.contains("kaydedildi") || s.contains("eklendi") || s.contains("hazır") || s.contains("tamam")) return me.aap.fermata.R.drawable.yi_check;
+		return me.aap.fermata.R.drawable.yi_info;
+	}
+
 	private static void toastNow(Context ctx0, String text, long holdMs, int waited) {
 		try {
 			boolean own = true;
@@ -731,11 +743,17 @@ public final class YoldaStyle {
 			t.setMaxLines(2);
 			float d = ctx.getResources().getDisplayMetrics().density;
 			t.setPadding(Math.round(22 * d), Math.round(12 * d), Math.round(22 * d), Math.round(12 * d));
-			android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-			g.setCornerRadius(999 * d);
-			g.setColor(0xE6181B24);
-			g.setStroke(Math.max(1, Math.round(d)), 0x33FFFFFF);
-			YoldaGlass.paint(t, g);
+			t.setBackground(new YoldaFrost(ctx, signal(ctx), 28, 0f)); // uyarılarla aynı buzlu cam, renksiz
+			android.graphics.drawable.Drawable ic = ctx.getDrawable(toastIcon(text));
+			if (ic != null) {
+				ic = ic.mutate();
+				ic.setTint(signal(ctx));
+				int is = Math.round(22 * d);
+				ic.setBounds(0, 0, is, is);
+				t.setCompoundDrawablesRelative(ic, null, null, null);
+				t.setCompoundDrawablePadding(Math.round(10 * d));
+				t.setPaddingRelative(Math.round(18 * d), Math.round(12 * d), Math.round(22 * d), Math.round(12 * d));
+			}
 			t.setElevation(60 * d);
 			androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
 					new androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(-2, -2);
@@ -1007,7 +1025,7 @@ public final class YoldaStyle {
 	}
 
 	private static YoldaGlow glow(Context ctx) {
-		if (YoldaWorld.on(ctx)) return new YoldaGlow(current(ctx), YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx) : null, YoldaGlass.bend(ctx), YoldaMetal.waveGain(ctx));
+		if (YoldaWorld.on(ctx)) return new YoldaGlow(current(ctx), YoldaMetal.on(ctx) ? YoldaMetal.tone(ctx) : null, YoldaGlass.bend(ctx), YoldaMetal.waveGain(ctx), YoldaWorld.veil(ctx));
 		boolean metal = YoldaMetal.on(ctx);
 		if (metal || YoldaWorld.backed(ctx)) return new YoldaGlow(current(ctx), metal ? YoldaMetal.tone(ctx) : null,
 				YoldaWorld.backed(ctx) ? YoldaMetal.waveGain(ctx) : 0f, YoldaGlass.bend(ctx));

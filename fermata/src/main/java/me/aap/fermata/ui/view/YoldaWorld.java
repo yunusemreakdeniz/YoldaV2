@@ -33,6 +33,10 @@ public final class YoldaWorld {
 	/** Duran manzara (varsayılan, kullanıcı isteği 26 Ara), ipek dalga ya da yalnız ışık. Eski "live" ve "waves" kayıtları manzara sayılır. */
 	public static final String WAVES = "silk", LIVE = "road", PLAIN = "plain";
 	public static final String[][] KINDS = {{LIVE, "Manzara"}, {WAVES, "Dalga"}, {PLAIN, "Sade ışık"}};
+	/** Manzaranın önündeki saydam perde: yok, hafif, dengeli (varsayılan). */
+	public static final String VEIL = "world_veil";
+	public static final String[][] VEILS = {{"0", "Yok"}, {"1", "Hafif"}, {"2", "Dengeli"}};
+	private static final float[] FAINT = {1f, .72f, .48f};
 	/** Resmin en çok kaç noktası olsun (≈2 MB). */
 	private static final int PIXELS = 450_000, FROST = 6;
 	private static final long FADE_MS = 700;
@@ -57,7 +61,7 @@ public final class YoldaWorld {
 	private static final ArrayDeque<Frame> CACHE = new ArrayDeque<>();
 	private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
-	private final int base;
+	private final int base, veil;
 	private final Runnable ready;
 	private String wanted = "";
 	private volatile int turn;
@@ -70,7 +74,8 @@ public final class YoldaWorld {
 	private final YoldaWaves ear = new YoldaWaves(null, 1f);
 
 	/** @param ready resim hazır olunca (ana iş parçacığında) */
-	YoldaWorld(int base, Runnable ready) {
+	YoldaWorld(int base, int veil, Runnable ready) {
+		this.veil = veil;
 		this.base = base | 0xFF000000;
 		this.ready = ready;
 		light.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
@@ -89,6 +94,14 @@ public final class YoldaWorld {
 	public static String kind(Context ctx) {
 		String k = YoldaStyle.prefs(ctx).getString(PREF, LIVE);
 		return PLAIN.equals(k) ? PLAIN : WAVES.equals(k) ? WAVES : LIVE;
+	}
+
+	public static int veil(Context ctx) {
+		return Math.max(0, Math.min(2, YoldaStyle.prefs(ctx).getInt(VEIL, 2)));
+	}
+
+	public static void setVeil(Context ctx, int v) {
+		YoldaStyle.prefs(ctx).edit().putInt(VEIL, v).apply();
 	}
 
 	public static void setKind(Context ctx, String k) {
@@ -117,7 +130,7 @@ public final class YoldaWorld {
 		boolean night = night();
 		float cloud = cloud(scene);
 		// renk yuvarlanır: kapağın gözle görülmeyen farkı resmi yeniden çizdirmesin
-		String k = w + "x" + h + '/' + Integer.toHexString(color & 0xF8F8F8) + '/' + night + '/' + cloud;
+		String k = w + "x" + h + '/' + Integer.toHexString(color & 0xF8F8F8) + '/' + night + '/' + cloud + '/' + veil;
 		if (k.equals(wanted)) return;
 		wanted = k;
 		int my = ++turn;
@@ -145,6 +158,7 @@ public final class YoldaWorld {
 				int bw = Math.max(2, Math.round(w * s)), bh = Math.max(2, Math.round(h * s));
 				int[] px = new int[bw * bh];
 				if (!YoldaWorldArt.render(px, bw, bh, l, () -> my != turn)) return;
+				YoldaWorldArt.veil(px, bw, bh, l, veil);
 				Bitmap b = Bitmap.createBitmap(px, bw, bh, Bitmap.Config.ARGB_8888);
 				Bitmap fr = Bitmap.createBitmap(YoldaWorldArt.frost(px, bw, bh, fn), Math.max(2, bw / fn), Math.max(2, bh / fn), Bitmap.Config.ARGB_8888);
 				b.prepareToDraw();
@@ -278,8 +292,8 @@ public final class YoldaWorld {
 		c.translate(b.left, b.top);
 		boolean moon = look.moon;
 		float bass = play ? ear.swell() : 0f;
-		if (play) YoldaSky.glow(c, sky, cam.sunX(moon), cam.sunY(moon), cam.sunR(moon) * (3.2f + 1.6f * bass), argb(look.light), 24 + 12 * Math.round(8.4f * bass));
-		if (flows() && motion) trails(c, .62f + .38f * bass + (play ? .12f * ear.shine() : 0f));
+		if (play) YoldaSky.glow(c, sky, cam.sunX(moon), cam.sunY(moon), cam.sunR(moon) * (3.2f + 1.6f * bass), argb(look.light), Math.round((24 + 12 * Math.round(8.4f * bass)) * FAINT[veil]));
+		if (flows() && motion) trails(c, (.62f + .38f * bass + (play ? .12f * ear.shine() : 0f)) * FAINT[veil]);
 		c.restore();
 	}
 

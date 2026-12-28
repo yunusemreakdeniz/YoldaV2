@@ -46,6 +46,24 @@ public class YoldaWorldTest {
 		assertEquals(0xFFE02020, YoldaWorldArt.vivid(0xFF202020, 0xFFE02020, 0xFF808080));
 	}
 
+	/** Manzaranın önündeki perde: güçlendikçe ışık ve renk sakinleşir, resim siyaha dönmez. */
+	@Test
+	public void perdeSakinlestirir() {
+		long[] sum = new long[3];
+		int[] max = new int[3];
+		for (int k = 0; k < 3; k++) {
+			int[] px = draw(200, 96, 0xFFA8704D, false, 0);
+			YoldaWorldArt.veil(px, 200, 96, new YoldaWorldArt.Look(0xFFA8704D, false, 0), k);
+			for (int p : px) {
+				assertEquals(0xFF, p >>> 24);
+				sum[k] += lum(p);
+				max[k] = Math.max(max[k], lum(p));
+			}
+		}
+		assertTrue(sum[0] + " " + sum[1] + " " + sum[2], (sum[0] > sum[1]) && (sum[1] > sum[2]) && (sum[2] > sum[0] / 5));
+		assertTrue("ufkun parlağı " + max[2], (max[2] < 170) && (max[2] > 40));
+	}
+
 	@Test
 	public void kapaliHavaDahaKoyu() {
 		long a = 0, b = 0;

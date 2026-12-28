@@ -224,6 +224,34 @@ final class YoldaWorldArt {
 
 	// ---- resim ----
 
+	/**
+	 * Manzaranın önündeki saydam perde (kullanıcı onayı 28 Ara): sahnenin kendi renginde koyu bir katman, renkler biraz
+	 * söner; ufuk ve ışıklar yazılarla yarışmaz. Resme bir kez işlenir, her karede ek iş yok; camlar da perdeli resmi görür.
+	 */
+	static void veil(int[] px, int w, int h, Look l, int kind) {
+		if (kind <= 0) return;
+		boolean full = kind > 1;
+		float keep = full ? .74f : .88f, a0 = full ? .62f : .34f, a1 = full ? .50f : .26f, a2 = full ? .66f : .40f;
+		for (int y = 0; y < h; y++) {
+			float t = y / Math.max(1f, h - 1f), a, k; // k: üstte koyu gök, ortada ufkun tonu, altta koyu zemin
+			if (t < .52f) {
+				float q = t / .52f;
+				a = a0 + (a1 - a0) * q;
+				k = .28f + (.70f - .28f) * q;
+			} else {
+				float q = (t - .52f) / .48f;
+				a = a1 + (a2 - a1) * q;
+				k = .70f + (.19f - .70f) * q;
+			}
+			float vr = 255 * l.mid[0] * k * a, vg = 255 * l.mid[1] * k * a, vb = 255 * l.mid[2] * k * a, b = 1 - a;
+			for (int x = 0, i = y * w; x < w; x++, i++) {
+				int c = px[i];
+				float r = (c >> 16) & 255, g = (c >> 8) & 255, u = c & 255, m = (r * .3f + g * .59f + u * .11f) * (1 - keep), n = .25f + .5f * h1(x, y); // titreme: geçişte bant olmasın
+				px[i] = 0xFF000000 | ((int) ((r * keep + m) * b + vr + n) << 16) | ((int) ((g * keep + m) * b + vg + n) << 8) | (int) ((u * keep + m) * b + vb + n);
+			}
+		}
+	}
+
 	/** {@code out}: satır satır ARGB. {@code stop} true dönerse yarıda bırakılır (daha yeni bir istek var); biterse true. */
 	static boolean render(int[] out, int w, int h, Look l, BooleanSupplier stop) {
 		Cam cam = new Cam(w, h);
