@@ -96,6 +96,12 @@ public final class YoldaAmbient {
 		return (m == null) ? 0f : m.level;
 	}
 
+	/** Testler: ışığın neden yanmadığını anlatan durum. */
+	public static String stateForTest(MainActivityDelegate a) {
+		YoldaAmbient m = all.get(a);
+		return (m == null) ? "hiç başlamadı" : ("çalışıyor " + m.running + ", görüntü " + (find(a) != null) + ", video kipi " + a.isVideoMode() + ", renk " + m.lit + ", hata " + m.fails + ", güç " + m.level);
+	}
+
 	// ---- hesaplar (saf) ----
 
 	private static int luma(int c) {
@@ -199,7 +205,7 @@ public final class YoldaAmbient {
 			if (!a.isVideoMode()) return null;
 			if ((tube != null) && (a.getActiveFragmentId() == R.id.youtube_fragment)) {
 				return ((tube.get() instanceof FrameLayout f) && f.isShown() && (f.getWidth() > 0)
-						&& (f.getRootView() == a.findViewById(R.id.main_activity).getRootView())) ? new Source(f, null, f, aspect(a)) : null;
+						&& (f.getRootView() == a.findViewById(R.id.main_activity).getRootView())) ? new Source(f, null, f, webAspect) : null;
 			}
 			BodyLayout b = a.getBody();
 			if ((b == null) || !b.isVideoMode()) return null; // küçük pencerede ışık yok
@@ -212,10 +218,20 @@ public final class YoldaAmbient {
 	}
 
 	/** Web oynatıcısındaki videonun eni / boyu. */
-	private static float aspect(MainActivityDelegate a) {
-		me.aap.fermata.media.engine.MediaEngine e = a.getMediaSessionCallback().getEngine();
-		float w = (e == null) ? 0 : e.getVideoWidth(), h = (e == null) ? 0 : e.getVideoHeight();
-		return ((w > 0) && (h > 0)) ? Math.max(.4f, Math.min(3f, w / h)) : 16f / 9;
+	private static float webAspect = 16f / 9;
+
+	/** Sayfadan gelen kare: "1920x1080:RRGGBB…"; {@code out} dolarsa videonun en / boy oranı, okunamadıysa 0. */
+	static float parse(String s, int[] out) {
+		int x = s.indexOf('x'), p = s.indexOf(':');
+		if ((x <= 0) || (p < x) || (s.length() != p + 1 + out.length * 6)) return 0;
+		try {
+			float w = Integer.parseInt(s.substring(0, x)), h = Integer.parseInt(s.substring(x + 1, p));
+			if ((w <= 0) || (h <= 0)) return 0;
+			for (int i = 0; i < out.length; i++) out[i] = 0xFF000000 | Integer.parseInt(s.substring(p + 1 + i * 6, p + 7 + i * 6), 16);
+			return Math.max(.4f, Math.min(3f, w / h));
+		} catch (NumberFormatException ex) {
+			return 0;
+		}
 	}
 
 	/** Kabın ortasına sığan görüntü (web oynatıcısı böyle yerleştirir). */
@@ -250,6 +266,7 @@ public final class YoldaAmbient {
 				asked = 0;
 			}
 			place(s, main);
+			if (busy && (now - asked > 4000)) busy = false; // sayfa kapandı, cevap gelmeyecek
 			if (playing && !busy && (now - asked >= (still ? 2500 : car ? 500 : 400) * (long) ((fails > 4) ? 5 : 1))) {
 				asked = now;
 				busy = true;
@@ -332,7 +349,21 @@ public final class YoldaAmbient {
 		return vivid(r / n, g / n, b / n, 1f);
 	}
 
+	/** YouTube karesinin boyu: görüntü ayrı donanım katmanında çizilebiliyor, ekrandan siyah okunuyordu; sayfadan alınır. */
+	private static final int WW = 32, WH = 18;
+
 	private void sample(MainActivityDelegate a, Source s) {
+		if ((s.web() > 0) && (testFrame == null)) {
+			YoldaTubeInline.Host h = YoldaTubeInline.host;
+			boolean sent = (h != null) && h.grab(WW, WH, r -> {
+				int[] px = new int[WW * WH];
+				float k = parse(r, px);
+				if (k > 0) webAspect = k;
+				got((k > 0) ? px : null, WW, WH);
+			});
+			if (!sent) got(null, 0, 0);
+			return;
+		}
 		if (worker == null) {
 			HandlerThread t = new HandlerThread("yolda-isik", android.os.Process.THREAD_PRIORITY_BACKGROUND);
 			t.start();
@@ -360,12 +391,16 @@ public final class YoldaAmbient {
 
 	/** Örnek alındı (ayrı iş parçacığı). */
 	private void took(int result) {
+		int[] px = null;
+		if (result == PixelCopy.SUCCESS) shot.getPixels(px = new int[SW * SH], 0, SW, 0, 0, SW, SH);
+		got(px, SW, SH);
+	}
+
+	private void got(@Nullable int[] px, int w, int h) {
 		float[] next = null;
-		if (result == PixelCopy.SUCCESS) {
-			int[] px = new int[SW * SH];
-			shot.getPixels(px, 0, SW, 0, 0, SW, SH);
+		if (px != null) {
 			float[] o = new float[W * H * 3];
-			if ((reduce(px, SW, SH, o) >= 10) || lit) next = o; // baştan beri simsiyahsa görüntü okunamıyor demektir
+			if ((reduce(px, w, h, o) >= 10) || lit) next = o; // baştan beri simsiyahsa görüntü okunamıyor demektir
 		}
 		float[] n = next;
 		ui.post(() -> {

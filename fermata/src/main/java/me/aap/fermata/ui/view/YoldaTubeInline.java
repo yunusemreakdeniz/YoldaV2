@@ -17,6 +17,11 @@ public final class YoldaTubeInline {
 		/** Taşınan görünümü kendi yerine geri koy (taşınmamışsa bir şey yapma). */
 		void restore();
 
+		/** Oynayan videonun {@code w×h} karesini ister: "en x boy:RRGGBB…" (okunamazsa boş), ana iş parçacığında. İstenemiyorsa false. */
+		default boolean grab(int w, int h, java.util.function.Consumer<String> to) {
+			return false;
+		}
+
 		/** YouTube sayfasının web görünümü (Pano'ya taşınmış olsa da). */
 		@Nullable
 		default android.view.View page() {

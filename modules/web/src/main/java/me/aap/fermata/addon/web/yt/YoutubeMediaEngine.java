@@ -73,6 +73,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	void moving(long touchedAt) {
 		long now = android.os.SystemClock.elapsedRealtime();
 		if (replaced() || (current == null) || (current == end)) return;
+		if (now - askedAt < 1500) return; // az önce durduruldu: sayfanın "durdu" haberi henüz gelmemiş olabilir, sürdürülmez
 		boolean byUser = (pausedAt - askedAt < 1500) || (pausedAt - touchedAt < 1200);
 		if (!rolling && !((pausedAt > 0) && (now - pausedAt < 2500) && !byUser)) return;
 		if (inCall()) return;
@@ -217,6 +218,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 
 	@Override
 	public void start() {
+		askedAt = 0;
 		web.play();
 	}
 

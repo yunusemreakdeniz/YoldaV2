@@ -3125,7 +3125,8 @@ public class YoldaCarSimTest {
 		if (t1.contains("true") || t1.equals(t2)) fails.add("küçük ekranda video duruyor: " + t1 + " → " + t2);
 		if (!onMain(a -> a.getMediaSessionCallback().isPlaying())) fails.add("oturum duraklamış");
 		String look = tubeJs("getComputedStyle(document.getElementById('baslik')).visibility + ' ' + Math.round(document.querySelector('video').getBoundingClientRect().width - innerWidth)");
-		if (!look.contains("hidden 0")) fails.add("küçük ekranda yalnız video görünmüyor: " + look);
+		boolean whole = onMain(a -> tubeView(a, "ytVideoView").isShown()); // tam ekrandan geçtiyse taşınan zaten yalnız video
+		if (!whole && !look.contains("hidden 0")) fails.add("küçük ekranda yalnız video görünmüyor: " + look);
 		if (onMain(a -> a.getControlPanel().isShown())) fails.add("ana sayfada eski oynatıcı çubuğu açık");
 		if (onMain(me.aap.fermata.ui.view.YoldaAmbient::levelForTest) > 0) fails.add("küçük ekranda video ışığı yanıyor");
 		onMain(a -> a.showFragment(R.id.youtube_fragment));
@@ -3136,7 +3137,7 @@ public class YoldaCarSimTest {
 		if (onMain(a -> tubeView(a, "ytVideoView").isShown())) { // tam ekrandaysa kenar ışığı yanar
 			boolean lit = waitFor(12_000, () -> onMain(me.aap.fermata.ui.view.YoldaAmbient::levelForTest) > .9f);
 			shot("youtube_tam_isik");
-			if (!lit) fails.add("tam ekran YouTube'da kenar ışığı yanmadı");
+			if (!lit) fails.add("tam ekran YouTube'da kenar ışığı yanmadı: " + onMain(me.aap.fermata.ui.view.YoldaAmbient::stateForTest));
 		}
 		onMain(a -> { // kullanıcının durdurduğu video ekran değişince kendiliğinden başlamaz
 			a.getMediaSessionCallback().onPause();

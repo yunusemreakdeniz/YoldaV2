@@ -53,6 +53,16 @@ public class YoldaAmbientTest {
 	}
 
 	@Test
+	public void sayfadanGelenKare() {
+		int[] px = new int[2];
+		assertEquals(1920 / 1080f, YoldaAmbient.parse("1920x1080:ff000000ff7f", px), 1e-4);
+		assertEquals(0xFFFF0000, px[0]);
+		assertEquals(0xFF00FF7F, px[1]);
+		for (String bad : new String[]{"", "null", "1920x1080:ff", "0x0:ff000000ff7f", "axb:ff000000ff7f", "1920x1080:zz000000ff7f"})
+			assertEquals(bad, 0, YoldaAmbient.parse(bad, px), 0);
+	}
+
+	@Test
 	public void siganYazi() {
 		assertEquals(1, YoldaFitText.pick(new float[]{200, 90, 40}, 100));
 		assertEquals(2, YoldaFitText.pick(new float[]{200, 190, 140}, 100));

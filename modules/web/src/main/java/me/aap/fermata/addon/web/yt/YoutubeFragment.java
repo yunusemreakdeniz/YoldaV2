@@ -285,6 +285,31 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			return web;
 		}
 
+		/** Oynayan videonun küçük bir karesi: "en x boy:RRGGBB…"; okunamıyorsa boş. YouTube'un kendi kenar ışığı da böyle alır. */
+		private static final String GRAB_JS = """
+				(function(w, h) {
+				  try {
+				    var l = [].slice.call(document.querySelectorAll('video')).filter(function(v) { return v.videoWidth; });
+				    var v = l.filter(function(x) { return !x.paused && !x.ended; })[0] || l[0];
+				    if (!v) return '';
+				    if (!window.__ykX) {
+				      var c = document.createElement('canvas'); c.width = w; c.height = h;
+				      window.__ykX = c.getContext('2d', {willReadFrequently: true});
+				    }
+				    window.__ykX.drawImage(v, 0, 0, w, h);
+				    var d = window.__ykX.getImageData(0, 0, w, h).data, s = v.videoWidth + 'x' + v.videoHeight + ':';
+				    for (var i = 0; i < d.length; i += 4) s += (16777216 + (d[i] << 16) + (d[i + 1] << 8) + d[i + 2]).toString(16).slice(1);
+				    return s;
+				  } catch (e) { return ''; }
+				})""";
+
+		@Override
+		public boolean grab(int w, int h, java.util.function.Consumer<String> to) {
+			if (!(web instanceof YoutubeWebView yw) || yw.yoldaIsDestroyed()) return false;
+			yw.evaluateJavascript(GRAB_JS + '(' + w + ',' + h + ')', s -> to.accept((s == null) ? "" : s.replace("\"", "")));
+			return true;
+		}
+
 		@Override
 		public void restore() {
 			View v = moved;
