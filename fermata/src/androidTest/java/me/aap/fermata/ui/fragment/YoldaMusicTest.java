@@ -86,7 +86,7 @@ public class YoldaMusicTest {
 	@Test
 	public void muzikEkraniResimlerVeOneriler() {
 		onMain(a -> a.showFragment(R.id.yolda_music));
-		boolean ok = waitFor(45_000, () -> onMain(a -> loadedCovers(a) >= 4));
+		boolean ok = waitFor(45_000, () -> onMain(a -> (loadedCovers(a) >= 4) && (coverSlots(a) >= 6))); // yalnız son dinlenenler değil, öneriler de
 		int covers = onMain(this::loadedCovers);
 		int all = onMain(this::coverSlots);
 		shot("muzik_ana");

@@ -781,6 +781,11 @@ public final class YoldaGuide {
 		}
 	}
 
+	/** Son konumdaki hız (km/s); 10 sn'dir konum yoksa -1. */
+	static int kmh() {
+		return ((roamAt == 0) || (SystemClock.uptimeMillis() - roamAt > 10_000)) ? -1 : (int) Math.round(roamSpeed * 3.6);
+	}
+
 	/** Son bilinen yer (radar kapalı olsa da). */
 	private static double lat = Double.NaN, lon = Double.NaN, head = -1;
 

@@ -8,7 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(445, "28 Aralık", List.of("Durak olarak istediğin yeri ekle: adını ya da adresini yaz, haritada dokun ya da basılı tut, Ev, İş ve son gidilenlerden seç",
+			new Note(445, "28 Aralık", List.of("Harita tam ekrandayken hızın ve yolun hız sınırı haritanın üstünde görünür; dikey telefonda da öyle",
+					"Durak olarak istediğin yeri ekle: adını ya da adresini yaz, haritada dokun ya da basılı tut, Ev, İş ve son gidilenlerden seç",
 					"Beş durağa kadar eklenir, sırası değişir; yeni durak yolu en az uzatan yere girer. Sesle de olur: \"Migros'a uğra\"",
 					"Trafik 3 dakikada bir, önünde yoğunluk varken 2 dakikada bir yenilenir; varış saati öndeki yoğunluğu kendi yerinde sayar",
 					"Yol tarifi sürerken çevredeki yolların trafiği de haritada görünür (TomTom anahtarıyla)",

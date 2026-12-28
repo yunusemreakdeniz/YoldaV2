@@ -1783,6 +1783,38 @@ public class YoldaCarSimTest {
 		if (!why.isEmpty()) fails.add(nm + ": " + why);
 	}
 
+	/** Sol sütun gizlenince (tam ekran) hız ve sınır haritaya geçer; sütun dönünce kalkar. Dikey telefonda hep haritada. */
+	private void speedCheck(String nm, boolean tall, YoldaRoute.Plan p, List<String> fails) {
+		NavFragment.speedForTest = new int[]{92, 70, 0};
+		try {
+			onMain(a -> {
+				a.setYoldaAreaFull(!tall);
+				return null;
+			});
+			android.os.SystemClock.sleep(1500);
+			onMain(a -> {
+				YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 898)[0], YoldaRoute.at(p, 898)[1], 14, -1);
+				return null;
+			});
+			android.os.SystemClock.sleep(900);
+			navShot(nm + "_4tamekran", "DRIVE", fails);
+			if (!onMain(a -> byDesc(nav(a).overForTest(), "Hız 92, sınır 70") != null)) fails.add(nm + ": tam ekranda hız sınırı yok");
+			if (tall) return;
+			onMain(a -> {
+				a.setYoldaAreaFull(false);
+				return null;
+			});
+			android.os.SystemClock.sleep(1500);
+			onMain(a -> {
+				YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 899)[0], YoldaRoute.at(p, 899)[1], 14, -1);
+				return null;
+			});
+			if (onMain(a -> byDesc(nav(a).overForTest(), "Hız 92, sınır 70") != null)) fails.add(nm + ": sütun varken hız iki yerde");
+		} finally {
+			NavFragment.speedForTest = null;
+		}
+	}
+
 	/** Yolun ortasına yakınlaşınca çizgi görünür ve ekran kartına sığar. */
 	private void lineCheck(String nm, YoldaRoute.Plan p, int at, List<String> fails) {
 		double[] q = YoldaRoute.at(p, at);
@@ -1964,6 +1996,7 @@ public class YoldaCarSimTest {
 				}
 				navShot(nm + "_4surus", "DRIVE", fails);
 				mapCheck(nm + "_4surus", true, fails);
+				speedCheck(nm, tall, p, fails);
 				lineCheck(nm + "_4yakin", p, 4000, fails);
 				onMain(a -> byDesc(nav(a).overForTest(), "Ortala").performClick());
 				android.os.SystemClock.sleep(1400);

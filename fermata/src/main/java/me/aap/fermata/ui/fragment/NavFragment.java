@@ -447,7 +447,7 @@ public class NavFragment extends MainActivityFragment {
 		live(!hidden && isAdded());
 	}
 
-	private final Runnable guide = this::onGuide, weather = this::refreshPreview, maps = this::onMaps;
+	private final Runnable radar = this::fillSpeed, guide = this::onGuide, weather = this::refreshPreview, maps = this::onMaps;
 
 	/** Sayfa görünür / görünmez: görünmezken harita, konum ve dinleyiciler bırakılır. */
 	private void live(boolean on) {
@@ -457,6 +457,7 @@ public class NavFragment extends MainActivityFragment {
 		if (on) {
 			YoldaGuide.addListener(guide);
 			YoldaMapsNav.addListener(maps);
+			YoldaRadar.addListener(radar);
 			mirrorOff = false;
 			YoldaRouteWeather.addListener(weather);
 			YoldaGuide.watch(root.getContext(), true);
@@ -465,6 +466,7 @@ public class NavFragment extends MainActivityFragment {
 		}
 		YoldaGuide.removeListener(guide);
 		YoldaMapsNav.removeListener(maps);
+		YoldaRadar.removeListener(radar);
 		YoldaRouteWeather.removeListener(weather);
 		YoldaGuide.watch(root.getContext(), false);
 		root.removeCallbacks(follow);
@@ -574,6 +576,7 @@ public class NavFragment extends MainActivityFragment {
 			along = picking = false;
 		}
 		map.setPicking(picking);
+		speedPill = null;
 		stopBody = null;
 		stopList = null;
 		stopTiles = null;
@@ -614,6 +617,7 @@ public class NavFragment extends MainActivityFragment {
 			}
 			case MIRROR -> mirror(ctx);
 		}
+		addSpeed(ctx);
 		if (!YoldaMotion.motionOn()) return;
 		for (int i = 0; i < over.getChildCount(); i++) { // parçalar ardı ardına yerine süzülür
 			View v = over.getChildAt(i);
@@ -624,6 +628,40 @@ public class NavFragment extends MainActivityFragment {
 			v.animate().alpha(1).translationY(0).setStartDelay(40L * i).setDuration(320)
 					.setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
 		}
+	}
+
+	/** Hız ve sınır: sol sütun yokken (tam ekran, dikey telefon) haritanın üstünde. */
+	@Nullable
+	private me.aap.fermata.ui.view.YoldaMapSpeed speedPill;
+	/** Test: {hız, sınır, tahmin mi}. */
+	@VisibleForTesting
+	@Nullable
+	static int[] speedForTest;
+
+	private void addSpeed(Context ctx) {
+		if (google() || ((mode != Mode.EXPLORE) && (mode != Mode.DRIVE) && (mode != Mode.MIRROR))) return;
+		speedPill = new me.aap.fermata.ui.view.YoldaMapSpeed(ctx);
+		speedPill.setTag("harita_hizi");
+		glass(speedPill, 30);
+		int m = dp(12), up = footer() + dp((mode == Mode.EXPLORE) ? 80 : 68);
+		// dikeyde solda radar uyarısı durur: hız sağda (keşifte sağda düğmeler var: solda)
+		boolean end = !wide() && (mode == Mode.DRIVE);
+		over.addView(speedPill, at(-2, -2, Gravity.BOTTOM | (end ? Gravity.END : Gravity.START), m, 0, m, up));
+		fillSpeed();
+	}
+
+	private void fillSpeed() {
+		me.aap.fermata.ui.view.YoldaMapSpeed v = speedPill;
+		if ((v == null) || !live || !isAdded()) return;
+		View rail = getActivityDelegate().getYoldaRail();
+		boolean railOn = (rail != null) && (rail.getVisibility() == View.VISIBLE) && rail.isAttachedToWindow();
+		int[] t = speedForTest;
+		int lim = (t != null) ? t[1] : (YoldaRadar.hasFix() ? YoldaRadar.limit : 0), spd = (t != null) ? t[0] : YoldaRadar.hasFix() ? YoldaRadar.speed : YoldaGuide.kmh();
+		boolean guess = (t != null) ? (t[2] > 0) : YoldaRadar.limitEstimated;
+		v.set(spd, lim, guess, (lim > 0) && (spd >= 0) && !guess && YoldaRadarCore.overSpeed(spd, lim));
+		boolean busy = whole || (along && !wide()) || ((mode == Mode.DRIVE) && (shownOffer != null) && wide())
+				|| ((mode == Mode.EXPLORE) && (sugBox != null) && (sugBox.getVisibility() == View.VISIBLE));
+		v.setVisibility((railOn || busy || ((spd < 0) && (lim <= 0))) ? View.GONE : View.VISIBLE);
 	}
 
 	/** Haritanın üstündeki cam: arkası harita olduğu için koyu ve neredeyse dolu. */
@@ -1086,6 +1124,7 @@ public class NavFragment extends MainActivityFragment {
 		int v = on ? View.VISIBLE : View.GONE;
 		sugBox.setVisibility(v);
 		((View) sugBox.getParent()).setVisibility(v);
+		if (speedPill != null) speedPill.post(this::fillSpeed);
 		if (stopBody != null) stopBody.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
 		if (stopTiles != null) stopTiles.setVisibility(on ? View.GONE : View.VISIBLE);
 		if (cards != null) cards.setVisibility(on ? View.INVISIBLE : View.VISIBLE); // öneriler kartların üstüne binmesin
@@ -2453,6 +2492,7 @@ public class NavFragment extends MainActivityFragment {
 			if (turnGate != null) turnGate.setVisibility(View.GONE);
 			if (lanes != null) lanes.setVisibility(View.GONE);
 		}
+		fillSpeed();
 		eta.setText(YoldaRoute.arrive(YoldaGuide.seconds()));
 		left.setText(YoldaRoute.time(YoldaGuide.seconds()) + "   " + YoldaRoute.dist(YoldaGuide.left()));
 		YoldaRoute.Cam c = YoldaGuide.cam();
@@ -2529,6 +2569,7 @@ public class NavFragment extends MainActivityFragment {
 		wholeAt = ((s != null) && (s.at() - YoldaGuide.progress() < WHOLE_TO)) ? s : null; // zaten yakındı: kullanıcı yine de bakmak istedi
 		for (View v : new View[]{turnCol, sideBox}) if (v != null) v.setVisibility(View.INVISIBLE);
 		camPill.setVisibility(View.GONE);
+		fillSpeed();
 	}
 
 	private void restDone() {
@@ -2604,12 +2645,14 @@ public class NavFragment extends MainActivityFragment {
 			return;
 		}
 		if (mode == Mode.MIRROR) {
+			fillSpeed();
 			map.invalidate();
 			return;
 		}
 		if (me == null) return;
 		map.setAccuracy(YoldaGuide.accuracy());
 		map.setMe(me[0], me[1], me[2]);
+		fillSpeed();
 		if (!waiting) return;
 		waiting = false;
 		if (mode == Mode.PREVIEW) request();
