@@ -756,6 +756,39 @@ public class YoldaStabilityTest {
 		finish("Gizli YouTube sayfası bırakılmalı", !hidden);
 	}
 
+	/** Uygulama ekrandan çekilince gizli web sayfası ve görseller bırakılır; dönünce ana sayfa yerinde ve YouTube yeniden açılır. */
+	@Test
+	public void arkaPlandaBosaltir() {
+		long old = YoldaMemWatch.HIDDEN_MS;
+		YoldaMemWatch.HIDDEN_MS = 1500;
+		try {
+			onMain(a -> a.showFragment(R.id.youtube_fragment));
+			waitIdle(4000);
+			onMain(a -> a.showFragment(R.id.home_fragment));
+			waitIdle(1000);
+			scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); // ekrandan çekildi
+			long end = android.os.SystemClock.elapsedRealtime() + 25_000;
+			String log = "";
+			while (!log.contains("Arka planda bellek boşaltıldı: ") && (android.os.SystemClock.elapsedRealtime() < end)) {
+				sleep(1000);
+				log = YoldaLog.read(ctx());
+			}
+			scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+			waitIdle(2000);
+			assertTrue("Arka planda boşaltma günlüğe yazılmalı", log.contains("Arka planda bellek boşaltıldı: "));
+			assertTrue("Gizli YouTube sayfası bırakılmalı", Boolean.TRUE.equals(onMain(a -> {
+				for (Fragment fr : a.getSupportFragmentManager().getFragments())
+					if ((fr instanceof me.aap.utils.ui.fragment.ActivityFragment af) && (af.getFragmentId() == R.id.youtube_fragment)) return false;
+				return a.getActiveFragmentId() == R.id.home_fragment;
+			})));
+			onMain(a -> a.showFragment(R.id.youtube_fragment));
+			waitIdle(3000);
+			assertTrue("YouTube yeniden açılmalı", Boolean.TRUE.equals(onMain(a -> a.getActiveFragmentId() == R.id.youtube_fragment)));
+		} finally {
+			YoldaMemWatch.HIDDEN_MS = old;
+		}
+	}
+
 	/** Ekran kapanınca ses modeli bellekten bırakılır, açılınca yeniden yüklenip dinler (birkaç kez, çökmeden). */
 	@Test
 	public void sesModeliEkranKapanincaBirakilir() {

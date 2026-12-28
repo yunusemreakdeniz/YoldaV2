@@ -60,6 +60,33 @@ public final class YoldaMemWatch {
 		tidyMb = Debug.getNativeHeapAllocatedSize() >> 20;
 	}
 
+	/** Ekrandan çekildikten ne kadar sonra arka plan boşaltması yapılır: ses modeli (60 sn) bırakılmış olsun. */
+	static volatile long HIDDEN_MS = 75_000L;
+
+	/**
+	 * Uygulama ekrandan çekildi. Gizli sayfalar ve görseller duruyordu; arka plandaki uygulama ne kadar büyükse Android
+	 * onu o kadar erken kapatır (28 Ara günlüğü: ekrandan çekildikten 7,5 dk sonra "bellek yetmedi").
+	 */
+	public static void leave() {
+		tidySoon();
+		App.get().getHandler().removeCallbacks(HIDDEN);
+		App.get().getHandler().postDelayed(HIDDEN, HIDDEN_MS);
+	}
+
+	/** Yeniden ekranda: bekleyen arka plan boşaltması yapılmaz. */
+	public static void enter() {
+		App.get().getHandler().removeCallbacks(HIDDEN);
+	}
+
+	private static final Runnable HIDDEN = () -> {
+		if (!YoldaWake.hidden()) return; // araç ekranı ya da telefon hâlâ ekranda
+		App.get().getExecutor().submit(() -> {
+			Debug.MemoryInfo mi = new Debug.MemoryInfo();
+			Debug.getMemoryInfo(mi);
+			relieve(mi.getTotalPss() / 1024, "Arka planda bellek boşaltıldı: ");
+		});
+	};
+
 	/** Bir sonraki günlük eşiği: geçilen değerin üstündeki ilk 100'ün katı (en az ilk eşik). */
 	static int nextThreshold(int totalMb) {
 		return Math.max(FIRST_MB, (totalMb / STEP_MB + 1) * STEP_MB);
@@ -103,6 +130,10 @@ public final class YoldaMemWatch {
 	 * kullanılır (onTrimMemory): açık ekranlar gizli sayfalarını ve görselleri, web motoru kendi önbelleklerini bırakır.
 	 */
 	static void relieve(int before) {
+		relieve(before, "Bellek boşaltıldı: ");
+	}
+
+	private static void relieve(int before, String label) {
 		App.get().getHandler().post(() -> {
 			App.get().onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);
 			App.get().getHandler().postDelayed(() -> App.get().getExecutor().submit(() -> {
@@ -113,7 +144,7 @@ public final class YoldaMemWatch {
 				int after = mi.getTotalPss() / 1024;
 				reliefGain = before - after;
 				nextMb = nextThreshold(after);
-				YoldaLog.add("Bellek boşaltıldı: " + before + " → " + after + " MB");
+				YoldaLog.add(label + before + " → " + after + " MB");
 			}), 5000);
 		});
 	}

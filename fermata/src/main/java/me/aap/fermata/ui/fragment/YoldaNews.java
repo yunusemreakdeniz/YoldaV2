@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(453, "28 Aralık", List.of("Uygulama ekrandan çekilince gizli sayfalar ve görseller bellekten bırakılır: Android arka planda daha geç kapatır")),
 			new Note(452, "28 Aralık", List.of("Frekans çizgisinde kenardaki adlar yarım kesilmez, yumuşakça solar; dar ekranda üç istasyon görünür",
 					"Aynı istasyon başka adresle çalınca çizgideki yeri değişmez")),
 			new Note(451, "28 Aralık", List.of("Radyoda istasyonlar frekans çizgisinde: ibre ortada, sağa sola kaydırınca istasyon değişir, dokununca o istasyona geçer. Logolar ve beyaz kutular kalktı, adlar düzgün yazılır, altında türü görünür",
