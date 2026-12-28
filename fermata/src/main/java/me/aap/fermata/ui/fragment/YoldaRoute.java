@@ -776,6 +776,14 @@ public final class YoldaRoute {
 		return (s.arrive() || s.road().isEmpty()) ? v : (v + ", " + s.road());
 	}
 
+	/** Adım listesinin satırı: {"Sağa dön", "350 m sonra · Çınar Caddesi · çıkış K-9"}; {@code from}: önceki dönüşün metresi. */
+	static String[] line(Step s, int from) {
+		StringBuilder b = new StringBuilder(dist(Math.max(0, s.at() - from))).append(" sonra");
+		if (!s.gate().isEmpty()) b.append(" · çıkış ").append(s.gate());
+		if (!s.road().isEmpty() && !s.arrive()) b.append(" · ").append(s.road());
+		return new String[]{s.arrive() ? "Hedef" : s.stop() ? "Durak" : verb(s), b.toString()};
+	}
+
 	/** "850 m", "2,4 km", "18 km". */
 	public static String dist(int m) {
 		if (m < 995) return Math.max(0, (m >= 100) ? (Math.round(m / 10f) * 10) : (Math.round(m / 5f) * 5)) + " m";

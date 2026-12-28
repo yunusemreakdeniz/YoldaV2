@@ -932,6 +932,15 @@ public final class YoldaMap extends View {
 		turn = s;
 	}
 
+	/** Yola çıkmadan bir dönüşe yakından bak: çevresi ortaya gelir, dönüşün oku çizilir. */
+	public void peek(YoldaRoute.Step s, float l, float t, float r, float b) {
+		if ((main == null) || driving) return;
+		double[] e = YoldaRoute.at(main.plan, s.at());
+		double x = wx(e[1]), y = wy(e[0]), g = 130 / (40_075_016d * Math.cos(Math.toRadians(e[0])));
+		turn = s;
+		fit(x - g, y - g, x + g, y + g, l, t, r, b);
+	}
+
 	/** Harita aracı izliyor mu (kullanıcı eline almadı). */
 	public boolean isFollowing() {
 		return following;
@@ -1549,6 +1558,7 @@ public final class YoldaMap extends View {
 			trace(main, j.from(), j.to());
 			stroke(c, jam(j.level()), 6 * d);
 		}
+		if ((p >= 1) && (turn != null) && !turn.arrive() && !turn.stop()) arrow(c, perMeter(cur.zoom, cur.y), 0);
 		return p < 1;
 	}
 

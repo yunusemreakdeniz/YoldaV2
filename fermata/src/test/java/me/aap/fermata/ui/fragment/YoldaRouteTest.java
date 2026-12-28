@@ -24,6 +24,14 @@ public class YoldaRouteTest {
 	}
 
 	@Test
+	public void adimSatiri() {
+		assertEquals(List.of("Sağa dön", "350 m sonra · Çınar Caddesi"), List.of(YoldaRoute.line(new YoldaRoute.Step(1350, 90, 0, "Çınar Caddesi", false), 1000)));
+		assertEquals(List.of("Hafif sağa", "2,4 km sonra · çıkış K-9 · Ankara"),
+				List.of(YoldaRoute.line(new YoldaRoute.Step(2400, 45, 0, "Ankara", false, "K-9", List.of()), 0)));
+		assertEquals(List.of("Hedef", "100 m sonra"), List.of(YoldaRoute.line(new YoldaRoute.Step(1100, 0, 0, "Ev", true), 1000)));
+	}
+
+	@Test
 	public void osrm() throws Exception {
 		YoldaRoute.Plan p = plan();
 		assertEquals(3, p.size());

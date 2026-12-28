@@ -400,6 +400,10 @@ public class NavFragment extends MainActivityFragment {
 				alongClose();
 				return true;
 			}
+			if (stepping && (mode == Mode.PREVIEW)) {
+				stepsEnd();
+				return true;
+			}
 			if ((mode == Mode.PREVIEW) || (mode == Mode.LIST)) {
 				close();
 				return true;
@@ -706,7 +710,7 @@ public class NavFragment extends MainActivityFragment {
 		spots = null;
 		kind = null;
 		waiting = false;
-		along = picking = false;
+		along = picking = stepping = false;
 		via = new ArrayList<>();
 		if (map == null) return;
 		if (!YoldaMapsNav.active()) YoldaRouteWeather.clear();
@@ -1391,7 +1395,7 @@ public class NavFragment extends MainActivityFragment {
 		if (!isAdded() || (mode != Mode.PREVIEW) || !dest.equals(target)) return;
 		if (s != null) spot = s;
 		if (name != null) targetName = name;
-		if (!tuning && !along) refreshPreview();
+		if (!tuning && !along && !stepping) refreshPreview();
 	}
 
 	@VisibleForTesting
@@ -1899,7 +1903,7 @@ public class NavFragment extends MainActivityFragment {
 		spot = null;
 		plans = null;
 		sel = 0;
-		tuning = false;
+		tuning = stepping = false;
 		along = picking = false;
 		via = new ArrayList<>(with);
 		error = null;
@@ -1947,6 +1951,7 @@ public class NavFragment extends MainActivityFragment {
 		plans = l;
 		error = err;
 		sel = 0;
+		stepping = false;
 		waiting = false;
 		boolean go = target.equals(sharedGo);
 		if ((l != null) || (err != null)) sharedGo = null;
@@ -1973,6 +1978,10 @@ public class NavFragment extends MainActivityFragment {
 		Context ctx = requireContext();
 		if (along) { // hava bilgisi gelince yerler listesi bozulmasın
 			fillAlong();
+			return;
+		}
+		if (stepping && (plans != null) && !plans.isEmpty()) { // hava bilgisi gelince liste başa sarmasın
+			if (p.findViewWithTag(STEPS) == null) steps(ctx, p);
 			return;
 		}
 		p.removeAllViews();
@@ -2029,6 +2038,7 @@ public class NavFragment extends MainActivityFragment {
 		if (w != null) fact(ctx, info, R.drawable.yi_rain, 0xFF8EC5FF, w);
 		placeFacts(ctx, info, a.seconds());
 		info.addView(stopRow(ctx));
+		if (!a.steps().isEmpty()) info.addView(stepsRow(ctx, a));
 		LinearLayout go = YoldaKit.hbox(ctx);
 		boolean slim = (wide() ? panelW() : (root.getWidth() - dp(24))) < dp(280); // yanında iki yuvarlak düğme var: yazı kesilmesin
 		TextView st = YoldaKit.pill(ctx, "Yola çık", YoldaKit.Kind.PRIMARY, slim ? 0 : R.drawable.yi_nav, v -> start(a));
@@ -2124,6 +2134,79 @@ public class NavFragment extends MainActivityFragment {
 		sel = i;
 		refreshPreview();
 		route();
+	}
+
+	/** Önizlemede yolun adımları açık mı. */
+	private boolean stepping;
+	private static final String STEPS = "yol_adimlari";
+	/** Çok uzun yolda liste bu kadarla sınırlı: yüzlerce satır panelin açılışını geciktirir. */
+	private static final int STEPS_MAX = 80;
+
+	private View stepsRow(Context ctx, YoldaRoute.Plan a) {
+		int n = 0;
+		for (YoldaRoute.Step s : a.steps()) if (!s.arrive() && !s.stop()) n++;
+		return YoldaKit.row(ctx, R.drawable.yi_list, accent(ctx), "Adımlar", (n == 0) ? "Dönüş yok" : (n + " dönüş · dokun, haritada gör"), null, v -> {
+			stepping = true;
+			refreshPreview();
+		});
+	}
+
+	/** Yolun dönüşleri sırayla; dokunulan dönüşe haritada yakından bakılır. */
+	private void steps(Context ctx, LinearLayout p) {
+		p.removeAllViews();
+		stopList = null;
+		p.addView(head(ctx, "Adımlar", this::stepsEnd));
+		LinearLayout l = YoldaKit.vbox(ctx);
+		l.setTag(STEPS);
+		p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
+		List<YoldaRoute.Step> st = plans.get(sel).steps();
+		int from = 0, glow = YoldaMap.glow(ctx);
+		for (int i = 0; i < Math.min(STEPS_MAX, st.size()); i++) {
+			YoldaRoute.Step s = st.get(i);
+			String[] t = YoldaRoute.line(s, from);
+			from = s.at();
+			LinearLayout r = YoldaKit.row(ctx, 0, 0, (s.arrive() && !targetName.isEmpty()) ? targetName : t[0], t[1], null, v -> {
+				for (int k = 0; k < l.getChildCount(); k++) l.getChildAt(k).setSelected(l.getChildAt(k) == v);
+				if (map == null) return;
+				boolean wide = wide();
+				map.peek(s, dp(44), header() + dp(48), wide ? (panelW() + dp(56)) : dp(44), wide ? dp(40) : (panelH() + footer() + dp(36)));
+			});
+			GradientDrawable on = new GradientDrawable();
+			on.setCornerRadius(dp(16));
+			on.setColor(0x29FFFFFF);
+			android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
+			bg.addState(new int[]{android.R.attr.state_selected}, on);
+			bg.addState(new int[0], new android.graphics.drawable.ColorDrawable(0));
+			r.setBackground(bg);
+			r.setPadding(dp(8), dp(8), dp(8), dp(8));
+			ImageView ic = new ImageView(ctx);
+			ic.setImageDrawable(new YoldaTurn(s, glow));
+			LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(36), dp(36));
+			il.rightMargin = dp(12);
+			r.addView(ic, 0, il);
+			l.addView(r);
+		}
+		if (st.size() > STEPS_MAX) l.addView(YoldaKit.text(ctx, "ve " + (st.size() - STEPS_MAX) + " adım daha", 14, false, 0xCCFFFFFF));
+	}
+
+	private void stepsEnd() {
+		stepping = false;
+		refreshPreview();
+		route(); // yolun tamamına dön
+	}
+
+	/** Test: adımlar açık, {@code i}. adıma dokunulmuş (-1 kapat). */
+	@VisibleForTesting
+	int stepsForTest(int i) {
+		if (i < 0) {
+			stepsEnd();
+			return 0;
+		}
+		stepping = true;
+		refreshPreview();
+		LinearLayout l = panel.findViewWithTag(STEPS);
+		l.getChildAt(i).performClick();
+		return l.getChildCount();
 	}
 
 	/** Önizlemede yol seçenekleri açık mı. */

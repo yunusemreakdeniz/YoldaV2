@@ -2000,6 +2000,23 @@ public class YoldaCarSimTest {
 				navShot(nm + "_3secenek", "PREVIEW", fails);
 				onMain(a -> {
 					nav(a).tuneForTest(false);
+					return null;
+				});
+				int rows = onMain(a -> nav(a).stepsForTest(0)); // adımlar: dokunulan dönüş haritada ortada
+				if (rows != p.steps().size()) fails.add(nm + ": adım satırı " + rows + ", dönüş " + p.steps().size());
+				android.os.SystemClock.sleep(2500);
+				navShot(nm + "_3adimlar", "PREVIEW", fails);
+				String near = onMain(a -> {
+					me.aap.fermata.ui.view.YoldaMap m = nav(a).mapForTest();
+					double[] q = YoldaRoute.at(p, p.steps().get(0).at());
+					float[] at = m.onScreen(q[0], q[1]);
+					a.yoldaBack();
+					if (!"PREVIEW".equals(nav(a).modeForTest())) return "Geri adımlardan önizlemeye dönmedi";
+					return ((at == null) || (at[0] < 0) || (at[1] < 0) || (at[0] > m.getWidth()) || (at[1] > m.getHeight())) ? "dönüş haritada görünmüyor" : "";
+				});
+				if (!near.isEmpty()) fails.add(nm + "_3adimlar: " + near);
+				onMain(a -> {
+					nav(a).tuneForTest(false);
 					nav(a).alongForTest(ahead);
 					return null;
 				});
