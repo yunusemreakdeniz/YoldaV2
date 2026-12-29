@@ -737,7 +737,8 @@ public final class YoldaRoute {
 
 	/** Yol bu noktadan aynı yöne geçiyor mu ({@code q}: enlem, boylam, yön): bölünmüş yolun karşı şeridi sayılmaz. */
 	private static boolean runs(Plan p, double[] q) {
-		return track(p, q[0], q[1], q[2], 0, Integer.MAX_VALUE, 0, -1).off() < 35;
+		Snap s = track(p, q[0], q[1], q[2], 0, Integer.MAX_VALUE, 0, -1);
+		return (s.off() < 35) && (YoldaRadarCore.angleDiff(s.bearing(), q[2]) < 60);
 	}
 
 	private static int parse(String s) {
