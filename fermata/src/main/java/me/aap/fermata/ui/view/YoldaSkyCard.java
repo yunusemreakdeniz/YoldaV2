@@ -92,7 +92,7 @@ public final class YoldaSkyCard extends Drawable {
 		c.restoreToCount(sv);
 		rim.draw(c);
 		unscheduleSelf(tick);
-		if (live) scheduleSelf(tick, now + Math.max(50, YoldaSky.frameMs(scene)));
+		if (live) scheduleSelf(tick, YoldaMotion.next(now, Math.max(50, YoldaSky.frameMs(scene))));
 	}
 
 	@Override

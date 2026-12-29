@@ -161,6 +161,6 @@ public final class YoldaWave extends View {
 			p.setColor(fg);
 			line.draw(c, p, l, x, y, Math.max(0f, Math.min(y - thick / 2, 4.5f * d)), 26 * d);
 		}
-		if (more) postInvalidateDelayed(FRAME);
+		if (more) postInvalidateDelayed(YoldaMotion.pause(FRAME));
 	}
 }

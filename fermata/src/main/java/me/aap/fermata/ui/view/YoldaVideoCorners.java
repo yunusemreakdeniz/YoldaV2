@@ -64,6 +64,6 @@ public final class YoldaVideoCorners extends View {
 			rect.inset(in, in);
 			c.drawRoundRect(rect, radius, radius, stroke);
 		}
-		if (isShown()) postInvalidateDelayed(66); // zemin yavaşça süzülür: köşeler onunla birlikte
+		if (isShown()) postInvalidateDelayed(YoldaMotion.pause(66)); // zemin yavaşça süzülür: köşeler onunla birlikte
 	}
 }

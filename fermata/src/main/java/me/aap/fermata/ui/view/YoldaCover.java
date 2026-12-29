@@ -191,8 +191,8 @@ public final class YoldaCover extends LayerDrawable {
 				rim.draw(c);
 			}
 			unscheduleSelf(tick);
-			if (f < 1f) scheduleSelf(tick, now + 33);
-			else if (live) scheduleSelf(tick, now + 66); // çok yavaş süzülme: ~15 kare yeter
+			if (f < 1f) scheduleSelf(tick, YoldaMotion.next(now, 33));
+			else if (live) scheduleSelf(tick, YoldaMotion.next(now, 66)); // çok yavaş süzülme: ~15 kare yeter
 		}
 
 		@Override

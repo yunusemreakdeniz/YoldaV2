@@ -1178,7 +1178,7 @@ public final class YoldaStage extends FrameLayout {
 			path.close();
 			c.drawPath(path, p);
 			p.setColor(0xFF000000);
-			if (anim && !run) postInvalidateDelayed(40);
+			if (anim && !run) postInvalidateDelayed(YoldaMotion.pause(40));
 		}
 	}
 

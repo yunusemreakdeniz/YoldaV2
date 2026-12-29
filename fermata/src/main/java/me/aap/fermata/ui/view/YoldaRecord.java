@@ -153,7 +153,7 @@ public final class YoldaRecord extends View {
 		c.drawCircle(cx, cy, r * .035f, p);
 		arm(c);
 		if (motion && (play || (speed > .02f) || (arm > .02f) || (level > .02f)))
-			postInvalidateDelayed(car ? 66 : 33);
+			postInvalidateDelayed(YoldaMotion.pause(car ? 66 : 33));
 	}
 
 	private void note(Canvas c, float in) {

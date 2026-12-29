@@ -290,7 +290,7 @@ public final class YoldaGauge extends View {
 		if (limit > 0) sign(c);
 		words(c);
 		c.restore();
-		if (more) postInvalidateDelayed(33);
+		if (more) postInvalidateDelayed(YoldaMotion.pause(33));
 	}
 
 	/** Işıklı çizgi: bulanıklık hesaplamadan, dışa doğru solan iki kalın çizgi üstünde parlak çizgi. */

@@ -185,7 +185,7 @@ final class YoldaAura extends FrameLayout {
 				c.restore();
 			}
 			waves.draw(c, w, h, getResources().getDisplayMetrics().density, false);
-			if (going && isShown()) postInvalidateDelayed(car ? 45 : 28);
+			if (going && isShown()) postInvalidateDelayed(YoldaMotion.pause(car ? 45 : 28));
 		}
 	}
 

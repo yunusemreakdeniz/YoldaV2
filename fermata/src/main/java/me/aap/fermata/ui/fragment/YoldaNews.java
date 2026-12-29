@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(459, "29 Aralık", List.of("Manzara, dalgalar ve kart hareketleri aynı ritimde çiziliyor: ekran daha az yoruluyor, müzik çalarken de daha akıcı")),
 			new Note(458, "29 Aralık", List.of("Bekleme saati açıkken ya da bir aramanın ardından harita sol sütunun kenarında kesilmiyor, hep tam sayfa",
 					"Google Haritalar'dan gelen yol tarifi haritada iki kez yazmıyor; başka sayfalarda da şerit saatle aynı boyda ve çizgide",
 					"Müzik ve TV sayfasında kapaklar kareye yakın araç ekranında ve dikey telefonda büyüdü, adın üstüne binmiyor")),

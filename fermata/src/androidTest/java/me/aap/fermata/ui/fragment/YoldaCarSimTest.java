@@ -5342,12 +5342,22 @@ public class YoldaCarSimTest {
 	public void hareketliBostaKare() throws Exception {
 		List<String> fails = new ArrayList<>();
 		shell("settings put global animator_duration_scale 1");
-		for (String view : new String[]{"pano", "tek", "deck"}) {
-			setCarView(view);
+		android.graphics.Bitmap cover = android.graphics.Bitmap.createBitmap(300, 300, android.graphics.Bitmap.Config.ARGB_8888);
+		new android.graphics.Canvas(cover).drawColor(0xFFB4452F);
+		for (String view : new String[]{"pano", "tek", "deck", "pano çalarken", "tek çalarken"}) {
+			boolean song = view.endsWith("çalarken");
+			setCarView(view.split(" ")[0]);
 			if (scenario != null) scenario.close();
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 			YoldaIdle.run(scenario, x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			Thread.sleep(10_000);
+			if (song) {
+				onMain(x -> {
+					me.aap.fermata.ui.view.YoldaArt.forTest(cover, true);
+					return null;
+				});
+				Thread.sleep(3000);
+			}
 			long[] st = new long[3];
 			onMain(x -> {
 				android.os.Looper.getMainLooper().setMessageLogging(s -> {
@@ -5367,6 +5377,10 @@ public class YoldaCarSimTest {
 			});
 			Log.i(TAG, "PERF hareketli " + view + " boşta: saniyede " + (st[2] / 10f) + " kare, kare başına " + (st[1] / Math.max(1, st[2])) + " ms");
 			if (st[2] > 320) fails.add(view + " boşta saniyede " + (st[2] / 10) + " kare");
+			if (song) onMain(x -> {
+				me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
+				return null;
+			});
 		}
 		assertTrue("Boşta gereksiz çizim: " + fails, fails.isEmpty());
 	}

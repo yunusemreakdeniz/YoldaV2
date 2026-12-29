@@ -234,7 +234,7 @@ public final class YoldaOne {
 				rim.setAlpha(Math.round(255 * Math.min(.85f, .10f + .75f * YoldaGlow.beat())));
 				c.drawRoundRect(r.left + in, r.top + in, r.right - in, r.bottom - in, q, q, rim);
 			}
-			scheduleSelf(tick, now + (play ? (YoldaGlow.holding(now) ? 160 : 66) : 1000));
+			scheduleSelf(tick, play ? YoldaMotion.next(now, YoldaGlow.holding(now) ? 160 : 66) : (now + 1000));
 		}
 
 		@Override

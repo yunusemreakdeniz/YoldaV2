@@ -297,8 +297,8 @@ public final class YoldaScene extends Drawable {
 			c.restoreToCount(sv);
 			c = null;
 			unscheduleSelf(tick);
-			if (live.busy(now) && !YoldaMotion.still()) scheduleSelf(tick, now + (car ? 50 : 24));
-			else if (go) scheduleSelf(tick, now + Math.max(nap, (tile && car) ? 100 : (car || YoldaGlow.holding(now)) ? 66 : 40));
+			if (live.busy(now) && !YoldaMotion.still()) scheduleSelf(tick, YoldaMotion.next(now, car ? 50 : 24));
+			else if (go) scheduleSelf(tick, YoldaMotion.next(now, Math.max(nap, (tile && car) ? 100 : (car || YoldaGlow.holding(now)) ? 66 : 40)));
 			return;
 		}
 		int lay = c.saveLayerAlpha(b.left, b.top, b.right, b.bottom, Math.round(255 * power)); // sahne yazılara doğru camın içinde erir
@@ -319,7 +319,7 @@ public final class YoldaScene extends Drawable {
 		c.restoreToCount(sv);
 		c = null;
 		unscheduleSelf(tick);
-		if (go) scheduleSelf(tick, now + Math.max(nap, (tile && car) ? 100 : (car || YoldaGlow.holding(now)) ? 66 : 40));
+		if (go) scheduleSelf(tick, YoldaMotion.next(now, Math.max(nap, (tile && car) ? 100 : (car || YoldaGlow.holding(now)) ? 66 : 40)));
 	}
 
 	// ---- küçük çizim dili: birimler sahnenin ortasından, x -100…100, y -70…70 ----

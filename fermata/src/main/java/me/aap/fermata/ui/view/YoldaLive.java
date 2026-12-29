@@ -681,8 +681,8 @@ public final class YoldaLive {
 			boolean calm = YoldaMotion.calm();
 			live.draw(c, r, now, (calm && (nap == 0)) ? 1.4 * YoldaScene.wake(now, turn) : 0);
 			unscheduleSelf(tick);
-			if (live.busy(now) && !YoldaMotion.still()) scheduleSelf(tick, now + ((live.d.kind == SOUND) ? 60 : car ? 40 : 24));
-			else if (calm) scheduleSelf(tick, now + Math.max(nap, car ? 100 : 60));
+			if (live.busy(now) && !YoldaMotion.still()) scheduleSelf(tick, YoldaMotion.next(now, (live.d.kind == SOUND) ? 60 : car ? 40 : 24));
+			else if (calm) scheduleSelf(tick, YoldaMotion.next(now, Math.max(nap, car ? 100 : 60)));
 		}
 
 		@Override

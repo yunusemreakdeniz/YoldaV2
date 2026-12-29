@@ -52,6 +52,23 @@ public class YoldaChecksTest {
 		}
 	}
 
+	/** Süsler ortak ritimde: farklı anlarda çizilenler manzarayla aynı karelere denk gelir, geçmişe kurulmaz. */
+	@Test
+	public void ortakRitim() {
+		Set<Long> frames = new HashSet<>();
+		for (long delay : new long[]{24, 28, 33, 40, 45, 50, 60, 66, 100, 160})
+			for (long now = 1000; now < 1040; now++) {
+				long t = me.aap.fermata.ui.view.YoldaMotion.beat(1000, now, delay);
+				assertTrue(delay + " ms, " + now + ": " + t, (t >= now + 6) && (t - now <= delay + 42));
+				frames.add(t);
+			}
+		for (long t : frames) {
+			float k = (t + 5 - 1000) / 33.333f;
+			assertTrue("Vuruşta değil: " + t, Math.abs(k - Math.round(k)) < .03f);
+		}
+		assertEquals("Manzaranın kendi aralığı", 1028, me.aap.fermata.ui.view.YoldaMotion.beat(1000, 1000, 28));
+	}
+
 	@Test
 	public void yeniSurum() {
 		assertEquals("v2-430", YoldaUpdate.newer("v2-430", 426));

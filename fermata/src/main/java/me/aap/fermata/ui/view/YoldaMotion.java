@@ -39,6 +39,37 @@ public final class YoldaMotion {
 		reduced = on;
 	}
 
+	/** Ortak ritim: iki tazelemede bir kare (60 Hz ekranda saniyede 30). */
+	private static final float BEAT = 33.333f;
+	private static volatile long base;
+
+	/** Manzara bir kare ilerledi: öteki süsler onunla aynı karede çizilir. */
+	static void lead(long now) {
+		if ((now - base >= 22) || (now < base)) base = now;
+	}
+
+	/**
+	 * Süslerin bir sonraki karesi (uptime, ms): {@code delay} kadar sonrası, manzaranın kareleriyle aynı ana denk getirilmiş.
+	 * Her süs kendi sayacıyla çizince kareler araya düşüyor, ekran iki kat sık çiziliyordu (araçta takılma hissi).
+	 */
+	public static long next(long now, long delay) {
+		if ((now - base > 200) || (now < base)) base = now; // manzara durgun: ilk çizilen ritmi verir
+		return beat(base, now, delay);
+	}
+
+	/** Hesabın kendisi: {@code base} üstüne tam vuruşlar, ekran tazelenmesinden hemen önce. */
+	public static long beat(long base, long now, long delay) {
+		int k = Math.max(1, Math.round((now - base + delay - 8) / BEAT));
+		long t = base + Math.round(k * BEAT) - 5;
+		return (t >= now + 6) ? t : (base + Math.round((k + 1) * BEAT) - 5);
+	}
+
+	/** {@link #next} görünümler için: şimdiden sonraki bekleme (ms). */
+	static long pause(long delay) {
+		long now = android.os.SystemClock.uptimeMillis();
+		return next(now, delay) - now;
+	}
+
 	/** Süs hareketi hiç olmasın mı (ayar ya da sistem animasyonları kapalı). */
 	public static boolean still() {
 		return reduced || !motionOn();

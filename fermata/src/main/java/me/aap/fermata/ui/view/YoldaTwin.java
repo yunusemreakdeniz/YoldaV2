@@ -43,6 +43,6 @@ public final class YoldaTwin extends View {
 		if (b instanceof YoldaGlow g) g.drawAlways(c);
 		else b.draw(c);
 		c.restore();
-		postInvalidateDelayed(ValueAnimator.areAnimatorsEnabled() ? FRAME : STILL); // dalga ve yağış sütunun arkasındakiyle birlikte aksın
+		postInvalidateDelayed(ValueAnimator.areAnimatorsEnabled() ? YoldaMotion.pause(FRAME) : STILL); // dalga ve yağış sütunun arkasındakiyle birlikte aksın
 	}
 }

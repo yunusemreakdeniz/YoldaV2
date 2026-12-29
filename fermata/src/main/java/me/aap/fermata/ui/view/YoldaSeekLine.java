@@ -137,7 +137,7 @@ public class YoldaSeekLine extends View {
 			if (times) times(c, l, r, y, d);
 			if (seekable) c.drawCircle(x, y, dragging ? thin * 2.2f : thin * 1.35f, knob);
 			bubble(c, x, y);
-			if (more) postInvalidateDelayed(YoldaWave.FRAME);
+			if (more) postInvalidateDelayed(YoldaMotion.pause(YoldaWave.FRAME));
 			return;
 		}
 		c.drawRoundRect(l, y - h / 2, r, y + h / 2, h, h, bg);

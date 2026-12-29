@@ -1000,7 +1000,7 @@ public final class YoldaIdleClock extends View {
 		String mode = mediaMode(ctx);
 		Media m = "off".equals(mode) ? null : slowMedia;
 		boolean waving = (m != null) && (m.progress() > 0) && wave.step(m.playing() && (YoldaMotion.music() || ((testMedia != null) && YoldaMotion.calm())));
-		if (waving) postInvalidateDelayed(66);
+		if (waving) postInvalidateDelayed(YoldaMotion.pause(66));
 		if (m == null) mode = "off";
 		// yan yana için geniş alan gerekir (dikey telefonda şerit); araçtaki çalışma alanı ~560 dp
 		if ("side".equals(mode) && (w < dp(480))) mode = "strip";
@@ -1318,7 +1318,7 @@ public final class YoldaIdleClock extends View {
 		String mode = mediaMode(ctx);
 		Media m = "off".equals(mode) ? null : slowMedia;
 		if ((m != null) && (m.progress() > 0) && wave.step(!night && m.playing()
-				&& (YoldaMotion.music() || ((testMedia != null) && YoldaMotion.calm())))) postInvalidateDelayed(66);
+				&& (YoldaMotion.music() || ((testMedia != null) && YoldaMotion.calm())))) postInvalidateDelayed(YoldaMotion.pause(66));
 		if (m == null) mode = "off";
 		if ("side".equals(mode) && (w < dp(480))) mode = "strip";
 		drawnMode = mode;
