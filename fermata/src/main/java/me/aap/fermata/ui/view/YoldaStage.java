@@ -157,7 +157,7 @@ public final class YoldaStage extends FrameLayout {
 		boolean land = w >= dp(440);
 		// yol şeridi alanı daraltınca sahne sığmıyor, "Çal" arama kutusunun altında kalıyordu: alan kadar olur
 		if (land) return (h < dp(180)) ? Math.max(dp(96), Math.min(dp(150), h)) : Math.min(dp(330), h - dp(30));
-		return Math.max(dp(230), Math.min(Math.round(w * 1.12f), Math.round(h * .62f)));
+		return Math.max(dp(230), Math.min(Math.round(w * 1.12f), Math.round(h * .68f))); // dikey telefonda kapak adın üstünde küçücük kalıyordu
 	}
 
 	public void set(List<Item> list, int at) {
@@ -277,7 +277,7 @@ public final class YoldaStage extends FrameLayout {
 		if (wide && !dial) lp.rightMargin = 0;
 		if (wide && ((kind == COVERS) || (kind == SCREENS))) { // ad soldaki kapağın başladığı yerde biter (800x480'de üstüne biniyordu)
 			float ar = (kind == SCREENS) ? 1.5f : 1f, cw = Math.min(h * .8f, w * beside(w) / ar) * ar;
-			lp.width = Math.max(dp(170), Math.min(lp.width, Math.round(w * .71f - cw * 1.02f) - lp.leftMargin - dp(8)));
+			lp.width = Math.max(dp(170), Math.min(lp.width, Math.round(w * center(w) - cw * 1.02f) - lp.leftMargin - dp(8)));
 		}
 		lp.topMargin = lp.bottomMargin = dp(low ? 2 : 10);
 		boolean mid = dial || !wide;
@@ -290,7 +290,7 @@ public final class YoldaStage extends FrameLayout {
 		tiny = wide && !bare && (h < dp(138)); // çok alçak: yalnız ad ve düğmeler
 		labels();
 		title.setMaxLines((low || dial) ? 1 : 2);
-		titleSp = YoldaStyle.type(low ? 22 : dial ? 30 : 27) * YoldaStyle.textScale(getContext());
+		titleSp = YoldaStyle.type(low ? 22 : dial ? 30 : (!wide && !bare && (kind != CINEMA)) ? 23 : 27) * YoldaStyle.textScale(getContext());
 		titleW = ((lp.width > 0) ? lp.width : w - lp.leftMargin) - lp.rightMargin;
 		fitTitle();
 		((LinearLayout.LayoutParams) title.getLayoutParams()).topMargin = dp(low ? 3 : 6);
@@ -308,6 +308,11 @@ public final class YoldaStage extends FrameLayout {
 	/** Yan yana düzende kapağın eni (sahnenin payı): dar sahnede düğmelere yer kalsın. */
 	private float beside(float w) {
 		return (w < dp(440)) ? .31f : .36f;
+	}
+
+	/** Yan yana düzende kapağın ortası. */
+	private float center(float w) {
+		return (w < dp(440)) ? .75f : .71f;
 	}
 
 	/** Test: ortadaki resmin boyu (dp); kadranda ve filmde -1. */
@@ -939,7 +944,7 @@ public final class YoldaStage extends FrameLayout {
 		// ---- çizim ----
 
 		private float centerX() {
-			return (!wide || (kind == DIAL) || (kind == CINEMA)) ? getWidth() / 2f : getWidth() * .71f;
+			return (!wide || (kind == DIAL) || (kind == CINEMA)) ? getWidth() / 2f : getWidth() * center(getWidth());
 		}
 
 		float centerY() {

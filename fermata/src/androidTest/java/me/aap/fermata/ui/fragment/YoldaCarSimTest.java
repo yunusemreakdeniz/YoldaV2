@@ -3063,7 +3063,6 @@ public class YoldaCarSimTest {
 					me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
 					waitFor(8000, this::clockShown);
 					android.os.SystemClock.sleep(1500);
-					ip.edit().remove("idle_clock_min").commit();
 					shot(nm + "_7saat");
 					String over = onMain(a -> {
 						ViewGroup h = a.findViewById(R.id.main_activity);
@@ -3077,6 +3076,7 @@ public class YoldaCarSimTest {
 						return ((bar.getBottom() > clock.getTop()) ? "şerit saatin üstüne biniyor " : "") + cutText(bar) + small(bar);
 					});
 					if (!over.isEmpty()) fails.add(nm + ": " + over);
+					ip.edit().remove("idle_clock_min").commit(); // ölçüden sonra: ayar kalkınca saat kapanıyor
 					onMain(a -> {
 						me.aap.fermata.ui.view.YoldaIdleClock.wakeForTest(a.findViewById(R.id.main_activity));
 						return null;
