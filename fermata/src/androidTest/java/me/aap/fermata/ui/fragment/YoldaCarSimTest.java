@@ -3300,6 +3300,15 @@ public class YoldaCarSimTest {
 						if (v == null) b.append("önceki / oynat / sonraki eksik; ");
 						else if ((v.getWidth() < 48 * d - 1) || (v.getHeight() < 48 * d - 1)) b.append("küçük düğme ").append(v.getContentDescription()).append("; ");
 					if (strip == null) return b.append("istasyon şeridi yok").toString();
+					for (int i = 0; i < ((ViewGroup) strip).getChildCount(); i++) { // telefonda "dinam / o.fm" diye bölünüyordu
+						View c = ((ViewGroup) strip).getChildAt(i);
+						if (!c.isShown() || !(((ViewGroup) c).getChildAt(0) instanceof android.widget.TextView t) || (t.getLayout() == null)) continue;
+						String s = t.getLayout().getText().toString();
+						for (int j = 0; j < t.getLayout().getLineCount() - 1; j++) {
+							int e = t.getLayout().getLineEnd(j);
+							if ((e > 0) && (e < s.length()) && !Character.isWhitespace(s.charAt(e - 1)) && s.contains(" ") && (s.split("\\s+")[0].length() <= 12)) b.append("bölünen sözcük ").append(s).append("; ");
+						}
+					}
 					int seen = 0;
 					android.graphics.Rect o = new android.graphics.Rect();
 					float mid = strip.getWidth() / 2f, bold = 0;

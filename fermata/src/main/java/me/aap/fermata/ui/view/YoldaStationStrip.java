@@ -251,14 +251,16 @@ public final class YoldaStationStrip extends ViewGroup {
 		}
 	}
 
-	/** Tek satıra sığmayan uzun ad kesilmez, biraz küçülür. */
+	/** Sığmayan uzun ad kesilmez, sözcük ortasından bölünmez: biraz küçülür. */
 	private void fit(Slot s) {
 		float base = 14.5f * YoldaStyle.textScale(getContext()) * getResources().getDisplayMetrics().scaledDensity, size = base, room = per * .92f;
-		if ((s.name.getMaxLines() == 1) && (room > 0)) {
+		if (room > 0) { // iki satırda en uzun sözcük, tek satırda bütün ad sığar
 			measure.setTypeface(Typeface.DEFAULT_BOLD);
 			measure.setTextSize(base);
-			float w = measure.measureText(s.name.getText().toString());
-			if (w > room) size = base * Math.max(.76f, room / w);
+			String text = s.name.getText().toString();
+			float w = 0;
+			for (String x : (s.name.getMaxLines() == 1) ? new String[]{text} : text.split("\\s+")) w = Math.max(w, measure.measureText(x));
+			if (w > room) size = base * Math.max(.72f, room / w);
 		}
 		if (Math.abs(s.name.getTextSize() - size) > .5f) s.name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
 	}
