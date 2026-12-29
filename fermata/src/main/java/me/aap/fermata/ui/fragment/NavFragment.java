@@ -735,7 +735,17 @@ public class NavFragment extends MainActivityFragment {
 		if (!isAdded()) return 0;
 		MainActivityDelegate a = getActivityDelegate();
 		if ((a == null) || !me.aap.fermata.ui.view.YoldaCallScreen.isStripShown(a)) return 0;
-		return grid() ? (dp(YoldaStyle.TITLE_ROW + YoldaStyle.GAP) - dp((YoldaStyle.TITLE_ROW - YoldaRail.CLOCK_DP) / 2)) : dp(62);
+		return grid() ? (dp(YoldaStyle.TITLE_ROW + YoldaStyle.GAP) - dp((YoldaStyle.TITLE_ROW - YoldaRail.CLOCK_DP) / 2)) : Math.max(0, dp(56) - underHead(a));
+	}
+
+	/** Sayfa ekranın tepesinden ne kadar aşağıda başlıyor (dik telefonda üstte başlık var, şerit onu örter; haritada yer açmaya gerek kalmaz). */
+	private int underHead(MainActivityDelegate a) {
+		View body = a.findViewById(R.id.body_layout);
+		if ((body == null) || (root == null)) return 0;
+		int[] x = new int[2], y = new int[2];
+		body.getLocationInWindow(x);
+		root.getLocationInWindow(y);
+		return Math.max(0, y[1] - x[1]);
 	}
 
 	/** Arama şeridi geldi ya da gitti: parçalar yeniden dizilir. */

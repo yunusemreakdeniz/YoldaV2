@@ -2636,6 +2636,7 @@ public class YoldaCarSimTest {
 					String why = onMain(a -> {
 						if (!me.aap.fermata.ui.view.YoldaNavStrip.isShown(a)) return "yol şeridi yok";
 						View b = byDesc(stage(a), (page == 0) ? "Dinle" : (page == 3) ? "Çal" : "İzle");
+						if ((b == null) && (page == 3)) b = byDesc(stage(a), "Durdur"); // önceki testin şarkısı çalıyor olabilir
 						if (b == null) return "düğme yok";
 						android.graphics.Rect r = new android.graphics.Rect();
 						if (!b.getGlobalVisibleRect(r) || (r.height() < b.getHeight() - 2)) return "düğme kesik " + r.height() + "/" + b.getHeight();
@@ -3414,6 +3415,7 @@ public class YoldaCarSimTest {
 		for (boolean endInside : new boolean[]{true, false}) {
 			onMain(a -> a.showFragment(R.id.youtube_fragment));
 			waitIdle(3000);
+			waitFor(12_000, () -> onMain(a -> !"sayfa görünmüyor".equals(tubeTouch(a)))); // yüklü emülatörde sayfa geç kuruluyor
 			assertEquals("açılışta", "", onMain(YoldaCarSimTest::tubeTouch));
 			onMain(a -> {
 				android.webkit.WebView w = tubeView(a, "ytWebView");

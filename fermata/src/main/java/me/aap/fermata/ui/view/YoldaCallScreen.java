@@ -734,7 +734,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			} else {
 				// v5: ana sayfanın düğme çubuğunu kenarlarıyla birlikte örter (sağdan ucu görünüyordu), karta değmez
 				lp.leftMargin = lp.rightMargin = s.dp(YoldaStyle.v5(a.getContext()) ? 6 : 10);
-				lp.topMargin = s.dp(10);
+				lp.topMargin = s.dp(YoldaStyle.v5(a.getContext()) ? 5 : 10); // altındaki başlık camının tepesi görünüyordu
 			}
 			s.setElevation(s.dp(30));
 			cl.addView(s, lp);
@@ -814,7 +814,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			setGravity(Gravity.CENTER_VERTICAL);
 			flat = YoldaStyle.v5(ctx) && a.isYoldaRailVisible();
 			if (flat) setPadding(dp(4), 0, dp(4), 0);
-			else setPadding(dp(8), dp(5), dp(8), dp(5));
+			else setPadding(dp(8), dp(8), dp(8), dp(8));
 			// Tasarım 12: şeridin tamamı dokunulabilir → arama ekranı ("Aç" düğmesi yok)
 			setClickable(true);
 			setFocusable(true);
@@ -951,12 +951,11 @@ public final class YoldaCallScreen extends FrameLayout {
 		}
 
 		private void updateTime() {
-			String open = flat ? "" : " · dokun, aç";
 			if (state == TelephonyManager.CALL_STATE_RINGING) {
-				time.setText("Arıyor…" + open);
+				time.setText("Arıyor…");
 				time.setTextColor(0xCCFFFFFF);
 			} else if ((state == TelephonyManager.CALL_STATE_OFFHOOK) && (since > 0)) {
-				time.setText(clock((SystemClock.elapsedRealtime() - since) / 1000) + (muted ? " · sessiz" : open));
+				time.setText(clock((SystemClock.elapsedRealtime() - since) / 1000) + (muted ? " · sessiz" : ""));
 				time.setTextColor(muted ? 0xFFFDBA74 : 0xCCFFFFFF);
 			} else {
 				time.setText("dokun, aç");
