@@ -312,6 +312,7 @@ public final class YoldaRail extends LinearLayout {
 		YoldaOne.paint(upper, false);
 		YoldaOne.Sheen.on(upper, 0, car);
 		menu.setBackground(new YoldaOne.Lines(menu, true, true));
+		if (call != null) call.look();
 		body.requestLayout();
 		head.requestLayout();
 		fitSpeed();
@@ -458,9 +459,37 @@ public final class YoldaRail extends LinearLayout {
 
 	@Override
 	protected void dispatchDraw(@androidx.annotation.NonNull android.graphics.Canvas c) {
-		shade.draw(c, dp(999), head, mic);
-		shade.draw(c, dp(YoldaOne.RADIUS), upper);
+		boolean ring = (call != null) && call.ringing;
+		shade.draw(c, dp(999), head, mic, ring ? null : call);
+		shade.draw(c, dp(YoldaOne.RADIUS), upper, ring ? call : null);
 		super.dispatchDraw(c);
+	}
+
+	/** Süren aramanın camı: gelen aramada ortadaki camın, görüşmede Merhaba Yolda'nın yerinde (kullanıcı onayı 29 Ara). */
+	@Nullable
+	private YoldaCallSide call;
+
+	@Nullable
+	YoldaCallSide getCall() {
+		return call;
+	}
+
+	void setCall(@Nullable YoldaCallSide v) {
+		if (call == v) return;
+		YoldaCallSide old = call;
+		call = v;
+		if (old != null) body.removeView(old);
+		boolean ring = (v != null) && v.ringing;
+		upper.setVisibility(ring ? GONE : VISIBLE);
+		mic.setVisibility(((v != null) && !ring) ? GONE : VISIBLE);
+		if (v == null) return;
+		if (ring) body.addView(v, 0, new LayoutParams(-1, 0, 1f));
+		else {
+			LayoutParams l = new LayoutParams(-1, dp(STRIP_DP));
+			l.topMargin = dp(STRIP_GAP_DP);
+			body.addView(v, l);
+		}
+		v.arrive();
 	}
 
 	/** Sesli komut düğmesi (testler ve "dinliyor" göstergesi için). */

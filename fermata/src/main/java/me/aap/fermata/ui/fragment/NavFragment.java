@@ -734,9 +734,40 @@ public class NavFragment extends MainActivityFragment {
 	private int callRoom() {
 		if (!isAdded()) return 0;
 		MainActivityDelegate a = getActivityDelegate();
-		if ((a == null) || !me.aap.fermata.ui.view.YoldaCallScreen.isStripShown(a)) return 0;
+		if ((a == null) || !me.aap.fermata.ui.view.YoldaCallScreen.stripShown(a) || (callGap() != null)) return 0; // sol sütunda ya da boş yerde: hiçbir şey kaymaz
 		return grid() ? (dp(YoldaStyle.TITLE_ROW + YoldaStyle.GAP) - dp((YoldaStyle.TITLE_ROW - YoldaRail.CLOCK_DP) / 2)) : Math.max(0, dp(56) - underHead(a));
 	}
+
+	/** Dönüş kartının eni. */
+	private int turnW() {
+		int w = root.getWidth() - edge() * 2 - dp(12);
+		return wide() ? Math.min(dp(380), w - (((mode == Mode.DRIVE) && along) ? panelW() : dp(52))) : (w - dp(52));
+	}
+
+	/**
+	 * Tarif sürerken dönüş kartı ile sağdaki düğmelerin arasında arama kapsülüne yer varsa: {soldan, sağdan, üstten uzaklık},
+	 * gövdeye göre px. Yoksa null.
+	 */
+	@Nullable
+	private int[] callGap() {
+		if ((root == null) || (root.getWidth() == 0) || !wide() || along || picking || ((mode != Mode.DRIVE) && (mode != Mode.MIRROR))) return null;
+		View body = getActivityDelegate().findViewById(R.id.body_layout);
+		if (body == null) return null;
+		int[] x = new int[2], y = new int[2];
+		body.getLocationInWindow(x);
+		root.getLocationInWindow(y);
+		int g = dp(8), l = y[0] - x[0] + edge() + turnW() + g, r = x[0] + body.getWidth() - y[0] - root.getWidth() + edge() + dp(grid() ? YoldaRail.CLOCK_DP : 52) + g;
+		if (body.getWidth() - l - r < dp(236)) return null; // ad ve düğmeler sığmaz: kart kapsülün altına iner
+		return new int[]{l, r, y[1] - x[1] + dp(grid() ? (YoldaStyle.TITLE_ROW - YoldaRail.CLOCK_DP) / 2 : 16)};
+	}
+
+	@Nullable
+	public static int[] callGap(MainActivityDelegate a) {
+		return ((a.getActiveFragment() instanceof NavFragment f) && f.isAdded() && f.live) ? f.callGap() : null;
+	}
+
+	/** Parçalar dizilirken arama kapsülü için bırakılan yer. */
+	private int roomed;
 
 	/** Sayfa ekranın tepesinden ne kadar aşağıda başlıyor (dik telefonda üstte başlık var, şerit onu örter; haritada yer açmaya gerek kalmaz). */
 	private int underHead(MainActivityDelegate a) {
@@ -752,7 +783,7 @@ public class NavFragment extends MainActivityFragment {
 	public static void callChanged(MainActivityDelegate a) {
 		if (!(a.getActiveFragment() instanceof NavFragment f) || !f.isAdded() || !f.live || (f.map == null)) return;
 		if ((f.input != null) && f.input.hasFocus()) return; // yazarken klavye kapanmasın
-		f.show(f.mode);
+		if (f.roomed != f.callRoom()) f.show(f.mode);
 	}
 
 	/** Altta yüzen düğmeler (dikey telefon) varken onların üstü. */
@@ -769,6 +800,7 @@ public class NavFragment extends MainActivityFragment {
 		if ((over == null) || (map == null)) return;
 		Context ctx = requireContext();
 		mode = m;
+		roomed = callRoom();
 		if (m != Mode.EXPLORE) saving = null;
 		if ((m != Mode.DRIVE) && (m != Mode.PREVIEW)) {
 			if (along) typed = "";
@@ -823,6 +855,7 @@ public class NavFragment extends MainActivityFragment {
 		}
 		addSpeed(ctx);
 		spread();
+		me.aap.fermata.ui.view.YoldaCallScreen.moved(getActivityDelegate());
 		me.aap.fermata.ui.view.YoldaNavStrip.sync(getActivityDelegate()); // tarif bu sayfada yazınca üstteki şerit kalkar
 		if (!YoldaMotion.motionOn()) return;
 		for (int i = 0; i < over.getChildCount(); i++) { // parçalar ardı ardına yerine süzülür
@@ -2665,7 +2698,7 @@ public class NavFragment extends MainActivityFragment {
 		turn.setPadding(dp(14), dp(10), dp(18), dp(10));
 		turn.setMinimumHeight(dp(84));
 		glass(turn, 24);
-		int tw = wide ? Math.min(dp(380), w - m * 2 - dp(12) - (along ? panelW() : dp(52))) : (w - m * 2 - dp(12) - dp(52));
+		int tw = turnW();
 		boolean slim = tw < dp(310); // çıkış numarası mesafenin yanına sığmaz: okun altına
 		turnIcon = new ImageView(ctx);
 		LinearLayout ic = YoldaKit.vbox(ctx);
@@ -2844,7 +2877,7 @@ public class NavFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
 		tl.leftMargin = dp(12);
 		turn.addView(tx, tl);
-		int tw = wide ? Math.min(dp(380), w - m * 2 - dp(12) - dp(52)) : (w - m * 2 - dp(12) - dp(52));
+		int tw = turnW();
 		over.addView(turn, at(tw, -2, Gravity.TOP | Gravity.START, m, top, 0, 0));
 		LinearLayout side = YoldaKit.vbox(ctx);
 		side.addView(round(ctx, R.drawable.yi_search, "Hedef ara", v -> {

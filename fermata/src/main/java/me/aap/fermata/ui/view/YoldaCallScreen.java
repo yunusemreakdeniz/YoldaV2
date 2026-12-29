@@ -42,6 +42,8 @@ import me.aap.fermata.ui.fragment.YoldaLog;
  * Uygulama içi arama ekranı (tasarım "Yolda · araçta arama ekranları"): telefondan (Yolda'dan ya da telefonun arama
  * uygulamasından) arama yapılınca / arama gelince çalışma alanında açılır.
  * <ul>
+ * <li>Arama gelince ve sürerken önce küçük bildirim (tasarım B, 29 Ara): sol sütun varsa orada ({@link YoldaCallSide}), yoksa
+ * üstte kapsül. Sayfa ve yol tarifi açık kalır; bildirime dokununca bu ekran açılır.</li>
  * <li>Gelen arama: büyük ad, Reddet · Cevapla.</li>
  * <li>Görüşmede: süre, Sessiz · Hoparlör (araçta "Telefon") · Kapat. Sessizdeyken üstte turuncu şerit.</li>
  * <li>Küçült: ekran kapanır, kartların üstünde ince şerit kalır (sessiz / kapat); şeride dokununca yeniden açılır.</li>
@@ -54,8 +56,8 @@ public final class YoldaCallScreen extends FrameLayout {
 	private static final int TAG_KEY = 0x7f0b5e41;
 	private static final int TAG_STRIP = 0x7f0b5e42;
 	private static final long ENDED_MS = 5000;
-	private static final int INK = 0xFFF4F1F6, MUTED = 0xFFC9C2D1, DIM = 0xFFA99FB4, LIGHT = 0xFFF6F1F4, PLUM = 0xFF3A1A2C,
-			RED = 0xFFD93F45, GREEN = 0xFF4ADE80, GREEN_INK = 0xFF052E16, GHOST = 0x1FFFFFFF;
+	private static final int INK = 0xFFF4F1F6, MUTED = 0xFFC9C2D1, DIM = 0xFFA99FB4, LIGHT = 0xFFF6F1F4, PLUM = 0xFF3A1A2C, GHOST = 0x1FFFFFFF;
+	static final int RED = 0xFFD93F45, GREEN = 0xFF4ADE80, GREEN_INK = 0xFF052E16;
 	/** Yolda'dan aranan son kişi (giden aramada ad bilinsin). */
 	@Nullable
 	public static volatile String lastName, lastNumber;
@@ -64,8 +66,17 @@ public final class YoldaCallScreen extends FrameLayout {
 	@Nullable
 	private static String number;
 	private static long since;
-	/** Küçültüldü: tam ekran yerine şerit. */
-	private static boolean minimized;
+	/** Süre bilinmiyor: görüşme Yolda dinlemeye başlamadan önce başlamış (araç sonradan bağlandı). */
+	private static boolean early;
+	/** Dinleme yeni kuruldu: ilk bildirilen durum yeni bir arama değil, o an süren arama olabilir. */
+	private static boolean first;
+	/** Bu arama Yolda'dan başlatıldı: kişi bilinir. */
+	private static boolean ours;
+	/** Telefonun arama bildirimindeki ad (Android 12'den beri arayanın numarası uygulamalara verilmiyor). */
+	@Nullable
+	private static String heard;
+	/** Büyük arama ekranı açık (bildirime dokunuldu); değilse küçük bildirim. */
+	private static boolean open;
 	private static boolean muted, speaker;
 	/** Arama bitti ekranı: ne zaman bitti, cevapsız mı, kaç saniye sürdü, kim. */
 	private static long endedAt;
@@ -109,11 +120,16 @@ public final class YoldaCallScreen extends FrameLayout {
 	public static void start(MainActivityDelegate a) {
 		cur = new java.lang.ref.WeakReference<>(a); // etkinlik yeniden kurulunca en yenisi
 		if (a.isCarActivity()) car = new java.lang.ref.WeakReference<>(a);
+		else phone = new java.lang.ref.WeakReference<>(a);
+		// arama bu ekrandan önce başladı ya da sütun gelip gitti: bildirim doğru yerine (kullanıcı 29 Ara: araca binmeden
+		// başlayan görüşme araçta hiç görünmüyordu)
+		gone();
 		Context ctx = a.getContext().getApplicationContext();
 		if (listener != null) return;
 		if (ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return;
 		TelephonyManager tm = ctx.getSystemService(TelephonyManager.class);
 		if (tm == null) return;
+		first = true;
 		try {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 				class Cb extends TelephonyCallback implements TelephonyCallback.CallStateListener {
@@ -143,6 +159,8 @@ public final class YoldaCallScreen extends FrameLayout {
 	private static java.lang.ref.WeakReference<MainActivityDelegate> cur = new java.lang.ref.WeakReference<>(null);
 	/** Araç ekranı: bağlıyken arama ekranı orada açılır. */
 	private static java.lang.ref.WeakReference<MainActivityDelegate> car = new java.lang.ref.WeakReference<>(null);
+	/** Telefondaki ekran: araç ayrılınca bildirim oraya döner. */
+	private static java.lang.ref.WeakReference<MainActivityDelegate> phone = new java.lang.ref.WeakReference<>(null);
 
 	/**
 	 * Arama ekranının açılacağı etkinlik: araç ekranı bağlıysa o, değilse en son açılan. Önceden hep en son açılan
@@ -150,13 +168,87 @@ public final class YoldaCallScreen extends FrameLayout {
 	 */
 	@Nullable
 	private static MainActivityDelegate target() {
-		MainActivityDelegate c = car.get();
+		MainActivityDelegate c = car.get(), p = phone.get();
+		return live(c) ? c : live(p) ? p : cur.get();
+	}
+
+	private static boolean live(@Nullable MainActivityDelegate a) {
 		try {
-			View host = (c != null) ? c.findViewById(R.id.main_activity) : null;
-			if ((host != null) && host.isAttachedToWindow()) return c;
-		} catch (Throwable ignore) {
+			View host = (a != null) ? a.findViewById(R.id.main_activity) : null;
+			return (host != null) && host.isAttachedToWindow();
+		} catch (Throwable ex) {
+			return false;
 		}
-		return cur.get();
+	}
+
+	private static final Runnable SETTLE = () -> {
+		try {
+			settle();
+		} catch (Throwable ex) {
+			YoldaLog.add("Arama bildirimi yerleşemedi: " + ex);
+		}
+	};
+
+	/** Bildirimin durduğu ekran ya da sütun değişti: sıradaki adımda yeniden yerleştir. */
+	static void gone() {
+		if (state == TelephonyManager.CALL_STATE_IDLE) return;
+		android.os.Handler h = me.aap.utils.app.App.get().getHandler();
+		h.removeCallbacks(SETTLE);
+		h.post(SETTLE);
+	}
+
+	/** Süren arama yalnız bir ekranda (araç varsa araçta) ve doğru yerinde durur. Yerindeyse hiçbir şey değişmez. */
+	private static void settle() {
+		if (state == TelephonyManager.CALL_STATE_IDLE) return;
+		MainActivityDelegate a = target();
+		if (a == null) return;
+		for (MainActivityDelegate o : new MainActivityDelegate[]{car.get(), phone.get(), cur.get()}) {
+			if ((o == null) || (o == a)) continue;
+			try {
+				hideSmall(o);
+				hide(o);
+			} catch (Throwable ignore) { // kapanmış ekran
+			}
+		}
+		if (!open) showSmall(a);
+		else if (find(a) == null) show(a);
+	}
+
+	/** Bildirime dokunuldu: büyük arama ekranı. */
+	static void open(MainActivityDelegate a) {
+		open = true;
+		show(a);
+	}
+
+	/** Arayan / aranan: ad, yoksa okunaklı numara, o da yoksa boş. */
+	static String who(Context ctx) {
+		String num = (number != null) ? number : "", nm = displayName(ctx, num);
+		return (nm != null) ? nm.trim() : prettyNumber(num);
+	}
+
+	static boolean isMuted() {
+		return muted;
+	}
+
+	/** Görüşme süresi; bilinmiyorsa boş. */
+	static String elapsed() {
+		return ((state == TelephonyManager.CALL_STATE_OFFHOOK) && (since > 0) && !early) ? clock((SystemClock.elapsedRealtime() - since) / 1000) : "";
+	}
+
+	/** Telefonun arama bildiriminden: kişinin adı ya da numarası. */
+	public static void named(String s) {
+		String t = s.trim();
+		if (t.isEmpty() || (state == TelephonyManager.CALL_STATE_IDLE)) return;
+		if (t.matches("[+0-9 ()\\-]{5,}")) {
+			if (number != null) return;
+			number = t;
+		} else {
+			if (t.length() > 60) t = t.substring(0, 60);
+			if (t.equals(heard)) return;
+			heard = t;
+		}
+		MainActivityDelegate a = target();
+		if (a != null) refresh(a);
 	}
 
 	/** Test: telefon durumu değişmiş gibi (emülatörde gerçek arama yok). */
@@ -164,7 +256,26 @@ public final class YoldaCallScreen extends FrameLayout {
 	public static void simulate(MainActivityDelegate a, int st, @Nullable String phone) {
 		cur = new java.lang.ref.WeakReference<>(a);
 		car = new java.lang.ref.WeakReference<>(a.isCarActivity() ? a : null); // test hangi ekrandaysa orada
+		if (!a.isCarActivity()) YoldaCallScreen.phone = cur;
 		changed(st, phone);
+	}
+
+	/** Test: arama hiçbir ekran açık değilken değişti. {@code unknown}: Yolda dinlemeye başlamadan önce başlamış. */
+	@VisibleForTesting
+	public static void simulateBefore(int st, @Nullable String num, boolean unknown) {
+		cur = new java.lang.ref.WeakReference<>(null);
+		car = new java.lang.ref.WeakReference<>(null);
+		phone = new java.lang.ref.WeakReference<>(null);
+		first = unknown;
+		changed(st, num);
+	}
+
+	/** Test: sütundaki bildirim ya da üstteki kapsül. */
+	@Nullable
+	@VisibleForTesting
+	public static View smallForTest(MainActivityDelegate a) {
+		YoldaRail r = a.getYoldaRail();
+		return ((r != null) && (r.getCall() != null)) ? r.getCall() : findStrip(a);
 	}
 
 	@VisibleForTesting
@@ -175,7 +286,7 @@ public final class YoldaCallScreen extends FrameLayout {
 	/** Test: şeride dokun (tamamı dokunulabilir, "Aç" düğmesi yok). */
 	@VisibleForTesting
 	public static void tapStripForTest(MainActivityDelegate a) {
-		Strip s = findStrip(a);
+		View s = smallForTest(a);
 		if (s != null) s.performClick();
 	}
 
@@ -196,25 +307,28 @@ public final class YoldaCallScreen extends FrameLayout {
 	private static void changedSafe(int st, @Nullable String phone) {
 		MainActivityDelegate a = target();
 		int prev = state;
+		boolean old = first && (st == TelephonyManager.CALL_STATE_OFFHOOK);
+		first = false;
 		state = st;
 		if ((phone != null) && !phone.isEmpty()) number = phone;
 		if (st == TelephonyManager.CALL_STATE_IDLE) {
 			if (prev == TelephonyManager.CALL_STATE_IDLE) return;
-			boolean wasMin = minimized;
+			boolean big = open;
 			endedMissed = (prev == TelephonyManager.CALL_STATE_RINGING) && (since == 0);
-			endedSecs = (since > 0) ? (SystemClock.elapsedRealtime() - since) / 1000 : 0;
-			endedNumber = (number != null) ? number : lastNumber;
-			endedName = (a != null) ? displayName(a.getContext(), endedNumber, false) : null;
+			endedSecs = ((since > 0) && !early) ? (SystemClock.elapsedRealtime() - since) / 1000 : 0;
+			endedNumber = number; // bilinmiyorsa boş: "Geri ara" son aranan başka kişiyi arıyordu
+			endedName = (a != null) ? displayName(a.getContext(), number) : null;
 			YoldaLog.add("Arama bitti: " + (endedMissed ? "cevapsız" : (endedSecs + " sn")));
 			restoreAudio((a != null) ? a.getContext() : null);
-			number = null;
+			number = heard = askedFor = asked = null;
 			since = 0;
-			minimized = false;
+			open = early = ours = false;
 			if (a == null) return;
-			hideStrip(a);
-			if (wasMin) { // küçültülmüştü: bitti ekranıyla yeniden araya girme
+			hideSmall(a);
+			if (!big) { // küçük bildirimdi: bitti ekranıyla araya girme
 				endedAt = 0;
 				hide(a);
+				if (endedMissed) YoldaStyle.toast(a.getContext(), "Cevapsız arama" + ((endedName != null) ? (" · " + endedName) : ""));
 				return;
 			}
 			endedAt = SystemClock.elapsedRealtime();
@@ -222,17 +336,51 @@ public final class YoldaCallScreen extends FrameLayout {
 			return;
 		}
 		endedAt = 0;
-		if ((st == TelephonyManager.CALL_STATE_OFFHOOK) && (prev != TelephonyManager.CALL_STATE_OFFHOOK)) since = SystemClock.elapsedRealtime();
-		if (st == TelephonyManager.CALL_STATE_RINGING) {
-			since = 0;
-			minimized = false;
+		if ((st == TelephonyManager.CALL_STATE_OFFHOOK) && (prev != TelephonyManager.CALL_STATE_OFFHOOK)) {
+			since = SystemClock.elapsedRealtime();
+			early = old;
 		}
-		if (prev == TelephonyManager.CALL_STATE_IDLE && st == TelephonyManager.CALL_STATE_OFFHOOK && (number == null))
-			number = lastNumber; // giden arama: Yolda'dan arandıysa numara bilinir
-		YoldaLog.add("Arama: " + ((st == TelephonyManager.CALL_STATE_RINGING) ? "gelen" : "görüşme"));
+		if ((st == TelephonyManager.CALL_STATE_RINGING) && (prev != st)) {
+			since = 0;
+			open = early = false;
+		}
+		if (prev == TelephonyManager.CALL_STATE_IDLE) {
+			long at = YoldaCalls.callStartedAt;
+			// giden arama: az önce Yolda'dan arandıysa kişi bilinir; telefondan arandıysa son aranan başka biri olabilir
+			ours = (st == TelephonyManager.CALL_STATE_OFFHOOK) && (at > 0) && (SystemClock.elapsedRealtime() - at < 60_000);
+			if (ours && (number == null)) number = lastNumber;
+		}
+		if (prev != st) {
+			YoldaLog.add("Arama: " + ((st == TelephonyManager.CALL_STATE_RINGING) ? "gelen" : "görüşme") + (old ? " (önceden başlamış)" : "")
+					+ ((a == null) ? " · açık ekran yok" : a.isCarActivity() ? " · araçta" : " · telefonda"));
+			android.os.Handler h = me.aap.utils.app.App.get().getHandler(); // telefonun bildirimi durumdan biraz sonra gelebilir
+			for (int ms : new int[]{300, 2000}) h.postDelayed(me.aap.fermata.ui.fragment.YoldaMessages::findCall, ms);
+		}
 		if (a == null) return;
-		if (minimized) showStrip(a);
-		else show(a);
+		if (open) show(a);
+		else showSmall(a);
+	}
+
+	/** Küçük bildirim: sol sütun görünüyorsa sütunda, yoksa üstte kapsül. */
+	private static void showSmall(MainActivityDelegate a) {
+		hide(a);
+		YoldaRail r = a.getYoldaRail();
+		if ((r == null) || (r.getVisibility() != VISIBLE) || (r.getParent() == null)) {
+			if (r != null) r.setCall(null);
+			showStrip(a);
+			return;
+		}
+		hideStrip(a);
+		boolean ringing = state == TelephonyManager.CALL_STATE_RINGING;
+		YoldaCallSide s = r.getCall();
+		if ((s != null) && (s.ringing == ringing)) s.update();
+		else r.setCall(new YoldaCallSide(a, ringing));
+	}
+
+	private static void hideSmall(MainActivityDelegate a) {
+		hideStrip(a);
+		YoldaRail r = a.getYoldaRail();
+		if (r != null) r.setCall(null);
 	}
 
 	/** Arama bitti: kapattığımız mikrofonu aç, açtığımız hoparlörü bırak. */
@@ -260,13 +408,13 @@ public final class YoldaCallScreen extends FrameLayout {
 	}
 
 	public static boolean isStripShown(MainActivityDelegate a) {
-		return findStrip(a) != null;
+		return smallForTest(a) != null;
 	}
 
 	private static void show(MainActivityDelegate a) {
 		View host = a.findViewById(R.id.main_activity);
 		if (!(host instanceof ConstraintLayout cl)) return;
-		hideStrip(a);
+		hideSmall(a);
 		YoldaCallScreen v = find(a);
 		if (v == null) {
 			v = new YoldaCallScreen(a);
@@ -298,6 +446,8 @@ public final class YoldaCallScreen extends FrameLayout {
 		if (v != null) v.render();
 		Strip s = findStrip(a);
 		if (s != null) s.render();
+		YoldaRail r = a.getYoldaRail();
+		if ((r != null) && (r.getCall() != null)) r.getCall().update();
 	}
 
 	private static void minimize(MainActivityDelegate a) {
@@ -306,9 +456,8 @@ public final class YoldaCallScreen extends FrameLayout {
 			hide(a);
 			return;
 		}
-		minimized = true;
-		hide(a);
-		showStrip(a);
+		open = false;
+		showSmall(a);
 	}
 
 	@Nullable
@@ -545,6 +694,7 @@ public final class YoldaCallScreen extends FrameLayout {
 	protected void onDetachedFromWindow() {
 		super.onDetachedFromWindow();
 		pulse(false);
+		gone();
 	}
 
 	private void render() {
@@ -552,7 +702,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		boolean ringing = state == TelephonyManager.CALL_STATE_RINGING;
 		Context ctx = getContext();
 		String num = ended ? ((endedNumber != null) ? endedNumber : "") : ((number != null) ? number : "");
-		String nm = ended ? endedName : displayName(ctx, num, ringing);
+		String nm = ended ? endedName : displayName(ctx, num);
 		name.setText((nm != null) ? nm : (!num.isEmpty() ? prettyNumber(num) : (ringing ? "Gelen arama" : ended ? "Arama" : "Görüşme")));
 		// numara addan uzun: küçük yazılır ki kesilmesin
 		name.setTextSize(((nm == null) && !num.isEmpty()) ? (wide ? 28 : 22) : (wide ? 36 : 28));
@@ -575,7 +725,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			long left = Math.max(500, ENDED_MS - (SystemClock.elapsedRealtime() - endedAt));
 			bar.setScaleX(left / (float) ENDED_MS);
 			bar.animate().scaleX(0f).setDuration(left).setInterpolator(new android.view.animation.LinearInterpolator()).start();
-			sub.setText(endedMissed ? (numLine.isEmpty() ? "Cevapsız" : numLine) : duration(endedSecs) + " konuşuldu");
+			sub.setText(endedMissed ? (numLine.isEmpty() ? "Cevapsız" : numLine) : spoken(endedSecs));
 			hint.setText("Birazdan kendiliğinden kapanır");
 			hint.setVisibility(VISIBLE);
 			dot.setVisibility(GONE);
@@ -673,8 +823,9 @@ public final class YoldaCallScreen extends FrameLayout {
 	}
 
 	private void updateTimer() {
-		if ((state == TelephonyManager.CALL_STATE_OFFHOOK) && (since > 0)) {
-			timer.setText(clock((SystemClock.elapsedRealtime() - since) / 1000));
+		String t = elapsed();
+		if (!t.isEmpty()) {
+			timer.setText(t);
 			timer.setVisibility(VISIBLE);
 		} else {
 			timer.setText("");
@@ -689,6 +840,11 @@ public final class YoldaCallScreen extends FrameLayout {
 		endedAt = 0;
 		hide(a);
 		YoldaCalls.call(a, new YoldaCalls.Contact(nm, n, null));
+	}
+
+	/** Süresi bilinmeyen (araca binmeden başlamış) görüşmede süre uydurulmaz. */
+	private static String spoken(long s) {
+		return (s > 0) ? (duration(s) + " konuşuldu") : "Görüşme kapandı";
 	}
 
 	static String clock(long s) {
@@ -712,7 +868,8 @@ public final class YoldaCallScreen extends FrameLayout {
 		return null;
 	}
 
-	static boolean stripShown(MainActivityDelegate a) {
+	/** Üstte kapsül var mı (sütundaki bildirim sayılmaz: yer kaplamaz). */
+	public static boolean stripShown(MainActivityDelegate a) {
 		return findStrip(a) != null;
 	}
 
@@ -726,12 +883,8 @@ public final class YoldaCallScreen extends FrameLayout {
 			ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT);
 			int anchor = YoldaStyle.v5(a.getContext()) ? R.id.body_layout : ConstraintLayout.LayoutParams.PARENT_ID;
 			lp.startToStart = lp.endToEnd = lp.topToTop = anchor;
-			if (s.flat) { // sütun varken saat camının eşi: aynı çizgide, aynı boyda, sayfanın camlarıyla aynı kenarlarda
-				// 1 dp pay: altındaki düğme kapsülünün kenarı şeridin çevresinden görünmesin
-				lp.height = s.dp(HEAD + 2);
-				lp.leftMargin = lp.rightMargin = s.dp(YoldaStyle.INSET);
-				lp.topMargin = s.dp(YoldaStyle.TOP + (YoldaStyle.TITLE_ROW - HEAD) / 2 - 1);
-			} else {
+			if (s.flat) aside(a, s, lp); // geniş ekran, sütun gizli: sayfanın üstünde küçük kapsül
+			else {
 				// v5: ana sayfanın düğme çubuğunu kenarlarıyla birlikte örter (sağdan ucu görünüyordu), karta değmez
 				lp.leftMargin = lp.rightMargin = s.dp(YoldaStyle.v5(a.getContext()) ? 6 : 10);
 				lp.topMargin = s.dp(YoldaStyle.v5(a.getContext()) ? 5 : 10); // altındaki başlık camının tepesi görünüyordu
@@ -742,8 +895,34 @@ public final class YoldaCallScreen extends FrameLayout {
 			YoldaIdleClock.setTopSpace(cl, s.dp(s.flat ? (YoldaStyle.TOP + YoldaStyle.TITLE_ROW + YoldaStyle.GAP) : 76)); // şerit kadranın tepesini kesiyordu
 			me.aap.fermata.ui.fragment.NavFragment.callChanged(a);
 			s.arrive();
-		}
+		} else moved(a);
 		s.render();
+	}
+
+	private static final int SMALL_DP = 270;
+
+	/** Küçük kapsülün yeri: yol tarifi sürerken dönüş kartı ile sağdaki düğmelerin arası, başka sayfada üstte ortada. */
+	private static boolean aside(MainActivityDelegate a, Strip s, ConstraintLayout.LayoutParams lp) {
+		int[] g = me.aap.fermata.ui.fragment.NavFragment.callGap(a);
+		View body = a.findViewById(R.id.body_layout);
+		int all = (body != null) ? body.getWidth() : 0;
+		int l = (g != null) ? g[0] : s.dp(YoldaStyle.INSET), r = (g != null) ? g[1] : l,
+				t = (g != null) ? (g[2] - s.dp(1)) : s.dp(YoldaStyle.TOP + (YoldaStyle.TITLE_ROW - HEAD) / 2f - 1);
+		int want = s.dp((state == TelephonyManager.CALL_STATE_RINGING) ? 300 : SMALL_DP); // iki geniş düğme
+		int w = (all > 0) ? Math.min(want, all - l - r) : want, h = s.dp(HEAD + 2);
+		if ((lp.width == w) && (lp.height == h) && (lp.leftMargin == l) && (lp.rightMargin == r) && (lp.topMargin == t)) return false;
+		lp.width = w;
+		lp.height = h;
+		lp.leftMargin = l;
+		lp.rightMargin = r;
+		lp.topMargin = t;
+		return true;
+	}
+
+	/** Sayfanın düzeni değişti (yol tarifi başladı, bitti): kapsül boş yere kayar. */
+	public static void moved(MainActivityDelegate a) {
+		Strip s = findStrip(a);
+		if ((s != null) && s.flat && (s.getLayoutParams() instanceof ConstraintLayout.LayoutParams lp) && aside(a, s, lp)) s.setLayoutParams(lp);
 	}
 
 	private static void hideStrip(MainActivityDelegate a) {
@@ -760,7 +939,7 @@ public final class YoldaCallScreen extends FrameLayout {
 	}
 
 	/** Konuşma sürüyor: süre yazısının solunda usulca oynayan dört çizgi (sessizken düz). */
-	private static final class Talk extends View {
+	static final class Talk extends View {
 		private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 		private final float d = getResources().getDisplayMetrics().density;
 		boolean quiet;
@@ -820,8 +999,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			setFocusable(true);
 			setOnClickListener(v -> {
 				YoldaStyle.haptic(v);
-				minimized = false;
-				show(a);
+				open(a);
 			});
 			setBackground(new YoldaFrost(ctx, GREEN, 40, 0)); // saat camının eşi: yeşil yalnız avatarda ve ses çizgilerinde (kullanıcı 29 Ara: daha güzel olsun)
 			setClipChildren(false);
@@ -903,6 +1081,7 @@ public final class YoldaCallScreen extends FrameLayout {
 			super.onDetachedFromWindow();
 			if (beat != null) beat.cancel();
 			beat = null;
+			gone();
 		}
 
 		/** Üstten yumuşakça iner. */
@@ -925,11 +1104,10 @@ public final class YoldaCallScreen extends FrameLayout {
 
 		void render() {
 			boolean ringing = state == TelephonyManager.CALL_STATE_RINGING;
-			String num = (number != null) ? number : "";
-			String nm = displayName(getContext(), num, ringing);
-			String shown = (nm != null) ? nm : (!num.isEmpty() ? prettyNumber(num) : (ringing ? "Gelen arama" : "Görüşme"));
-			name.setText(shown);
-			String init = (nm != null) ? nm.trim() : "";
+			String init = who(getContext()), shown = !init.isEmpty() ? init : (ringing ? "Gelen arama" : "Görüşme");
+			int sp = init.indexOf(' ');
+			boolean first = flat && (sp > 1) && (init.length() > 10) && Character.isLetter(init.charAt(0)); // küçük kapsülde yalnız ilk ad
+			name.setText(first ? init.substring(0, sp) : shown);
 			boolean known = !init.isEmpty() && Character.isLetter(init.charAt(0));
 			letter.setText(known ? init.substring(0, 1).toUpperCase(new java.util.Locale("tr")) : "");
 			phone.setVisibility(VISIBLE);
@@ -952,13 +1130,12 @@ public final class YoldaCallScreen extends FrameLayout {
 
 		private void updateTime() {
 			if (state == TelephonyManager.CALL_STATE_RINGING) {
-				time.setText("Arıyor…");
+				time.setText("Seni arıyor");
 				time.setTextColor(0xCCFFFFFF);
-			} else if ((state == TelephonyManager.CALL_STATE_OFFHOOK) && (since > 0)) {
-				time.setText(clock((SystemClock.elapsedRealtime() - since) / 1000) + (muted ? " · sessiz" : ""));
-				time.setTextColor(muted ? 0xFFFDBA74 : 0xCCFFFFFF);
 			} else {
-				time.setText("dokun, aç");
+				String t = elapsed();
+				time.setText(t.isEmpty() ? (muted ? "Sessiz" : "Görüşmede") : (t + ((muted && !flat) ? " · sessiz" : "")));
+				time.setTextColor(muted ? 0xFFFDBA74 : 0xCCFFFFFF);
 			}
 		}
 
@@ -1137,7 +1314,7 @@ public final class YoldaCallScreen extends FrameLayout {
 	}
 
 	@SuppressLint("MissingPermission")
-	private static void endCall(MainActivityDelegate a) {
+	static void endCall(MainActivityDelegate a) {
 		if (!callPermission(a)) return;
 		try {
 			TelecomManager tm = a.getContext().getSystemService(TelecomManager.class);
@@ -1149,7 +1326,7 @@ public final class YoldaCallScreen extends FrameLayout {
 	}
 
 	@SuppressLint("MissingPermission")
-	private static void answerCall(MainActivityDelegate a) {
+	static void answerCall(MainActivityDelegate a) {
 		if (!callPermission(a)) return;
 		try {
 			TelecomManager tm = a.getContext().getSystemService(TelecomManager.class);
@@ -1172,15 +1349,23 @@ public final class YoldaCallScreen extends FrameLayout {
 		return false;
 	}
 
-	/** Rehberdeki ad; yoksa Yolda'dan aranan son kişinin adı. */
+	/** Rehberdeki ad; yoksa telefonun arama bildirimindeki ad; yoksa az önce Yolda'dan aranan kişinin adı. */
 	@Nullable
-	private static String displayName(Context ctx, @Nullable String num, boolean ringing) {
+	private static String displayName(Context ctx, @Nullable String num) {
 		String n = (num != null) ? num : "";
-		String nm = lookup(ctx, n);
+		if (!n.equals(askedFor)) { // rehbere her çizimde yeniden bakılmasın
+			asked = lookup(ctx, n);
+			askedFor = n;
+		}
+		String nm = asked;
 		if ((nm == null) && (lastNumber != null) && same(lastNumber, n)) nm = lastName;
-		if ((nm == null) && !ringing && (lastName != null) && n.isEmpty()) nm = lastName;
+		if (nm == null) nm = heard;
+		if ((nm == null) && ours && n.isEmpty()) nm = lastName;
 		return nm;
 	}
+
+	@Nullable
+	private static String askedFor, asked;
 
 	@Nullable
 	private static String lookup(Context ctx, String num) {

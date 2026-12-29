@@ -81,6 +81,8 @@ public class YoldaMessages extends NotificationListenerService {
 			}
 			return;
 		}
+		self = this;
+		call(sbn);
 		try {
 			Context ctx = getApplicationContext();
 			String app = appName(ctx, sbn.getPackageName());
@@ -155,8 +157,56 @@ public class YoldaMessages extends NotificationListenerService {
 		}
 	}
 
+	@Nullable
+	private static volatile YoldaMessages self;
+
+	/** Süren aramanın bildirimi durumdan önce gelmiş olabilir: açık bildirimlere bak. */
+	public static void findCall() {
+		YoldaMessages m = self;
+		if (m == null) return;
+		try {
+			StatusBarNotification[] l = m.getActiveNotifications();
+			if (l != null) for (StatusBarNotification sbn : l) m.call(sbn);
+		} catch (Throwable ignore) { // bildirim erişimi kapalı
+		}
+	}
+
+	/** Telefonun arama uygulamasının bildirimi: arama bildiriminde kişinin adı görünsün (numara Android 12'den beri verilmiyor). */
+	private void call(StatusBarNotification sbn) {
+		try {
+			Notification n = sbn.getNotification();
+			String p = sbn.getPackageName();
+			boolean ongoing = (n.flags & Notification.FLAG_ONGOING_EVENT) != 0;
+			if (!Notification.CATEGORY_CALL.equals(n.category) && !(ongoing && p.contains("incallui"))) return;
+			android.telecom.TelecomManager tm = getSystemService(android.telecom.TelecomManager.class);
+			if (!p.contains("incallui") && !p.contains("dialer") && ((tm == null) || !p.equals(tm.getDefaultDialerPackage()))) return;
+			String who = caller(n.extras);
+			if (who != null) me.aap.utils.app.App.get().getHandler().post(() -> me.aap.fermata.ui.view.YoldaCallScreen.named(who));
+		} catch (Throwable ex) {
+			YoldaLog.add("Arama bildirimi okunamadı: " + ex.getClass().getSimpleName());
+		}
+	}
+
+	/** Arama bildirimindeki kişi: varsa Android'in kişi alanı, yoksa başlık ya da yazıdan "Gelen arama" gibi durum sözü olmayanı. */
+	@Nullable
+	private static String caller(Bundle ex) {
+		if (ex.getParcelable("android.callPerson") instanceof android.app.Person p && (p.getName() != null) && (p.getName().length() > 0))
+			return p.getName().toString();
+		CharSequence a = ex.getCharSequence(Notification.EXTRA_TITLE), b = ex.getCharSequence(Notification.EXTRA_TEXT);
+		return !status(a) ? a.toString().trim() : !status(b) ? b.toString().trim() : null;
+	}
+
+	/** Boş ya da kişi değil durum yazısı mı ("Gelen arama", "Görüşme sürüyor", "00:42"). */
+	static boolean status(@Nullable CharSequence s) {
+		if ((s == null) || (s.toString().trim().length() < 2)) return true;
+		String t = " " + lower(s.toString()) + " ";
+		return t.matches("(?s).*( arama|aranıyor|arıyor|görüşme|çağrı| call |calling|bekletil|bağlan|\\d+:\\d\\d| sim ?\\d).*");
+	}
+
 	@Override
 	public void onListenerConnected() {
+		self = this;
+		findCall();
 		YoldaLog.add("Mesaj okuma: bildirim erişimi açık");
 		try { // Yolda açılmadan başlamış Maps yol tarifi de görünsün
 			StatusBarNotification[] l = getActiveNotifications();

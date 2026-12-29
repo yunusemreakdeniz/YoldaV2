@@ -1426,7 +1426,15 @@ public class YoldaUiUxTest {
 				return null;
 			});
 			waitIdle(1200);
-			assertTrue("Gelen arama ekranı açılmalı", onMain(me.aap.fermata.ui.view.YoldaCallScreen::isShown));
+			assertTrue("Arama gelince bildirim çıkmalı", onMain(me.aap.fermata.ui.view.YoldaCallScreen::isStripShown));
+			assertTrue("Arama gelince sayfa örtülmemeli", !onMain(me.aap.fermata.ui.view.YoldaCallScreen::isShown));
+			issues.addAll(audit("arama_" + mode + "_0_bildirim"));
+			onMain(a -> {
+				me.aap.fermata.ui.view.YoldaCallScreen.tapStripForTest(a);
+				return null;
+			});
+			waitIdle(1200);
+			assertTrue("Bildirime dokununca gelen arama ekranı açılmalı", onMain(me.aap.fermata.ui.view.YoldaCallScreen::isShown));
 			issues.addAll(audit("arama_" + mode + "_1_gelen"));
 			onMain(a -> {
 				me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_OFFHOOK, null);
@@ -1458,6 +1466,7 @@ public class YoldaUiUxTest {
 			onMain(a -> { // şeritten yeniden aç, sonra arama bitsin: bitti ekranı
 				me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_RINGING, "05321234567");
 				me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_OFFHOOK, null);
+				me.aap.fermata.ui.view.YoldaCallScreen.tapStripForTest(a);
 				me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_IDLE, null);
 				return null;
 			});
