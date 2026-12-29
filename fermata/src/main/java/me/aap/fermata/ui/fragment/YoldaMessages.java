@@ -200,7 +200,7 @@ public class YoldaMessages extends NotificationListenerService {
 	static boolean status(@Nullable CharSequence s) {
 		if ((s == null) || (s.toString().trim().length() < 2)) return true;
 		String t = " " + lower(s.toString()) + " ";
-		return t.matches("(?s).*( arama|aranıyor|arıyor|görüşme|çağrı| call |calling|bekletil|bağlan|\\d+:\\d\\d| sim ?\\d).*");
+		return t.matches("(?s).*( arama|aranıyor|arıyor|görüşme|çağrı| call |calling|bekletil|bağlan|\\d+:\\d\\d| s[iı]m ?\\d).*");
 	}
 
 	@Override
