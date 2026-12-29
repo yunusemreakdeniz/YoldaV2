@@ -2886,6 +2886,7 @@ public class NavFragment extends MainActivityFragment {
 		YoldaRoute.Slow z = (along && !wide()) ? null : YoldaRoute.slow(p, at);
 		String jam = ((z != null) && (z.from() - at <= 3000)) ? YoldaRoute.slowText(z, at).replace(" dk", "\u00a0dk") : null; // satır sayıyla birimi arasından bölünmesin
 		String then = ((jam != null) && ((thenText == null) || ((s != null) && (s.at() - at > 400)))) ? jam : thenText;
+		if (YoldaGuide.lost()) then = "Konum yok · yaklaşık yer"; // tünel
 		turnThen.setTag(then != null);
 		if ((then != null) && !then.contentEquals(turnThen.getText())) turnThen.setText(then);
 		turnThen.setVisibility(((then != null) && (shownOffer == null)) ? View.VISIBLE : View.GONE);

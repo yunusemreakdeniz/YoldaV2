@@ -1817,6 +1817,80 @@ public class YoldaCarSimTest {
 	}
 
 	/** Yolun ortasına yakınlaşınca çizgi görünür ve ekran kartına sığar. */
+	/**
+	 * Tünel: konum kesilince araç yolda ilerlemeyi sürdürür, sıradaki dönüşü geçmez, kart yerin yaklaşık olduğunu yazar;
+	 * konum gelince ölçülen yere döner.
+	 */
+	@Test
+	public void tunelde() throws Exception {
+		List<String> fails = new ArrayList<>();
+		String js;
+		try (java.io.InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("rota_test.json")) {
+			js = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next();
+		}
+		YoldaRoute.Plan q = YoldaRoute.parseOsrm(js, "Ev").get(0);
+		List<YoldaRoute.Step> far = new ArrayList<>(); // dönüşü uzakta olan yol
+		for (YoldaRoute.Step s : q.steps()) if (s.at() > 1500) far.add(s);
+		YoldaRoute.Plan p = new YoldaRoute.Plan("Ev", q.pts(), q.cum(), q.meters(), 1440, 0, false, far, List.of(), List.of(), 0, "O-1");
+		boolean gps = YoldaRadar.ignoreGps;
+		try {
+			YoldaRadar.ignoreGps = true;
+			for (String[] k : new String[][]{{"870x402", "liquid"}, {"640x480", "lens"}, {"360x740", "metal"}}) {
+				String nm = "tunel_" + k[0] + "_" + k[1];
+				boolean tall = k[0].startsWith("360");
+				if (tall) {
+					shell("wm size 720x1480");
+					shell("wm density 320");
+				} else carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				if (!tall) setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				onMain(a -> {
+					YoldaGuide.start(a.getContext(), p, "Ev");
+					double[] m = YoldaRoute.at(p, 900);
+					YoldaGuide.feed(a.getContext(), m[0], m[1], 20, m[2]);
+					YoldaGuide.blindForTest = true;
+					a.showFragment(R.id.yolda_nav_fragment);
+					return null;
+				});
+				android.os.SystemClock.sleep(10_000);
+				int at = onMain(a -> YoldaGuide.progress());
+				double[] car = onMain(a -> YoldaGuide.position(android.os.SystemClock.uptimeMillis()));
+				if (!onMain(a -> YoldaGuide.lost()) || (at < 1050) || (car[3] < 1000)) fails.add(nm + ": tünelde ilerlemedi " + at + " / " + Math.round(car[3]));
+				navShot(nm, "DRIVE", fails);
+				if (!onMain(a -> allText(nav(a).overForTest())).contains("Konum yok")) fails.add(nm + ": konumun olmadığı yazmıyor");
+				int turn = far.get(0).at();
+				android.os.SystemClock.sleep(Math.max(0, (turn - at) * 1000L / 20) + 4000);
+				int near = onMain(a -> YoldaGuide.progress());
+				if (near >= turn) fails.add(nm + ": dönüş konumsuz geçildi " + near + " / " + turn);
+				onMain(a -> {
+					double[] m = YoldaRoute.at(p, 1300);
+					YoldaGuide.feed(a.getContext(), m[0], m[1], 5, m[2]);
+					return null;
+				});
+				int back = onMain(a -> YoldaGuide.progress());
+				if (Math.abs(back - 1300) > 15) fails.add(nm + ": konum gelince yerine dönmedi " + back);
+				onMain(a -> {
+					YoldaGuide.blindForTest = false;
+					YoldaGuide.forget();
+					return null;
+				});
+			}
+		} finally {
+			YoldaGuide.blindForTest = false;
+			onMain(a -> {
+				YoldaGuide.forget();
+				return null;
+			});
+			YoldaRadar.ignoreGps = gps;
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
 	private void lineCheck(String nm, YoldaRoute.Plan p, int at, List<String> fails) {
 		double[] q = YoldaRoute.at(p, at);
 		for (double z : new double[]{13, 16, 18}) {

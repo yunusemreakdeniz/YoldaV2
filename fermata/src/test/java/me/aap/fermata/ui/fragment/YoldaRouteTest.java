@@ -531,6 +531,19 @@ public class YoldaRouteTest {
 		assertEquals("yoldayken sapma", 0, YoldaGuide.gap(0, 90), 0);
 	}
 
+	/** Tünel: konumsuz araç yolda yürür ama dönüşü geçmez, geri gitmez; kaba konum sapma sayılmaz. */
+	@Test
+	public void tunel() {
+		assertEquals(1200, YoldaGuide.blind(1000, 20, 10_000, 5000), .1);
+		assertEquals("dönüş geçilmez", 1475, YoldaGuide.blind(1000, 20, 60_000, 1500), .1);
+		assertEquals("dönüşün dibinde geri gitmez", 1490, YoldaGuide.blind(1490, 20, 60_000, 1500), .1);
+		assertEquals("dört dakikadan sonra durur", 1000 + 20 * 240, YoldaGuide.blind(1000, 20, 900_000, 90_000), .1);
+		assertTrue(YoldaGuide.weak(80, 90));
+		assertTrue(YoldaGuide.weak(10, 150));
+		assertFalse("gerçek sapma", YoldaGuide.weak(120, 20));
+		assertFalse(YoldaGuide.weak(20, 30));
+	}
+
 	@Test
 	public void yolUstu() throws Exception {
 		YoldaRoute.Plan p = plan(); // 1 km doğuya, 1 km kuzeye
