@@ -246,12 +246,13 @@ public final class YoldaRoute {
 
 	/** {@code via}: önce uğranacak duraklar, sırayla. */
 	static List<Plan> options(Context ctx, String dest, double la, double lo, List<Stop> via) throws Exception {
-		List<Plan> l = fetch(ctx, dest, la, lo, -1, 2, via);
+		double hd = YoldaGuide.heading(); // sürerken: ters yöne yol verilmesin
+		List<Plan> l = fetch(ctx, dest, la, lo, hd, 2, via);
 		Avoid av = avoid(ctx);
 		if (av.toll() || !needsFree(l)) return l;
 		try {
 			double[] to = {l.get(0).pts()[l.get(0).pts().length - 2], l.get(0).pts()[l.get(0).pts().length - 1]};
-			List<Plan> f = ask(ctx, dest, la, lo, to, -1, 0, new Avoid(true, av.motorway(), av.ferry()), via);
+			List<Plan> f = ask(ctx, dest, la, lo, to, hd, 0, new Avoid(true, av.motorway(), av.ferry()), via);
 			return withFree(l, cams(f));
 		} catch (Exception ex) { // ücretsiz seçenek ek bilgi: alınamazsa eldekiler gösterilir
 			YoldaLog.add("Rota: ücretsiz yol alınamadı, " + ex.getClass().getSimpleName());
@@ -308,6 +309,13 @@ public final class YoldaRoute {
 			}
 		}
 		// OSRM ücretli yol bilmez: yalnız son çare
+		if (((out == null) || out.isEmpty()) && (heading >= 0)) {
+			try {
+				out = parseOsrm(YoldaInfo.get(osrmUrl(la, lo, to[0], to[1], via) + bearings(heading, via.size()), YoldaInfo.APP_UA), dest);
+			} catch (Exception ex) { // bu yönde yol yok: yönsüz sorulur
+				YoldaLog.add("Rota: yönüyle bulunamadı, " + ex.getClass().getSimpleName());
+			}
+		}
 		if ((out == null) || out.isEmpty()) out = parseOsrm(YoldaInfo.get(osrmUrl(la, lo, to[0], to[1], via), YoldaInfo.APP_UA), dest);
 		if (out.isEmpty()) throw new java.io.FileNotFoundException("Yol bulunamadı");
 		if (!via.isEmpty()) out.replaceAll(p -> p.named(via));
@@ -343,6 +351,11 @@ public final class YoldaRoute {
 		List<Plan> out = new ArrayList<>(l.subList(0, Math.min(2, l.size())));
 		out.add(free.get(0));
 		return out;
+	}
+
+	/** Yalnız ilk noktanın yönü verilir (±60°); ötekiler boş. */
+	static String bearings(double heading, int stops) {
+		return "&bearings=" + (Math.round(heading) % 360) + ",60" + ";".repeat(stops + 1);
 	}
 
 	static String osrmUrl(double la, double lo, double la2, double lo2, List<Stop> via) {
@@ -710,10 +723,21 @@ public final class YoldaRoute {
 	static double same(Plan old, int at, Plan p) {
 		int n = 40, on = 0;
 		for (int i = 0; i < n; i++) {
-			double[] q = at(old, at + (old.meters() - at) * (i + .5) / n);
-			if (snap(p, q[0], q[1], 0, Integer.MAX_VALUE).off() < 70) on++;
+			if (runs(p, at(old, at + (old.meters() - at) * (i + .5) / n))) on++;
 		}
 		return on / (double) n;
+	}
+
+	/** Öndeki 3 km birebir aynı mı: sürülen yolun yerine yalnız aynı dönüşleri olan yol sessizce geçebilir. */
+	static boolean ahead(Plan old, int at, Plan p) {
+		double end = Math.min(old.meters(), at + 3000);
+		for (double m = at + 60; m < end; m += 40) if (!runs(p, at(old, m))) return false;
+		return true;
+	}
+
+	/** Yol bu noktadan aynı yöne geçiyor mu ({@code q}: enlem, boylam, yön): bölünmüş yolun karşı şeridi sayılmaz. */
+	private static boolean runs(Plan p, double[] q) {
+		return track(p, q[0], q[1], q[2], 0, Integer.MAX_VALUE, 0, -1).off() < 35;
 	}
 
 	private static int parse(String s) {
@@ -896,6 +920,56 @@ public final class YoldaRoute {
 	static Snap snapBefore(Plan p, double la, double lo, int near, int stop) {
 		Snap s = (near < 0) ? null : snap(p, la, lo, Math.max(0, near - 150), Math.min(near + 1500, stop));
 		return ((s != null) && (s.off() <= 45)) ? s : snap(p, la, lo, 0, stop);
+	}
+
+	/**
+	 * Süren aracı yola oturt: yakınlık, gidiş yönü ({@code head} -1: bilinmiyor) ve son yerden ({@code near} -1: yeni yol)
+	 * bu yana gidilmiş olabilecek yol ({@code run}) birlikte tartılır. Karşı şerit ve ileride yeniden geçilecek yer yanıltmaz.
+	 */
+	static Snap track(Plan p, double la, double lo, double head, int near, double run, int cap) {
+		Snap s = null;
+		if (near >= 0) {
+			s = track(p, la, lo, head, Math.max(0, near - 80), Math.min(cap, near + 1500 + (int) run), near, run);
+			if (s.off() <= 45) return s;
+		}
+		Snap all = track(p, la, lo, head, 0, cap, near, -1);
+		if (s == null) return all;
+		boolean way = (head < 0) || (YoldaRadarCore.angleDiff(all.bearing(), head) < 60); // yola başka yerden ancak kendi yönünde girilir
+		return ((all.off() <= 45) && way) ? all : (s.off() <= all.off() + 10) ? s : all;
+	}
+
+	/** @param run eksi: bütün yolda ara, uzaklık az sayılır */
+	private static Snap track(Plan p, double la, double lo, double head, int from, int to, int near, double run) {
+		double kx = Math.cos(Math.toRadians(la)) * 111_320d, ky = 110_540d, best = Double.MAX_VALUE, bt = 0, bd = 0;
+		int bi = 0, n = p.cum().length;
+		int[] cum = p.cum();
+		double[] q = p.pts();
+		for (int i = 0; i < n - 1; i++) {
+			if ((cum[i + 1] < from) || (cum[i] > to)) continue;
+			double ax = (q[i * 2 + 1] - lo) * kx, ay = (q[i * 2] - la) * ky, bx = (q[i * 2 + 3] - lo) * kx, by = (q[i * 2 + 2] - la) * ky;
+			double dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = (l2 == 0) ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2));
+			double span = cum[i + 1] - cum[i];
+			if (span > 0) t = Math.max(Math.min(1, (from - cum[i]) / span), Math.min(t, Math.max(0, (to - cum[i]) / span))); // uzun parçanın penceredeki bölümü
+			double d = Math.hypot(ax + dx * t, ay + dy * t), c = d, m = cum[i] + span * t;
+			if ((head >= 0) && (l2 > 0)) {
+				double diff = YoldaRadarCore.angleDiff((Math.toDegrees(Math.atan2(dx, dy)) + 360) % 360, head);
+				c += (diff > 110) ? 50 : (diff > 60) ? 20 : 0;
+			}
+			if (near < 0) c += Math.min(15, m * .01); // yeni yolda araç başa yakındır
+			else if (run < 0) c += Math.min(20, Math.abs(m - near) * .004);
+			else if (m > near + run + 40) c += Math.min(45, (m - near - run - 40) * .06);
+			else if (m < near - 15) c += Math.min(45, (near - 15 - m) * .3);
+			if (c < best) {
+				best = c;
+				bi = i;
+				bt = t;
+				bd = d;
+			}
+		}
+		if (best == Double.MAX_VALUE) return snap(p, la, lo, 0, to);
+		double sla = q[bi * 2] + (q[bi * 2 + 2] - q[bi * 2]) * bt, slo = q[bi * 2 + 1] + (q[bi * 2 + 3] - q[bi * 2 + 1]) * bt;
+		return new Snap(bd, (int) Math.round(cum[bi] + (cum[bi + 1] - cum[bi]) * bt), bi,
+				YoldaRadarCore.bearing(q[bi * 2], q[bi * 2 + 1], q[bi * 2 + 2], q[bi * 2 + 3]), sla, slo);
 	}
 
 	private static Snap snap(Plan p, double la, double lo, int from, int to) {

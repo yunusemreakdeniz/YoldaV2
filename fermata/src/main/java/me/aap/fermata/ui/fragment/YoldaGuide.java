@@ -29,14 +29,13 @@ import me.aap.utils.app.App;
  */
 public final class YoldaGuide {
 	private static final String MUTE = "nav_mute";
-	/** Yoldan bu kadar (m) uzak kalınca yeniden hesaplanır; hesaplar arası en az {@link #AGAIN}. */
+	/** Yoldan bu kadar (m) uzak kalınca yeniden hesaplanır; hesaplar arası bekleme {@link YoldaTrack#again}. */
 	private static final double OFF = 60;
-	private static final long AGAIN = 15_000;
 	/** Konum gelmezse araç son hızıyla en çok bu kadar yürütülür. */
 	private static final long COAST = 4000;
 	/** Tünelde konum hiç gelmez: bu kadar sessizlikten sonra araç yol üstünde son hızıyla yürütülür, en çok {@link #BLIND} (ms). */
 	private static final long LOST = 5000, BLIND = 240_000;
-	private static final ExecutorService NET = Executors.newSingleThreadExecutor();
+	private static final ExecutorService NET = Executors.newSingleThreadExecutor(), AGAIN_NET = Executors.newSingleThreadExecutor(); // sapınca süren trafik sorgusu beklenmez
 	private static final Set<Runnable> listeners = new CopyOnWriteArraySet<>();
 
 	@Nullable
@@ -50,8 +49,10 @@ public final class YoldaGuide {
 	 * Yolun başı uzaktaysa (otopark, site içi) aracın yola şimdiye dek en çok yaklaştığı uzaklık (m); 0: yolda, -1: yeni yol,
 	 * daha ölçülmedi. Böyleyken sapma sayılmaz: her 15 sn'de aynı yol yeniden hesaplanıyordu (günlük 28 Ara 09:39).
 	 */
-	private static double gap = -1;
+	private static YoldaTrack track;
 	private static int apart;
+	/** Yola oturulamadan art arda kaç kez yeniden hesaplandı. */
+	private static int redo;
 	/** Yolculuk Google Haritalar'da da sürüyor: ses onda, burada yalnız harita ve kartlar. */
 	private static boolean follow;
 	/** Son söylenen dönüş ve kademesi. */
@@ -263,7 +264,7 @@ public final class YoldaGuide {
 			App.get().getHandler().postDelayed(() -> restore(ctx, tried + 1), 2000);
 			return;
 		}
-		double la = roamLat, lo = roamLon, hd = roamHead;
+		double la = roamLat, lo = roamLon, hd = heading();
 		NET.submit(() -> {
 			List<YoldaRoute.Plan> l = null;
 			try {
@@ -306,7 +307,8 @@ public final class YoldaGuide {
 		speed = 0;
 		shown = -1;
 		offRoute = false;
-		gap = -1;
+		track = new YoldaTrack(p, true);
+		redo = 0;
 		apart = 0;
 		saidStep = null;
 		saidLevel = 0;
@@ -502,9 +504,14 @@ public final class YoldaGuide {
 			return;
 		}
 		YoldaRoute.Stop halt = pending();
-		YoldaRoute.Snap s = (halt != null) ? YoldaRoute.snapBefore(p, la, lo, (fixAt == 0) ? -1 : at, halt.at()) : YoldaRoute.snap(p, la, lo, (fixAt == 0) ? -1 : at);
-		if ((fixAt != 0) && !offRoute && (apart == 0) && (speed >= 8) && (SystemClock.uptimeMillis() - fixAt < BLIND) && weak(s.off(), accuracy)) return; // tünelde kaba konum: tahmin sürer
-		fixAt = SystemClock.uptimeMillis();
+		long now = SystemClock.uptimeMillis();
+		double run = (fixAt == 0) ? 0 : Math.max(speed, sp) * Math.min(BLIND, now - fixAt) / 1000;
+		int cap = (halt != null) ? halt.at() : Integer.MAX_VALUE;
+		if ((fixAt != 0) && !offRoute && (apart == 0) && (speed >= 8) && (now - fixAt < ((accuracy > 100) ? BLIND : 20_000)) && weak(YoldaRoute.track(p, la, lo, -1, at, run, cap).off(), accuracy)) return; // tünelde kaba konum: tahmin sürer
+		if (track == null) track = new YoldaTrack(p, true);
+		YoldaTrack.Fix f = track.step(la, lo, sp, head, run, cap);
+		YoldaRoute.Snap s = f.snap();
+		fixAt = now;
 		if (lostLogged) {
 			lostLogged = false;
 			YoldaLog.add("Yol tarifi: konum geri geldi, tahminden " + Math.round(Math.abs(shown - s.at())) + " m ötede");
@@ -515,8 +522,7 @@ public final class YoldaGuide {
 			if (!follow) YoldaTrip.save(ctx, p, label, pendings());
 			YoldaLog.add("Yol tarifi: durağa varıldı" + ((pending() != null) ? ", sıradaki durağa" : ""));
 		}
-		gap = gap(gap, s.off());
-		apart = (gap > 0) ? (int) Math.round(s.off()) : 0;
+		apart = (f.state() == YoldaTrack.State.APART) ? (int) Math.round(s.off()) : 0;
 		if (apart > 0) {
 			off = 0;
 			offRoute = false;
@@ -528,12 +534,12 @@ public final class YoldaGuide {
 			changed();
 			return;
 		}
-		if (s.off() > OFF) {
+		if (f.state() == YoldaTrack.State.OFF) {
 			offRoute = true;
 			offLat = la;
 			offLon = lo;
 			offHead = head;
-			if (++off >= 3) reroute(ctx, la, lo, head);
+			if (f.reroute()) reroute(ctx, la, lo, f.why());
 			publish(ctx);
 			changed();
 			return;
@@ -541,6 +547,7 @@ public final class YoldaGuide {
 		off = 0;
 		offRoute = false;
 		at = s.at();
+		if (track.steady() > 10) redo = 0;
 		if ((p.meters() - at < 30) || ((p.meters() - at < 45) && (speed < 1.5))) { // 80 m kala kırmızı ışıkta duran varmış sayılıyordu
 			reach(ctx, p, la, lo, head);
 			return;
@@ -550,8 +557,8 @@ public final class YoldaGuide {
 			YoldaTrip.save(ctx, p, label, pendings());
 		}
 		announce(ctx, p);
-		if (dueCheck(SystemClock.elapsedRealtime(), checkAt, (YoldaRoute.slow(p, at) != null) ? CHECK_SLOW : CHECK, left(), follow || busy || looking || (offer != null))
-				&& YoldaTomTom.isEnabled(ctx) && YoldaTomTom.can(YoldaTomTom.ROUTE)) look(ctx, la, lo, head, false);
+		if (dueCheck(SystemClock.elapsedRealtime(), checkAt, (YoldaRoute.slow(p, at) != null) ? CHECK_SLOW : CHECK, left(), follow || busy || looking || (offer != null) || (track.steady() < 5))
+				&& YoldaTomTom.isEnabled(ctx) && YoldaTomTom.can(YoldaTomTom.ROUTE)) look(ctx, la, lo, heading(), false);
 		publish(ctx);
 		changed();
 	}
@@ -596,7 +603,7 @@ public final class YoldaGuide {
 			YoldaStyle.toast(ctx, "Duraklı yolda başka yol için TomTom anahtarı gerekir");
 			return;
 		}
-		look(ctx, m[0], m[1], m[2], true);
+		look(ctx, m[0], m[1], heading(), true);
 		changed();
 	}
 
@@ -643,6 +650,7 @@ public final class YoldaGuide {
 		double[] m = me();
 		if ((old == null) || (m == null)) return;
 		int sq = ++lookSeq;
+		double hd = heading();
 		looking = true;
 		offer = null;
 		int n = old.pts().length;
@@ -651,7 +659,7 @@ public final class YoldaGuide {
 		NET.submit(() -> {
 			YoldaRoute.Plan p = null;
 			try {
-				p = YoldaRoute.fetch(app, to, m[0], m[1], m[2], 0, via).get(0);
+				p = YoldaRoute.fetch(app, to, m[0], m[1], hd, 0, via).get(0);
 			} catch (Throwable ex) {
 				YoldaLog.add("Yol tarifi: duraklı yol alınamadı, " + ex.getClass().getSimpleName());
 			}
@@ -721,10 +729,10 @@ public final class YoldaGuide {
 	/** Seçeneklerden hangisi sürülen yol (yoksa -1). */
 	static int current(YoldaRoute.Plan old, int from, List<YoldaRoute.Plan> l) {
 		int best = -1;
-		double max = .85;
+		double max = .95;
 		for (int i = 0; i < l.size(); i++) {
 			double s = YoldaRoute.same(old, from, l.get(i));
-			if (s < max) continue;
+			if ((s < max) || !YoldaRoute.ahead(old, from, l.get(i))) continue; // %85'i aynı olan yol sorulmadan yerine geçiyordu
 			max = s;
 			best = i;
 		}
@@ -765,6 +773,8 @@ public final class YoldaGuide {
 		double[] m = me();
 		plan = p;
 		at = place(p, m);
+		track = new YoldaTrack(p, false);
+		track.at(at);
 		off = 0;
 		shown = -1;
 		YoldaRoute.Step s = YoldaRoute.next(p, at);
@@ -775,7 +785,7 @@ public final class YoldaGuide {
 	private static int place(YoldaRoute.Plan p, @Nullable double[] m) {
 		done = 0;
 		if (m == null) return 0;
-		return ((p.stop() != null) ? YoldaRoute.snapBefore(p, m[0], m[1], -1, p.stop().at()) : YoldaRoute.snap(p, m[0], m[1], -1)).at();
+		return YoldaRoute.track(p, m[0], m[1], heading(), -1, 0, (p.stop() != null) ? p.stop().at() : Integer.MAX_VALUE).at();
 	}
 
 	/** Önerilen yola geç. */
@@ -810,7 +820,7 @@ public final class YoldaGuide {
 		shown = -1;
 		fixAt = 0;
 		offRoute = false;
-		gap = -1;
+		track = new YoldaTrack(p, speed < 5); // sürerken gelen yol: "önce yola çık" denmez, uzaksa hemen yeniden hesaplanır
 		apart = 0;
 		saidStep = null;
 		routeAt = SystemClock.elapsedRealtime();
@@ -833,18 +843,28 @@ public final class YoldaGuide {
 		return (plan == null) ? 0 : apart;
 	}
 
-	private static void reroute(Context ctx, double la, double lo, double head) {
+	/** Aracın gittiği yön; duruyorsa durmadan önceki. Beş dakikadır yürümediyse bilinmez (-1). */
+	static double heading() {
+		return ((movedAt == 0) || (SystemClock.uptimeMillis() - movedAt > 5 * 60_000L)) ? -1 : roamHead;
+	}
+
+	private static long movedAt;
+
+	private static void reroute(Context ctx, double la, double lo, String why) {
+		double head = heading();
 		long now = SystemClock.elapsedRealtime();
 		YoldaRoute.Plan old = plan;
-		if (busy || (old == null) || (now - routeAt < AGAIN)) return;
+		if (busy || (old == null) || (now - routeAt < YoldaTrack.again(redo))) return;
 		routeAt = now;
 		busy = true;
-		YoldaLog.add("Yol tarifi: yoldan çıkıldı, yeniden hesaplanıyor");
+		redo++;
+		YoldaLog.add("Yol tarifi: yoldan çıkıldı, yeniden hesaplanıyor (" + why + ", hız " + Math.round(speed * 3.6) + ", konum payı " + Math.round(accuracy) + " m, "
+				+ redo + ". deneme)");
 		Context app = ctx.getApplicationContext();
 		int n = old.pts().length;
 		String to = String.format(java.util.Locale.ROOT, "%.6f,%.6f", old.pts()[n - 2], old.pts()[n - 1]);
 		List<YoldaRoute.Stop> via = pendings();
-		NET.submit(() -> {
+		AGAIN_NET.submit(() -> {
 			List<YoldaRoute.Plan> l = null;
 			try {
 				l = YoldaRoute.fetch(app, to, la, lo, head, 0, via);
@@ -1039,6 +1059,7 @@ public final class YoldaGuide {
 		roamLon = lo;
 		roamSpeed = (sp < .7) ? 0 : sp;
 		if ((hd >= 0) && ((sp >= 1.4) || (roamHead < 0))) roamHead = hd; // dururken pusula gezinir
+		if ((hd >= 0) && (sp >= YoldaTrack.MOVING)) movedAt = SystemClock.uptimeMillis();
 		roamAt = SystemClock.uptimeMillis();
 		if (active()) fix(ctx, la, lo, sp, hd);
 		else changed();
@@ -1049,6 +1070,7 @@ public final class YoldaGuide {
 		stop();
 		lat = lon = Double.NaN;
 		head = roamHead = -1;
+		movedAt = 0;
 		accuracy = 0;
 		roamAt = 0;
 		roam = null;
