@@ -3351,7 +3351,7 @@ public class YoldaCarSimTest {
 		String old = hist.getString("l", null);
 		List<YoldaDeck.Card> favs = YoldaFavs.load(ctx());
 		List<String> fails = new ArrayList<>();
-		String[] names = {"TRT FM", "Kral FM", "Süper FM", "Joy Türk", "Power Türk", "Virgin Radio Türkiye"};
+		String[] names = {"TRT FM", "Radyo Voyage", "Süper FM", "Joy Türk", "Power Türk", "Virgin Radio Türkiye"};
 		try {
 			YoldaFavs.setAll(ctx(), new ArrayList<>());
 			for (int i = names.length - 1; i >= 0; i--) YoldaFavs.add(ctx(), YoldaDeck.RADIO_STREAM, names[i], "https://yolda.invalid/radyo" + i, null);
@@ -3402,7 +3402,8 @@ public class YoldaCarSimTest {
 						bold = c.getTranslationX() + c.getWidth() / 2f;
 						ViewGroup g = (ViewGroup) c;
 						View last = g.getChildAt(g.getChildCount() - 1);
-						if (last.getBottom() > c.getHeight()) b.append("ad ya da tür alttan kesik; ");
+						if (last.getAlpha() < .5f) last = g.getChildAt(0);
+						if (c.getPivotY() + (last.getBottom() - c.getPivotY()) * c.getScaleY() > c.getHeight() + 1) b.append("ad ya da tür alttan kesik; ");
 					}
 					if (!on.equals("İstasyon: " + names[1])) b.append("ibrenin altında ").append(on).append("; ");
 					if (Math.abs(bold - mid) > 2 * d) b.append("seçili ibrenin altında değil; ");
@@ -4596,6 +4597,10 @@ public class YoldaCarSimTest {
 		return out.toString();
 	}
 
+	private static boolean on(View v) {
+		return (v != null) && v.isShown();
+	}
+
 	/** Tek Cam ekranının eksikleri (boşsa sorun yok). */
 	private static String oneGlass(MainActivityDelegate a) {
 		StringBuilder out = new StringBuilder();
@@ -4661,7 +4666,7 @@ public class YoldaCarSimTest {
 				sv.getLocationOnScreen(q);
 				if (c[0] + next.getWidth() > q[0]) out.append("sonraki düğmesi sağ cama biniyor; ");
 				for (View b : new View[]{prev, play, next}) if ((b.getWidth() < 48 * d - 1) || (b.getHeight() < 48 * d - 1)) out.append("küçük düğme: ").append(b.getContentDescription()).append("; ");
-			} else if ((play != null) && play.isShown()) {
+			} else if ((play != null) && play.isShown() && !on(byDesc(row, "İstasyonlar"))) { // radyoda düğmelerin altında istasyonlar var
 				int[] p = span(play), l = span(grid.getChildAt(n - 1));
 				if (Math.abs(p[0] + p[1] - l[0] - l[1]) > 6) out.append("oynat düğmesi son satırın ortasında değil; ");
 			}
@@ -5465,11 +5470,13 @@ public class YoldaCarSimTest {
 				spied = null;
 				return null;
 			});
+			int n = 0; // çizilen kareler: Android, süs kendi karesinde çizim isteyince ardından bir de boş kare uyandırır (onlar sayılmaz)
+			for (int v : who.values()) n += v;
 			Log.i(TAG, "PERF aralık " + view + ": " + gaps);
 			who.entrySet().stream().sorted((p, q) -> q.getValue() - p.getValue()).limit(8)
 					.forEach(e -> Log.i(TAG, "PERF çizen " + view + ": " + e.getValue() + " x " + e.getKey()));
-			Log.i(TAG, "PERF hareketli " + view + " boşta: saniyede " + (st[2] / 10f) + " kare, kare başına " + (st[1] / Math.max(1, st[2])) + " ms");
-			if (st[2] > 320) fails.add(view + " boşta saniyede " + (st[2] / 10) + " kare");
+			Log.i(TAG, "PERF hareketli " + view + " boşta: saniyede " + (n / 10f) + " kare, kare başına " + (st[1] / Math.max(1, n)) + " ms");
+			if (n > 320) fails.add(view + " boşta saniyede " + (n / 10) + " kare");
 			if (song) onMain(x -> {
 				me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
 				return null;
@@ -5491,7 +5498,7 @@ public class YoldaCarSimTest {
 
 	/** Bu karede kendisi yeniden çizilecek görünümler (en içtekiler). */
 	private static boolean dirty(View v, StringBuilder b) {
-		if ((v.getVisibility() != View.VISIBLE) || !v.isDirty()) return false;
+		if ((v.getVisibility() != View.VISIBLE) || !v.isDirty() || (v.getWidth() == 0) || (v.getHeight() == 0)) return false;
 		boolean in = false;
 		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) in |= dirty(g.getChildAt(i), b);
 		if (!in) {

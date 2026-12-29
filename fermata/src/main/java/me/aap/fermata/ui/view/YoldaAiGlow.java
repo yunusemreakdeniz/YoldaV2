@@ -226,7 +226,7 @@ public final class YoldaAiGlow extends Drawable {
 		c.drawRoundRect(r, cr, cr, crisp);
 		if (moving && isVisible()) {
 			unscheduleSelf(tick);
-			scheduleSelf(tick, now + (on ? 25 : 50)); // beklerken saniyede 20 kare: pil dostu
+			scheduleSelf(tick, YoldaMotion.next(now, on ? 28 : 60)); // beklerken seyrek ve manzarayla aynı karede: pil dostu
 		}
 	}
 

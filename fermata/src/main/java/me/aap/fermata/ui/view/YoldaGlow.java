@@ -201,13 +201,14 @@ public final class YoldaGlow extends Drawable {
 		if (ambient != null) ambient.draw(c, place[0] - bd.left, place[1] - bd.top);
 		unscheduleSelf(tick);
 		boolean flow = go && (fall || play || (sea != null)); // dalga kapalıysa ve yağış yoksa manzara durur, kare harcanmaz
-		if (flow) {
-			steppedAt = now;
-			YoldaMotion.lead(now);
-		}
 		if (world.fading() || flow) {
 			int gap = (sea == null) && !play && !world.fading() ? Math.max(minFrameMs, 40) : SMOOTH;
-			scheduleSelf(tick, now + (hold ? holdGap(gap, minFrameMs) : gap));
+			if (hold) gap = holdGap(gap, minFrameMs);
+			if (flow) {
+				steppedAt = now;
+				YoldaMotion.lead(now, gap);
+			}
+			scheduleSelf(tick, now + gap);
 		}
 	}
 
@@ -545,7 +546,7 @@ public final class YoldaGlow extends Drawable {
 				beat = live ? waves.swell() : 0f;
 				if (more) {
 					steppedAt = now;
-					YoldaMotion.lead(now);
+					YoldaMotion.lead(now, gap);
 				}
 				if (more && !hold && (now - flowedAt >= (live ? (car ? 80 : 50) : (car ? 160 : 110)))) { // camın içi dışarıdan geri kalmasın
 					flowedAt = now;

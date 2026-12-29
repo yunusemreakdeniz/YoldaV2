@@ -39,12 +39,13 @@ public final class YoldaMotion {
 		reduced = on;
 	}
 
-	/** Ortak ritim: iki tazelemede bir kare (60 Hz ekranda saniyede 30). */
-	private static final float BEAT = 33.333f;
-	private static volatile long base;
+	/** Ortak ritim: manzara iki ya da üç tazelemede bir çizilir (60 Hz ekranda saniyede 30 ya da 20). */
+	private static final float TICK = 16.667f;
+	private static volatile long base, step = 28;
 
 	/** Manzara bir kare ilerledi: öteki süsler onunla aynı karede çizilir. */
-	static void lead(long now) {
+	static void lead(long now, long gap) {
+		step = gap;
 		if ((now - base >= 22) || (now < base)) base = now;
 	}
 
@@ -53,15 +54,19 @@ public final class YoldaMotion {
 	 * Her süs kendi sayacıyla çizince kareler araya düşüyor, ekran iki kat sık çiziliyordu (araçta takılma hissi).
 	 */
 	public static long next(long now, long delay) {
-		if ((now - base > 200) || (now < base)) base = now; // manzara durgun: ilk çizilen ritmi verir
-		return beat(base, now, delay);
+		if ((now - base > 200) || (now < base)) { // manzara durgun: ilk çizilen ritmi verir
+			base = now;
+			step = 28;
+		}
+		return beat(base, now, delay, step);
 	}
 
-	/** Hesabın kendisi: {@code base} üstüne tam vuruşlar, ekran tazelenmesinden hemen önce. */
-	public static long beat(long base, long now, long delay) {
-		int k = Math.max(1, Math.round((now - base + delay - 8) / BEAT));
-		long t = base + Math.round(k * BEAT) - 5;
-		return (t >= now + 6) ? t : (base + Math.round((k + 1) * BEAT) - 5);
+	/** Hesabın kendisi: {@code base} üstüne tam vuruşlar, ilki manzaranın kendi aralığı ({@code gap}) kadar sonra. */
+	public static long beat(long base, long now, long delay, long gap) {
+		float beat = Math.max(2, (float) Math.ceil((gap - .5f) / TICK)) * TICK, early = beat - gap;
+		int k = Math.max(1, Math.round((now - base + delay - 8) / beat));
+		long t = base + Math.round(k * beat - early);
+		return (t >= now + 6) ? t : (base + Math.round((k + 1) * beat - early));
 	}
 
 	/** {@link #next} görünümler için: şimdiden sonraki bekleme (ms). */

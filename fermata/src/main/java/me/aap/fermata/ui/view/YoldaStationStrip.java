@@ -63,6 +63,9 @@ public final class YoldaStationStrip extends ViewGroup {
 	private ValueAnimator anim;
 
 	/** Bir istasyonun yazısı. */
+	/** İbrenin altındaki ad bu kadar büyür. */
+	private static final float GROW = 1.16f;
+
 	private static final class Slot extends LinearLayout {
 		final TextView name, kind;
 		int at = Integer.MIN_VALUE;
@@ -226,7 +229,7 @@ public final class YoldaStationStrip extends ViewGroup {
 				s.setSelected(on);
 				s.name.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
 			}
-			float z = 1f + .16f * k;
+			float z = 1f + (GROW - 1f) * k;
 			s.setPivotX(s.getWidth() / 2f);
 			s.setPivotY(s.getPaddingTop() + s.name.getTextSize() * .6f); // büyürken satırı kaymasın
 			s.setScaleX(z);
@@ -247,6 +250,10 @@ public final class YoldaStationStrip extends ViewGroup {
 		for (Slot s : slots) {
 			if (s.name.getMaxLines() != (tight ? 1 : 2)) s.name.setMaxLines(tight ? 1 : 2);
 			fit(s);
+			// ad iki satıra inince tür altta yarım kalıyordu (640×480, "TRT Türkü"): sığmıyorsa hiç yazılmaz
+			s.measure(sw, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+			float all = s.name.getMeasuredHeight() + dp(3) + s.kind.getMeasuredHeight();
+			s.kind.setAlpha((top + all * GROW > h) ? 0f : 1f);
 			s.measure(sw, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
 		}
 	}
