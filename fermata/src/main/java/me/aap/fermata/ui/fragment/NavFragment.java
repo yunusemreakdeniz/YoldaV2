@@ -173,7 +173,7 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Yolda'nın tarifi sürerken yol üstünde aranacak tür (değilse -1): {@code query} "benzin istasyonu", "kafe"… */
 	private static int alongOf(String query) {
-		if (!YoldaGuide.active() || YoldaGuide.following()) return -1;
+		if (!YoldaGuide.active() || YoldaGuide.following() || YoldaGuide.there()) return -1;
 		for (int i = 0; i < ALONG.length; i++) if (KINDS[ALONG[i]].query().equals(query)) return i;
 		return -1;
 	}
@@ -724,7 +724,25 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Üst satırın altındaki çizgi: sütunun ortadaki camı buradan başlar. */
 	private int second() {
-		return grid() ? dp(YoldaStyle.TITLE_ROW + YoldaStyle.GAP) : (header() + dp(64));
+		return grid() ? (dp(YoldaStyle.TITLE_ROW + YoldaStyle.GAP) + callRoom()) : (header() + dp(64));
+	}
+
+	/**
+	 * Küçültülmüş arama şeridi üst satırdayken sayfanın parçaları onun altından başlar (kullanıcı 29 Ara: şerit dönüş
+	 * kartının üstüne biniyordu): sütunlu düzende ilk kart ortadaki camın üst çizgisine iner.
+	 */
+	private int callRoom() {
+		if (!isAdded()) return 0;
+		MainActivityDelegate a = getActivityDelegate();
+		if ((a == null) || !me.aap.fermata.ui.view.YoldaCallScreen.isStripShown(a)) return 0;
+		return grid() ? (dp(YoldaStyle.TITLE_ROW + YoldaStyle.GAP) - dp((YoldaStyle.TITLE_ROW - YoldaRail.CLOCK_DP) / 2)) : dp(62);
+	}
+
+	/** Arama şeridi geldi ya da gitti: parçalar yeniden dizilir. */
+	public static void callChanged(MainActivityDelegate a) {
+		if (!(a.getActiveFragment() instanceof NavFragment f) || !f.isAdded() || !f.live || (f.map == null)) return;
+		if ((f.input != null) && f.input.hasFocus()) return; // yazarken klavye kapanmasın
+		f.show(f.mode);
 	}
 
 	/** Altta yüzen düğmeler (dikey telefon) varken onların üstü. */
@@ -734,7 +752,7 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private int header() {
-		return dp(grid() ? (YoldaStyle.TITLE_ROW - YoldaRail.CLOCK_DP) / 2 : 16);
+		return dp(grid() ? (YoldaStyle.TITLE_ROW - YoldaRail.CLOCK_DP) / 2 : 16) + callRoom();
 	}
 
 	private void show(Mode m) {
@@ -2699,7 +2717,10 @@ public class NavFragment extends MainActivityFragment {
 		pill.setContentDescription("Kalan yolun tamamını göster");
 		pill.setOnClickListener(v -> {
 			YoldaStyle.haptic(v);
-			if (!map.isFollowing()) follow.run();
+			if (YoldaGuide.there()) {
+				if (YoldaGuide.following()) YoldaMapsSync.userStopped();
+				YoldaGuide.stop();
+			} else if (!map.isFollowing()) follow.run();
 			else rest(pill);
 		});
 		eta = YoldaKit.one(ctx, "", 20, true, 0xFFFFFFFF);
@@ -2850,6 +2871,10 @@ public class NavFragment extends MainActivityFragment {
 		YoldaRoute.Step s = YoldaGuide.next();
 		int at = YoldaGuide.progress();
 		fillOffer(ctx);
+		if (YoldaGuide.there()) {
+			fillThere(ctx, p);
+			return;
+		}
 		if (YoldaGuide.rerouting()) {
 			turnDist.setText("Yeni yol");
 			turnRoad.setText("Yoldan çıktın, yeniden hesaplanıyor");
@@ -2915,6 +2940,32 @@ public class NavFragment extends MainActivityFragment {
 			camPill.setText(YoldaRoute.dist(cm));
 			camPill.setContentDescription("Sıradaki radar " + YoldaRoute.dist(cm));
 		}
+	}
+
+	/** Varıldı: kart durur, kullanıcı kapatana dek tarif bitmez. */
+	private void fillThere(Context ctx, YoldaRoute.Plan p) {
+		if (!"Hedefe vardın".contentEquals(String.valueOf(turnIcon.getContentDescription()))) {
+			turnIcon.setImageDrawable(new YoldaTurn(new YoldaRoute.Step(p.meters(), 0, 0, "", true), YoldaMap.glow(ctx)));
+			turnIcon.setContentDescription("Hedefe vardın");
+			shownStep = null;
+			map.setTurn(null);
+		}
+		int m = YoldaGuide.left();
+		String side = YoldaRoute.side(p);
+		turnDist.setText("Vardın");
+		turnRoad.setText(targetLabel());
+		String then = (m > 150) ? ("Hedefin " + YoldaRoute.dist(m) + " uzakta") : side.isEmpty() ? null : ("Hedefin " + side);
+		turnThen.setTag(then != null);
+		if (then != null) turnThen.setText(then);
+		turnThen.setVisibility((then != null) ? View.VISIBLE : View.GONE);
+		if (turnGate != null) turnGate.setVisibility(View.GONE);
+		if (lanes != null) lanes.setVisibility(View.GONE);
+		camPill.setVisibility(View.GONE);
+		restBar.setVisibility(View.GONE);
+		eta.setText("Yolculuğu bitir");
+		left.setText("");
+		fillSpeed();
+		driveCredit();
 	}
 
 	/** Sürerken önerilen yol: kartta farkı ve iki düğmesi, haritada yeşil çizgisi. */

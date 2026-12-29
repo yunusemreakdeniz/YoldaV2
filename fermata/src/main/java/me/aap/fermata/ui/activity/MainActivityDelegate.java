@@ -4042,6 +4042,7 @@ public class MainActivityDelegate extends ActivityDelegate
 				// sütunun içinden değil, ayrı adım: sütun kurulamazsa bunlar da kayboluyordu
 				yoldaStep("arama ekranı", () -> me.aap.fermata.ui.view.YoldaCallScreen.start(this)); // çalışma alanında arama ekranı
 				yoldaStep("yol şeridi", () -> me.aap.fermata.ui.view.YoldaNavStrip.install(this)); // Maps yol tarifi
+				yoldaStep("yarım kalan yolculuk", () -> me.aap.fermata.ui.fragment.YoldaGuide.restore(getContext()));
 				yoldaStep("bekleme saati", () -> me.aap.fermata.ui.view.YoldaIdleClock.install(this, cl)); // ayardan açılır
 				yoldaStep("açılış ekranı", () -> showYoldaSplash(cl));
 				yoldaStep("kabuk gizle", () -> hideShell(false)); // yüzen kabuk hiçbir yerde yok

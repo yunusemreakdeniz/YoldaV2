@@ -1951,6 +1951,146 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	/**
+	 * Sürerken gelen arama (kullanıcının fotoğrafı, 29 Ara): küçültülmüş şerit dönüş kartının ve düğmelerin üstüne binmez, arama
+	 * bitince her şey yerine döner; Haritalar'ın bildirimi görüşmede kalksa da tarif kesilmez.
+	 */
+	@Test
+	public void aramadaNavigasyon() throws Exception {
+		List<String> fails = new ArrayList<>();
+		String js;
+		try (java.io.InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("rota_test.json")) {
+			js = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next();
+		}
+		YoldaRoute.Plan p = YoldaRoute.parseOsrm(js, "Ev").get(0);
+		boolean gps = YoldaRadar.ignoreGps;
+		String[] who = {me.aap.fermata.ui.view.YoldaCallScreen.lastName, me.aap.fermata.ui.view.YoldaCallScreen.lastNumber};
+		try {
+			YoldaRadar.ignoreGps = true;
+			me.aap.fermata.ui.view.YoldaCallScreen.lastName = "Cihan Yılmazoğlu";
+			me.aap.fermata.ui.view.YoldaCallScreen.lastNumber = "05321234567";
+			for (String[] k : new String[][]{{"800x384", "metal"}, {"870x402", "liquid"}, {"640x480", "lens"}, {"360x740", "liquid"}}) {
+				String nm = "aramada_" + k[0] + "_" + k[1];
+				boolean tall = k[0].startsWith("360");
+				if (tall) {
+					shell("wm size 720x1480");
+					shell("wm density 320");
+				} else carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				if (!tall) setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				onMain(a -> {
+					YoldaGuide.follow(a.getContext(), p, "Ev");
+					double[] m = YoldaRoute.at(p, 700);
+					YoldaGuide.feed(a.getContext(), m[0], m[1], 12, m[2]);
+					a.showFragment(R.id.yolda_nav_fragment);
+					return null;
+				});
+				android.os.SystemClock.sleep(5000);
+				int before = onMain(a -> top(byDesc(nav(a).overForTest(), "Sesli tarifi kapat")));
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_OFFHOOK, "05321234567");
+					me.aap.fermata.ui.view.YoldaCallScreen.minimizeForTest(a);
+					YoldaGuide.keep(a.getContext());
+					return null;
+				});
+				android.os.SystemClock.sleep(2500);
+				shot(nm);
+				String why = onMain(a -> {
+					StringBuilder b = new StringBuilder();
+					ViewGroup h = a.findViewById(R.id.main_activity);
+					View s = null;
+					for (int i = 0; i < h.getChildCount(); i++) if (String.valueOf(h.getChildAt(i).getContentDescription()).startsWith("Arama ekranını aç")) s = h.getChildAt(i);
+					if (s == null) return "arama şeridi yok";
+					int low = span(s)[1];
+					ViewGroup o = (ViewGroup) nav(a).overForTest();
+					for (int i = 0; i < o.getChildCount(); i++) if (o.getChildAt(i).isShown() && (span(o.getChildAt(i))[0] < low)) b.append(i).append(". parça şeridin altında kalıyor ").append(span(o.getChildAt(i))[0]).append('/').append(low).append("; ");
+					b.append(cutText(s));
+					float d = s.getResources().getDisplayMetrics().density;
+					for (String x : new String[]{"Sessiz", "Kapat"}) if ((byDesc(s, x) == null) || (byDesc(s, x).getWidth() < 48 * d - 1)) b.append(x).append(" düğmesi yok ya da küçük; ");
+					return b.toString();
+				});
+				if (!why.isEmpty()) fails.add(nm + ": " + why);
+				if (!YoldaGuide.active() || YoldaGuide.following()) fails.add(nm + ": Haritalar'ın bildirimi kalkınca tarif sürmedi");
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_IDLE, null);
+					me.aap.fermata.ui.view.YoldaCallScreen.hide(a);
+					return null;
+				});
+				android.os.SystemClock.sleep(2500);
+				int after = onMain(a -> top(byDesc(nav(a).overForTest(), "Sesli tarifi kapat")));
+				if (before != after) fails.add(nm + ": arama bitince düğmeler yerine dönmedi " + before + "/" + after);
+				if (!YoldaGuide.active() || !"DRIVE".equals(onMain(a -> nav(a).modeForTest()))) fails.add(nm + ": arama bitince tarif kapandı");
+				onMain(a -> {
+					YoldaGuide.forget();
+					return null;
+				});
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaCallScreen.lastName = who[0];
+			me.aap.fermata.ui.view.YoldaCallScreen.lastNumber = who[1];
+			onMain(a -> {
+				YoldaGuide.forget();
+				return null;
+			});
+			YoldaRadar.ignoreGps = gps;
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	/** Tarif sürerken uygulama kapandıysa açılınca kendiliğinden sürer; bitirilmişse sürmez. */
+	@Test
+	public void yolculukKendiligindenSurer() throws Exception {
+		boolean gps = YoldaRadar.ignoreGps;
+		try {
+			YoldaRadar.ignoreGps = YoldaGuide.restoreForTest = true;
+			if (scenario != null) scenario.close();
+			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+			waitIdle(5000);
+			onMain(a -> {
+				YoldaGuide.forget();
+				YoldaGuide.feed(a.getContext(), 40.985, 29.027, 0, 0);
+				YoldaTrip.putForTest(ctx(), new YoldaTrip("Üsküdar Meydanı", 41.0266, 29.0152, List.of(), System.currentTimeMillis() - 40 * 60_000L));
+				YoldaGuide.restoreAgainForTest(a.getContext());
+				return null;
+			});
+			android.os.SystemClock.sleep(6000);
+			assertTrue("eski yolculuk sorulmadan başladı", !YoldaGuide.active());
+			onMain(a -> {
+				YoldaTrip.putForTest(ctx(), new YoldaTrip("Üsküdar Meydanı", 41.0266, 29.0152, List.of(), System.currentTimeMillis() - 3 * 60_000L));
+				YoldaGuide.restoreAgainForTest(a.getContext());
+				return null;
+			});
+			boolean on = waitFor(90_000, () -> onMain(a -> YoldaGuide.active()));
+			org.junit.Assume.assumeTrue("yol servisine ulaşılamadı", on || !YoldaLog.read(ctx()).contains("sürdürülecek yol alınamadı"));
+			assertTrue("yarım kalan yolculuk kendiliğinden sürmedi", on);
+			assertTrue("adı kayboldu", "Üsküdar Meydanı".equals(YoldaGuide.label()));
+			onMain(a -> {
+				YoldaGuide.stop();
+				YoldaGuide.restoreAgainForTest(a.getContext());
+				return null;
+			});
+			android.os.SystemClock.sleep(6000);
+			assertTrue("bitirilen yolculuk yeniden başladı", !YoldaGuide.active());
+		} finally {
+			YoldaGuide.restoreForTest = false;
+			YoldaTrip.putForTest(ctx(), null);
+			onMain(a -> {
+				YoldaGuide.forget();
+				return null;
+			});
+			YoldaRadar.ignoreGps = gps;
+		}
+	}
+
+	private static int top(View v) {
+		return (v == null) ? -1 : span(v)[0];
+	}
+
 	private void lineCheck(String nm, YoldaRoute.Plan p, int at, List<String> fails) {
 		double[] q = YoldaRoute.at(p, at);
 		for (double z : new double[]{13, 16, 18}) {
@@ -2329,8 +2469,19 @@ public class YoldaCarSimTest {
 					return null;
 				});
 				android.os.SystemClock.sleep(900);
-				if (YoldaGuide.active()) fails.add(nm + ": varınca tarif bitmedi");
-				if (!"EXPLORE".equals(onMain(a -> nav(a).modeForTest()))) fails.add(nm + ": varınca keşfe dönmedi");
+				if (!YoldaGuide.there()) fails.add(nm + ": varış sayılmadı");
+				if (!"DRIVE".equals(onMain(a -> nav(a).modeForTest()))) fails.add(nm + ": varınca tarif kendiliğinden kapandı");
+				navShot(nm + "_6vardin", "DRIVE", fails);
+				onMain(a -> { // vardıktan sonra uzaklaşınca da kapanmaz, yeni yol aramaz
+					double[] q0 = YoldaRoute.at(p, p.meters() - 900);
+					YoldaGuide.feed(a.getContext(), q0[0], q0[1], 12, 0);
+					return null;
+				});
+				if (!YoldaGuide.there() || YoldaGuide.rerouting()) fails.add(nm + ": varıştan sonra uzaklaşınca tarif değişti");
+				onMain(a -> byDesc(nav(a).overForTest(), "Yol tarifini bitir").performClick());
+				android.os.SystemClock.sleep(700);
+				if (YoldaGuide.active()) fails.add(nm + ": bitir düğmesi bitirmedi");
+				if (!"EXPLORE".equals(onMain(a -> nav(a).modeForTest()))) fails.add(nm + ": bitirince keşfe dönmedi");
 				onMain(a -> {
 					YoldaMapsNav.reset();
 					return null;

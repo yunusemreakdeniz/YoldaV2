@@ -178,7 +178,8 @@ public final class YoldaMapsNav {
 	}
 
 	static void onPosted(Context ctx, StatusBarNotification sbn) {
-		if (YoldaGuide.active() && !YoldaGuide.following()) return; // Yolda'nın kendi tarifi sürüyor
+		if (isGuidance(sbn)) YoldaGuide.giveBack();
+		if (YoldaGuide.active() && !YoldaGuide.following() && !YoldaGuide.there()) return; // Yolda'nın kendi tarifi sürüyor
 		Notification n = sbn.getNotification();
 		Bundle ex = n.extras;
 		CharSequence title = ex.getCharSequence(Notification.EXTRA_TITLE);
@@ -197,6 +198,11 @@ public final class YoldaMapsNav {
 			return;
 		}
 		Parsed p = parse(title, text, sub, big);
+		if (YoldaGuide.there()) { // vardık; Haritalar'da yeni bir yolculuk başladıysa eskisi kalkar
+			if ((p == null) || (YoldaMapsSync.left(p.eta()) < 500)) return;
+			YoldaGuide.stop();
+			YoldaMapsSync.reset();
+		}
 		if (YoldaGuide.active()) { // Haritalar'ın yolculuğu Yolda'nın haritasında da sürüyor: şeridi Yolda yazar
 			if (p != null) YoldaMapsSync.check(p.eta());
 			return;
@@ -217,9 +223,10 @@ public final class YoldaMapsNav {
 		if (!isGuidance(sbn) || (guide == null)) return;
 		if (YoldaGuide.active()) {
 			if (!YoldaGuide.following()) return;
-			if (YoldaGuide.left() <= 150) YoldaGuide.arrived();
-			else YoldaGuide.stop();
-			YoldaMapsSync.reset();
+			if (YoldaGuide.left() <= 150) {
+				YoldaGuide.arrived();
+				YoldaMapsSync.reset();
+			} else YoldaGuide.keep(App.get()); // telefon görüşmesinde bildirim kalkabiliyor: tarif kullanıcı bitirene dek sürer
 			return;
 		}
 		Guide g = guide;

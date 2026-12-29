@@ -740,6 +740,8 @@ public final class YoldaCallScreen extends FrameLayout {
 			cl.addView(s, lp);
 			cl.setClipChildren(false); // yeşil ışık kutu biçiminde kesiliyordu
 			YoldaIdleClock.setTopSpace(cl, s.dp(s.flat ? (YoldaStyle.TOP + YoldaStyle.TITLE_ROW + YoldaStyle.GAP) : 76)); // şerit kadranın tepesini kesiyordu
+			me.aap.fermata.ui.fragment.NavFragment.callChanged(a);
+			s.arrive();
 		}
 		s.render();
 	}
@@ -753,6 +755,34 @@ public final class YoldaCallScreen extends FrameLayout {
 			g.removeView(s);
 			YoldaIdleClock.setTopSpace(g, 0);
 			YoldaIdleClock.clipHost(a);
+			me.aap.fermata.ui.fragment.NavFragment.callChanged(a);
+		}
+	}
+
+	/** Konuşma sürüyor: süre yazısının solunda usulca oynayan dört çizgi (sessizken düz). */
+	private static final class Talk extends View {
+		private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		private final float d = getResources().getDisplayMetrics().density;
+		boolean quiet;
+
+		Talk(Context ctx) {
+			super(ctx);
+			p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+			p.setStrokeWidth(2.4f * d);
+			setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+		}
+
+		@Override
+		protected void onDraw(@androidx.annotation.NonNull android.graphics.Canvas c) {
+			float step = 4.6f * d, x = 2 * d, m = getHeight() / 2f, t = (SystemClock.uptimeMillis() % 1_000_000) / 1000f;
+			boolean go = !quiet && !YoldaMotion.still();
+			p.setColor(quiet ? 0xFFFDBA74 : GREEN);
+			for (int i = 0; i < 4; i++, x += step) {
+				float k = quiet ? 0 : go ? (float) Math.abs(Math.sin(t * (2.3f + i * .7f) + i * 1.9f)) : (.3f + .2f * (i % 2));
+				float h = (1.2f + 4.2f * k) * d;
+				c.drawLine(x, m - h, x, m + h, p);
+			}
+			if (go && isShown()) postInvalidateDelayed(YoldaMotion.pause(66));
 		}
 	}
 
@@ -762,6 +792,9 @@ public final class YoldaCallScreen extends FrameLayout {
 		private final TextView name, time;
 		private final LinearLayout btns;
 		private final View ring;
+		private final TextView letter;
+		private final View phone;
+		private final Talk talk;
 		/** Sol sütunun yanında: tek satır, saat camıyla aynı boy. */
 		private final boolean flat;
 		@Nullable
@@ -790,7 +823,7 @@ public final class YoldaCallScreen extends FrameLayout {
 				minimized = false;
 				show(a);
 			});
-			setBackground(new YoldaFrost(ctx, GREEN, 40, .7f)); // yeşil kutuyu boyamaz: soldan vuran ışıkta ve kenarda
+			setBackground(new YoldaFrost(ctx, GREEN, 40, 0)); // saat camının eşi: yeşil yalnız avatarda ve ses çizgilerinde (kullanıcı 29 Ara: daha güzel olsun)
 			setClipChildren(false);
 			// solda atan yeşil telefon: arama sürüyor
 			FrameLayout ph = new FrameLayout(ctx);
@@ -811,12 +844,16 @@ public final class YoldaCallScreen extends FrameLayout {
 			pg.setColor(GREEN);
 			pi.setBackground(pg);
 			ph.addView(pi, new FrameLayout.LayoutParams(-1, -1));
+			phone = pi;
+			letter = label(ctx, flat ? 18 : 21, true, GREEN_INK);
+			letter.setGravity(Gravity.CENTER);
+			letter.setIncludeFontPadding(false);
+			ph.addView(letter, new FrameLayout.LayoutParams(-1, -1));
 			ph.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 			LayoutParams phl = new LayoutParams(dp(flat ? 40 : 48), dp(flat ? 40 : 48));
 			addView(ph, phl);
 			LinearLayout info = new LinearLayout(ctx);
-			info.setOrientation(flat ? HORIZONTAL : VERTICAL);
-			info.setGravity(flat ? Gravity.CENTER_VERTICAL : Gravity.START);
+			info.setOrientation(VERTICAL);
 			info.setPadding(dp(12), 0, dp(6), 0);
 			name = label(ctx, 17, true, INK);
 			name.setSingleLine(false);
@@ -826,17 +863,21 @@ public final class YoldaCallScreen extends FrameLayout {
 					android.util.TypedValue.COMPLEX_UNIT_SP);
 			time = label(ctx, 14, true, 0xCCFFFFFF);
 			time.setFontFeatureSettings("tnum");
-			if (flat) {
-				time.setTextSize(16);
-				info.addView(name, new LayoutParams(0, dp(30), 1f));
+			if (flat) { // ad ve altında süre: uzun ad kesilmesin
+				time.setTextSize(13);
+				time.setIncludeFontPadding(false);
+				name.setIncludeFontPadding(false);
 				name.setGravity(Gravity.CENTER_VERTICAL);
-				LayoutParams tl = new LayoutParams(-2, -2);
-				tl.leftMargin = dp(10);
-				info.addView(time, tl);
-			} else {
-				info.addView(name);
-				info.addView(time);
-			}
+				info.addView(name, new LayoutParams(-1, dp(23)));
+			} else info.addView(name);
+			LinearLayout low = new LinearLayout(ctx);
+			low.setGravity(Gravity.CENTER_VERTICAL);
+			talk = new Talk(ctx);
+			LayoutParams wl = new LayoutParams(dp(18), dp(14));
+			wl.rightMargin = dp(6);
+			low.addView(talk, wl);
+			low.addView(time);
+			info.addView(low);
 			addView(info, new LayoutParams(0, -2, 1f));
 			btns = new LinearLayout(ctx);
 			btns.setGravity(Gravity.CENTER_VERTICAL);
@@ -864,6 +905,14 @@ public final class YoldaCallScreen extends FrameLayout {
 			beat = null;
 		}
 
+		/** Üstten yumuşakça iner. */
+		void arrive() {
+			if (YoldaMotion.still()) return;
+			setAlpha(0f);
+			setTranslationY(-dp(18));
+			animate().alpha(1f).translationY(0f).setDuration(260).setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
+		}
+
 		private TextView label(Context ctx, float size, boolean bold, int color) {
 			TextView t = new TextView(ctx);
 			t.setTextSize(size);
@@ -880,6 +929,14 @@ public final class YoldaCallScreen extends FrameLayout {
 			String nm = displayName(getContext(), num, ringing);
 			String shown = (nm != null) ? nm : (!num.isEmpty() ? prettyNumber(num) : (ringing ? "Gelen arama" : "Görüşme"));
 			name.setText(shown);
+			String init = (nm != null) ? nm.trim() : "";
+			boolean known = !init.isEmpty() && Character.isLetter(init.charAt(0));
+			letter.setText(known ? init.substring(0, 1).toUpperCase(new java.util.Locale("tr")) : "");
+			phone.setVisibility(VISIBLE);
+			((ImageView) phone).setImageAlpha(known ? 0 : 255);
+			talk.setVisibility(ringing ? GONE : VISIBLE);
+			talk.quiet = muted;
+			talk.invalidate();
 			setContentDescription("Arama ekranını aç: " + shown);
 			btns.removeAllViews();
 			if (ringing) {
@@ -913,7 +970,9 @@ public final class YoldaCallScreen extends FrameLayout {
 			int p = dp(12);
 			b.setPadding(p, p, p, p);
 			GradientDrawable g = new GradientDrawable();
-			g.setShape(GradientDrawable.OVAL);
+			boolean wide = (bg == RED) || (bg == GREEN); // kapat ve cevapla daha geniş: sürerken kolay bulunsun
+			if (wide) g.setCornerRadius(dp(40));
+			else g.setShape(GradientDrawable.OVAL);
 			g.setColor(bg);
 			if (Color.alpha(bg) < 0x80) g.setStroke(Math.max(1, dp(1)), 0x4DFFFFFF);
 			// dokunma alanı 48 dp, görünen daire şeridin içinde kalır (kenarına biniyordu)
@@ -926,7 +985,7 @@ public final class YoldaCallScreen extends FrameLayout {
 				YoldaStyle.haptic(v);
 				click.onClick(v);
 			});
-			LayoutParams l = new LayoutParams(dp(48), dp(48));
+			LayoutParams l = new LayoutParams(dp(wide ? 64 : 48), dp(48));
 			l.leftMargin = dp(flat ? 2 : 6);
 			b.setLayoutParams(l);
 			return b;

@@ -24,6 +24,8 @@ public class YoldaTripTest {
 		assertTrue(T.worth(1_000_000L + 3_600_000L, new double[]{40.9, 29.2, -1}));
 		assertTrue(T.worth(1_000_000L, null));
 		assertFalse(T.worth(1_000_000L + YoldaTrip.OLD + 1, null));
+		assertEquals(true, T.fresh(1_000_000L + 5 * 60_000));
+		assertFalse("yirmi dakikadan eskisi sorulur", T.fresh(1_000_000L + 21 * 60_000));
 		assertFalse(T.worth(1_000_000L, new double[]{41.0201, 29.0101, -1}));
 	}
 }

@@ -60,6 +60,11 @@ record YoldaTrip(String name, double lat, double lon, List<YoldaRoute.Stop> stop
 		return (me == null) || (YoldaRadarCore.dist(me[0], me[1], lat, lon) > THERE);
 	}
 
+	/** Az önce sürüyordu: uygulama kapanıp açıldıysa sorulmadan sürdürülür. */
+	boolean fresh(long now) {
+		return (now >= at - 60_000) && (now - at < 20 * 60_000L);
+	}
+
 	String dest() {
 		return String.format(java.util.Locale.ROOT, "%.6f,%.6f", lat, lon);
 	}

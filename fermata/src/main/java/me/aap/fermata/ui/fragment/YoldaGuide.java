@@ -160,10 +160,127 @@ public final class YoldaGuide {
 
 	/** Haritalar "vardın" dedi. */
 	static void arrived() {
-		if (!active()) return;
-		end();
+		YoldaRoute.Plan p = plan;
+		if ((p == null) || there) return;
+		double[] m = me();
+		if (m == null) m = YoldaRoute.at(p, p.meters());
+		reach(App.get(), p, m[0], m[1], -1);
+	}
+
+	/**
+	 * Hedefe varıldı. Tarif kendiliğinden kapanmaz (kullanıcı 29 Ara: "ben sonlandırmadan navigasyon sonlanmasın"): harita ve
+	 * kart durur, susar, yeni yol aramaz; kullanıcı kapatınca ya da yeni yola çıkınca biter.
+	 */
+	private static boolean there;
+
+	public static boolean there() {
+		return there && active();
+	}
+
+	private static void reach(Context ctx, YoldaRoute.Plan p, double la, double lo, double head) {
+		say(ctx, YoldaRoute.arrived(p));
+		there = true;
+		offer = null;
+		lookSeq++;
+		looking = offRoute = false;
+		apart = 0;
+		at = p.meters();
+		offLat = la;
+		offLon = lo;
+		offHead = head;
+		App.get().getHandler().removeCallbacks(coast);
+		if (!follow) YoldaTrip.clear();
+		watch(App.get(), false); // sayfa açıkken konumu sayfa dinler; kapalıyken pil harcanmaz
 		YoldaMapsNav.ownArrive();
 		changed();
+	}
+
+	/** Vardıktan sonra durak eklendi ya da yol değişti: tarif yeniden yürür. */
+	private static void revive() {
+		if (!there) return;
+		there = false;
+		watch(App.get(), true);
+		App.get().getHandler().removeCallbacks(coast);
+		App.get().getHandler().postDelayed(coast, 1000);
+	}
+
+	/** Haritalar'ın tarifi yolun ortasında kesildi (bildirimi kalktı) ve yolu Yolda sürdürüyor. */
+	private static boolean kept;
+
+	/** Eş yolculuk Haritalar olmadan da sürsün: sesi artık Yolda verir. */
+	static void keep(Context ctx) {
+		YoldaRoute.Plan p = plan;
+		if ((p == null) || !follow) return;
+		follow = false;
+		kept = true;
+		saidStep = null;
+		if (!there) YoldaTrip.save(ctx, p, label, pendings());
+		YoldaLog.add("Yol tarifi: Haritalar'ınki kesildi, Yolda sürdürüyor");
+		changed();
+	}
+
+	/** Haritalar yeniden anlatmaya başladı: iki ses olmasın. */
+	static void giveBack() {
+		if (!kept || !active()) return;
+		kept = false;
+		follow = true;
+		YoldaTrip.clear();
+		YoldaLog.add("Yol tarifi: Haritalar yeniden anlatıyor");
+	}
+
+	private static boolean restored;
+
+	/**
+	 * Yol tarifi sürerken uygulama kapandıysa (bellek, araç bağlantısı) açılınca kendiliğinden sürer; yalnız son yirmi
+	 * dakikada yürüyen yolculuk. Daha eskisi Navigasyon sayfasında "Yarım kaldı" diye bekler.
+	 */
+	public static void restore(Context ctx) {
+		if (restored || active() || (YoldaRadar.ignoreGps && !restoreForTest)) return;
+		restored = true;
+		YoldaTrip t = YoldaTrip.pending(ctx);
+		if ((t == null) || !t.fresh(System.currentTimeMillis()) || !NavFragment.own(ctx)) return;
+		YoldaLog.add("Yol tarifi: yarım kalan yolculuk kendiliğinden sürdürülüyor");
+		watch(ctx, true);
+		restore(ctx.getApplicationContext(), 0);
+	}
+
+	@VisibleForTesting
+	static boolean restoreForTest;
+
+	@VisibleForTesting
+	static void restoreAgainForTest(Context ctx) {
+		restored = false;
+		restore(ctx);
+	}
+
+	private static void restore(Context ctx, int tried) {
+		YoldaTrip t = YoldaTrip.pending(ctx); // bu arada bitirilmiş, varılmış ya da başka yola çıkılmış olabilir
+		if ((t == null) || (tried > 60)) {
+			watch(ctx, false);
+			return;
+		}
+		if (roamAt == 0) { // taze konum bekleniyor
+			App.get().getHandler().postDelayed(() -> restore(ctx, tried + 1), 2000);
+			return;
+		}
+		double la = roamLat, lo = roamLon, hd = roamHead;
+		NET.submit(() -> {
+			List<YoldaRoute.Plan> l = null;
+			try {
+				l = YoldaRoute.fetch(ctx, t.dest(), la, lo, hd, 0, t.stops());
+			} catch (Throwable ex) {
+				YoldaLog.add("Yol tarifi: sürdürülecek yol alınamadı, " + ex.getClass().getSimpleName());
+			}
+			List<YoldaRoute.Plan> got = l;
+			App.get().getHandler().post(() -> {
+				if ((got == null) || got.isEmpty()) {
+					App.get().getHandler().postDelayed(() -> restore(ctx, tried + 10), 15_000);
+					return;
+				}
+				if (YoldaTrip.pending(ctx) != null) begin(ctx, got.get(0), t.name(), false);
+				watch(ctx, false);
+			});
+		});
 	}
 
 	/** Konum bir kez okunsun (sayfa kapalıyken Haritalar eşlemesi için): en çok 20 sn dinlenir. */
@@ -180,7 +297,8 @@ public final class YoldaGuide {
 	private static boolean peeking;
 
 	private static void begin(Context ctx, YoldaRoute.Plan p, String name, boolean quiet) {
-		boolean was = active();
+		boolean was = active() && !there;
+		there = kept = false;
 		follow = quiet;
 		plan = p;
 		label = name;
@@ -228,13 +346,15 @@ public final class YoldaGuide {
 
 	private static void end() {
 		if (!follow) YoldaTrip.clear();
+		boolean was = there;
+		there = kept = false;
 		plan = slowPlan = null;
 		App.get().getHandler().removeCallbacks(coast);
 		offer = null;
 		lookSeq++;
 		looking = false;
 		offRoute = follow = false;
-		watch(App.get(), false);
+		if (!was) watch(App.get(), false);
 	}
 
 	/** Test: konum kesildi say (testlerde konum dışarıdan verilir, kendiliğinden yürümez). */
@@ -244,7 +364,7 @@ public final class YoldaGuide {
 
 	/** Konum kesildi (tünel): yer, yolda son hızla tahmin ediliyor. */
 	public static boolean lost() {
-		return (plan != null) && (fixAt != 0) && !offRoute && (apart == 0) && (speed >= 8) && (SystemClock.uptimeMillis() - fixAt > LOST)
+		return (plan != null) && !there && (fixAt != 0) && !offRoute && (apart == 0) && (speed >= 8) && (SystemClock.uptimeMillis() - fixAt > LOST)
 				&& (!YoldaRadar.ignoreGps || blindForTest);
 	}
 
@@ -286,13 +406,17 @@ public final class YoldaGuide {
 	/** Kalan yol (m). */
 	public static int left() {
 		YoldaRoute.Plan p = plan;
+		if (there && (p != null)) { // vardı: hedefe kuş uçuşu
+			double[] t = YoldaRoute.target(p), e = (t != null) ? t : YoldaRoute.at(p, p.meters());
+			return (int) Math.round(YoldaRadarCore.dist(offLat, offLon, e[0], e[1]));
+		}
 		return (p == null) ? 0 : (int) Math.max(0, p.meters() - pos());
 	}
 
 	/** Kalan süre (sn). */
 	public static int seconds() {
 		YoldaRoute.Plan p = plan;
-		return (p == null) ? 0 : YoldaRoute.seconds(p, (int) pos(), p.meters());
+		return ((p == null) || there) ? 0 : YoldaRoute.seconds(p, (int) pos(), p.meters());
 	}
 
 	/** Yolun kaçıncı metresinde. */
@@ -330,7 +454,7 @@ public final class YoldaGuide {
 		frameAt = now;
 		if ((shown < 0) || (Math.abs(est - shown) > 250)) shown = est;
 		else shown += (est - shown) * Math.min(1, dt * 3);
-		if (offRoute || (apart > 0)) {
+		if (offRoute || there || (apart > 0)) {
 			double[] r = ((roamAt != 0) && (now - roamAt < 10_000)) ? roam(now) : null; // saniyede bir sıçramasın, aksın
 			return (r != null) ? new double[]{r[0], r[1], r[2], at, r[4]} : new double[]{offLat, offLon, (offHead >= 0) ? offHead : 0, at, 0};
 		}
@@ -364,10 +488,19 @@ public final class YoldaGuide {
 		return roam;
 	}
 
+	private static long savedAt;
+
 	/** Yeni konum (hız m/sn, yön -1: bilinmiyor). */
 	private static void fix(Context ctx, double la, double lo, double sp, double head) {
 		YoldaRoute.Plan p = plan;
 		if (p == null) return;
+		if (there) {
+			offLat = la;
+			offLon = lo;
+			offHead = head;
+			changed();
+			return;
+		}
 		YoldaRoute.Stop halt = pending();
 		YoldaRoute.Snap s = (halt != null) ? YoldaRoute.snapBefore(p, la, lo, (fixAt == 0) ? -1 : at, halt.at()) : YoldaRoute.snap(p, la, lo, (fixAt == 0) ? -1 : at);
 		if ((fixAt != 0) && !offRoute && (apart == 0) && (speed >= 8) && (SystemClock.uptimeMillis() - fixAt < BLIND) && weak(s.off(), accuracy)) return; // tünelde kaba konum: tahmin sürer
@@ -408,12 +541,13 @@ public final class YoldaGuide {
 		off = 0;
 		offRoute = false;
 		at = s.at();
-		if ((p.meters() - at < 30) || ((p.meters() - at < 80) && (speed < 1.5))) {
-			say(ctx, YoldaRoute.arrived(p));
-			end();
-			YoldaMapsNav.ownArrive();
-			changed();
+		if ((p.meters() - at < 30) || ((p.meters() - at < 45) && (speed < 1.5))) { // 80 m kala kırmızı ışıkta duran varmış sayılıyordu
+			reach(ctx, p, la, lo, head);
 			return;
+		}
+		if (!follow && (SystemClock.elapsedRealtime() - savedAt > 60_000)) { // uygulama kapanırsa nereden süreceği taze kalsın
+			savedAt = SystemClock.elapsedRealtime();
+			YoldaTrip.save(ctx, p, label, pendings());
 		}
 		announce(ctx, p);
 		if (dueCheck(SystemClock.elapsedRealtime(), checkAt, (YoldaRoute.slow(p, at) != null) ? CHECK_SLOW : CHECK, left(), follow || busy || looking || (offer != null))
@@ -669,6 +803,7 @@ public final class YoldaGuide {
 	/** Sürerken başka yola geç: konum yeniden oturur, ilk dönüş söylenir. */
 	private static void change(Context ctx, YoldaRoute.Plan p, String lead) {
 		double[] m = me();
+		revive();
 		plan = p;
 		at = place(p, m);
 		off = 0;
@@ -809,7 +944,7 @@ public final class YoldaGuide {
 	private static void publish(Context ctx) {
 		YoldaRoute.Plan p = plan;
 		YoldaRoute.Step s = next();
-		if (p == null) return;
+		if ((p == null) || there) return;
 		int m = (s == null) ? left() : (s.at() - (int) pos());
 		String what = offRoute ? "Yol yeniden hesaplanıyor" : (apart > 0) ? ("Yola çık, " + YoldaRoute.dist(apart)) : (s == null) ? label
 				: s.arrive() ? ("Hedef: " + label) : (YoldaRoute.verb(s) + (s.road().isEmpty() ? "" : (" · " + s.road())));
