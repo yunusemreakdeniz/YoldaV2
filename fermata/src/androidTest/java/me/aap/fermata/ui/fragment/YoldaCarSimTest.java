@@ -5433,7 +5433,21 @@ public class YoldaCarSimTest {
 				Thread.sleep(3000);
 			}
 			long[] st = new long[3];
+			java.util.Map<String, Integer> who = new java.util.TreeMap<>();
+			java.util.Map<Long, Integer> gaps = new java.util.TreeMap<>();
+			long[] seen = new long[1];
+			android.view.ViewTreeObserver.OnPreDrawListener spy = () -> {
+				long now = android.os.SystemClock.uptimeMillis();
+				if (seen[0] != 0) gaps.merge((now - seen[0]) / 8 * 8, 1, Integer::sum);
+				seen[0] = now;
+				StringBuilder b = new StringBuilder();
+				dirty(spied, b);
+				who.merge((b.length() == 0) ? "(yok)" : b.toString(), 1, Integer::sum);
+				return true;
+			};
 			onMain(x -> {
+				spied = x.getWindow().getDecorView();
+				spied.getViewTreeObserver().addOnPreDrawListener(spy);
 				android.os.Looper.getMainLooper().setMessageLogging(s -> {
 					if (s.startsWith(">>>>> Dispatching") && s.contains("FrameDisplayEventReceiver")) st[0] = android.os.SystemClock.uptimeMillis();
 					else if (s.startsWith("<<<<< Finished") && (st[0] != 0)) {
@@ -5447,8 +5461,13 @@ public class YoldaCarSimTest {
 			Thread.sleep(10_000);
 			onMain(x -> {
 				android.os.Looper.getMainLooper().setMessageLogging(null);
+				spied.getViewTreeObserver().removeOnPreDrawListener(spy);
+				spied = null;
 				return null;
 			});
+			Log.i(TAG, "PERF aralık " + view + ": " + gaps);
+			who.entrySet().stream().sorted((p, q) -> q.getValue() - p.getValue()).limit(8)
+					.forEach(e -> Log.i(TAG, "PERF çizen " + view + ": " + e.getValue() + " x " + e.getKey()));
 			Log.i(TAG, "PERF hareketli " + view + " boşta: saniyede " + (st[2] / 10f) + " kare, kare başına " + (st[1] / Math.max(1, st[2])) + " ms");
 			if (st[2] > 320) fails.add(view + " boşta saniyede " + (st[2] / 10) + " kare");
 			if (song) onMain(x -> {
@@ -5457,6 +5476,20 @@ public class YoldaCarSimTest {
 			});
 		}
 		assertTrue("Boşta gereksiz çizim: " + fails, fails.isEmpty());
+	}
+
+	private static View spied;
+
+	/** Bu karede kendisi yeniden çizilecek görünümler (en içtekiler). */
+	private static boolean dirty(View v, StringBuilder b) {
+		if ((v.getVisibility() != View.VISIBLE) || !v.isDirty()) return false;
+		boolean in = false;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) in |= dirty(g.getChildAt(i), b);
+		if (!in) {
+			String n = v.getClass().getName();
+			b.append(n.substring(n.lastIndexOf('.') + 1)).append('@').append(v.getWidth()).append('x').append(v.getHeight()).append(' ');
+		}
+		return true;
 	}
 
 	/**

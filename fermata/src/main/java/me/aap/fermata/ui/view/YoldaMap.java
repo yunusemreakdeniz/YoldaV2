@@ -1473,7 +1473,7 @@ public final class YoldaMap extends View {
 		}
 		c.restore();
 		if (grow || (k < 1) || (animMs > 0) || (slideX != 0) || (slideY != 0)) postInvalidateOnAnimation();
-		else if (move || fade) postInvalidateDelayed(YoldaMotion.motionOn() ? 24 : 400);
+		else if (move || fade) postInvalidateDelayed(YoldaMotion.motionOn() ? YoldaMotion.pause(24) : 400);
 		else lastFrame = 0;
 	}
 
