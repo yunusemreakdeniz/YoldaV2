@@ -40,7 +40,7 @@ public final class YoldaGuide {
 
 	@Nullable
 	private static volatile YoldaRoute.Plan plan;
-	private static String label = "";
+	private static String label = "", dest = "";
 	private static int at, off;
 	private static double speed, shown = -1, offLat, offLon, offHead;
 	private static long fixAt, frameAt, routeAt;
@@ -180,6 +180,7 @@ public final class YoldaGuide {
 
 	private static void reach(Context ctx, YoldaRoute.Plan p, double la, double lo, double head) {
 		say(ctx, YoldaRoute.arrived(p));
+		YoldaPlaces.confirm(ctx, dest);
 		there = true;
 		offer = null;
 		lookSeq++;
@@ -303,6 +304,7 @@ public final class YoldaGuide {
 		follow = quiet;
 		plan = p;
 		label = name;
+		dest = p.dest();
 		at = off = 0;
 		speed = 0;
 		shown = -1;
@@ -327,7 +329,8 @@ public final class YoldaGuide {
 		if (!was) watch(ctx, true);
 		me.aap.fermata.ui.view.YoldaMap.keep(ctx, p);
 		YoldaLog.add((quiet ? "Yol tarifi: Haritalar'daki yolculuk Yolda'da da başladı, " : "Yol tarifi: Yolda başladı, ") + YoldaRoute.dist(p.meters()) + ", " + YoldaRoute.time(p.seconds())
-				+ (p.live() ? " (canlı trafik)" : ""));
+				+ (p.live() ? " (canlı trafik)" : "") + (p.via().isEmpty() ? "" : (", en çok " + p.via()))
+				+ (YoldaRoute.avoid(ctx).letters().isEmpty() ? "" : (", kapalı yollar \"" + YoldaRoute.avoid(ctx).letters() + "\"")));
 		YoldaRoute.Step n = YoldaRoute.next(p, 0);
 		say(ctx, spoken(p.meters()) + ", " + YoldaRoute.time(p.seconds()).replace(" sa ", " saat ").replace(" dk", " dakika")
 				+ ". " + ((n != null) && !n.arrive() ? (YoldaRoute.say(n, round(n.at())) + ".") : ""));

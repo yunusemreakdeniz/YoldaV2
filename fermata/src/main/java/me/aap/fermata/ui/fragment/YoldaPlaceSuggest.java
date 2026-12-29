@@ -23,7 +23,10 @@ public final class YoldaPlaceSuggest {
 	private static final String API = "https://photon.komoot.io/api/";
 
 	/** Bir öneri: başlık (yer adı), alt satır (sokak, ilçe, il), gidilecek metin, uzaklık (m, bilinmiyorsa -1). */
-	public record Suggestion(String title, String sub, String dest, int meters) {
+	public record Suggestion(String title, String sub, String dest, int meters, double lat, double lon) {
+		public Suggestion(String title, String sub, String dest, int meters) {
+			this(title, sub, dest, meters, Double.NaN, Double.NaN);
+		}
 	}
 
 	private YoldaPlaceSuggest() {
@@ -123,7 +126,9 @@ public final class YoldaPlaceSuggest {
 	}
 
 	public static List<Suggestion> fetch(String q, double lat, double lon) throws Exception {
-		return nearFirst(parse(photonGet(url(q, lat, lon), 6000, 8000), lat, lon));
+		List<Suggestion> l = nearFirst(parse(photonGet(url(q, lat, lon), 6000, 8000), lat, lon));
+		l.forEach(YoldaPlaces::offered);
+		return l;
 	}
 
 	/** Yedek öneriler: Android'in adres araması (Photon yanıt vermezse ya da boşsa). */
@@ -145,7 +150,9 @@ public final class YoldaPlaceSuggest {
 				String sub = String.join(", ", parts);
 				int m = (!Double.isNaN(la) && ad.hasLatitude()) ? (int) YoldaRadarCore.dist(la, lo, ad.getLatitude(), ad.getLongitude()) : -1;
 				String dest = (ad.getAddressLine(0) != null) ? ad.getAddressLine(0) : (sub.isEmpty() ? title : (title + ", " + sub));
-				out.add(new Suggestion(title, sub, dest, m));
+				Suggestion s = ad.hasLatitude() ? new Suggestion(title, sub, dest, m, ad.getLatitude(), ad.getLongitude()) : new Suggestion(title, sub, dest, m);
+				YoldaPlaces.offered(s);
+				out.add(s);
 			}
 		} catch (Throwable ex) {
 			me.aap.utils.log.Log.d(ex, "Adres araması başarısız");
@@ -184,7 +191,8 @@ public final class YoldaPlaceSuggest {
 			String dest = sub.isEmpty() ? title : (title + ", " + sub);
 			boolean dup = false;
 			for (Suggestion s : out) dup |= s.dest().equals(dest);
-			if (!dup) out.add(new Suggestion(title, sub, dest, m));
+			boolean at = (xy != null) && (xy.length() >= 2);
+			if (!dup) out.add(new Suggestion(title, sub, dest, m, at ? xy.getDouble(1) : Double.NaN, at ? xy.getDouble(0) : Double.NaN));
 		}
 		return out;
 	}

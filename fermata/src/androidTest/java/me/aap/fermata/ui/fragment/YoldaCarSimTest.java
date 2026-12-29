@@ -2042,6 +2042,82 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	/** Yazıyla kayıtlı İş adresinin bulunan yeri yola çıkmadan görünür; dokununca bulunulan yerle düzeltilir (kullanıcı 29 Ara: yol yanlış yereydi). */
+	@Test
+	public void adresDogruMu() throws Exception {
+		List<String> fails = new ArrayList<>();
+		String js, job = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, android.content.Context.MODE_PRIVATE).getString("nav_work", null), adres = "Örnek Mah. Uzun Çınarlı Sk. No:12, Üsküdar";
+		try (java.io.InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("rota_test.json")) {
+			js = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next();
+		}
+		List<YoldaRoute.Plan> plans = YoldaRoute.parseOsrm(js, adres);
+		double[] s0 = YoldaRoute.at(plans.get(0), 0);
+		boolean gps = YoldaRadar.ignoreGps;
+		try {
+			YoldaRadar.ignoreGps = true;
+			for (String[] k : new String[][]{{"640x480", "lens"}, {"870x402", "liquid"}, {"360x740", "liquid"}}) {
+				String nm = "adres_" + k[0];
+				boolean tall = k[0].startsWith("360");
+				ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, android.content.Context.MODE_PRIVATE).edit().putString("nav_work", adres).remove("nav_points").commit();
+				YoldaPlaces.forget();
+				YoldaPlaces.putForTest(adres, new YoldaPlaces.Found(new YoldaPlaces.Spot("Çınarlı Sokak", "Çınarlı Sokak, Ünalan, Üsküdar, İstanbul", s0[0], s0[1], false, false), tall ? .9 : .5));
+				if (tall) {
+					shell("wm size 720x1480");
+					shell("wm density 320");
+				} else carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				onMain(a -> {
+					YoldaGuide.feed(a.getContext(), s0[0], s0[1], 0, -1);
+					a.showFragment(R.id.yolda_nav_fragment);
+					return null;
+				});
+				android.os.SystemClock.sleep(3500);
+				onMain(a -> {
+					nav(a).previewForTest(adres, "İş", plans);
+					return null;
+				});
+				android.os.SystemClock.sleep(2500);
+				String why = onMain(a -> {
+					View r = nav(a).overForTest().findViewWithTag("yer_dogru_mu");
+					if (r == null) return "bulunan yer yazmıyor";
+					r.getParent().requestChildFocus(r, r);
+					r.requestRectangleOnScreen(new android.graphics.Rect(0, 0, r.getWidth(), r.getHeight()), true);
+					return cutText(r);
+				});
+				android.os.SystemClock.sleep(700);
+				shot(nm + "_1yer");
+				if (!why.isEmpty()) fails.add(nm + ": " + why);
+				else {
+					onMain(a -> nav(a).overForTest().findViewWithTag("yer_dogru_mu").performClick());
+					android.os.SystemClock.sleep(1800);
+					shot(nm + "_2duzelt");
+					boolean ok = onMain(a -> {
+						ArrayList<View> l = new ArrayList<>();
+						nav(a).overForTest().findViewsWithText(l, "Şu anki konumum", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+						return !l.isEmpty() && l.get(0).isShown() && l.get(0).performClick();
+					});
+					android.os.SystemClock.sleep(700);
+					if (!ok) fails.add(nm + ": şu anki konumum satırı yok");
+					else if (YoldaRouteRadars.parseLatLon(String.valueOf(ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, android.content.Context.MODE_PRIVATE).getString("nav_work", ""))) == null) fails.add(nm + ": konum kaydedilmedi " + ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, android.content.Context.MODE_PRIVATE).getString("nav_work", ""));
+				}
+			}
+		} finally {
+			ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, android.content.Context.MODE_PRIVATE).edit().putString("nav_work", job).remove("nav_points").commit();
+			YoldaPlaces.forget();
+			YoldaRadar.ignoreGps = gps;
+			onMain(a -> {
+				YoldaGuide.forget();
+				return null;
+			});
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
 	/** Tarif sürerken uygulama kapandıysa açılınca kendiliğinden sürer; bitirilmişse sürmez. */
 	@Test
 	public void yolculukKendiligindenSurer() throws Exception {

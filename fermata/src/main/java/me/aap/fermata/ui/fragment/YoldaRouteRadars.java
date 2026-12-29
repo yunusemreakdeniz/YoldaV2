@@ -408,6 +408,8 @@ public final class YoldaRouteRadars {
 	 */
 	@Nullable
 	static double[] geocodeNear(Context app, String q) {
+		double[] known = YoldaPlaces.known(app, q);
+		if (known != null) return known;
 		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
 		if (Double.isNaN(la)) {
 			double[] last = YoldaRadar.lastKnown(app);

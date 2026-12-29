@@ -1217,7 +1217,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 	private void log(Context ctx, MainActivityDelegate a) {
 		String all = YoldaLog.read(ctx);
 		boolean none = all.isEmpty();
-		String text = none ? "Kayıt yok. Bir sorun yaşadıktan sonra burayı yeniden aç." : (all.length() > 6000) ? ("…" + all.substring(all.length() - 6000)) : all;
+		String text = none ? "Kayıt yok. Bir sorun yaşadıktan sonra burayı yeniden aç." : YoldaLog.digest(all);
 		LinearLayout col = YoldaKit.page(root, ctx);
 		col.addView(YoldaKit.header(ctx, "Tanı günlüğü", "Sorun yaşayınca kopyala ya da gönder"));
 		if (!none) {

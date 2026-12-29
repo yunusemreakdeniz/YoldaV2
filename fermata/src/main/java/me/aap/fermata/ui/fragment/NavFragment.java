@@ -1037,9 +1037,8 @@ public class NavFragment extends MainActivityFragment {
 			if (dest == null) continue;
 			double[] at = YoldaRouteRadars.parseLatLon(dest);
 			if (at == null) {
-				String[] known = prefs(ctx).getString(key + "_at", "").split("\\|");
-				if ((known.length == 2) && known[0].equals(String.valueOf(dest.hashCode()))) at = YoldaRouteRadars.parseLatLon(known[1]);
-				else locate(ctx.getApplicationContext(), key, dest);
+				at = YoldaPlaces.known(ctx, dest);
+				if (at == null) locate(ctx.getApplicationContext(), key, dest);
 			}
 			if (at != null) l.add(mark(ctx, (i == 0) ? "Ev" : "İş", dest, at, (i == 0) ? R.drawable.yi_home_fill : R.drawable.yi_work, (i == 0) ? 0xFF1A73E8 : 0xFF7C5CD6));
 		}
@@ -1067,7 +1066,6 @@ public class NavFragment extends MainActivityFragment {
 				asked.remove(key + dest);
 			}
 			if (at == null) return;
-			prefs(app).edit().putString(key + "_at", dest.hashCode() + "|" + String.format(Locale.ROOT, "%.6f,%.6f", at[0], at[1])).apply();
 			App.get().getHandler().post(() -> {
 				NavFragment f = self.get();
 				if ((f != null) && f.isAdded() && (f.map != null)) f.marks(f.requireContext());
@@ -1425,6 +1423,8 @@ public class NavFragment extends MainActivityFragment {
 		if (sugPending[0] != null) h.removeCallbacks(sugPending[0]);
 		if (q.length() < 2) {
 			List<YoldaPlaceSuggest.Suggestion> l = new ArrayList<>();
+			double[] here = (saving == null) ? null : YoldaGuide.me();
+			if (here != null) l.add(new YoldaPlaceSuggest.Suggestion("Şu anki konumum", "Bulunduğun yer " + saving[1] + " olur · ya da haritaya basılı tut", String.format(Locale.ROOT, "%.6f,%.6f", here[0], here[1]), -1));
 			if (!along && (input != null) && input.hasFocus()) for (String r : recent(ctx)) l.add(new YoldaPlaceSuggest.Suggestion(r, "Son gidilen", r, -1));
 			showSuggestions(ctx, l, null);
 			return;
@@ -1500,6 +1500,7 @@ public class NavFragment extends MainActivityFragment {
 		if (!d.isEmpty()) r.addView(YoldaKit.one(ctx, d, 14, true, YoldaStyle.TEXT_2));
 		r.setOnClickListener(v -> {
 			hideKeyboard();
+			if (!Double.isNaN(s.lat())) YoldaPlaces.remember(ctx, s.dest(), s.lat(), s.lon());
 			picked(s.dest(), s.title());
 		});
 		return r;
@@ -1624,6 +1625,11 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private void pick(YoldaNearby.Spot s) {
+		if (saving != null) { // Ev / İş haritadan seçildi
+			hideKeyboard();
+			picked(String.format(Locale.ROOT, "%.6f,%.6f", s.lat(), s.lon()), s.name());
+			return;
+		}
 		if (map != null) map.choose(s);
 		go(String.format(Locale.ROOT, "%.6f,%.6f", s.lat(), s.lon()), s.name(), false);
 		spot = s;
@@ -1631,8 +1637,9 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Haritadaki bir ada dokunuldu: yol hesaplanırken türü, saatleri ve telefonu da bulunur. */
 	private void tapped(YoldaNearby.Spot s) {
+		boolean save = saving != null;
 		pick(s);
-		if (google()) return;
+		if (save || google()) return;
 		String d = target;
 		NET.submit(() -> {
 			try {
@@ -1646,6 +1653,11 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Haritaya basılı tutuldu: adı sokağı olur. */
 	private void held(double lat, double lon) {
+		if (saving != null) {
+			hideKeyboard();
+			picked(String.format(Locale.ROOT, "%.6f,%.6f", lat, lon), "haritada seçilen yer");
+			return;
+		}
 		go(String.format(Locale.ROOT, "%.6f,%.6f", lat, lon), "Seçilen yer", false);
 		if (google()) return;
 		String d = target;
@@ -2241,6 +2253,24 @@ public class NavFragment extends MainActivityFragment {
 				wide ? dp(40) : (panelH() + footer() + dp(36)));
 	}
 
+	/** Yazıyla kayıtlı hedefin nereye çözüldüğü: yanlışsa yola çıkmadan görülür ve düzeltilir. */
+	private void whereRow(Context ctx, LinearLayout info) {
+		if ((target == null) || YoldaPlaces.kept(ctx, target)) return;
+		YoldaPlaces.Found f = YoldaPlaces.foundOf(target);
+		if (f == null) return;
+		String key = target.equals(savedPlace(ctx, "nav_home")) ? "nav_home" : target.equals(savedPlace(ctx, "nav_work")) ? "nav_work" : null;
+		if ((key == null) && f.sure()) return;
+		LinearLayout r = YoldaKit.row(ctx, R.drawable.yi_place, f.sure() ? accent(ctx) : YoldaKit.WARN, f.sure() ? (targetName + " burası mı?") : "Adres tam bulunamadı",
+				f.spot().about() + ((key != null) ? " · yanlışsa dokun, düzelt" : " · haritadaki iğneye bak"), null, (key == null) ? null : v -> {
+					String n = "nav_home".equals(key) ? "Ev" : "İş";
+					close();
+					setPlace(ctx, key, n);
+				});
+		r.setTag("yer_dogru_mu");
+		if ((r.getChildCount() > 1) && (r.getChildAt(1) instanceof ViewGroup t)) for (int i = 0; i < t.getChildCount(); i++) if (t.getChildAt(i) instanceof TextView x) x.setMaxLines(4);
+		info.addView(r);
+	}
+
 	private void refreshPreview() {
 		LinearLayout p = panel;
 		if ((p == null) || (mode != Mode.PREVIEW) || !isAdded()) return;
@@ -2295,6 +2325,7 @@ public class NavFragment extends MainActivityFragment {
 		info.addView(new Bar(ctx, a, accent(ctx)), bl);
 		info.addView(YoldaKit.text(ctx, YoldaRoute.dist(a.meters()) + (a.via().isEmpty() ? "" : (" · " + a.via())) + (!a.live() ? " · trafik hariç" : (a.delay() < 60) ? " · trafik açık"
 				: (" · trafik +" + YoldaRoute.time(a.delay()))), 15, false, 0xE6FFFFFF));
+		whereRow(ctx, info);
 		String paid = toll(a, YoldaRoute.avoid(ctx).toll());
 		boolean onTiles = (plans.size() > 1) && (tileNote(plans, sel).startsWith("Ücret") || tileNote(plans, sel).startsWith("₺")); // kutuda zaten yazıyor
 		if ((paid != null) && !onTiles) fact(ctx, info, R.drawable.yi_currency, a.paid() ? 0xFFFFC44D : 0xFF4ADE80, paid);
@@ -3316,8 +3347,13 @@ public class NavFragment extends MainActivityFragment {
 	/** Test: hazır yollarla önizleme (ağ yok). */
 	@VisibleForTesting
 	void previewForTest(String name, List<YoldaRoute.Plan> l) {
+		previewForTest(name, name, l);
+	}
+
+	@VisibleForTesting
+	void previewForTest(String dest, String name, List<YoldaRoute.Plan> l) {
 		seq++;
-		target = name;
+		target = dest;
 		targetName = name;
 		spot = spotForTest;
 		mode = Mode.PREVIEW;

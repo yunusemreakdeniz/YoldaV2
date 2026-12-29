@@ -194,6 +194,22 @@ public final class YoldaLog {
 		}
 	}
 
+	/** Gösterilecek ve kopyalanacak bölüm: son kayıtlar, önünde kesilen yerdeki yolculuk satırları (29 Ara: işe gidişin kaydı kesilmişti). */
+	static String digest(String all) {
+		int max = 9000;
+		if (all.length() <= max) return all;
+		int cut = all.indexOf('\n', all.length() - max) + 1;
+		java.util.ArrayDeque<String> trip = new java.util.ArrayDeque<>();
+		int n = 0;
+		for (String s : all.substring(0, cut).split("\n")) {
+			if (!s.contains("Yol tarifi") && !s.contains("Rota") && !s.contains("Yer arandı") && !s.contains("Haritalar") && !s.contains("ÇÖKME") && !s.contains("Yolculuk")) continue;
+			trip.add(s);
+			n += s.length() + 1;
+			while (n > 6000) n -= trip.poll().length() + 1;
+		}
+		return (trip.isEmpty() ? "…" : ("— Önceki yolculuk kayıtları —\n" + String.join("\n", trip) + "\n— Son kayıtlar —\n")) + all.substring(cut);
+	}
+
 	public static void clear(Context ctx) {
 		//noinspection ResultOfMethodCallIgnored
 		new File(ctx.getApplicationContext().getFilesDir(), FILE).delete();

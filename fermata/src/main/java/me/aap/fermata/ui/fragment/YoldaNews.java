@@ -8,7 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(460, "29 Aralık", List.of("Yol tarifi artık gidiş yönüne de bakıyor: karşı şeride atlamıyor, yan ya da ters yola girince birkaç saniyede yeni yol çiziyor",
+			new Note(460, "29 Aralık", List.of("Yanlış yere yol çizme düzeltildi: seçtiğin yerin konumu saklanıyor, yazıyla aranan adres iki kaynaktan denetleniyor",
+					"Ev ve İş'i bulunduğun yerle ya da haritaya basılı tutarak kaydedebilirsin; bulunan adres yola çıkmadan gösteriliyor",
+					"Yol tarifi artık gidiş yönüne de bakıyor: karşı şeride atlamıyor, yan ya da ters yola girince birkaç saniyede yeni yol çiziyor",
 					"Trafik yenilenince yol sana sorulmadan değişmiyor",
 					"Yol tarifi sen bitirmeden bitmiyor: varınca ekranda kalır, uygulama kapanıp açılırsa kaldığı yerden kendiliğinden sürer",
 					"Küçültülmüş arama yenilendi: kişinin baş harfi, altında süre ve ses çizgileri; navigasyonda dönüş kartının üstüne binmez",
