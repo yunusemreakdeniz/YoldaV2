@@ -9,7 +9,8 @@ final class YoldaNews {
 
 	static final List<Note> ALL = List.of(
 			new Note(458, "29 Aralık", List.of("Bekleme saati açıkken ya da bir aramanın ardından harita sol sütunun kenarında kesilmiyor, hep tam sayfa",
-					"Google Haritalar'dan gelen yol tarifi haritada iki kez yazmıyor; başka sayfalarda da şerit saatle aynı boyda ve çizgide")),
+					"Google Haritalar'dan gelen yol tarifi haritada iki kez yazmıyor; başka sayfalarda da şerit saatle aynı boyda ve çizgide",
+					"Kareye yakın araç ekranında Müzik ve TV sayfasının kapakları büyüdü, adın yanında duruyor")),
 			new Note(457, "29 Aralık", List.of("Radyo: kanal listesi yenilense de ibrenin altında son dinlediğin istasyon durur, Oynat onu açar")),
 			new Note(456, "29 Aralık", List.of("Kısa bilgi yazıları sol sütunun düğmelerine binmiyor: sayfanın ortasında, alt satırın hemen üstünde")),
 			new Note(455, "29 Aralık", List.of("Haritadaki kutular sol sütunla aynı çizgilerde: arama satırı saatle, alttaki kartlar Merhaba Yolda ile aynı boyda ve hizada; kenar boşlukları her yerde eşit",

@@ -263,7 +263,8 @@ public final class YoldaStage extends FrameLayout {
 	@Override
 	protected void onSizeChanged(int w, int h, int ow, int oh) {
 		super.onSizeChanged(w, h, ow, oh);
-		wide = w >= dp(440);
+		// kareye yakın araç ekranı (640x480): alçak sahnede kapak adın üstünde küçücük kalıyordu, o da yan yana
+		wide = (w >= dp(440)) || ((w >= dp(380)) && (h < dp(260)) && ((kind == COVERS) || (kind == SCREENS)));
 		for (Face f : faces) {
 			f.card = null;
 			f.shader = null;
@@ -275,7 +276,7 @@ public final class YoldaStage extends FrameLayout {
 		lp.leftMargin = lp.rightMargin = dp(YoldaStyle.edge(getContext(), YoldaStyle.compact(getContext()) ? 18 : 24));
 		if (wide && !dial) lp.rightMargin = 0;
 		if (wide && ((kind == COVERS) || (kind == SCREENS))) { // ad soldaki kapağın başladığı yerde biter (800x480'de üstüne biniyordu)
-			float ar = (kind == SCREENS) ? 1.5f : 1f, cw = Math.min(h * .8f, w * .36f / ar) * ar;
+			float ar = (kind == SCREENS) ? 1.5f : 1f, cw = Math.min(h * .8f, w * beside(w) / ar) * ar;
 			lp.width = Math.max(dp(170), Math.min(lp.width, Math.round(w * .71f - cw * 1.02f) - lp.leftMargin - dp(8)));
 		}
 		lp.topMargin = lp.bottomMargin = dp(low ? 2 : 10);
@@ -302,6 +303,16 @@ public final class YoldaStage extends FrameLayout {
 			relayout();
 			moved();
 		});
+	}
+
+	/** Yan yana düzende kapağın eni (sahnenin payı): dar sahnede düğmelere yer kalsın. */
+	private float beside(float w) {
+		return (w < dp(440)) ? .31f : .36f;
+	}
+
+	/** Test: ortadaki resmin boyu (dp); kadranda ve filmde -1. */
+	public int coverForTest() {
+		return ((kind == COVERS) || (kind == SCREENS)) ? Math.round(reel.cardH() / getResources().getDisplayMetrics().density) : -1;
 	}
 
 	/** Yerleşim sürerken değişen yazılar eski ölçüsünde kalıyor, sanatçı adı kesiliyordu (dikey, ilk açılış). */
@@ -939,7 +950,7 @@ public final class YoldaStage extends FrameLayout {
 			float h = getHeight();
 			float byH = wide ? h * .8f : Math.min(h * .5f, above);
 			float ar = (kind == SCREENS) ? 1.5f : 1f;
-			return Math.min(byH, getWidth() * (wide ? .36f : .62f) / ar);
+			return Math.min(byH, getWidth() * (wide ? beside(getWidth()) : .62f) / ar);
 		}
 
 		private float cardW() {

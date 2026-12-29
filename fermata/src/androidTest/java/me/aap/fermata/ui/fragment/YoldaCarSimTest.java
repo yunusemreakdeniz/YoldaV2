@@ -2286,6 +2286,7 @@ public class YoldaCarSimTest {
 						StringBuilder b = new StringBuilder(inside(s, a.getYoldaRail())).append(small(s));
 						if (ch) b.append(cutText(s));
 						b.append(seams(s)).append(clipped(s)).append(brokenWords(a.getActiveFragment().getView()));
+						if ((s.coverForTest() >= 0) && (s.coverForTest() < 80)) b.append("kapak küçük: ").append(s.coverForTest()).append(" dp ");
 						if (spinning(a.findViewById(R.id.main_activity))) b.append("dönen halka görünüyor ");
 						return b.toString();
 					});
