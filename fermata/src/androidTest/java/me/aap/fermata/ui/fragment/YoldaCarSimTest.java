@@ -5480,6 +5480,15 @@ public class YoldaCarSimTest {
 
 	private static View spied;
 
+	/** Görünümün içindeki bütün yazılar. */
+	private static String allText(View v) {
+		if (v == null) return "";
+		StringBuilder b = new StringBuilder();
+		if (v instanceof android.widget.TextView t) b.append(t.getText()).append(' ');
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) b.append(allText(g.getChildAt(i)));
+		return b.toString();
+	}
+
 	/** Bu karede kendisi yeniden çizilecek görünümler (en içtekiler). */
 	private static boolean dirty(View v, StringBuilder b) {
 		if ((v.getVisibility() != View.VISIBLE) || !v.isDirty()) return false;
