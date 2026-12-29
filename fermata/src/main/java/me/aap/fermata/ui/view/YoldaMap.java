@@ -110,9 +110,13 @@ public final class YoldaMap extends View {
 		final double[] x, y;
 		/** Süre baloncuğunun durduğu nokta (yolun ötekilerden en uzak yeri); -1: henüz seçilmedi. */
 		int tag = -1;
+		/** Hedefin kendi yeri, yol oraya dek gitmiyorsa (yoksa null). */
+		@Nullable
+		final double[] aim;
 
 		Line(YoldaRoute.Plan p) {
 			plan = p;
+			aim = YoldaRoute.target(p);
 			int n = p.size();
 			x = new double[n];
 			y = new double[n];
@@ -1775,6 +1779,7 @@ public final class YoldaMap extends View {
 			}
 			if ((turn != null) && !turn.arrive() && !turn.stop() && (turn.at() > at) && (turn.at() < reach)) arrow(c, pm, at);
 			link(c, pm, at);
+			lastSteps(c, pm);
 			return false;
 		}
 		float p = YoldaMotion.motionOn() ? Math.min(1, (now - routeAt) / 1100f) : 1, e = 1 - (float) Math.pow(1 - p, 3);
@@ -1792,7 +1797,16 @@ public final class YoldaMap extends View {
 			stroke(c, jam(j.level()), 6 * d);
 		}
 		if ((p >= 1) && (turn != null) && !turn.arrive() && !turn.stop()) arrow(c, perMeter(cur.zoom, cur.y), 0);
+		if (p >= 1) lastSteps(c, perMeter(cur.zoom, cur.y));
 		return p < 1;
+	}
+
+	/** Yolun bittiği yerden hedefin kendisine noktalı çizgi. */
+	private void lastSteps(Canvas c, double pm) {
+		if (main.aim == null) return;
+		int n = main.x.length - 1;
+		double s = size(cur.zoom);
+		dots(c, (float) ((main.x[n] - cur.x) * s), (float) ((main.y[n] - cur.y) * s), (float) ((wx(main.aim[1]) - cur.x) * s), (float) ((wy(main.aim[0]) - cur.y) * s), 12 * pm);
 	}
 
 	/** Araç yolda değilse (otopark, sapma) araçtan yola noktalı çizgi. */
@@ -1801,8 +1815,12 @@ public final class YoldaMap extends View {
 		double[] e = YoldaRoute.at(main.plan, at);
 		double s = size(cur.zoom);
 		float x0 = (float) ((wx(meLon) - cur.x) * s), y0 = (float) ((wy(meLat) - cur.y) * s), x1 = (float) ((wx(e[1]) - cur.x) * s), y1 = (float) ((wy(e[0]) - cur.y) * s);
+		dots(c, x0, y0, x1, y1, 25 * pm);
+	}
+
+	private void dots(Canvas c, float x0, float y0, float x1, float y1, double min) {
 		float len = (float) Math.hypot(x1 - x0, y1 - y0);
-		if (len < 25 * pm) return;
+		if ((len < min) || (len < 20 * d)) return; // uzaktan bakarken damlanın altında kalır
 		int n = Math.max(2, Math.min(60, Math.round(len / (15 * d))));
 		for (int i = 1; i < n; i++) {
 			float x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
@@ -1983,7 +2001,8 @@ public final class YoldaMap extends View {
 				screen(wx(st.lon()), wy(st.lat()));
 				if (!off(40)) drop(c, p2[0], p2[1], stopIcon(), 1);
 			}
-			screen(main.x[n], main.y[n]);
+			if (main.aim == null) screen(main.x[n], main.y[n]);
+			else screen(wx(main.aim[1]), wy(main.aim[0]));
 			if (!off(60)) drop(c, p2[0], p2[1], null, 1.15f);
 		}
 		tags(c);

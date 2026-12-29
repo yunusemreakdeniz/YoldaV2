@@ -2880,7 +2880,7 @@ public class NavFragment extends MainActivityFragment {
 			if (soon) {
 				String v = YoldaRoute.verb(t);
 				thenText = "Ardından " + (t.arrive() ? "hedefindesin" : (v.substring(0, 1).toLowerCase(new Locale("tr")) + v.substring(1)));
-			}
+			} else if (s.arrive() && (!along || wide()) && !YoldaRoute.side(p).isEmpty()) thenText = "Hedefin " + YoldaRoute.side(p);
 		}
 		// dönüş yakın değilse öndeki yoğunluk, yakınsa ardındaki dönüş
 		YoldaRoute.Slow z = (along && !wide()) ? null : YoldaRoute.slow(p, at);

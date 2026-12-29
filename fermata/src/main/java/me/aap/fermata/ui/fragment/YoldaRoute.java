@@ -266,7 +266,10 @@ public final class YoldaRoute {
 
 	static List<Plan> fetch(Context ctx, String dest, double la, double lo, double heading, int alts, List<Stop> via) throws Exception {
 		double[] to = YoldaRouteRadars.parseLatLon(dest);
-		if (to == null) to = YoldaNearby.geocode(dest, la, lo);
+		if (to == null) {
+			to = YoldaNearby.geocode(dest, la, lo);
+			if (to != null) FOUND.put(dest, to);
+		}
 		if (to == null) throw new java.io.FileNotFoundException("Yer bulunamadı");
 		Avoid av = avoid(ctx);
 		List<Plan> l = ask(ctx, dest, la, lo, to, heading, alts, av, via);
@@ -774,6 +777,70 @@ public final class YoldaRoute {
 		else if (s.arrive()) return "Hedefine vardın";
 		else if (s.stop()) return s.road().isEmpty() ? "Durağına vardın" : ("Durağına vardın, " + s.road());
 		return (s.arrive() || s.road().isEmpty()) ? v : (v + ", " + s.road());
+	}
+
+	// ---- varış ----
+
+	/** Adla aranıp bulunan hedeflerin yeri (son 40). */
+	private static final Map<String, double[]> FOUND = Collections.synchronizedMap(new java.util.LinkedHashMap<>(16, .75f, true) {
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<String, double[]> e) {
+			return size() > 40;
+		}
+	});
+
+	/** Hedefin kendi yeri, yolun bittiği yerden ayrıysa (12-400 m); değilse ya da bilinmiyorsa null. */
+	@Nullable
+	public static double[] target(Plan p) {
+		if ((p.dest() == null) || (p.size() < 2)) return null;
+		double[] t = YoldaRouteRadars.parseLatLon(p.dest());
+		if (t == null) t = FOUND.get(p.dest());
+		if (t == null) return null;
+		int m = away(p, t);
+		return ((m >= 12) && (m <= 400)) ? t : null;
+	}
+
+	private static int away(Plan p, double[] t) {
+		int n = p.pts().length;
+		return (int) Math.round(YoldaRadarCore.dist(p.pts()[n - 2], p.pts()[n - 1], t[0], t[1]));
+	}
+
+	/** Hedef yolun hangi yanında: "sağ tarafta", "sol tarafta" ya da "" (önünde, dibinde ya da bilinmiyor). */
+	static String side(Plan p) {
+		double[] t = target(p), q = p.pts();
+		if (t == null) return "";
+		int n = q.length;
+		double la = q[n - 2], lo = q[n - 1], k = Math.cos(Math.toRadians(la)), dx = 0, dy = 0;
+		for (int i = n - 4; i >= 0; i -= 2) { // son metrelerin yönü: tek bir kısa parça yanıltmasın
+			dx = (lo - q[i + 1]) * k;
+			dy = la - q[i];
+			if (YoldaRadarCore.dist(q[i], q[i + 1], la, lo) >= 15) break;
+		}
+		double len = Math.hypot(dx, dy), tx = (t[1] - lo) * k, ty = t[0] - la, far = Math.hypot(tx, ty);
+		if ((len == 0) || (far == 0)) return "";
+		double right = (tx * dy - ty * dx) / len;
+		return (Math.abs(right) < far * .5) ? "" : (right > 0) ? "sağ tarafta" : "sol tarafta";
+	}
+
+	/** Varınca söylenir: "Hedefine vardın, sağ tarafta"; yol hedefe dek gitmiyorsa kalan metreyle. */
+	static String arrived(Plan p) {
+		double[] t = target(p);
+		String s = side(p);
+		if (t == null) return "Hedefine vardın";
+		int m = away(p, t);
+		if (m >= 60) return "Yolun sonundasın, hedefin " + Math.round(m / 10f) * 10 + " metre " + (s.isEmpty() ? "ileride" : s);
+		return s.isEmpty() ? "Hedefine vardın" : ("Hedefine vardın, " + s);
+	}
+
+	/** Dönüşün hemen ardındaki dönüş: ", ardından hemen sola dön" (yakın değilse ""): ikisi birlikte söylenir. */
+	static String then(Plan p, Step s, double speed) {
+		if (s.arrive() || s.stop()) return "";
+		Step t = next(p, s.at());
+		if ((t == null) || (t.at() - s.at() > Math.max(120, Math.min(250, speed * 9)))) return "";
+		if (t.arrive()) return ", ardından hedefindesin";
+		if (t.stop()) return ", ardından durağındasın";
+		String v = verb(t);
+		return ", ardından hemen " + v.substring(0, 1).toLowerCase(new Locale("tr")) + v.substring(1);
 	}
 
 	/** Adım listesinin satırı: {"Sağa dön", "350 m sonra · Çınar Caddesi · çıkış K-9"}; {@code from}: önceki dönüşün metresi. */

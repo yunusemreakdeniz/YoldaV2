@@ -531,6 +531,30 @@ public class YoldaRouteTest {
 		assertEquals("yoldayken sapma", 0, YoldaGuide.gap(0, 90), 0);
 	}
 
+	/** Varışta hedefin yanı ve arka arkaya iki dönüş söylenir. */
+	@Test
+	public void varisVeArdindan() throws Exception {
+		YoldaRoute.Plan p = plan();
+		double[] q = p.pts();
+		double la = q[q.length - 2], lo = q[q.length - 1]; // yol kuzeye doğru biter
+		assertEquals("Hedefine vardın", YoldaRoute.arrived(to(p, la, lo)));
+		assertEquals("Hedefine vardın, sağ tarafta", YoldaRoute.arrived(to(p, la, lo + .0004)));
+		assertEquals("Hedefine vardın, sol tarafta", YoldaRoute.arrived(to(p, la, lo - .0004)));
+		assertEquals("Yolun sonundasın, hedefin 170 metre sağ tarafta", YoldaRoute.arrived(to(p, la, lo + .002)));
+		assertEquals("Yolun sonundasın, hedefin 110 metre ileride", YoldaRoute.arrived(to(p, la + .001, lo)));
+		assertEquals("çok uzakta bulunan yer karışmaz", "Hedefine vardın", YoldaRoute.arrived(to(p, la, lo + .02)));
+		assertEquals("", YoldaRoute.side(p));
+		YoldaRoute.Step a = new YoldaRoute.Step(500, 90, 0, "", false), b = new YoldaRoute.Step(590, -90, 0, "", false), v = new YoldaRoute.Step(p.meters(), 0, 0, "Ev", true);
+		YoldaRoute.Plan r = new YoldaRoute.Plan("Ev", q, p.cum(), p.meters(), 100, 0, false, List.of(a, b, v), List.of(), List.of());
+		assertEquals(", ardından hemen sola dön", YoldaRoute.then(r, a, 10));
+		assertEquals("uzaktaki dönüş kendi sırasında söylenir", "", YoldaRoute.then(r, b, 10));
+		assertEquals("", YoldaRoute.then(r, v, 10));
+	}
+
+	private static YoldaRoute.Plan to(YoldaRoute.Plan p, double la, double lo) {
+		return new YoldaRoute.Plan(String.format(java.util.Locale.ROOT, "%.6f,%.6f", la, lo), p.pts(), p.cum(), p.meters(), p.seconds(), 0, false, p.steps(), List.of(), List.of());
+	}
+
 	/** Tünel: konumsuz araç yolda yürür ama dönüşü geçmez, geri gitmez; kaba konum sapma sayılmaz. */
 	@Test
 	public void tunel() {

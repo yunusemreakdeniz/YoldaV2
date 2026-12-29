@@ -409,7 +409,7 @@ public final class YoldaGuide {
 		offRoute = false;
 		at = s.at();
 		if ((p.meters() - at < 30) || ((p.meters() - at < 80) && (speed < 1.5))) {
-			say(ctx, "Hedefine vardın");
+			say(ctx, YoldaRoute.arrived(p));
 			end();
 			YoldaMapsNav.ownArrive();
 			changed();
@@ -764,7 +764,8 @@ public final class YoldaGuide {
 		if (lv <= saidLevel) return;
 		saidLevel = lv;
 		if (s.arrive() && (lv == 3)) return; // varınca söylenir
-		say(ctx, (lost ? "Yaklaşık " : "") + YoldaRoute.say(s, (lv == 3) ? 0 : round(m)));
+		String side = s.arrive() ? YoldaRoute.side(p) : "";
+		say(ctx, (lost ? "Yaklaşık " : "") + YoldaRoute.say(s, (lv == 3) ? 0 : round(m)) + (side.isEmpty() ? "" : (", " + side)) + ((lv >= 2) ? YoldaRoute.then(p, s, speed) : ""));
 	}
 
 	private static long slowSaidAt;

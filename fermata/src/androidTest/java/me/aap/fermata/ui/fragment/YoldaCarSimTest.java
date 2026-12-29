@@ -1891,6 +1891,57 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	/** Hedef yolun kenarındaysa varırken yanı yazar, haritada yolun sonundan hedefe noktalı çizgi iner. */
+	@Test
+	public void varisTarafi() throws Exception {
+		List<String> fails = new ArrayList<>();
+		String js;
+		try (java.io.InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("rota_test.json")) {
+			js = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next();
+		}
+		YoldaRoute.Plan q = YoldaRoute.parseOsrm(js, "Ev").get(0);
+		double[] e = YoldaRoute.at(q, q.meters());
+		double b = Math.toRadians(e[2] + 90), la = e[0] + Math.cos(b) * 70 / 111_320, lo = e[1] + Math.sin(b) * 70 / (111_320 * Math.cos(Math.toRadians(e[0])));
+		YoldaRoute.Plan p = new YoldaRoute.Plan(String.format(java.util.Locale.ROOT, "%.6f,%.6f", la, lo), q.pts(), q.cum(), q.meters(), q.seconds(), 0, false, q.steps(), List.of(), List.of(), 0, "O-1");
+		boolean gps = YoldaRadar.ignoreGps;
+		try {
+			YoldaRadar.ignoreGps = true;
+			for (String[] k : new String[][]{{"870x402", "liquid"}, {"640x480", "metal"}}) {
+				String nm = "varis_" + k[0] + "_" + k[1];
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				onMain(a -> {
+					YoldaGuide.start(a.getContext(), p, "Ev");
+					double[] m = YoldaRoute.at(p, p.meters() - 140);
+					YoldaGuide.feed(a.getContext(), m[0], m[1], 6, m[2]);
+					a.showFragment(R.id.yolda_nav_fragment);
+					return null;
+				});
+				android.os.SystemClock.sleep(9000);
+				navShot(nm, "DRIVE", fails);
+				String text = onMain(a -> allText(nav(a).overForTest()));
+				if (!text.contains("Hedefin sağ tarafta")) fails.add(nm + ": hedefin yanı yazmıyor: " + text);
+				onMain(a -> {
+					YoldaGuide.forget();
+					return null;
+				});
+			}
+		} finally {
+			onMain(a -> {
+				YoldaGuide.forget();
+				return null;
+			});
+			YoldaRadar.ignoreGps = gps;
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
 	private void lineCheck(String nm, YoldaRoute.Plan p, int at, List<String> fails) {
 		double[] q = YoldaRoute.at(p, at);
 		for (double z : new double[]{13, 16, 18}) {
