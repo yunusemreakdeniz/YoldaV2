@@ -229,9 +229,12 @@ public final class YoldaStationStrip extends ViewGroup {
 				s.setSelected(on);
 				s.name.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
 			}
-			float z = 1f + (GROW - 1f) * k;
+			float py = s.getPaddingTop() + s.name.getTextSize() * .6f, grow = GROW;
+			int foot = ((s.kind.getAlpha() > 0f) ? s.kind : s.name).getBottom();
+			if ((s.getHeight() > 0) && (foot > py)) grow = Math.max(1f, Math.min(GROW, (s.getHeight() - py) / (foot - py))); // iki satırlı ad alttan taşmasın
+			float z = 1f + (grow - 1f) * k;
 			s.setPivotX(s.getWidth() / 2f);
-			s.setPivotY(s.getPaddingTop() + s.name.getTextSize() * .6f); // büyürken satırı kaymasın
+			s.setPivotY(py); // büyürken satırı kaymasın
 			s.setScaleX(z);
 			s.setScaleY(z);
 			s.setAlpha(Math.max(0f, Math.min(1f, 1.06f - .17f * far - .12f * Math.max(0f, far - 1f))));
