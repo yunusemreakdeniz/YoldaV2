@@ -531,6 +531,16 @@ public class NavFragment extends MainActivityFragment {
 		return a.getActiveFragment() instanceof NavFragment;
 	}
 
+	/** Harita şu an kapların dışına yayılmış mı (ekranın kökü onu kesmesin). */
+	public static boolean spreads(MainActivityDelegate a) {
+		return (a.getActiveFragment() instanceof NavFragment f) && f.wideOn;
+	}
+
+	/** Google Haritalar'dan gelen tarif bu sayfanın kendi kartında mı yazıyor (üstteki yol şeridi gerekmez). */
+	public static boolean tellsMaps(MainActivityDelegate a) {
+		return (a.getActiveFragment() instanceof NavFragment f) && f.isAdded() && f.live && (f.mode == Mode.MIRROR);
+	}
+
 	/** Haritayı kapların dışına taşır ya da içine alır. */
 	private void wide(boolean on) {
 		if (wideOn == on) return;
@@ -556,6 +566,7 @@ public class NavFragment extends MainActivityFragment {
 		else if (host != null) YoldaStyle.coverBackdrop(host, false);
 		if (!isAdded()) return;
 		MainActivityDelegate a = getActivityDelegate();
+		if (!on) me.aap.fermata.ui.view.YoldaIdleClock.clipHost(a);
 		if (a.getYoldaRail() != null) a.getYoldaRail().setOnMap(on);
 		if (a.getYoldaPageBarView() != null) a.getYoldaPageBarView().setOnMap(on);
 		if (live) { // Yolda / Google geçişi: sayfanın camı da değişir
@@ -784,6 +795,7 @@ public class NavFragment extends MainActivityFragment {
 		}
 		addSpeed(ctx);
 		spread();
+		me.aap.fermata.ui.view.YoldaNavStrip.sync(getActivityDelegate()); // tarif bu sayfada yazınca üstteki şerit kalkar
 		if (!YoldaMotion.motionOn()) return;
 		for (int i = 0; i < over.getChildCount(); i++) { // parçalar ardı ardına yerine süzülür
 			View v = over.getChildAt(i);

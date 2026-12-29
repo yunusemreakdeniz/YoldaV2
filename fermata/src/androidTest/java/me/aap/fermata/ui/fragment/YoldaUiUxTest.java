@@ -1553,7 +1553,7 @@ public class YoldaUiUxTest {
 				String st = onMain(me.aap.fermata.ui.view.YoldaNavStrip::textForTest);
 				assertTrue("Şeritte mesafe ve sokak olmalı: " + st, (st != null) && st.contains("80") && st.contains("Atatürk"));
 				int[] pad = onMain(a -> new int[]{a.getBody().getPaddingTop(),
-						Math.round(me.aap.fermata.ui.view.YoldaNavStrip.H_DP * a.getContext().getResources().getDisplayMetrics().density)});
+						Math.round(58 * a.getContext().getResources().getDisplayMetrics().density)}); // sütunluda 14 + 48, sütunsuzda 80
 				assertTrue("Şerit sayfayı örtmemeli, aşağı itmeli: üst pay " + pad[0] + " < " + pad[1], pad[0] >= pad[1]);
 				issues.addAll(audit("yol_" + mode + "_3_serit"));
 				assertTrue("Şeritte tarif kesik (" + mode + ")", !onMain(me.aap.fermata.ui.view.YoldaNavStrip::streetCutForTest));
@@ -1572,7 +1572,7 @@ public class YoldaUiUxTest {
 				waitIdle(1000);
 				assertTrue("Yol tarifi bitince şerit kalkmalı", !onMain(me.aap.fermata.ui.view.YoldaNavStrip::isShown));
 				int[] pad2 = onMain(a -> new int[]{a.getBody().getPaddingTop(),
-						Math.round(me.aap.fermata.ui.view.YoldaNavStrip.H_DP * a.getContext().getResources().getDisplayMetrics().density)});
+						Math.round(58 * a.getContext().getResources().getDisplayMetrics().density)});
 				assertTrue("Şerit kalkınca üst pay geri gelmeli: " + pad2[0], pad2[0] < pad2[1]);
 				onMain(a -> { // hedefe yakınken bildirim kalkar: varış
 					YoldaMapsNav.onDestination("Kadıköy Rıhtım");

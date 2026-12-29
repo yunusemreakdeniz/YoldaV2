@@ -52,6 +52,10 @@ public final class YoldaNavStrip extends LinearLayout {
 	private final MainActivityDelegate a;
 	/** Başlık yuvasında (küçük boy, kendi payı yok). */
 	private final boolean inSlot;
+	/** Sol sütun varken: saat kapsülüyle aynı çizgide ve aynı boyda. */
+	private final boolean slim;
+	/** Küçük yazılar ve ok (yuvada ya da saat boyunda). */
+	private final boolean small;
 	/** Bekleme saati açıkken altta. */
 	private boolean atBottom;
 	private final ImageView arrow;
@@ -96,6 +100,8 @@ public final class YoldaNavStrip extends LinearLayout {
 	/** Şerit gerekli mi: yönlendirme / varış var, video tam ekran değil, sayfada Navigasyon kartı görünmüyor. */
 	public static boolean wanted(MainActivityDelegate a) {
 		if (!YoldaMapsNav.active() || a.isVideoMode()) return false;
+		// Haritalar'dan gelen tarif de Yolda haritasında büyük kartta yazıyor: iki kez yazılmaz
+		if (me.aap.fermata.ui.fragment.NavFragment.tellsMaps(a)) return false;
 		// kendi yol tarifi haritanın üstünde zaten büyük yazıyor
 		if (me.aap.fermata.ui.fragment.YoldaGuide.active() && (a.getActiveFragmentId() == R.id.yolda_nav_fragment)) return false;
 		return !((a.getActiveFragmentId() == R.id.home_fragment)
@@ -190,6 +196,11 @@ public final class YoldaNavStrip extends LinearLayout {
 		return YoldaIdleClock.isShowing(a.findViewById(R.id.main_activity));
 	}
 
+	/** Sol sütun yanında mı: şerit saatin çizgisinde, altındaki sayfa sütunun ortadaki camıyla birlikte başlar. */
+	private static boolean beside(MainActivityDelegate a) {
+		return YoldaStyle.v5Wanted(a.getContext()) && (a.getYoldaRail() != null) && (a.getYoldaRail().getVisibility() == VISIBLE);
+	}
+
 	private static void show(MainActivityDelegate a) {
 		View host = a.findViewById(R.id.main_activity);
 		if (!(host instanceof ConstraintLayout cl)) return;
@@ -202,14 +213,19 @@ public final class YoldaNavStrip extends LinearLayout {
 			FrameLayout old = findSlot(a);
 			if (old != null) remove(inSlot(old));
 		}
+		boolean slim = (slot == null) && !clock && beside(a);
+		if ((s != null) && (s.slim != slim)) { // sütun gizlendi / geldi, saat açıldı / kapandı: öteki boyda kurulur
+			remove(s);
+			s = null;
+		}
 		if (s == null) {
-			s = new YoldaNavStrip(a, slot != null);
+			s = new YoldaNavStrip(a, slot != null, slim);
 			s.setTag(TAG, Boolean.TRUE);
 			if (slot != null) {
 				slot.addView(s, new FrameLayout.LayoutParams(-1, -1));
 				titleVisible(slot, false);
 			} else {
-				ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, s.dp(H_DP));
+				ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, s.dp(slim ? YoldaRail.CLOCK_DP : H_DP));
 				lp.startToStart = lp.endToEnd = lp.topToTop = R.id.body_layout;
 				s.setElevation(s.dp(20)); // arama şeridi / ekranı (30) ve bekleme saati (12) üstünde kalır
 				cl.addView(s, lp);
@@ -219,7 +235,7 @@ public final class YoldaNavStrip extends LinearLayout {
 		}
 		// yuvada ya da saatin altında: sayfa payı yok (saat açıkken gövde zaten gizli, payı değiştirmeye gerek yok)
 		if (slot != null) a.setYoldaNavStrip(0);
-		else if (!clock) a.setYoldaNavStrip(s.dp(H_DP + 2 * GAP_DP));
+		else if (!clock) a.setYoldaNavStrip(s.dp(slim ? (YoldaStyle.TITLE_ROW + YoldaStyle.GAP) : (H_DP + 2 * GAP_DP)));
 		s.atBottom = clock;
 		s.place();
 		s.render();
@@ -268,11 +284,13 @@ public final class YoldaNavStrip extends LinearLayout {
 		return (s == null) ? null : (s.dist.getText() + " | " + s.street.getText() + " | " + s.sub.getText());
 	}
 
-	private YoldaNavStrip(MainActivityDelegate a, boolean inSlot) {
+	private YoldaNavStrip(MainActivityDelegate a, boolean inSlot, boolean slim) {
 		super(a.getContext());
 		this.a = a;
 		this.inSlot = inSlot;
-		int big = inSlot ? 40 : 48; // yuvada (52 dp'lik başlık satırı) bir boy küçük
+		this.slim = slim;
+		small = inSlot || slim;
+		int big = inSlot ? 40 : slim ? 38 : 48; // yuvada (52 dp'lik başlık satırı) ve saat boyunda küçük
 		Context ctx = getContext();
 		YoldaStyle.Theme th = YoldaStyle.current(ctx);
 		setOrientation(HORIZONTAL);
@@ -301,7 +319,7 @@ public final class YoldaNavStrip extends LinearLayout {
 		YoldaGlass.paintSoft(arrow, ab);
 		arrow.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 		addView(arrow, new LayoutParams(dp(big), dp(big)));
-		dist = label(ctx, inSlot ? 21 : 24, 0xFFFFFFFF);
+		dist = label(ctx, small ? 21 : 24, 0xFFFFFFFF);
 		dist.setFontFeatureSettings("tnum");
 		LayoutParams dl = new LayoutParams(-2, -2);
 		dl.leftMargin = dp(12);
@@ -309,8 +327,8 @@ public final class YoldaNavStrip extends LinearLayout {
 		LinearLayout info = new LinearLayout(ctx);
 		info.setOrientation(VERTICAL);
 		info.setPadding(dp(12), 0, dp(8), 0);
-		street = label(ctx, inSlot ? 15 : 17, 0xFFFFFFFF);
-		sub = label(ctx, inSlot ? 12 : 13, 0xCCFFFFFF);
+		street = label(ctx, small ? 15 : 17, 0xFFFFFFFF);
+		sub = label(ctx, small ? 12 : 13, 0xCCFFFFFF);
 		sub.setFontFeatureSettings("tnum");
 		info.addView(street);
 		info.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -325,8 +343,8 @@ public final class YoldaNavStrip extends LinearLayout {
 		rb.setCornerRadius(dp(999));
 		rb.setColor(0xFFFDBA74);
 		radar.setBackground(rb);
-		addView(radar, new LayoutParams(-2, dp(inSlot ? 32 : 36)));
-		if (inSlot) setPadding(dp(5), 0, dp(10), 0);
+		addView(radar, new LayoutParams(-2, dp(small ? 32 : 36)));
+		if (small) setPadding(dp(5), 0, dp(10), 0);
 	}
 
 	/** Şerit sayfanın üst payının içinde (sayfa kendi payını alıyorsa onun altında). */
@@ -334,7 +352,7 @@ public final class YoldaNavStrip extends LinearLayout {
 		if (!(getLayoutParams() instanceof ConstraintLayout.LayoutParams lp)) return;
 		View body = a.findViewById(R.id.body_layout);
 		int left = ((body != null) ? body.getPaddingLeft() : 0) + dp(GAP_DP);
-		int top = atBottom ? 0 : (a.yoldaBodyBaseTop() + dp(GAP_DP));
+		int top = atBottom ? 0 : (a.yoldaBodyBaseTop() + dp(slim ? (YoldaStyle.TOP + (YoldaStyle.TITLE_ROW - YoldaRail.CLOCK_DP) / 2) : GAP_DP));
 		int bottom = atBottom ? dp(GAP_DP) : 0;
 		int tt = atBottom ? ConstraintLayout.LayoutParams.UNSET : R.id.body_layout;
 		int bb = atBottom ? R.id.body_layout : ConstraintLayout.LayoutParams.UNSET;
@@ -417,14 +435,14 @@ public final class YoldaNavStrip extends LinearLayout {
 		int w = info.getWidth() - info.getPaddingLeft() - info.getPaddingRight();
 		if (w <= 0) return; // ölçülünce yeniden bakılır
 		float px = getResources().getDisplayMetrics().scaledDensity;
-		float one = inSlot ? 15 : 17;
+		float one = small ? 15 : 17;
 		android.text.TextPaint p = new android.text.TextPaint(street.getPaint());
 		if (eta != null) {
 			String s = fitEta(eta, x -> sub.getPaint().measureText(x) <= w);
 			if (!s.contentEquals(sub.getText())) sub.setText(s);
 		}
 		if (way != null) { // iki satıra da sığmayan tarifte yalnız yolun adı: yönü ok gösteriyor
-			p.setTextSize((inSlot ? 13 : 15) * px);
+			p.setTextSize((small ? 13 : 15) * px);
 			int i = way.indexOf(" · ");
 			String s = ((i > 0) && (p.measureText(way) > w * 1.6f)) ? way.substring(i + 3) : way;
 			if (!s.contentEquals(street.getText())) street.setText(s);
@@ -435,7 +453,7 @@ public final class YoldaNavStrip extends LinearLayout {
 		street.setSingleLine(!two);
 		street.setMaxLines(two ? 2 : 1);
 		street.setEllipsize(TextUtils.TruncateAt.END);
-		street.setTextSize(two ? (inSlot ? 13 : 15) : one);
+		street.setTextSize(two ? (small ? 13 : 15) : one);
 	}
 
 	/** Test: tarif kesik mi. */

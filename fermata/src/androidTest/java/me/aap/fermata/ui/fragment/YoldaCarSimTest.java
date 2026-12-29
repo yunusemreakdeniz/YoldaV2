@@ -98,6 +98,7 @@ public class YoldaCarSimTest {
 		if (scenario != null) scenario.close();
 		scenario = null;
 		setMirroring(0);
+		shell("settings put global animator_duration_scale 0"); // açık kalırsa sonraki testin performans ölçümü şişiyordu
 		shell("wm size reset");
 		shell("wm density reset");
 		prefs().edit().remove(YoldaDeckFragment.PREF_CAR_PANO).remove(YoldaDeckFragment.PREF_CAR_GRID)
@@ -4840,6 +4841,7 @@ public class YoldaCarSimTest {
 				shot("ic_" + look + "_" + name);
 				String pane = onMain(a -> { // sayfanın arkasında tek ve kalıcı cam; içindeki yazılar "…" ile kesilmez
 					View f = a.findViewById(R.id.frame_layout);
+					if (id == R.id.yolda_nav_fragment) return f.getClipToOutline() ? "tam sayfa harita kesiliyor" : ""; // harita camın içinde değil
 					if (!f.getClipToOutline() || (f.getBackground() == null)) return "ortak cam yok";
 					List<View> all = new ArrayList<>();
 					View page = a.getActiveFragment().getView();
@@ -5329,6 +5331,136 @@ public class YoldaCarSimTest {
 			prefs().edit().putBoolean("wake_enabled", false).commit();
 		}
 		assertTrue("Araçta boşta ana iş parçacığı fazla meşgul: " + fails, fails.isEmpty());
+	}
+
+	/**
+	 * Gerçek araçta animasyonlar açık: boşta manzara ve dalga akarken ekran her karede yeniden çizilmemeli. Saniyedeki kare
+	 * sayısı ve bir karenin ana iş parçacığındaki süresi günlüğe yazılır.
+	 */
+	@Test
+	public void hareketliBostaKare() throws Exception {
+		List<String> fails = new ArrayList<>();
+		shell("settings put global animator_duration_scale 1");
+		for (String view : new String[]{"pano", "tek", "deck"}) {
+			setCarView(view);
+			if (scenario != null) scenario.close();
+			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+			YoldaIdle.run(scenario, x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			Thread.sleep(10_000);
+			long[] st = new long[3];
+			onMain(x -> {
+				android.os.Looper.getMainLooper().setMessageLogging(s -> {
+					if (s.startsWith(">>>>> Dispatching") && s.contains("FrameDisplayEventReceiver")) st[0] = android.os.SystemClock.uptimeMillis();
+					else if (s.startsWith("<<<<< Finished") && (st[0] != 0)) {
+						st[1] += android.os.SystemClock.uptimeMillis() - st[0];
+						st[2]++;
+						st[0] = 0;
+					}
+				});
+				return null;
+			});
+			Thread.sleep(10_000);
+			onMain(x -> {
+				android.os.Looper.getMainLooper().setMessageLogging(null);
+				return null;
+			});
+			Log.i(TAG, "PERF hareketli " + view + " boşta: saniyede " + (st[2] / 10f) + " kare, kare başına " + (st[1] / Math.max(1, st[2])) + " ms");
+			if (st[2] > 320) fails.add(view + " boşta saniyede " + (st[2] / 10) + " kare");
+		}
+		assertTrue("Boşta gereksiz çizim: " + fails, fails.isEmpty());
+	}
+
+	/**
+	 * Tam sayfa harita, üstünden arama şeridi ya da bekleme saati geçince sütunun kenarında kesilmez; Haritalar'dan gelen
+	 * tarif haritada bir kez yazar, başka sayfada şerit saatle aynı çizgide ve sayfa ortadaki camla birlikte başlar.
+	 */
+	@Test
+	public void haritaKesilmez() {
+		List<String> fails = new ArrayList<>();
+		boolean gps = YoldaRadar.ignoreGps;
+		String[] who = {me.aap.fermata.ui.view.YoldaCallScreen.lastName, me.aap.fermata.ui.view.YoldaCallScreen.lastNumber};
+		try {
+			YoldaRadar.ignoreGps = true;
+			me.aap.fermata.ui.view.YoldaCallScreen.lastName = "Cihan";
+			me.aap.fermata.ui.view.YoldaCallScreen.lastNumber = "05321234567";
+			for (String[] k : new String[][]{{"870x402", "liquid"}, {"800x384", "metal"}, {"640x480", "classic"}}) {
+				String nm = "kesilmez_" + k[0] + "_" + k[1];
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView("tek");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(5000);
+				onMain(a -> {
+					YoldaMapsNav.reset();
+					a.showFragment(R.id.yolda_nav_fragment);
+					return null;
+				});
+				android.os.SystemClock.sleep(2500);
+				String want = onMain(YoldaCarSimTest::navState);
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_OFFHOOK, "05321234567");
+					me.aap.fermata.ui.view.YoldaCallScreen.minimizeForTest(a);
+					return null;
+				});
+				android.os.SystemClock.sleep(1200);
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_IDLE, null);
+					me.aap.fermata.ui.view.YoldaCallScreen.hide(a);
+					return null;
+				});
+				android.os.SystemClock.sleep(4000);
+				shot(nm + "_1arama_sonrasi");
+				String got = onMain(YoldaCarSimTest::navState);
+				if (!want.equals(got)) fails.add(nm + " arama bitince: " + got + " (olması gereken " + want + ")");
+				onMain(a -> {
+					YoldaGuide.feed(a.getContext(), 41.02, 29.01, 14, 0);
+					YoldaMapsNav.simulate("300 m", "Atatürk Caddesi yönünde sağa dönün", "21 dk · 6,7 km · varış 21:04");
+					return null;
+				});
+				android.os.SystemClock.sleep(2500);
+				shot(nm + "_2tarif");
+				if (onMain(me.aap.fermata.ui.view.YoldaNavStrip::isShown)) fails.add(nm + ": tarif haritada iki kez yazıyor");
+				for (int page : new int[]{R.id.yolda_radar_fragment, R.id.yolda_music}) {
+					onMain(a -> {
+						a.showFragment(page);
+						return null;
+					});
+					android.os.SystemClock.sleep(2500);
+					shot(nm + ((page == R.id.yolda_music) ? "_4muzik" : "_3radar"));
+					String why = onMain(a -> {
+						ViewGroup h = a.findViewById(R.id.main_activity);
+						View s = null;
+						for (int i = 0; i < h.getChildCount(); i++) if (h.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaNavStrip x) s = x;
+						if (s == null) return "yol şeridi yok";
+						StringBuilder o = new StringBuilder();
+						int[] c = span(a.getYoldaRail().getHead()), g = span(a.getYoldaRail().getGlass()), p = span(a.findViewById(R.id.frame_layout)), t = span(s);
+						same(o, "şerit / saat üstü", t[0], c[0]);
+						same(o, "şerit / saat altı", t[1], c[1]);
+						same(o, "sayfa / orta cam üstü", p[0], g[0]);
+						if (me.aap.fermata.ui.view.YoldaNavStrip.streetCutForTest(a)) o.append("tarif kesik; ");
+						return o.append(cutText(s)).toString();
+					});
+					if (!why.isEmpty()) fails.add(nm + " " + page + ": " + why);
+				}
+				onMain(a -> {
+					YoldaMapsNav.reset();
+					return null;
+				});
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaCallScreen.lastName = who[0];
+			me.aap.fermata.ui.view.YoldaCallScreen.lastNumber = who[1];
+			onMain(a -> {
+				YoldaGuide.forget();
+				YoldaMapsNav.reset();
+				return null;
+			});
+			YoldaRadar.ignoreGps = gps;
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
 	/** Bu sürecin toplam CPU süresi (kullanıcı + çekirdek), ms. */

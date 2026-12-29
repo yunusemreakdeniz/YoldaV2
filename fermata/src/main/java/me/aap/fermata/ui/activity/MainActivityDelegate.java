@@ -2942,6 +2942,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 		anchorVideoButtons();
 		updateFullButton();
+		me.aap.fermata.ui.view.YoldaNavStrip.sync(this); // sütun gizlenince / gelince şeridin boyu ve yeri
 		me.aap.fermata.ui.view.YoldaCallScreen.start(this); // izin sonradan verildiyse de dinlemeye başlasın
 	}
 

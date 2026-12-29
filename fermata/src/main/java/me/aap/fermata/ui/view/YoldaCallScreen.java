@@ -752,7 +752,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		if (s.getParent() instanceof ViewGroup g) {
 			g.removeView(s);
 			YoldaIdleClock.setTopSpace(g, 0);
-			if (!YoldaIdleClock.isOpen(g)) g.setClipChildren(true);
+			YoldaIdleClock.clipHost(a);
 		}
 	}
 

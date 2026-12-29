@@ -551,7 +551,18 @@ public final class YoldaIdleClock extends View {
 
 	/** Kadranın ışığı çalışma alanının kenarında kesilmesin: saat açıkken sol sütunun altına da taşar. */
 	private void spill(boolean on) {
-		if (getParent() instanceof android.view.ViewGroup g) g.setClipChildren(!on && !YoldaCallScreen.stripShown(a));
+		clipHost(a, on);
+	}
+
+	/** Ekranın kökü taşanı keser mi: saat, arama şeridi ya da tam sayfa harita varken kesmez (harita sütunun kenarında kesiliyordu). */
+	static void clipHost(MainActivityDelegate a, boolean clock) {
+		if (a.findViewById(R.id.main_activity) instanceof android.view.ViewGroup g)
+			g.setClipChildren(!clock && !YoldaCallScreen.stripShown(a) && !me.aap.fermata.ui.fragment.NavFragment.spreads(a));
+	}
+
+	/** Harita kendi sayfasına çekildi. */
+	public static void clipHost(MainActivityDelegate a) {
+		clipHost(a, isOpen(a.findViewById(R.id.main_activity)));
 	}
 
 	/** Solarken de ışık taşabilsin (ayrı katmana çizilince görünümün kenarında kesilir). */
