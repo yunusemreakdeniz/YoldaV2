@@ -1324,7 +1324,7 @@ public final class YoldaIdleClock extends View {
 		drawnMode = mode;
 		boolean strip = "strip".equals(mode), ringed = "ring".equals(mode), side = "side".equals(mode);
 		String now = ((m == null) && simple && isPlaying()) ? nowLine() : null;
-		boolean hint = SystemClock.elapsedRealtime() < shownAt + HINT_MS;
+		boolean hint = SystemClock.elapsedRealtime() < shownAt + HINT_MS && !YoldaCallScreen.stripShown(a); // aramada saat alçalır, yazı kadrana biniyordu
 		String hintText = "Kapatmak için dokunun";
 		float navH = YoldaNavStrip.atBottom(a) ? dp(YoldaNavStrip.H_DP + 2 * YoldaNavStrip.GAP_DP) : 0;
 		float areaH = h - navH;

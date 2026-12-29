@@ -64,12 +64,15 @@ final class YoldaFrost extends Drawable {
 
 	private void shade(Rect b) {
 		fresh = true;
-		fill.setShader(new LinearGradient(b.left, b.top, b.left + b.width() * .35f, b.bottom, new int[]{YoldaStyle.alpha(YoldaKokpitPalette.blend(base, 0xFFFFFFFF, .11f), .975f),
+		if (light <= 0) // düz cam (arama şeridi): saat kapsülü gibi üstten aydınlık, geniş kutuda siyah levha gibi durmasın
+			fill.setShader(new LinearGradient(0, b.top, 0, b.bottom, new int[]{YoldaStyle.alpha(YoldaKokpitPalette.blend(base, 0xFFFFFFFF, .22f), .96f),
+					YoldaStyle.alpha(YoldaKokpitPalette.blend(base, 0xFFFFFFFF, .09f), .97f), YoldaStyle.alpha(base, .98f)}, new float[]{0f, .5f, 1f}, Shader.TileMode.CLAMP));
+		else fill.setShader(new LinearGradient(b.left, b.top, b.left + b.width() * .35f, b.bottom, new int[]{YoldaStyle.alpha(YoldaKokpitPalette.blend(base, 0xFFFFFFFF, .11f), .975f),
 				YoldaStyle.alpha(base, .985f), YoldaStyle.alpha(YoldaKokpitPalette.blend(base, 0xFF000000, .40f), .99f)}, new float[]{0f, .55f, 1f}, Shader.TileMode.CLAMP));
 		glow.setShader((light <= 0) ? null : new RadialGradient(b.left, b.exactCenterY(), Math.max(1, b.width() * .62f), new int[]{YoldaStyle.alpha(tone, .34f * light),
 				YoldaStyle.alpha(tone, .11f * light), YoldaStyle.alpha(tone, 0f)}, new float[]{0f, .5f, 1f}, Shader.TileMode.CLAMP));
 		int side = YoldaKokpitPalette.blend(shine, tone, (light <= 0) ? .15f : .8f);
-		rim.setShader(new LinearGradient(0, b.top, 0, b.bottom, new int[]{YoldaStyle.alpha(YoldaKokpitPalette.blend(shine, tone, .35f), .80f),
+		rim.setShader(new LinearGradient(0, b.top, 0, b.bottom, new int[]{YoldaStyle.alpha(YoldaKokpitPalette.blend(shine, tone, (light <= 0) ? .12f : .35f), .80f),
 				YoldaStyle.alpha(side, .55f), YoldaStyle.alpha(side, .36f)}, new float[]{0f, .3f, 1f}, Shader.TileMode.CLAMP));
 	}
 
