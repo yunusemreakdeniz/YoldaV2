@@ -837,7 +837,7 @@ public final class YoldaRoute {
 		if (s.arrive() || s.stop()) return "";
 		Step t = next(p, s.at());
 		if ((t == null) || (t.at() - s.at() > Math.max(120, Math.min(250, speed * 9)))) return "";
-		if (t.arrive()) return ", ardından hedefindesin";
+		if (t.arrive()) return side(p).isEmpty() ? ", ardından hedefindesin" : (", ardından hedefin " + side(p));
 		if (t.stop()) return ", ardından durağındasın";
 		String v = verb(t);
 		return ", ardından hemen " + v.substring(0, 1).toLowerCase(new Locale("tr")) + v.substring(1);

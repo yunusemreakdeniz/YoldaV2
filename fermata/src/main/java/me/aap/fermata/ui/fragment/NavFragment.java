@@ -2879,7 +2879,7 @@ public class NavFragment extends MainActivityFragment {
 			thenText = null;
 			if (soon) {
 				String v = YoldaRoute.verb(t);
-				thenText = "Ardından " + (t.arrive() ? "hedefindesin" : (v.substring(0, 1).toLowerCase(new Locale("tr")) + v.substring(1)));
+				thenText = "Ardından " + (t.arrive() ? (YoldaRoute.side(p).isEmpty() ? "hedefindesin" : ("hedefin " + YoldaRoute.side(p))) : (v.substring(0, 1).toLowerCase(new Locale("tr")) + v.substring(1)));
 			} else if (s.arrive() && (!along || wide()) && !YoldaRoute.side(p).isEmpty()) thenText = "Hedefin " + YoldaRoute.side(p);
 		}
 		// dönüş yakın değilse öndeki yoğunluk, yakınsa ardındaki dönüş

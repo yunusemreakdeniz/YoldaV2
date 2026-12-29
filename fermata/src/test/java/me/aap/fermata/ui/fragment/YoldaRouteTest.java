@@ -549,6 +549,10 @@ public class YoldaRouteTest {
 		assertEquals(", ardından hemen sola dön", YoldaRoute.then(r, a, 10));
 		assertEquals("uzaktaki dönüş kendi sırasında söylenir", "", YoldaRoute.then(r, b, 10));
 		assertEquals("", YoldaRoute.then(r, v, 10));
+		YoldaRoute.Step z = new YoldaRoute.Step(p.meters() - 60, 90, 0, "", false);
+		assertEquals(", ardından hedefindesin", YoldaRoute.then(new YoldaRoute.Plan("Ev", q, p.cum(), p.meters(), 100, 0, false, List.of(z, v), List.of(), List.of()), z, 10));
+		assertEquals(", ardından hedefin sağ tarafta", YoldaRoute.then(new YoldaRoute.Plan(String.format(java.util.Locale.ROOT, "%.6f,%.6f", la, lo + .0004), q, p.cum(), p.meters(), 100, 0, false,
+				List.of(z, v), List.of(), List.of()), z, 10));
 	}
 
 	private static YoldaRoute.Plan to(YoldaRoute.Plan p, double la, double lo) {

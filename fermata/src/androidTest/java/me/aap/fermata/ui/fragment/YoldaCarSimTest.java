@@ -1925,6 +1925,15 @@ public class YoldaCarSimTest {
 				android.os.SystemClock.sleep(9000);
 				navShot(nm, "DRIVE", fails);
 				String text = onMain(a -> allText(nav(a).overForTest()));
+				if (!text.contains("Ardından hedefin sağ tarafta")) fails.add(nm + ": dönüşün ardındaki hedefin yanı yazmıyor: " + text);
+				onMain(a -> {
+					double[] m = YoldaRoute.at(p, p.meters() - 45);
+					YoldaGuide.feed(a.getContext(), m[0], m[1], 6, m[2]);
+					return null;
+				});
+				android.os.SystemClock.sleep(2500);
+				navShot(nm + "_son", "DRIVE", fails);
+				text = onMain(a -> allText(nav(a).overForTest()));
 				if (!text.contains("Hedefin sağ tarafta")) fails.add(nm + ": hedefin yanı yazmıyor: " + text);
 				onMain(a -> {
 					YoldaGuide.forget();
