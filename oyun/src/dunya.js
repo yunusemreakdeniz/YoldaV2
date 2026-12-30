@@ -463,7 +463,7 @@ col=mix(col,vec3(ay)*.92,clamp(fo,0.,.9));float f=1.-exp(-fd*fd*D*D);col=mix(col
 		const m = new (k ? T.Points : T.LineSegments)(q, new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: u,
 			vertexShader: `attribute float s;uniform float t;uniform vec3 c,v;varying float a;void main(){float q=fract(s),e=step(1.5,s);vec3 p=position;float f=${k ? '2.2+q' : '17.+q*5.'};p.y-=t*f;
 ${k ? 'p.x+=sin(t*.9+q*40.)*1.1;p.z+=cos(t*.7+q*30.)*1.1;' : ''}p=mod(p-c+vec3(26.,3.,26.),vec3(52.,20.,52.))-vec3(26.,3.,26.)+c;${k ? '' : 'p-=e*(vec3(0.,-f,0.)-v)*.028;'}
-vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;a=${k ? '.95' : 'mix(.42,.05,e)'}*smoothstep(1.,4.,-m.z)*smoothstep(26.,12.,-m.z);${k ? 'gl_PointSize=(38.+q*46.)/max(.5,-m.z);' : ''}}`,
+vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;a=${k ? '.95' : 'mix(.42,.05,e)'}*smoothstep(1.5,5.,-m.z)*smoothstep(26.,12.,-m.z);${k ? 'gl_PointSize=(38.+q*46.)/max(.5,-m.z);' : ''}}`,
 			fragmentShader: `uniform vec3 col;varying float a;void main(){float k=1.;${k ? 'k=smoothstep(.5,.12,length(gl_PointCoord-.5));' : ''}gl_FragColor=vec4(col,a*k);
 #include <colorspace_fragment>
 }`}));

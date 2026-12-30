@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {Son} from './son.js';
-import {car, plaka, arabaYukle} from './araba.js';
+import {car, plaka, arabaYukle, kabin} from './araba.js';
+import {kokpit, GOZ} from './kokpit.js';
 import {kur, yukle, HARITA} from './dunya.js';
 
 export const RENK = [['İnci beyazı', 0xe9ecee], ['Gümüş', 0xaeb6bd], ['Gece siyahı', 0x14171b], ['Gök mavisi', 0x2f6fb4], ['Kiraz', 0x8f1420], ['Yeşil', 0x274b3e]];
@@ -83,7 +84,7 @@ export class Oyun {
 		const L0 = Y.L, grid = i => ({s: L0 - 14 - i * 8.5, x: (i % 2 ? 1 : -1) * H.w * .2, v: 0, lap: -1});
 		if (this.hal === 'geri') { // altı araba, oyuncu en arkada başlar
 			add(this.me = car(RENK[this.renk][1], {lamp, ben: 1}), {me: 1, ...grid(5)});
-			[3, 4, 1, 5, 2].forEach((r, i) => { const g = grid(i); add(car(RENK[r][1], {lamp, sade: 1}), {...g, tx: g.x, vt: (43.5 + (4 - i) * 1.1) * ZOR[o.zor || 'orta'][1]}); });
+			[3, 4, 1, 5, 2].forEach((r, i) => { const g = grid(i); add(car(RENK[r][1], {lamp, sade: 1}), {...g, tx: g.x, vt: (34.4 + (4 - i) * .9) * ZOR[o.zor || 'orta'][1]}); });
 		} else if (o.mod === 'yaris') {
 			add(this.me = car(RENK[this.renk][1], {lamp, ben: 1}), {me: 1, s: s0, x: lane(0), v: o.v ?? 0});
 			[[11, 3], [24, 4], [38, 1], [-26, 5], [56, 2]].forEach(([d, r], i) => add(car(RENK[r][1], {lamp, sade: 1}), {s: s0 + d, x: (i % 2 ? 1 : -1) * H.w * .22, tx: (i % 2 ? 1 : -1) * H.w * .22, v: o.v ?? 0, vt: 41 + i * 1.3}));
@@ -95,8 +96,23 @@ export class Oyun {
 			const L = this.far = new T.SpotLight(0xf3f6ff, w.tk ? 260 : 620, 95, .46, .75, 1.5); s.add(L, L.target);
 			const e = this.stop = new T.PointLight(0xff2418, 1.6, 6, 1.8); s.add(e);
 		} else this.far = this.stop = null;
-		this.cp = null; this.fov = 58;
-		this.mapFit();
+		this.cp = null; this.fov = 58; this.kp = null;
+		this.mapFit(); this.kamera(o.cam);
+	}
+
+	/** Kamera: 'ic' sürücü koltuğu; kabin ilk istendiğinde kurulur. */
+	kamera(k) {
+		this.o.cam = k; this.cp = null; const ic = k === 'ic' && !!kabin(), u = this.me.userData; if (ic && !this.kp) { this.kp = kokpit(kabin(), this.w.nt, this.sc.fog.color); u.tilt.add(this.kp.g); this.gt = 0; }
+		if (this.kp) this.kp.g.visible = ic; u.dis.forEach(m => m.visible = !ic); this.ic = ic; this.cam.near = ic ? .12 : .3; this.cam.updateProjectionMatrix();
+	}
+
+	/** Sürücünün gözü: baş arabayla gider, yatış ve frenleme yumuşar, bakış viraja döner. */
+	goz(m, dt) {
+		const b = this.cam, u = m.c.userData, V = T.Vector3; m.c.updateMatrixWorld(true); const f = 1 - Math.exp(-dt * 5); this.ga = lp(this.ga || 0, cl(m.a || 0, -9, 6), f); this.gv = lp(this.gv || 0, cl(this.Y.k * 24, -.28, .28), 1 - Math.exp(-dt * 2.2));
+		b.position.copy(u.tilt.localToWorld(new V(GOZ[0] + m.roll * .25, GOZ[1], GOZ[2] - this.ga * .003))); b.up.set(0, 1, 0);
+		b.lookAt(u.tilt.localToWorld(new V(GOZ[0] - .62 + this.gv * 4, GOZ[1] - .34 - this.ga * .006, 5))); const fv = b.aspect > 1.4 ? 50 : 62; if (b.fov !== fv) { b.fov = fv; b.updateProjectionMatrix(); }
+		this.kp.don.rotation.z = lp(this.kp.don.rotation.z, m.st * (this.o.canli ? .7 : 1.2), 1 - Math.exp(-dt * 10));
+		if ((this.gt -= dt) <= 0) { this.gt = .14; const q = this.kx(m.c.position); this.kp.yaz({hiz: Math.max(0, Math.round(this.gercek ?? m.v * 3.6)), limit: this.mod === 'yaris' || this.o.canli ? 0 : this.limit, /* canlıda gerçek yolun sınırı değil: yanıltmasın */ guc: cl(m.a / 7, -1, 1), km: (this.yolu / 1000).toFixed(1).replace('.', ','), yol: this.path, nok: q, yer: this.H.ad, hava: this.havaAd || '', saat: new Date().toTimeString().slice(0, 5)}); }
 	}
 
 	mapFit() { // küçük harita
@@ -140,7 +156,8 @@ export class Oyun {
 				c.st = lp(c.st, this.in.steer, 1 - Math.exp(-dt * 7));
 				const ist = -c.st * Math.min(1.15, 13.5 / Math.max(6, c.v)) * cl(c.v / 5, 0, 1), enc = 10.8 * this.tut * (1 - this.in.fren * .25) / Math.max(5, c.v), as = Math.abs(ist) / enc;
 				w = as > 1 ? Math.sign(ist) * enc * 1.04 : ist; c.kay = lp(c.kay || 0, as > 1 ? Math.sign(ist) * Math.min(.42, (as - 1) * .55 + this.in.fren * .12) : 0, 1 - Math.exp(-dt * (as > 1 ? 3.2 : 4.5))); c.v -= Math.abs(c.kay) * 5.5 * dt;
-				a = this.in.gas * (7.6 + this.gucta * 5.5) * (1 - c.v / (race ? 57 + this.gucta * 9 + this.arka * 2.5 : 47)) - this.in.fren * 12 - .25 - (this.in.gas || this.in.fren ? 0 : 1.1);
+				a = this.in.gas * (7.6 + this.gucta * 5.5) * (1 - c.v / (race ? 45 + this.gucta * 7 + this.arka * 2 : 47)) - this.in.fren * 12 - .25 - (this.in.gas || this.in.fren ? 0 : 1.1);
+				if (!race) a = Math.min(a, (this.limit / 3.6 - c.v) * 1.4); // hız sınırlayıcı: sürüşte sınır aşılmaz
 				if (this.o.hiz != null) a = (this.o.hiz - c.v) * 1.2;
 			} else {
 				let vt = c.me ? (this.o.vt ?? 40) : this.o.canli && !c.ters ? me.v + 1.2 : c.vt; if (race && !auto && !c.me && !bitti) vt *= 1 + cl((mp - (c.s + c.lap * Y.L)) / 900, -.06, .07); if (bitti) vt = Math.min(vt, 24); vt = Math.min(vt, Math.sqrt(9.5 * (this.tut ?? 1) * (race && !c.me && !auto ? this.zk : 1) / Math.max(.0012, kk)));
@@ -170,16 +187,17 @@ export class Oyun {
 			for (const w of u.wheels) { w.s.rotation.x = c.spin; if (w.f) w.w.rotation.y = -c.st * .34; }
 		}
 		const m = this.cars[0], b = this.cam, y = m.c.rotation.y - (m.kay || 0) * .72, k = this.o.cam || 'arka', dir = new T.Vector3(Math.sin(y), 0, Math.cos(y)), right = new T.Vector3(-dir.z, 0, dir.x), at = m.c.position;
-		const kam = {arka: [-6.9, 2.15, 0, 9, .95], alcak: [-5.6, .95, 1.9, 6, .85], yan: [-4.4, 1.25, 4.1, 3.2, .7], on: [7.2, 1.05, 2.9, -2, .75], kus: [-15, 8.5, 0, 14, 0]}[k];
+		const kam = {arka: [-6.9, 2.15, 0, 9, .95], alcak: [-5.6, .95, 1.9, 6, .85], yan: [-4.4, 1.25, 4.1, 3.2, .7], on: [7.2, 1.05, 2.9, -2, .75], kus: [-15, 8.5, 0, 14, 0]}[k === 'ic' ? 'arka' : k];
 		const tp = at.clone().addScaledVector(dir, kam[0] - m.v * (k === 'arka' ? .012 : 0)).addScaledVector(right, kam[2]); tp.y += kam[1]; if (this.hal === 'geri' && k === 'arka') { const g = cl(this.geri / 3.6, 0, 1), a = g * g * 2.2; tp.sub(at).applyAxisAngle(new T.Vector3(0, 1, 0), a).multiplyScalar(1 - .2 * g).add(at); tp.y -= g * .7; }
 		const tl = at.clone().addScaledVector(dir, kam[3]); tl.y += kam[4]; if (k === 'arka') { const q = new T.Vector3(); Y.at(m.s + 16 + m.v * .35, m.x * .7, q); tl.lerp(q.setY(q.y + .9), .55); }
+		if (this.ic) this.goz(m, dt); else {
 		if (!this.cp) { this.cp = tp; this.cl = tl; } else { this.cp.lerp(tp, 1 - Math.exp(-dt * 11)); this.cl.lerp(tl, 1 - Math.exp(-dt * 9)); }
 		b.position.copy(this.cp); b.up.set(Math.sin(c0(m.st) * .02), 1, 0); b.lookAt(this.cl);
-		if ((m.dis || this.gucta || this.carpma) && m.v > 6) { const e = (m.dis ? .05 : this.carpma ? .09 * this.carpma : .015); b.position.x += (Math.random() - .5) * e; b.position.y += (Math.random() - .5) * e; } const fv = 52 + cl(m.v, 0, 55) * .42 + (this.fg = lp(this.fg || 0, this.gucta * 9, 1 - Math.exp(-dt * 4))); if (Math.abs(fv - b.fov) > .05) { b.fov = fv; b.updateProjectionMatrix(); }
+		if ((m.dis || this.gucta || this.carpma) && m.v > 6) { const e = (m.dis ? .05 : this.carpma ? .09 * this.carpma : .015); b.position.x += (Math.random() - .5) * e; b.position.y += (Math.random() - .5) * e; } const fv = 52 + cl(m.v, 0, 55) * .42 + (this.fg = lp(this.fg || 0, this.gucta * 9, 1 - Math.exp(-dt * 4))); if (Math.abs(fv - b.fov) > .05) { b.fov = fv; b.updateProjectionMatrix(); } }
 		if (this.far) { this.far.position.copy(at).addScaledVector(dir, 2.1); this.far.position.y += .75; this.far.target.position.copy(at).addScaledVector(dir, 26); this.far.target.position.y += .1; this.stop.position.copy(at).addScaledVector(dir, -3.1); this.stop.position.y += .7; }
 		const v = dir.clone().multiplyScalar(m.v); for (const f of this.w.up) f(this.t, b.position, at, v);
 	}
 
-	ciz() { const u = this.comp.uniforms; for (const y of this.sc.userData.yakin || []) y[0].visible = Math.hypot(y[1] - this.cam.position.x, y[2] - this.cam.position.z) < y[3]; u.hiz.value = this.mod === 'garaj' ? 0 : cl((this.cars[0].v - 12) / 40, 0, 1) + (this.fg || 0) * .06; u.poz.value = this.poz ?? this.ex ?? 1.12; if (this.duz) this.ren.render(this.sc, this.cam); else this.comp.ciz(this.sc, this.cam); }
+	ciz() { const u = this.comp.uniforms; for (const y of this.sc.userData.yakin || []) y[0].visible = Math.hypot(y[1] - this.cam.position.x, y[2] - this.cam.position.z) < y[3]; u.hiz.value = this.mod === 'garaj' || this.ic ? 0 : cl((this.cars[0].v - 12) / 40, 0, 1) + (this.fg || 0) * .06; u.poz.value = this.poz ?? this.ex ?? 1.12; if (this.duz) this.ren.render(this.sc, this.cam); else this.comp.ciz(this.sc, this.cam); }
 }
 const c0 = x => x;

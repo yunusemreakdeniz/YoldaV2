@@ -69,7 +69,7 @@ const resim = k => `${window.VARLIK || '../varlik/'}r_${k}.webp`;
 
 function hud(canli) {
 	const y = S.mod === 'yaris';
-	ui.className = 'hud ' + (canli ? 'canli' : y ? 'y' : 's');
+	ui.className = 'hud ' + (canli ? 'canli' : y ? 'y' : 's') + (g.ic ? ' ici' : '');
 	const har = cam('har2', `<svg viewBox="0 0 100 100"><path d="${g.path}"/><g id="nok"></g></svg>`);
 	if (canli) { ui.innerHTML = `<div class="ust">${cam('hap cn', `<i class="nb"></i><b>Canlı</b><span id="cy">arabanla birlikte gidiyor</span>`)}<div class="bos"></div>${dg('oy', ik('oyna') + 'Oyna', 'Oyna', 'data-a="garaj" id="oyna" hidden')}${cam('hap', ik(S.hava === 'acik' ? S.saat : S.hava) + `<b>${GOK[S.hava]}</b>`)}${kpt()}</div><div class="alt">${cam('hizb', `<b id="hz">0</b><span>km/s</span>`)}<div class="bos"></div>${har}</div>`; return; }
 	ui.innerHTML = `<div class="ust">${y ? cam('yer', `<b id="yr">6</b><span>/6</span><div><u>Tur</u><b id="tr">1/${g.turSay}</b></div><div><u>Süre</u><b id="sr">0:00,0</b></div>`) : cam('yer', `<b id="kt">×1</b><div class="gn"><u>Temiz sürüş</u><p class="cb"><i id="tz"></i></p></div><div><u>Puan</u><b id="pn">0</b></div><div><u>Yol</u><b id="km">0,0 km</b></div>`)}<div class="bos"></div>${har}<div class="dik">${dg('yuv', ik('dur'), 'Duraklat', 'data-a="dur"')}${dg('yuv', ik('foto'), 'Kamera', 'data-a="cam"')}</div></div>
@@ -89,6 +89,7 @@ function bagla() {
 }
 let btm; const bil = (t, i) => { const e = $('#bil'); if (!e) return; e.innerHTML = cam('hap', (i ? ik(i) : '') + `<b>${t}</b>`); e.className = 'on'; clearTimeout(btm); btm = setTimeout(() => e.className = '', 1700); };
 
+if (ROL === 'arac') S.cam = 'ic'; // araçta görüş sürücü koltuğundan
 const etapOf = y => y.canli ? [CANLI[y.i % 3], A.hava, A.saat] : ETAP[y.i];
 /** Yer değişirken tünel gibi kısa bir karartma; hız, puan ve yol sürer. */
 async function etap() {
@@ -107,7 +108,7 @@ async function basla(o = {}) {
 	await new Promise(r => setTimeout(r, 60)); try { await g.yukle(S); } catch (e) { B?.hata?.(e.message); garaj(); return; } if (ekran !== 'yukle') return;
 	try { g.renk = S.renk; g.basla({harita: S.harita, hava: S.hava, saat: S.saat, mod: S.mod, zor: S.zor, plaka: S.plaka, cam: S.cam, s: +(Q.s || 60), v: 0, tur: S.tur === 'kupa' ? 4 : +S.tur, ...o}); await g.derle(); } catch (e) { B?.hata?.('dünya: ' + e.message); garaj(); bil('Bu yer açılamadı'); return; } if (ekran !== 'yukle') return; g.yerlestir(1 / 60); g.ciz(); son = performance.now(); bir = 0; dur = false; ekran = o.canli ? 'canli' : 'oyun';
 	g.olay = (n, v) => { if (n === 'basla') { bip(990, .5); bil('Başla!'); } if (n === 'tur' && v) { const k = S.harita, r = oku('rekor', {}); if (!r[k] || v < r[k]) { r[k] = v; yaz('rekor', r); bil(`En iyi tur ${sn(v)}`, 'kupa'); } else bil(`Tur ${sn(v)}`, 'sure'); } if (n === 'kat') { bil(`Temiz sürüş ×${v}`, 'temiz'); bip(700); } if (n === 'carp') navigator.vibrate?.(40); if (n === 'bitti') setTimeout(bitti, 1800, v); };
-	hud(!!o.canli);
+	g.gercek = o.canli ? A.hiz : null; g.havaAd = GOK[S.hava]; hud(!!o.canli);
 }
 function bitti(v) {
 	if (ekran !== 'oyun') return; ekran = 'bitti'; ui.className = 'bitti'; const y = v.sira <= 3 ? 4 - v.sira : 0; let tablo = '', dv = 'Yeniden yarış';
@@ -117,7 +118,7 @@ function bitti(v) {
 /** Araba gidiyor: oyun yerine arabanın hızıyla akan sakin sahne; dokunmak gerekmez. */
 function canliAc() {
 	const sn = oku('sec', {}); Object.assign(S, {harita: A.hava === 'kar' ? 'kar' : CANLI.includes(sn.harita) ? sn.harita : 'orman', hava: A.hava, saat: A.saat, mod: 'surus'}); kupa = null; dur = false;
-	basla({canli: 1, auto: 1, v: Math.max(0, A.hiz) / 3.6, vt: Math.max(0, A.hiz) / 3.6});
+	basla({canli: 1, auto: 1, v: Math.min(90, Math.max(0, A.hiz)) / 3.6, vt: Math.min(90, Math.max(0, A.hiz)) / 3.6});
 }
 /** Telefon kumanda olur: oyun arabanın ekranında, yönlendirme burada. */
 const kin = {s: 0, f: 0, g: 1, u: 0, tut: null, sen: 0}; let kt = 0, ks = '';
@@ -144,11 +145,11 @@ window.yolda = {
 	arac(hiz, hava, saat) {
 		A.hiz = hiz; if (GOK[hava]) A.hava = hava; if (SAAT[saat]) A.saat = saat; if (ROL !== 'arac') return; A.dz = hiz < 3 ? A.dz + 1 : 0;
 		if (hiz >= 8 && ekran && ekran !== 'canli' && ekran !== 'yukle') { canliAc(); return; }
-		if (ekran === 'canli') { g.o.vt = Math.max(0, hiz) / 3.6; const o = $('#oyna'); if (o) o.hidden = A.dz < 4; const c = $('#cy'); if (c) c.textContent = A.dz < 4 ? 'arabanla birlikte gidiyor' : 'araban duruyor'; }
+		g.gercek = ekran === 'canli' ? hiz : null; if (ekran === 'canli') { g.o.vt = Math.min(Math.max(0, hiz), g.limit) / 3.6; const o = $('#oyna'); if (o) o.hidden = A.dz < 4; const c = $('#cy'); if (c) c.textContent = A.dz < 4 ? 'arabanla birlikte gidiyor' : 'araban duruyor'; }
 	},
-	gir(s, f, gz, u) { if (ekran !== 'oyun') return; g.in = {steer: s, fren: f, gas: gz, guc: u}; this.son = performance.now(); },
+	gir(s, f, gz, u) { if (ekran !== 'oyun') return; g.in = {steer: s, fren: f, gas: gz, guc: u}; this.son = performance.now(); if (!ui.classList.contains('uzak')) ui.classList.add('uzak'); },
 	komut(k, v) {
-		if (ekran === 'canli' || ekran === 'yukle') return; if (k === 'basla') { if (v) { Object.assign(S, JSON.parse(v)); kaydet(); } if (dur) { dur = false; } basla(); } else if (k === 'dur') durakla(); else if (k === 'cam') kamera(); else if (k === 'garaj') { dur = false; garaj(); }
+		if (ekran === 'canli' || ekran === 'yukle') return; if (k === 'basla') { if (v) { Object.assign(S, JSON.parse(v), {cam: S.cam}); kaydet(); } if (dur) { dur = false; } basla(); } else if (k === 'dur') durakla(); else if (k === 'cam') kamera(); else if (k === 'garaj') { dur = false; garaj(); }
 	},
 	durum() {
 		const y = S.mod === 'yaris', o = {e: ekran, dur, mod: S.mod, harita: S.harita}; if (ekran === 'oyun' && g.cars) Object.assign(o, {hz: Math.round(g.cars[0].v * 3.6), a: y ? String(g.sira()) : (((yolda?.km || 0) + g.yolu) / 1000).toFixed(1).replace('.', ','), b: y ? `/6 · Tur ${Math.max(1, Math.min(g.turSay, g.cars[0].lap + 1))}/${g.turSay}` : 'km · ×' + g.kat, gu: g.guc, geri: g.hal === 'geri'}); if (ekran === 'bitti') o.s = this.sonuc; return JSON.stringify(o);
@@ -166,7 +167,8 @@ function durakla() {
 	if (ekran !== 'oyun') return; dur = !dur; let p = $('#dr'); if (!dur) { p?.remove(); return; }
 	p = document.createElement('div'); p.id = 'dr'; p.innerHTML = cam('sonuc', `<h1>Durdu</h1><div class="uc"><button data-t="gaz" class="${S.gaz ? 'on' : ''}">Otomatik gaz</button>${ROL === 'arac' ? '' : `<button data-t="egim" class="${S.egim ? 'on' : ''}">Çevirerek sür</button>`}<button data-t="ses" class="${S.ses ? 'on' : ''}">Ses</button></div><div class="iki">${dg('', ik('araba') + 'Garaj', 'Garaj', 'data-a="garaj"')}${dg('', ik('yine') + 'Baştan', 'Baştan', 'data-a="basla"')}${dg('ana', ik('oyna') + 'Devam', 'Devam', 'data-a="dur"')}</div>`); ui.append(p);
 }
-function kamera() { const l = ['arka', 'alcak', 'kus']; S.cam = l[(l.indexOf(S.cam) + 1) % 3]; if (g.o) g.o.cam = S.cam; g.cp = null; kaydet(); }
+const icMi = () => ui.classList.toggle('ici', g.ic);
+function kamera() { const l = ['ic', 'arka', 'alcak', 'kus']; S.cam = l[(l.indexOf(S.cam) + 1) % 4]; if (g.o && g.cars) { g.kamera(S.cam); icMi(); } kaydet(); }
 ui.addEventListener('click', e => {
 	const b = e.target.closest('button'); if (!b) return; if (ekran !== 'kumanda') sesAc(); const d = b.dataset;
 	if (d.k) { B?.arac(d.k, ''); if (d.k === 'garaj') garaj(); return; }

@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(464, "30 Aralık", List.of("Oyunda sürücü koltuğundan görünüm: Corolla'nın içi, dönen direksiyon, çalışan gösterge ve orta ekran. Araç ekranında hep bu görünümle açılır, telefonda kamera düğmesiyle geçilir",
+					"Oyun hız yaptırmıyor: yarışsız sürüşte araba yolun hız sınırını aşmaz, yarış hızları düştü",
+					"Oyun daha akıcı ve eski telefonlarda da açılıyor")),
 			new Note(463, "30 Aralık", List.of("Yeni kart: Oyun. Corolla ile yarış ya da yarışsız, bitmeyen sürüş; Tokyo, orman, Ege sahili ve kar geçidi, hava ve gün senin seçimin",
 					"Yarış 2, 5, 10 tur ya da dört yarışlık kupa. Uzun yolda sekiz kilometrede bir yer, hava ve gün değişir. Plakanı garajda yaz",
 					"Araç ekranında araba giderken oyun, arabanın hızıyla ve dışarıdaki havayla akan sakin bir sahneye döner; dokunmak gerekmez. Durunca oynanır",

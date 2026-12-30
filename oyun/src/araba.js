@@ -7,7 +7,7 @@ let GEO = null, sozu = null;
 export function arabaYukle(base) {
 	return sozu ||= (async () => {
 		let b; for (let i = 0; !b; i++) try { const r = await fetch(base + 'araba.bin'); if (!r.ok) throw 0; b = await r.arrayBuffer(); } catch (e) { if (i > 3) { sozu = null; throw new Error('Araba açılamadı'); } await new Promise(r => setTimeout(r, 250)); }
-		await MeshoptDecoder.ready; const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o0 = 4 + n, G = [{}, {}], al = ([o, l]) => new Uint8Array(b, o0 + o, l);
+		await MeshoptDecoder.ready; const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o0 = 4 + n, G = [{}, {}, {}], al = ([o, l]) => new Uint8Array(b, o0 + o, l);
 		for (const p of H.parca) {
 			const v = new Uint8Array(p.n * 8), q = new Uint8Array(p.n * 4), x = new Uint8Array(p.i * p.b); MeshoptDecoder.decodeVertexBuffer(v, p.n, 8, al(p.v)); MeshoptDecoder.decodeVertexBuffer(q, p.n, 4, al(p.nn)); MeshoptDecoder.decodeIndexBuffer(x, p.i, p.b, al(p.ix));
 			const a = new Int16Array(v.buffer), f = new Float32Array(p.n * 3), t = p.g[1] === '_', g = new T.BufferGeometry(); for (let i = 0; i < p.n; i++) { f[i * 3] = a[i * 4] / 32767 * 2.6 - (t ? WX : 0); f[i * 3 + 1] = a[i * 4 + 1] / 32767 * 2.6 - (t ? WR : 0); f[i * 3 + 2] = a[i * 4 + 2] / 32767 * 2.6 - (t ? WZ[0] : 0); }
@@ -16,6 +16,7 @@ export function arabaYukle(base) {
 		GEO = G;
 	})();
 }
+export const kabin = () => GEO?.[2].kabin;
 let BEN = '34 YLD 210', GS = null; const PL = {};
 export function plaka(t) { if (t) BEN = t; }
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d'); };
@@ -35,13 +36,13 @@ export function car(color, o = {}) {
 	const boya = new T.MeshPhysicalMaterial({color, metalness: acik ? .05 : .45, roughness: acik ? .32 : .36, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.12, side: T.DoubleSide});
 	const cam = new T.MeshPhysicalMaterial({color: 0x050709, metalness: 0, roughness: .03, transparent: true, opacity: o.sade ? .93 : .74, envMapIntensity: 1.7, clearcoat: 1, clearcoatRoughness: .02, side: T.DoubleSide, depthWrite: false});
 	const stop = new T.MeshStandardMaterial({color: 0x9c0a10, metalness: 0, roughness: .1, transparent: true, opacity: .88, emissive: 0xff1512, side: T.DoubleSide}), far = new T.MeshStandardMaterial({color: 0xe6edf5, metalness: .6, roughness: .12, emissive: 0xdfeaff, emissiveIntensity: .6 + lamp * 2.6});
-	const mal = {...M, boya, cam, stop, far};
-	for (const k in G) if (k[1] !== '_') { const m = new T.Mesh(G[k], mal[k]); m.castShadow = k === 'boya' || k === 'cam'; if (k === 'cam') m.renderOrder = 3; tilt.add(m); }
+	const mal = {...M, boya, cam, stop, far}, dis = [];
+	for (const k in G) if (k[1] !== '_') { const m = new T.Mesh(G[k], mal[k]); m.castShadow = k === 'boya' || k === 'cam'; if (k === 'cam') m.renderOrder = 3; if (k === 'cam' || k === 'ic') dis.push(m); tilt.add(m); }
 	const yazi = new T.MeshStandardMaterial({map: plakaDoku(o.ben ? BEN : '34 TR 2210'), roughness: .5, metalness: 0});
 	for (const [y, z, r, e] of [[.385, 2.335, 0, -.03], [.80, -2.262, Math.PI, .13]]) { const p = new T.Group(), a = new T.Mesh(M.pg, yazi), b = new T.Mesh(M.pk, M.ka); a.position.z = .0115; p.add(a, b); p.position.set(0, y, z); p.rotation.order = 'YXZ'; p.rotation.y = r; p.rotation.x = e; tilt.add(p); }
 	c.add(tilt); const wheels = [];
 	for (const z of WZ) for (const k of [1, -1]) { const w = new T.Group(), s = new T.Group(), t = new T.Group(); for (const n of ['t_lastik', 't_jant', 't_disk']) if (G[n]) t.add(new T.Mesh(G[n], M[n])); if (k < 0) t.rotation.y = Math.PI; s.add(t); w.add(s); w.position.set(WX * k, WR, z); c.add(w); wheels.push({w, s, f: z > 0}); }
 	const s = new T.Mesh(M.gg, M.golge); s.position.y = .014; s.renderOrder = 2; c.add(s);
-	let bv = 0; const taban = .25 + lamp * .9; stop.emissiveIntensity = taban; c.userData = {mat: boya, tilt, wheels, u: {brake: {get value() { return bv; }, set value(v) { if (v !== bv) { bv = v; stop.emissiveIntensity = v ? 5.5 : taban; } }}}};
+	let bv = 0; const taban = .25 + lamp * .9; stop.emissiveIntensity = taban; c.userData = {mat: boya, dis, tilt, wheels, u: {brake: {get value() { return bv; }, set value(v) { if (v !== bv) { bv = v; stop.emissiveIntensity = v ? 5.5 : taban; } }}}};
 	return c;
 }
