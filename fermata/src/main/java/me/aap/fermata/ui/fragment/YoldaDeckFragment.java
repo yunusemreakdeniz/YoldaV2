@@ -6504,13 +6504,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!YoldaRadar.hasPermission(ctx)) return "Açık · konum izni gerekli";
 		YoldaRadarCore.Ahead a = YoldaRadar.ahead;
 		if (a != null) return "Önde " + a.cam().label().toLowerCase(new java.util.Locale("tr")) + ": "
-				+ RadarFragment.meters(a.meters()) + ((YoldaRadar.limit > 0) ? (" · sınır " + YoldaRadar.limit) : "");
+				+ RadarFragment.meters(a.meters()) + ((YoldaRadar.limit > 0) ? (" · sınır\u00A0" + YoldaRadar.limit) : "");
 		if (YoldaRadar.trip.isActive()) return "Bu yolculuk: " + YoldaDriveCore.distText(YoldaRadar.trip.meters())
-				+ ((YoldaRadar.limit > 0) ? (" · sınır " + YoldaRadar.limit) : "");
+				+ ((YoldaRadar.limit > 0) ? (" · sınır\u00A0" + YoldaRadar.limit) : "");
 		if (!YoldaRadar.hasFix()) return "Açık · konum bekleniyor";
 		int n = Double.isNaN(YoldaRadar.lat) ? 0
 				: YoldaRadarCore.nearby(YoldaRadar.lat, YoldaRadar.lon, YoldaRadar.cams(), 10_000, 99).size();
-		return "Açık · 10 km içinde " + n + " radar" + ((YoldaRadar.limit > 0) ? (" · sınır " + YoldaRadar.limit) : "");
+		return "Açık · 10 km içinde " + n + " radar" + ((YoldaRadar.limit > 0) ? (" · sınır\u00A0" + YoldaRadar.limit) : "");
 	}
 
 	private String lastRadarSub;

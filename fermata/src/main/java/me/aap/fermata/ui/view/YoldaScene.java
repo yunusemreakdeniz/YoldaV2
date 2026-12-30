@@ -619,8 +619,9 @@ public final class YoldaScene extends Drawable {
 			}
 			if (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) {
 				float a = behind ? .5f : 1;
-				YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, 40, 64, 62, a);
-				YoldaCarArt.taillights(c, 40, 64, 62, YoldaCarArt.ratio(ctx, YoldaCarArt.BACK), (float) (.5 + .2 * sin(t * 1.4)) * a);
+				float x = behind ? 31 : 40, y = behind ? 26 : 64, w = behind ? 42 : 62; // dar kartta alttaki düğmenin arkasında kalmasın
+				YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, x, y, w, a);
+				YoldaCarArt.taillights(c, x, y, w, YoldaCarArt.ratio(ctx, YoldaCarArt.BACK), (float) (.5 + .2 * sin(t * 1.4)) * a);
 			}
 			return;
 		}
@@ -1080,6 +1081,11 @@ public final class YoldaScene extends Drawable {
 		}
 		if (s.equals("trips")) { // haritada çizilen yolculuk; "Arabam" açıksa önünde araba
 			boolean my = YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS);
+			if (my && (headH > 0)) { // başlıktaki küçük yer: harita sığmıyor, iğnesi kartın üst kenarında kesiliyordu
+				YoldaCarArt.draw(ctx, c, YoldaCarArt.SIDE, 0, 46, 200, 1);
+				glow(72, 6, 15, 0xFFE8F2FF, .5 + .2 * sin(t * 1.3));
+				return;
+			}
 			push(0, my ? -22 : 0, 0, my ? .94 : 1);
 			for (int i = 0; i < 5; i++) for (int l = 0; l < 2; l++) {
 				mv(-150, -52 + i * 28 + l * 7);
@@ -1209,8 +1215,8 @@ public final class YoldaScene extends Drawable {
 		}
 		if (s.equals("carcare")) { // dönen jant; "Arabam" açıksa servis liftindeki araba
 			glow(0, 0, 100, A, .6);
-			if (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) {
-				float a = behind ? .5f : 1;
+			if (!behind && YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) { // dar kartta tarih satırlarının arkasında seçilmiyor: jant kalır
+				float a = 1;
 				if (tile || (headH > 0)) { // küçük yerde yalnız araba
 					YoldaCarArt.draw(ctx, c, YoldaCarArt.HERO, 0, 50, 200, a);
 					YoldaCarArt.headlights(c, 0, 50, 200, YoldaCarArt.ratio(ctx, YoldaCarArt.HERO), (float) (.55 + .2 * sin(t * 1.3)) * a);

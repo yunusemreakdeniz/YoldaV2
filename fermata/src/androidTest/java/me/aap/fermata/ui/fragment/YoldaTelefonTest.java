@@ -298,6 +298,7 @@ public class YoldaTelefonTest {
 			return b.toString();
 		});
 		assertTrue(why, why.isEmpty());
+		org.junit.Assume.assumeTrue("yayın bu ağdan açılmadı", onMain(a -> a.getBody().isVideoMode())); // TRT 1 yurt dışından bazen kapalı: video kipi kapanır
 		for (int i = 0; (i < 3) && ((i == 0) || videoButtons().isEmpty()); i++) { // yavaş emülatörde süre tam bu sırada dolup gizlenebilir
 			onMain(a -> {
 				if (a.isYoldaVideoUi()) a.getControlPanel().keepVideoControls();
