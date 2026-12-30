@@ -189,13 +189,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	public static Context attachBaseContext(Context ctx) {
 		MainActivityPrefs prefs = Prefs.instance;
-		if (!prefs.hasPref(LOCALE)) return ctx;
-
-		var cfg = ctx.getResources().getConfiguration();
-		var loc = prefs.getLocalePref();
-		cfg.setLocale(loc);
-		Locale.setDefault(loc);
-		return ctx.createConfigurationContext(cfg);
+		return me.aap.fermata.ui.view.YoldaLocale.wrap(ctx, prefs.hasPref(LOCALE) ? prefs.getLocalePref() : null);
 	}
 
 	public static Uri toIntentUri(String action, String itemId) {

@@ -212,6 +212,8 @@ public class YoldaUiUxTest {
 		});
 		waitIdle(1200);
 		screenshot("dikey_sesli_panel_dinliyor");
+		float under = onMain(a -> (a.getYoldaPageBar() == null) ? 0f : a.getYoldaPageBar().getAlpha());
+		assertTrue("Dinlerken alttaki çubuk örnek komutların arkasından görünmemeli: " + under, under < .05f);
 		int[] pr = onMain(a -> {
 			int[] p = new int[2];
 			g[0].pill.getLocationOnScreen(p);
@@ -237,6 +239,8 @@ public class YoldaUiUxTest {
 			return null;
 		});
 		waitIdle(500);
+		float after = onMain(a -> (a.getYoldaPageBar() == null) ? 1f : a.getYoldaPageBar().getAlpha());
+		assertTrue("Dinleme bitince alttaki çubuk dönmeli: " + after, after > .95f);
 		assertTrue("Dinleme bitince düğmeler eski hâline dönmeli", !onMain(a -> me.aap.fermata.ui.view.YoldaAiGlow.isListening()));
 	}
 
@@ -1329,6 +1333,7 @@ public class YoldaUiUxTest {
 			String key = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d)
 					? d.getDeck().get(pos).type() : "?");
 			all.addAll(audit(mode + "_kart_" + pos + "_" + key));
+			if (onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) && d.headerCutForTest())) all.add(mode + "_kart_" + pos + ": üst satırda düğmeler kesik");
 		}
 		return all;
 	}

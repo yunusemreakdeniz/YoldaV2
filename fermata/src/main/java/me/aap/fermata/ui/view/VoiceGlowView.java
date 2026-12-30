@@ -56,6 +56,9 @@ public class VoiceGlowView extends FrameLayout {
 	/** Açıkken çekilen sayfa; kapanınca geri gelir. */
 	@Nullable
 	private View page;
+	/** Dikeyde altta duran "Merhaba Yolda" çubuğu: dinlerken çekilir. */
+	@Nullable
+	private View bar;
 	/** Örnek komuta dokununca (komut olarak çalıştırılır). */
 	@Nullable
 	public Consumer<String> onSuggestion;
@@ -201,6 +204,10 @@ public class VoiceGlowView extends FrameLayout {
 		pill.animate().translationY(0f).setDuration(420).setInterpolator(new DecelerateInterpolator(2.2f)).start();
 		if (getParent() instanceof ViewGroup g) page = g.findViewById(me.aap.fermata.R.id.body_layout);
 		if (page != null) page.animate().alpha(0f).setDuration(220).start(); // sayfa çekilir, zemin ve dalga kalır
+		if ((leftInset == 0) && (getParent() instanceof ViewGroup g)) { // dikeyde alttaki "Dinliyorum…" çubuğu örnek komutların arkasından görünüyordu
+			bar = bar(g);
+			if (bar != null) bar.animate().alpha(0f).setDuration(160).start();
+		}
 		if (getParent() instanceof ViewGroup g) YoldaAnswerCard.handOver(g); // önceki yanıt yerini dinlemeye bırakır
 	}
 
@@ -212,11 +219,27 @@ public class VoiceGlowView extends FrameLayout {
 
 	/** Sayfa geri gelir (kapanırken; görünüm kalksa da kaldırılsa da). */
 	private void pageBack() {
+		View l = bar;
+		bar = null;
+		if ((l != null) && !anotherBar(getParent())) bringBack(l);
 		View b = page;
 		page = null;
 		if (b == null) return;
 		if (held(getParent(), this)) return; // yerine yeni dinleme ya da yanıt açıldı: sayfa çekik kalır
 		bringBack(b);
+	}
+
+	@Nullable
+	private static View bar(ViewGroup g) {
+		for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof YoldaPageBar b) return b;
+		return null;
+	}
+
+	/** Yerine açılan yeni dinleme çubuğu gizli tutuyor mu. */
+	private boolean anotherBar(@Nullable android.view.ViewParent host) {
+		if (host instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++)
+			if ((g.getChildAt(i) instanceof VoiceGlowView v) && (v != this) && (v.bar != null)) return true;
+		return false;
 	}
 
 	/** Sayfayı başka bir asistan sahnesi (dinleme ya da yanıt) çekili tutuyor mu. */

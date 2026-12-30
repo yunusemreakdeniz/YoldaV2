@@ -780,7 +780,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		row.addView(pl, new LinearLayout.LayoutParams(-2, dp(42)));
 		LinearLayout tl = YoldaKit.vbox(ctx);
 		tl.addView(YoldaKit.text(ctx, "Plaka", 15, true, YoldaKit.theme(ctx).ink));
-		tl.addView(YoldaKit.text(ctx, saved.isEmpty() ? "Dokun, yaz" : "Değiştir", 13, false, YoldaKit.theme(ctx).muted));
+		tl.addView(YoldaKit.text(ctx, saved.isEmpty() ? "Değiştir" : "Değiştir", 13, false, YoldaKit.theme(ctx).muted));
 		LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1f);
 		tp.leftMargin = dp(12);
 		row.addView(tl, tp);

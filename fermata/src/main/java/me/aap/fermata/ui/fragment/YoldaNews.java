@@ -8,6 +8,10 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(474, "31 Aralık", List.of("Yola çıkmadan önce \"Ne zaman çıkayım?\": varmak istediğin saati seç, çıkış saatini söyler (TomTom anahtarın varsa o saatteki olağan trafikle); istersen vaktinde haber verir",
+					"Hatırlatmalar uygulama kapalıyken de gelir: park süresi, notlar ve çıkış saati telefonun alarmıyla kurulur",
+					"Dinlerken alttaki çubuk örnek komutların arkasından görünmüyor, dar ekranda üst düğmeler kesilmiyor",
+					"Telefonun dili başka olsa da başlıklar ve sesli tanıma Türkçe")),
 			new Note(473, "31 Aralık", List.of("Arabam yenilendi: açılışta üç saniyelik film (far yakından yanar, ışık arabanın hattını çizer, araba seni selamlar). Dokununca geçer",
 					"Ana ekranda araba ışıklı sahnesinde, temanın renginde kenar ışığıyla durur; yanında bu haftaki yolun ve yaklaşan bakım yazar",
 					"Ayarlar, Görünüm, Arabam artık kendi sayfasında: beş renk (beyaz, gri, siyah, kırmızı, mavi), plaka ve nerede görüneceği; bekleme saatinin anahtarı da ayrıldı",

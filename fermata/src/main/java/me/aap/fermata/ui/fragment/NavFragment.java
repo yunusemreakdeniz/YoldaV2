@@ -449,6 +449,10 @@ public class NavFragment extends MainActivityFragment {
 				stepsEnd();
 				return true;
 			}
+			if (leaving && (mode == Mode.PREVIEW)) {
+				leaveEnd();
+				return true;
+			}
 			if ((mode == Mode.PREVIEW) || (mode == Mode.LIST)) {
 				close();
 				return true;
@@ -986,7 +990,7 @@ public class NavFragment extends MainActivityFragment {
 		spots = null;
 		kind = null;
 		waiting = false;
-		along = picking = stepping = false;
+		along = picking = stepping = leaving = false;
 		naming = null;
 		via = new ArrayList<>();
 		if (map == null) return;
@@ -1773,7 +1777,7 @@ public class NavFragment extends MainActivityFragment {
 		if (!isAdded() || (mode != Mode.PREVIEW) || !dest.equals(target)) return;
 		if (s != null) spot = s;
 		if (name != null) targetName = name;
-		if (!tuning && !along && !stepping && (naming == null)) refreshPreview();
+		if (!tuning && !along && !stepping && !leaving && (naming == null)) refreshPreview();
 	}
 
 	@VisibleForTesting
@@ -2288,7 +2292,7 @@ public class NavFragment extends MainActivityFragment {
 		spot = null;
 		plans = null;
 		sel = 0;
-		tuning = stepping = false;
+		tuning = stepping = leaving = false;
 		along = picking = false;
 		via = new ArrayList<>(with);
 		error = null;
@@ -2340,7 +2344,7 @@ public class NavFragment extends MainActivityFragment {
 		plans = l;
 		error = err;
 		sel = 0;
-		stepping = false;
+		stepping = leaving = false;
 		waiting = false;
 		boolean go = target.equals(sharedGo);
 		if ((l != null) || (err != null)) sharedGo = null;
@@ -2393,6 +2397,10 @@ public class NavFragment extends MainActivityFragment {
 		}
 		if (stepping && (plans != null) && !plans.isEmpty()) { // hava bilgisi gelince liste başa sarmasın
 			if (p.findViewWithTag(STEPS) == null) steps(ctx, p);
+			return;
+		}
+		if (leaving && (plans != null) && !plans.isEmpty()) {
+			leave(ctx, p);
 			return;
 		}
 		p.removeAllViews();
@@ -2453,6 +2461,7 @@ public class NavFragment extends MainActivityFragment {
 		placeFacts(ctx, info, a.seconds());
 		info.addView(stopRow(ctx));
 		if (!a.steps().isEmpty()) info.addView(stepsRow(ctx, a));
+		info.addView(YoldaKit.row(ctx, R.drawable.yi_clock, accent(ctx), "Ne zaman çıkayım?", "Varış saatini seç, çıkışını söyleyeyim", null, v -> leaveOpen()));
 		LinearLayout go = YoldaKit.hbox(ctx);
 		boolean slim = panelW() < dp(280); // yanında iki yuvarlak düğme var: yazı kesilmesin
 		TextView st = YoldaKit.pill(ctx, "Yola çık", YoldaKit.Kind.PRIMARY, slim ? 0 : R.drawable.yi_nav, v -> start(a));
@@ -2492,7 +2501,7 @@ public class NavFragment extends MainActivityFragment {
 		NET.submit(() -> {
 			try {
 				if (YoldaFuel.refresh(app, false) != null) App.get().getHandler().post(() -> {
-					if (isAdded() && (mode == Mode.PREVIEW) && !tuning && !along && !stepping && (naming == null)) refreshPreview();
+					if (isAdded() && (mode == Mode.PREVIEW) && !tuning && !along && !stepping && !leaving && (naming == null)) refreshPreview();
 				});
 			} catch (Throwable ex) {
 				Log.d(ex, "Yakıt fiyatı alınamadı");
@@ -2639,6 +2648,124 @@ public class NavFragment extends MainActivityFragment {
 		stepping = false;
 		refreshPreview();
 		route(); // yolun tamamına dön
+	}
+
+	// ---- ne zaman çıkayım ----
+
+	/** Önizlemede çıkış saati açık mı; seçilen varış ve o saat için yolun süresi (0: henüz bilinmiyor). */
+	private boolean leaving;
+	private long arriveAt;
+	private int leaveSec, leaveSeq;
+	private static final String LEAVE = "yol_cikis";
+
+	private void leaveOpen() {
+		if ((plans == null) || plans.isEmpty()) return;
+		leaving = true;
+		int sec = plans.get(sel).seconds();
+		long now = System.currentTimeMillis();
+		if (arriveAt < YoldaLeave.earliest(now, sec)) arriveAt = YoldaLeave.earliest(now, sec) + YoldaLeave.QUARTER;
+		leaveMove(0);
+	}
+
+	private void leaveEnd() {
+		leaving = false;
+		refreshPreview();
+	}
+
+	/** Varış saatini kaydır; o saatteki olağan trafik parmak durunca sorulur. */
+	private void leaveMove(long by) {
+		if ((plans == null) || plans.isEmpty()) return;
+		YoldaRoute.Plan a = plans.get(sel);
+		arriveAt = YoldaLeave.clamp(arriveAt + by, System.currentTimeMillis(), a.seconds());
+		leaveSec = 0;
+		int n = ++leaveSeq;
+		refreshPreview();
+		double[] me = YoldaGuide.here(requireContext());
+		if ((me == null) || (root == null)) return;
+		Context app = requireContext().getApplicationContext();
+		long at = arriveAt;
+		root.postDelayed(() -> {
+			if ((n != leaveSeq) || !leaving || !isAdded()) return;
+			NET.submit(() -> {
+				int s = YoldaLeave.ask(app, me, a, a.stops(), at);
+				if (s > 0) App.get().getHandler().post(() -> {
+					if ((n != leaveSeq) || !leaving || !isAdded() || (mode != Mode.PREVIEW)) return;
+					leaveSec = s;
+					refreshPreview();
+				});
+			});
+		}, 700);
+	}
+
+	private void leave(Context ctx, LinearLayout p) {
+		p.removeAllViews();
+		stopList = null;
+		YoldaRoute.Plan a = plans.get(sel);
+		long now = System.currentTimeMillis();
+		int sec = (leaveSec > 0) ? leaveSec : a.seconds();
+		long out = YoldaLeave.depart(arriveAt, sec);
+		p.addView(head(ctx, "Ne zaman çıkayım?", this::leaveEnd));
+		LinearLayout l = YoldaKit.vbox(ctx);
+		l.setTag(LEAVE);
+		p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
+		LinearLayout two = YoldaKit.hbox(ctx);
+		boolean late = out <= now;
+		String[][] t = {{"Varış" + day(arriveAt), YoldaLeave.clock(arriveAt)}, {"Çıkış" + (late ? "" : day(out)), late ? "Şimdi" : YoldaLeave.clock(out)}};
+		for (int i = 0; i < 2; i++) {
+			LinearLayout c = YoldaKit.vbox(ctx);
+			c.addView(YoldaKit.one(ctx, t[i][0], 14, false, 0xCCFFFFFF));
+			c.addView(YoldaKit.one(ctx, t[i][1], 32, true, (i == 0) ? 0xFFFFFFFF : accent(ctx)));
+			two.addView(c, new LinearLayout.LayoutParams(0, -2, 1f));
+		}
+		l.addView(two);
+		LinearLayout r = YoldaKit.hbox(ctx);
+		String[][] b = {{"−1 sa", "Bir saat erken var"}, {"−15 dk", "15 dakika erken var"}, {"+15 dk", "15 dakika geç var"}, {"+1 sa", "Bir saat geç var"}};
+		long[] by = {-4 * YoldaLeave.QUARTER, -YoldaLeave.QUARTER, YoldaLeave.QUARTER, 4 * YoldaLeave.QUARTER};
+		for (int i = 0; i < 4; i++) {
+			long d = by[i];
+			TextView v = YoldaKit.pill(ctx, b[i][0], YoldaKit.Kind.GHOST, 0, x -> leaveMove(d));
+			v.setTextSize(15);
+			v.setPadding(dp(2), 0, dp(2), 0);
+			v.setContentDescription(b[i][1]);
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(52), 1f);
+			if (i > 0) lp.leftMargin = dp(6);
+			r.addView(v, lp);
+		}
+		LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(52));
+		rl.topMargin = dp(10);
+		l.addView(r, rl);
+		TextView note = YoldaKit.text(ctx, "Yol " + YoldaRoute.time(sec) + ((leaveSec > 0) ? " · o saatteki olağan trafikle" : a.live() ? " · şu anki trafikle" : " · trafik hariç"), 15, false, 0xE6FFFFFF);
+		LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
+		nl.topMargin = dp(10);
+		l.addView(note, nl);
+		LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, dp(56));
+		gl.topMargin = dp(8);
+		if (late) {
+			p.addView(YoldaKit.pill(ctx, "Yola çık", YoldaKit.Kind.PRIMARY, R.drawable.yi_nav, v -> start(a)), gl);
+			return;
+		}
+		long when = YoldaLeave.remindAt(out, now);
+		String mark = targetLabel() + ", varış " + YoldaLeave.clock(arriveAt); // çıkış yeniden hesaplansa da aynı hatırlatma
+		YoldaNotes.Reminder on = null;
+		for (YoldaNotes.Reminder x : YoldaNotes.reminders(ctx)) if (x.text().endsWith(mark)) on = x;
+		YoldaNotes.Reminder set = on;
+		p.addView(YoldaKit.pill(ctx, (set == null) ? "Vaktinde haber ver" : (YoldaLeave.clock(set.due()) + " · haberi iptal et"), (set == null) ? YoldaKit.Kind.PRIMARY : YoldaKit.Kind.GHOST, R.drawable.yi_bell, v -> {
+			if (set != null) YoldaAnswers.cancelReminder(ctx, set.due(), set.text());
+			else YoldaAnswers.remindAt(ctx, when, YoldaLeave.message(targetLabel(), out, arriveAt, when));
+			refreshPreview();
+		}), gl);
+	}
+
+	/** Bugün değilse " · yarın". */
+	private static String day(long t) {
+		return (java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()).toLocalDate().equals(java.time.LocalDate.now())) ? "" : " · yarın";
+	}
+
+	/** Test: çıkış saati paneli; */
+	@VisibleForTesting
+	void leaveForTest(boolean on) {
+		if (on) leaveOpen();
+		else leaveEnd();
 	}
 
 	/** Test: adımlar açık, {@code i}. adıma dokunulmuş (-1 kapat). */
@@ -3549,7 +3676,7 @@ public class NavFragment extends MainActivityFragment {
 						boolean plain = "Seçilen yer".equals(targetName);
 						naming = new YoldaSaved.Place(plain ? "" : targetName, d, plain ? "Haritada seçilen yer" : targetName);
 					}
-					stepping = tuning = false;
+					stepping = tuning = leaving = false;
 					refreshPreview();
 				});
 		if (at != null) b.setImageTintList(android.content.res.ColorStateList.valueOf(0xFFFFC44D));

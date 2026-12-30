@@ -11268,7 +11268,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				break;
 			}
 		}
-		if ((last == null) || (last.getRight() <= top.getWidth() - top.getPaddingRight() + dp(1))) return;
+		if ((last == null) || ((last.getRight() <= top.getWidth() - top.getPaddingRight() + dp(1)) && !squeezed(last))) return;
 		if ((wxChip != null) && (wxChip.getParent() == top) && !wxHidden) {
 			wxHidden = true;
 			YoldaLog.add("Deste: üst satır sığmadı, hava gizlendi");
@@ -11279,6 +11279,24 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			View sp = deckSpeedBox;
 			top.post(() -> sp.setVisibility(View.GONE));
 		}
+	}
+
+	@androidx.annotation.VisibleForTesting
+	public boolean headerCutForTest() {
+		LinearLayout top = topRow;
+		if ((top == null) || !top.isShown()) return false;
+		for (int i = 0; i < top.getChildCount(); i++) if (top.getChildAt(i).isShown() && squeezed(top.getChildAt(i))) return true;
+		return false;
+	}
+
+	/** Satırın sonuna sıkışıp içindekiler taşıyor mu (ana sayfa düğmesi gelince kapsülün sağ ucu düz kesiliyordu). */
+	private static boolean squeezed(View v) {
+		if (!(v instanceof ViewGroup g)) return false;
+		for (int i = 0; i < g.getChildCount(); i++) {
+			View c = g.getChildAt(i);
+			if ((c.getVisibility() != View.GONE) && (c.getRight() > g.getWidth() - g.getPaddingRight() + 1)) return true;
+		}
+		return false;
 	}
 
 	/** Üst satır ve başlıklardaki küçük hız göstergeleri (Temalar'da "Sade" dışındaki biçimler). */

@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Yolda: gömülü kurulum (Shizuku ile Play Store kaynağıyla yeniden kurma) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -1102,6 +1104,10 @@
         </receiver>
 
         <receiver android:name=".media.lib.AtvUpdateReceiver" />
+
+        <receiver
+            android:name="me.aap.fermata.ui.fragment.YoldaAlarm"
+            android:exported="false" />
 
         <provider
             android:name="me.aap.fermata.provider.FermataContentProvider"

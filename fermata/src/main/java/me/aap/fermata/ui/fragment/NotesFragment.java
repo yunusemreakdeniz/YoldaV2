@@ -129,7 +129,7 @@ public class NotesFragment extends MainActivityFragment {
 				rows.add(YoldaKit.row(ctx, R.drawable.yi_history, YoldaKit.WARN, r.text(),
 						hf.format(new Date(r.due())) + " · " + YoldaNotes.left(r.due(), now),
 						YoldaKit.round(ctx, R.drawable.yi_close, "Hatırlatmayı iptal et", YoldaKit.Kind.GHOST, 44, v -> {
-							YoldaNotes.removeReminder(ctx, r.due(), r.text());
+							YoldaAnswers.cancelReminder(ctx, r.due(), r.text());
 							YoldaStyle.toast(ctx, "Hatırlatma silindi (bu oturumda yine de çalabilir)");
 							render();
 						}), v -> YoldaSpeak.sayAlways(ctx, r.text())));

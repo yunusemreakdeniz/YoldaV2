@@ -13,7 +13,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.File;
-import java.util.Locale;
 
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.media.engine.BitmapCache;
@@ -52,12 +51,9 @@ public class FermataApplication extends NetSplitCompatApp {
 	protected void attachBaseContext(Context ctx) {
 		var ps = SharedPreferenceStore.create(ctx.getSharedPreferences("fermata", MODE_PRIVATE));
 		if (ps.hasPref(LOCALE)) {
-			var loc = MainActivityPrefs.Lang.get(ps.getIntPref(LOCALE)).locale;
-			var cfg = ctx.getResources().getConfiguration();
-			cfg.setLocale(loc);
-			Locale.setDefault(loc);
-			ctx = ctx.createConfigurationContext(cfg);
+			ctx = me.aap.fermata.ui.view.YoldaLocale.wrap(ctx, MainActivityPrefs.Lang.get(ps.getIntPref(LOCALE)).locale);
 		} else {
+			ctx = me.aap.fermata.ui.view.YoldaLocale.wrap(ctx, null);
 			preferenceStore = ps;
 		}
 		super.attachBaseContext(ctx);

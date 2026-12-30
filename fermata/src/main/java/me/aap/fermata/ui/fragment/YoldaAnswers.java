@@ -142,29 +142,64 @@ final class YoldaAnswers {
 
 	// ---- hatırlatıcı ----
 
-	private static final List<Runnable> reminders = new ArrayList<>();
-	private static final java.util.Map<Runnable, String> reminderMsg = new java.util.HashMap<>();
+	/** Kurulu hatırlatma: uygulama açıkken bu çalışır, kapalıyken {@link YoldaAlarm}. */
+	private record Rem(Context app, long due, String msg) implements Runnable {
+		@Override
+		public void run() {
+			synchronized (reminders) {
+				if (!reminders.remove(this)) return;
+			}
+			App.get().getHandler().removeCallbacks(this);
+			YoldaAlarm.cancel(app, due, msg);
+			YoldaNotes.removeReminder(app, due, msg);
+			YoldaLog.add("Hatırlatıcı: " + msg);
+			YoldaSpeak.wakeBeep();
+			me.aap.fermata.ui.view.YoldaStyle.toast(app, "⏰ " + msg);
+			YoldaAlarm.showIfHidden(app, msg);
+			App.get().getHandler().postDelayed(() -> YoldaSpeak.sayAlways(app, msg), 600);
+		}
+	}
+
+	private static final List<Rem> reminders = new ArrayList<>();
 	/** Park kartının hatırlatma metni (kartta bulunup iptal edilebilsin). */
 	static final String PARK_MSG = "Hatırlatma: Park süren doluyor";
 
 	/** Bu metinli bütün hatırlatmaları iptal et (kayıt ve kurulu zamanlayıcı). */
 	static void cancelReminder(Context ctx, String msg) {
-		for (YoldaNotes.Reminder r : YoldaNotes.reminders(ctx))
-			if (r.text().equals(msg)) YoldaNotes.removeReminder(ctx, r.due(), r.text());
+		for (YoldaNotes.Reminder r : YoldaNotes.reminders(ctx)) if (r.text().equals(msg)) cancelReminder(ctx, r.due(), msg);
+	}
+
+	/** Tek hatırlatmayı kaldır (kayıt, sayaç ve telefon alarmı). */
+	static void cancelReminder(Context ctx, long due, String msg) {
+		YoldaNotes.removeReminder(ctx, due, msg);
+		YoldaAlarm.cancel(ctx, due, msg);
 		synchronized (reminders) {
-			for (java.util.Iterator<Runnable> it = reminders.iterator(); it.hasNext(); ) {
-				Runnable r = it.next();
-				if (!msg.equals(reminderMsg.get(r))) continue;
+			reminders.removeIf(r -> {
+				if ((r.due != due) || !r.msg.equals(msg)) return false;
 				App.get().getHandler().removeCallbacks(r);
-				reminderMsg.remove(r);
-				it.remove();
-			}
+				return true;
+			});
 		}
+	}
+
+	/** Telefon alarmı çaldı: uygulama yaşıyorsa hatırlatma burada söylenir. */
+	static boolean fire(long due, String msg) {
+		Rem f = null;
+		synchronized (reminders) {
+			for (Rem r : reminders) if ((r.due == due) && r.msg.equals(msg)) f = r;
+		}
+		if (f == null) return false;
+		f.run();
+		return true;
 	}
 
 	static void remind(Context ctx, int min, String what) {
 		long due = System.currentTimeMillis() + min * 60_000L;
 		String msg = ((what == null) || what.isEmpty()) ? (min + " dakika doldu") : ("Hatırlatma: " + what);
+		remindAt(ctx, due, msg);
+	}
+
+	static void remindAt(Context ctx, long due, String msg) {
 		YoldaNotes.addReminder(ctx, due, msg); // Notlar kartında listelenir, uygulama kapanıp açılsa da kalır
 		schedule(ctx, due, msg);
 	}
@@ -179,23 +214,11 @@ final class YoldaAnswers {
 
 	private static void schedule(Context ctx, long due, String msg) {
 		Context app = ctx.getApplicationContext();
-		Runnable r = new Runnable() {
-			@Override
-			public void run() {
-				synchronized (reminders) {
-					if (!reminders.remove(this)) return;
-				}
-				YoldaNotes.removeReminder(app, due, msg);
-				YoldaLog.add("Hatırlatıcı: " + msg);
-				YoldaSpeak.wakeBeep();
-				me.aap.fermata.ui.view.YoldaStyle.toast(app, "⏰ " + msg);
-				App.get().getHandler().postDelayed(() -> YoldaSpeak.sayAlways(app, msg), 600);
-			}
-		};
+		Rem r = new Rem(app, due, msg);
 		synchronized (reminders) {
 			reminders.add(r);
-			reminderMsg.put(r, msg);
 		}
+		YoldaAlarm.set(app, due, msg);
 		App.get().getHandler().postDelayed(r, Math.max(0, due - System.currentTimeMillis()));
 	}
 
@@ -203,7 +226,10 @@ final class YoldaAnswers {
 		YoldaNotes.clearReminders(ctx);
 		synchronized (reminders) {
 			int n = reminders.size();
-			for (Runnable r : reminders) App.get().getHandler().removeCallbacks(r);
+			for (Rem r : reminders) {
+				App.get().getHandler().removeCallbacks(r);
+				YoldaAlarm.cancel(ctx, r.due, r.msg);
+			}
 			reminders.clear();
 			return n;
 		}

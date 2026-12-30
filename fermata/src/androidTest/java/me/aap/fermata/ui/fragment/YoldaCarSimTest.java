@@ -2544,6 +2544,23 @@ public class YoldaCarSimTest {
 				});
 				if (!near.isEmpty()) fails.add(nm + "_3adimlar: " + near);
 				onMain(a -> {
+					nav(a).leaveForTest(true);
+					return null;
+				});
+				android.os.SystemClock.sleep(700);
+				navShot(nm + "_3cikis", "PREVIEW", fails);
+				String leave = onMain(a -> {
+					View b = findPrefix(nav(a).overForTest(), "Vaktinde haber ver");
+					if (b == null) return "haber düğmesi yok: " + allText(nav(a).overForTest());
+					b.performClick();
+					String s = "";
+					if (YoldaNotes.reminders(ctx()).stream().noneMatch(r -> r.text().contains("varış") && YoldaAlarm.isSet(ctx(), r.due(), r.text()))) s = "hatırlatma telefona kurulmadı";
+					YoldaAnswers.cancelReminders(ctx());
+					a.yoldaBack();
+					return s + ("PREVIEW".equals(nav(a).modeForTest()) ? "" : " Geri çıkıştan önizlemeye dönmedi");
+				});
+				if (!leave.isEmpty()) fails.add(nm + "_3cikis: " + leave);
+				onMain(a -> {
 					nav(a).tuneForTest(false);
 					nav(a).alongForTest(ahead);
 					return null;
