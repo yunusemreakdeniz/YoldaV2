@@ -363,6 +363,10 @@ public final class YoldaRemote extends FrameLayout {
 		status = YoldaKit.one(c, "Araç ekranına bağlı", 13, false, t.muted);
 		ht.addView(status, new LinearLayout.LayoutParams(-1, -2));
 		hd.addView(ht, new LinearLayout.LayoutParams(0, -2, 1f));
+		View game = YoldaKit.round(c, R.drawable.yi_game, "Oyun", YoldaKit.Kind.GHOST, 48, v -> YoldaGame.open(phone));
+		LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(YoldaKit.dp(c, 48), YoldaKit.dp(c, 48));
+		gp.rightMargin = YoldaKit.dp(c, 8);
+		hd.addView(game, gp);
 		TextView phoneView = YoldaKit.pill(c, "Telefon", YoldaKit.Kind.GHOST, R.drawable.yi_phone, v -> {
 			dismissed = true;
 			YoldaLog.add("Kumanda: telefon görünümüne geçildi");

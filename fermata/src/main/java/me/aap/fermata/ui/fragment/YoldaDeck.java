@@ -46,6 +46,8 @@ public final class YoldaDeck {
 	public static final String TRAFFIC = "traffic", SPORTS = "sports";
 	/** Son depremler (EMSC, 300 km). */
 	public static final String QUAKE = "quake";
+	/** Araba oyunu (YoldaGame). */
+	public static final String GAME = "game";
 	public static final String RADAR = "radar";
 	/** Park yerleri (aracım). */
 	public static final String PARK = "park";
@@ -64,7 +66,7 @@ public final class YoldaDeck {
 	public static final String YT_CHANNEL = "ytch";
 	public static final String URL = "url";
 
-	static final String[] DEFAULT = {RESUME, YOUTUBE, MUSIC, PODCAST, MEDIA, TV, RADIO, FAVS, NAV, RADAR, PARK, TRIPS, WEATHER, PHARMACY, FUEL, FX, PRAYER, NEWS, STATUS, CHARGER, NOTES, QUICKMSG, CALENDAR, CARCARE, TRAFFIC, SPORTS, QUAKE, PHONE, CALLS, MIRROR, WEB, EQ, SETTINGS,
+	static final String[] DEFAULT = {RESUME, YOUTUBE, MUSIC, PODCAST, MEDIA, TV, RADIO, FAVS, NAV, RADAR, PARK, TRIPS, WEATHER, PHARMACY, FUEL, FX, PRAYER, NEWS, STATUS, CHARGER, NOTES, QUICKMSG, CALENDAR, CARCARE, TRAFFIC, SPORTS, QUAKE, GAME, PHONE, CALLS, MIRROR, WEB, EQ, SETTINGS,
 			ADD};
 	private static final char FIELD = '\u001F';
 	private static final char RECORD = '\u001E';
@@ -166,6 +168,7 @@ public final class YoldaDeck {
 			case "medya", "videolarım", "videolar", "fotoğraflar", "fotoğraflarım", "galeri" -> MEDIA;
 			case "trafik", "yol durumu", "eve ne kadar", "işe ne kadar" -> TRAFFIC;
 			case "spor", "maç", "maçlar", "skor", "skorlar", "futbol", "süper lig" -> SPORTS;
+			case "oyun", "araba oyunu", "yarış", "araba yarışı", "yarış oyunu" -> GAME;
 			case "deprem", "depremler", "son depremler", "deprem listesi" -> QUAKE;
 			case "takvim", "ajanda", "etkinlik", "etkinlikler", "toplantı", "toplantılar" -> CALENDAR;
 			case "bakım", "araç bakımı", "muayene", "sigorta", "kasko" -> CARCARE;
@@ -231,6 +234,7 @@ public final class YoldaDeck {
 			case TRAFFIC -> "Trafik";
 			case SPORTS -> "Spor";
 			case QUAKE -> "Son depremler";
+			case GAME -> "Oyun";
 			case PODCAST -> "Podcast";
 			case MEDIA -> "Medya";
 			case CARCARE -> "Araç bakımı";
@@ -275,6 +279,7 @@ public final class YoldaDeck {
 			case FX -> "Kurlar";
 			case FUEL -> "Fiyatlar";
 			case PARK -> "Kaydet";
+			case GAME -> "Yarış";
 			default -> shortNote(type);
 		};
 	}
@@ -295,6 +300,7 @@ public final class YoldaDeck {
 			case TRAFFIC -> "Ev ve iş yolu";
 			case SPORTS -> "Maçlar";
 			case QUAKE, CHARGER -> "Yakındakiler";
+			case GAME -> "Yarış ve sürüş";
 			case MEDIA -> "Telefondakiler";
 			case PODCAST -> "Bölümler";
 			case CALENDAR -> "Etkinlikler";

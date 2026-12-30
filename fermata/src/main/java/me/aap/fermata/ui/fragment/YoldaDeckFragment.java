@@ -5368,7 +5368,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	static final String[] LATE = {YoldaDeck.RESUME, YoldaDeck.FAVS, YoldaDeck.WEATHER, YoldaDeck.PHARMACY,
-			YoldaDeck.RADAR, YoldaDeck.CALLS, YoldaDeck.TRIPS, YoldaDeck.PARK, YoldaDeck.FUEL, YoldaDeck.EQ, YoldaDeck.FX, YoldaDeck.PRAYER, YoldaDeck.NEWS, YoldaDeck.STATUS, YoldaDeck.CHARGER, YoldaDeck.NOTES, YoldaDeck.QUICKMSG, YoldaDeck.CALENDAR, YoldaDeck.CARCARE, YoldaDeck.PODCAST, YoldaDeck.MEDIA, YoldaDeck.TRAFFIC, YoldaDeck.SPORTS, YoldaDeck.QUAKE};
+			YoldaDeck.RADAR, YoldaDeck.CALLS, YoldaDeck.TRIPS, YoldaDeck.PARK, YoldaDeck.FUEL, YoldaDeck.EQ, YoldaDeck.FX, YoldaDeck.PRAYER, YoldaDeck.NEWS, YoldaDeck.STATUS, YoldaDeck.CHARGER, YoldaDeck.NOTES, YoldaDeck.QUICKMSG, YoldaDeck.CALENDAR, YoldaDeck.CARCARE, YoldaDeck.PODCAST, YoldaDeck.MEDIA, YoldaDeck.TRAFFIC, YoldaDeck.SPORTS, YoldaDeck.QUAKE, YoldaDeck.GAME};
 
 	/** Sonradan eklenen sabit kartlar (Navigasyon, Yansıtma…) eski kurulumların destesine bir kez eklenir. */
 	private void addLateCards(Context ctx) {
@@ -8034,6 +8034,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			case YoldaDeck.TRAFFIC -> mapOr(ctx, a, c, () -> specTraffic(ctx, a));
 			case YoldaDeck.SPORTS -> sportsOr(ctx, c);
 			case YoldaDeck.QUAKE -> mapOr(ctx, a, c, () -> specQuake(ctx));
+			case YoldaDeck.GAME -> specGame(a);
 			case YoldaDeck.PHONE -> specPhone(ctx, a);
 			case YoldaDeck.CALLS -> specCalls(ctx, a);
 			case YoldaDeck.MIRROR -> specMirror(ctx, a, c);
@@ -10180,6 +10181,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 	}
 
+	private Spec specGame(MainActivityDelegate a) {
+		Spec s = new Spec("OYUN");
+		s.act("Oyna", R.drawable.yi_play, true, "Oyunu aç", v -> YoldaGame.open(a));
+		return s;
+	}
+
 	private Spec specQuake(Context ctx) {
 		List<YoldaQuake.Quake> qs = YoldaQuake.cached();
 		Spec s = new Spec(qs.isEmpty() ? "SON DEPREMLER" : "SON DEPREM · 300 KM");
@@ -11593,6 +11600,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			case YoldaDeck.TRAFFIC -> new Look(0xFFFCD34D, 0xFFB45309, R.drawable.yi_traffic, true, "TRAFİK", trafficLine());
 			case YoldaDeck.SPORTS -> new Look(0xFF6EE7B7, 0xFF065F46, R.drawable.yi_star, true, "SPOR · SÜPER LİG", sportsLine());
 			case YoldaDeck.QUAKE -> new Look(0xFFFDBA74, 0xFF9A3412, R.drawable.yi_quake, true, "SON DEPREMLER · 300 KM", quakeLine());
+			case YoldaDeck.GAME -> new Look(0xFF7CC7F2, 0xFF1E3A8A, R.drawable.yi_game, true, "OYUN", "Yarış ya da sakin sürüş · Tokyo, orman, sahil, kar");
 			case YoldaDeck.MEDIA -> new Look(0xFFF9A8D4, 0xFF9D174D, R.drawable.yi_movie, true, "MEDYA", mediaLine());
 			case YoldaDeck.PODCAST -> new Look(0xFFC4B5FD, 0xFF5B21B6, R.drawable.yi_mic, true, "PODCAST", podcastLine());
 			case YoldaDeck.CALENDAR -> new Look(0xFF93C5FD, 0xFF1D4ED8, R.drawable.yi_list, true, "TAKVİM", calendarLine());
@@ -12247,6 +12255,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 							getResources().getConfiguration().fontScale)))));
 			case YoldaDeck.TRAFFIC -> trafficCardContent(ctx, a, fz);
 			case YoldaDeck.QUAKE -> quakeCardContent(ctx);
+			case YoldaDeck.GAME -> gameCardContent(ctx, a);
 			case YoldaDeck.SPORTS -> sportsCardContent(ctx, c);
 			case YoldaDeck.MEDIA -> mediaCardContent(ctx, a, tile);
 			case YoldaDeck.PODCAST -> podcastCardContent(ctx, a, tile);
@@ -12510,6 +12519,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Araç bakım kartı: her kalem: kalan gün (7 gün kala vurgulu), dokun → tarihi gir */
+	/** Oyun kartı: tek düğme, oyun kendi ekranında açılır. */
+	private View gameCardContent(Context ctx, MainActivityDelegate a) {
+		LinearLayout row = hrow(ctx);
+		row.addView(chipBtn(ctx, "Oyna", v -> YoldaGame.open(a)), chipLp());
+		return scroll(ctx, row);
+	}
+
 	private View carCareCardContent(Context ctx, YoldaDeck.Card c) {
 		LinearLayout row = hrow(ctx);
 		long now = System.currentTimeMillis();
@@ -13096,6 +13112,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 			case YoldaDeck.RADAR -> a.showFragment(R.id.yolda_radar_fragment);
 			case YoldaDeck.PARK -> a.showFragment(R.id.yolda_park_fragment);
+			case YoldaDeck.GAME -> YoldaGame.open(a);
 			case YoldaDeck.FUEL -> a.showFragment(R.id.yolda_fuel_fragment);
 			case YoldaDeck.EQ -> a.showFragment(R.id.yolda_eq_fragment); // kendi sayfası: hazır ayarlar ve bant ayarları
 			case YoldaDeck.STATUS -> a.showFragment(R.id.yolda_status_fragment);

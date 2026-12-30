@@ -1257,6 +1257,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	@Override
 	public void onBackPressed() {
+		if (me.aap.fermata.ui.fragment.YoldaGame.onBack(this)) return;
 		if (me.aap.fermata.ui.fragment.YoldaRemote.onBack(this)) return; // telefon kumandası: arkadaki sayfa kapanmasın
 		if (me.aap.fermata.ui.view.YoldaNowPlaying.close(this)) return; // önce "Şimdi çalıyor" kapanır
 		BodyLayout b = getBody();

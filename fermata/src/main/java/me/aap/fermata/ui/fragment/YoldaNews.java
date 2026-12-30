@@ -8,6 +8,10 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(463, "30 Aralık", List.of("Yeni kart: Oyun. Corolla ile yarış ya da yarışsız, bitmeyen sürüş; Tokyo, orman, Ege sahili ve kar geçidi, hava ve gün senin seçimin",
+					"Yarış 2, 5, 10 tur ya da dört yarışlık kupa. Uzun yolda sekiz kilometrede bir yer, hava ve gün değişir. Plakanı garajda yaz",
+					"Araç ekranında araba giderken oyun, arabanın hızıyla ve dışarıdaki havayla akan sakin bir sahneye döner; dokunmak gerekmez. Durunca oynanır",
+					"Yolcu telefondaki kumandadan oynar: araba duruyorsa telefon direksiyon olur ve oyun araç ekranındadır, araba giderken oyun telefonda kalır")),
 			new Note(462, "30 Aralık", List.of("Aracın yeri artık hep kaydediliyor: Yolda araç ekranında açılmasa, radar uyarıları kapalı olsa ya da sistem uygulamayı kapatsa da. Android Auto kullanmıyorsan arabanın Bluetooth'u kesilince kaydedilir",
 					"İnerken konum alınamadıysa Yolda'yı açtığında tamamlanır; kesin değilse \"Aracın bu çevrede\" yazar",
 					"İndirilen haritalar (Navigasyon > Seçenekler): istediğin şehri ya da yeri 10, 25 veya 40 km çevresiyle indir; birden çok bölge tut, haritada sınırını gör, yenile, sil. İndirme üç kat hızlı")),

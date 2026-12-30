@@ -1,0 +1,9 @@
+<!doctype html><body style="margin:0;background:#111"><script type="importmap">{"imports":{"three":"../lib/package/build/three.module.min.js","three/addons/":"../lib/package/examples/jsm/"}}</script><script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const Q=Object.fromEntries(new URLSearchParams(location.search)),r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(devicePixelRatio);r.setSize(innerWidth,innerHeight);r.toneMapping=T.ACESFilmicToneMapping;document.body.append(r.domElement);
+const s=new T.Scene();s.background=new T.Color(0x39424c);s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.03).texture;const c=new T.PerspectiveCamera(24,innerWidth/innerHeight,.1,100),d=new T.DirectionalLight(0xffffff,2);d.position.set(3,6,5);s.add(d);
+const L=new GLTFLoader();L.setMeshoptDecoder(MeshoptDecoder);const g=await L.loadAsync(Q.f);const o=g.scene;o.updateMatrixWorld(true);let b=new T.Box3().setFromObject(o),z=b.getSize(new T.Vector3());console.log(Q.f,z.toArray().map(v=>v.toFixed(2)).join(' '),b.min.toArray().map(v=>v.toFixed(2)).join(' '));
+const k=4.63/Math.max(z.x,z.z);o.scale.multiplyScalar(k);b=new T.Box3().setFromObject(o);const m=b.getCenter(new T.Vector3());o.position.x-=m.x;o.position.z-=m.z;o.position.y-=b.min.y;const G=new T.Group();G.add(o);if(z.x>z.z)G.rotation.y=Math.PI/2;const P=new T.Group();P.add(G);s.add(P);P.rotation.y=+(Q.a||0);
+if(Q.kat)o.traverse(q=>{if(q.isMesh){q.visible=q.material.name===Q.kat}});
+c.position.set(0,+(Q.y||1.6),12);c.lookAt(0,.7,0);r.render(s,c);document.title='ok';
+</script>

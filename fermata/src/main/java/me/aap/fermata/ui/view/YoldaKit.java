@@ -1061,6 +1061,7 @@ public final class YoldaKit {
 			case "favs" -> new int[]{0xFFFACC15, 0xFFB45309};
 			case "sports" -> new int[]{0xFF6EE7B7, 0xFF065F46};
 			case "quake" -> new int[]{0xFFFDBA74, 0xFF9A3412};
+			case "game" -> new int[]{0xFF7CC7F2, 0xFF1E3A8A};
 			case "media" -> new int[]{0xFFF9A8D4, 0xFF9D174D};
 			case "podcast" -> new int[]{0xFFC4B5FD, 0xFF5B21B6};
 			case "calendar" -> new int[]{0xFF93C5FD, 0xFF1D4ED8};

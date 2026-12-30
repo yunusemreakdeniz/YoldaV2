@@ -1,0 +1,12 @@
+<!doctype html><meta charset=utf-8><body style="margin:0;background:#555">
+<script type=importmap>{"imports":{"three":"../lib/package/build/three.module.min.js","three/addons/":"../lib/package/examples/jsm/"}}</script>
+<script type=module>
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const q=Object.fromEntries(new URLSearchParams(location.search));let sd=5;const R=(a,b)=>{sd=sd*16807%2147483647;return a+(b-a)*sd/2147483647};
+try{const g=await new GLTFLoader().loadAsync('../indir/t_grass_medium_01/m.gltf'),L=new T.TextureLoader(),al=await L.loadAsync('../indir/t_grass_medium_01/a.png'),mp=await L.loadAsync('../indir/t_grass_medium_01/'+(q.kuru?'kuru.jpg':'textures/grass_medium_01_diff_1k.jpg'));al.flipY=mp.flipY=false;mp.colorSpace=T.SRGBColorSpace;mp.anisotropy=8;
+const m=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{m:{value:mp},a:{value:al}},vertexShader:'varying vec2 u;varying float h,z;void main(){u=uv;vec4 p=modelMatrix*vec4(position,1.);h=p.y;z=p.z;gl_Position=projectionMatrix*viewMatrix*p;}',fragmentShader:'uniform sampler2D m,a;varying vec2 u;varying float h,z;void main(){if(texture2D(a,u).r<.4)discard;vec3 c=texture2D(m,u).rgb;c*=mix(.35,1.1,smoothstep(0.,.2,h))*mix(.7,1.05,smoothstep(-.12,.12,z));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'});
+const s=new T.Scene(),ms=[];g.scene.traverse(o=>{if(o.isMesh)ms.push(o)});const W=1.0;
+for(let i=0;i<170;i++){const tall=i%3,o0=ms.filter(o=>tall?/tall|mid/.test(o.name):/large|small|mid/.test(o.name)),o=new T.Mesh(o0[Math.floor(R(0,o0.length))].geometry,m);const x=R(-.40,.40);o.position.set(x,-.01,R(-.12,.12));o.rotation.y=R(0,6.28);const k=R(.75,1.35)*(1-Math.pow(Math.abs(x)/.42,4)*.6);o.scale.set(k,k*(tall?1.15:1),k);s.add(o)}
+const w=1024,h=384,SS=3,r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true,premultipliedAlpha:false});r.setSize(w*SS,h*SS);r.setClearColor(0,0);const c=new T.OrthographicCamera(-W/2,W/2,W*h/w,0,.1,10);c.position.set(0,0,3);r.render(s,c);
+const o=document.createElement('canvas');o.width=w;o.height=h;const x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(r.domElement,0,0,w,h);window.cikti=o.toDataURL();document.body.append(o);document.title='ok'}catch(e){console.log('HATA '+e.stack);document.title='ok'}
+</script>

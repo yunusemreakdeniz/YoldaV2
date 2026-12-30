@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#111;overflow:hidden}</style><script type=importmap>{"imports":{"three":"../lib/package/build/three.module.min.js","three/addons/":"../lib/package/examples/jsm/"}}</script>
+<script type=module>
+import * as T from 'three';import {car} from './araba_d.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(1600,1000);document.body.append(r.domElement);r.toneMapping=T.ACESFilmicToneMapping;const s=new T.Scene();s.background=new T.Color(0x2a3038);
+s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.03).texture;s.environmentIntensity=.8;const c=car(0xc8ced4);s.add(c);const f=new T.Mesh(new T.PlaneGeometry(40,40),new T.MeshStandardMaterial({color:0x39414a,roughness:.5}));f.rotation.x=-Math.PI/2;s.add(f);
+r.autoClear=false;r.setScissorTest(true);[[3.6,1.5,-5.2],[4.2,1.5,4.6],[7.5,.9,0],[0,1.6,-7]].forEach((p,i)=>{const x=i%2*800,y=(1-(i>>1))*500;r.setViewport(x,y,800,500);r.setScissor(x,y,800,500);const k=new T.PerspectiveCamera(32,1.6,.1,100);k.position.set(...p);k.lookAt(0,.62,0);r.clear();r.render(s,k)});document.title='ok';
+</script>

@@ -1,0 +1,7 @@
+Oyunun kaynakları
+- "2023 Toyota Corolla Hybrid" (araba.bin) — tonielpro520, CC BY 4.0, https://sketchfab.com/3d-models/2023-toyota-corolla-hybrid-cd2f6b34664442ad906a40bd00136881 (sadeleştirildi, malzemeleri yenilendi)
+- three.js — MIT, © three.js authors
+- meshoptimizer — MIT, © Arseny Kapoulkine
+- Ağaç, ot, zemin ve gökyüzü görselleri — Poly Haven, CC0
+- Simgeler — Material Symbols Rounded, Google, Apache 2.0
+Oyunun kendi kodu Yolda ile aynı lisanstadır (GPLv3).

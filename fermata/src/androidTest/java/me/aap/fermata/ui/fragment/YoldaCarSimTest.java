@@ -4844,6 +4844,96 @@ public class YoldaCarSimTest {
 	 */
 	@Test
 	public void tekCam() {
+		tekCamDene();
+	}
+
+	/** Oyun sayfasında betik çalıştırıp yanıtını bekler. */
+	private String oyunJs(String js) {
+		java.util.concurrent.atomic.AtomicReference<String> out = new java.util.concurrent.atomic.AtomicReference<>();
+		onMain(a -> {
+			YoldaGame g = YoldaGame.find(a);
+			android.webkit.WebView w = (g == null) ? null : g.webForTest();
+			if (w != null) w.evaluateJavascript(js, out::set);
+			return null;
+		});
+		waitFor(20_000, () -> out.get() != null);
+		return String.valueOf(out.get());
+	}
+
+	private boolean oyunBekle(String ekran, long ms) {
+		return waitFor(ms, () -> oyunJs("window.yolda?yolda.durum():''").contains("\\\"e\\\":\\\"" + ekran + "\\\""));
+	}
+
+	/**
+	 * Oyun: garaj açılır, yarış başlar; araba hareket edince araç ekranında sakin sahneye döner, geri tuşuyla kapanır.
+	 * Araç bağlıyken telefonda "Araç ekranında" seçilince direksiyon ekranı gelir, düğmeleri en az 48 dp.
+	 */
+	@Test
+	public void oyun() {
+		try {
+			carSize("800x384");
+			setCarView("tek");
+			if (scenario != null) scenario.close();
+			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			waitIdle(6000);
+			YoldaGame.rolForTest = "arac";
+			onMain(a -> {
+				YoldaGame.open(a);
+				return null;
+			});
+			assertTrue("Oyun açılmadı: " + YoldaGame.stateForTest(), waitFor(60_000, () -> "hazır".equals(YoldaGame.stateForTest())));
+			boolean garaj = oyunBekle("garaj", 120_000);
+			shot("oyun_garaj");
+			assertTrue("Garaj gelmedi: " + oyunJs("document.body.innerText"), garaj);
+			String kucuk = oyunJs("[...document.querySelectorAll('#ui button')].map(b=>[b.getAttribute('aria-label')||b.innerText,b.getBoundingClientRect()]).filter(x=>x[1].height<47.5&&x[1].width>0).map(x=>x[0]).join()");
+			oyunJs("yolda.komut('basla','')");
+			boolean sur = oyunBekle("oyun", 240_000);
+			android.os.SystemClock.sleep(6000);
+			shot("oyun_yaris");
+			assertTrue("Yarış başlamadı", sur);
+			YoldaGame.speedForTest = 60;
+			boolean canli = oyunBekle("canli", 240_000);
+			android.os.SystemClock.sleep(6000);
+			shot("oyun_canli");
+			assertTrue("Araba giderken sakin sahneye geçmedi", canli);
+			assertTrue("Gösterge arabanın hızını göstermeli: " + oyunJs("document.getElementById('hz').textContent"),
+					waitFor(60_000, () -> oyunJs("document.getElementById('hz').textContent").matches("\"(5[7-9]|6[0-2])\"")));
+			onMain(a -> {
+				a.onBackPressed();
+				return null;
+			});
+			assertTrue("Geri tuşu oyunu kapatmadı", waitFor(10_000, () -> onMain(a -> YoldaGame.find(a) == null)));
+			YoldaGame.speedForTest = 0;
+			YoldaGame.rolForTest = "yolcu";
+			onMain(a -> {
+				YoldaGame.open(a);
+				return null;
+			});
+			assertTrue("Yolcu ekranı gelmedi", oyunBekle("garaj", 120_000));
+			oyunJs("document.querySelector('[data-s=\"yer:arac\"]').click()");
+			oyunJs("document.querySelector('[data-a=sec]').click()");
+			android.os.SystemClock.sleep(2500);
+			shot("oyun_harita");
+			oyunJs("document.querySelector('[data-a=basla]').click()");
+			boolean kum = oyunBekle("kumanda", 20_000);
+			android.os.SystemClock.sleep(1500);
+			shot("oyun_kumanda");
+			assertTrue("Direksiyon ekranı gelmedi", kum);
+			assertEquals("48 dp altı düğme", "\"\"", kucuk);
+		} finally {
+			YoldaGame.rolForTest = null;
+			YoldaGame.speedForTest = -1;
+			YoldaIdle.run(scenario, a -> a.getActivityDelegate().onSuccess(d -> {
+				YoldaGame g = YoldaGame.find(d);
+				if (g != null) g.close();
+			}));
+			shell("wm size reset");
+			shell("wm density reset");
+		}
+	}
+
+	private void tekCamDene() {
 		List<String> fails = new ArrayList<>();
 		android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(300, 300, android.graphics.Bitmap.Config.ARGB_8888);
 		new android.graphics.Canvas(bm).drawColor(0xFFB4452F);

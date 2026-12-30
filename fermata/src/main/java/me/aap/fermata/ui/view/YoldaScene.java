@@ -777,6 +777,41 @@ public final class YoldaScene extends Drawable {
 			penP(2.2, W, .95);
 			return;
 		}
+		if (s.equals("game")) { // ufka giden yol ve önümüzdeki araba
+			glow(0, -18, 70, 0xFFFFC98A, .95);
+			circ(0, -18, 11, 0xFFFFF1D6, 1);
+			hills(4, 14, 3, mix(B, 0xFF08070B, .35), .9);
+			mv(-9, -6);
+			ln(9, -6);
+			ln(104, 74);
+			ln(-104, 74);
+			cl();
+			fillP(0xFF12161C, .96);
+			seg(-9, -6, -104, 74, 1.8, W, .75);
+			seg(9, -6, 104, 74, 1.8, W, .75);
+			for (int i = 0; i < 7; i++) { // akan şerit çizgileri
+				double q = frac(i / 7.0 + t * .5), y0 = -6 + 80 * q * q, y1 = -6 + 80 * (q + .06) * (q + .06);
+				seg(0, y0, 0, Math.min(74, y1), .5 + 4 * q, W, .85);
+			}
+			double x = 24 + 5 * sin(t * .7), y = 40 + .8 * sin(t * 5);
+			ink(0xFF000000, .5);
+			c.drawOval((float) (x - 27), (float) (y + 11), (float) (x + 27), (float) (y + 20), p);
+			mv(x - 15, y - 17);
+			ln(x + 15, y - 17);
+			ln(x + 21, y - 3);
+			ln(x - 21, y - 3);
+			cl();
+			fillP(0xFF0C1118, 1);
+			penP(1.8, 0xFFF2F5F8, 1);
+			box(x - 24, y - 4, 48, 17, 5, 0xFFF2F5F8, 1);
+			box(x - 23, y + 9, 46, 6, 3, 0xFF14181E, 1);
+			box(x - 8, y + 3, 16, 5, 1.4, 0xFFFFFFFF, 1);
+			for (int e = -1; e <= 1; e += 2) {
+				box(x + e * 16 - 6.5, y - 1, 13, 4, 2, 0xFFFF3B3B, 1);
+				glow(x + e * 17, y + 1, 13, 0xFFFF3B3B, .8);
+			}
+			return;
+		}
 		if (s.equals("sports")) { // projektörler ve top
 			for (int e = -1; e <= 1; e += 2) for (int i = 0; i < 3; i++) {
 				double x = e * 98, y = -66 + i * 7, a = sin(t * .6 + i + e) * 8;

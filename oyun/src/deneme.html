@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf-8><div id=o style="width:400px;height:200px"></div><script type=importmap>{"imports":{"three":"../lib/package/build/three.module.min.js","three/addons/":"../lib/package/examples/jsm/"}}</script>
+<script type=module>
+import {Oyun} from './oyun.js';const g=new Oyun(document.getElementById('o'));g.boy();
+try{for(const [h,hv,z] of [['tokyo','yagmur','orta'],['orman','acik','orta'],['sahil','acik','zor'],['kar','kar','kolay']])for(const mod of ['yaris','surus']){
+ const o={harita:h,hava:hv,saat:'gunduz',mod,zor:z};await g.yukle(o);g.basla(o);let ol=[];g.olay=(n,v)=>ol.push(n+(typeof v=='number'?v.toFixed(1):''));const m=g.cars[0];let dis=0,carp=0,maxv=0,maxpsi=0,maxkay=0,t=0,ats=0,oy=null,oh=null,sic=0,nan=0,dv=0;
+ for(;t<420&&g.hal!='bitti';t+=1/120){ // sürücü: ileriye bakar, viraja göre fren
+  let kk=0;for(let j=0;j<14;j++)kk=Math.max(kk,Math.abs(g.Y.K[(Math.floor(m.s/g.Y.d)+j*3+g.Y.N)%g.Y.N]));const vt=Math.min(mod=='yaris'?70:g.limit/3.6,Math.sqrt(9.2*g.tut/Math.max(.001,kk)));
+  let xt=mod=='yaris'?0:m.x>0?g.H.w/4:g.H.w/4;for(const c of g.cars)if(!c.me&&!c.ters){const d=(c.s-m.s+g.Y.L*1.5)%g.Y.L-g.Y.L/2;if(d>0&&d<8+m.v*.6&&Math.abs(c.x-m.x)<2){if(mod=='yaris')xt=c.x>0?c.x-2.8:c.x+2.8;else dv=c.v}}
+  g.Y.at(m.s);const w=g.Y.k*m.v+((m.x-xt)*.06-m.psi)*2.6;g.in.steer=Math.max(-1,Math.min(1,-w*Math.max(6,m.v)/13.5));let hed=vt;if(mod=='surus'){let on=99;for(const c of g.cars)if(!c.me&&!c.ters){const d=(c.s-m.s+g.Y.L*1.5)%g.Y.L-g.Y.L/2;if(d>0&&d<10+m.v&&Math.abs(c.x-m.x)<1.9)hed=Math.min(hed,c.v-(d<12?3:0))}}
+  g.in.fren=m.v>hed+1?1:0;g.in.gas=m.v<hed?1:0;g.in.guc=mod=='yaris'&&g.guc>.5?1:0;
+  const c0=g.carpma;g.step(1/120);if(!c0&&g.carpma)carp++;if(m.dis)dis+=1/120;maxv=Math.max(maxv,m.v);maxpsi=Math.max(maxpsi,Math.abs(m.psi));maxkay=Math.max(maxkay,Math.abs(m.kay||0));if(!isFinite(m.x+m.v+m.s+m.psi))nan=1;
+  if(Math.round(t*120)%2==0){g.yerlestir(1/60);const y=m.c.rotation.y,p=m.c.position;if(oy!=null){let d=Math.abs(y-oy);d=Math.min(d,6.2832-d);const h=p.distanceTo(oh);if(h>m.v/60+.45||d>.09)sic++}oy=y;(oh||=p.clone()).copy(p)}
+  if(mod=='surus'&&t>150)break}
+ console.log(h,mod,z,'süre',t.toFixed(0),'hal',g.hal,JSON.stringify(g.bitis),'maxkm',(maxv*3.6)|0,'yoldışı',dis.toFixed(1),'çarpma',carp,'kayma',maxkay.toFixed(2),'açı',maxpsi.toFixed(2),'sıçrama',sic,'NaN',nan,'puan',g.puan|0,'kat',g.kat,ol.filter(x=>x!='carp').join(','),'rakip tur',g.cars.filter(c=>!c.me&&!c.ters).map(c=>(c.lap+c.s/g.Y.L).toFixed(2)).join(' '))
+}}catch(e){console.log('HATA',e.stack)}document.title='ok'</script>
