@@ -4936,7 +4936,8 @@ public class YoldaCarSimTest {
 			});
 			assertTrue("Oyun açılmadı: " + YoldaGame.stateForTest(), waitFor(60_000, () -> "hazır".equals(YoldaGame.stateForTest())));
 			boolean garaj = oyunBekle("garaj", 120_000);
-			android.os.SystemClock.sleep(4000); // ilk kare çizilsin
+			assertTrue("Oyunun ilk karesi gelmedi", waitFor(60_000, () -> onMain(a -> (YoldaGame.find(a) != null) && YoldaGame.find(a).drawnForTest())));
+			android.os.SystemClock.sleep(4000);
 			shot("oyun_garaj");
 			assertTrue("Garaj gelmedi: " + oyunJs("document.body.innerText"), garaj);
 			String kucuk = oyunJs("[...document.querySelectorAll('#ui button')].map(b=>[b.getAttribute('aria-label')||b.innerText,b.getBoundingClientRect()]).filter(x=>x[1].height<47.5&&x[1].width>0).map(x=>x[0]).join()");

@@ -361,7 +361,15 @@ public final class YoldaGame extends FrameLayout {
 		public void onPageFinished(WebView v, String url) {
 			if (v != web) return;
 			ready = true;
-			note.setVisibility(GONE);
+			v.postVisualStateCallback(1, new WebView.VisualStateCallback() { // sayfa çizilene dek "açılıyor" yazısı durur, boş ekran görünmez
+				@Override
+				public void onComplete(long id) {
+					if (v == web) note.setVisibility(GONE);
+				}
+			});
+			postDelayed(() -> { // haber gelmezse de yazı oyunun üstünde kalmasın
+				if (v == web) note.setVisibility(GONE);
+			}, 15_000);
 			js("yolda.arac(" + speed() + ",'" + sky(YoldaWeather.cachedNow()) + "','" + time() + "')");
 			String p = pending;
 			pending = null;
@@ -494,6 +502,11 @@ public final class YoldaGame extends FrameLayout {
 		YoldaGame c = carRef.get(), p = phoneRef.get();
 		YoldaGame g = ((c != null) && c.isAttachedToWindow()) ? c : p;
 		return (g == null) ? "yok" : g.failed ? "olmadı" : g.ready ? "hazır" : "yükleniyor";
+	}
+
+	@VisibleForTesting
+	boolean drawnForTest() {
+		return note.getVisibility() == GONE;
 	}
 
 	@Nullable
