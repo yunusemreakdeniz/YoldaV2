@@ -146,17 +146,18 @@ function kumGonder(t) {
 window.yolda = {
 	arac(hiz, hava, saat) {
 		A.hiz = hiz; if (GOK[hava]) A.hava = hava; if (SAAT[saat]) A.saat = saat; if (ROL !== 'arac') return; A.dz = hiz < 3 ? A.dz + 1 : 0;
+		const n = performance.now(); if (n - (this.at || 0) > 600 && ekran !== 'yukle') this.tik = (this.tik || 0) + 1; this.at = n;
 		ui.classList.toggle('kilit', hiz >= 8 && ekran !== 'canli'); // araba giderken araç ekranına dokunarak oynanmaz
 		if (hiz >= 8 && ekran && ekran !== 'canli' && ekran !== 'yukle' && !((ekran === 'oyun' || ekran === 'bitti') && this.yolcu())) { canliAc(); return; }
 		g.gercek = ekran === 'canli' ? hiz : null; if (ekran === 'canli') { g.o.hiz = Math.max(0, hiz) / 3.6; const o = $('#oyna'); if (o) o.hidden = A.dz < 4; const c = $('#cy'); if (c) c.textContent = A.dz >= 4 ? 'araban duruyor' : 'arabanla birlikte gidiyor'; }
 	},
 	/** Gerçek arabanın hızı (km/sa) ve dönüşü (derece/sn, sağa artı): saniyede bir, konum geldikçe. */
 	hareket(h, d) { if (ekran !== 'canli' || !g.o) return; A.hiz = h; g.gercek = h; g.o.hiz = Math.max(0, h) / 3.6; g.o.don = -d / 57.3; },
-	/** Yolcunun telefonunda kumanda açık mı (açıkken durmadan haber verir). */
-	yolcu() { return !!this.yo && performance.now() - this.yo < 4000; },
-	gir(s, f, gz, u) { this.yo = performance.now(); if (ekran !== 'oyun') return; g.in = {steer: s, fren: f, gas: gz, guc: u}; this.son = this.yo; if (!ui.classList.contains('uzak')) ui.classList.add('uzak'); },
+	/** Yolcunun telefonunda kumanda açık mı (açıkken durmadan haber verir). Dört sessiz saniye sayılır; harita yüklenirken donan ekran sayılmaz. */
+	yolcu() { return !!this.yo && this.tik < 4; },
+	gir(s, f, gz, u) { this.yo = performance.now(); this.tik = 0; if (ekran !== 'oyun') return; g.in = {steer: s, fren: f, gas: gz, guc: u}; this.son = this.yo; if (!ui.classList.contains('uzak')) ui.classList.add('uzak'); },
 	komut(k, v) {
-		this.yo = performance.now(); if (ekran === 'yukle') { if (k === 'basla') this.bek = v; return; } if (ekran === 'canli' && k !== 'basla') { if (k === 'cam') kamera(); return; }
+		this.yo = performance.now(); this.tik = 0; if (ekran === 'yukle') { if (k === 'basla') this.bek = v; return; } if (ekran === 'canli' && k !== 'basla') { if (k === 'cam') kamera(); return; }
 		if (ekran === 'canli') Object.assign(S, oku('sec', {}), {cam: S.cam});
 		if (k === 'basla') { if (v) { Object.assign(S, JSON.parse(v), {cam: S.cam}); kaydet(); } if (dur) { dur = false; } basla(); } else if (k === 'dur') durakla(); else if (k === 'cam') kamera(); else if (k === 'garaj') { dur = false; garaj(); }
 	},
