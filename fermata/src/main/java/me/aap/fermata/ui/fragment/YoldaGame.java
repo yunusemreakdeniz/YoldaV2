@@ -69,7 +69,7 @@ public final class YoldaGame extends FrameLayout {
 	private int oldOrientation = Integer.MIN_VALUE;
 	@Nullable
 	private WebView web;
-	private boolean ready, failed;
+	private boolean ready, failed, carWasOpen;
 	private static int lastSpeed = -1;
 	private static long lastSpeedAt;
 	private final Runnable second = new Runnable() {
@@ -86,6 +86,9 @@ public final class YoldaGame extends FrameLayout {
 		public void run() {
 			if (!isAttachedToWindow()) return;
 			YoldaGame c = carRef.get();
+			boolean on = (c != null) && c.isAttachedToWindow();
+			if (ready && carWasOpen && !on) js("yolda.durumYaz({e:'yok'})"); // araç ekranında kapatıldı
+			carWasOpen = on;
 			WebView cw = (c == null) ? null : c.web;
 			if (ready && (cw != null) && c.ready && c.isAttachedToWindow())
 				cw.evaluateJavascript("yolda.durum()", s -> {
@@ -353,7 +356,12 @@ public final class YoldaGame extends FrameLayout {
 			App.get().getHandler().post(() -> {
 				MainActivityDelegate c = YoldaRemote.car();
 				if (c == null) return;
-				if (!k.equals("basla") && (find(c) == null)) return;
+				YoldaGame open = find(c);
+				if (!k.equals("basla") && (open == null)) return;
+				if (k.equals("kapat")) { // telefondan uygulamaya dönülünce araç ekranı da döner
+					open.close();
+					return;
+				}
 				if (k.equals("basla") && (speed() >= MOVING_KMH)) return; // araba giderken oyun telefonda kalır
 				YoldaGame g = show(c);
 				if (g != null) g.command(k, (v == null) ? "" : v);

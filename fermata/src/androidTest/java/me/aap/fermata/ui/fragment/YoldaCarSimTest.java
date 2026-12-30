@@ -4920,6 +4920,8 @@ public class YoldaCarSimTest {
 			android.os.SystemClock.sleep(1500);
 			shot("oyun_kumanda");
 			assertTrue("Direksiyon ekranı gelmedi", kum);
+			oyunJs("document.querySelector('[data-a=kapat]').click()");
+			assertTrue("Yolda düğmesi uygulamaya döndürmedi", waitFor(10_000, () -> onMain(x -> YoldaGame.find(x) == null)));
 			assertEquals("48 dp altı düğme", "\"\"", kucuk);
 		} finally {
 			YoldaGame.rolForTest = null;

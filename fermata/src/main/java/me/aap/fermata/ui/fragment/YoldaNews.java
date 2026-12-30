@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(465, "30 Aralık", List.of("Oyunun her ekranında sağ üstte Yolda düğmesi: tek dokunuşla uygulamaya döner. Telefondan dönünce araç ekranı da döner")),
 			new Note(464, "30 Aralık", List.of("Oyunda sürücü koltuğundan görünüm: Corolla'nın içi, dönen direksiyon, çalışan gösterge ve orta ekran. Araç ekranında hep bu görünümle açılır, telefonda kamera düğmesiyle geçilir",
 					"Oyun hız yaptırmıyor: yarışsız sürüşte araba yolun hız sınırını aşmaz, yarış hızları düştü",
 					"Oyun daha akıcı ve eski telefonlarda da açılıyor")),

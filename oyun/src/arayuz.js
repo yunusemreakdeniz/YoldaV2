@@ -29,7 +29,8 @@ try { g = new Oyun($('#o')); } catch (e) { ui.className = 'yukle'; ui.innerHTML 
 g.base = window.VARLIK || '../varlik/';
 let ekran = '', son = 0, dur = false, don = 0, ses = null;
 const cam = (c, i, ek = '') => `<div class="cam ${c}" ${ek}>${i}</div>`;
-const kpt = () => B ? dg('yuv', ik('kapat'), 'Oyunu kapat', 'data-a="kapat"') : '';
+/** Her ekranda aynı köşede: tek dokunuşla uygulamaya döner. */
+const kpt = () => B ? dg('don', ik('kapat') + 'Yolda', 'Uygulamaya dön', 'data-a="kapat"') : '';
 const dg = (c, i, ad, ek = '') => `<button class="cam dg ${c}" aria-label="${ad}" ${ek}>${i}</button>`;
 
 // ---- ses: dosyasız, motor uğultusu, yol ve rüzgâr
@@ -60,7 +61,7 @@ function garaj() {
 function sec() {
 	ekran = 'sec'; const yarisi = S.mod === 'yaris', kp = kupada(); ui.className = 'sec' + (kp ? ' kp' : '');
 	const s = (ad, o, k, ic) => cam('sira', `<u>${ad}</u>` + Object.entries(o).map(([a, b]) => `<button data-s="${k}:${a}" class="${S[k] === a ? 'on' : ''}">${ic ? ik(ic[a] || a) : ''}<span>${Array.isArray(b) ? b[0] : b}</span></button>`).join(''));
-	ui.innerHTML = `<div class="ark" style="background-image:url(${resim(S.harita)})"></div><div class="ust"><div class="ad"><b>${yarisi ? 'Yarış' : 'Sürüş'}</b><span>Nerede, nasıl bir günde?</span></div><div class="bos"></div>${dg('yuv', ik('araba'), 'Garaj', 'data-a="garaj"')}</div>
+	ui.innerHTML = `<div class="ark" style="background-image:url(${resim(S.harita)})"></div><div class="ust"><div class="ad"><b>${yarisi ? 'Yarış' : 'Sürüş'}</b><span>Nerede, nasıl bir günde?</span></div><div class="bos"></div>${dg('yuv', ik('araba'), 'Garaj', 'data-a="garaj"')}${kpt()}</div>
 	<div class="har">${(kp ? KUPA.map(e => [e[0], HARITA[e[0]]]) : Object.entries(HARITA)).map(([k, h]) => `<button class="kart ${S.harita === k ? 'on' : ''}" data-s="harita:${k}" style="background-image:url(${resim(k)})"><div><b>${h.ad}</b><span>${kp ? KUPA.findIndex(e => e[0] === k) + 1 + '. yarış' : h.alt}</span></div></button>`).join('')}</div>
 	<div class="sec2">${s('Hava', GOK, 'hava', {})}${yarisi ? s('Rakipler', ZOR, 'zor') : cam('hap lim', `<b>${LIMIT[S.harita]}</b><span>km/s sınır</span>`)}</div>
 	<div class="alt">${s('Zaman', SAAT, 'saat', {})}${yarisi ? s('Tur', TUR, 'tur') : s('Yol', YOL, 'yol')}<div class="bos"></div>${dg('ana', ik('oyna') + (aracta() ? 'Araçta başlat' : 'Başla'), 'Başla', 'data-a="basla"')}</div><div id="bil"></div>`;
@@ -72,7 +73,7 @@ function hud(canli) {
 	ui.className = 'hud ' + (canli ? 'canli' : y ? 'y' : 's') + (g.ic ? ' ici' : '');
 	const har = cam('har2', `<svg viewBox="0 0 100 100"><path d="${g.path}"/><g id="nok"></g></svg>`);
 	if (canli) { ui.innerHTML = `<div class="ust">${cam('hap cn', `<i class="nb"></i><b>Canlı</b><span id="cy">arabanla birlikte gidiyor</span>`)}<div class="bos"></div>${dg('oy', ik('oyna') + 'Oyna', 'Oyna', 'data-a="garaj" id="oyna" hidden')}${cam('hap', ik(S.hava === 'acik' ? S.saat : S.hava) + `<b>${GOK[S.hava]}</b>`)}${kpt()}</div><div class="alt">${cam('hizb', `<b id="hz">0</b><span>km/s</span>`)}<div class="bos"></div>${har}</div>`; return; }
-	ui.innerHTML = `<div class="ust">${y ? cam('yer', `<b id="yr">6</b><span>/6</span><div><u>Tur</u><b id="tr">1/${g.turSay}</b></div><div><u>Süre</u><b id="sr">0:00,0</b></div>`) : cam('yer', `<b id="kt">×1</b><div class="gn"><u>Temiz sürüş</u><p class="cb"><i id="tz"></i></p></div><div><u>Puan</u><b id="pn">0</b></div><div><u>Yol</u><b id="km">0,0 km</b></div>`)}<div class="bos"></div>${har}<div class="dik">${dg('yuv', ik('dur'), 'Duraklat', 'data-a="dur"')}${dg('yuv', ik('foto'), 'Kamera', 'data-a="cam"')}</div></div>
+	ui.innerHTML = `<div class="ust">${y ? cam('yer', `<b id="yr">6</b><span>/6</span><div><u>Tur</u><b id="tr">1/${g.turSay}</b></div><div><u>Süre</u><b id="sr">0:00,0</b></div>`) : cam('yer', `<b id="kt">×1</b><div class="gn"><u>Temiz sürüş</u><p class="cb"><i id="tz"></i></p></div><div><u>Puan</u><b id="pn">0</b></div><div><u>Yol</u><b id="km">0,0 km</b></div>`)}<div class="bos"></div>${har}<div class="dik">${dg('yuv', ik('dur'), 'Duraklat', 'data-a="dur"')}${dg('yuv', ik('foto'), 'Kamera', 'data-a="cam"')}</div>${kpt()}</div>
 	<div id="orta"></div><div id="bil"></div>
 	<div class="alt"><div class="cam yonl" id="dir"><i class="l">${ik('sol')}</i><i class="r">${ik('sag')}</i><em id="tpz"></em></div><div class="bos"></div>
 	<div class="hizb2"><b id="hz">0</b><span>km/s</span>${y ? '' : `<u id="lm">${g.limit}</u>`}</div><div class="bos"></div>
@@ -124,7 +125,7 @@ function canliAc() {
 const kin = {s: 0, f: 0, g: 1, u: 0, tut: null, sen: 0}; let kt = 0, ks = '';
 function kumanda() {
 	ekran = 'kumanda'; kdurum = null; kin.s = kin.f = kin.u = 0; kin.g = S.gaz ? 1 : 0; const y = S.mod === 'yaris'; ui.className = 'kumanda';
-	ui.innerHTML = `<div class="ark" style="background-image:url(${resim(S.harita)})"></div><div class="ust">${cam('hap cn', `<i class="nb"></i><b>Araç ekranında</b><span id="kh">${HARITA[S.harita].ad}</span>`)}<div class="bos"></div>${cam('hap', `<b id="k1">–</b><span id="k2"></span>`)}${dg('yuv', ik('dur'), 'Duraklat', 'data-k="dur"')}${dg('yuv', ik('foto'), 'Kamera', 'data-k="cam"')}${dg('yuv', ik('araba'), 'Oyundan çık', 'data-k="garaj"')}</div>
+	ui.innerHTML = `<div class="ark" style="background-image:url(${resim(S.harita)})"></div><div class="ust">${cam('hap cn', `<i class="nb"></i><b>Araç ekranında</b><span id="kh">${HARITA[S.harita].ad}</span>`)}<div class="bos"></div>${cam('hap', `<b id="k1">–</b><span id="k2"></span>`)}${dg('yuv', ik('dur'), 'Duraklat', 'data-k="dur"')}${dg('yuv', ik('foto'), 'Kamera', 'data-k="cam"')}${dg('yuv', ik('araba'), 'Garaj', 'data-k="garaj"')}${kpt()}</div>
 	<div class="ort"><div class="dirk" id="dk"><svg viewBox="0 0 200 200"><g id="dg"><circle cx="100" cy="100" r="84" class="a"/><circle cx="100" cy="100" r="84" class="b"/><path d="M24 92h42c8 0 12-4 18-10 9-9 23-9 32 0 6 6 10 10 18 10h42M100 128v52" class="k"/><circle cx="100" cy="100" r="25" class="g"/><path d="M92 16h16" class="u"/></g></svg><span id="dy">Direksiyonu parmağınla çevir</span></div><div class="bos"></div><div class="pdl"><button class="cam pdk" id="pf" aria-label="Fren"><b></b><span>Fren</span></button>${S.gaz ? '' : `<button class="cam pdk gz" id="pg" aria-label="Gaz"><b></b><span>Gaz</span></button>`}</div>${y ? `<button class="cam gck" id="pu" aria-label="Güç"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="36"/><circle id="gh" class="d" cx="40" cy="40" r="36" pathLength="100"/></svg>${ik('guc')}<span>Güç</span></button>` : ''}</div><div id="bil"></div>`;
 	const b = (q, k) => { const e = $(q); if (!e) return; e.onpointerdown = v => { e.setPointerCapture(v.pointerId); kin[k] = 1; e.classList.add('on'); navigator.vibrate?.(12); }; e.onpointerup = e.onpointercancel = () => { kin[k] = 0; e.classList.remove('on'); }; }; b('#pf', 'f'); b('#pg', 'g'); b('#pu', 'u');
 	const d = $('#dk'), ac = e => { const q = $('#dk svg').getBoundingClientRect(); return Math.atan2(e.clientY - q.top - q.height / 2, e.clientX - q.left - q.width / 2); }; let a0 = 0, s0 = 0;
@@ -156,6 +157,7 @@ window.yolda = {
 	},
 	durumYaz(d) {
 		if (ekran !== 'kumanda' || !d) return; if (typeof d === 'string') d = JSON.parse(d); const once = kdurum?.e; kdurum = d; const w = (i, t) => { const x = $(i); if (x && x.textContent !== t) x.textContent = t; };
+		if (d.e === 'yok') { garaj(); bil('Araç ekranındaki oyun kapandı'); return; }
 		if (d.e === 'canli') { S.yer = 'tel'; kaydet(); garaj(); bil('Araba hareket etti, oyun telefonda sürer'); return; }
 		w('#k1', d.a || '–'); w('#k2', d.dur ? 'Durdu' : d.b || (d.e === 'yukle' ? 'Yükleniyor' : '')); const h = $('#gh'); if (h) h.style.strokeDashoffset = 100 - (d.gu || 0) * 100;
 		if (d.e === 'bitti' && once !== 'bitti') { const p = document.createElement('div'); p.id = 'dr'; p.innerHTML = cam('sonuc', `<h1>${d.s?.sira || ''}. oldun</h1><div class="iki">${dg('', ik('araba') + 'Harita seç', 'Harita seç', 'data-k="garaj"')}${dg('ana', ik('oyna') + (d.s?.dv || 'Yeniden yarış'), 'Devam', 'data-k="basla"')}</div>`); ui.append(p); } else if (d.e !== 'bitti') { const p = $('#dr'); if (p && !d.dur) p.remove(); }
@@ -176,7 +178,7 @@ ui.addEventListener('click', e => {
 	else if (d.s) { const [k, v] = d.s.split(':'); S[k] = v; if (k === 'harita') { if (S.tur === 'kupa' && S.mod === 'yaris') S.tur = '5'; S.hava = HARITA[v].hava; S.saat = HARITA[v].saat; } kaydet(); if (k === 'yer') { if (v === 'arac' && A.hiz >= 8) { S.yer = 'tel'; kaydet(); garaj(); bil('Araba giderken oyun telefonda kalır'); } else garaj(); return; } const l = $('.har')?.scrollLeft; sec(); $('.har').scrollLeft = l; }
 	else if (d.t) { S[d.t] = S[d.t] ? 0 : 1; kaydet(); b.classList.toggle('on'); if (d.t === 'egim') g.in.steer = 0; else if (d.t === 'ses') { if (!S.ses) { ses?.a.close(); ses = null; } else sesAc(); } else { const du = dur; hud(); dur = false; if (du) durakla(); } }
 	else if (d.a === 'ses') { S.ses = S.ses ? 0 : 1; kaydet(); if (!S.ses) { ses?.a.close(); ses = null; } garaj(); }
-	else if (d.a === 'cam') kamera(); else if (d.a === 'kapat') B?.kapat();
+	else if (d.a === 'cam') kamera(); else if (d.a === 'kapat') { if (ekran === 'kumanda') B?.arac('kapat', ''); B?.kapat(); }
 	else ({sec, garaj, basla: () => { if (kupa && dur) kupa = null; basla(); }, dur: durakla})[d.a]?.();
 });
 ui.addEventListener('change', e => { if (e.target.matches('.plk input')) { S.plaka = e.target.value.toLocaleUpperCase('tr').replace(/[^0-9A-ZÇĞİÖŞÜ ]/g, '').trim() || '34 YLD 210'; kaydet(); garaj(); } });
