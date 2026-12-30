@@ -5880,6 +5880,38 @@ public class YoldaCarSimTest {
 		return false;
 	}
 
+	/** Ayarlardaki "Arabam" kapalı gelir; açılınca Sürüş, Yolculuklar ve Oyun kartlarında gri araba görünür. */
+	@Test
+	public void arabamAyari() throws Exception {
+		assertFalse("Arabam kapalı gelmeli", me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx()));
+		try {
+			setCarView("deck");
+			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+			YoldaIdle.run(scenario, x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			waitIdle(8000);
+			for (boolean on : new boolean[]{false, true}) {
+				me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), on);
+				for (String k : new String[]{YoldaDeck.RADAR, YoldaDeck.TRIPS, YoldaDeck.GAME}) {
+					boolean ok = onMain(x -> {
+						if (!(x.getActiveFragment() instanceof YoldaDeckFragment d)) return false;
+						for (int i = 0; i < d.getDeck().size(); i++) {
+							if (!k.equals(d.getDeck().get(i).type())) continue;
+							d.scrollToCard(i);
+							return true;
+						}
+						return false;
+					});
+					if (!ok) continue; // bu kart destede olmayabilir
+					waitIdle(1500);
+					shot("arabam_" + (on ? "acik_" : "kapali_") + k);
+				}
+			}
+			assertTrue(me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx()));
+		} finally {
+			me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), false);
+		}
+	}
+
 	/** Yolculuklar kartı sürüş puanıyla: bu haftanın puanlı yolculukları varken halka ve olay hapları görünür. */
 	@Test
 	public void yolculukKartiPuan() throws Exception {
