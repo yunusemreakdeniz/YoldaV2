@@ -1,3 +1,9 @@
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/fermata_l" />
-</layer-list>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bildirim çubuğundaki küçük simge: Yolda'nın "Y"si, tek renk. Android yalnız saydamlığa bakar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="56" android:viewportHeight="56">
+    <group android:translateX="-26" android:translateY="-26.7">
+        <path android:pathData="M71.6,35C71.6,48.6 54,48.6 54,62.4V74.4" android:strokeWidth="12.2" android:strokeLineCap="round" android:strokeColor="#FFFFFFFF" />
+        <path android:pathData="M36.4,35C36.4,44.4 44.8,47.4 49.9,52.6" android:strokeWidth="12.2" android:strokeLineCap="round" android:strokeColor="#FFFFFFFF" />
+    </group>
+</vector>
