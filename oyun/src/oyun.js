@@ -69,8 +69,8 @@ export class Oyun {
 		this.cam.lookAt(0, .62, 0); this.cam.updateProjectionMatrix();
 	}
 
-	/** Garajda parmak yukarı aşağı: arabaya üstten ya da yerden bakış (-.6…1). */
-	kaldir(u) { const c = this.cam, r = Math.hypot(1.13, 8.6), a = .13 + u * (u > 0 ? .42 : .14); c.position.set(0, .62 + Math.sin(a) * r, Math.cos(a) * r); c.lookAt(0, .62, 0); }
+	/** Garajda parmak yukarı aşağı: arabaya üstten ya da yerden bakış (-.6…1). Araba yan dönünce uzun görünür: kamera biraz geri çekilir. */
+	kaldir(u) { const c = this.cam, q = Math.max(0, Math.abs(Math.sin(this.me.rotation.y)) - .56) / .44, r = 8.674 * (1 + .2 * q * q * (3 - 2 * q)), a = .13 + u * (u > 0 ? .42 : .14); c.position.set(0, .62 + Math.sin(a) * r, Math.cos(a) * r); c.lookAt(0, .62, 0); }
 
 	basla(o) {
 		this.o = o; this.mod = o.mod; plaka(o.plaka);

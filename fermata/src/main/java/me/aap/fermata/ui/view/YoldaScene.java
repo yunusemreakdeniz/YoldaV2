@@ -36,6 +36,7 @@ public final class YoldaScene extends Drawable {
 	private final String kind;
 	private final Context ctx;
 	private final boolean tile, car;
+	private boolean behind; // dar kart: çizim yazının arkasında kalır
 	private final float rad;
 	private float foot;
 	private final int A, B, H, D;
@@ -220,6 +221,7 @@ public final class YoldaScene extends Drawable {
 		float w = b.width(), h = b.height();
 		if ((w <= 0) || (h <= 0)) return;
 		boolean flat = w > h * 1.35f, head = headH > 0;
+		behind = !(corner || wide || tile || head || flat);
 		tint = new LinearGradient(b.left, b.top, b.left + w, b.top + h, new int[]{t0, t1, t2}, new float[]{0f, .45f, 1f}, Shader.TileMode.CLAMP);
 		float floor = Math.max(h * .42f, Math.min(h * .62f, h - text)); // kutuda yazı burada başlar
 		if (corner) area.set(b.right - w * CORNER, b.top + h * .05f, b.right - w * .02f, Math.min(b.bottom - Math.max(foot, h * .05f), b.top + w * .5f));
@@ -580,7 +582,7 @@ public final class YoldaScene extends Drawable {
 			}
 			ring(0, 0, 60, 2.4, H, .95);
 			pop();
-			YoldaCarArt.draw(ctx, c, YoldaCarArt.FRONT, 0, 68, 168, 1);
+			YoldaCarArt.draw(ctx, c, YoldaCarArt.FRONT, 0, 68, 168, behind ? .5f : 1);
 			double fr = .55 + .2 * sin(t * 1.3); // farların nefesi
 			glow(-26, 26, 15, 0xFFE8F2FF, fr);
 			glow(-73, 24, 9, 0xFFE8F2FF, fr * .7);
@@ -809,23 +811,9 @@ public final class YoldaScene extends Drawable {
 				double q = frac(i / 7.0 + t * .5), y0 = -6 + 80 * q * q, y1 = -6 + 80 * (q + .06) * (q + .06);
 				seg(0, y0, 0, Math.min(74, y1), .5 + 4 * q, W, .85);
 			}
-			double x = 24 + 5 * sin(t * .7), y = 40 + .8 * sin(t * 5);
-			ink(0xFF000000, .5);
-			c.drawOval((float) (x - 27), (float) (y + 11), (float) (x + 27), (float) (y + 20), p);
-			mv(x - 15, y - 17);
-			ln(x + 15, y - 17);
-			ln(x + 21, y - 3);
-			ln(x - 21, y - 3);
-			cl();
-			fillP(0xFF0C1118, 1);
-			penP(1.8, 0xFFF2F5F8, 1);
-			box(x - 24, y - 4, 48, 17, 5, 0xFFF2F5F8, 1);
-			box(x - 23, y + 9, 46, 6, 3, 0xFF14181E, 1);
-			box(x - 8, y + 3, 16, 5, 1.4, 0xFFFFFFFF, 1);
-			for (int e = -1; e <= 1; e += 2) {
-				box(x + e * 16 - 6.5, y - 1, 13, 4, 2, 0xFFFF3B3B, 1);
-				glow(x + e * 17, y + 1, 13, 0xFFFF3B3B, .8);
-			}
+			double x = 37 + 3 * sin(t * .7);
+			YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, (float) x, (float) (62 + .5 * sin(t * 5)), 56, 1); // öteki kartlardaki araba
+			for (int e = -1; e <= 1; e += 2) glow(x + e * 21, 42, 11, 0xFFFF3B3B, .55);
 			return;
 		}
 		if (s.equals("sports")) { // projektörler ve top
@@ -1081,7 +1069,7 @@ public final class YoldaScene extends Drawable {
 			gradP(H, 1, -64, A, 1, -18);
 			circ(80, -46, 7, D, 1);
 			pop();
-			YoldaCarArt.draw(ctx, c, YoldaCarArt.SIDE, -8, 66, 160, 1);
+			YoldaCarArt.draw(ctx, c, YoldaCarArt.SIDE, -8, 66, 160, behind ? .5f : 1);
 			glow(50, 34, 13, 0xFFE8F2FF, .5 + .2 * sin(t * 1.3));
 			return;
 		}
