@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(470, "30 Aralık", List.of("Oyundaki Corolla'nın önü artık Türkiye'deki sedan gibi: LED mercekli farlar ve gündüz ışığı, farları birleştiren çıta, yatay dilimli ızgara, gümüş çerçeveli sis farları",
+					"Garajda arabayı parmağınla 360 derece çevir; yukarı aşağı kaydırınca üstten ya da yerden bakarsın",
+					"Sürüş ve Yolculuklar kartlarında artık bu arabanın gri hâli var")),
 			new Note(469, "30 Aralık", List.of("Navigasyonda kayıtlı yerlerim: yolun başlığındaki yıldıza dokun, adını yaz (Annem, Yazlık…). Haritada, kartlarda, durak eklerken ve telefon kumandasında çıkar; \"annemlere git\" demen de yeter",
 					"Varışını paylaş: yol tarifi sürerken gönder simgesine dokun ya da \"varışımı paylaş\" de. Varış saatin ve kalan yolun yazılı mesajı istediğin kişiye gider; araçtaysan telefonuna bildirim gelir",
 					"Yol önizlemesinde yaklaşık yakıt tutarı: Yakıt kartındaki fiyat ve tüketimle hesaplanır",

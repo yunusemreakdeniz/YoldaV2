@@ -34,6 +34,7 @@ import java.util.Map;
  */
 public final class YoldaScene extends Drawable {
 	private final String kind;
+	private final Context ctx;
 	private final boolean tile, car;
 	private final float rad;
 	private float foot;
@@ -68,6 +69,7 @@ public final class YoldaScene extends Drawable {
 	private float cx, cy, k;
 
 	private YoldaScene(Context ctx, String kind, int c1, int c2, float rad, float foot, boolean tile, boolean car) {
+		this.ctx = ctx;
 		this.kind = kind;
 		this.tile = tile;
 		this.car = car;
@@ -261,6 +263,10 @@ public final class YoldaScene extends Drawable {
 		return new LinearGradient(vertical ? 0 : from, vertical ? from : 0, vertical ? 0 : to, vertical ? to : 0, a, W, Shader.TileMode.CLAMP);
 	}
 
+	private static float w0(Rect b) {
+		return b.width();
+	}
+
 	/** Kutunun sırası geldiyse canlanma payı (0…1, yumuşak başlar ve durur); değilse 0. */
 	static double wake(long now, int turn) {
 		if (Math.floorMod(now / TURN_MS, TURNS) != Math.floorMod(turn, TURNS)) return 0;
@@ -294,6 +300,10 @@ public final class YoldaScene extends Drawable {
 		if (live != null) {
 			glow(liveAt.centerX(), liveAt.centerY(), Math.max(liveAt.width(), liveAt.height()) * .62f, A, .20 * power);
 			live.draw(c, liveAt, now, !go ? 0 : tile ? ((nap == 0) ? 1.5 * wake(now, turn) : 0) : 1);
+			if ("radar".equals(kind) && !tile) { // yakındaki radarların önünde araba; öndeki radarlar üst yarıda kalır
+				float aw = Math.min(liveAt.width() * 1.5f, Math.min(b.right - w0(b) * .02f - liveAt.centerX(), liveAt.centerX() - b.left) * 2);
+				YoldaCarArt.draw(ctx, c, YoldaCarArt.FRONT, liveAt.centerX(), liveAt.bottom + aw * .06f, aw, power);
+			}
 			c.restoreToCount(sv);
 			c = null;
 			unscheduleSelf(tick);
@@ -550,8 +560,9 @@ public final class YoldaScene extends Drawable {
 	}
 
 	private void paint(String s) {
-		if (s.equals("radar")) { // dönen radar ekranı
+		if (s.equals("radar")) { // dönen radar ekranı, önünde bizim araba
 			glow(0, 0, 100, A, .6);
+			push(0, -10, 0, 1);
 			circ(0, 0, 60, D, .85);
 			for (int i = 1; i <= 4; i++) ring(0, 0, i * 15, 1.1, H, .22 + .08 * i);
 			seg(-60, 0, 60, 0, 1, H, .25);
@@ -568,6 +579,11 @@ public final class YoldaScene extends Drawable {
 				circ(cos(q) * d, sin(q) * d, 2.6, W, .35 + .65 * f);
 			}
 			ring(0, 0, 60, 2.4, H, .95);
+			pop();
+			YoldaCarArt.draw(ctx, c, YoldaCarArt.FRONT, 0, 68, 168, 1);
+			double fr = .55 + .2 * sin(t * 1.3); // farların nefesi
+			glow(-26, 26, 15, 0xFFE8F2FF, fr);
+			glow(-73, 24, 9, 0xFFE8F2FF, fr * .7);
 			return;
 		}
 		if (s.equals("traffic")) { // uzun pozlama: kırmızı ve beyaz ışık izleri
@@ -1033,7 +1049,8 @@ public final class YoldaScene extends Drawable {
 			pop();
 			return;
 		}
-		if (s.equals("trips")) { // haritada çizilen yolculuk
+		if (s.equals("trips")) { // haritada çizilen yolculuk, önünde bizim araba
+			push(0, -22, 0, .94);
 			for (int i = 0; i < 5; i++) for (int l = 0; l < 2; l++) {
 				mv(-150, -52 + i * 28 + l * 7);
 				for (int j = -14; j <= 11; j++) ln(j * 10, -52 + i * 28 + l * 7 + 11 * sin(j * .42 + i * 1.3));
@@ -1063,6 +1080,9 @@ public final class YoldaScene extends Drawable {
 			cl();
 			gradP(H, 1, -64, A, 1, -18);
 			circ(80, -46, 7, D, 1);
+			pop();
+			YoldaCarArt.draw(ctx, c, YoldaCarArt.SIDE, -8, 66, 160, 1);
+			glow(50, 34, 13, 0xFFE8F2FF, .5 + .2 * sin(t * 1.3));
 			return;
 		}
 		if (s.equals("status")) { // telefon ve çevresinde pil halkası

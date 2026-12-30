@@ -4943,6 +4943,30 @@ public class YoldaCarSimTest {
 			String kucuk = oyunJs("[...document.querySelectorAll('#ui button')].map(b=>[b.getAttribute('aria-label')||b.innerText,b.getBoundingClientRect()]).filter(x=>x[1].height<47.5&&x[1].width>0).map(x=>x[0]).join()");
 			String tasan = oyunJs("[...document.querySelectorAll('.mod')].filter(m=>[...m.querySelectorAll('b,span')].some(s=>{const r=document.createRange();r.selectNodeContents(s);return r.getBoundingClientRect().right>m.getBoundingClientRect().right-8})).map(m=>m.innerText).join()");
 			assertEquals("Kart yazısı kenardan taşıyor", "\"\"", tasan);
+			// parmakla çevirme: gerçek dokunuş, kartlar arası kaydırmaya kapılmadan arabaya ulaşır
+			String yaw = "JSON.parse(yolda.durum()).yaw";
+			double y0 = Double.parseDouble(oyunJs(yaw));
+			long bas = android.os.SystemClock.uptimeMillis();
+			for (int i = 0; i <= 14; i++) {
+				int adim = i;
+				onMain(a -> {
+					android.view.View w = YoldaGame.find(a).webForTest(), kok = w.getRootView();
+					int[] at = new int[2];
+					w.getLocationInWindow(at);
+					int act = (adim == 0) ? android.view.MotionEvent.ACTION_DOWN : (adim == 14) ? android.view.MotionEvent.ACTION_UP : android.view.MotionEvent.ACTION_MOVE;
+					android.view.MotionEvent ev = android.view.MotionEvent.obtain(bas, android.os.SystemClock.uptimeMillis(), act,
+							at[0] + w.getWidth() * (.55f + Math.min(adim, 13) * .028f), at[1] + w.getHeight() * .45f, 0);
+					ev.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+					kok.dispatchTouchEvent(ev);
+					ev.recycle();
+					return null;
+				});
+				android.os.SystemClock.sleep(40);
+			}
+			android.os.SystemClock.sleep(1500);
+			double y1 = Double.parseDouble(oyunJs(yaw));
+			shot("oyun_garaj_cevrildi");
+			assertTrue("Araba parmakla dönmedi: " + y0 + " → " + y1, Math.abs(y1 - y0) > .8);
 			// plaka oyunun kendi tuşlarıyla değişir (sistem klavyesi ekranı yeniden kurup yazmayı kapatıyordu)
 			oyunJs("document.querySelector('[data-a=plaka]').click()");
 			for (int i = 0; i < 11; i++) oyunJs("document.querySelector('[data-p=\"<\"]').click()");

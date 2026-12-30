@@ -78,3 +78,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .adm{padding:18px 22px;max-width:440px}.adm ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:9px;font-size:16px;line-height:1.35}.adm li::marker{font-weight:700}.bk{display:flex;align-items:center;gap:14px;margin:16px 0 0 5px;font-size:16px;font-weight:600}.bk .nb{animation:nb 1.4s infinite alternate}@keyframes nb{to{opacity:.35}}
 .ob{font-size:17px;color:var(--al);margin:-6px 0 14px}#orta .hap b{font-size:18px;animation:none;text-shadow:none;font-weight:600}
 @media(orientation:portrait){.ikg{flex-direction:column}}
+#cvr{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:88px;height:36px;padding:0 14px;border-radius:18px;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--al);background:rgba(10,14,20,.5);transition:opacity .4s}#cvr.git{opacity:0}#cvr .ik{width:18px;height:18px}
+@media (orientation:portrait){#cvr{right:0;left:0;margin:auto;width:max-content;bottom:auto;top:56%}}
+@media(orientation:portrait){.garaj .ust{flex-wrap:wrap}.garaj .ust .ad{width:100%}.garaj .ust .bos{display:none}.garaj .modlar{margin:auto 0 12px;flex-direction:row}.garaj .modlar .mod{flex:1;min-width:0}.garaj .modlar span{display:none}.garaj .alt .ana{flex:1;justify-content:center}.garaj .alt .bos{display:none}#cvr{top:60%}}
+@media(max-height:345px){.modlar .mod span{display:none}.modlar{gap:8px}}

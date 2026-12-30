@@ -1,5 +1,5 @@
 // c.glb → varlik/araba.bin : sadeleştirilmiş, malzeme malzeme ayrılmış, önü +z, yere oturmuş, 4,63 m
-import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {MeshoptDecoder,MeshoptEncoder,MeshoptSimplifier} from 'meshoptimizer';import fs from 'node:fs';
+import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {MeshoptDecoder,MeshoptEncoder,MeshoptSimplifier} from 'meshoptimizer';import fs from 'node:fs';import {onYap} from './on.mjs';
 await Promise.all([MeshoptDecoder.ready,MeshoptEncoder.ready,MeshoptSimplifier.ready]);
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder});const d=await io.read(process.argv[2]);
 const P=[];let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
@@ -10,13 +10,15 @@ const k=4.63/(mx[2]-mn[2]),cx=(mn[0]+mx[0])/2,cz=(mn[2]+mx[2])/2;for(const p of 
 if(process.argv[3]==='liste'){for(const p of P){const a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];p.pos.forEach((v,i)=>{a[i%3]=Math.min(a[i%3],v);b[i%3]=Math.max(b[i%3],v)});console.log(p.mesh,p.ad,p.ix.length/3,a.map(v=>v.toFixed(2)).join(' '),'|',b.map(v=>v.toFixed(2)).join(' '))}process.exit()}
 const GR={Carro_Pintura:'boya',Carro_Vidros:'cam',Carro_Vidros_Vermelhos:'stop',Carro_Metal_Vermelho:'stopic',Carro_Metal_Lanterna_Traseira:'krom',Carro_Metal_Laranja:'sinyal',Carro_Refletor_Farol:'far',Carro_Cromado:'krom',Carro_Espelhos:'ayna',Carro_Interno:'ic',Carro_Metal_Preto:'siyah',Carro_Metal_Preto_1:'siyah',Carro_Plastico:'siyah',Carro_Freio:null,Carro_Freio_Disco:'disk',Carro_Roda:'jant',Carro_Pneu:'lastik'};
 const W=JSON.parse(process.argv[4]||'null');// tekerlek merkezi {z:[on,arka],y,x}
+const YENI=process.env.ESKI?{}:onYap(P);
 const B={},add=(g,p,t)=>{const q=B[g]||={pos:[],nor:[],ix:[],m:new Map()};for(const i of t){const key=[p.pos[i*3],p.pos[i*3+1],p.pos[i*3+2]].map(v=>Math.round(v*20000)).join()+'|'+[0,1,2].map(e=>Math.round(p.nor[i*3+e]*24)).join();let j=q.m.get(key);if(j==null){j=q.pos.length/3;q.m.set(key,j);for(let e=0;e<3;e++){q.pos.push(p.pos[i*3+e]);q.nor.push(p.nor[i*3+e])}}q.ix.push(j)}};
 for(const p of P){const g=p.mesh==='Object_56'?'izgara':GR[p.ad];if(g===undefined)console.log('?',p.ad);if(!g)continue;for(let i=0;i<p.ix.length;i+=3){const t=[p.ix[i],p.ix[i+1],p.ix[i+2]],c=[0,1,2].map(e=>(p.pos[t[0]*3+e]+p.pos[t[1]*3+e]+p.pos[t[2]*3+e])/3);let h=g;
  if('jant lastik disk'.includes(g)){const f=c[2]>0?0:1,r=Math.hypot(c[1]-W.y,c[2]-W.z[f]);if(r>.36||Math.abs(c[0])<.5){if(g==='jant')h='krom';else continue}else{if(!(f===0&&c[0]>0))continue;h='t_'+g}}add(h,p,t)}}
+for(const g in YENI)add(g,YENI[g],YENI[g].ix);
 const KAB={};{const sv={};for(const p of P)if(p.ad==='Carro_Interno'&&p.mesh==='Object_15'){B._k={pos:[],nor:[],ix:[],m:new Map()};add('_k',p,[...p.ix])}KAB.kabin=B._k;delete B._k}
 // iki ayrıntı düzeyi
 const out=[],head={olcu:{W},parca:[]};let off=0;const put=(b)=>{const o=off;out.push(Buffer.from(b));off+=b.length;const pad=(4-off%4)%4;if(pad){out.push(Buffer.alloc(pad));off+=pad}return [o,b.length]};
-const ORAN={0:{boya:.62,cam:.45,stop:1,stopic:.30,krom:.30,sinyal:.5,far:1,ayna:1,ic:.35,siyah:.30,izgara:.8,t_jant:.45,t_lastik:.5,t_disk:.15},1:{boya:.13,cam:.10,stop:.35,stopic:.06,krom:.05,sinyal:0,far:.5,ayna:0,ic:0,siyah:.055,izgara:.12,t_jant:.10,t_lastik:.16,t_disk:0}};
+const ORAN={0:{boya:.56,cam:.45,stop:1,stopic:.30,krom:.30,sinyal:1,far:.7,ayna:1,ic:.35,siyah:.30,izgara:1,piyano:.7,gumus:.8,mercek:.8,drl:.9,farcam:.5,t_jant:.45,t_lastik:.5,t_disk:.15},1:{boya:.13,cam:.10,stop:.35,stopic:.06,krom:.05,sinyal:0,far:.08,ayna:0,ic:0,siyah:.055,izgara:.25,piyano:.08,gumus:.10,mercek:.06,drl:.15,farcam:0,t_jant:.10,t_lastik:.16,t_disk:0}};
 let tot=[0,0,0];for(const L of [0,1,2])for(const [g,q] of Object.entries(L===2?KAB:B)){const o=L===2?1:ORAN[L][g]??.3;if(!o)continue;const pos=new Float32Array(q.pos),nor=new Float32Array(q.nor),ix=new Uint32Array(q.ix),hedef=Math.max(36,Math.floor(ix.length*o/3)*3);
  let [s,er]=o>=1?[ix,0]:MeshoptSimplifier.simplifyWithAttributes(ix,pos,3,nor,3,[.35,.35,.35],null,hedef,L?.02:.006,L?['Prune']:[]);if(L&&s.length>hedef*1.3)[s,er]=MeshoptSimplifier.simplifySloppy(ix,pos,3,null,hedef,.03);
  const map=new Int32Array(pos.length/3).fill(-1);let n=0;MeshoptEncoder;const ni=new Uint32Array(s.length);const [rm,cnt]=MeshoptEncoder.reorderMesh(s,true,true);const v=new Int16Array(cnt*4),nn=new Int8Array(cnt*4);for(let i=0;i<rm.length;i++){const j=rm[i];if(j===0xffffffff)continue;for(let e=0;e<3;e++){v[j*4+e]=Math.round(pos[i*3+e]/2.6*32767);nn[j*4+e]=Math.round(nor[i*3+e]*127)}}

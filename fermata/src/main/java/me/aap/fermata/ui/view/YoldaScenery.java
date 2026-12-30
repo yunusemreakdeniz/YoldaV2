@@ -619,6 +619,8 @@ public final class YoldaScenery extends View {
 		glow(c, bx - cw * .4f, by + ch * .4f, ch * 2.6f, warn, .9f);
 		p.setColor(t(warn));
 		c.drawCircle(bx - cw * .4f, by + ch * .4f, ch * .42f, p);
+		float cy = h - Math.max(foot, 10 * den) - 4 * den, lane = (cy - hor) / (h - hor) * hw * .94f; // bizim araba sağ şeritte
+		YoldaCarArt.draw(getContext(), c, YoldaCarArt.BACK, vx + lane * .5f, cy, lane * .80f, 1);
 		if (limit <= 0) return;
 		// direğin üstünde gerçek sınır levhası (rengi metalde de kırmızı: anlamı var)
 		float sr = Math.max(9 * den, ht * .17f), sy = by + ht * .46f;

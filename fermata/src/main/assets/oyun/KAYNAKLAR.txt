@@ -1,5 +1,5 @@
 Oyunun kaynakları
-- "2023 Toyota Corolla Hybrid" (araba.bin) — tonielpro520, CC BY 4.0, https://sketchfab.com/3d-models/2023-toyota-corolla-hybrid-cd2f6b34664442ad906a40bd00136881 (sadeleştirildi, malzemeleri yenilendi)
+- "2023 Toyota Corolla Hybrid" (araba.bin) — tonielpro520, CC BY 4.0, https://sketchfab.com/3d-models/2023-toyota-corolla-hybrid-cd2f6b34664442ad906a40bd00136881 (sadeleştirildi, malzemeleri yenilendi; ön tampon, ızgara ve farlar yeniden çizildi). Yolda'nın Sürüş ve Yolculuklar kartlarındaki gri araba da bu modelin görüntüsüdür
 - three.js — MIT, © three.js authors
 - meshoptimizer — MIT, © Arseny Kapoulkine
 - Ağaç, ot, zemin ve gökyüzü görselleri — Poly Haven, CC0

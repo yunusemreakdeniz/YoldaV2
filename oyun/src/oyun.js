@@ -69,6 +69,9 @@ export class Oyun {
 		this.cam.lookAt(0, .62, 0); this.cam.updateProjectionMatrix();
 	}
 
+	/** Garajda parmak yukarı aşağı: arabaya üstten ya da yerden bakış (-.6…1). */
+	kaldir(u) { const c = this.cam, r = Math.hypot(1.13, 8.6), a = .13 + u * (u > 0 ? .42 : .14); c.position.set(0, .62 + Math.sin(a) * r, Math.cos(a) * r); c.lookAt(0, .62, 0); }
+
 	basla(o) {
 		this.o = o; this.mod = o.mod; plaka(o.plaka);
 		const H = o.canli ? {...HARITA[o.harita], tek: 1} : HARITA[o.harita], s = this.sahne(o.saat === 'gece' ? [.5, .82] : [0, 1]);

@@ -1200,7 +1200,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				{"smbj", "Apache 2.0"}, {"JSch", "BSD"}, {"Bouncy Castle", "MIT"},
 				{"Harita ve adresler", "© OpenStreetMap katkıcıları (ODbL), OpenFreeMap © OpenMapTiles, Valhalla (FOSSGIS), OSRM, Photon"}, {"Hava durumu", "Open-Meteo (CC BY 4.0)"},
 				{"Herr Von Muellerhoff", "İmza yazısı · SIL OFL 1.1"},
-				{"Oyundaki araba", "\"2023 Toyota Corolla Hybrid\", tonielpro520 (Sketchfab) · CC BY 4.0, sadeleştirildi"},
+				{"Oyundaki araba", "\"2023 Toyota Corolla Hybrid\", tonielpro520 (Sketchfab) · CC BY 4.0, sadeleştirildi; önü ve farları yeniden çizildi"},
 				{"Oyun: ağaç, zemin ve gökyüzü", "Poly Haven · CC0"}, {"three.js ve meshoptimizer", "MIT"}};
 		List<View> rows = new ArrayList<>();
 		for (String[] x : libs) {

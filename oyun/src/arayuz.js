@@ -67,12 +67,12 @@ function agBagla() {
 }
 function garaj() {
 	if (konuk()) return bekle(); agBitir();
-	if (ekran === 'canli') Object.assign(S, oku('sec', {})); yolda = null; ekran = 'garaj'; g.renk = S.renk; g.plakaYaz?.(S.plaka); g.garaj({kay: innerWidth > innerHeight ? .15 : 0, fov: innerWidth > innerHeight ? 25 : 42}); g.derle(); ui.className = 'garaj';
+	if (ekran === 'canli') Object.assign(S, oku('sec', {})); yolda = null; ekran = 'garaj'; g.renk = S.renk; g.plakaYaz?.(S.plaka); g.garaj({kay: innerWidth > innerHeight ? .15 : 0, fov: innerWidth > innerHeight ? 25 : 50}); g.derle(); ui.className = 'garaj';
 	gor.tazele(); if (RENK[S.renk]?.[2] > gor.yildiz()) S.renk = 0;
 	ui.innerHTML = `<div class="ust"><div class="ad"><b>Corolla</b><span>1.8 Hybrid · E210</span></div><div class="bos"></div>${ROL === 'yolcu' ? cam('sira yer', `<button data-s="yer:tel" class="${S.yer === 'arac' ? '' : 'on'}">Telefonda</button><button data-s="yer:arac" class="${S.yer === 'arac' ? 'on' : ''}">Araç ekranında</button>`) : ''}${dg('oy', ik('yildiz') + `<b>${gor.yildiz()}</b> Görevler`, 'Görevler ve rekorlar', 'data-a="gorev"')}${dg('yuv', ik('ayar'), 'Ayarlar', 'data-a="ayar"')}${kpt()}</div>
 	<div class="modlar">${[['yaris', 'bayrak', 'Yarış', 'Altı araba, kısa tur ya da kupa'], ['surus', 'yol', 'Sürüş', 'Bitmeyen yol, değişen hava']].map(m => dg('mod' + (S.mod === m[0] ? ' on' : ''), `<i>${ik(m[1])}</i><div><b>${m[2]}</b><span>${m[3]}</span></div>`, m[2], `data-mod="${m[0]}"`)).join('')}</div>
 	<div class="alt">${cam('renk', RENK.map((r, i) => r[2] > gor.yildiz() ? '' : `<button aria-label="${r[0]}" data-renk="${i}" class="${i === S.renk ? 'on' : ''}" style="--c:#${r[1].toString(16).padStart(6, '0')}"></button>`).join('') + `<span>${RENK[S.renk][0]}</span>`)}
-	${dg('plk', `<em></em><b>${S.plaka}</b>${ik('kalem')}`, 'Plakayı değiştir', 'data-a="plaka"')}<div class="bos"></div>${dg('ana', 'Harita seç' + ik('sag'), 'Harita seç', 'data-a="sec"')}</div><div id="bil"></div>`;
+	${dg('plk', `<em></em><b>${S.plaka}</b>${ik('kalem')}`, 'Plakayı değiştir', 'data-a="plaka"')}<div class="bos"></div>${dg('ana', 'Harita seç' + ik('sag'), 'Harita seç', 'data-a="sec"')}</div>${oku('cevirdi', 0) ? '' : `<div id="cvr">${ik('cevir')}Parmağınla çevir</div>`}<div id="bil"></div>`;
 }
 function sec() {
 	if (konuk()) return bekle(); ekran = 'sec'; const yarisi = S.mod === 'yaris', kp = kupada(); ui.className = 'sec' + (kp ? ' kp' : '');
@@ -213,7 +213,7 @@ window.yolda = {
 		if (k === 'basla') { if (v) { const p = JSON.parse(v); iki = p.iki ? 1 : 0; r2 = p.r2 ?? 4; delete p.iki; delete p.r2; Object.assign(S, p, {cam: S.cam}); kaydet(); } if (dur) { dur = false; } basla(); } else if (k === 'dur') durakla(); else if (k === 'cam') kamera(); else if (k === 'garaj') { dur = false; garaj(); }
 	},
 	durum() {
-		const y = S.mod === 'yaris', o = {e: ekran, dur, mod: S.mod, harita: S.harita}; if (ekran === 'canli' && g.cars) Object.assign(o, {hz: A.hiz, a: String(Math.max(0, A.hiz)), b: 'km/s · arabanın hızı', dz: A.dz}); if (ekran === 'oyun' && g.cars) Object.assign(o, {hz: Math.round(g.cars[0].v * 3.6), a: y ? String(g.sira()) : (((yolda?.km || 0) + g.yolu) / 1000).toFixed(1).replace('.', ','), b: y ? `/6 · Tur ${Math.max(1, Math.min(g.turSay, g.cars[0].lap + 1))}/${g.turSay}` : 'km · ×' + g.kat, gu: g.guc, geri: g.hal === 'geri'}); if (ekran === 'bitti') o.s = this.sonuc; return JSON.stringify(o);
+		const y = S.mod === 'yaris', o = {e: ekran, dur, mod: S.mod, harita: S.harita}; if (ekran === 'canli' && g.cars) Object.assign(o, {hz: A.hiz, a: String(Math.max(0, A.hiz)), b: 'km/s · arabanın hızı', dz: A.dz}); if (ekran === 'oyun' && g.cars) Object.assign(o, {hz: Math.round(g.cars[0].v * 3.6), a: y ? String(g.sira()) : (((yolda?.km || 0) + g.yolu) / 1000).toFixed(1).replace('.', ','), b: y ? `/6 · Tur ${Math.max(1, Math.min(g.turSay, g.cars[0].lap + 1))}/${g.turSay}` : 'km · ×' + g.kat, gu: g.guc, geri: g.hal === 'geri'}); if (ekran === 'bitti') o.s = this.sonuc; if (ekran === 'garaj' && g.me) o.yaw = +g.me.rotation.y.toFixed(3); return JSON.stringify(o);
 	},
 	durumYaz(d) {
 		if (ekran !== 'kumanda' || !d) return; if (typeof d === 'string') d = JSON.parse(d); const once = kdurum?.e; kdurum = d; const w = (i, t) => { const x = $(i); if (x && x.textContent !== t) x.textContent = t; };
@@ -269,9 +269,19 @@ function guncelle() {
 		e('#pn', Math.round(g.puan).toLocaleString('tr')); $('#tz').style.width = (g.kat >= 5 ? 100 : g.temiz % 500 / 5) + '%'; $('#lm').classList.toggle('asti', m.v * 3.6 > g.limit * 1.1); }
 	const o = $('#orta'); if (g.hal === 'geri' && g.bekle) { if (gs !== -2) { gs = -2; o.innerHTML = `<div class="cam hap"><b>${konuk() ? 'Öbür oyuncu bekleniyor' : 'İkinci oyuncu hazırlanıyor'}</b></div>`; } } else if (g.hal === 'geri') { const n = Math.ceil(g.geri - .6); if (n !== gs) { gs = n; o.innerHTML = n > 0 ? `<b>${n}</b>` : ''; if (n > 0) bip(520); } } else if (o.innerHTML) { o.innerHTML = ''; gs = -1; }
 }
+/** Garajda araba parmakla 360° döner; bırakınca kendi hızıyla yavaşlar, bir süre sonra yeniden hafifçe salınır. */
+const CV = {y: -.62, v: 0, u: 0, k: 1, t: 0, bos: 9, id: null, bu: 0};
+function cevir(dt) {
+	if (!g.me) return;
+	if (CV.id == null) { CV.bos += dt; CV.y += CV.v * dt; CV.v *= Math.exp(-dt * 2.6); if (Math.abs(CV.v) < .02) CV.v = 0; if (CV.bos > 5) { CV.k = Math.min(1, CV.k + dt / 3); CV.t += dt * .22 * CV.k; } } else CV.v *= Math.exp(-dt * 9); // parmak dururken hız birikmesin
+	const y = CV.y + Math.sin(CV.t) * .5; g.me.rotation.y = y; if (g.ref) g.ref.rotation.y = y; g.kaldir?.(CV.u);
+}
+addEventListener('pointerdown', e => { if (ekran !== 'garaj' || CV.id != null || $('#dr') || e.target.closest?.('button,input,.cam')) return; CV.y += Math.sin(CV.t) * .5; CV.t = CV.k = CV.v = CV.bos = 0; CV.id = e.pointerId; CV.px = e.clientX; CV.py = e.clientY; CV.pt = e.timeStamp; });
+addEventListener('pointermove', e => { if (e.pointerId !== CV.id) return; if (ekran !== 'garaj') { CV.id = null; return; } const d = (e.clientX - CV.px) * 5.2 / Math.max(420, Math.min(innerWidth, 900)), s = Math.max(.004, (e.timeStamp - CV.pt) / 1000); CV.y += d; CV.v = CV.v * .4 + Math.max(-7, Math.min(7, d / s)) * .6; CV.u = Math.max(-.6, Math.min(1, CV.u + (e.clientY - CV.py) / innerHeight * 1.6)); CV.px = e.clientX; CV.py = e.clientY; CV.pt = e.timeStamp; CV.bu += Math.abs(d); if (CV.bu > 1) $('#cvr')?.classList.add('git'); });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === CV.id) { CV.id = null; CV.bos = 0; if (CV.bu > 1) yaz('cevirdi', 1); } });
 export function kare(dt) {
 	if (g.derleniyor) return;
-	if (g.mod === 'garaj') { if (g.me) { don += dt * .22; g.me.rotation.y = -.62 + Math.sin(don) * .5; if (g.ref) g.ref.rotation.y = g.me.rotation.y; } g.ciz(); return; }
+	if (g.mod === 'garaj') { cevir(dt); g.ciz(); return; }
 	if (!g.cars || ekran === 'yukle') return;
 	if (!dur || ag) { bir = Math.min(.1, bir + dt); while (bir >= 1 / 120) { g.step(1 / 120); bir -= 1 / 120; } g.yerlestir(dt); }
 	g.ciz(); if (ekran === 'oyun' || ekran === 'canli') { guncelle(); const m = g.cars[0]; ses?.ayar({v: m.v, gaz: g.in.gas && g.hal === 'sur' ? 1 : 0, fren: g.in.fren, a: m.a || 0, kay: Math.abs(m.kay || 0), dis: m.dis, yaris: S.mod === 'yaris', ic: g.ic, yagmur: g.o.hava === 'yagmur', dur: (dur && !ag) || ekran === 'canli'}, dt); }
@@ -297,7 +307,7 @@ function kaliteOlc(dt) {
 }
 function dongu(t) {
 	requestAnimationFrame(dongu); if (window.yolda.uyku) { son = t; return; } if (ekran === 'kumanda') { son = t; kumGonder(t); return; }
-	if (t - son < (ekran === 'canli' || ekran === 'garaj' ? 30 : 13)) return; if (ekran === 'sec' || ekran === 'gorev' || ekran === 'iki' || ekran === 'bekle' || (ekran === 'bitti' && !ag)) { son = t; return; } // 30 / 60 kare: pil ve ısı
+	if (t - son < (ekran === 'canli' || (ekran === 'garaj' && CV.id == null && Math.abs(CV.v) < .1) ? 30 : 13)) return; if (ekran === 'sec' || ekran === 'gorev' || ekran === 'iki' || ekran === 'bekle' || (ekran === 'bitti' && !ag)) { son = t; return; } // 30 / 60 kare: pil ve ısı
 	if (window.yolda.son && ekran === 'oyun' && performance.now() - window.yolda.son > 700) { window.yolda.son = 0; g.in = {steer: 0, fren: 0, gas: S.gaz ? 1 : 0, guc: 0}; } // kumanda sustu
 	if (ag?.kur && g.cars && t - (ag.gt || 0) > 48) { ag.gt = t; if (ag.ev) { if (g.bekle && (ag.hazir || t - ag.t0 > 45000)) { g.bekle = 0; agYolla({t: 'git'}); } agYolla({d: [0, 2, 3, 4, 5].map(i => g.uzakVer(i))}); } else agYolla({d: [g.uzakVer(0)]}); }
 	const gercek = (t - son) / 1000, dt = Math.min(.05, gercek); son = t; if (Q.elle) return; kare(dt);
