@@ -187,6 +187,8 @@ gl_FragColor=vec4(k,1.);
 		map: am, roughnessMap: wet ? rm : null, normalMap: DK.asfn ? doku('asfn', 3, 3) : null, normalScale: new T.Vector2(wet ? .25 : .8, wet ? .25 : .8), roughness: wet ? .42 : .88, metalness: wet ? .12 : 0, color: wet ? 0x8f939a : snow ? 0xffffff : new T.Color(1.12, 1.12, 1.14), envMapIntensity: wet ? 1.5 : .8, transparent: wet && tk, opacity: wet && tk ? .80 : 1}));
 	road.receiveShadow = true; road.renderOrder = 1; g.add(road);
 	const M = new T.Matrix4(), Q = new T.Quaternion(), V = new T.Vector3(), C = new T.Vector3(), E = new T.Euler(), pt = new T.Vector3();
+	/** Uzun listeyi kare kare böler: görünmeyen parça hiç çizilmez. [ögeler, orta x, orta z] */
+	const parcala = (l, k) => { const m = new Map(); for (const a of l) { const x = Math.floor(a[0] / k), z = Math.floor(a[2] / k), n = x + ',' + z; if (!m.has(n)) m.set(n, [[], (x + .5) * k, (z + .5) * k]); m.get(n)[0].push(a); } return m.values(); };
 	/** Öge: [x, y, z, yön, en, boy, derinlik] */
 	const inst = (geo, mat, list, cast = 1) => {
 		const m = new T.InstancedMesh(geo, mat, list.length);
@@ -360,16 +362,18 @@ nn=normalize(sag*position.x*1.5+d*.75+vec3(0.,.25+position.y*.6,0.));return sag*
 		const parca = `varying vec4 vC;varying vec2 vQ;varying float vG;`, oku = `vec4 k1=texture2D(map,vC.xy),k2=texture2D(map,vC.zw),kt=vG>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))?k2:k1;
 {vec2 dx=dFdx(vC.xy)*vec2(1280.),dy=dFdy(vC.xy)*vec2(1280.);float mp=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))));kt.a*=1.+mp*.35;}`;
 		for (const k in agac) {
-			const L = agac[k], [w, h] = TUR[k], q = new T.PlaneGeometry(1, 1).translate(0, .5, 0), ek = new Float32Array(L.length * 4), u = {olc: {value: new T.Vector3(w, h, 0)}, gun: {value: sun}, gk: {value: hor.clone().lerp(new T.Color(S.s), saat === 'aksam' && hava === 'acik' ? .55 : .1).multiplyScalar(nt ? .35 : saat === 'aksam' ? .95 : .5)}};
+			const L = agac[k], [w, h] = TUR[k], q = new T.PlaneGeometry(1, 1).translate(0, .5, 0), u = {olc: {value: new T.Vector3(w, h, 0)}, gun: {value: sun}, gk: {value: hor.clone().lerp(new T.Color(S.s), saat === 'aksam' && hava === 'acik' ? .55 : .1).multiplyScalar(nt ? .35 : saat === 'aksam' ? .95 : .5)}};
 			const mt = new T.MeshLambertMaterial({map: DK[k], alphaTest: .42, side: T.DoubleSide}); mt.alphaToCoverage = true;
 			mt.onBeforeCompile = z => { Object.assign(z.uniforms, u);
 				z.vertexShader = z.vertexShader.replace('#include <common>', '#include <common>\n' + yon).replace('#include <beginnormal_vertex>', 'vec3 nn;vec3 lp=levha(cameraPosition,nn);vec3 objectNormal=nn;').replace('#include <begin_vertex>', 'vec3 transformed=lp;');
 				z.fragmentShader = z.fragmentShader.replace('#include <common>', '#include <common>\n' + parca).replace('#include <map_fragment>', oku + `diffuseColor*=vec4(kt.rgb*${snow ? '1.7' : '1.75'},kt.a);`).replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse+=diffuseColor.rgb*gk;reflectedLight.directDiffuse*=.8;`).replace('uniform vec3 diffuse;', 'uniform vec3 diffuse,gk;'); };
 			const dm = new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking, map: DK[k], alphaTest: .4, side: T.DoubleSide});
 			dm.onBeforeCompile = z => { Object.assign(z.uniforms, u); z.vertexShader = z.vertexShader.replace('#include <common>', '#include <common>\n' + yon).replace('#include <begin_vertex>', 'vec3 nn;vec3 transformed=levha(instanceMatrix[3].xyz+gun*100.,nn);'); z.fragmentShader = z.fragmentShader.replace('#include <common>', '#include <common>\n' + parca).replace('#include <map_fragment>', oku + 'diffuseColor.a*=kt.a;'); };
-			const m = new T.InstancedMesh(q, mt, L.length); m.customDepthMaterial = dm; m.castShadow = true; m.frustumCulled = false;
-			L.forEach((a, i) => { M.makeScale(a[3], a[4], a[3]); M.setPosition(a[0], a[1], a[2]); m.setMatrixAt(i, M); m.setColorAt(i, a[6]); ek[i * 4] = a[5]; });
-			q.setAttribute('ek', new T.InstancedBufferAttribute(ek, 4)); g.add(m);
+			for (const [B, kx, kz] of parcala(L, 260)) {
+				const qq = q.clone(), eb = new Float32Array(B.length * 4), m = new T.InstancedMesh(qq, mt, B.length); m.customDepthMaterial = dm; m.castShadow = true; let y0 = 1e9, y1 = -1e9;
+				B.forEach((a, i) => { M.makeScale(a[3], a[4], a[3]); M.setPosition(a[0], a[1], a[2]); m.setMatrixAt(i, M); m.setColorAt(i, a[6]); eb[i * 4] = a[5]; y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1] + h * a[4]); });
+				m.boundingSphere = new T.Sphere(new T.Vector3(kx, (y0 + y1) / 2, kz), Math.hypot(185 + w, (y1 - y0) / 2)); qq.setAttribute('ek', new T.InstancedBufferAttribute(eb, 4)); g.add(m);
+			}
 		}
 		if (!snow) { // otlar
 			const kr = sea || saat === 'aksam', gg = new T.PlaneGeometry(2.5, .94).translate(0, .40, 0), l = [];
@@ -381,7 +385,7 @@ nn=normalize(sag*position.x*1.5+d*.75+vec3(0.,.25+position.y*.6,0.));return sag*
 			}
 			const om = new T.MeshLambertMaterial({map: DK[kr ? 'otk' : 'ot'], alphaTest: .4, side: T.DoubleSide}); om.alphaToCoverage = true;
 			const ogk = {value: hor.clone().lerp(new T.Color(S.s), .3).multiplyScalar(nt ? .3 : .75)}; om.onBeforeCompile = z => { z.uniforms.gk = ogk; z.fragmentShader = z.fragmentShader.replace('uniform vec3 diffuse;', 'uniform vec3 diffuse,gk;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse+=diffuseColor.rgb*gk;'); z.vertexShader = z.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', 'vec3 oo=instanceMatrix[3].xyz,dd=normalize(vec3(cameraPosition.x-oo.x,0.,cameraPosition.z-oo.z));vec3 transformed=vec3(position.x*dd.z,position.y+sin(oo.x*3.+oo.z)*.02,-position.x*dd.x*instanceMatrix[0].x);'); z.fragmentShader = z.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=mix(1.9,1.,smoothstep(0.,.45,vMapUv.y));diffuseColor.a*=smoothstep(.0,.16,vMapUv.y+diffuseColor.g*.5-.05);').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;'); };
-			inst(gg, om, l, 0).receiveShadow = true;
+			for (const [B, x, z] of parcala(l, 60)) { const m = inst(gg.clone(), om, B, 0); m.receiveShadow = true; m.frustumCulled = true; m.computeBoundingSphere(); (scene.userData.yakin ||= []).push([m, x, z, 215]); }
 		}
 		const rk = new T.IcosahedronGeometry(1, 1), rq = rk.attributes.position, rl = [];
 		for (let i = 0; i < rq.count; i++) { const w = .75 + .5 * noise(rq.getX(i) * 3 + 5, rq.getZ(i) * 3 + rq.getY(i) * 2); rq.setXYZ(i, rq.getX(i) * w, rq.getY(i) * w * .7, rq.getZ(i) * w); }

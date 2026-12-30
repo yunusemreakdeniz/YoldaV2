@@ -48,7 +48,7 @@ const bip = (f, s = .16) => { if (!ses) return; const o = ses.a.createOscillator
 
 // ---- ekranlar
 function garaj() {
-	if (ekran === 'canli') Object.assign(S, oku('sec', {})); yolda = null; ekran = 'garaj'; g.renk = S.renk; g.plakaYaz?.(S.plaka); g.garaj({kay: innerWidth > innerHeight ? .15 : 0, fov: innerWidth > innerHeight ? 25 : 42}); ui.className = 'garaj';
+	if (ekran === 'canli') Object.assign(S, oku('sec', {})); yolda = null; ekran = 'garaj'; g.renk = S.renk; g.plakaYaz?.(S.plaka); g.garaj({kay: innerWidth > innerHeight ? .15 : 0, fov: innerWidth > innerHeight ? 25 : 42}); g.derle(); ui.className = 'garaj';
 	const rk = oku('rekor', {}), best = Object.values(rk).filter(Boolean).sort((a, b) => a - b)[0];
 	ui.innerHTML = `<div class="ust"><div class="ad"><b>Corolla</b><span>1.8 Hybrid · E210</span></div><div class="bos"></div>${ROL === 'yolcu' ? cam('sira yer', `<button data-s="yer:tel" class="${S.yer === 'arac' ? '' : 'on'}">Telefonda</button><button data-s="yer:arac" class="${S.yer === 'arac' ? 'on' : ''}">Araç ekranında</button>`) : ''}${cam('hap', ik('kupa') + `<b>${best ? sn(best) : '–'}</b><span>en iyi tur</span>`)}${dg('yuv', ik(S.ses ? 'ses' : 'sessiz'), 'Ses', 'data-a="ses"')}${kpt()}</div>
 	<div class="modlar">${[['yaris', 'bayrak', 'Yarış', 'Altı araba. İki turdan dört yarışlık kupaya.'], ['surus', 'yol', 'Sürüş', 'Yarış yok. Bitmeyen yol, değişen hava ve gün.']].map(m => dg('mod' + (S.mod === m[0] ? ' on' : ''), `<i>${ik(m[1])}</i><div><b>${m[2]}</b><span>${m[3]}</span></div>`, m[2], `data-mod="${m[0]}"`)).join('')}</div>
@@ -93,7 +93,7 @@ async function etap() {
 	const y = yolda, e = etapOf(y); if (!e || y.gec) return; y.gec = 1; const p = document.createElement('div'); p.id = 'tunel'; p.innerHTML = `<div><span>${y.canli ? 'Sırada' : ((y.km + g.yolu) / 1000 | 0) + '. kilometre'}</span><b>${HARITA[e[0]].ad}</b><span>${GOK[e[1]]} · ${SAAT[e[2]]}</span></div>`; ui.append(p); requestAnimationFrame(() => p.classList.add('on'));
 	await new Promise(r => setTimeout(r, 750)); const once = {puan: g.puan, temiz: g.temiz, kat: g.kat, sure: g.sure}, v = g.cars[0].v; y.km += g.yolu; g.yolu = 0; y.bas = 0;
 	const D = {harita: e[0], hava: e[1], saat: e[2]}; try { await g.yukle(D); } catch { y.gec = 0; y.bas = 0; p.remove(); return; } if (yolda !== y || ekran === 'garaj') return;
-	g.basla({...g.o, ...D, v, s: 60}); Object.assign(g, once); y.i = (y.i + 1) % ETAP.length; if (!y.canli && ETAP[y.i][0] === D.harita) y.i = (y.i + 1) % ETAP.length; y.gec = 0; y.on = 0; if (y.canli) { Object.assign(S, D); hud(1); ui.append(p); }
+	g.basla({...g.o, ...D, v, s: 60}); await g.derle(); if (yolda !== y || ekran === 'garaj') return; Object.assign(g, once); y.i = (y.i + 1) % ETAP.length; if (!y.canli && ETAP[y.i][0] === D.harita) y.i = (y.i + 1) % ETAP.length; y.gec = 0; y.on = 0; if (y.canli) { Object.assign(S, D); hud(1); ui.append(p); }
 	const h = $('.har2 path'); if (h) h.setAttribute('d', g.path); const l = $('#lm'); if (l) l.textContent = g.limit; g.yerlestir(1 / 60); g.ciz(); son = performance.now(); bir = 0; if (Q.dene) console.log('etap', y.canli || '', y.km | 0, D.harita, D.hava, D.saat, 'hiz', Math.round(v * 3.6), Math.round(g.cars[0].v * 3.6), 'geo', g.ren.info.memory.geometries, 'doku', g.ren.info.memory.textures, 'js', performance.memory?.usedJSHeapSize >> 20, 'puan', g.puan | 0); p.classList.remove('on'); setTimeout(() => p.remove(), 800);
 }
 async function basla(o = {}) {
@@ -103,7 +103,7 @@ async function basla(o = {}) {
 	if (o.canli) yolda = {canli: 1, i: CANLI.indexOf(S.harita) + 1, km: 0};
 	ekran = 'yukle'; ui.className = 'yukle'; ui.innerHTML = `<div class="ark" style="background-image:url(${resim(S.harita)})"></div>${cam('yk', `<b>${HARITA[S.harita].ad}</b><span>${GOK[S.hava]} · ${SAAT[S.saat]}</span><p class="cb"><i></i></p>`)}`;
 	await new Promise(r => setTimeout(r, 60)); try { await g.yukle(S); } catch (e) { B?.hata?.(e.message); garaj(); return; } if (ekran !== 'yukle') return;
-	g.renk = S.renk; g.basla({harita: S.harita, hava: S.hava, saat: S.saat, mod: S.mod, zor: S.zor, plaka: S.plaka, cam: S.cam, s: +(Q.s || 60), v: 0, tur: S.tur === 'kupa' ? 4 : +S.tur, ...o}); dur = false; ekran = o.canli ? 'canli' : 'oyun';
+	g.renk = S.renk; g.basla({harita: S.harita, hava: S.hava, saat: S.saat, mod: S.mod, zor: S.zor, plaka: S.plaka, cam: S.cam, s: +(Q.s || 60), v: 0, tur: S.tur === 'kupa' ? 4 : +S.tur, ...o}); await g.derle(); if (ekran !== 'yukle') return; g.yerlestir(1 / 60); g.ciz(); son = performance.now(); bir = 0; dur = false; ekran = o.canli ? 'canli' : 'oyun';
 	g.olay = (n, v) => { if (n === 'basla') { bip(990, .5); bil('Başla!'); } if (n === 'tur' && v) { const k = S.harita, r = oku('rekor', {}); if (!r[k] || v < r[k]) { r[k] = v; yaz('rekor', r); bil(`En iyi tur ${sn(v)}`, 'kupa'); } else bil(`Tur ${sn(v)}`, 'sure'); } if (n === 'kat') { bil(`Temiz sürüş ×${v}`, 'temiz'); bip(700); } if (n === 'carp') navigator.vibrate?.(40); if (n === 'bitti') setTimeout(bitti, 1800, v); };
 	hud(!!o.canli);
 }
@@ -182,7 +182,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && ekr
 addEventListener('resize', () => { if (ekran === 'garaj') garaj(); });
 
 // ---- döngü: sabit adım, görüntü hızına göre ölçek
-let bir = 0, say = 0, top = 0, olcek = 1, gs = -1;
+let bir = 0, gs = -1;
 function guncelle() {
 	const m = g.cars[0], e = (i, v) => { const x = $(i); if (x && x.textContent !== v) x.textContent = v; };
 	if (ekran !== 'canli' || A.hiz < 0) e('#hz', String(Math.round(m.v * 3.6)));
@@ -195,19 +195,39 @@ function guncelle() {
 	const o = $('#orta'); if (g.hal === 'geri') { const n = Math.ceil(g.geri - .6); if (n !== gs) { gs = n; o.innerHTML = n > 0 ? `<b>${n}</b>` : ''; if (n > 0) bip(520); } } else if (o.innerHTML) { o.innerHTML = ''; gs = -1; }
 }
 export function kare(dt) {
+	if (g.derleniyor) return;
 	if (g.mod === 'garaj') { if (g.me) { don += dt * .22; g.me.rotation.y = -.62 + Math.sin(don) * .5; if (g.ref) g.ref.rotation.y = g.me.rotation.y; } g.ciz(); return; }
 	if (!g.cars || ekran === 'yukle') return;
 	if (!dur) { bir = Math.min(.1, bir + dt); while (bir >= 1 / 120) { g.step(1 / 120); bir -= 1 / 120; } g.yerlestir(dt); }
 	g.ciz(); if (ekran === 'oyun' || ekran === 'canli') { guncelle(); const m = g.cars[0]; sesAyar(m.v, g.in.gas && g.hal === 'sur' ? 1 : 0, Math.abs(m.kay || 0), m.dis); }
 }
+/** Görüntü kademeleri: [çözünürlük, parlama, gölge]. Telefon yetişemezse bir alt kademeye iner, bulduğu kademeyi sonraki açılışta hatırlar. */
+const KADEME = [[1, 1, 1], [.86, 1, 1], [.72, 1, 1], [.72, 0, 1], [.6, 0, 1], [.6, 0, 0], [.48, 0, 0]];
+let kd = Math.min(KADEME.length - 1, Math.max(0, +(Q.kd ?? oku('kademe', 0)) || 0)), taban = 0, dus = KADEME.map(() => 0), say = 0, top = -2, iyi = 0, takil = 0, sonComp = null, rapor = 0;
+function kaliteKur() {
+	sonComp = g.comp; if (g.sade) return; const [o, b, gl] = KADEME[kd], p = +(Math.min(2, devicePixelRatio || 1) * (g.mod === 'garaj' ? Math.max(.8, o) : o)).toFixed(2);
+	g.comp.guc = b ? g.parlama[0] : 0;
+	if (g.ren.shadowMap.enabled !== !!gl) { g.ren.shadowMap.enabled = !!gl; g.sc.traverse(x => { if (x.material) [].concat(x.material).forEach(m => m.needsUpdate = true); }); }
+	if (Math.abs(p - g.ren.getPixelRatio()) > .02) { g.ren.setPixelRatio(p); g.boy(); }
+}
+function kaliteOlc(dt) {
+	if (!g.comp) return; if (sonComp !== g.comp) { kaliteKur(); say = 0; top = -2; return; } // yeni yer: ilk iki saniye ölçülmez
+	if (Q.kd || g.mod === 'garaj' || dur || g.sade || ekran === 'yukle') { say = 0; top = Math.min(0, top); return; }
+	if (dt > .25 && ++takil < 4) return; if (dt <= .25) takil = 0; // tek tük takılma görüntüyü düşürmesin
+	top += dt; if (top < 0) return; say++; if (top < 1.5) return;
+	const f = say / top, hd = ekran === 'canli' ? 24 : 42; say = top = 0; window.FPS = f;
+	if (++rapor === 12) B?.hata?.(`${Math.round(f)} kare/sn, görüntü kademesi ${kd} · ${g.kart.slice(0, 60)}`);
+	if (f < hd && kd < KADEME.length - 1) { if (++dus[kd] > 1) taban = kd + 1; kd = Math.min(KADEME.length - 1, kd + (f < hd * .6 ? 2 : 1)); iyi = 0; yaz('kademe', kd); kaliteKur(); top = -.7; }
+	else if (f > (ekran === 'canli' ? 28.5 : 56) && kd > taban) { if (++iyi >= 6) { kd--; iyi = 0; yaz('kademe', kd); kaliteKur(); top = -.7; } } else iyi = 0;
+}
 function dongu(t) {
 	requestAnimationFrame(dongu); if (window.yolda.uyku) { son = t; return; } if (ekran === 'kumanda') { son = t; kumGonder(t); return; }
 	if (t - son < (ekran === 'canli' || ekran === 'garaj' ? 30 : 13)) return; if (ekran === 'sec' || ekran === 'bitti') { son = t; return; } // 30 / 60 kare: pil ve ısı
 	if (window.yolda.son && ekran === 'oyun' && performance.now() - window.yolda.son > 700) { window.yolda.son = 0; g.in = {steer: 0, fren: 0, gas: S.gaz ? 1 : 0, guc: 0}; } // kumanda sustu
-	const dt = Math.min(.05, (t - son) / 1000); son = t; if (Q.elle) return; kare(dt);
-	say++; top += dt; if (top > 1.5) { const f = say / top; say = top = 0; window.FPS = f; const mx = Math.min(2, devicePixelRatio || 1); if (g.mod !== 'garaj' && !dur) { const hd = ekran === 'canli' ? 24 : 42; if (f < hd && olcek > .5) olcek = Math.max(.5, olcek - .12); else if (f < hd * .8 && g.comp.passes[1].enabled) g.comp.passes[1].enabled = false; else if (f < hd * .7 && g.ren.shadowMap.enabled) { g.ren.shadowMap.enabled = false; g.sc.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); } else if (f > 57 && olcek < 1) olcek += .06; const p = +(mx * olcek).toFixed(2); if (Math.abs(p - g.ren.getPixelRatio()) > .05) { g.ren.setPixelRatio(p); g.comp.setPixelRatio(p); g.boy(); } } }
+	const gercek = (t - son) / 1000, dt = Math.min(.05, gercek); son = t; if (Q.elle) return; kare(dt);
+	kaliteOlc(gercek);
 }
-g.boy();
+g.boy(); if (Q.kd) window.G = g;
 if (Q.dene) { S.yol = 'uzun'; S.mod = 'surus'; Q.elle = 1; basla({auto: 1, v: 24, vt: 25}).then(async () => { for (let i = 0; i < 400 && (yolda?.km || 0) < ETM * 13; i++) { if (!yolda.gec) { for (let j = 0; j < 240; j++) g.step(1 / 60); g.yerlestir(1 / 60); g.ciz(); guncelle(); } await new Promise(r => setTimeout(r, 40)); } console.log('bitti', yolda.km | 0); document.title = 'ok'; }); }
 else if (Q.ekran === 'kumanda') { kumanda(); if (Q.hiz) { kin.s = -.2; kumGonder(0); window.yolda.durumYaz({e: 'oyun', a: '3', b: '/6 · Tur 2/5', gu: .65}); } setTimeout(() => document.title = 'ok', 900); }
 else if (Q.ekran === 'sec') { sec(); setTimeout(() => document.title = 'ok', 900); }

@@ -1,20 +1,7 @@
 import * as T from 'three';
-import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
-import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
-import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
-import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {Son} from './son.js';
 import {car, plaka, arabaYukle} from './araba.js';
 import {kur, yukle, HARITA} from './dunya.js';
-
-/** Son geçiş: hızda kenar bulanıklığı, film tonu, renk ayarı, köşe karartması. */
-const SON = {uniforms: {tDiffuse: {value: null}, hiz: {value: 0}, poz: {value: 1}, t: {value: 0}}, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
-	fragmentShader: `uniform sampler2D tDiffuse;uniform float hiz,poz,t;varying vec2 u;
-vec3 rrt(vec3 v){vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;return a/b;}
-vec3 aces(vec3 c){c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*c;c=rrt(c);return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.);}
-void main(){vec2 d=u-vec2(.5,.52);float r=smoothstep(.16,.85,length(d*vec2(1.,.8)))*hiz;vec3 c=texture2D(tDiffuse,u).rgb;
-if(r>.002){float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));for(int i=1;i<8;i++)c+=texture2D(tDiffuse,u-d*r*.09*(float(i)+j-.5)/7.).rgb;c/=8.;}
-c=aces(c*poz);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.10);c=mix(c,c*c*(3.-2.*c),.16);c*=1.-.30*smoothstep(.45,1.05,length(d)*1.25);
-c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));c+=(fract(sin(dot(gl_FragCoord.xy+t,vec2(12.9898,78.233)))*43758.5453)-.5)*.014;gl_FragColor=vec4(c,1.);}`};
 
 export const RENK = [['İnci beyazı', 0xe9ecee], ['Gümüş', 0xaeb6bd], ['Gece siyahı', 0x14171b], ['Gök mavisi', 0x2f6fb4], ['Kiraz', 0x8f1420], ['Yeşil', 0x274b3e]];
 /** Yol tutuşu: yağmurda ve karda araba gerçekten kayar. */
@@ -26,13 +13,14 @@ const cl = T.MathUtils.clamp, lp = T.MathUtils.lerp;
 export class Oyun {
 	constructor(el) {
 		this.el = el;
-		const r = this.ren = new T.WebGLRenderer({antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true});
-		r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.toneMapping = T.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+		const r = this.ren = new T.WebGLRenderer({antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !window.VARLIK}); // yalnız ekran görüntüsü araçlarında; telefonda her kareyi kopyalatıp yavaşlatır
+		const gl = r.getContext(), bi = gl.getExtension('WEBGL_debug_renderer_info'); this.kart = String(gl.getParameter(bi ? bi.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); this.sade = /swiftshader|software|llvmpipe|basic render/i.test(this.kart) || /[?&]sade=1/.test(location.search); // ekran kartı yok: çizimi işlemci yapar
+		r.setPixelRatio(this.sade ? .4 : Math.min(2, window.devicePixelRatio || 1)); this.duz = this.sade; r.toneMapping = T.ACESFilmicToneMapping; r.shadowMap.enabled = !this.sade; r.shadowMap.type = T.PCFSoftShadowMap;
 		el.append(r.domElement);
 		this.cam = new T.PerspectiveCamera(58, 1, .3, 4200);
 		this.in = {steer: 0, gas: 1, fren: 0, guc: 0};
 		this.renk = 0;
-		this.boy = () => { const w = el.clientWidth, h = el.clientHeight; r.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.comp?.setSize(w, h); };
+		this.boy = () => { const w = el.clientWidth, h = el.clientHeight; r.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.comp?.boy(w, h, r.getPixelRatio()); };
 		addEventListener('resize', this.boy);
 	}
 
@@ -40,18 +28,22 @@ export class Oyun {
 	bosalt() {
 		const s = this.sc; if (!s) return; const at = m => { for (const k in m) { const v = m[k]; if (v?.isTexture) v.dispose(); } for (const k in m.uniforms || {}) { const v = m.uniforms[k].value; if (v?.isTexture) v.dispose(); } m.dispose(); };
 		s.traverse(o => { o.geometry?.dispose(); if (o.material) [].concat(o.material).forEach(at); if (o.isInstancedMesh) o.dispose(); o.shadow?.map?.dispose(); });
-		s.userData.ort?.dispose(); if (s.background?.isTexture) s.background.dispose(); this.comp?.passes.forEach(p => p.dispose?.()); this.comp?.renderTarget1.dispose(); this.comp?.renderTarget2.dispose(); this.ren.renderLists.dispose(); this.sc = null;
+		s.userData.ort?.dispose(); if (s.background?.isTexture) s.background.dispose(); this.comp?.birak(); this.ren.renderLists.dispose(); this.sc = null;
 	}
 
 	sahne(bloom) {
 		this.bosalt();
 		this.ren.info.reset();
 		const s = this.sc = new T.Scene(), w = this.el.clientWidth, h = this.el.clientHeight, d = this.ren.getPixelRatio();
-		const rt = new T.WebGLRenderTarget(w * d, h * d, {type: T.HalfFloatType, samples: 4});
-		this.comp = new EffectComposer(this.ren, rt); this.comp.setPixelRatio(d); this.comp.setSize(w, h);
-		this.comp.addPass(new RenderPass(s, this.cam));
-		this.comp.addPass(new UnrealBloomPass(new T.Vector2(w / 2, h / 2), ...bloom)); this.son = new ShaderPass(SON); this.comp.addPass(this.son);
+		this.comp = new Son(this.ren, w, h, d); [this.comp.guc, this.comp.esik] = this.parlama = bloom;
 		return s;
+	}
+
+	/** Malzemeler ekran donmadan hazırlansın; bitene dek kare çizilmez (yükleme ya da tünel ekranı durur). */
+	async derle() {
+		const r = this.ren, s = this.sc; if (!r.compileAsync || !s) return; const n = this.derleniyor = (this.derleniyor || 0) + 1;
+		try { r.setRenderTarget(this.duz ? null : this.comp.ana); const p = r.compileAsync(s, this.cam); r.setRenderTarget(null); await Promise.race([p, new Promise(x => setTimeout(x, 15000))]); } catch { r.setRenderTarget(null); }
+		if (this.derleniyor === n) this.derleniyor = 0;
 	}
 
 	plakaYaz(t) { plaka(t); }
@@ -61,7 +53,7 @@ export class Oyun {
 
 	garaj(o = {}) {
 		this.mod = 'garaj';
-		const s = this.sahne([.18, .5, .95]);
+		const s = this.sahne([.16, .95]);
 		s.background = new T.Color(0x07090d); s.fog = new T.Fog(0x07090d, 9, 24);
 		const es = new T.Scene(), m = (x, y, z, w, h, k, c = 0xffffff) => { const q = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide})); q.position.set(x, y, z); q.lookAt(0, .6, 0); es.add(q); };
 		es.background = new T.Color(0x0b0e13); m(0, 6, 0, 1.5, 9, 4.2); m(-1.9, 5.6, 0, .5, 9, 3); m(1.9, 5.6, 0, .5, 9, 3); m(-6, 2.6, 2, .5, 8, 4, 0xbfd8ff); m(6, 2.4, -1, .5, 8, 3.6, 0xbfd8ff); m(0, 2.6, -8, 9, .4, 3); m(0, 3.4, 9, 9, 2.6, 1.5); m(5.5, 1.8, 7, 1.2, 3.6, 2.6); m(-6, 1.5, 7, 1.6, 3, 1.4); const du = new T.Mesh(new T.SphereGeometry(20, 24, 12), new T.MeshBasicMaterial({color: 0x2a3038, side: T.BackSide})); es.add(du);
@@ -78,7 +70,7 @@ export class Oyun {
 
 	basla(o) {
 		this.o = o; this.mod = o.mod; plaka(o.plaka);
-		const H = HARITA[o.harita], s = this.sahne(o.saat === 'gece' ? [.55, .55, .82] : [.16, .5, .95]);
+		const H = HARITA[o.harita], s = this.sahne(o.saat === 'gece' ? [.5, .82] : [0, 1]);
 		this.cam.clearViewOffset();
 		const w = this.w = kur(s, H, o.hava, o.saat, this.ren), Y = this.Y = w.Y, lamp = w.nt || o.hava !== 'acik' ? 1 : .25;
 		this.H = H; this.t = 0; this.ex = w.nt ? 1.15 : w.snow ? 1.9 : o.saat === 'aksam' ? 1.75 : o.hava === 'acik' ? 1.45 : 1.6;
@@ -188,6 +180,6 @@ export class Oyun {
 		const v = dir.clone().multiplyScalar(m.v); for (const f of this.w.up) f(this.t, b.position, at, v);
 	}
 
-	ciz() { this.son.uniforms.hiz.value = this.mod === 'garaj' ? 0 : cl((this.cars[0].v - 12) / 40, 0, 1) + (this.fg || 0) * .06; this.son.uniforms.poz.value = this.poz ?? this.ex ?? 1.12; if (this.duz) this.ren.render(this.sc, this.cam); else this.comp.render(); }
+	ciz() { const u = this.comp.uniforms; for (const y of this.sc.userData.yakin || []) y[0].visible = Math.hypot(y[1] - this.cam.position.x, y[2] - this.cam.position.z) < y[3]; u.hiz.value = this.mod === 'garaj' ? 0 : cl((this.cars[0].v - 12) / 40, 0, 1) + (this.fg || 0) * .06; u.poz.value = this.poz ?? this.ex ?? 1.12; if (this.duz) this.ren.render(this.sc, this.cam); else this.comp.ciz(this.sc, this.cam); }
 }
 const c0 = x => x;
