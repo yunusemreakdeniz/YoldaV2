@@ -89,6 +89,8 @@ public final class YoldaRadar {
 
 	// ---- anlık durum (ana iş parçacığı) ----
 	public static volatile double lat = Double.NaN, lon = Double.NaN;
+	/** Son yerin öğrenildiği an (elapsedRealtime). */
+	static volatile long placeAt;
 	public static volatile int speed = -1;
 	public static volatile double heading = -1;
 	public static volatile long fixAt;
@@ -325,6 +327,13 @@ public final class YoldaRadar {
 			listen(wantRate());
 			Location last = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
 			if ((last != null) && (System.currentTimeMillis() - last.getTime() < 60_000)) onLocation(last);
+			else if (!ignoreGps) { // telefon bu arada yer değiştirdiyse kartlar eski yerde kalmasın
+				double[] me = YoldaGuide.here(ctx);
+				if (me != null) {
+					lat = me[0];
+					lon = me[1];
+				}
+			}
 			YoldaLog.add("Radar: konum dinleniyor");
 			later(REVIEW);
 		} catch (Throwable ex) {
@@ -555,10 +564,12 @@ public final class YoldaRadar {
 					if ((acc <= 200) || Double.isNaN(lat)) { // hava, yakındakiler eski yerde kalmasın
 						lat = l.getLatitude();
 						lon = l.getLongitude();
+						placeAt = SystemClock.elapsedRealtime();
 						changed();
 					}
 				}
 				if (away) probe("yer değişti");
+				else if (acc <= 100) placeAt = SystemClock.elapsedRealtime(); // hâlâ aynı yerde
 				adjustRate();
 				return;
 			}
@@ -599,6 +610,7 @@ public final class YoldaRadar {
 	public static void feed(double la, double lo, int speedKmh, double hd) {
 		lat = la;
 		lon = lo;
+		placeAt = SystemClock.elapsedRealtime();
 		speed = speedKmh;
 		heading = hd;
 		fixAt = SystemClock.elapsedRealtime();

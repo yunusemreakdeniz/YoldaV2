@@ -32,9 +32,11 @@ public class YoldaFarTest {
 		List<double[]> to = List.of(new double[]{38.4622, 27.2166}, new double[]{38.3895, 27.0801});
 		assertEquals("https://router.project-osrm.org/table/v1/driving/27.14200,38.43050;27.21660,38.46220;27.08010,38.38950?sources=0&annotations=distance,duration",
 				YoldaFar.osrmUrl(38.4305, 27.142, to));
-		String v = java.net.URLDecoder.decode(YoldaFar.valhallaUrl(38.4305, 27.142, 271.4, to), "UTF-8");
+		String v = java.net.URLDecoder.decode(YoldaFar.valhallaUrl(38.4305, 27.142, 271.4, YoldaRoute.Avoid.NONE, to), "UTF-8");
 		assertTrue(v, v.contains("\"heading\":271") && v.contains("\"sources\"") && v.contains("27.2166"));
-		assertTrue("yön bilinmiyorsa yazılmaz", !YoldaFar.valhallaUrl(38.4305, 27.142, -1, to).contains("heading"));
+		assertTrue("yön bilinmiyorsa yazılmaz", !YoldaFar.valhallaUrl(38.4305, 27.142, -1, YoldaRoute.Avoid.NONE, to).contains("heading"));
+		assertTrue("kapatılan yollar listede de kapalı", java.net.URLDecoder.decode(YoldaFar.valhallaUrl(38.4305, 27.142, -1,
+				new YoldaRoute.Avoid(true, true, false), to), "UTF-8").contains("\"exclude_highways\":true"));
 	}
 
 	@Test
@@ -61,6 +63,12 @@ public class YoldaFarTest {
 		List<YoldaPharmacy.Pharmacy> l = YoldaPharmacy.sortByRoad(List.of(c, b, a), me, Map.of(YoldaPharmacy.legKey(a), new YoldaFar.Leg(6000, 600)));
 		assertEquals("yolu uzun olan arkaya", "B", l.get(0).name());
 		assertEquals("konumsuz sonda", "C", l.get(2).name());
+	}
+
+	@Test
+	public void yeniKonumEskisiniGecer() {
+		assertTrue("sabahki yer akşam kullanılmaz", YoldaGuide.newer(9 * 3_600_000L, 3_600_000L));
+		assertTrue("aynı anda gelen iki kaynak", !YoldaGuide.newer(10_000, 9_000));
 	}
 
 	@Test

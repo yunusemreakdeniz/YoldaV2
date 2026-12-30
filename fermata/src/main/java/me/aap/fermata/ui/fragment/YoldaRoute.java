@@ -395,16 +395,22 @@ public final class YoldaRoute {
 		return (av.toll() ? "&avoid=tollRoads" : "") + (av.motorway() ? "&avoid=motorways" : "") + (av.ferry() ? "&avoid=ferries" : "");
 	}
 
+	/** Kapatılan yolların Valhalla ayarı. */
+	static JSONObject costing(Avoid av) throws Exception {
+		JSONObject opt = new JSONObject();
+		if (av.toll()) opt.put("use_tolls", 0); // tamamen yasaklanınca köprü yerine denizin çevresini dolaştırıyor
+		if (av.motorway()) opt.put("exclude_highways", true);
+		if (av.ferry()) opt.put("use_ferry", 0);
+		return opt;
+	}
+
 	static String valhallaUrl(double la, double lo, double la2, double lo2, double heading, int alts, Avoid av) throws Exception {
 		return valhallaUrl(la, lo, la2, lo2, heading, alts, av, List.of());
 	}
 
 	static String valhallaUrl(double la, double lo, double la2, double lo2, double heading, int alts, Avoid av, List<Stop> via) throws Exception {
-		JSONObject from = new JSONObject().put("lat", la).put("lon", lo), opt = new JSONObject();
+		JSONObject from = new JSONObject().put("lat", la).put("lon", lo), opt = costing(av);
 		if (heading >= 0) from.put("heading", Math.round(heading) % 360);
-		if (av.toll()) opt.put("use_tolls", 0); // tamamen yasaklanınca köprü yerine denizin çevresini dolaştırıyor
-		if (av.motorway()) opt.put("exclude_highways", true);
-		if (av.ferry()) opt.put("use_ferry", 0);
 		JSONArray where = new JSONArray().put(from);
 		for (Stop s : via) where.put(new JSONObject().put("lat", s.lat()).put("lon", s.lon()));
 		JSONObject q = new JSONObject().put("locations", where.put(new JSONObject().put("lat", la2).put("lon", lo2)))

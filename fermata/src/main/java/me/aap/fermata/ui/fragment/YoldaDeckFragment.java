@@ -6353,7 +6353,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!Double.isNaN(la) && (System.currentTimeMillis() - NearbyFragment.lastChargersAt > 30 * 60_000L)) {
 			NearbyFragment.lastChargersAt = System.currentTimeMillis();
 			double head = YoldaGuide.heading();
-			me.aap.utils.function.CheckedSupplier<List<YoldaNearby.Spot>, Throwable> job = () -> YoldaFar.byRoad(la, lo, head, YoldaNearby.find(la, lo, true, 10_000, 30));
+			YoldaRoute.Avoid av = YoldaRoute.avoid(requireContext());
+			me.aap.utils.function.CheckedSupplier<List<YoldaNearby.Spot>, Throwable> job = () -> YoldaFar.byRoad(la, lo, head, av, YoldaNearby.find(la, lo, true, 10_000, 30));
 			me.aap.utils.app.App.get().execute(job).onSuccess(l -> me.aap.utils.app.App.get().getHandler().post(() -> {
 				NearbyFragment.lastChargers = l;
 				if (isAdded()) refreshCard(YoldaDeck.CHARGER);

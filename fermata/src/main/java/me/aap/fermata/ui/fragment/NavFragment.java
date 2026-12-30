@@ -114,6 +114,31 @@ public class NavFragment extends MainActivityFragment {
 	@Nullable
 	private String error;
 	private boolean waiting;
+	/** Liste ya da yol kabaca bilinen yerden hesaplandı: tam konum başka yeri gösterirse bir kez yenilenir. */
+	@Nullable
+	private double[] roughFrom;
+
+	/** Eskimiş yer beklenir ama sonsuza dek değil: kapalı otoparkta son bilinen yerle sürülür. */
+	private final Runnable giveUp = this::giveUp;
+
+	private void giveUp() {
+		if (!waiting || !isAdded() || (YoldaGuide.me() == null)) return;
+		waiting = false;
+		if (mode == Mode.PREVIEW) request(true);
+		else if ((mode == Mode.LIST) && (kind != null)) nearby(kind, true);
+	}
+
+	/** Yer bilinmiyor ya da eskimiş: önce konum. */
+	private boolean await(@Nullable double[] me, boolean anyway) {
+		if (root != null) root.removeCallbacks(giveUp);
+		if ((me != null) && (anyway || !YoldaGuide.old())) {
+			roughFrom = YoldaGuide.rough() ? me : null;
+			return false;
+		}
+		roughFrom = null;
+		if ((me != null) && (root != null)) root.postDelayed(giveUp, 7000);
+		return true;
+	}
 	@Nullable
 	private LinearLayout panel;
 	// yerler
@@ -1589,25 +1614,30 @@ public class NavFragment extends MainActivityFragment {
 	// ---- yakındaki yerler ----
 
 	private void nearby(Kind k) {
+		nearby(k, false);
+	}
+
+	private void nearby(Kind k, boolean anyway) {
 		int n = ++seq;
 		kind = k;
 		spots = null;
 		error = null;
 		if (map != null) map.setRoute(null, null, 0, 0, 0, 0);
 		show(Mode.LIST);
-		double[] me = YoldaGuide.me();
-		if (me == null) {
+		double[] me = YoldaGuide.here(requireContext());
+		if (await(me, anyway)) {
 			waiting = true;
 			fillSpots();
 			return;
 		}
 		waiting = false;
 		double head = YoldaGuide.heading();
+		YoldaRoute.Avoid av = YoldaRoute.avoid(requireContext());
 		NET.submit(() -> {
 			List<YoldaNearby.Spot> l = null;
 			String err = null;
 			try {
-				l = YoldaFar.byRoad(me[0], me[1], head, YoldaNearby.amenity(me[0], me[1], k.amenity(), k.title(), k.radius(), 25));
+				l = YoldaFar.byRoad(me[0], me[1], head, av, YoldaNearby.amenity(me[0], me[1], k.amenity(), k.title(), k.radius(), 25));
 				if (l.isEmpty()) err = "Yakında bulunamadı";
 			} catch (Throwable ex) {
 				err = "Yerler alınamadı";
@@ -2234,12 +2264,16 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private void request() {
+		request(false);
+	}
+
+	private void request(boolean anyway) {
 		int n = ++seq;
-		double[] me = YoldaGuide.me();
+		double[] me = YoldaGuide.here(requireContext());
 		error = null;
-		waiting = (me == null);
+		waiting = await(me, anyway);
 		refreshPreview();
-		if (me == null) return; // konum gelince yeniden (onGuide)
+		if (waiting) return; // konum gelince yeniden (onGuide)
 		Context app = requireContext().getApplicationContext();
 		String d = target;
 		List<YoldaRoute.Stop> stops = List.copyOf(via);
@@ -3206,7 +3240,13 @@ public class NavFragment extends MainActivityFragment {
 		map.setAccuracy(YoldaGuide.accuracy());
 		map.setMe(me[0], me[1], me[2]);
 		fillSpeed();
-		if (!waiting) return;
+		double[] r = roughFrom;
+		if (!waiting && (r != null) && !YoldaGuide.rough()) { // tam konum geldi: hesap başka yerden yapıldıysa yenilenir
+			roughFrom = null;
+			waiting = YoldaRadarCore.dist(r[0], r[1], me[0], me[1]) > 300;
+			if (waiting) YoldaLog.add("Navigasyon: konum tazelendi, uzaklıklar yeniden hesaplanıyor");
+		}
+		if (!waiting || YoldaGuide.old()) return;
 		waiting = false;
 		if (mode == Mode.PREVIEW) request();
 		else if ((mode == Mode.LIST) && (kind != null)) nearby(kind);

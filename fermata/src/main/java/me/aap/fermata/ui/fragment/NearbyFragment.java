@@ -103,7 +103,11 @@ public class NearbyFragment extends MainActivityFragment {
 		boolean works = ROADWORKS.equals(mode); // yol çalışmaları: bulunduğun yerin 30 km çevresi
 		boolean charger = CHARGER.equals(mode) || works;
 		String dest = charger ? null : destination(ctx);
-		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
+		double[] me = YoldaGuide.here(ctx);
+		double la = (me == null) ? Double.NaN : me[0], lo = (me == null) ? Double.NaN : me[1];
+		if (charger && (me != null)) YoldaGuide.refresh(ctx, () -> {
+			if (isAdded() && !isHidden()) load();
+		});
 		if (!charger && (dest == null)) {
 			status = "Önce Navigasyon'dan bir yere yol tarifi al; varacağın yerin otoparkları burada görünür.";
 			spots = new ArrayList<>();
@@ -122,7 +126,7 @@ public class NearbyFragment extends MainActivityFragment {
 		render();
 		me.aap.utils.function.CheckedSupplier<List<YoldaNearby.Spot>, Throwable> job = () -> {
 			if (works) return YoldaNearby.roadworks(la, lo, 30_000, 40);
-			if (charger) return YoldaFar.byRoad(la, lo, head, YoldaNearby.find(la, lo, true, 10_000, 30));
+			if (charger) return YoldaFar.byRoad(la, lo, head, YoldaRoute.avoid(ctx), YoldaNearby.find(la, lo, true, 10_000, 30));
 			double[] at = YoldaNearby.geocode(dest, la, lo);
 			if (at == null) return null;
 			return YoldaNearby.find(at[0], at[1], false, 800, 30);

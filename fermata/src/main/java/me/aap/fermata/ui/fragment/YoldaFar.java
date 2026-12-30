@@ -35,12 +35,13 @@ public final class YoldaFar {
 	private YoldaFar() {
 	}
 
-	static String valhallaUrl(double la, double lo, double heading, List<double[]> to) throws Exception {
+	static String valhallaUrl(double la, double lo, double heading, YoldaRoute.Avoid av, List<double[]> to) throws Exception {
 		JSONObject from = new JSONObject().put("lat", la).put("lon", lo);
 		if (heading >= 0) from.put("heading", Math.round(heading) % 360);
 		JSONArray t = new JSONArray();
 		for (double[] p : to) t.put(new JSONObject().put("lat", p[0]).put("lon", p[1]));
 		JSONObject q = new JSONObject().put("sources", new JSONArray().put(from)).put("targets", t).put("costing", "auto").put("units", "kilometers");
+		if (!av.letters().isEmpty()) q.put("costing_options", new JSONObject().put("auto", YoldaRoute.costing(av))); // kapatılan yollar listede de kapalı
 		return "https://valhalla1.openstreetmap.de/sources_to_targets?json=" + URLEncoder.encode(q.toString(), "UTF-8");
 	}
 
@@ -81,7 +82,7 @@ public final class YoldaFar {
 	static volatile java.util.function.Function<List<double[]>, Leg[]> forTest;
 
 	/** Verilen yerlere yolla uzaklık (arka planda çağır); servis yoksa hepsi null. En çok {@link #MAX} yer. */
-	static Leg[] ask(double la, double lo, double heading, List<double[]> to) {
+	static Leg[] ask(double la, double lo, double heading, YoldaRoute.Avoid av, List<double[]> to) {
 		if (to.isEmpty()) return new Leg[0];
 		java.util.function.Function<List<double[]>, Leg[]> f = forTest;
 		if (f != null) return f.apply(to);
@@ -89,7 +90,7 @@ public final class YoldaFar {
 		String why = "";
 		for (int i = 0; i < 2; i++) {
 			try {
-				Leg[] l = (i == 0) ? parseValhalla(YoldaInfo.get(valhallaUrl(la, lo, heading, to), YoldaInfo.APP_UA, null, 3000, 5000), to.size())
+				Leg[] l = (i == 0) ? parseValhalla(YoldaInfo.get(valhallaUrl(la, lo, heading, av, to), YoldaInfo.APP_UA, null, 3000, 5000), to.size())
 						: parseOsrm(YoldaInfo.get(osrmUrl(la, lo, to), YoldaInfo.APP_UA, null, 3000, 5000), to.size());
 				for (Leg x : l) if (x != null) return l;
 				why += " boş";
@@ -102,12 +103,12 @@ public final class YoldaFar {
 	}
 
 	/** Liste yolla uzaklıklarıyla, yolla yakından uzağa. Yanıt yoksa liste olduğu gibi (kuş uçuşu). */
-	static List<YoldaNearby.Spot> byRoad(double la, double lo, double heading, List<YoldaNearby.Spot> in) {
+	static List<YoldaNearby.Spot> byRoad(double la, double lo, double heading, YoldaRoute.Avoid av, List<YoldaNearby.Spot> in) {
 		if (in.isEmpty()) return in;
 		List<YoldaNearby.Spot> some = in.subList(0, Math.min(MAX, in.size()));
 		List<double[]> to = new ArrayList<>();
 		for (YoldaNearby.Spot s : some) to.add(new double[]{s.lat(), s.lon()});
-		return apply(in, ask(la, lo, heading, to));
+		return apply(in, ask(la, lo, heading, av, to));
 	}
 
 	static List<YoldaNearby.Spot> apply(List<YoldaNearby.Spot> in, Leg[] legs) {
@@ -177,7 +178,7 @@ public final class YoldaFar {
 		if (stale && ((askedAt == 0) || (now - askedAt > EVERY)) && (air < 100_000)) {
 			askedAt = now;
 			App.get().getExecutor().submit(() -> {
-				Leg l = ask(la, lo, -1, List.of(new double[]{toLa, toLo}))[0];
+				Leg l = ask(la, lo, -1, YoldaRoute.avoid(App.get()), List.of(new double[]{toLa, toLo}))[0];
 				if (l != null) learn(la, lo, toLa, toLo, l);
 			});
 		}

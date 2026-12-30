@@ -429,6 +429,8 @@ public final class YoldaPharmacy {
 			if ((ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED)
 					&& (ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED))
 				return null;
+			double[] me = YoldaRadar.ignoreGps ? null : YoldaGuide.here(ctx);
+			if (me != null) return new double[]{me[0], me[1]};
 			LocationManager lm = ctx.getSystemService(LocationManager.class);
 			Location best = null;
 			for (String pr : lm.getProviders(true)) {

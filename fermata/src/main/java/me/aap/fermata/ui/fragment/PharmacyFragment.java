@@ -126,6 +126,9 @@ public class PharmacyFragment extends MainActivityFragment {
 		myLoc = YoldaPharmacy.myLocation(ctx);
 		legs.clear();
 		asked.clear();
+		if (myLoc != null) YoldaGuide.refresh(ctx, () -> {
+			if (isAdded() && !isHidden() && (overlay == null)) render();
+		});
 		Place il = YoldaPharmacy.selectedIl(ctx);
 		Place ilce = YoldaPharmacy.selectedIlce(ctx);
 		if (il != null) offset = Math.max(YoldaPharmacy.minOffset(il), Math.min(YoldaPharmacy.maxOffset(il), offset));
@@ -262,8 +265,9 @@ public class PharmacyFragment extends MainActivityFragment {
 		int s = seq;
 		List<double[]> to = new ArrayList<>();
 		for (Pharmacy p : want) to.add(new double[]{p.lat(), p.lon()});
+		YoldaRoute.Avoid av = YoldaRoute.avoid(requireContext());
 		me.aap.utils.app.App.get().getExecutor().submit(() -> {
-			YoldaFar.Leg[] l = YoldaFar.ask(my[0], my[1], -1, to);
+			YoldaFar.Leg[] l = YoldaFar.ask(my[0], my[1], -1, av, to);
 			me.aap.utils.app.App.get().getHandler().post(() -> {
 				if (!isAdded() || (s != seq)) return;
 				boolean any = false;

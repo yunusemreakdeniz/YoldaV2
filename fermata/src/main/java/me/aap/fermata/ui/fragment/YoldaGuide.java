@@ -1021,17 +1021,12 @@ public final class YoldaGuide {
 				if (l == null) return;
 				l.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, GPS, Looper.getMainLooper());
 				lm = l;
-				Location last = null;
-				for (String pr : l.getProviders(true)) {
-					Location x = l.getLastKnownLocation(pr);
-					if ((x != null) && ((last == null) || (x.getTime() > last.getTime()))) last = x;
-				}
-				if ((last != null) && Double.isNaN(lat)) {
-					seen(last.getLatitude(), last.getLongitude(), -1);
-					accuracy = last.hasAccuracy() ? last.getAccuracy() : 0;
-				}
+				if (l.getProviders(true).contains(LocationManager.NETWORK_PROVIDER)) // kapalı yerde GPS gelmez: kaba da olsa bugünkü yer
+					l.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10_000, 0, COARSE, Looper.getMainLooper());
+				catchUp(ctx);
 			} else if (!on && (lm != null)) {
 				lm.removeUpdates(GPS);
+				lm.removeUpdates(COARSE);
 				lm = null;
 			}
 		} catch (Throwable ex) {
@@ -1057,15 +1052,117 @@ public final class YoldaGuide {
 	/** {enlem, boylam, yön}; bilinmiyorsa null. */
 	@Nullable
 	public static double[] me() {
-		if (!Double.isNaN(lat)) return new double[]{lat, lon, head};
-		return Double.isNaN(YoldaRadar.lat) ? null : new double[]{YoldaRadar.lat, YoldaRadar.lon, YoldaRadar.heading};
+		boolean radar = !Double.isNaN(YoldaRadar.lat);
+		if (!Double.isNaN(lat) && !(radar && newer(YoldaRadar.placeAt, latAt))) return new double[]{lat, lon, head};
+		return radar ? new double[]{YoldaRadar.lat, YoldaRadar.lon, YoldaRadar.heading} : null;
+	}
+
+	/** Son bilinen yerin öğrenildiği an (elapsedRealtime). */
+	private static long latAt;
+	private static final long OLD = 2 * 60_000L;
+
+	/** {@code a} anındaki konum {@code b} anındakinden belirgin yeni mi. */
+	static boolean newer(long a, long b) {
+		return a - b > 20_000;
+	}
+
+	/**
+	 * Bilinen yer eskimiş mi. Navigasyon sayfası kapalıyken konumu dinlemez, açılınca saatler önceki yeri "buradasın"
+	 * sayıyordu: benzinlik listesinde 4 km yazan yere harita, konum gelince 17 km yol çiziyordu (kullanıcı, 30 Ara).
+	 */
+	static boolean old() {
+		return !YoldaRadar.ignoreGps && (SystemClock.elapsedRealtime() - Math.max(latAt, YoldaRadar.placeAt) > OLD);
+	}
+
+	/** Yer kabaca biliniyor (baz istasyonu) ya da yarım dakikadan eski: tam konum gelince hesap yenilensin. */
+	static boolean rough() {
+		return !YoldaRadar.ignoreGps && ((accuracy > 150) || (SystemClock.elapsedRealtime() - Math.max(latAt, YoldaRadar.placeAt) > 30_000));
+	}
+
+	/** Telefonun bildiği en yeni yer; bizimki daha yeniyse o. Bilinmiyorsa null. */
+	@Nullable
+	static double[] here(Context ctx) {
+		catchUp(ctx);
+		return me();
+	}
+
+	/** Telefonun son bildiği konum bizimkinden yeniyse alınır. */
+	@SuppressLint("MissingPermission")
+	private static void catchUp(Context ctx) {
+		if ((YoldaRadar.ignoreGps && !Double.isNaN(lat)) || !YoldaRadar.hasPermission(ctx)) return;
+		try {
+			LocationManager l = (LocationManager) ctx.getApplicationContext().getSystemService(Context.LOCATION_SERVICE);
+			if (l == null) return;
+			Location last = null;
+			for (String pr : l.getProviders(true)) {
+				Location x = l.getLastKnownLocation(pr);
+				if ((x != null) && ((last == null) || (x.getElapsedRealtimeNanos() > last.getElapsedRealtimeNanos()))) last = x;
+			}
+			if (last == null) return;
+			long at = last.getElapsedRealtimeNanos() / 1_000_000;
+			if (!Double.isNaN(lat) && !newer(at, Math.max(latAt, YoldaRadar.placeAt))) return;
+			seen(last.getLatitude(), last.getLongitude(), -1);
+			latAt = at;
+			accuracy = last.hasAccuracy() ? last.getAccuracy() : 0;
+		} catch (Throwable ex) {
+			YoldaLog.add("Son konum okunamadı, " + ex.getClass().getSimpleName());
+		}
+	}
+
+	/** Yer eskimişse en çok 20 sn dinlenir; 300 metreden fazla değiştiyse {@code moved} çalışır (listeler yenilensin). */
+	static void refresh(Context ctx, Runnable moved) {
+		double[] was = here(ctx);
+		if (!old()) return;
+		Context app = ctx.getApplicationContext();
+		watch(app, true);
+		boolean[] done = new boolean[1];
+		Runnable[] l = new Runnable[1];
+		l[0] = () -> {
+			if (done[0]) return;
+			done[0] = true;
+			App.get().getHandler().post(() -> removeListener(l[0]));
+			watch(app, false);
+			double[] now = me();
+			if ((now != null) && ((was == null) || (YoldaRadarCore.dist(was[0], was[1], now[0], now[1]) > 300))) moved.run();
+		};
+		Runnable fix = l[0];
+		l[0] = () -> {
+			if (!old()) fix.run();
+		};
+		addListener(l[0]);
+		App.get().getHandler().postDelayed(fix, 20_000);
 	}
 
 	private static void seen(double la, double lo, double hd) {
 		lat = la;
 		lon = lo;
+		latAt = SystemClock.elapsedRealtime();
 		if (hd >= 0) head = hd;
 	}
+
+	/** Baz istasyonu / Wi-Fi konumu: yalnız GPS yarım dakikadır susuyorsa. */
+	private static final LocationListener COARSE = new LocationListener() {
+		@Override
+		public void onLocationChanged(Location l) {
+			if (YoldaRadar.ignoreGps || (l.hasAccuracy() && (l.getAccuracy() > 1000))
+					|| (SystemClock.elapsedRealtime() - Math.max(latAt, YoldaRadar.placeAt) < 30_000)) return;
+			seen(l.getLatitude(), l.getLongitude(), -1);
+			accuracy = l.hasAccuracy() ? l.getAccuracy() : 500;
+			changed();
+		}
+
+		@Override
+		public void onStatusChanged(String p, int s, Bundle b) {
+		}
+
+		@Override
+		public void onProviderEnabled(String p) {
+		}
+
+		@Override
+		public void onProviderDisabled(String p) {
+		}
+	};
 
 	private static final LocationListener GPS = new LocationListener() {
 		@Override
@@ -1106,6 +1203,7 @@ public final class YoldaGuide {
 	public static void forget() {
 		stop();
 		lat = lon = Double.NaN;
+		latAt = 0;
 		head = roamHead = -1;
 		movedAt = 0;
 		accuracy = 0;
