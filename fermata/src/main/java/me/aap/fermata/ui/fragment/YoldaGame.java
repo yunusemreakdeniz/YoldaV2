@@ -484,6 +484,12 @@ public final class YoldaGame extends FrameLayout {
 
 		@Keep
 		@JavascriptInterface
+		public void plaka(String s) {
+			App.get().getHandler().post(() -> me.aap.fermata.ui.view.YoldaCarArt.setPlate(App.get(), s)); // Arabam çizimlerinde de aynı plaka
+		}
+
+		@Keep
+		@JavascriptInterface
 		public void kapat() {
 			App.get().getHandler().post(YoldaGame.this::close);
 		}

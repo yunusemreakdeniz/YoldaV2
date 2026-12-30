@@ -8,6 +8,10 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(471, "30 Aralık", List.of("Arabam: Ayarlar, Görünüm'den açınca (kapalı gelir) araba açılışta farlarını yakıp seni karşılar, sonra ana ekrandaki yerine oturur",
+					"Tek Cam'da bir şey çalmıyorken ortada araba durur; yola çıkınca arkasını döner, frende stopları parlar. Sağ üstteki düğme son dinlediğini sürdürür",
+					"Haritada ok yerine araba, bekleme saatinde gece yalnız farları görünen araba, varınca yolun özeti (yol, süre, yakıt, puan) ve Park sayfası da arabalı",
+					"Arabam'ın altında Açılışta, Ana ekranda, Haritada ve Kartlarda diye ayrı anahtarlar var; plaka oyunun garajında yazdığındır")),
 			new Note(470, "30 Aralık", List.of("Oyundaki Corolla'nın önü artık Türkiye'deki sedan gibi: LED mercekli farlar ve gündüz ışığı, farları birleştiren çıta, yatay dilimli ızgara, gümüş çerçeveli sis farları",
 					"Garajda arabayı parmağınla 360 derece çevir; yukarı aşağı kaydırınca üstten ya da yerden bakarsın",
 					"Ayarlar, Görünüm içindeki Arabam'ı açarsan Sürüş, Yolculuklar ve Oyun kartlarında gri Corolla görünür (kapalı gelir)",

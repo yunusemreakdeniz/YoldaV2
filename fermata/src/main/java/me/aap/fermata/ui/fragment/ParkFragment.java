@@ -131,6 +131,11 @@ public class ParkFragment extends MainActivityFragment {
 				top.addView(dr);
 			}
 			hero.addView(top);
+			if (me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx, me.aap.fermata.ui.view.YoldaCarArt.CARDS)) {
+				LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, dp(104));
+				cl.topMargin = dp(8);
+				hero.addView(new me.aap.fermata.ui.view.YoldaCarView(ctx, me.aap.fermata.ui.view.YoldaCarArt.PROFILE, false, false), cl);
+			}
 			View walk = YoldaKit.pill(ctx, "Yürüyerek git", YoldaKit.Kind.PRIMARY, R.drawable.yi_nav, v -> YoldaRadar.walkTo(ctx, last[0], last[1]));
 			View share = YoldaKit.round(ctx, R.drawable.yi_globe, "Park yerini paylaş", YoldaKit.Kind.GHOST, 52, v -> share(ctx, last));
 			View delLast = YoldaKit.round(ctx, R.drawable.yi_close, "Bu park yerini sil", YoldaKit.Kind.GHOST, 52, v -> {

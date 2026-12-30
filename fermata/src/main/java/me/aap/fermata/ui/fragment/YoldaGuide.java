@@ -174,6 +174,25 @@ public final class YoldaGuide {
 	 */
 	private static boolean there;
 
+	/** Varıldığı andaki özet: saat, yol (m), süre (ms; bilinmiyorsa 0), sürüş puanı (yoksa -1). */
+	public record Summary(long at, int meters, long ms, int score) {
+	}
+
+	@Nullable
+	private static Summary summary;
+
+	@Nullable
+	public static Summary summary() {
+		return there() ? summary : null;
+	}
+
+	private static Summary sum(YoldaRoute.Plan p) {
+		long now = System.currentTimeMillis();
+		int m = YoldaRadar.tripMeters();
+		if (m < 300) return new Summary(now, p.meters(), 0, -1); // yolculuk kaydı yok: yolun uzunluğu
+		return new Summary(now, m, now - YoldaRadar.trip.startedAt(), (m < 1000) ? -1 : YoldaRadar.trip.scorer.result(m).score());
+	}
+
 	public static boolean there() {
 		return there && active();
 	}
@@ -182,6 +201,7 @@ public final class YoldaGuide {
 		say(ctx, YoldaRoute.arrived(p));
 		YoldaPlaces.confirm(ctx, dest);
 		there = true;
+		summary = sum(p);
 		offer = null;
 		lookSeq++;
 		looking = offRoute = false;

@@ -302,7 +302,7 @@ public final class YoldaScene extends Drawable {
 		if (live != null) {
 			glow(liveAt.centerX(), liveAt.centerY(), Math.max(liveAt.width(), liveAt.height()) * .62f, A, .20 * power);
 			live.draw(c, liveAt, now, !go ? 0 : tile ? ((nap == 0) ? 1.5 * wake(now, turn) : 0) : 1);
-			if ("radar".equals(kind) && !tile && YoldaCarArt.isOn(ctx)) { // yakındaki radarların önünde araba; öndeki radarlar üst yarıda kalır
+			if ("radar".equals(kind) && !tile && YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) { // yakındaki radarların önünde araba; öndeki radarlar üst yarıda kalır
 				float aw = Math.min(liveAt.width() * 1.5f, Math.min(b.right - w0(b) * .02f - liveAt.centerX(), liveAt.centerX() - b.left) * 2);
 				YoldaCarArt.draw(ctx, c, YoldaCarArt.FRONT, liveAt.centerX(), liveAt.bottom + aw * .06f, aw, power);
 			}
@@ -563,7 +563,7 @@ public final class YoldaScene extends Drawable {
 
 	private void paint(String s) {
 		if (s.equals("radar")) { // dönen radar ekranı; "Arabam" açıksa önünde araba
-			boolean my = YoldaCarArt.isOn(ctx);
+			boolean my = YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS);
 			glow(0, 0, 100, A, .6);
 			push(0, my ? -10 : 0, 0, 1);
 			circ(0, 0, 60, D, .85);
@@ -813,7 +813,7 @@ public final class YoldaScene extends Drawable {
 				double q = frac(i / 7.0 + t * .5), y0 = -6 + 80 * q * q, y1 = -6 + 80 * (q + .06) * (q + .06);
 				seg(0, y0, 0, Math.min(74, y1), .5 + 4 * q, W, .85);
 			}
-			if (YoldaCarArt.isOn(ctx)) {
+			if (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) {
 				double x = 37 + 3 * sin(t * .7);
 				YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, (float) x, (float) (62 + .5 * sin(t * 5)), 56, 1); // öteki kartlardaki araba
 				for (int e = -1; e <= 1; e += 2) glow(x + e * 21, 42, 11, 0xFFFF3B3B, .55);
@@ -1052,6 +1052,12 @@ public final class YoldaScene extends Drawable {
 			double q = min(1, frac(t * .16) * 1.35), x = -140 + 133 * min(1, q * 1.4), y = 38 - 65 * max(0, (q - .714) / .286), a = 90 * (1 - max(0, min(1, (q - .6) / .3)));
 			push(x, y, a, 1);
 			for (int e = -1; e <= 1; e += 2) glow(e * 7, -34, 26, 0xFFFFF0C0, .7);
+			if (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) { // boş yere giren araba Arabam
+				YoldaCarArt.draw(ctx, c, YoldaCarArt.TOP, 0, 30, 32, 1);
+				pop();
+				pop();
+				return;
+			}
 			box(-11, -24, 22, 48, 8, H, 1);
 			box(-8.5, -13, 17, 11, 4, 0xFF0A0C12, .95);
 			box(-8.5, 11, 17, 7, 3, 0xFF0A0C12, .95);
@@ -1060,7 +1066,7 @@ public final class YoldaScene extends Drawable {
 			return;
 		}
 		if (s.equals("trips")) { // haritada çizilen yolculuk; "Arabam" açıksa önünde araba
-			boolean my = YoldaCarArt.isOn(ctx);
+			boolean my = YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS);
 			push(0, my ? -22 : 0, 0, my ? .94 : 1);
 			for (int i = 0; i < 5; i++) for (int l = 0; l < 2; l++) {
 				mv(-150, -52 + i * 28 + l * 7);

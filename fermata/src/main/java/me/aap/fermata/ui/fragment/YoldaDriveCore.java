@@ -234,6 +234,10 @@ public final class YoldaDriveCore {
 			return active ? finish() : null;
 		}
 
+		public long startedAt() {
+			return startWall;
+		}
+
 		/**
 		 * Yolculuğu şimdi başlat (Android Auto bağlanınca ya da telefonda "Yolculuğu başlat"). Zaten sürüyorsa
 		 * değişmez. Konum bilinmiyorsa (NaN) ilk konum başlangıç olur.

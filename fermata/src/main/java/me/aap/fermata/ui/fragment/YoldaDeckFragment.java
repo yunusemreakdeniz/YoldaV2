@@ -720,7 +720,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			v.add(r.getMicButton());
 			f.add(new float[]{0, 34, 120});
 		}
-		v.add(oneNow);
+		v.add((oneMid != null) ? oneMid : oneNow);
 		f.add(new float[]{0, 22, 60});
 		v.add(oneRight);
 		f.add(new float[]{34, 0, 110});
@@ -736,6 +736,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	@Nullable
 	private View oneNow, oneRight, oneDock, oneMenu;
+	/** "Arabam" açıkken oynatıcı ile arabanın ortak yeri ve araba (yalnız Tek Cam). */
+	@Nullable
+	private View oneMid;
+	@Nullable
+	private me.aap.fermata.ui.view.YoldaCarStage carStage;
+	private boolean carBuilt;
+	private long pausedAt, lastTripAt;
+	private String lastTripText = "";
 	@Nullable
 	private ImageView oneDots;
 	private static final long ONE_MENU_MS = 12_000;
@@ -1114,7 +1122,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		oneBuilt = panoWideBuilt && oneMode();
 		oneTall = !panoWideBuilt && !gridBuilt && !dashBuilt && oneMode();
 		YoldaOne.cover(null);
-		oneNow = oneRight = oneDock = oneMenu = null;
+		oneNow = oneRight = oneDock = oneMenu = oneMid = null;
+		carStage = null;
+		carBuilt = me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx, me.aap.fermata.ui.view.YoldaCarArt.HOME);
 		oneDots = null;
 		oneRows = oneLast = 0;
 		dashInline = dashBuilt && wideScreen(); // yatay Panel: Şimdi çalıyor kartında canlı önizleme
@@ -1937,7 +1947,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		addPanoPlayerChips(ctx, a, bar);
 		int size = panoSize();
 		float nw = oneBuilt ? oneNow(ctx, size) : PANO_NOW[size];
-		if (!gridBuilt) rootRow.addView(now, new LinearLayout.LayoutParams(0, -1, nw)); // ızgarada sol video alanı yok
+		if (!gridBuilt) rootRow.addView((oneBuilt && carBuilt && !panoBuiltWithVideo) ? carMid(ctx, a, now) : now, new LinearLayout.LayoutParams(0, -1, nw)); // ızgarada sol video alanı yok
 		addPanoResizeButton(ctx, art, size);
 		placePanoVideo(ctx, a, outer, now, art, nr);
 
@@ -1988,6 +1998,85 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		}
 		updatePhoneLive();
 		return outer;
+	}
+
+	/** Oynatıcının yerinde, bir şey çalmıyorken araba durur (Ayarlar: Arabam). */
+	private View carMid(Context ctx, MainActivityDelegate a, View now) {
+		FrameLayout mid = new FrameLayout(ctx);
+		mid.setClipChildren(false);
+		mid.addView(now, new FrameLayout.LayoutParams(-1, -1));
+		View.OnClickListener go = v -> {
+			YoldaStyle.haptic(v);
+			var cb = a.getMediaSessionCallback();
+			if (!cb.isPlaying() && !playShownLast(a)) YoldaNowPlaying.togglePlay(a);
+			root.postDelayed(this::updatePhoneLive, 300);
+		};
+		ImageView play = roundButton(ctx, R.drawable.yi_play, "Oynat", go);
+		GradientDrawable pb = new GradientDrawable();
+		pb.setShape(GradientDrawable.OVAL);
+		paintMain(ctx, play, pb, 0xFFF6F1F4);
+		play.setImageTintList(ColorStateList.valueOf(mainInk(ctx, 0xFF2A1C33)));
+		play.setPadding(dp(12), dp(12), dp(12), dp(12));
+		carStage = new me.aap.fermata.ui.view.YoldaCarStage(ctx, play, go);
+		carStage.setVisibility(View.GONE);
+		carStage.setFeed(this::fillStage);
+		mid.addView(carStage, new FrameLayout.LayoutParams(-1, -1));
+		return oneMid = mid;
+	}
+
+	/** Duraklatılan şarkı bu kadar durunca yerine araba gelir; kapsül şarkıyı sürdürür. */
+	private static final long PAUSED_MS = 90_000;
+
+	/** Araba mı oynatıcı mı görünsün; arabanın üstündeki yazılar. */
+	private void fillStage() {
+		me.aap.fermata.ui.view.YoldaCarStage s = carStage;
+		Context ctx = getContext();
+		if ((s == null) || (ctx == null) || !isAdded() || (oneNow == null)) return;
+		MainActivityDelegate a = getActivityDelegate();
+		var cb = a.getMediaSessionCallback();
+		MediaLib.PlayableItem pi = a.getCurrentPlayable();
+		boolean playing = cb.isPlaying() || YoldaMusicPlayer.webPlaying();
+		long now = android.os.SystemClock.elapsedRealtime();
+		if (playing || (pi == null)) pausedAt = 0;
+		else if (pausedAt == 0) pausedAt = now;
+		String title = (restNow != null) ? restNow.name() : YoldaNowPlaying.titleOf(cb);
+		if ((title == null) && (pi != null)) title = pi.getName();
+		boolean tube = (phTubeBox != null) && (phTubeBox.getVisibility() == View.VISIBLE);
+		boolean car = (songForTest == null) && !playing && !tube
+				&& ((pi == null) ? ((restNow != null) || (title == null)) : (!pi.isVideo() && (now - pausedAt >= PAUSED_MS)));
+		if (car != (s.getVisibility() == View.VISIBLE)) {
+			View in = car ? s : oneNow;
+			s.setVisibility(car ? View.VISIBLE : View.GONE);
+			oneNow.setVisibility(car ? View.INVISIBLE : View.VISIBLE);
+			in.animate().cancel();
+			in.setAlpha(me.aap.fermata.ui.view.YoldaMotion.still() ? 1f : 0f);
+			in.animate().alpha(1f).setDuration(280).start();
+		}
+		if (!car) return;
+		String head, line;
+		YoldaRoute.Plan p = YoldaGuide.plan();
+		if ((p != null) && YoldaGuide.there()) {
+			head = "Vardın";
+			line = YoldaGuide.label();
+		} else if (p != null) {
+			String to = YoldaGuide.label();
+			head = (to.isEmpty() ? "Hedefe" : to.equals("Ev") ? "Eve" : to.equals("İş") ? "İşe" : to) + " " + YoldaRoute.time(YoldaGuide.seconds());
+			YoldaRoute.Slow z = YoldaRoute.slow(p, YoldaGuide.progress());
+			line = YoldaRoute.dist(YoldaGuide.left()) + ((p.live() && (z == null)) ? " · yol açık" : (" · varış " + YoldaRoute.arrive(YoldaGuide.seconds())));
+		} else if (s.isRear()) {
+			head = "İyi yolculuklar";
+			int m = YoldaRadar.tripMeters();
+			line = (m < 100) ? "" : (YoldaDriveCore.distText(m) + " · " + YoldaCardStats.elapsed(System.currentTimeMillis() - YoldaRadar.trip.startedAt()));
+		} else {
+			head = "Yola hazır";
+			if ((lastTripAt == 0) || (now - lastTripAt > 60_000)) { // kayıtlar diskte: dakikada bir okunur
+				lastTripAt = now;
+				List<YoldaRadar.TripItem> l = YoldaRadar.tripItems(ctx);
+				lastTripText = l.isEmpty() ? "" : ("Son yolculuk " + YoldaDriveCore.distText(l.get(0).rec().meters()) + " · " + YoldaCardStats.elapsed(l.get(0).rec().durationMs()));
+			}
+			line = lastTripText;
+		}
+		s.set(head, line, (title == null) ? null : YoldaPlayHistory.cleanTitle(title), "Kaldığın yerden");
 	}
 
 	/** Alt şeritten adı verilen düğmeleri kaldırır (sol sütunda zaten olanlar); ilk düğmenin sol boşluğu sıfırlanır. */
@@ -4575,6 +4664,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		boolean dash = dashMode(), grid = !dash && gridMode();
 		boolean wide = wideScreen();
 		boolean pw = !grid && !dash && panoMode() && wide;
+		if (pw && oneMode() && (carBuilt != me.aap.fermata.ui.view.YoldaCarArt.isOn(requireContext(), me.aap.fermata.ui.view.YoldaCarArt.HOME))) return true;
 		return (dash != dashBuilt) || (grid != gridBuilt) || (pw != panoWideBuilt) || ((pw && oneMode()) != oneBuilt) || ((!pw && !grid && !dash && oneMode()) != oneTall) || (dash && (wide != dashInline));
 	}
 
@@ -5125,6 +5215,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phPark.setText((pk == null) ? "Kayıt yok" : Double.isNaN(YoldaRadar.lat) ? "Kayıtlı"
 					: YoldaDriveCore.distText(YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pk[0], pk[1])));
 		}
+		fillStage();
 	}
 
 	/** Sesle: sonraki (1) / önceki (-1) karta geç. @return yeni kartın başlığı; uçtaysa null. */
@@ -10681,7 +10772,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		showVoiceOrb(hidden || !(panoWideBuilt || gridBuilt || dashBuilt)); // başka sayfada yüzen mikrofon görünür; Izgara / Panel'in kendi mikrofonu var
 		if (!hidden) me.aap.utils.app.App.get().getHandler().postDelayed(quakeTick, 4000);
 		if (!hidden && (getView() != null)) getView().postDelayed(sizeCheck, 400); // gizliyken alan ölçüsü değiştiyse
-		if (!hidden && (root != null) && (phoneMode() != phoneBuilt)) { // Menü'den görünüm değişti: yeniden kur
+		boolean carFlip = oneBuilt && (getContext() != null) && (carBuilt != me.aap.fermata.ui.view.YoldaCarArt.isOn(requireContext(), me.aap.fermata.ui.view.YoldaCarArt.HOME)); // Ayarlar'da "Arabam" değişti
+		if (!hidden && (root != null) && (carFlip || (phoneMode() != phoneBuilt))) { // Menü'den görünüm değişti: yeniden kur
 			root.post(this::rebuildHome);
 			return;
 		}

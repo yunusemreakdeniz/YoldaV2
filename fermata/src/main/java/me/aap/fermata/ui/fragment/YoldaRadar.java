@@ -304,6 +304,7 @@ public final class YoldaRadar {
 			}
 			return;
 		}
+		me.aap.fermata.ui.activity.MainActivityDelegate.carLeft();
 		endTrip(c);
 		if (!hasUi()) YoldaDriveService.stop(c);
 	}

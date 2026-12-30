@@ -5913,6 +5913,189 @@ public class YoldaCarSimTest {
 		}
 	}
 
+	/** "Arabam" açıkken her yer: açılış, ana ekran (dururken, yolda, frende, çalarken), harita, varış, park, bekleme saati, ayarlar. */
+	@Test
+	public void arabamHerYerde() throws Exception {
+		List<String> fails = new ArrayList<>();
+		boolean gps = YoldaRadar.ignoreGps;
+		android.content.SharedPreferences rp = ctx().getSharedPreferences(YoldaRadar.PREFS, Context.MODE_PRIVATE);
+		android.content.SharedPreferences ip = ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
+		String trips = rp.getString("trips", null);
+		String js;
+		try (java.io.InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("rota_test.json")) {
+			js = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next();
+		}
+		YoldaRoute.Plan r = YoldaRoute.parseOsrm(js, "Ev").get(0);
+		YoldaRoute.Plan p = new YoldaRoute.Plan("Ev", r.pts(), r.cum(), r.meters(), 1440, 0, true, r.steps(), List.of(), List.of());
+		try {
+			shell("settings put global animator_duration_scale 1");
+			me.aap.fermata.ui.view.YoldaCarArt.resetForTest(ctx());
+			assertFalse(me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx(), me.aap.fermata.ui.view.YoldaCarArt.HOME));
+			me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), true);
+			YoldaRadar.ignoreGps = true;
+			rp.edit().putString("trips", new org.json.JSONArray().put(trip(System.currentTimeMillis() - 7_200_000L, 14_200, 91, 0, 0, 0)).toString()).commit();
+			YoldaPlayHistory.add(ctx(), "yolda:test:radyo", "Kral Pop", "Radyo", "https://yolda.invalid/radyo1", 0, 0);
+			for (String[] k : new String[][]{{"870x402", "liquid"}, {"800x384", "metal"}, {"1280x720", "lens"}, {"640x480", "classic"}}) {
+				String nm = "arabam_" + k[0] + "_" + k[1];
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView("tek");
+				YoldaRadar.speed = 0;
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				String size = wrongSize(k[0]);
+				if (!size.isEmpty()) fails.add(nm + ": " + size);
+				if (k[1].equals("liquid") || k[1].equals("classic")) {
+					for (int ms : new int[]{260, 800, 1180, 1600, 1950}) {
+						me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = ms;
+						onMain(a -> {
+							a.splashForTest();
+							return null;
+						});
+						android.os.SystemClock.sleep(900);
+						shot(nm + "_0acilis" + ms);
+						onMain(a -> {
+							ViewGroup h = a.findViewById(R.id.main_activity);
+							for (int i = h.getChildCount() - 1; i >= 0; i--) if (h.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaCarIntro c) h.removeView(c);
+							return null;
+						});
+					}
+					me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = -1;
+					onMain(a -> {
+						a.splashForTest();
+						return null;
+					});
+					android.os.SystemClock.sleep(6000);
+					if (onMain(a -> {
+						ViewGroup h = a.findViewById(R.id.main_activity);
+						for (int i = 0; i < h.getChildCount(); i++) if (h.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaCarIntro) return true;
+						return false;
+					})) fails.add(nm + ": açılış kalkmadı");
+				}
+				android.os.SystemClock.sleep(1500);
+				shot(nm + "_1hazir");
+				me.aap.fermata.ui.view.YoldaCarStage s = onMain(a -> stage(a.getActiveFragment().getView()));
+				if (s == null) {
+					fails.add(nm + ": ana ekranda araba yok");
+					continue;
+				}
+				String say = onMain(a -> s.textForTest());
+				if (!say.startsWith("Yola hazır | Son yolculuk 14,2 km · 30 dk | Kral Pop")) fails.add(nm + ": yazı " + say);
+				String cut = onMain(a -> cutText(s) + small(s));
+				if (!cut.isEmpty()) fails.add(nm + " dururken: " + cut);
+				YoldaRadar.speed = 48;
+				onMain(a -> {
+					YoldaGuide.start(a.getContext(), p, "Ev");
+					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 890)[0], YoldaRoute.at(p, 890)[1], 13, -1);
+					YoldaRadar.speed = 48;
+					return null;
+				});
+				android.os.SystemClock.sleep(3200);
+				shot(nm + "_2yolda");
+				if (!onMain(a -> s.isRear())) fails.add(nm + ": yolda araba arkasını dönmedi");
+				say = onMain(a -> s.textForTest());
+				if (!say.startsWith("Eve ")) fails.add(nm + ": yoldaki yazı " + say);
+				cut = onMain(a -> cutText(s) + small(s));
+				if (!cut.isEmpty()) fails.add(nm + " yolda: " + cut);
+				YoldaRadar.speed = 0;
+				android.os.SystemClock.sleep(2600);
+				shot(nm + "_3fren");
+				if (!onMain(a -> s.isRear())) fails.add(nm + ": kırmızı ışıkta araba önünü döndü");
+				onMain(a -> a.showFragment(R.id.yolda_nav_fragment));
+				android.os.SystemClock.sleep(6000);
+				shot(nm + "_4harita");
+				double[] e = YoldaRoute.at(p, p.meters());
+				onMain(a -> {
+					YoldaGuide.feed(a.getContext(), e[0], e[1], 1, 0);
+					return null;
+				});
+				android.os.SystemClock.sleep(1800);
+				shot(nm + "_5vardin");
+				String there = onMain(a -> {
+					View v = findPrefix(nav(a).overForTest(), "Vardın: ");
+					return (v == null) ? "varış özeti yok" : cutText(v);
+				});
+				if (!there.isEmpty()) fails.add(nm + ": " + there);
+				onMain(a -> {
+					YoldaGuide.forget();
+					YoldaMapsNav.reset();
+					YoldaRadar.savePark(a.getContext());
+					a.showFragment(R.id.yolda_park_fragment);
+					return null;
+				});
+				android.os.SystemClock.sleep(1800);
+				shot(nm + "_6park");
+				onMain(a -> a.showFragment(R.id.home_fragment));
+				android.os.SystemClock.sleep(1200);
+				for (String night : new String[]{"on", "off"}) {
+					me.aap.fermata.ui.view.YoldaIdleClock.setNightMode(ctx(), night);
+					ip.edit().putInt("idle_clock_min", 1).commit();
+					me.aap.fermata.ui.view.YoldaIdleClock.expireForTest();
+					if (!waitFor(9000, this::clockShown)) fails.add(nm + ": saat gelmedi");
+					android.os.SystemClock.sleep(1800);
+					shot(nm + "_7saat_" + night);
+				}
+				ip.edit().remove("idle_clock_min").commit();
+				android.os.SystemClock.sleep(2500);
+				onMain(a -> {
+					YoldaDeckFragment.songForTest = new String[]{"Gesi Bağları", "Barış Manço"};
+					return null;
+				});
+				android.os.SystemClock.sleep(2500);
+				shot(nm + "_8calarken");
+				if (onMain(a -> stage(a.getActiveFragment().getView())) != null) fails.add(nm + ": şarkı çalarken araba duruyor");
+				YoldaDeckFragment.songForTest = null;
+				// alt anahtar kapanınca araba o yerden kalkar
+				me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), me.aap.fermata.ui.view.YoldaCarArt.HOME, false);
+				onMain(a -> a.showFragment(R.id.yolda_park_fragment));
+				android.os.SystemClock.sleep(900);
+				onMain(a -> a.showFragment(R.id.home_fragment));
+				android.os.SystemClock.sleep(2500);
+				if (onMain(a -> stage(a.getActiveFragment().getView())) != null) fails.add(nm + ": Ana ekranda kapatıldı, araba duruyor");
+				me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), me.aap.fermata.ui.view.YoldaCarArt.HOME, true);
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = -1;
+			YoldaDeckFragment.songForTest = null;
+			ip.edit().remove("idle_clock_min").commit();
+			me.aap.fermata.ui.view.YoldaIdleClock.setNightMode(ctx(), "auto");
+			me.aap.fermata.ui.view.YoldaCarArt.resetForTest(ctx());
+			rp.edit().putString("trips", trips).commit();
+			YoldaRadar.ignoreGps = gps;
+			YoldaRadar.speed = -1;
+			YoldaPlayHistory.clear(ctx());
+			onMain(a -> {
+				YoldaGuide.forget();
+				YoldaMapsNav.reset();
+				return null;
+			});
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	@androidx.annotation.Nullable
+	private static me.aap.fermata.ui.view.YoldaCarStage stage(View v) {
+		if (v instanceof me.aap.fermata.ui.view.YoldaCarStage s) return s.isShown() ? s : null;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			me.aap.fermata.ui.view.YoldaCarStage s = stage(g.getChildAt(i));
+			if (s != null) return s;
+		}
+		return null;
+	}
+
+	@androidx.annotation.Nullable
+	private static View findPrefix(View v, String prefix) {
+		if (!v.isShown()) return null;
+		if (String.valueOf(v.getContentDescription()).startsWith(prefix)) return v;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			View f = findPrefix(g.getChildAt(i), prefix);
+			if (f != null) return f;
+		}
+		return null;
+	}
+
 	/** Yolculuklar kartı sürüş puanıyla: bu haftanın puanlı yolculukları varken halka ve olay hapları görünür. */
 	@Test
 	public void yolculukKartiPuan() throws Exception {

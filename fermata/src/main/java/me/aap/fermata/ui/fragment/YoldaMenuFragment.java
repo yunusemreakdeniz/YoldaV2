@@ -654,7 +654,17 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				YoldaStyle.invalidateBackdrop();
 			}));
 		boolean my = me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx);
-		l.add(flip(ctx, R.drawable.yi_car, "Arabam", "Kartlarda gri Corolla sedan görünür", my, () -> me.aap.fermata.ui.view.YoldaCarArt.set(ctx, !my)));
+		l.add(flip(ctx, R.drawable.yi_car, "Arabam", "Toyota Corolla sedan · ekranlarda bu araba görünür", my, () -> me.aap.fermata.ui.view.YoldaCarArt.set(ctx, !my)));
+		if (my) { // istenmeyen yer tek tek kapanır; plaka oyunun garajında yazılandır
+			String[][] at = {{"Açılışta", "Farları yanar, sonra ana ekran gelir"}, {"Ana ekranda", "Tek Cam'da, bir şey çalmıyorken ortada durur"},
+					{"Haritada", "Yol tarifi sürerken ok yerine araba gider"}, {"Kartlarda ve bekleme saatinde", "Sürüş, Yolculuklar, Park, Varış, Oyun"}};
+			int[] ic = {R.drawable.yi_spark, R.drawable.yi_home_fill, R.drawable.yi_nav, R.drawable.yi_grid};
+			for (int i = 0; i < at.length; i++) {
+				int w = i;
+				boolean v = me.aap.fermata.ui.view.YoldaCarArt.chosen(ctx, w);
+				l.add(flip(ctx, ic[i], at[i][0], at[i][1], v, () -> me.aap.fermata.ui.view.YoldaCarArt.set(ctx, w, !v)));
+			}
+		}
 		int idle = YoldaIdleClock.minutes(ctx);
 		l.add(line(ctx, R.drawable.yi_clock, 0, "Bekleme saati", (idle == 0) ? "Kapalı" : (idle + " dakika dokunulmazsa · "
 				+ (YoldaIdleClock.simpleFace(ctx) ? "sade" : "klasik")), null, v -> showClockDialog(ctx)));

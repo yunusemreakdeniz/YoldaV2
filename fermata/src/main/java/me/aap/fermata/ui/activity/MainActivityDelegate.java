@@ -3928,26 +3928,44 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	/** Test: açılış ekranını yeniden göster (süreç başına bir kez çıkıyor). */
 	public void splashForTest() {
-		yoldaSplashShown = false;
+		yoldaSplashShown = carIntroShown = false;
 		if (getAppActivity().findViewById(R.id.main_activity) instanceof ConstraintLayout host) showYoldaSplash(host);
 	}
 
 	/** Yolda açılışı (telefonda ve araçta): Cam Y çizilir, üstünden ışık akar, "Yolda" yazısı ve dalgalar. */
 	private void showYoldaSplash(ConstraintLayout host) {
+		Context ctx = host.getContext();
+		if (me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx, me.aap.fermata.ui.view.YoldaCarArt.OPEN) && !me.aap.fermata.ui.view.YoldaMotion.still()) {
+			if (isCarActivity() ? carIntroShown : yoldaSplashShown) return; // araçta her bağlantıda, telefonda her açılışta bir kez
+			if (isCarActivity()) carIntroShown = true;
+			else yoldaSplashShown = true;
+			me.aap.fermata.ui.view.YoldaCarIntro c = new me.aap.fermata.ui.view.YoldaCarIntro(ctx, host);
+			c.setElevation(toIntPx(ctx, 50));
+			host.addView(c, whole());
+			c.play(() -> host.removeView(c));
+			return;
+		}
 		if (yoldaSplashShown) return;
 		yoldaSplashShown = true;
-		Context ctx = host.getContext();
 		// Android 12+ telefonda sistem açılışı aynı Y'yi zaten gösterdi: yeniden çizilmez, oradan sürer
 		boolean drawIn = isCarActivity() || (VERSION.SDK_INT < VERSION_CODES.S);
 		me.aap.fermata.ui.view.YoldaSplash s = new me.aap.fermata.ui.view.YoldaSplash(ctx, drawIn); // logo, zemin ve yazı seçili temanın renginde
-		ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, 0);
-		lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
-		lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
-		lp.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
-		lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
 		s.setElevation(toIntPx(ctx, 50));
-		host.addView(s, lp);
+		host.addView(s, whole());
 		s.play(() -> host.removeView(s));
+	}
+
+	private static ConstraintLayout.LayoutParams whole() {
+		ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(0, 0);
+		lp.startToStart = lp.endToEnd = lp.topToTop = lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+		return lp;
+	}
+
+	private static boolean carIntroShown;
+
+	/** Araçtan ayrılındı: sonraki bağlantıda araba yeniden karşılar. */
+	public static void carLeft() {
+		carIntroShown = false;
 	}
 
 	private void init() {

@@ -945,6 +945,9 @@ public final class YoldaIdleClock extends View {
 	@Nullable
 	private Media slowMedia;
 	private String slowDate = "", slowDay = "", slowDate2 = "";
+	@Nullable
+	private String slowPark;
+	private long parkReadAt;
 	private final YoldaWave.Line wave = new YoldaWave.Line();
 	@Nullable
 	private Bitmap shaderOf;
@@ -964,6 +967,11 @@ public final class YoldaIdleClock extends View {
 		String dn = new SimpleDateFormat("EEEE", tr).format(today);
 		slowDay = dn.isEmpty() ? dn : dn.substring(0, 1).toUpperCase(tr) + dn.substring(1);
 		slowDate2 = new SimpleDateFormat("d MMMM", tr).format(today);
+		if ((parkReadAt == 0) || (now - parkReadAt > 30_000)) { // "Park edildi · 2 sa 10 dk önce"; yolculuk sürerken yazmaz
+			parkReadAt = now;
+			double[] pk = (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS) && !me.aap.fermata.ui.fragment.YoldaRadar.tripActive()) ? me.aap.fermata.ui.fragment.YoldaRadar.park(ctx) : null;
+			slowPark = (pk == null) ? null : ("Park edildi · " + me.aap.fermata.ui.fragment.YoldaCardStats.elapsed(System.currentTimeMillis() - (long) pk[2]) + " önce");
+		}
 	}
 
 	/** Düzeltilmiş dalga çizgisinin kalemi. */
@@ -1374,6 +1382,16 @@ public final class YoldaIdleClock extends View {
 				line(cv, m.sub(), l, y, colW, 15, false, alpha(ink, 0.78f * k), Paint.Align.LEFT);
 				y += dp(24) + big / 2;
 				buttons(cv, l + small + g + big / 2, y, small, big, g, m.playing(), ink, tint, k);
+			} else if (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS) && (w - l >= dp(200))) { // araba: gece yalnız farları seçilir
+				float cw = Math.min(Math.min(w - l - dp(4), dp(380)), (contentH - top - dp(70)) / YoldaCarArt.ratio(ctx, YoldaCarArt.HERO)), x = l + (w - l) / 2 - dp(2);
+				float ch = cw * YoldaCarArt.ratio(ctx, YoldaCarArt.HERO), block = dp(30) + ch + dp(34);
+				float y = Math.max(top, (contentH - block) / 2) + dp(18);
+				line(cv, day + ", " + date, x, y, w - l - dp(12), 17, !night, alpha(ink, 0.88f * k), Paint.Align.CENTER);
+				float foot = y + dp(12) + ch;
+				YoldaCarArt.draw(ctx, cv, night ? YoldaCarArt.NIGHT : YoldaCarArt.HERO, x, foot, cw, 1);
+				YoldaCarArt.headlights(cv, x, foot, cw, YoldaCarArt.ratio(ctx, YoldaCarArt.HERO), night ? .34f : .7f);
+				if (now != null) line(cv, now, x, foot + dp(24), w - l - dp(12), 15, true, alpha(ink, 0.9f * k), Paint.Align.CENTER);
+				else if (slowPark != null) line(cv, slowPark, x, foot + dp(24), w - l - dp(12), 14, false, alpha(ink, 0.72f * k), Paint.Align.CENTER);
 			} else {
 				float cardH = dp(76), block = dp(34 + 26) + ((now != null) ? dp(26) : 0) + ((wx != null) ? (dp(18) + cardH) : 0);
 				float y = Math.max(top, (contentH - block) / 2) + dp(28);

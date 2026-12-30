@@ -2853,6 +2853,8 @@ public class NavFragment extends MainActivityFragment {
 		lnl.topMargin = dp(6);
 		tx.addView(lanes, lnl);
 		col.addView(turn, new LinearLayout.LayoutParams(-1, -2));
+		turnBox = turn;
+		thereBox = null;
 		turnThen = YoldaKit.text(ctx, "", 14, true, 0xFFFFFFFF);
 		turnThen.setMaxLines(2); // dikey telefonda yoğunluğun dakikası kesiliyordu
 		turnThen.setPadding(dp(16), dp(8), dp(16), dp(8));
@@ -3075,6 +3077,7 @@ public class NavFragment extends MainActivityFragment {
 		YoldaRoute.Step s = YoldaGuide.next();
 		int at = YoldaGuide.progress();
 		fillOffer(ctx);
+		thereCard(ctx, YoldaGuide.there());
 		if (YoldaGuide.there()) {
 			fillThere(ctx, p);
 			return;
@@ -3170,6 +3173,62 @@ public class NavFragment extends MainActivityFragment {
 		left.setText("");
 		fillSpeed();
 		driveCredit();
+	}
+
+	private View turnBox;
+	/** "Arabam" açıkken varınca dönüş kartının yerine gelen özet. */
+	@Nullable
+	private View thereBox;
+
+	private void thereCard(Context ctx, boolean on) {
+		if ((turnBox == null) || !(turnBox.getParent() instanceof LinearLayout col)) return;
+		YoldaGuide.Summary s = on ? YoldaGuide.summary() : null;
+		int w = col.getWidth(), room = root.getHeight() - header() - footer() - lowH(60) - gap() * 2;
+		if ((s == null) || (w < dp(230)) || (room < dp(150)) || !me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx, me.aap.fermata.ui.view.YoldaCarArt.CARDS)) {
+			if (thereBox != null) col.removeView(thereBox);
+			thereBox = null;
+			turnBox.setVisibility(View.VISIBLE);
+			return;
+		}
+		turnBox.setVisibility(View.GONE);
+		if (thereBox != null) return;
+		LinearLayout b = YoldaKit.vbox(ctx);
+		b.setPadding(dp(18), dp(12), dp(14), dp(12));
+		glass(b, 24);
+		FrameLayout top = new FrameLayout(ctx);
+		int ch = Math.max(dp(74), Math.min(Math.round((w - dp(32)) * .62f * .48f), room - dp(96)));
+		int cw = Math.min(Math.round(ch / .48f), Math.round((w - dp(32)) * .64f));
+		top.addView(new me.aap.fermata.ui.view.YoldaCarView(ctx, me.aap.fermata.ui.view.YoldaCarArt.HERO, true, true), new FrameLayout.LayoutParams(cw, ch, Gravity.END | Gravity.BOTTOM));
+		LinearLayout t = YoldaKit.vbox(ctx);
+		t.addView(YoldaKit.one(ctx, "Vardın", 28, true, 0xFFFFFFFF));
+		t.addView(YoldaKit.one(ctx, targetLabel(), 16, true, 0xE6FFFFFF));
+		t.addView(YoldaKit.one(ctx, new java.text.SimpleDateFormat("HH:mm", Locale.ROOT).format(new java.util.Date(s.at())), 15, false, 0xCCFFFFFF));
+		top.addView(t, new FrameLayout.LayoutParams(Math.max(dp(110), w - dp(32) - cw + dp(18)), -2, Gravity.TOP | Gravity.START));
+		b.addView(top, new LinearLayout.LayoutParams(-1, -2));
+		LinearLayout r = YoldaKit.hbox(ctx);
+		stat(ctx, r, YoldaDriveCore.distText(s.meters()), "yol");
+		if (s.ms() >= 60_000) stat(ctx, r, YoldaCardStats.elapsed(s.ms()), "süre");
+		String ty = YoldaFuel.type(ctx);
+		double lira = YoldaFuel.cost(s.meters(), YoldaFuel.consumption(ctx), (double) YoldaFuelLocal.price(ctx, ty, YoldaFuel.cached(ctx))[0]);
+		if (!Double.isNaN(lira) && (lira >= 1)) stat(ctx, r, "≈ " + Math.round(lira) + " TL", "yakıt");
+		if (s.score() >= 0) stat(ctx, r, String.valueOf(s.score()), "puan");
+		LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+		rl.topMargin = dp(8);
+		b.addView(r, rl);
+		b.setContentDescription("Vardın: " + targetLabel() + ", " + YoldaDriveCore.distText(s.meters()));
+		thereBox = b;
+		col.addView(b, 0, new LinearLayout.LayoutParams(-1, -2));
+	}
+
+	private static void stat(Context ctx, LinearLayout r, String big, String small) {
+		LinearLayout c = YoldaKit.vbox(ctx);
+		TextView b = YoldaKit.one(ctx, big, 18, true, 0xFFFFFFFF);
+		YoldaKit.shrinkable(b);
+		c.addView(b);
+		c.addView(YoldaKit.one(ctx, small, 13, false, 0xCCFFFFFF));
+		LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1f);
+		if (r.getChildCount() > 0) l.leftMargin = Math.round(6 * ctx.getResources().getDisplayMetrics().density);
+		r.addView(c, l);
 	}
 
 	/** Varışını paylaş kartı; seçim yapılmazsa kendiliğinden kapanır. */
