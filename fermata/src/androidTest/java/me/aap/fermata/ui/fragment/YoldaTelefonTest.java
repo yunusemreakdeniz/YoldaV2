@@ -323,6 +323,29 @@ public class YoldaTelefonTest {
 			return b.toString();
 		});
 		assertTrue("Üst üste düğme: " + why, why.isEmpty());
+		for (int i = 0; i < 2; i++) { // büyüt, sonra küçült: simgesi de değişir
+			boolean big = onMain(a -> {
+				if (!a.isYoldaVideoUi()) a.getControlPanel().onTouch(a.getBody().getVideoView());
+				ViewGroup h = a.findViewById(R.id.main_activity);
+				View b = null;
+				for (int k = 0; k < h.getChildCount(); k++) {
+					String d = String.valueOf(h.getChildAt(k).getContentDescription());
+					if ((h.getChildAt(k).getVisibility() == View.VISIBLE) && (d.equals("Tam ekran") || d.equals("Küçült"))) b = h.getChildAt(k);
+				}
+				org.junit.Assert.assertNotNull("Tam ekran düğmesi yok", b);
+				boolean grow = "Tam ekran".contentEquals(b.getContentDescription());
+				b.performClick();
+				org.junit.Assert.assertEquals("Düğme değişmeli", grow ? "Küçült" : "Tam ekran", String.valueOf(b.getContentDescription()));
+				return grow;
+			});
+			SystemClock.sleep(900);
+			onMain(a -> {
+				if (!a.isYoldaVideoUi()) a.getControlPanel().onTouch(a.getBody().getVideoView());
+				return null;
+			});
+			SystemClock.sleep(600);
+			shot("tel_video_2c_" + (big ? "buyuk" : "alanda"));
+		}
 		if (waitFor(12_000, () -> onMain(a -> a.getMediaSessionCallback().isPlaying()))) {
 			onMain(a -> { // duraklat düğmesi yayını durdurur, simgesi değişir
 				if (!a.isYoldaVideoUi()) a.getControlPanel().onTouch(a.getBody().getVideoView());

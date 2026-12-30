@@ -2979,7 +2979,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		return null;
 	}
 
-	/** v5: kapat düğmesinin solunda ⤢ tam ekran / ⌄ küçült. */
+	/** v5: kapat düğmesinin solunda köşeleri açan tam ekran / köşeleri toplayan küçült simgesi. */
 	private void showFullButton(ConstraintLayout cl) {
 		if (!me.aap.fermata.ui.view.YoldaStyle.v5(getContext()) || (yoldaClose == null)) {
 			if (yoldaFullBtn != null) yoldaFullBtn.setVisibility(GONE);
@@ -3026,7 +3026,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 		if (isYoldaVideoUi()) videoUi(v, true, false); // ✕ ile birlikte görünür / gizlenir
 		else if (v.getVisibility() == GONE) v.setVisibility(View.INVISIBLE);
-		v.setImageResource(yoldaV5Full ? R.drawable.yi_down : R.drawable.expand);
+		v.setImageResource(yoldaV5Full ? R.drawable.yi_full_exit : R.drawable.yi_full);
 		v.setContentDescription(yoldaV5Full ? "Küçült" : "Tam ekran");
 		me.aap.fermata.ui.view.YoldaQualityPill.update(this); // kalite düğmesi bu düğmenin solunda kalsın
 	}
