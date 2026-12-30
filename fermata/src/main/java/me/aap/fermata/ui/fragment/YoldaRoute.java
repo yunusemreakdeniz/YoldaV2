@@ -335,7 +335,18 @@ public final class YoldaRoute {
 		if (l.isEmpty()) return l;
 		int max = l.get(0).seconds() * 3 / 2 + 600;
 		for (int i = l.size() - 1; i > 0; i--) if ((l.get(i).seconds() > max) || (i > 2)) l.remove(i);
+		if (!keepOrder) shorter(l);
 		return l;
+	}
+
+	/** Bir iki dakika kazanmak için kilometrelerce dolaşılmaz: en çok 90 sn geç, en az dörtte bir kısa yol başa gelir. */
+	private static void shorter(List<Plan> l) {
+		Plan fast = l.get(0), best = fast;
+		for (Plan p : l) if ((p.seconds() - fast.seconds() <= 90) && (p.meters() * 4L <= fast.meters() * 3L) && (p.meters() < best.meters())
+				&& (p.toll() <= Math.max(0, fast.toll()))) best = p;
+		if (best == fast) return;
+		l.remove(best);
+		l.add(0, best);
 	}
 
 	/** Bütün seçenekler belirgin ücretli mi (ücretsizi ayrıca sorulsun). */

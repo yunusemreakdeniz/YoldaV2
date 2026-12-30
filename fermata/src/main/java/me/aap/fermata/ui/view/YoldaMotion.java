@@ -80,9 +80,12 @@ public final class YoldaMotion {
 		return reduced || !motionOn();
 	}
 
-	/** Süs hareketi şu an olabilir mi: radar yaklaşırken her şey durur, göz yolda ve uyarıda kalsın. */
+	/**
+	 * Süs hareketi şu an olabilir mi: radar yaklaşırken her şey durur, göz yolda ve uyarıda kalsın; pil azken (ya da pil
+	 * tasarrufu açıkken) de manzara ve dalgalar durur.
+	 */
 	static boolean calm() {
-		if (still()) return false;
+		if (still() || me.aap.fermata.ui.fragment.YoldaPower.saving()) return false;
 		int m = me.aap.fermata.ui.fragment.YoldaRadar.aheadMeters();
 		return (m < 0) || (m > 1500);
 	}

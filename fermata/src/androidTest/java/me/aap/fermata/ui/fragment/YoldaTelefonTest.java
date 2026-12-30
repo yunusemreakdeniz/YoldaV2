@@ -618,6 +618,7 @@ public class YoldaTelefonTest {
 					});
 					if (!waitFor(20_000, () -> !tiles().isEmpty())) fails.add(nm + " karo yok");
 					SystemClock.sleep(3000);
+					if (!waitFor(10_000, () -> !tiles().isEmpty())) fails.add(nm + " karolar kayboldu"); // liste ağdan yenilenirken bir an boş kalıyor
 					int[] st = new int[4]; // çizilen kare, en uzun ara, bitti
 					java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
 					int before = me.aap.fermata.ui.view.YoldaGlow.skyFrames();

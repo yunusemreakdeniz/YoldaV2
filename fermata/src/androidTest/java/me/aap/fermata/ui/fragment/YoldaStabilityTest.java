@@ -1,5 +1,7 @@
 package me.aap.fermata.ui.fragment;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -786,6 +788,62 @@ public class YoldaStabilityTest {
 			assertTrue("YouTube yeniden açılmalı", Boolean.TRUE.equals(onMain(a -> a.getActiveFragmentId() == R.id.youtube_fragment)));
 		} finally {
 			YoldaMemWatch.HIDDEN_MS = old;
+		}
+	}
+
+	/** Pil: masada duran telefonda GPS kapanır, arkada kalan uygulamanın hizmeti ve konumu bırakılır, dönünce sürer. */
+	@Test
+	public void duruncaGpsKapanir() {
+		android.content.Context c = ctx();
+		org.junit.Assume.assumeTrue("konum izni yok", YoldaRadar.hasPermission(c));
+		boolean on = YoldaRadar.isEnabled(c), bg = YoldaRadar.feature(c, "bg"), was = YoldaRadar.ignoreGps;
+		YoldaRadar.ignoreGps = true;
+		try {
+			onMain(a -> {
+				YoldaCar.set(false);
+				YoldaRadar.trip.end();
+				YoldaGuide.stop();
+				YoldaRadar.setFeature(c, "bg", true);
+				YoldaRadar.setEnabled(c, true);
+				return null;
+			});
+			long end = android.os.SystemClock.elapsedRealtime() + 8000;
+			while (!YoldaDriveService.running && (android.os.SystemClock.elapsedRealtime() < end)) sleep(200);
+			assertTrue("Hizmet çalışmalı", YoldaDriveService.running);
+			onMain(a -> {
+				YoldaRadar.agoForTest(20 * 60_000L);
+				return null;
+			});
+			assertEquals("Ekranda ama duruyor: GPS kapalı", YoldaRadar.Rate.REST, YoldaRadar.rateForTest());
+			assertTrue("Ekrandayken hizmet kapanmaz", Boolean.TRUE.equals(onMain(a -> {
+				YoldaDriveService.checkForTest();
+				return YoldaDriveService.running;
+			})));
+			scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+			sleep(1000);
+			InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+				YoldaRadar.agoForTest(20 * 60_000L);
+				YoldaDriveService.checkForTest();
+			});
+			end = android.os.SystemClock.elapsedRealtime() + 5000;
+			while (YoldaDriveService.running && (android.os.SystemClock.elapsedRealtime() < end)) sleep(200);
+			assertFalse("Arkada kalan uygulamanın hizmeti kapanmalı", YoldaDriveService.running);
+			assertFalse("Konum bırakılmalı", YoldaRadar.isListening());
+			scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+			end = android.os.SystemClock.elapsedRealtime() + 8000;
+			while (!(YoldaDriveService.running && YoldaRadar.isListening()) && (android.os.SystemClock.elapsedRealtime() < end)) sleep(200);
+			assertTrue("Dönünce konum yeniden dinlenmeli", YoldaRadar.isListening());
+			assertTrue("Dönünce hizmet yeniden başlamalı", YoldaDriveService.running);
+			assertEquals(YoldaRadar.Rate.SLOW, YoldaRadar.rateForTest());
+			String log = YoldaLog.read(c);
+			assertTrue("Pil notu günlükte olmalı", log.contains("Pil ("));
+		} finally {
+			onMain(a -> {
+				YoldaRadar.setFeature(c, "bg", bg);
+				YoldaRadar.setEnabled(c, on);
+				return null;
+			});
+			YoldaRadar.ignoreGps = was;
 		}
 	}
 

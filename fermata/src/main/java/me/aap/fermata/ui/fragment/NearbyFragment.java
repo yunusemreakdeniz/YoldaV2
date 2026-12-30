@@ -116,12 +116,13 @@ public class NearbyFragment extends MainActivityFragment {
 			return;
 		}
 		loading = true;
+		double head = YoldaGuide.heading();
 		status = works ? "Yakındaki yol çalışmaları aranıyor…" : charger ? "Yakındaki şarj istasyonları aranıyor…"
 				: ("“" + dest + "” çevresinde otopark aranıyor…");
 		render();
 		me.aap.utils.function.CheckedSupplier<List<YoldaNearby.Spot>, Throwable> job = () -> {
 			if (works) return YoldaNearby.roadworks(la, lo, 30_000, 40);
-			if (charger) return YoldaNearby.find(la, lo, true, 10_000, 30);
+			if (charger) return YoldaFar.byRoad(la, lo, head, YoldaNearby.find(la, lo, true, 10_000, 30));
 			double[] at = YoldaNearby.geocode(dest, la, lo);
 			if (at == null) return null;
 			return YoldaNearby.find(at[0], at[1], false, 800, 30);
@@ -175,8 +176,9 @@ public class NearbyFragment extends MainActivityFragment {
 			hn.setEllipsize(TextUtils.TruncateAt.END);
 			YoldaKit.add(hero, hn, 6);
 			YoldaKit.add(hero, YoldaKit.big(ctx, YoldaPlaceSuggest.distance(first.meters()), "", 34), 8);
-			if (!first.info().isEmpty()) {
-				TextView in = YoldaKit.text(ctx, first.info(), 13, false, t.muted);
+			String about = far(first);
+			if (!about.isEmpty()) {
+				TextView in = YoldaKit.text(ctx, about, 13, false, t.muted);
 				in.setMaxLines(2);
 				in.setEllipsize(TextUtils.TruncateAt.END);
 				YoldaKit.add(hero, in, 4);
@@ -189,7 +191,7 @@ public class NearbyFragment extends MainActivityFragment {
 				java.util.List<View> rows = new java.util.ArrayList<>();
 				for (int i = 1; i < spots.size(); i++) {
 					YoldaNearby.Spot s = spots.get(i);
-					String sub = YoldaPlaceSuggest.distance(s.meters()) + (s.info().isEmpty() ? "" : (" · " + s.info()));
+					String more = far(s), sub = YoldaPlaceSuggest.distance(s.meters()) + (more.isEmpty() ? "" : (" · " + more));
 					rows.add(YoldaKit.row(ctx, icon, color, s.name(), sub,
 							YoldaKit.round(ctx, R.drawable.yi_nav, "Git: " + s.name(), YoldaKit.Kind.GHOST, 44, v -> go(ctx, s)), v -> go(ctx, s)));
 				}
@@ -197,6 +199,12 @@ public class NearbyFragment extends MainActivityFragment {
 			}
 		}
 		YoldaKit.add(col, YoldaKit.one(ctx, "Veri: OpenStreetMap katkıcıları (ODbL)", 12, false, t.muted), 16);
+	}
+
+	/** Bilgi satırı; şarj istasyonlarında başında yolla süresi (otopark hedefin çevresinde aranır, oraya süre yazılmaz). */
+	private static String far(YoldaNearby.Spot s) {
+		if (!CHARGER.equals(mode)) return s.info();
+		return YoldaFar.how(s) + (s.info().isEmpty() ? "" : (" · " + s.info()));
 	}
 
 	private static void go(Context ctx, YoldaNearby.Spot s) {

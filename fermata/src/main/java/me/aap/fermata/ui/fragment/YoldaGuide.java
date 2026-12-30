@@ -981,6 +981,40 @@ public final class YoldaGuide {
 	@SuppressLint("MissingPermission")
 	public static void watch(Context ctx, boolean on) {
 		watchers = Math.max(0, watchers + (on ? 1 : -1));
+		if (on) awakeAt = SystemClock.uptimeMillis();
+		resting = on ? false : resting;
+		listen(ctx);
+	}
+
+	/** Park edilmiş: tarif durur ama GPS kapanır. */
+	private static boolean resting;
+	private static long awakeAt;
+	private static final long PARKED = 10 * 60_000L;
+
+	/** Tarif sürerken GPS bırakılsın mı: araç yok, Yolda ekranda değil ve on dakikadır yürümedi. */
+	static boolean sleeps(boolean car, boolean visible, boolean moving, boolean peeking, long still) {
+		return !car && !visible && !moving && !peeking && (still > PARKED);
+	}
+
+	/** Konum dinleniyor mu. */
+	static boolean holding() {
+		return lm != null;
+	}
+
+	/** Ekran, araç ya da hareket değişti (dakikada bir de bakılır): GPS gerekiyor mu. */
+	static void rest() {
+		if (watchers == 0) return;
+		boolean r = sleeps(YoldaCar.isConnected(), YoldaWake.shown(), YoldaRadar.moving(), peeking,
+				SystemClock.uptimeMillis() - Math.max(movedAt, awakeAt));
+		if (r == resting) return;
+		resting = r;
+		YoldaLog.add(r ? "Yol tarifi: park edildi, GPS dinleniyor (tarif duruyor)" : "Yol tarifi: GPS yeniden açıldı");
+		listen(App.get());
+	}
+
+	@SuppressLint("MissingPermission")
+	private static void listen(Context ctx) {
+		boolean on = (watchers > 0) && !resting;
 		try {
 			if (on && (lm == null) && YoldaRadar.hasPermission(ctx)) {
 				LocationManager l = (LocationManager) ctx.getApplicationContext().getSystemService(Context.LOCATION_SERVICE);
@@ -996,7 +1030,7 @@ public final class YoldaGuide {
 					seen(last.getLatitude(), last.getLongitude(), -1);
 					accuracy = last.hasAccuracy() ? last.getAccuracy() : 0;
 				}
-			} else if ((watchers == 0) && (lm != null)) {
+			} else if (!on && (lm != null)) {
 				lm.removeUpdates(GPS);
 				lm = null;
 			}

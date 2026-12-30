@@ -216,12 +216,14 @@ public final class YoldaRadar {
 	/** Yolda ekranı (telefon ya da araç) açıldı. */
 	public static void attach(Context ctx) {
 		app = ctx.getApplicationContext();
+		if (hiddenAt == 0) hiddenAt = SystemClock.elapsedRealtime(); // öne gelince silinir
 		ui = new java.lang.ref.WeakReference<>(ctx);
 		synchronized (uis) {
 			uis.removeIf(r -> (r.get() == null) || (r.get() == ctx));
 			uis.add(new java.lang.ref.WeakReference<>(ctx));
 		}
 		users++;
+		YoldaDriveService.closed = false;
 		load(app);
 		initCar(app);
 		if (!isEnabled(app)) {
@@ -263,7 +265,7 @@ public final class YoldaRadar {
 		service = false;
 		Context c = app;
 		if (c != null) endTrip(c);
-		if (users <= 0) stopListening();
+		if ((users <= 0) || (!YoldaWake.shown() && !YoldaCar.isConnected())) stopListening();
 	}
 
 	/** Yolda ekranı açık mı (telefon ya da araç). */
@@ -284,7 +286,9 @@ public final class YoldaRadar {
 	public static void carChanged(boolean connected) {
 		Context c = app;
 		if (c == null) return;
-		App.get().getHandler().post(YoldaRadar::adjustRate); // araçta her saniye, inince seyrek
+		App.get().getHandler().post(YoldaRadar::review); // araçta her saniye, inince seyrek
+		YoldaPower.note(connected ? "araca bağlandı" : "araçtan ayrıldı", true);
+		if (!connected) App.get().getHandler().postDelayed(YoldaWake::carGone, 20_000);
 		YoldaCarOff.carChanged(c, connected); // isteğe bağlı: araçtan inince durdur
 		if (connected) {
 			YoldaWelcome.onCarConnected(c); // isteğe bağlı sesli karşılama
@@ -311,20 +315,20 @@ public final class YoldaRadar {
 		changed();
 	}
 
-	@SuppressLint("MissingPermission")
 	private static void startListening(Context ctx) {
 		if (listening || ((users <= 0) && !service) || !hasPermission(ctx)) return;
 		try {
 			lm = (LocationManager) ctx.getApplicationContext().getSystemService(Context.LOCATION_SERVICE);
 			if (lm == null) return;
-			gpsInterval = wantInterval();
-			lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, gpsInterval, (gpsInterval > 1000) ? 50 : 0, LISTENER,
-					Looper.getMainLooper());
+			if (shownAt == 0) shownAt = SystemClock.elapsedRealtime();
 			listening = true;
+			listen(wantRate());
 			Location last = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
 			if ((last != null) && (System.currentTimeMillis() - last.getTime() < 60_000)) onLocation(last);
 			YoldaLog.add("Radar: konum dinleniyor");
+			later(REVIEW);
 		} catch (Throwable ex) {
+			listening = false;
 			Log.e(ex, "Radar: konum dinlenemedi");
 		}
 	}
@@ -334,8 +338,11 @@ public final class YoldaRadar {
 		listening = false;
 		try {
 			if (lm != null) lm.removeUpdates(LISTENER);
+			feel(false);
 		} catch (Throwable ignore) {
 		}
+		current = Rate.OFF;
+		YoldaPower.gps(current);
 		fixAt = 0;
 		speed = -1;
 		changed();
@@ -345,43 +352,216 @@ public final class YoldaRadar {
 		return listening;
 	}
 
-	/** Şu anki GPS istek aralığı (ms). */
-	private static long gpsInterval = 1000;
-	/** Son hareket (10 km/s üstü) zamanı. */
-	private static long movingAt;
+	/**
+	 * Konumun ne sıklıkla istendiği. Pil (kullanıcı 30 Ara: "şarj çok tüketiyor"): GPS yalnız yolda sürekli açık. Duran
+	 * telefonda GPS hiç çalışmaz; hareket, baz istasyonu / Wi-Fi konumundan ve telefonun hareket algılayıcısından anlaşılır.
+	 */
+	enum Rate {
+		OFF, REST, SLOW, FAST
+	}
+
+	private static Rate current = Rate.OFF;
+	/** Son hareket (10 km/s üstü), telefonun yerinden oynadığından kuşkulanılan an, ekranın öne geldiği an. */
+	private static long movingAt, probeAt, shownAt;
+	private static final long REVIEW = 60_000L, PROBE = 60_000L, PROBE_GAP = 3 * 60_000L;
+	/** Dinlenirken son bilinen yer: buradan uzaklaşılınca GPS açılır. */
+	@androidx.annotation.Nullable
+	private static Location rested;
 
 	/**
-	 * Pil: araç bağlıyken ya da hareket halindeyken (son 3 dk içinde 10 km/s üstü) her saniye; telefon
-	 * duruyorken 20 saniyede bir ve en az 50 m değişince (önceden her zaman saniyede bir: pil hızla bitiyordu).
+	 * @param busy      yolculuk kaydı ya da yol tarifi sürüyor
+	 * @param sinceMove 10 km/s üstü son hareketten, {@code sinceProbe} kuşkudan, {@code sinceShown} ekranın açılmasından bu
+	 *                  yana geçen ms; hiç olmadıysa -1
 	 */
-	private static long wantInterval() {
-		boolean car = false;
-		try {
-			car = YoldaCar.isConnected();
-		} catch (Throwable ignore) {
-		}
-		boolean moving = (movingAt != 0) && (SystemClock.elapsedRealtime() - movingAt < 180_000);
-		return (car || moving) ? 1000 : 20_000;
+	static Rate rate(boolean car, boolean visible, boolean busy, long sinceMove, long sinceProbe, long sinceShown) {
+		if (car || within(sinceMove, 3 * 60_000L) || within(sinceProbe, PROBE)) return Rate.FAST;
+		if ((visible && within(sinceShown, 2 * 60_000L)) || (busy && within(sinceMove, 15 * 60_000L))) return Rate.SLOW;
+		return Rate.REST;
+	}
+
+	private static boolean within(long since, long ms) {
+		return (since >= 0) && (since < ms);
+	}
+
+	private static long since(long at) {
+		return (at == 0) ? -1 : (SystemClock.elapsedRealtime() - at);
+	}
+
+	/** Test: ekran ve hareket {@code ms} önce olmuş sayılır. */
+	@androidx.annotation.VisibleForTesting
+	static void agoForTest(long ms) {
+		long t = SystemClock.elapsedRealtime() - ms;
+		movingAt = probeAt = 0;
+		shownAt = lastMoveAt = t;
+		if (hiddenAt != 0) hiddenAt = t;
+		review();
+	}
+
+	@androidx.annotation.VisibleForTesting
+	static Rate rateForTest() {
+		return current;
+	}
+
+	private static Rate wantRate() {
+		return rate(YoldaCar.isConnected(), YoldaWake.shown(), trip.isActive() || (YoldaGuide.active() && !YoldaGuide.there()), since(movingAt),
+				since(probeAt), since(shownAt));
+	}
+
+	/** Son üç dakikada araç hızında gidildi mi ya da gidildiğinden kuşkulanılıyor mu. */
+	static boolean moving() {
+		return within(since(movingAt), 3 * 60_000L) || within(since(probeAt), PROBE);
 	}
 
 	@SuppressLint("MissingPermission")
+	private static void listen(Rate r) {
+		lm.removeUpdates(LISTENER);
+		current = r;
+		YoldaPower.gps(r);
+		List<String> has = lm.getProviders(true);
+		if ((r == Rate.REST) && has.contains(LocationManager.NETWORK_PROVIDER)) {
+			rested = Double.isNaN(lat) ? null : at(lat, lon);
+			boolean seen = YoldaWake.shown();
+			lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, seen ? 30_000 : 60_000, 100, LISTENER, Looper.getMainLooper());
+			if (has.contains(LocationManager.PASSIVE_PROVIDER)) // başka uygulamanın (Haritalar) aldığı konum bedava
+				lm.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, 15_000, 100, LISTENER, Looper.getMainLooper());
+			feel(true);
+			return;
+		}
+		feel(false);
+		long ms = (r == Rate.FAST) ? 1000 : (r == Rate.SLOW) ? 20_000 : 60_000;
+		if ((r == Rate.SLOW) && has.contains(LocationManager.NETWORK_PROVIDER)) { // kapalı yerde GPS konum bulamaz
+			rested = Double.isNaN(lat) ? null : at(lat, lon);
+			lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 20_000, 50, LISTENER, Looper.getMainLooper());
+		}
+		lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, ms, (r == Rate.FAST) ? 0 : 50, LISTENER, Looper.getMainLooper());
+	}
+
+	private static Location at(double la, double lo) {
+		Location l = new Location("yolda");
+		l.setLatitude(la);
+		l.setLongitude(lo);
+		return l;
+	}
+
 	private static void adjustRate() {
-		long want = wantInterval();
-		if (!listening || (lm == null) || (want == gpsInterval)) return;
+		Rate want = wantRate();
+		if (!listening || (lm == null) || (want == current)) return;
 		try {
-			lm.removeUpdates(LISTENER);
-			gpsInterval = want;
-			lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, want, (want > 1000) ? 50 : 0, LISTENER, Looper.getMainLooper());
-			YoldaLog.add("Konum aralığı: " + (want / 1000) + " sn" + ((want > 1000) ? " (duruyor, pil tasarrufu)" : " (yolda)"));
+			Rate was = current;
+			listen(want);
+			later(REVIEW);
+			YoldaLog.add((want == Rate.FAST) ? "Konum: saniyede bir (yolda)" : (want == Rate.SLOW) ? "Konum: 20 saniyede bir"
+					: "Konum: GPS kapalı, hareket bekleniyor (pil tasarrufu)");
+			if ((want == Rate.FAST) || (was == Rate.FAST)) YoldaGuide.rest();
 		} catch (Throwable ex) {
 			Log.e(ex, "Konum aralığı değiştirilemedi");
+		}
+	}
+
+	/** Dinlenirken gelen kaba konum: yerinden epey oynadıysa GPS açılır. */
+	static boolean left(double meters, float accuracy) {
+		return meters > 200 + 2 * accuracy;
+	}
+
+	/** Telefon yerinden oynadı gibi: GPS bir dakika açılır; araç hızı görülürse açık kalır, görülmezse yeniden kapanır. */
+	private static void probe(String why) {
+		if (!listening || (current != Rate.REST) || within(since(probeAt), PROBE_GAP)) return;
+		probeAt = SystemClock.elapsedRealtime();
+		YoldaLog.add("Konum: " + why + ", GPS bir dakika açılıyor");
+		review();
+		later(PROBE + 1000);
+	}
+
+	@androidx.annotation.Nullable
+	private static android.hardware.TriggerEventListener feeler;
+
+	/** Android'in kendi hareket algılayıcısı (yürüme, araç): neredeyse pil harcamaz, bir kez haber verir. */
+	private static void feel(boolean on) {
+		try {
+			Context c = app;
+			android.hardware.SensorManager sm = (c == null) ? null : (android.hardware.SensorManager) c.getSystemService(Context.SENSOR_SERVICE);
+			android.hardware.Sensor s = (sm == null) ? null : sm.getDefaultSensor(android.hardware.Sensor.TYPE_SIGNIFICANT_MOTION);
+			if (s == null) return;
+			if (feeler != null) sm.cancelTriggerSensor(feeler, s);
+			feeler = null;
+			if (!on) return;
+			feeler = new android.hardware.TriggerEventListener() {
+				@Override
+				public void onTrigger(android.hardware.TriggerEvent e) {
+					App.get().getHandler().post(() -> {
+						if (feeler != this) return;
+						feeler = null;
+						probe("telefon hareket ediyor");
+						if (current == Rate.REST) App.get().getHandler().postDelayed(() -> { // az önce bakıldı: sonra yine dinle
+							if ((current == Rate.REST) && (feeler == null)) feel(true);
+						}, PROBE_GAP);
+					});
+				}
+			};
+			sm.requestTriggerSensor(feeler, s);
+		} catch (Throwable ex) {
+			Log.d(ex, "Hareket algılayıcısı yok");
+		}
+	}
+
+	private static final Runnable REVIEWER = YoldaRadar::review;
+
+	private static void later(long ms) {
+		App.get().getHandler().removeCallbacks(REVIEWER);
+		App.get().getHandler().postDelayed(REVIEWER, ms);
+	}
+
+	/**
+	 * Konum hâlâ gerekli mi, ne sıklıkla. Yalnız konum geldikçe bakılınca kapalı yerde (konum gelmezken) GPS saniyede bir
+	 * aramayı saatlerce sürdürüyordu; artık dakikada bir kendiliğinden de bakılır.
+	 */
+	static void review() {
+		if (listening && !service && !YoldaWake.shown() && !YoldaCar.isConnected() && (since(hiddenAt) > REVIEW - 2000)) stopListening();
+		adjustRate();
+		YoldaGuide.rest();
+		if ((listening && (current != Rate.REST)) || YoldaGuide.holding()) later(REVIEW);
+	}
+
+	private static long hiddenAt;
+
+	/** Yolda bir ekranda öne geldi ya da arkaya gitti: görünmezken konum bırakılır, dönünce kaldığı yerden sürer. */
+	public static void screenChanged() {
+		Context c = app;
+		if (c == null) return;
+		if (YoldaWake.shown()) {
+			hiddenAt = 0;
+			shownAt = SystemClock.elapsedRealtime();
+			if (isEnabled(c) || me.aap.fermata.ui.view.YoldaSafe.isOn(c)) startListening(c);
+			if (isEnabled(c) && feature(c, "bg") && hasUi() && !YoldaDriveService.closed) YoldaDriveService.start(c);
+			YoldaPower.note("ekran açıldı", false);
+			review();
+		} else {
+			hiddenAt = SystemClock.elapsedRealtime();
+			YoldaPower.note("ekran kapandı", false);
+			later(REVIEW);
 		}
 	}
 
 	private static final LocationListener LISTENER = new LocationListener() {
 		@Override
 		public void onLocationChanged(Location l) {
+			if (ignoreGps) return;
 			if (l.hasSpeed() && (l.getSpeed() * 3.6f >= 10)) movingAt = SystemClock.elapsedRealtime();
+			if ((current != Rate.FAST) && !LocationManager.GPS_PROVIDER.equals(l.getProvider())) {
+				float acc = l.hasAccuracy() ? l.getAccuracy() : 500;
+				boolean away = (rested != null) && left(rested.distanceTo(l), acc);
+				if ((rested == null) || away) {
+					rested = l;
+					if ((acc <= 200) || Double.isNaN(lat)) { // hava, yakındakiler eski yerde kalmasın
+						lat = l.getLatitude();
+						lon = l.getLongitude();
+						changed();
+					}
+				}
+				if (away) probe("yer değişti");
+				adjustRate();
+				return;
+			}
 			onLocation(l);
 			adjustRate();
 		}
@@ -396,8 +576,10 @@ public final class YoldaRadar {
 
 		@Override
 		public void onProviderDisabled(String p) {
-			fixAt = 0;
-			changed();
+			if (LocationManager.GPS_PROVIDER.equals(p)) {
+				fixAt = 0;
+				changed();
+			}
 		}
 	};
 

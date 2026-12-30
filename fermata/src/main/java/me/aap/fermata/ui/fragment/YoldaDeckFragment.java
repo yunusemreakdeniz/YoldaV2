@@ -6352,7 +6352,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		double la = YoldaRadar.lat, lo = YoldaRadar.lon;
 		if (!Double.isNaN(la) && (System.currentTimeMillis() - NearbyFragment.lastChargersAt > 30 * 60_000L)) {
 			NearbyFragment.lastChargersAt = System.currentTimeMillis();
-			me.aap.utils.function.CheckedSupplier<List<YoldaNearby.Spot>, Throwable> job = () -> YoldaNearby.find(la, lo, true, 10_000, 30);
+			double head = YoldaGuide.heading();
+			me.aap.utils.function.CheckedSupplier<List<YoldaNearby.Spot>, Throwable> job = () -> YoldaFar.byRoad(la, lo, head, YoldaNearby.find(la, lo, true, 10_000, 30));
 			me.aap.utils.app.App.get().execute(job).onSuccess(l -> me.aap.utils.app.App.get().getHandler().post(() -> {
 				NearbyFragment.lastChargers = l;
 				if (isAdded()) refreshCard(YoldaDeck.CHARGER);
@@ -7909,7 +7910,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				YoldaPharmacy.Near pn = YoldaPharmacy.nearest(ctx);
 				if (pn == null) return null;
 				label = "Nöbetçi eczane";
-				big = Double.isNaN(YoldaRadar.lat) ? "Nöbetçi" : spanUnits(YoldaPlaceSuggest.distance((int) YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pn.lat(), pn.lon())));
+				big = Double.isNaN(YoldaRadar.lat) ? "Nöbetçi" : spanUnits(YoldaPlaceSuggest.distance(YoldaFar.meters(YoldaRadar.lat, YoldaRadar.lon, pn.lat(), pn.lon())));
 				l1 = pn.name();
 				l2 = ((pn.day() != null) && !pn.day().isEmpty()) ? pn.day() : "En yakın nöbetçi";
 				s.act("Yol tarifi", R.drawable.yi_nav, true, "Yol tarifi: " + pn.name(), v -> NavFragment.navigateTo(ctx, geo(pn.lat(), pn.lon()), false));
@@ -9586,7 +9587,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			});
 			int room = room(s);
 			CharSequence big = Double.isNaN(YoldaRadar.lat) ? "Nöbetçi"
-					: spanUnits(YoldaPlaceSuggest.distance((int) YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pn.lat(), pn.lon())));
+					: spanUnits(YoldaPlaceSuggest.distance(YoldaFar.meters(YoldaRadar.lat, YoldaRadar.lon, pn.lat(), pn.lon())));
 			s.body = bigBody(ctx, iconBox(ctx, R.drawable.yi_pharmacy, 0xFFF87171), big, 0xFFFFFFFF, pn.name(),
 					((pn.day() != null) && !pn.day().isEmpty()) ? pn.day() : "En yakın nöbetçi", 0xFFFCA5A5, room);
 			return s;
@@ -14466,7 +14467,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					YoldaPharmacy.Near n = YoldaPharmacy.nearest(ctx);
 					if (n == null) return null;
 					if (Double.isNaN(YoldaRadar.lat)) return new Glance("Nöbetçi", cut(n.name(), 26), "en yakını · dokun: yol tarifi", muted);
-					int m = (int) YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, n.lat(), n.lon());
+					int m = YoldaFar.meters(YoldaRadar.lat, YoldaRadar.lon, n.lat(), n.lon());
 					return new Glance(spanUnits(YoldaPlaceSuggest.distance(m)), cut(n.name(), 26), "en yakın nöbetçi", 0xFFFCA5A5);
 				}
 				case YoldaDeck.CHARGER -> {

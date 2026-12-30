@@ -22,11 +22,16 @@ public final class YoldaNearby {
 
 	/**
 	 * Bir yer: ad, konum, uzaklık (m), bilgi satırı (otopark: ücretli / ücretsiz, kapasite, katlı; şarj: priz
-	 * türleri, güç, işletmeci); çalışma saatleri ({@link YoldaHours}) ve telefonu biliniyorsa.
+	 * türleri, güç, işletmeci); çalışma saatleri ({@link YoldaHours}) ve telefonu biliniyorsa. {@code seconds}: yolla
+	 * süresi ({@link YoldaFar}); -1 ise uzaklık kuş uçuşudur.
 	 */
-	public record Spot(String name, double lat, double lon, int meters, String info, @Nullable String hours, @Nullable String phone) {
+	public record Spot(String name, double lat, double lon, int meters, String info, @Nullable String hours, @Nullable String phone, int seconds) {
+		public Spot(String name, double lat, double lon, int meters, String info, @Nullable String hours, @Nullable String phone) {
+			this(name, lat, lon, meters, info, hours, phone, -1);
+		}
+
 		public Spot(String name, double lat, double lon, int meters, String info) {
-			this(name, lat, lon, meters, info, null, null);
+			this(name, lat, lon, meters, info, null, null, -1);
 		}
 	}
 

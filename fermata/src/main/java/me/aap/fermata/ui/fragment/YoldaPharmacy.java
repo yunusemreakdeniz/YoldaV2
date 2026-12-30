@@ -466,6 +466,23 @@ public final class YoldaPharmacy {
 		return s;
 	}
 
+	static String legKey(Pharmacy p) {
+		return p.lat() + "," + p.lon();
+	}
+
+	/** Yolla en yakın önce; yolu bilinmeyenin yolu kuş uçuşundan tahmin edilir. */
+	static List<Pharmacy> sortByRoad(List<Pharmacy> l, @Nullable double[] loc, java.util.Map<String, YoldaFar.Leg> legs) {
+		if (loc == null) return l;
+		List<Pharmacy> s = new ArrayList<>(l);
+		java.util.function.ToDoubleFunction<Pharmacy> far = p -> {
+			if (!p.hasLocation()) return Double.MAX_VALUE;
+			YoldaFar.Leg g = legs.get(legKey(p));
+			return (g != null) ? (g.meters() / 1000d) : (km(loc[0], loc[1], p.lat(), p.lon()) * YoldaFar.BEND);
+		};
+		s.sort((a, b) -> Double.compare(far.applyAsDouble(a), far.applyAsDouble(b)));
+		return s;
+	}
+
 	/** Konumdan il adını bulur (ilk açılışta il otomatik seçilsin). */
 	@Nullable
 	public static String provinceAt(Context ctx, double[] ll) {

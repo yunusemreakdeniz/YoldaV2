@@ -327,6 +327,22 @@ public class YoldaRouteTest {
 		return new YoldaRoute.Plan("Ev", p.pts(), p.cum(), p.meters(), sec, 0, true, p.steps(), List.of(), List.of(), toll, "O-4");
 	}
 
+	private static YoldaRoute.Plan road(int sec, int meters, int toll) throws Exception {
+		YoldaRoute.Plan p = plan();
+		return new YoldaRoute.Plan("Ev", p.pts(), p.cum(), meters, sec, 0, true, p.steps(), List.of(), List.of(), toll, "");
+	}
+
+	@Test
+	public void azKazancIcinDolasilmaz() throws Exception {
+		List<YoldaRoute.Plan> t = YoldaRoute.tidy(List.of(road(600, 9000, 0), road(660, 4000, 0)), false);
+		assertEquals("bir dakika için 5 km dolaşılmaz", 4000, t.get(0).meters());
+		assertEquals("En kısa", NavFragment.tileNote(t, 0));
+		assertEquals("En hızlı", NavFragment.tileNote(t, 1));
+		assertEquals("fark büyükse en hızlısı", 9000, YoldaRoute.tidy(List.of(road(600, 9000, 0), road(800, 4000, 0)), false).get(0).meters());
+		assertEquals("azıcık kısaysa en hızlısı", 9000, YoldaRoute.tidy(List.of(road(600, 9000, 0), road(660, 8000, 0)), false).get(0).meters());
+		assertEquals("ücretli yola kaydırılmaz", 9000, YoldaRoute.tidy(List.of(road(600, 9000, 0), road(660, 4000, 5000)), false).get(0).meters());
+	}
+
 	@Test
 	public void secenekler() throws Exception {
 		List<YoldaRoute.Plan> l = List.of(with(2000, 9000), with(1500, 8000), with(9000, 0));

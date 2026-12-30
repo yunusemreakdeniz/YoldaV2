@@ -264,10 +264,14 @@ public final class YoldaInfo {
 	}
 
 	static String get(String url, String ua, @androidx.annotation.Nullable javax.net.ssl.SSLSocketFactory ssl) throws Exception {
+		return get(url, ua, ssl, 8000, 12000);
+	}
+
+	static String get(String url, String ua, @androidx.annotation.Nullable javax.net.ssl.SSLSocketFactory ssl, int connectMs, int readMs) throws Exception {
 		HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
 		if ((ssl != null) && (c instanceof javax.net.ssl.HttpsURLConnection h)) h.setSSLSocketFactory(ssl);
-		c.setConnectTimeout(8000);
-		c.setReadTimeout(12000);
+		c.setConnectTimeout(connectMs);
+		c.setReadTimeout(readMs);
 		c.setRequestProperty("User-Agent", ua);
 		c.setInstanceFollowRedirects(true);
 		int code = c.getResponseCode();

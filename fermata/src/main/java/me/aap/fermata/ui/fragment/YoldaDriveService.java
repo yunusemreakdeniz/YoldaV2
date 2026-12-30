@@ -20,14 +20,16 @@ import me.aap.utils.app.App;
 /**
  * Sürüş yardımcıları arka planda: Android Auto'da haritaya geçince, telefon kilitliyken ya da Yolda kapalıyken
  * de konum izlenir, radar / hız / bölge uyarıları sesle verilir. Bildirimde hız ve öndeki radar görünür;
- * "Kapat" ile durur. Araç bağlı değilken ve Yolda kapalıyken 15 dakika hareket olmazsa kendiliğinden kapanır.
+ * "Kapat" ile durur. Araç bağlı değilken ve Yolda ekranda değilken 15 dakika hareket olmazsa kendiliğinden kapanır.
  */
 public class YoldaDriveService extends Service {
 	private static final String CHANNEL = "yolda_drive";
 	private static final int ID = 0x59_44;
 	private static final String STOP = "me.aap.fermata.yolda.DRIVE_STOP";
-	private static final long IDLE_STOP = 15 * 60_000L;
+	private static final long IDLE_STOP = 15 * 60_000L, BUSY_STOP = 90 * 60_000L;
 	public static volatile boolean running;
+	/** Kullanıcı bildirimden kapattı: ekran öne gelince değil, Yolda yeniden açılınca ya da araca bağlanınca başlar. */
+	static volatile boolean closed;
 	private final Runnable listener = this::onRadar;
 	private final Runnable tick = this::tick;
 	private long notifiedAt;
@@ -69,6 +71,7 @@ public class YoldaDriveService extends Service {
 	public int onStartCommand(Intent intent, int flags, int startId) {
 		if ((intent != null) && STOP.equals(intent.getAction())) {
 			YoldaLog.add("Sürüş hizmeti bildirimden kapatıldı");
+			closed = true;
 			stopSelf();
 			return START_NOT_STICKY;
 		}
@@ -84,6 +87,7 @@ public class YoldaDriveService extends Service {
 			else startForeground(ID, n);
 			if (!running) {
 				running = true;
+				self = this;
 				retries = 0;
 				YoldaRadar.attachService(this);
 				YoldaRadar.addListener(listener);
@@ -102,6 +106,7 @@ public class YoldaDriveService extends Service {
 	public void onDestroy() {
 		if (running) {
 			running = false;
+			self = null;
 			App.get().getHandler().removeCallbacks(tick);
 			YoldaRadar.removeListener(listener);
 			YoldaRadar.detachService();
@@ -110,19 +115,46 @@ public class YoldaDriveService extends Service {
 		super.onDestroy();
 	}
 
-	/** Dakikada bir: araç yok, Yolda kapalı ve uzun süre hareket yoksa kapan. */
+	/**
+	 * Hizmet kapansın mı: araç yok, Yolda hiçbir ekranda görünmüyor ve uzun süredir hareket yok. Önceden telefonda açılıp
+	 * arkada bırakılan ekran da "açık" sayılıyordu: hizmet ve GPS gün boyu çalışıyordu. Yol tarifi ya da yolculuk kaydı
+	 * sürerken mola için daha uzun beklenir.
+	 */
+	static boolean done(boolean car, boolean visible, boolean busy, long still) {
+		return !car && !visible && (still > (busy ? BUSY_STOP : IDLE_STOP));
+	}
+
+	private long noted;
+
+	/** Dakikada bir: gerek kalmadıysa kapan. */
 	private void tick() {
 		if (!running) return;
+		App.get().getHandler().removeCallbacks(tick);
 		YoldaMemWatch.check(); // bellek yüksekse günlüğe dağılımıyla (telefonda 560 MB'ta kapatılmıştı)
-		boolean idle = SystemClock.elapsedRealtime() - YoldaRadar.lastMoveAt > IDLE_STOP;
+		YoldaRadar.review();
+		long now = SystemClock.elapsedRealtime();
+		if (now - noted > 15 * 60_000L) {
+			noted = now;
+			YoldaPower.note("ara not", false);
+		}
+		boolean busy = YoldaRadar.trip.isActive() || (YoldaGuide.active() && !YoldaGuide.there());
 		if (!YoldaRadar.isEnabled(this) || !YoldaRadar.feature(this, "bg")
-				|| (!YoldaCar.isConnected() && !YoldaRadar.hasUi() && idle)) {
+				|| done(YoldaCar.isConnected(), YoldaWake.shown(), busy, now - YoldaRadar.lastMoveAt)) {
 			YoldaLog.add("Sürüş hizmeti kendiliğinden kapanıyor (hareket yok / kapalı)");
 			stopSelf();
 			return;
 		}
 		App.get().getHandler().postDelayed(tick, 60_000);
 	}
+
+	@androidx.annotation.VisibleForTesting
+	static void checkForTest() {
+		YoldaDriveService s = self;
+		if (s != null) s.tick();
+	}
+
+	@Nullable
+	private static YoldaDriveService self;
 
 	private void onRadar() {
 		long now = SystemClock.elapsedRealtime();

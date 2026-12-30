@@ -74,7 +74,7 @@ public final class YoldaWake {
 
 	/** Ekran kapandı: ona bağlı dinleyici sahipliği bırakılır. */
 	public static void forget(MainActivityDelegate a) {
-		visible.remove(a);
+		if (visible.remove(a)) YoldaRadar.screenChanged();
 		if (carOwner == a) {
 			carOwner = null;
 			me.aap.fermata.ui.view.YoldaIcon.leave(); // araçtayken ertelenen simge
@@ -100,6 +100,21 @@ public final class YoldaWake {
 		return !allowed();
 	}
 
+	/** Yolda şu an bir ekranda (telefon ya da araç) görünüyor mu. */
+	static boolean shown() {
+		return !visible.isEmpty();
+	}
+
+	/** Araç ayrıldı ama araç ekranı kapanmadıysa: mikrofon telefonda görünmeden açık kalmasın. */
+	static void carGone() {
+		MainActivityDelegate a = carOwner;
+		if ((a == null) || YoldaCar.isConnected() || visible.contains(a)) return;
+		carOwner = null;
+		if (owner == a) owner = null;
+		YoldaLog.add("Araç ayrıldı, araç ekranı bırakıldı");
+		releaseIfHidden(a.getContext());
+	}
+
 	/** Araç ekranı bağlı. */
 	static boolean inCar() {
 		return carOwner != null;
@@ -108,6 +123,7 @@ public final class YoldaWake {
 	/** Ekran öne geldi: dinlemeye izin ver ve başla (açıksa). */
 	public static void resumed(MainActivityDelegate a) {
 		visible.add(a);
+		YoldaRadar.screenChanged();
 		start(a);
 	}
 
@@ -316,6 +332,7 @@ public final class YoldaWake {
 	 */
 	public static void pause(MainActivityDelegate a) {
 		visible.remove(a);
+		YoldaRadar.screenChanged();
 		if (!allowed()) { // ne telefonda ne araçta ekranda: her şeyi kapat
 			releaseIfHidden(a.getContext());
 			return;

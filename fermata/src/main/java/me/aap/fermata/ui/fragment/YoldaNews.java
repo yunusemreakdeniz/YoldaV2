@@ -8,6 +8,10 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(461, "30 Aralık", List.of("Pil: telefon dururken GPS çalışmıyor, hareket başlayınca kendiliğinden açılıyor. Yolda arkada kalınca konum ve sürüş hizmeti 15 dakika içinde kapanıyor",
+					"Pil %20'ye inince ya da pil tasarrufu açıkken manzara ve dalgalar duruyor (şarjdayken hep hareketli)",
+					"Benzinlik, şarj istasyonu ve nöbetçi eczane uzaklıkları kuş uçuşu değil yolla: listede kilometre ve süre yazıyor, sıralama gerçekten en yakın olandan başlıyor",
+					"Bir iki dakika kazandırmak için kilometrelerce dolaştıran yol artık ilk seçenek olmuyor")),
 			new Note(460, "29 Aralık", List.of("Yanlış yere yol çizme düzeltildi: seçtiğin yerin konumu saklanıyor, yazıyla aranan adres iki kaynaktan denetleniyor",
 					"Ev ve İş'i bulunduğun yerle ya da haritaya basılı tutarak kaydedebilirsin; bulunan adres yola çıkmadan gösteriliyor",
 					"Yol tarifi artık gidiş yönüne de bakıyor: karşı şeride atlamıyor, yan ya da ters yola girince birkaç saniyede yeni yol çiziyor",

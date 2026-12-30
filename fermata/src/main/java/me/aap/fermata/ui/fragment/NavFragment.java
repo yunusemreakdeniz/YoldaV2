@@ -1602,11 +1602,12 @@ public class NavFragment extends MainActivityFragment {
 			return;
 		}
 		waiting = false;
+		double head = YoldaGuide.heading();
 		NET.submit(() -> {
 			List<YoldaNearby.Spot> l = null;
 			String err = null;
 			try {
-				l = YoldaNearby.amenity(me[0], me[1], k.amenity(), k.title(), k.radius(), 20);
+				l = YoldaFar.byRoad(me[0], me[1], head, YoldaNearby.amenity(me[0], me[1], k.amenity(), k.title(), k.radius(), 25));
 				if (l.isEmpty()) err = "Yakında bulunamadı";
 			} catch (Throwable ex) {
 				err = "Yerler alınamadı";
@@ -1651,7 +1652,8 @@ public class NavFragment extends MainActivityFragment {
 		}
 		LinearLayout l = YoldaKit.vbox(ctx);
 		for (YoldaNearby.Spot s : spots) {
-			l.addView(YoldaKit.row(ctx, 0, 0, s.name(), about(s, 0),
+			CharSequence more = about(s, Math.max(0, s.seconds()));
+			l.addView(YoldaKit.row(ctx, 0, 0, s.name(), (more == null) ? YoldaFar.how(s) : android.text.TextUtils.concat(YoldaFar.how(s), " · ", more),
 					YoldaKit.one(ctx, YoldaPlaceSuggest.distance(s.meters()), 15, true, accent(ctx)), v -> pick(s)));
 		}
 		p.addView(scroll(ctx, l), new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -2459,6 +2461,11 @@ public class NavFragment extends MainActivityFragment {
 		int min = Integer.MAX_VALUE;
 		for (YoldaRoute.Plan p : l) min = Math.min(min, p.seconds());
 		int d = Math.round((l.get(i).seconds() - min) / 60f);
+		if ((i == 0) && (d > 0)) { // bkz. YoldaRoute.tidy
+			int least = Integer.MAX_VALUE;
+			for (YoldaRoute.Plan p : l) least = Math.min(least, p.meters());
+			if (l.get(0).meters() == least) return "En kısa";
+		}
 		return (d == 0) ? "En hızlı" : ("+" + YoldaRoute.time(d * 60));
 	}
 
