@@ -1172,6 +1172,7 @@ public final class YoldaRemote extends FrameLayout {
 		String home = NavFragment.savedPlace(c, "nav_home"), work = NavFragment.savedPlace(c, "nav_work");
 		if (home != null) rows.add(placeRow(c, R.drawable.yi_home_fill, "Ev", home, home));
 		if (work != null) rows.add(placeRow(c, R.drawable.yi_work, "İş", work, work));
+		for (YoldaSaved.Place p : YoldaSaved.list(c)) rows.add(placeRow(c, R.drawable.yi_star, p.name(), p.about().isEmpty() ? YoldaPlaceSuggest.SAVED : p.about(), p.dest()));
 		for (String r : NavFragment.recent(c)) {
 			if (r.equals(home) || r.equals(work)) continue;
 			rows.add(placeRow(c, R.drawable.yi_history, r, "Son gidilen", r));
@@ -1196,7 +1197,7 @@ public final class YoldaRemote extends FrameLayout {
 		Context c = getContext();
 		if (explicit) hideKeyboard();
 		List<YoldaPlaceSuggest.Suggestion> loc = YoldaPlaceSuggest.local(q, NavFragment.recent(c),
-				NavFragment.savedPlace(c, "nav_home"), NavFragment.savedPlace(c, "nav_work"));
+				NavFragment.savedPlace(c, "nav_home"), NavFragment.savedPlace(c, "nav_work"), YoldaSaved.list(c));
 		renderPlaces(q, loc, null, q.length() >= 3);
 		if (q.length() < 3) return;
 		double la = YoldaRadar.lat, lo = YoldaRadar.lon;

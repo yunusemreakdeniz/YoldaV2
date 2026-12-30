@@ -717,6 +717,7 @@ public final class YoldaVoice {
 				reply(a, cap(it.arg()) + " için rota başlatılıyor");
 			}
 			case NAV_RESUME -> reply(a, NavFragment.voiceResume(a));
+			case NAV_SHARE -> reply(a, NavFragment.voiceShare(a));
 			case NAV_STOP -> reply(a, cap(NavFragment.voiceStop(a, it.arg())));
 			case NAV_NEARBY -> {
 				if ("nöbetçi eczane".equals(it.arg())) {

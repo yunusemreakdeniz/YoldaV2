@@ -1709,6 +1709,15 @@ public class YoldaCarSimTest {
 		assertTrue("Canlı kartlar: " + fails, fails.isEmpty());
 	}
 
+	private static android.widget.EditText firstEdit(View v) {
+		if (v instanceof android.widget.EditText e) return e;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			android.widget.EditText r = firstEdit(g.getChildAt(i));
+			if (r != null) return r;
+		}
+		return null;
+	}
+
 	private static View byText(View v, String s) {
 		if (!v.isShown()) return null;
 		if ((v instanceof TextView t) && s.contentEquals(t.getText())) return v;
@@ -2398,6 +2407,8 @@ public class YoldaCarSimTest {
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
+				prefs().edit().remove("nav_saved").commit();
+				YoldaFuelLocal.setManual(ctx(), YoldaFuel.type(ctx()), 60);
 				double[] zl = YoldaRoute.at(p, p.meters());
 				YoldaTrip.putForTest(ctx(), new YoldaTrip("Üsküdar Meydanı", zl[0], zl[1], List.of(halted.stop()), System.currentTimeMillis() - 1_800_000L)); // araç kapanınca yarım kalan yol
 				onMain(a -> {
@@ -2477,6 +2488,37 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(500);
 				navShot(nm + "_3yer", "PREVIEW", fails);
+				// yıldız: yer adıyla saklanır, başlık yeni adı gösterir; liste ve silme
+				onMain(a -> byDesc(nav(a).overForTest(), "Bu yeri kaydet").performClick());
+				android.os.SystemClock.sleep(700);
+				navShot(nm + "_3kaydet", "PREVIEW", fails);
+				onMain(a -> {
+					firstEdit(nav(a).overForTest()).setText("Annem");
+					return byText(nav(a).overForTest(), "Kaydet").performClick();
+				});
+				android.os.SystemClock.sleep(500);
+				if (onMain(a -> byDesc(nav(a).overForTest(), "Annem: kayıtlı, düzenle")) == null) fails.add(nm + ": kaydedilen yerin yıldızı dolmadı");
+				if (YoldaSaved.list(ctx()).size() != 1) fails.add(nm + ": yer kaydedilmedi");
+				onMain(a -> {
+					nav(a).savedForTest();
+					return null;
+				});
+				android.os.SystemClock.sleep(700);
+				navShot(nm + "_1kayitli", "LIST", fails);
+				onMain(a -> {
+					a.yoldaBack();
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				navShot(nm + "_1yildiz", "EXPLORE", fails);
+				if (onMain(a -> byDesc(nav(a).overForTest(), "Kayıtlı, 1 yer")) == null) fails.add(nm + ": Kayıtlı kartı yok");
+				prefs().edit().remove("nav_saved").commit();
+				onMain(a -> {
+					nav(a).previewForTest("Ev", plans);
+					return null;
+				});
+				android.os.SystemClock.sleep(900);
+				if (!onMain(a -> allText(nav(a).overForTest())).contains("Yakıt yaklaşık")) fails.add(nm + ": yakıt tutarı yazmıyor");
 				onMain(a -> {
 					nav(a).tuneForTest(true);
 					return null;
@@ -2532,6 +2574,15 @@ public class YoldaCarSimTest {
 					android.os.SystemClock.sleep(1000);
 				}
 				navShot(nm + "_4surus", "DRIVE", fails);
+				onMain(a -> byDesc(nav(a).overForTest(), "Varışını paylaş").performClick());
+				android.os.SystemClock.sleep(500);
+				navShot(nm + "_4paylas", "DRIVE", fails);
+				if (onMain(a -> {
+					View x = byDesc(nav(a).overForTest(), "Paylaşma");
+					if ((x == null) || !x.isShown()) return true;
+					x.performClick();
+					return x.isShown();
+				})) fails.add(nm + ": paylaşım kartı açılıp kapanmadı");
 				mapCheck(nm + "_4surus", true, fails);
 				if (onMain(a -> {
 					View b = nav(a).overForTest().findViewWithTag("trafik_seridi");

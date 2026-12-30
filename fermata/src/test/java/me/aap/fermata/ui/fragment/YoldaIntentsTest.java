@@ -156,6 +156,9 @@ public class YoldaIntentsTest {
 		kind(Kind.NAV_TO, "kadıköy", "kadıköy'e navigasyon başlat");
 		kind(Kind.NAV_STOP, "migros", "Migros'a uğra");
 		kind(Kind.NAV_RESUME, null, "yola devam et");
+		kind(Kind.NAV_SHARE, null, "varışımı paylaş");
+		kind(Kind.NAV_SHARE, null, "varış saatimi gönder");
+		kind(Kind.NAV_SHARE, null, "ne zaman varacağımı yaz");
 		kind(Kind.NAV_RESUME, null, "yarım kalan yolculuğa devam et");
 		kind(Kind.NAV_STOP, "migros", "önce Migros'a uğrayalım");
 		kind(Kind.NAV_STOP, "ev", "eve uğra");

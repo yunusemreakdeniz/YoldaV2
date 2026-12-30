@@ -30,6 +30,9 @@ public class YoldaFuelTest {
 		assertEquals(497.62, YoldaFuel.cost(100_000, 7, 71.0886), 0.01);
 		assertEquals(248.81, YoldaFuel.cost(50_000, 7, 71.0886), 0.01);
 		assertTrue(Double.isNaN(YoldaFuel.cost(0, 7, 71)));
+		assertEquals("498 ₺", YoldaFuel.trip(100_000, 7, 71.0886));
+		assertEquals("2.239 ₺", YoldaFuel.trip(450_000, 7, 71.0886));
+		assertEquals("", YoldaFuel.trip(100_000, 7, Double.NaN));
 		assertEquals("—", YoldaFuel.money(Double.NaN));
 		assertEquals("▲ 1,20", YoldaFuel.change(1.2));
 	}

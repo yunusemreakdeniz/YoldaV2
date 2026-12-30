@@ -94,6 +94,7 @@ final class YoldaMapsSync {
 		String home = NavFragment.savedPlace(app, "nav_home"), work = NavFragment.savedPlace(app, "nav_work");
 		if (home != null) want.put(home, "Ev");
 		if (work != null) want.put(work, "İş");
+		for (YoldaSaved.Place p : YoldaSaved.list(app)) want.putIfAbsent(p.dest(), p.name());
 		for (String r : NavFragment.recent(app)) if (!want.containsKey(r)) want.put(r, NavFragment.nameOf(app, r));
 		if (want.isEmpty()) return;
 		busy = true;

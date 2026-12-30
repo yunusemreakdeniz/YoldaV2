@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(469, "30 Aralık", List.of("Navigasyonda kayıtlı yerlerim: yolun başlığındaki yıldıza dokun, adını yaz (Annem, Yazlık…). Haritada, kartlarda, durak eklerken ve telefon kumandasında çıkar; \"annemlere git\" demen de yeter",
+					"Varışını paylaş: yol tarifi sürerken gönder simgesine dokun ya da \"varışımı paylaş\" de. Varış saatin ve kalan yolun yazılı mesajı istediğin kişiye gider; araçtaysan telefonuna bildirim gelir",
+					"Yol önizlemesinde yaklaşık yakıt tutarı: Yakıt kartındaki fiyat ve tüketimle hesaplanır")),
 			new Note(468, "30 Aralık", List.of("İki telefonla yarış: Yarış > İki kişi. İkinci telefon kamerasıyla karekodu okutur, uygulama kurmadan kendi ekranında yarışır. İki telefonun aynı Wi-Fi ağında ya da birinin internet paylaşımında olması yeter",
 					"Oyunun sesi yenilendi: vites geçişleriyle dört silindirli motor, yolda hibrit sessizliği, lastik, rüzgâr, tavana vuran yağmur, yanından geçen arabalar",
 					"Araba giderken oyunda hep sol şeritten gidiyorsun ve karşıdan araç gelmiyor. Öndekine kendiliğinden selektör atılıyor, sağa çekiliyor. Araba şeridinden çıkmıyor; yalnız gerçek hızını alıyor")),

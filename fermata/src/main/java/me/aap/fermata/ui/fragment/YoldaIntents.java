@@ -24,7 +24,7 @@ public final class YoldaIntents {
 		/** Yola durak ekle (arg: yer; boş: durak paneli). */
 		NAV_STOP,
 		/** Yarım kalan yolculuğu sürdür. */
-		NAV_RESUME,
+		NAV_RESUME, NAV_SHARE,
 		YT_SEARCH, SONG, RADIO_SEARCH, RESUME, HELP, REPEAT, THEME_AUTO, SPEAK_ON, SPEAK_OFF, SPEAK_FAST, SPEAK_SLOW, SPEAK_NORMAL, RADAR_ON, RADAR_OFF, RADAR_INFO, RADAR_ADD, PARK_WHERE, PARK_SET, TRIP_INFO, CALL, CHANNEL,
 		/** Kısa sohbet (arg: temizlenmiş cümle; yanıtı {@link YoldaChat} verir). */
 		CHAT,
@@ -557,6 +557,8 @@ public final class YoldaIntents {
 		if (c.matches("(işe|işyerine|iş yerine|ofise) (git|götür|gidelim|yol tarifi( ver)?)")) return Intent.of(Kind.NAV_WORK);
 		if (c.matches("(yola|yolculuğa|rotaya|tarife|yol tarifine) devam( et| edelim)?|yarım kalan (yolu?|yola|yolculuğu?|yolculuğa|rotayı?)( aç| sürdür| devam( et| edelim)?)?"))
 			return Intent.of(Kind.NAV_RESUME);
+		if (c.matches("(varış(ımı|ını|ı| saatimi| saatini| zamanımı)|ne zaman varacağımı|kaçta varacağımı|geleceğim saati) (paylaş|gönder|yaz|söyle birine)"))
+			return Intent.of(Kind.NAV_SHARE);
 		if (c.matches("(yeni |ara )?durak ekle")) return Intent.of(Kind.NAV_STOP, "");
 		if ((m = STOP_AT.matcher(c)).matches()) {
 			String d = (m.group(1) != null) ? m.group(1) : (m.group(2) != null) ? m.group(2) : m.group(3);

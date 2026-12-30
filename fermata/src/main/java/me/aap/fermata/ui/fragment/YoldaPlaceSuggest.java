@@ -211,6 +211,20 @@ public final class YoldaPlaceSuggest {
 		return out;
 	}
 
+	/** {@link #local} ile aynı; kullanıcının adıyla kaydettiği yerler Ev ve İş'ten sonra gelir. */
+	static List<Suggestion> local(String q, List<String> recent, @Nullable String home, @Nullable String work, List<YoldaSaved.Place> saved) {
+		List<Suggestion> out = new ArrayList<>(), l = local(q, recent, home, work);
+		String k = fold(q);
+		if (k.isEmpty()) return l;
+		for (YoldaSaved.Place p : saved) if ((out.size() < 3) && (fold(p.name()).contains(k) || fold(p.about()).contains(k))) out.add(new Suggestion(p.name(), SAVED, p.dest(), -1));
+		int at = 0;
+		while ((at < l.size()) && !"Son gidilen".equals(l.get(at).sub())) at++;
+		l.addAll(at, out);
+		return l;
+	}
+
+	static final String SAVED = "Kayıtlı yer";
+
 	static String fold(String s) {
 		String n = s.toLowerCase(new Locale("tr")).replace('ı', 'i');
 		return java.text.Normalizer.normalize(n, java.text.Normalizer.Form.NFD).replaceAll("\\p{Mn}+", "").trim();

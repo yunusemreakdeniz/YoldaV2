@@ -90,6 +90,12 @@ public final class YoldaFuel {
 		return meters / 100_000.0 * perHundred * price;
 	}
 
+	/** Yolun yakıt tutarı, lirası yuvarlanmış: "812 ₺", "1.240 ₺"; hesaplanamıyorsa boş. */
+	static String trip(int meters, double perHundred, double price) {
+		double v = cost(meters, perHundred, price);
+		return Double.isNaN(v) ? "" : String.format(new Locale("tr"), "%,d ₺", Math.max(1, Math.round(v)));
+	}
+
 	// ---- kayıtlı tercih ve önbellek ----
 
 	private static SharedPreferences prefs(Context ctx) {
