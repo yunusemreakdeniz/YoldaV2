@@ -22,6 +22,8 @@ const kaydet = () => yaz('sec', S);
 const ui = $('#ui'), B = window.Yolda; let g;
 /** Rol: '' telefon, 'arac' araba ekranı, 'yolcu' araba bağlıyken telefon (kendi ekranında ya da kumanda). */
 const ROL = Q.rol || '', A = {hiz: -1, hava: 'acik', saat: 'gunduz', dz: 0};
+// eski WebView'da (Chrome 99 öncesi) yok
+CanvasRenderingContext2D.prototype.roundRect ||= function (x, y, w, h, r) { r = Math.min(+(r?.[0] ?? r) || 0, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
 window.addEventListener('error', e => B?.hata?.(String(e.message).slice(0, 200))); window.addEventListener('unhandledrejection', e => B?.hata?.(String(e.reason?.message || e.reason).slice(0, 200)));
 try { g = new Oyun($('#o')); } catch (e) { ui.className = 'yukle'; ui.innerHTML = '<div class="cam yk"><b>Oyun açılamadı</b><span>Bu ekran üç boyutlu görüntüyü desteklemiyor</span></div>'; B?.hata?.('webgl ' + e.message); throw e; }
 g.base = window.VARLIK || '../varlik/';
@@ -103,7 +105,7 @@ async function basla(o = {}) {
 	if (o.canli) yolda = {canli: 1, i: CANLI.indexOf(S.harita) + 1, km: 0};
 	ekran = 'yukle'; ui.className = 'yukle'; ui.innerHTML = `<div class="ark" style="background-image:url(${resim(S.harita)})"></div>${cam('yk', `<b>${HARITA[S.harita].ad}</b><span>${GOK[S.hava]} · ${SAAT[S.saat]}</span><p class="cb"><i></i></p>`)}`;
 	await new Promise(r => setTimeout(r, 60)); try { await g.yukle(S); } catch (e) { B?.hata?.(e.message); garaj(); return; } if (ekran !== 'yukle') return;
-	g.renk = S.renk; g.basla({harita: S.harita, hava: S.hava, saat: S.saat, mod: S.mod, zor: S.zor, plaka: S.plaka, cam: S.cam, s: +(Q.s || 60), v: 0, tur: S.tur === 'kupa' ? 4 : +S.tur, ...o}); await g.derle(); if (ekran !== 'yukle') return; g.yerlestir(1 / 60); g.ciz(); son = performance.now(); bir = 0; dur = false; ekran = o.canli ? 'canli' : 'oyun';
+	try { g.renk = S.renk; g.basla({harita: S.harita, hava: S.hava, saat: S.saat, mod: S.mod, zor: S.zor, plaka: S.plaka, cam: S.cam, s: +(Q.s || 60), v: 0, tur: S.tur === 'kupa' ? 4 : +S.tur, ...o}); await g.derle(); } catch (e) { B?.hata?.('dünya: ' + e.message); garaj(); bil('Bu yer açılamadı'); return; } if (ekran !== 'yukle') return; g.yerlestir(1 / 60); g.ciz(); son = performance.now(); bir = 0; dur = false; ekran = o.canli ? 'canli' : 'oyun';
 	g.olay = (n, v) => { if (n === 'basla') { bip(990, .5); bil('Başla!'); } if (n === 'tur' && v) { const k = S.harita, r = oku('rekor', {}); if (!r[k] || v < r[k]) { r[k] = v; yaz('rekor', r); bil(`En iyi tur ${sn(v)}`, 'kupa'); } else bil(`Tur ${sn(v)}`, 'sure'); } if (n === 'kat') { bil(`Temiz sürüş ×${v}`, 'temiz'); bip(700); } if (n === 'carp') navigator.vibrate?.(40); if (n === 'bitti') setTimeout(bitti, 1800, v); };
 	hud(!!o.canli);
 }

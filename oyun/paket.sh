@@ -2,7 +2,7 @@
 D=/d/MyRepo/YoldaV2/fermata/src/main/assets/oyun; mkdir -p $D/v
 W=$(cygpath -m "$D"); A=$(cygpath -m "$PWD/lib/package")
 node_modules/.bin/esbuild src/arayuz.js --bundle --minify --format=esm --target=chrome90 --charset=utf8 --legal-comments=none --alias:three=$A/build/three.module.min.js --alias:three/addons=$A/examples/jsm --outfile=$W/oyun.js 2>&1 | tail -3
-node_modules/.bin/esbuild src/stil.css --minify --charset=utf8 --outfile=$W/stil.css 2>&1 | tail -1
+node_modules/.bin/esbuild src/stil.css --target=chrome90 --minify --charset=utf8 --outfile=$W/stil.css 2>&1 | tail -1
 cat > $D/index.html <<'H'
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Yolda Oyun</title><link rel="stylesheet" href="stil.css"></head><body><div id="o"></div><div id="ui"></div>
 <script>window.VARLIK="v/"</script><script type="module" src="oyun.js"></script></body></html>
