@@ -2308,6 +2308,34 @@ public class YoldaAtoZTest {
 				return null;
 			});
 			assertTrue("Kapatınca hizmet durmalı", waitFor(5000, () -> !YoldaDriveService.running));
+
+			// Radar uyarıları kapalıyken de araçtan inince yer kaydedilir
+			onMain(a -> {
+				YoldaRadar.clearPark(c);
+				YoldaCar.set(true);
+				YoldaRadar.feed(40.2, 30.2, 0, -1);
+				YoldaCar.set(false);
+				return null;
+			});
+			waitIdle(500);
+			assertNotNull("Radar kapalıyken park yeri", YoldaRadar.park(c));
+			assertEquals(40.2, YoldaRadar.park(c)[0], 1e-6);
+
+			// Sistem uygulamayı araçtayken kapattı, ayrılma görülmedi: son görülen yer kalır
+			onMain(a -> {
+				YoldaCar.set(true);
+				YoldaRadar.feed(40.3, 30.3, 0, -1);
+				YoldaRadar.clearPark(c);
+				YoldaPark.missed(c);
+				return null;
+			});
+			assertNotNull("Kaçırılan ayrılıştan sonra park yeri", YoldaRadar.park(c));
+			assertEquals(40.3, YoldaRadar.park(c)[0], 1e-6);
+			onMain(a -> {
+				YoldaCar.set(false);
+				return null;
+			});
+			waitIdle(500);
 		} finally {
 			onMain(a -> {
 				for (int i = 0; i < keys.length; i++) YoldaRadar.setFeature(c, keys[i], wasF[i]);

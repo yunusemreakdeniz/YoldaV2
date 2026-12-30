@@ -280,11 +280,12 @@ public final class YoldaRadar {
 	private static void initCar(Context ctx) {
 		if (carInit) return;
 		carInit = true;
+		YoldaPark.init(ctx);
 		YoldaCar.init(ctx);
 		YoldaCar.addListener(YoldaRadar::carChanged);
 	}
 
-	/** Araç bağlandı / ayrıldı: ayrılınca park yeri kaydedilir, yolculuk biter; ekran yoksa hizmet kapanır. */
+	/** Araç bağlandı / ayrıldı: ayrılınca yolculuk biter, ekran yoksa hizmet kapanır (park yeri: {@link YoldaPark}). */
 	public static void carChanged(boolean connected) {
 		Context c = app;
 		if (c == null) return;
@@ -303,7 +304,6 @@ public final class YoldaRadar {
 			}
 			return;
 		}
-		if (isEnabled(c) && feature(c, "park")) savePark(c, true);
 		endTrip(c);
 		if (!hasUi()) YoldaDriveService.stop(c);
 	}
@@ -540,6 +540,7 @@ public final class YoldaRadar {
 		if (YoldaWake.shown()) {
 			hiddenAt = 0;
 			shownAt = SystemClock.elapsedRealtime();
+			App.get().getHandler().postDelayed(() -> YoldaPark.settle(c), 1500); // yarım kalan park kaydı
 			if (isEnabled(c) || me.aap.fermata.ui.view.YoldaSafe.isOn(c)) startListening(c);
 			if (isEnabled(c) && feature(c, "bg") && hasUi() && !YoldaDriveService.closed) YoldaDriveService.start(c);
 			YoldaPower.note("ekran açıldı", false);
@@ -617,6 +618,7 @@ public final class YoldaRadar {
 		Context ctx = app;
 		if (ctx == null) return;
 		me.aap.fermata.ui.view.YoldaSafe.onSpeed(ctx);
+		YoldaPark.seen(ctx, la, lo, speedKmh);
 		if (!isEnabled(ctx)) {
 			changed();
 			return;
@@ -1301,7 +1303,7 @@ public final class YoldaRadar {
 			JSONArray a = new JSONArray(p.getString("parks", "[]"));
 			for (int i = 0; i < a.length(); i++) {
 				JSONObject o = a.getJSONObject(i);
-				l.add(new double[]{o.getDouble("la"), o.getDouble("lo"), o.getLong("at"), o.optBoolean("auto") ? 1 : 0});
+				l.add(new double[]{o.getDouble("la"), o.getDouble("lo"), o.getLong("at"), o.optBoolean("ap") ? YoldaPark.APPROX : o.optBoolean("auto") ? 1 : 0});
 			}
 		} catch (Throwable ignore) {
 		}
@@ -1327,7 +1329,7 @@ public final class YoldaRadar {
 		hasParkCache = null;
 		try {
 			JSONArray a = new JSONArray();
-			for (double[] d : l) a.put(new JSONObject().put("la", d[0]).put("lo", d[1]).put("at", (long) d[2]).put("auto", d[3] != 0));
+			for (double[] d : l) a.put(new JSONObject().put("la", d[0]).put("lo", d[1]).put("at", (long) d[2]).put("auto", d[3] != 0).put("ap", d[3] == YoldaPark.APPROX));
 			prefs(ctx).edit().putString("parks", a.toString()).apply();
 		} catch (Throwable ignore) {
 		}
@@ -1354,18 +1356,21 @@ public final class YoldaRadar {
 
 	public static synchronized void clearPark(Context ctx) {
 		hasParkCache = null;
+		YoldaPark.clearMiss(ctx);
 		prefs(ctx).edit().remove("parks").remove("park_lat").remove("park_lon").remove("park_at").apply();
 		changed();
 	}
 
-	/**
-	 * Bulunduğun yeri park yeri olarak kaydet (son 5 dk içindeki konum; yoksa telefonun bilinen son konumu).
-	 * notify: araç ayrılınca bildirim gösterilir (dokununca yürüyerek yol tarifi).
-	 */
+	/** Bilinen yerin alındığı an (elapsedRealtime); yoksa 0. */
+	static long knownAt() {
+		return Math.max(fixAt, placeAt);
+	}
+
+	/** Bulunduğun yeri park yeri olarak kaydet (son 5 dk içindeki konum; yoksa telefonun bilinen son konumu). */
 	@SuppressLint("MissingPermission")
-	public static boolean savePark(Context ctx, boolean notify) {
+	public static boolean savePark(Context ctx) {
 		double la = lat, lo = lon;
-		if (Double.isNaN(la) || (SystemClock.elapsedRealtime() - fixAt > 5 * 60_000L)) {
+		if (Double.isNaN(la) || (SystemClock.elapsedRealtime() - knownAt() > 5 * 60_000L)) {
 			try {
 				LocationManager m = (LocationManager) ctx.getApplicationContext().getSystemService(Context.LOCATION_SERVICE);
 				Location l = hasPermission(ctx) && (m != null) ? m.getLastKnownLocation(LocationManager.GPS_PROVIDER) : null;
@@ -1381,18 +1386,23 @@ public final class YoldaRadar {
 			YoldaLog.add("Park yeri kaydedilemedi: konum yok");
 			return false;
 		}
+		YoldaPark.clearMiss(ctx);
+		addPark(ctx, la, lo, System.currentTimeMillis(), 0);
+		return true;
+	}
+
+	/** @param how 0 elle, 1 kendiliğinden, {@link YoldaPark#APPROX} kendiliğinden ama yaklaşık */
+	static void addPark(Context ctx, double la, double lo, long at, int how) {
 		synchronized (YoldaRadar.class) {
 			List<double[]> l = parks(ctx);
 			// Aynı yerde (30 m) yeniden kaydedilince yeni kayıt açılmaz, zamanı güncellenir
 			if (!l.isEmpty() && (YoldaRadarCore.dist(la, lo, l.get(0)[0], l.get(0)[1]) < 30)) l.remove(0);
-			l.add(0, new double[]{la, lo, System.currentTimeMillis(), notify ? 1 : 0});
+			l.add(0, new double[]{la, lo, at, how});
 			while (l.size() > 20) l.remove(l.size() - 1);
 			saveParks(ctx, l);
 		}
-		YoldaLog.add(String.format(Locale.ROOT, "Park yeri kaydedildi: %.5f,%.5f", la, lo));
-		if (notify) notifyPark(ctx, la, lo);
+		YoldaLog.add(String.format(Locale.ROOT, "Park yeri kaydedildi%s: %.5f,%.5f", (how == YoldaPark.APPROX) ? " (yaklaşık)" : "", la, lo));
 		changed();
-		return true;
 	}
 
 	/** Park yerine yürüyerek yol tarifi (Google Haritalar; yoksa harita uygulaması). */
@@ -1422,7 +1432,7 @@ public final class YoldaRadar {
 		}
 	}
 
-	private static void notifyPark(Context ctx, double la, double lo) {
+	static void notifyPark(Context ctx, double la, double lo) {
 		try {
 			android.app.NotificationManager nm = ctx.getSystemService(android.app.NotificationManager.class);
 			String ch = "yolda_park";

@@ -88,6 +88,7 @@ public class ParkFragment extends MainActivityFragment {
 		t = YoldaStyle.current(ctx);
 		root.removeAllViews();
 		LinearLayout col = YoldaKit.page(root, ctx);
+		YoldaPark.settle(ctx); // araçtan inerken konum alınamadıysa şimdi tamamlanır
 		List<double[]> pks = YoldaRadar.parks(ctx);
 		double[] last = pks.isEmpty() ? null : pks.get(0);
 		boolean fix = !Double.isNaN(YoldaRadar.lat);
@@ -103,7 +104,7 @@ public class ParkFragment extends MainActivityFragment {
 			LinearLayout top = YoldaKit.hbox(ctx);
 			top.setGravity(Gravity.TOP);
 			LinearLayout tl = YoldaKit.vbox(ctx);
-			tl.addView(YoldaKit.label(ctx, "Aracın burada", YoldaKit.accent(ctx)));
+			tl.addView(YoldaKit.label(ctx, (last[3] == YoldaPark.APPROX) ? "Aracın bu çevrede" : "Aracın burada", YoldaKit.accent(ctx)));
 			long at = (long) last[2];
 			if ((addrFor != at) || (addr == null)) {
 				addrFor = at;
@@ -163,14 +164,17 @@ public class ParkFragment extends MainActivityFragment {
 			YoldaKit.add(cs[0], YoldaKit.list(ctx, timer), 12);
 			if (timing && (pr == null)) YoldaKit.add(cs[0], timerChoices(ctx), 8);
 		} else {
-			cs[0].addView(YoldaKit.emptyScene(ctx, "park", "Aracın yeri henüz kayıtlı değil. Park edince “Buraya park ettim”e dokun ya da "
-					+ "kendiliğinden kaydetmeyi aç.", null));
+			long miss = YoldaPark.missedAt(ctx);
+			cs[0].addView(YoldaKit.emptyScene(ctx, "park", (miss > 0)
+					? ("Araçtan " + new SimpleDateFormat("d MMMM HH:mm", new Locale("tr")).format(new Date(miss)) + "'de indin ama o anda konum alınamadı. Park ettiğin yerdeysen “Buraya park ettim”e dokun.")
+					: YoldaRadar.feature(ctx, "park") ? "Aracın yeri henüz kayıtlı değil. Araçtan inince kendiliğinden kaydedilir; şimdi kaydetmek için “Buraya park ettim”e dokun."
+					: "Aracın yeri henüz kayıtlı değil. Park edince “Buraya park ettim”e dokun ya da kendiliğinden kaydetmeyi aç.", null));
 		}
 
 		// Kendiliğinden kaydet
 		boolean on = YoldaRadar.feature(ctx, "park");
 		cs[1].addView(YoldaKit.list(ctx, YoldaKit.switchRow(ctx, "Kendiliğinden kaydet",
-				"Android Auto bağlantısı kesilince aracın yeri kaydedilir", on, () -> {
+				"Android Auto ya da arabanın Bluetooth'u kesilince aracın yeri kaydedilir", on, () -> {
 					YoldaRadar.setFeature(ctx, "park", !on);
 					render();
 				})));
@@ -191,7 +195,7 @@ public class ParkFragment extends MainActivityFragment {
 			List<View> rows = new ArrayList<>();
 			for (int i = 1; i < Math.min(20, pks.size()); i++) {
 				double[] pk = pks.get(i);
-				String when = pdf.format(new Date((long) pk[2])) + ((pk[3] != 0) ? " · otomatik" : " · elle");
+				String when = pdf.format(new Date((long) pk[2])) + ((pk[3] == YoldaPark.APPROX) ? " · yaklaşık" : (pk[3] != 0) ? " · otomatik" : " · elle");
 				String d = fix ? (YoldaDriveCore.distText(YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pk[0], pk[1])) + " uzakta") : "";
 				View del = YoldaKit.round(ctx, R.drawable.yi_close, "Bu park yerini sil", YoldaKit.Kind.GHOST, 40, v -> {
 					YoldaRadar.deletePark(ctx, (long) pk[2]);
@@ -217,7 +221,7 @@ public class ParkFragment extends MainActivityFragment {
 	}
 
 	private void park(Context ctx) {
-		YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx, false) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
+		YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
 		addr = null;
 		render();
 	}

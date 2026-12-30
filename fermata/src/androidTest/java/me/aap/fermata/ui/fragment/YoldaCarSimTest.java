@@ -2420,12 +2420,19 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(500);
 				navShot(nm + "_1yanilma", "EXPLORE", fails);
-				onMain(a -> { // seçeneklerin altındaki çevre haritası
-					nav(a).optionsForTest("Çevre haritası durumu");
+				onMain(a -> { // indirilen haritalar: bölge sınırı haritada
+					nav(a).offline();
 					return null;
 				});
-				android.os.SystemClock.sleep(700);
+				android.os.SystemClock.sleep(2500);
 				navShot(nm + "_1cevre", "LIST", fails);
+				onMain(a -> { // aranan şehir seçilince o çevre gelir
+					nav(a).areaForTest("39.7767,30.5206", "Eskişehir");
+					return null;
+				});
+				android.os.SystemClock.sleep(3000);
+				navShot(nm + "_1bolge", "LIST", fails);
+				if (onMain(a -> byText(nav(a).overForTest(), "Eskişehir")) == null) fails.add(nm + ": seçilen bölge görünmüyor");
 				mapCheck(nm + "_1kesif", false, fails);
 				onMain(a -> {
 					nav(a).spotsForTest(0, spots);
@@ -3026,7 +3033,7 @@ public class YoldaCarSimTest {
 					double la = YoldaRadar.lat, lo = YoldaRadar.lon;
 					YoldaRadar.lat = pk[0];
 					YoldaRadar.lon = pk[1];
-					YoldaRadar.savePark(a.getContext(), false);
+					YoldaRadar.savePark(a.getContext());
 					YoldaRadar.lat = s0[0];
 					YoldaRadar.lon = s0[1];
 					((YoldaDeckFragment) a.getActiveFragment()).setHomeView(k[2]); // kartlar konumla yeniden kurulsun

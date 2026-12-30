@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(462, "30 Aralık", List.of("Aracın yeri artık hep kaydediliyor: Yolda araç ekranında açılmasa, radar uyarıları kapalı olsa ya da sistem uygulamayı kapatsa da. Android Auto kullanmıyorsan arabanın Bluetooth'u kesilince kaydedilir",
+					"İnerken konum alınamadıysa Yolda'yı açtığında tamamlanır; kesin değilse \"Aracın bu çevrede\" yazar",
+					"İndirilen haritalar (Navigasyon > Seçenekler): istediğin şehri ya da yeri 10, 25 veya 40 km çevresiyle indir; birden çok bölge tut, haritada sınırını gör, yenile, sil. İndirme üç kat hızlı")),
 			new Note(461, "30 Aralık", List.of("Pil: telefon dururken GPS çalışmıyor, hareket başlayınca kendiliğinden açılıyor. Yolda arkada kalınca konum ve sürüş hizmeti 15 dakika içinde kapanıyor",
 					"Pil %20'ye inince ya da pil tasarrufu açıkken manzara ve dalgalar duruyor (şarjdayken hep hareketli)",
 					"Listede 4 km görünen yere haritanın 17 km yol çizmesi düzeltildi: uzaklıklar saatler önceki yerinden hesaplanabiliyordu, artık önce konum tazeleniyor",

@@ -88,6 +88,7 @@ public final class YoldaCarOpen {
 		opener = o;
 		YoldaCar.addListener(now -> changed(now, false));
 		YoldaCar.onFirstConnected(() -> changed(true, true));
+		YoldaPark.init(app); // Yolda'nın ekranı açılmadan gidilen yolculukta da park yeri kaydedilsin
 		YoldaCar.init(app);
 	}
 

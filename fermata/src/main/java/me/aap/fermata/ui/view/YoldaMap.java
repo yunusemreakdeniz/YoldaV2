@@ -965,6 +965,46 @@ public final class YoldaMap extends View {
 		invalidate();
 	}
 
+	/** İndirilen haritaların sınırları {enlem, boylam, km, seçili mi}. */
+	@Nullable
+	private List<double[]> rings;
+
+	/** {@code look}: seçilen (yoksa bütün) bölgeler ekrana sığdırılır. */
+	public void setRings(@Nullable List<double[]> list, boolean look, float l, float t, float r, float b) {
+		boolean same = (list != null) && (rings != null) && (list.size() == rings.size());
+		if (same) for (int i = 0; i < list.size(); i++) same &= java.util.Arrays.equals(list.get(i), rings.get(i));
+		if (same || ((list == null) && (rings == null))) return;
+		rings = list;
+		invalidate();
+		if (!look || (list == null) || list.isEmpty()) return;
+		double x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+		boolean one = list.get(list.size() - 1)[3] > 0;
+		for (double[] a : list) {
+			if (one && (a[3] <= 0)) continue;
+			double x = wx(a[1]), y = wy(a[0]), k = a[2] / (40_075.016 * Math.cos(Math.toRadians(a[0])));
+			x0 = Math.min(x0, x - k);
+			x1 = Math.max(x1, x + k);
+			y0 = Math.min(y0, y - k);
+			y1 = Math.max(y1, y + k);
+		}
+		follow(null);
+		fit(x0, y0, x1, y1, l, t, r, b);
+	}
+
+	private void rings(Canvas c) {
+		if (rings == null) return;
+		double s = size(cur.zoom);
+		for (double[] a : rings) {
+			float x = (float) ((wx(a[1]) - cur.x) * s), y = (float) ((wy(a[0]) - cur.y) * s), r = (float) (a[2] / (40_075.016 * Math.cos(Math.toRadians(a[0]))) * s);
+			boolean pick = a[3] > 0;
+			fill.setColor(YoldaStyle.alpha(accent, pick ? .16f : .09f));
+			c.drawCircle(x, y, r, fill);
+			line.setColor(pick ? light : YoldaStyle.alpha(accent, .6f));
+			line.setStrokeWidth((pick ? 3 : 2) * d);
+			c.drawCircle(x, y, r, line);
+		}
+	}
+
 	private boolean picking;
 	/** Bu karede çizilen trafik karesi sayısı (sürüşte sınırlı). */
 	private int flows;
@@ -1461,6 +1501,7 @@ public final class YoldaMap extends View {
 		}
 		c.save();
 		c.concat(m);
+		rings(c);
 		boolean grow = routes(c, now);
 		c.restore();
 		if (full) fade |= labels.draw(c, v3, sources, driving, still, coverHash(), this::reserve, now);

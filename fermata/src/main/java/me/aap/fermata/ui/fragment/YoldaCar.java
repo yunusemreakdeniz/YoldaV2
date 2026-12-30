@@ -25,6 +25,8 @@ public final class YoldaCar {
 	private static volatile boolean known;
 	private static AsyncQueryHandler query;
 	private static Runnable firstConnected;
+	@androidx.annotation.Nullable
+	private static Consumer<Boolean> firstKnown;
 
 	private YoldaCar() {
 	}
@@ -41,6 +43,12 @@ public final class YoldaCar {
 	static void onFirstConnected(Runnable r) {
 		firstConnected = r;
 		if (known && connected) r.run();
+	}
+
+	/** Bağlantı ilk kez okununca (süreç başlarken) bir kez; okunduysa hemen. */
+	static void onKnown(Consumer<Boolean> c) {
+		firstKnown = c;
+		if (known) c.accept(connected);
 	}
 
 	public static void init(Context ctx) {
@@ -88,6 +96,7 @@ public final class YoldaCar {
 		known = true;
 		connected = now;
 		if (first && now && (firstConnected != null)) firstConnected.run();
+		if (first && (firstKnown != null)) firstKnown.accept(now);
 		if (first || (was == now)) return; // ilk okuma değişiklik sayılmaz
 		YoldaLog.add("Araç bağlantısı: " + (now ? "bağlandı" : "kesildi"));
 		for (Consumer<Boolean> l : listeners) {

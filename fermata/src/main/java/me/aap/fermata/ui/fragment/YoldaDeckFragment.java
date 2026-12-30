@@ -7903,7 +7903,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				}
 				s.act("Yürüyerek git", R.drawable.yi_nav, true, "Aracıma yürüyerek git", v -> YoldaRadar.walkToPark(ctx));
 				s.act("Park ettim", R.drawable.yi_parking, false, "Buraya park ettim", v -> {
-					YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx, false) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
+					YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
 					refreshCard(YoldaDeck.PARK);
 				});
 			}
@@ -9292,7 +9292,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		guideViews = null;
 		Spec s = new Spec("VARDINIZ");
 		s.act("Park yeri", R.drawable.yi_parking, true, "Park yerini kaydet", v -> {
-			YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx, false) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
+			YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
 			YoldaMapsNav.dismissArrival();
 		});
 		s.act("Kapat", R.drawable.yi_close, false, "Varış kartını kapat", v -> YoldaMapsNav.dismissArrival());
@@ -9336,7 +9336,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		double[] pk = YoldaRadar.park(ctx);
 		Spec s = new Spec((pk != null) ? "ARACIN BURADA" : "PARK YERİ");
 		View.OnClickListener save = v -> {
-			YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx, false) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
+			YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
 			refreshCard(YoldaDeck.PARK);
 		};
 		if (pk == null) {
@@ -12768,7 +12768,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			row.addView(chipBtn(ctx, "Aracıma git", v -> YoldaRadar.walkToPark(ctx)), chipLp());
 		}
 		row.addView(chipBtn(ctx, "🅿 Buraya park ettim", v -> {
-			YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx, false) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
+			YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
 			refreshCard(YoldaDeck.PARK);
 		}), chipLp());
 		return scroll(ctx, row);

@@ -413,13 +413,15 @@ public class NavFragment extends MainActivityFragment {
 					hideKeyboard();
 					return true;
 				}
-				saving = null;
-				show(Mode.EXPLORE);
+				savingEnd();
 				return true;
 			}
 			if (saving != null) {
-				saving = null;
-				show(Mode.EXPLORE);
+				savingEnd();
+				return true;
+			}
+			if (isOffline()) {
+				options();
 				return true;
 			}
 			if (along) {
@@ -825,6 +827,8 @@ public class NavFragment extends MainActivityFragment {
 		if ((over == null) || (map == null)) return;
 		Context ctx = requireContext();
 		mode = m;
+		offline = false;
+		map.setRings(null, false, 0, 0, 0, 0);
 		roomed = callRoom();
 		if (m != Mode.EXPLORE) saving = null;
 		if ((m != Mode.DRIVE) && (m != Mode.PREVIEW)) {
@@ -1235,7 +1239,7 @@ public class NavFragment extends MainActivityFragment {
 			g.setColor(0x24FFFFFF);
 			s.setBackground(g);
 		} else glass(s, 28);
-		s.addView(icon(ctx, stop ? R.drawable.yi_add_location : (saving == null) ? R.drawable.yi_search : "nav_home".equals(saving[0]) ? R.drawable.yi_home_fill : R.drawable.yi_work,
+		s.addView(icon(ctx, stop ? R.drawable.yi_add_location : (saving == null) ? R.drawable.yi_search : "nav_home".equals(saving[0]) ? R.drawable.yi_home_fill : NavOffline.KEY.equals(saving[0]) ? R.drawable.yi_download : R.drawable.yi_work,
 				0xE6FFFFFF), new LinearLayout.LayoutParams(dp(24), dp(24)));
 		EditText e = getActivityDelegate().createEditText(ctx);
 		input = e;
@@ -1253,15 +1257,13 @@ public class NavFragment extends MainActivityFragment {
 			return go;
 		});
 		s.addView(e, new LinearLayout.LayoutParams(0, -1, 1f));
-		ImageView go = YoldaKit.round(ctx, stop ? R.drawable.yi_check : (saving == null) ? R.drawable.yi_nav : R.drawable.yi_check, stop ? "Bu yeri durak yap" : (saving == null) ? "Yol tarifi" : "Adresi kaydet",
+		ImageView go = YoldaKit.round(ctx, stop ? R.drawable.yi_check : (saving == null) ? R.drawable.yi_nav : R.drawable.yi_check, stop ? "Bu yeri durak yap" : (saving == null) ? "Yol tarifi" : NavOffline.KEY.equals(saving[0]) ? "Bu yeri seç" : "Adresi kaydet",
 				YoldaKit.Kind.PRIMARY, 48, v -> typedGo());
 		go.setVisibility(View.GONE);
 		s.addView(go);
 		if (saving != null) s.addView(YoldaKit.round(ctx, R.drawable.yi_close, "Vazgeç", YoldaKit.Kind.GHOST, 48, v -> {
 			hideKeyboard();
-			saving = null;
-			typed = "";
-			show(Mode.EXPLORE);
+			savingEnd();
 		}));
 		e.setOnFocusChangeListener((v, on) -> {
 			if (stop) lift(on);
@@ -1427,6 +1429,10 @@ public class NavFragment extends MainActivityFragment {
 		}
 		saving = null;
 		typed = "";
+		if (NavOffline.KEY.equals(s[0])) {
+			areas.choose(dest, name);
+			return;
+		}
 		Context ctx = requireContext();
 		prefs(ctx).edit().putString(s[0], dest).apply();
 		me.aap.fermata.ui.view.YoldaStyle.toast(ctx, s[1] + " adresi kaydedildi: " + name);
@@ -1434,7 +1440,7 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private static String placeHint(String title) {
-		return title + " adresini yaz";
+		return "Harita".equals(title) ? "Şehir, ilçe ya da yer yaz" : (title + " adresini yaz");
 	}
 
 	// ---- yazdıkça yer önerileri ----
@@ -1482,7 +1488,7 @@ public class NavFragment extends MainActivityFragment {
 		if (q.length() < 2) {
 			List<YoldaPlaceSuggest.Suggestion> l = new ArrayList<>();
 			double[] here = (saving == null) ? null : YoldaGuide.me();
-			if (here != null) l.add(new YoldaPlaceSuggest.Suggestion("Şu anki konumum", "Bulunduğun yer " + saving[1] + " olur · ya da haritaya basılı tut", String.format(Locale.ROOT, "%.6f,%.6f", here[0], here[1]), -1));
+			if (here != null) l.add(new YoldaPlaceSuggest.Suggestion("Şu anki konumum", (NavOffline.KEY.equals(saving[0]) ? "Çevresinin haritası iner" : ("Bulunduğun yer " + saving[1] + " olur")) + " · ya da haritaya basılı tut", String.format(Locale.ROOT, "%.6f,%.6f", here[0], here[1]), -1));
 			if (!along && (input != null) && input.hasFocus()) for (String r : recent(ctx)) l.add(new YoldaPlaceSuggest.Suggestion(r, "Son gidilen", r, -1));
 			showSuggestions(ctx, l, null);
 			return;
@@ -3320,45 +3326,59 @@ public class NavFragment extends MainActivityFragment {
 				13, false, 0xCCFFFFFF), 8);
 	}
 
-	/** Çevrenin haritasını telefona indirme: yarıçap, indir / durdur / sil; ilerleme satırı yerinde yenilenir. */
+	/** İndirilen haritaların bölümü: kaç bölge var, inen varsa yüzdesi. */
 	private void areaRows(Context ctx, LinearLayout l) {
-		boolean run = YoldaMapArea.percent() >= 0, has = YoldaMapArea.has(ctx);
-		double[] me = YoldaGuide.me();
-		YoldaKit.add(l, YoldaKit.text(ctx, "Çevremin haritası", 14, false, 0xE6FFFFFF), 14);
-		TextView note = YoldaKit.text(ctx, YoldaMapArea.note(ctx), 15, true, 0xFFFFFFFF);
-		note.setContentDescription("Çevre haritası durumu");
-		YoldaKit.add(l, note, 4);
-		if (!run) {
-			String[] n = new String[YoldaMapArea.SIZES.length];
-			int at = 1;
-			for (int i = 0; i < n.length; i++) {
-				n[i] = YoldaMapArea.SIZES[i] + " km";
-				if (YoldaMapArea.SIZES[i] == YoldaMapArea.km(ctx)) at = i;
-			}
-			YoldaKit.add(l, YoldaKit.segmented(ctx, n, at, i -> {
-				YoldaMapArea.setKm(ctx, YoldaMapArea.SIZES[i]);
-				options();
-			}), 8);
+		List<YoldaMapArea.Area> all = YoldaMapArea.list(ctx);
+		String s = all.isEmpty() ? "İnternet çekmeyen yerde de harita açılır" : (all.size() == 1) ? (all.get(0).name() + " · " + YoldaMapArea.note(all.get(0))) : (all.size() + " bölge telefonda");
+		l.addView(YoldaKit.row(ctx, R.drawable.yi_download, accent(ctx), "İndirilen haritalar", s, YoldaKit.chevron(ctx), v -> offline()));
+	}
+
+	private final NavOffline areas = new NavOffline(this);
+	private boolean offline;
+
+	boolean isOffline() {
+		return offline && (mode == Mode.LIST);
+	}
+
+	/** İndirilen haritalar sayfası; açıkken yalnız içi yenilenir (kaydırma yeri kalır). */
+	void offline() {
+		if (!isAdded() || (map == null)) return;
+		Context ctx = requireContext();
+		boolean again = isOffline() && (panel != null);
+		int y = 0;
+		if (again) {
+			for (int i = 0; i < panel.getChildCount(); i++) if (panel.getChildAt(i) instanceof ScrollView s) y = s.getScrollY();
+		} else {
+			seq++;
+			kind = null;
+			show(Mode.LIST);
+			offline = true;
 		}
-		LinearLayout r = YoldaKit.hbox(ctx);
-		int km = YoldaMapArea.km(ctx);
-		String down = has ? "Yenile" : (me == null) ? "İndir" : ("İndir · ~" + YoldaMapArea.guess(me[0], me[1], km) + " MB");
-		r.addView(YoldaKit.pill(ctx, run ? "Durdur" : down, run ? YoldaKit.Kind.GHOST : YoldaKit.Kind.PRIMARY, run ? 0 : R.drawable.yi_download, v -> {
-			if (run) YoldaMapArea.stop();
-			else if (me == null) YoldaStyle.toast(ctx, "Konum bekleniyor, birazdan yeniden dokun");
-			else YoldaMapArea.start(ctx, me[0], me[1], km);
-		}), new LinearLayout.LayoutParams(0, dp(52), 1f));
-		if (has && !run) {
-			LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, dp(52), 1f);
-			dl.leftMargin = dp(8);
-			r.addView(YoldaKit.pill(ctx, "Sil", YoldaKit.Kind.GHOST, 0, v -> YoldaMapArea.delete(ctx)), dl);
-		}
-		YoldaKit.add(l, r, 10);
-		YoldaMapArea.listen(() -> {
-			if (!note.isAttachedToWindow() || !isAdded()) return;
-			if (run != (YoldaMapArea.percent() >= 0) || (has != YoldaMapArea.has(ctx))) options();
-			else note.setText(YoldaMapArea.note(ctx));
-		});
+		LinearLayout p = panel;
+		if (p == null) return;
+		p.removeAllViews();
+		p.addView(head(ctx, "İndirilen haritalar", this::options));
+		LinearLayout l = YoldaKit.vbox(ctx);
+		ScrollView s = scroll(ctx, l);
+		p.addView(s, new LinearLayout.LayoutParams(-1, 0, 1f));
+		areas.fill(ctx, l);
+		int to = y;
+		if (to > 0) s.post(() -> s.scrollTo(0, to));
+		boolean wide = wide();
+		areas.rings(ctx, map, true, dp(28), header() + dp(16), wide ? (panelW() + dp(40)) : dp(28), wide ? dp(28) : (panelH() + footer() + dp(16)));
+	}
+
+	void pickArea() {
+		setPlace(requireContext(), NavOffline.KEY, "Harita");
+	}
+
+	/** Ev / İş ya da indirilecek bölge seçmekten vazgeçildi. */
+	private void savingEnd() {
+		boolean area = (saving != null) && NavOffline.KEY.equals(saving[0]);
+		saving = null;
+		typed = "";
+		if (area) offline();
+		else show(Mode.EXPLORE);
 	}
 
 	private static int accent(Context ctx) {
@@ -3454,6 +3474,11 @@ public class NavFragment extends MainActivityFragment {
 			root.findViewsWithText(l, desc, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
 			if (!l.isEmpty()) l.get(0).requestRectangleOnScreen(new android.graphics.Rect(0, -dp(30), 10, dp(190)), true);
 		});
+	}
+
+	@VisibleForTesting
+	void areaForTest(String dest, String name) {
+		areas.choose(dest, name);
 	}
 
 	@VisibleForTesting

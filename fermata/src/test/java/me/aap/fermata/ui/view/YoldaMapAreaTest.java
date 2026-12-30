@@ -1,0 +1,61 @@
+package me.aap.fermata.ui.view;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.util.List;
+import java.util.Set;
+
+/** İndirilen haritalar: veri kaynağının sınırı, ortak kareler, eski tek bölgeden geçiş. */
+public class YoldaMapAreaTest {
+	@Rule
+	public TemporaryFolder tmp = new TemporaryFolder();
+
+	@Test
+	public void bolgeSinirinIcinde() {
+		for (double lat : new double[]{36, 38.4, 41, 42})
+			for (int km : YoldaMapArea.SIZES) {
+				int n = YoldaVector.around(lat, 30, km).size();
+				assertTrue(lat + "°, " + km + " km: " + n + " kare", n <= YoldaMapArea.MAX_TILES);
+			}
+		assertEquals("daha büyüğü istense de sınır aşılmaz", YoldaMapArea.MAX_TILES, YoldaMapArea.tiles(39, 30, 90).size());
+		assertTrue("aynı anda en çok 4 istek", YoldaMapArea.WORKERS <= 4);
+		assertTrue(YoldaMapArea.MAX_BYTES <= 50_000_000L);
+	}
+
+	@Test
+	public void ortakKarelerBirKezSayilir() {
+		YoldaMapArea.Area a = area("a", 41.0, 29.0), b = area("b", 41.05, 29.0);
+		Set<Long> one = YoldaMapArea.tiles(List.of(a)), two = YoldaMapArea.tiles(List.of(a, b));
+		assertTrue(two.containsAll(one));
+		assertTrue(two.size() < 2 * one.size());
+		assertTrue(YoldaMapArea.tiles(List.of()).isEmpty());
+	}
+
+	private static YoldaMapArea.Area area(String id, double lat, double lon) {
+		return new YoldaMapArea.Area(id, id, lat, lon, 10, 0, 0, true);
+	}
+
+	@Test
+	public void eskiBolgeninYeriKarelerinden() throws Exception {
+		File root = tmp.getRoot();
+		for (long k : YoldaVector.around(39.92, 32.85, 10)) {
+			File f = YoldaMapArea.file(root, (int) (k >>> 48), (int) ((k >>> 24) & 0xFFFFFF), (int) (k & 0xFFFFFF));
+			assertTrue(f.getParentFile().isDirectory() || f.getParentFile().mkdirs());
+			assertTrue(f.createNewFile());
+		}
+		YoldaMapArea.Area a = YoldaMapArea.old(root, 50, 5, 7);
+		assertNotNull(a);
+		assertEquals(39.92, a.lat(), .02);
+		assertEquals(32.85, a.lon(), .02);
+		assertEquals("50 km artık yok", 40, a.km());
+		assertNull(YoldaMapArea.old(new File(root, "yok"), 25, 5, 7));
+	}
+}

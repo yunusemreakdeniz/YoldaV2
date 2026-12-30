@@ -355,8 +355,9 @@ public final class YoldaMapTiles {
 				if (d.length > 0) save(f, d);
 				vectorFails = 0;
 			} catch (Exception ex) {
-				if (has) try { // internet yok: eskimiş veri de iş görür
-					t = parse(java.nio.file.Files.readAllBytes(f.toPath()));
+				File a = (app == null) ? null : YoldaMapArea.file(YoldaMapArea.root(app), z, x, y);
+				if (has || ((a != null) && a.exists())) try { // internet yok: eskimiş veri de iş görür
+					t = parse(java.nio.file.Files.readAllBytes((has ? f : a).toPath()));
 				} catch (Exception ignore) {
 				}
 				if ((t == null) && (++vectorFails >= 6)) {
@@ -605,6 +606,7 @@ public final class YoldaMapTiles {
 
 	/** Yolun verisini arka planda diske indirir; yeni yol gelince eskisi bırakılır. Kotalı ağda daha azı iner. */
 	static void keep(Context ctx, double[] pts, int[] cum) {
+		// OpenFreeMap'in koşulu: indirme başına en çok 50 MB ve 3000 kare (bkz. YoldaMapArea)
 		int me = ++keepSeq;
 		Context a = ctx.getApplicationContext();
 		android.net.ConnectivityManager cm = a.getSystemService(android.net.ConnectivityManager.class);
@@ -615,9 +617,9 @@ public final class YoldaMapTiles {
 				if (dir == null) dir = new File(a.getCacheDir(), "harita");
 			}
 			int got = 0, bad = 0;
-			long bytes = 0, max = metered ? (12L << 20) : (60L << 20);
+			long bytes = 0, max = metered ? (12L << 20) : YoldaMapArea.MAX_BYTES;
 			for (long k : YoldaVector.along(pts, cum, metered ? 40_000 : 200_000)) {
-				if ((me != keepSeq) || (bad > 5) || (bytes > max)) break;
+				if ((me != keepSeq) || (bad > 5) || (bytes > max) || (got >= YoldaMapArea.MAX_TILES)) break;
 				int z = (int) ((k >>> 48) & 0xFF), x = (int) ((k >>> 24) & 0xFFFFFF), y = (int) (k & 0xFFFFFF);
 				File f = new File(dir, "v" + z + "/" + x + "/" + y + ".pbf");
 				if ((f.length() > 0) && (System.currentTimeMillis() - f.lastModified() < KEEP)) continue;

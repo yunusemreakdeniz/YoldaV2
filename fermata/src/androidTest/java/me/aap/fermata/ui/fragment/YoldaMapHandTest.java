@@ -19,6 +19,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import me.aap.fermata.ui.view.YoldaMapArea;
 import me.aap.fermata.ui.view.YoldaMap;
 
 /** Haritanın parmak hareketleri: akma, iki parmakla dönme / eğilme / yakınlaşma, tek parmakla yakınlaşma, pusula. */
@@ -127,22 +128,37 @@ public class YoldaMapHandTest {
 		motion(0);
 	}
 
-	/** Çevrenin haritası iner, silinince yer kalmaz. */
+	/** Bölgeler sırayla iner; biri silinince ortak kareler öbüründe kalır, hepsi silinince yer kalmaz. */
 	@Test
-	public void cevreHaritasiIner() {
+	public void bolgelerInerSilinir() {
 		Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
-		main(() -> me.aap.fermata.ui.view.YoldaMapArea.start(ctx, 41.01, 28.98, 2));
-		for (int i = 0; (i < 120) && (me.aap.fermata.ui.view.YoldaMapArea.percent() >= 0); i++) SystemClock.sleep(500);
-		assertEquals("indirme bitmedi", -1, me.aap.fermata.ui.view.YoldaMapArea.percent());
-		String err = me.aap.fermata.ui.view.YoldaMapArea.error();
-		org.junit.Assume.assumeTrue("Harita sunucusuna bu ağdan ulaşılamadı: " + err, err == null);
-		assertTrue(me.aap.fermata.ui.view.YoldaMapArea.has(ctx));
-		String note = me.aap.fermata.ui.view.YoldaMapArea.note(ctx);
-		assertTrue(note, note.startsWith("Telefonda · "));
-		java.io.File root = new java.io.File(ctx.getNoBackupFilesDir(), "harita-cevre");
+		for (YoldaMapArea.Area a : YoldaMapArea.list(ctx)) YoldaMapArea.delete(ctx, a.id());
+		String[] id = new String[2];
+		main(() -> {
+			id[0] = YoldaMapArea.add(ctx, "Taksim", 41.037, 28.985, 2);
+			SystemClock.sleep(5); // kimlik saatten
+			id[1] = YoldaMapArea.add(ctx, "Kadıköy", 40.990, 29.028, 3);
+		});
+		assertEquals("ikincisi sırada bekler", -2, YoldaMapArea.percent(id[1]));
+		for (int i = 0; (i < 240) && YoldaMapArea.busy(); i++) SystemClock.sleep(500);
+		assertTrue("indirme bitmedi", !YoldaMapArea.busy());
+		java.util.List<YoldaMapArea.Area> l = YoldaMapArea.list(ctx);
+		assertEquals(2, l.size());
+		for (YoldaMapArea.Area a : l) {
+			String err = YoldaMapArea.error(a.id());
+			org.junit.Assume.assumeTrue("Harita sunucusuna bu ağdan ulaşılamadı: " + err, a.done());
+			assertTrue(YoldaMapArea.note(a), YoldaMapArea.note(a).contains(" MB · "));
+		}
+		assertTrue(YoldaMapArea.covers(ctx, 41.037, 28.985));
+		java.io.File root = new java.io.File(ctx.getNoBackupFilesDir(), "harita-cevre"), wide = new java.io.File(root, "6");
 		assertTrue("kareler yok", new java.io.File(root, "14").isDirectory());
-		main(() -> me.aap.fermata.ui.view.YoldaMapArea.delete(ctx));
-		assertTrue("silinmedi", !root.exists() && !me.aap.fermata.ui.view.YoldaMapArea.has(ctx));
+		main(() -> YoldaMapArea.delete(ctx, id[0]));
+		SystemClock.sleep(1500);
+		assertTrue("ortak kare silindi", wide.isDirectory());
+		assertTrue(YoldaMapArea.covers(ctx, 40.990, 29.028) && !YoldaMapArea.covers(ctx, 41.037, 28.940));
+		main(() -> YoldaMapArea.delete(ctx, id[1]));
+		for (int i = 0; (i < 20) && root.exists(); i++) SystemClock.sleep(250);
+		assertTrue("silinmedi", !root.exists() && YoldaMapArea.list(ctx).isEmpty());
 	}
 
 	@Test

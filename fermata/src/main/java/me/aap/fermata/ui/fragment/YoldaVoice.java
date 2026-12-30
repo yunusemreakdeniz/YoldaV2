@@ -586,7 +586,7 @@ public final class YoldaVoice {
 					YoldaRadar.walkToPark(ctx);
 				}
 			}
-			case PARK_SET -> reply(a, YoldaRadar.savePark(ctx, false) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
+			case PARK_SET -> reply(a, YoldaRadar.savePark(ctx) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
 			case TRIP_INFO -> {
 				if (YoldaRadar.trip.isActive()) reply(a, "Bu yolculukta " + YoldaDriveCore.distText(YoldaRadar.trip.meters())
 						.replace(" km", " kilometre").replace(" m", " metre") + " yol yaptın");
