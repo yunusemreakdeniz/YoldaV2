@@ -4887,11 +4887,36 @@ public class YoldaCarSimTest {
 			shot("oyun_garaj");
 			assertTrue("Garaj gelmedi: " + oyunJs("document.body.innerText"), garaj);
 			String kucuk = oyunJs("[...document.querySelectorAll('#ui button')].map(b=>[b.getAttribute('aria-label')||b.innerText,b.getBoundingClientRect()]).filter(x=>x[1].height<47.5&&x[1].width>0).map(x=>x[0]).join()");
+			// plaka oyunun kendi tuşlarıyla değişir (sistem klavyesi ekranı yeniden kurup yazmayı kapatıyordu)
+			oyunJs("document.querySelector('[data-a=plaka]').click()");
+			for (int i = 0; i < 11; i++) oyunJs("document.querySelector('[data-p=\"<\"]').click()");
+			for (char c : "35 ABC 77".toCharArray()) oyunJs("document.querySelector('[data-p=\"" + c + "\"]').click()");
+			android.os.SystemClock.sleep(1500);
+			shot("oyun_plaka");
+			oyunJs("document.querySelector('[data-a=plkal]').click()");
+			String plaka = oyunJs("document.querySelector('.plk b').textContent");
+			for (String s : new String[]{"ayar", "gorev"}) {
+				oyunJs("document.querySelector('[data-a=" + s + "]').click()");
+				android.os.SystemClock.sleep(1500);
+				shot("oyun_" + s);
+				oyunJs("document.querySelector('[data-a=" + (s.equals("ayar") ? "kapa" : "garaj") + "]').click()");
+			}
+			assertEquals("Plaka değişmedi", "\"35 ABC 77\"", plaka);
 			oyunJs("yolda.komut('basla','')");
 			boolean sur = oyunBekle("oyun", 240_000);
 			android.os.SystemClock.sleep(6000);
 			shot("oyun_yaris");
 			assertTrue("Yarış başlamadı", sur);
+			// yeni harita, yağmur: silecekler ve damlalar; korna ve selektör hata vermez
+			oyunJs("yolda.komut('basla',JSON.stringify({harita:'yayla',hava:'yagmur',saat:'gunduz',mod:'surus',yol:'tek'}))");
+			android.os.SystemClock.sleep(1500);
+			boolean yayla = oyunBekle("oyun", 240_000);
+			oyunJs("yolda.komut('selek','')");
+			oyunJs("yolda.komut('korna','1')");
+			android.os.SystemClock.sleep(5000);
+			oyunJs("yolda.komut('korna','0')");
+			shot("oyun_yayla");
+			assertTrue("Yeni harita açılmadı", yayla);
 			YoldaGame.speedForTest = 60;
 			boolean canli = oyunBekle("canli", 240_000);
 			android.os.SystemClock.sleep(6000);

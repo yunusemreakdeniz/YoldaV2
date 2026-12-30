@@ -28,7 +28,7 @@ function profil(P, x0, x1, kav = .05, n = 28, yumusak = 1) {
 const yuvar = (P, r = .02) => { const o = []; P.forEach((p, i) => { if (!i || i === P.length - 1) { o.push(p); return; } const a = P[i - 1], b = P[i + 1], la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), q = Math.min(r, la / 2.05, lb / 2.05), A = [p[0] + (a[0] - p[0]) * q / la, p[1] + (a[1] - p[1]) * q / la], B = [p[0] + (b[0] - p[0]) * q / lb, p[1] + (b[1] - p[1]) * q / lb]; for (let t = 0; t <= 4; t++) { const s = t / 4; o.push([0, 1].map(e => A[e] * (1 - s) * (1 - s) + 2 * p[e] * s * (1 - s) + B[e] * s * s)); } }); return o; };
 
 /** @param gece gece mi  @param ufuk ufkun rengi (camdan içeri dolan ışık) */
-export function kokpit(kabin, gece, ufuk) {
+export function kokpit(kabin, gece, ufuk, yagis = '') {
 	const k = new T.Group(), dk = deri(), S = (c, m, r, o) => new T.MeshStandardMaterial({color: c, metalness: m, roughness: r, side: T.DoubleSide, ...o}), e = gece ? .8 : .62;
 	const M = {ped: S(0x191a1d, 0, .82, {normalMap: dk, normalScale: new T.Vector2(.55, .55), envMapIntensity: e}), alt: S(0x232428, 0, .78, {normalMap: dk, normalScale: new T.Vector2(.5, .5), envMapIntensity: e}), piyano: S(0x050607, .1, .09, {envMapIntensity: .9}), krom: S(0xb4bac0, .95, .3, {envMapIntensity: .9}), koyu: S(0x0b0c0d, 0, .7, {envMapIntensity: e}), deri: S(0x131417, 0, .56, {normalMap: dk, normalScale: new T.Vector2(.5, .5), envMapIntensity: .8})};
 	const ek = (g, m, x = 0, y = 0, z = 0, p = k) => { const q = new T.Mesh(g, m); q.position.set(x, y, z); p.add(q); return q; };
@@ -46,7 +46,7 @@ export function kokpit(kabin, gece, ufuk) {
 	// orta havalandırmalar ve klima
 	for (const x of [.055, -.115]) { ek(new RoundedBoxGeometry(.142, .034, .03, 3, .01), M.krom, x, .846, .668); ek(new RoundedBoxGeometry(.134, .027, .03, 3, .008), M.koyu, x, .846, .665); for (let i = -1; i < 2; i++) ek(new T.BoxGeometry(.126, .0025, .01), M.piyano, x, .846 + i * .008, .652); }
 	ek(new RoundedBoxGeometry(.33, .062, .03, 3, .012), M.piyano, -.03, .778, .650).rotation.x = .12;
-	const kl = cv(512, 96); kl.fillStyle = '#050607'; kl.fillRect(0, 0, 512, 96); kl.fillStyle = '#cfe6ff'; kl.textAlign = 'center'; kl.textBaseline = 'middle'; kl.font = YAZI(600, 44); kl.fillText('21,5°', 78, 50); kl.fillText('21,5°', 434, 50); kl.font = YAZI(500, 26); kl.fillText('AUTO', 256, 32); for (let i = 0; i < 7; i++) { kl.globalAlpha = i < 3 ? 1 : .3; kl.fillRect(196 + i * 18, 58, 12, 12); }
+	const kl = cv(512, 96); kl.fillStyle = '#050607'; kl.fillRect(0, 0, 512, 96); kl.fillStyle = '#cfe6ff'; kl.textAlign = 'center'; kl.textBaseline = 'middle'; kl.font = YAZI(600, 44); kl.fillText('21,5°', 112, 50); kl.fillText('21,5°', 410, 50); kl.font = YAZI(500, 26); kl.fillText('AUTO', 256, 32); for (let i = 0; i < 7; i++) { kl.globalAlpha = i < 3 ? 1 : .3; kl.fillRect(196 + i * 18, 58, 12, 12); }
 	const kt = new T.CanvasTexture(kl.canvas); kt.colorSpace = T.SRGBColorSpace; const ks = ek(new T.PlaneGeometry(.30, .052), new T.MeshBasicMaterial({map: kt, color: new T.Color().setScalar(gece ? .9 : .8)}), -.03, .7790, .6335); ks.rotation.set(-.12, Math.PI, 0, 'YXZ');
 	for (const x of [.122, -.182]) { const d = ek(new T.CylinderGeometry(.0165, .0175, .02, 24), M.krom, x, .742, .640); d.rotation.x = Math.PI / 2 - .1; ek(new T.CylinderGeometry(.0135, .0135, .022, 24), M.koyu, x, .742, .639).rotation.x = Math.PI / 2 - .1; }
 	// sürücü göstergesinin siperliği ve ekranı
@@ -72,7 +72,26 @@ export function kokpit(kabin, gece, ufuk) {
 		kol([[-.030, -.05], [.030, -.05], [.024, -.176], [-.024, -.176]], M.koyu, .010); kol([[-.017, -.075], [.017, -.075], [.013, -.168], [-.013, -.168]], M.krom, .003, .008);
 		const hal = (a, b, r, x = 0, y = 0) => { const h = ek(new T.TorusGeometry(1, r, 10, 40), M.krom, x, y - .004, -.0235, don); h.scale.set(a, b, .02); }; hal(.024, .0162, .09); hal(.0085, .0148, .20); hal(.0165, .0068, .16, 0, .0088); }
 	// silecekler camın dibinde
-	for (const [x, l] of [[.42, .62], [-.2, .44]]) { const s = ek(new T.BoxGeometry(l, .008, .012), M.koyu, x - l / 2 + .06, .972, 1.245); s.rotation.z = -.012; }
+	const CB = [0, .978, 1.135], CG = [0, .4636, -.886], SL = [[.50, .60, 1.72], [-.10, .46, 1.60]], kol = SL.map(([x, l]) => { // cam düzleminde: x ekseni yolcuya, y ekseni camın yukarısına
+		const q = new T.Group(), d = new T.Group(), g = new T.Vector3(...CG), e = new T.Vector3(-1, 0, 0); q.matrixAutoUpdate = false; q.matrix.makeBasis(e, g, e.clone().cross(g)).setPosition(x, CB[1], CB[2]); k.add(q); q.add(d);
+		ek(new T.BoxGeometry(l * .56, .011, .008), M.koyu, l * .28, 0, .004, d); ek(new T.BoxGeometry(l * .84, .006, .013), M.koyu, l * .58, 0, -.004, d); ek(new T.CylinderGeometry(.014, .017, .02, 14).rotateX(Math.PI / 2), M.koyu, 0, 0, 0, d); return d; });
+	const YA = {yagmur: [1.3, 1.3], kar: [1.5, 3.4]}[yagis], ut = {value: 0};
+	if (YA) { // camdaki damlalar: silecek geçince silinir, ardından yeniden birikir
+		const n = 14, ps = [], uv = [], ix = [], w = v => .72 - .19 * v / .82; for (let j = 0; j <= 4; j++) for (let i = 0; i <= n; i++) { const v = .84 * j / 4, x = (i / n * 2 - 1) * w(v); ps.push(x, CB[1] + CG[1] * v, CB[2] + CG[2] * v); uv.push(x, v); if (i < n && j < 4) { const a = j * (n + 1) + i; ix.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); } }
+		const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(ps, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); const kr = yagis === 'kar', a = ufuk.clone().lerp(new T.Color(1, 1, 1), kr ? .7 : .28), b = ufuk.clone().multiplyScalar(kr ? .75 : .16);
+		const m = ek(g, new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: {t: ut, gk: {value: gece ? a.multiplyScalar(.30).add(new T.Color(.012, .013, .016)) : a}, yr: {value: b}}, vertexShader: 'varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+			fragmentShader: `uniform float t;uniform vec3 gk,yr;varying vec2 p;
+float yas(vec2 c,float L,float A){vec2 q=p-c;float r=length(q),f=atan(q.y,-q.x);if(r>L||r<L*.15||f<0.||f>A)return 99.;float u=${YA[0].toFixed(2)}/6.2831853*acos(clamp(1.-2.*f/A,-1.,1.));return min(mod(t-u,${YA[1].toFixed(2)}),mod(t-${YA[0].toFixed(2)}+u,${YA[1].toFixed(2)}));}
+vec3 h(vec2 v){return fract(sin(vec3(dot(v,vec2(127.1,311.7)),dot(v,vec2(269.5,183.3)),dot(v,vec2(419.2,371.9))))*43758.5453);}
+void main(){float y=min(yas(vec2(${SL[0][0].toFixed(3)},0.),${SL[0][1].toFixed(3)},${SL[0][2]}),yas(vec2(${SL[1][0].toFixed(3)},0.),${SL[1][1].toFixed(3)},${SL[1][2].toFixed(2)}));vec4 o=vec4(gk,.05*smoothstep(.0,3.,y)+.07*smoothstep(.22,.0,y));
+for(int i=0;i<2;i++){float s=i==0?.036:.019;vec2 v=p/s+float(i)*7.3,k=floor(v);vec3 n=h(k);float yy=y>90.?mod(t*.35+n.x*9.,9.)+.3:y,b=smoothstep(0.,.22,yy-n.z*${kr ? '2.4' : '1.5'});if(b<=0.||n.y<(i==0?.62:.48))continue;
+float r=(.13+.17*n.x)*b;vec2 d=(fract(v)-.5-(n.yz-.5)*(1.-2.*r)*.9)/r;d.y*=.86;float l=length(d);if(l>1.)continue;vec3 c=mix(yr,gk,smoothstep(.35,-.7,d.y));c*=1.-.45*smoothstep(.62,1.,l);c+=gk*.9*smoothstep(.34,.0,length(d-vec2(-.32,.42)));o=mix(o,vec4(c,1.),${kr ? '.72' : '.66'}*smoothstep(1.,.78,l));}
+gl_FragColor=o;
+#include <colorspace_fragment>
+}`})); m.renderOrder = 8;
+	}
+	/** Silecekler: yağmurda durmadan, karda aralıklı. */
+	const sil = t => { ut.value = t; const u = YA ? t % YA[1] : 0, a = u && u < YA[0] ? .5 - .5 * Math.cos(u / YA[0] * Math.PI * 2) : 0; kol.forEach((d, i) => d.rotation.z = a * SL[i][2]); }; sil(0);
 	let sg = '', so = '';
 	/** Göstergeler yalnız değişince çizilir. */
 	let sf = 0;
@@ -85,5 +104,5 @@ export function kokpit(kabin, gece, ufuk) {
 		const b = [d.yol?.length, Math.round(d.nok[0]), Math.round(d.nok[1]), d.yer, d.saat].join(); if (b !== so) { so = b; const c = oc, w = 640, h = 368; c.fillStyle = '#0d1722'; c.fillRect(0, 0, w, h); c.fillStyle = '#13212f'; for (let i = 0; i < 14; i++) c.fillRect((i * 131) % 600, (i * 89) % 330, 60 + i * 7 % 50, 34 + i * 11 % 40); c.save(); c.translate(250, 20); c.scale(3.3, 3.3); const p = new Path2D(d.yol); c.lineJoin = 'round'; c.strokeStyle = '#33485c'; c.lineWidth = 7; c.stroke(p); c.strokeStyle = '#6bb8ff'; c.lineWidth = 3.6; c.stroke(p); c.fillStyle = '#fff'; c.beginPath(); c.arc(d.nok[0], d.nok[1], 5, 0, 7); c.fill(); c.fillStyle = '#2f86ea'; c.beginPath(); c.arc(d.nok[0], d.nok[1], 3.4, 0, 7); c.fill(); c.restore();
 			c.textAlign = 'left'; c.fillStyle = '#fff'; c.font = YAZI(700, 50); c.fillText(d.saat, 30, 66); c.font = YAZI(700, 34); c.fillText(d.yer, 30, 300); c.font = YAZI(400, 26); c.fillStyle = '#9db4c9'; c.fillText(d.hava, 30, 336); ot.needsUpdate = true; }
 	};
-	return {g: k, don, yaz};
+	return {g: k, don, yaz, sil};
 }

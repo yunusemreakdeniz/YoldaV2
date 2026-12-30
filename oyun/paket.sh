@@ -14,7 +14,7 @@ Oyunun kaynakları
 - three.js — MIT, © three.js authors
 - meshoptimizer — MIT, © Arseny Kapoulkine
 - Ağaç, ot, zemin ve gökyüzü görselleri — Poly Haven, CC0
-- Simgeler — Material Symbols Rounded, Google, Apache 2.0
+- Simgeler — Material Symbols Rounded, Google, Apache 2.0; selektör simgesi Material Design Icons, Pictogrammers, Apache 2.0
 Oyunun kendi kodu Yolda ile aynı lisanstadır (GPLv3).
 H
 du -cb $D/* $D/v/* | tail -1; ls -la $D

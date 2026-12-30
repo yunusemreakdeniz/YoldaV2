@@ -8,6 +8,11 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(467, "30 Aralık", List.of("Oyuna üç yer eklendi: İstanbul Boğazı (köprü, vapurlar, Kız Kulesi), Kapadokya (peri bacaları, balonlar) ve Karadeniz yaylası. Dört yarışlık Türkiye kupası da var",
+					"Görevler ve rekorlar: her gün üç görev, uzun hedefler, yıldızla açılan yeni araba renkleri",
+					"Yağmurda silecekler çalışıyor, camda damlalar birikiyor. Korna ve selektör var; öndeki araba sağa çekilip yol veriyor. Düğmeleri telefon kumandasında da duruyor",
+					"Plaka değiştirme düzeldi: garajda plakaya dokun, açılan tuşlarla yaz. Araç ekranında da çalışıyor",
+					"Oyunun ayarları (dişli): araba giderken oyun yalnız telefonda oynansın diyebilirsin; o zaman araç ekranı arabanı izler")),
 			new Note(466, "30 Aralık", List.of("Köprü, tünel ve gişe uyarısı bir kez söyleniyor; \"600 metre, 550 metre\" diye art arda tekrarlamıyor",
 					"Üstünden geçen ya da yandaki yolun köprüsü sayılmıyor; buzlanma uyarısı yalnız sıcaklık 3°C ve altındayken",
 					"Hızlı giderken uyarılar üst üste binmiyor, söylenen uzaklık gerçeğine daha yakın")),

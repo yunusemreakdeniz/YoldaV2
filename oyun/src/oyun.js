@@ -4,11 +4,11 @@ import {car, plaka, arabaYukle, kabin} from './araba.js';
 import {kokpit, GOZ} from './kokpit.js';
 import {kur, yukle, HARITA} from './dunya.js';
 
-export const RENK = [['İnci beyazı', 0xe9ecee], ['Gümüş', 0xaeb6bd], ['Gece siyahı', 0x14171b], ['Gök mavisi', 0x2f6fb4], ['Kiraz', 0x8f1420], ['Yeşil', 0x274b3e]];
+export const RENK = [['İnci beyazı', 0xe9ecee], ['Gümüş', 0xaeb6bd], ['Gece siyahı', 0x14171b], ['Gök mavisi', 0x2f6fb4], ['Kiraz', 0x8f1420], ['Yeşil', 0x274b3e], ['Turkuaz', 0x15808a, 5], ['Gün batımı', 0xb8481c, 15], ['Mor gece', 0x35235c, 35]]; // üçüncü sayı: açılması için gereken yıldız
 /** Yol tutuşu: yağmurda ve karda araba gerçekten kayar. */
 export const TUTUS = {acik: 1, bulut: 1, sis: .97, yagmur: .80, kar: .60};
 export const ZOR = {kolay: ['Kolay', .84, .72], orta: ['Orta', .92, .84], zor: ['Zor', 1.0, .95]};
-export const LIMIT = {tokyo: 60, orman: 90, sahil: 90, kar: 70};
+export const LIMIT = {tokyo: 60, orman: 90, sahil: 90, kar: 70, bogaz: 70, kapadokya: 80, yayla: 60};
 const cl = T.MathUtils.clamp, lp = T.MathUtils.lerp;
 
 export class Oyun {
@@ -90,19 +90,19 @@ export class Oyun {
 			[[11, 3], [24, 4], [38, 1], [-26, 5], [56, 2]].forEach(([d, r], i) => add(car(RENK[r][1], {lamp, sade: 1}), {s: s0 + d, x: (i % 2 ? 1 : -1) * H.w * .22, tx: (i % 2 ? 1 : -1) * H.w * .22, v: o.v ?? 0, vt: 41 + i * 1.3}));
 		} else {
 			add(this.me = car(RENK[this.renk][1], {lamp, ben: 1}), {me: 1, s: s0, x: lane(0), v: o.v ?? 0});
-			for (let i = 0; i < 12; i++) { const ters = o.canli ? i % 3 === 2 : i % 2, r = [1, 2, 0, 4, 3][i % 5]; add(car(RENK[r][1], {lamp, sade: 1}), {ters, s: s0 + 48 + i * Y.L / 12 * (ters ? .5 : 1) + (i === 1 ? 20 : 0), x: (ters ? -1 : 1) * lane(1 + i), tx: (ters ? -1 : 1) * lane(1 + i), v: 17, vt: 15 + i % 4 * 1.5}); }
+			for (let i = 0; i < 12; i++) { const ters = o.canli ? i % 3 === 2 : i % 2, r = [1, 2, 0, 4, 3][i % 5]; add(car(RENK[r][1], {lamp, sade: 1}), {ters, s: s0 + 48 + i * Y.L / 12 * (ters ? .5 : 1) + (i === 1 ? 20 : 0), x: (ters ? -1 : 1) * lane(1 + i), tx: (ters ? -1 : 1) * lane(1 + i), v: 14, vt: LIMIT[o.harita] / 3.6 * (.62 + i % 4 * .075)}); /* sınırda giden oyuncu öndekini geçebilsin */ }
 		}
 		if (w.nt || o.hava === 'sis') {
 			const L = this.far = new T.SpotLight(0xf3f6ff, w.tk ? 260 : 620, 95, .46, .75, 1.5); s.add(L, L.target);
 			const e = this.stop = new T.PointLight(0xff2418, 1.6, 6, 1.8); s.add(e);
 		} else this.far = this.stop = null;
-		this.cp = null; this.fov = 58; this.kp = null; this.kr = 0; this.ya = null; this.gen = false; this.kurt = 0; this.tikan = 0;
+		this.cp = null; this.fov = 58; this.kp = null; this.kr = 0; this.ya = null; this.gen = false; this.gecti = 0; this.sel = 0; this.farG = null; this.kurt = 0; this.tikan = 0;
 		this.mapFit(); this.kamera(o.cam);
 	}
 
 	/** Kamera: 'ic' sürücü koltuğu; kabin ilk istendiğinde kurulur. */
 	kamera(k) {
-		this.o.cam = k; this.cp = null; const ic = k === 'ic' && !!kabin(), u = this.me.userData; if (ic && !this.kp) { this.kp = kokpit(kabin(), this.w.nt, this.sc.fog.color); u.tilt.add(this.kp.g); this.gt = 0; }
+		this.o.cam = k; this.cp = null; const ic = k === 'ic' && !!kabin(), u = this.me.userData; if (ic && !this.kp) { this.kp = kokpit(kabin(), this.w.nt, this.sc.fog.color, this.w.snow && this.o.hava === 'yagmur' ? 'kar' : this.o.hava); u.tilt.add(this.kp.g); this.gt = 0; }
 		if (this.kp) this.kp.g.visible = ic; u.dis.forEach(m => m.visible = !ic); this.ic = ic; this.cam.near = ic ? .12 : .3; this.cam.updateProjectionMatrix();
 	}
 
@@ -112,7 +112,7 @@ export class Oyun {
 		b.position.copy(u.tilt.localToWorld(new V(GOZ[0] + m.roll * .25, GOZ[1], GOZ[2] - this.ga * .003))); b.up.set(0, 1, 0);
 		b.lookAt(u.tilt.localToWorld(new V(GOZ[0] - .62 + this.gv * 4, GOZ[1] - .34 - this.ga * .006, 5))); const fv = b.aspect > 1.4 ? 50 : 62; if (b.fov !== fv) { b.fov = fv; b.updateProjectionMatrix(); }
 		this.kp.don.rotation.z = lp(this.kp.don.rotation.z, m.st * (this.o.canli ? .7 : 1.2), 1 - Math.exp(-dt * 10));
-		if ((this.gt -= dt) <= 0) { this.gt = .14; const q = this.kx(m.c.position); this.kp.yaz({hiz: Math.max(0, Math.round(this.gercek ?? m.v * 3.6)), limit: this.mod === 'yaris' || this.o.canli ? 0 : this.limit, /* canlıda gerçek yolun sınırı değil: yanıltmasın */ guc: cl(m.a / 7, -1, 1), km: (this.yolu / 1000).toFixed(1).replace('.', ','), yol: this.path, nok: q, yer: this.H.ad, hava: this.havaAd || '', saat: new Date().toTimeString().slice(0, 5)}); }
+		this.kp.sil(this.t); if ((this.gt -= dt) <= 0) { this.gt = .14; const q = this.kx(m.c.position); this.kp.yaz({hiz: Math.max(0, Math.round(this.gercek ?? m.v * 3.6)), limit: this.mod === 'yaris' || this.o.canli ? 0 : this.limit, /* canlıda gerçek yolun sınırı değil: yanıltmasın */ guc: cl(m.a / 7, -1, 1), km: (this.yolu / 1000).toFixed(1).replace('.', ','), yol: this.path, nok: q, yer: this.H.ad, hava: this.havaAd || '', saat: new Date().toTimeString().slice(0, 5)}); }
 	}
 
 	mapFit() { // küçük harita
@@ -136,9 +136,18 @@ export class Oyun {
 			const iyi = (this.o.canli || m.v * 3.6 < this.limit * 1.1) && !this.carpma && !m.dis; if (iyi) { this.temiz += m.v * dt; if (m.v > 3) this.puan += m.v * dt * .1 * this.kat; } else this.temiz = Math.max(0, this.temiz - dt * 260);
 			const k = 1 + Math.min(4, Math.floor(this.temiz / 500)); if (k !== this.kat) { if (k > this.kat) this.olay?.('kat', k); this.kat = k; }
 		}
+		if (!this.o.canli) for (const c of this.cars) if (!c.me && !c.ters) { const d = (c.s - m.s + Y.L * 1.5) % Y.L - Y.L / 2; if (c.ds > 0 && c.ds < 30 && d <= 0 && d > -30) this.gecti = (this.gecti || 0) + 1; else if (c.ds <= 0 && c.ds > -30 && d > 0 && d < 30) this.gecti = Math.max(0, (this.gecti || 0) - 1); c.ds = d; }
 		if (this.o.canli) this.trafik(dt);
 		if (this.carpma) this.carpma = Math.max(0, this.carpma - dt);
 	}
+
+	/** Korna ya da selektör: öndeki araba sağa çekilip hızlanır (yalnız sürüşte). */
+	yolVer(uz) {
+		if (this.mod !== 'surus' || this.o.canli) return; const m = this.cars[0], L = this.Y.L; let y = null, yd = uz;
+		for (const c of this.cars) if (!c.me && !c.ters) { const d = (c.s - m.s + L * 1.5) % L - L / 2; if (d > 3 && d < yd) { yd = d; y = c; } }
+		if (y) y.yv = 5;
+	}
+	selektor() { this.sel = .62; this.yolVer(80); }
 
 	/** Canlı sürüş: öndekiler gerçek hıza göre aralık bırakır; sen yavaşlayınca yavaşlar, durunca dururlar. */
 	trafik() {
@@ -203,6 +212,7 @@ export class Oyun {
 			} else {
 				let vt = c.me ? (this.o.vt ?? 40) : c.vt; if (race && !auto && !c.me && !bitti) vt *= 1 + cl((mp - (c.s + c.lap * Y.L)) / 900, -.06, .07); if (bitti) vt = Math.min(vt, 24); vt = this.o.canli ? vt : Math.min(vt, Math.sqrt(9.5 * (this.tut ?? 1) * (race && !c.me && !auto ? this.zk : 1) / Math.max(.0012, kk)));
 				let xt = c.me ? (this.o.tx ?? c.tx0 ?? (c.tx0 = c.x)) : c.tx;
+				if (c.yv > 0) { c.yv -= dt; vt += 5; xt = H.lanes === 4 ? 5.25 : xt + 1.05; }
 				for (const o of this.cars) if (o !== c && !o.ters === !c.ters) { const d = ((o.s - c.s) * dir + Y.L * 1.5) % Y.L - Y.L / 2; if (d > 0 && d < 9 + c.v * .5 && Math.abs(o.x - c.x) < 1.9) { if (race) xt = o.x > 0 ? o.x - 2.6 : o.x + 2.6; else vt = Math.min(vt, o.v * (d < 12 ? .85 : 1)); } }
 				const pd = cl((c.x - xt) * dir * .07, -.12, .12); w = k * c.v + (pd - c.psi) * 3.2; a = cl((vt - c.v) * 1.6, -9, 6.5); c.st = lp(c.st, cl(-w * Math.max(6, c.v) / 11, -1, 1), .2);
 			}
@@ -236,6 +246,7 @@ export class Oyun {
 		if (!this.cp) { this.cp = tp; this.cl = tl; } else { this.cp.lerp(tp, 1 - Math.exp(-dt * 11)); this.cl.lerp(tl, 1 - Math.exp(-dt * 9)); }
 		b.position.copy(this.cp); b.up.set(Math.sin(c0(m.st) * .02), 1, 0); b.lookAt(this.cl);
 		if ((m.dis || this.gucta || this.carpma) && m.v > 6 && !this.o.canli) { const e = (m.dis ? .05 : this.carpma ? .09 * this.carpma : .015); b.position.x += (Math.random() - .5) * e; b.position.y += (Math.random() - .5) * e; } const fv = 52 + cl(m.v, 0, 55) * .42 + (this.fg = lp(this.fg || 0, this.gucta * 9, 1 - Math.exp(-dt * 4))); if (Math.abs(fv - b.fov) > .05) { b.fov = fv; b.updateProjectionMatrix(); } }
+		if (this.sel > 0 || this.selS) { this.sel -= dt; const y = this.sel > 0 && this.sel % .31 > .13, f = m.c.userData.far; this.selS = this.sel > 0; f.m.emissiveIntensity = f.taban * (y ? 3 : 1); if (this.far) { this.farG ??= this.far.intensity; this.far.intensity = this.farG * (y ? 2.6 : 1); } }
 		if (this.far) { this.far.position.copy(at).addScaledVector(dir, 2.1); this.far.position.y += .75; this.far.target.position.copy(at).addScaledVector(dir, 26); this.far.target.position.y += .1; this.stop.position.copy(at).addScaledVector(dir, -3.1); this.stop.position.y += .7; }
 		const v = dir.clone().multiplyScalar(m.v); for (const f of this.w.up) f(this.t, b.position, at, v);
 	}

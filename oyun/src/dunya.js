@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {bogaz, kapadokya, yayla} from './turkiye.js';
 
 /** Canlı sürüşte yol gerçek yol gibi kıvrılır: ileri uzaklığa göre yana kaydırma. Katsayılar bakış matrisinin boş iki gözünde taşınır, her malzeme aynı anda görür. */
 export const KIVIR = 'if(projectionMatrix[2][3]<-.5){float kb=projectionMatrix[3][0],kc=projectionMatrix[3][1],kz=clamp(KZ-4.,0.,150.);gl_Position.x+=projectionMatrix[0][0]*kz*kz*(kb+kc*kz)-kb;gl_Position.y-=kc;}';
@@ -17,10 +18,10 @@ const sst = T.MathUtils.smoothstep;
 /** Fotoğraf dokuları: yalnız seçilen haritanın gerektirdikleri yüklenir. */
 const DK = {};
 export async function yukle(base, H, hava, saat) {
-	const tk = H.ad === 'Tokyo', sea = H.ad === 'Ege sahili', snow = H.ad === 'Kar geçidi' || (hava === 'kar' && !tk && !sea);
+	const tk = H.ad === 'Tokyo', sea = !!H.den, kap = H.tip === 'kapa', snow = H.ad === 'Kar geçidi' || (hava === 'kar' && !tk && !sea && !kap);
 	const l = ['asfn', snow ? 'karz' : 'asf'];
 	if (saat !== 'gece') l.push(hava !== 'acik' ? 'g_bulut' : saat === 'aksam' ? 'g_aksam2' : 'g_gunduz');
-	if (!tk) l.push(...(snow ? ['fidk', 'kaya'] : sea ? ['kuru', 'yes', 'kaya', 'ada', 'fidan', 'otk'] : ['orm', 'yes', 'kaya', 'camb', 'fidan', 'jak', saat === 'aksam' ? 'otk' : 'ot']));
+	if (!tk) l.push(...(snow ? ['fidk', 'kaya'] : sea || kap ? ['kuru', 'yes', 'kaya', 'ada', 'fidan', 'otk'] : ['orm', 'yes', 'kaya', 'camb', 'fidan', 'jak', saat === 'aksam' && !H.tip ? 'otk' : 'ot']));
 	const L = new T.TextureLoader();
 	await Promise.all(l.filter(n => !DK[n]).map(async n => {
 		let t; for (let i = 0; !t; i++) try { t = await L.loadAsync(base + n + '.webp'); } catch (e) { if (i > 3) throw new Error('Görsel açılamadı: ' + n); await new Promise(r => setTimeout(r, 200 * (i + 1))); } t.anisotropy = 8; if (!/n$/.test(n) || n === 'fidan') t.colorSpace = T.SRGBColorSpace;
@@ -35,8 +36,11 @@ function ufuk(t) { const c = cv(64, 1), i = t.image; c.drawImage(i, 0, i.height 
 export const HARITA = {
 	tokyo: {ad: 'Tokyo', alt: 'Neon sokaklar', w: 14, lanes: 4, seed: 11, R: 430, hill: 0, saat: 'gece', hava: 'yagmur'},
 	orman: {ad: 'Orman yolu', alt: 'Çamların arasında', w: 9, lanes: 2, seed: 23, R: 470, hill: 16, saat: 'aksam', hava: 'acik'},
-	sahil: {ad: 'Ege sahili', alt: 'Deniz kenarı', w: 9.5, lanes: 2, seed: 37, R: 520, hill: 6, saat: 'gunduz', hava: 'acik'},
-	kar: {ad: 'Kar geçidi', alt: 'Dağ yolu', w: 9, lanes: 2, seed: 51, R: 450, hill: 20, saat: 'gunduz', hava: 'kar'}
+	sahil: {ad: 'Ege sahili', alt: 'Deniz kenarı', w: 9.5, lanes: 2, seed: 37, R: 520, hill: 6, saat: 'gunduz', hava: 'acik', den: 1},
+	kar: {ad: 'Kar geçidi', alt: 'Dağ yolu', w: 9, lanes: 2, seed: 51, R: 450, hill: 20, saat: 'gunduz', hava: 'kar'},
+	bogaz: {ad: 'İstanbul Boğazı', alt: 'Köprü ve vapurlar', w: 10, lanes: 2, seed: 61, R: 500, hill: 4, saat: 'aksam', hava: 'acik', den: 1, tip: 'bogaz'},
+	kapadokya: {ad: 'Kapadokya', alt: 'Peri bacaları, balonlar', w: 9, lanes: 2, seed: 73, R: 480, hill: 10, saat: 'gunduz', hava: 'acik', tip: 'kapa'},
+	yayla: {ad: 'Karadeniz yaylası', alt: 'Yeşil yamaçlar', w: 8.6, lanes: 2, seed: 87, R: 460, hill: 24, saat: 'gunduz', hava: 'bulut', tip: 'yayla'}
 };
 export const SAAT = {gunduz: 'Gündüz', aksam: 'Gün batımı', gece: 'Gece'};
 export const HAVA = {acik: 'Açık', bulut: 'Bulutlu', yagmur: 'Yağmur', sis: 'Sis', kar: 'Kar'};
@@ -129,7 +133,7 @@ const JP = '"Yu Gothic","Noto Sans CJK JP",sans-serif';
 export function kur(scene, H, hava, saat, ren) {
 	const Y = yol(H), g = new T.Group(), up = [];
 	scene.add(g);
-	const tk = H.ad === 'Tokyo', sea = H.ad === 'Ege sahili', dag = H.ad === 'Kar geçidi', wet = hava === 'yagmur', snow = dag || (hava === 'kar' && !tk && !sea), nt = saat === 'gece';
+	const tk = H.ad === 'Tokyo', sea = !!H.den, bog = H.tip === 'bogaz', kap = H.tip === 'kapa', yay = H.tip === 'yayla', dag = H.ad === 'Kar geçidi', wet = hava === 'yagmur', snow = dag || (hava === 'kar' && !tk && !sea && !kap), nt = saat === 'gece';
 
 	// ---- gök, ışık, sis
 	const S = {
@@ -317,7 +321,7 @@ float sd=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43758.5);vEmissive
 		const out = (x, z, i) => Math.hypot(x, z / 1.12) > Math.hypot(Y.P[i].x, Y.P[i].z / 1.12);
 		const hh = (x, z) => {
 			const [d, i] = Y.near(x, z), ry = Y.P[i].y;
-			let h = (fbm(x * .0045 + 9, z * .0045 + 3) - .42) * (snow ? 150 : sea ? 70 : 88) + (fbm(x * .02, z * .02) - .5) * 7;
+			let h = (fbm(x * .0045 + 9, z * .0045 + 3) - .42) * (snow ? 150 : bog ? 120 : sea ? 70 : kap ? 74 : yay ? 190 : 88) + (fbm(x * .02, z * .02) - .5) * 7;
 			const e = sea && out(x, z, i) ? sst(d, H.w / 2 + 3, H.w / 2 + 46) : sst(d, H.w / 2 + 12, H.w / 2 + (sea ? 60 : 72));
 			if (sea) h = out(x, z, i) ? -36 : Math.abs(h) * 1.1 + 6;
 			return (ry - .3) * (1 - e) + (h + (sea && h < 0 ? 0 : ry * .6 + 6)) * e;
@@ -336,11 +340,11 @@ float sd=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43758.5);vEmissive
 			q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 wP,vK;uniform sampler2D t2,t3;
 vec3 iki(sampler2D t,vec2 p){return mix(texture2D(t,p).rgb,texture2D(t,p.yx*.27+.37).rgb,.45);}`).replace('#include <map_fragment>', `vec3 A=iki(map,wP.xz*.30),B=iki(t2,wP.xz*.24),K=iki(t3,vec2(wP.x+wP.z,wP.y*1.3)*.09);
 float w=vK.x;${mask ? '' : `w=smoothstep(.25,.8,${mask === 0 ? 'vK.x' : '1.-vK.x'}+(A.g-.25)*.9);`}vec3 G=mix(A,B,smoothstep(.35,.65,w+(A.g-B.g)*.5));G=mix(G,K,vK.y);diffuseColor.rgb*=G*vK.z;`); }; m.customProgramCacheKey = () => 'zemin' + mask; return m; };
-		const zt = snow ? ['karz', 'karz', 'kaya', {color: 0xf4f8ff}] : sea ? ['kuru', 'yes', 'kaya', {color: new T.Color(1.15, 1.1, 1.0)}] : ['orm', 'yes', 'kaya', {color: saat === 'aksam' ? new T.Color(.85, .78, .55) : new T.Color(.72, .85, .55)}];
+		const zt = snow ? ['karz', 'karz', 'kaya', {color: 0xf4f8ff}] : kap ? ['kuru', 'kuru', 'kaya', {color: new T.Color(1.75, 1.42, 1.05)}] : yay ? ['yes', 'orm', 'kaya', {color: new T.Color(.78, 1.12, .50)}] : sea ? ['kuru', 'yes', 'kaya', {color: new T.Color(1.15, 1.1, 1.0)}] : ['orm', 'yes', 'kaya', {color: saat === 'aksam' ? new T.Color(.85, .78, .55) : new T.Color(.72, .85, .55)}];
 		const gm = new T.Mesh(ge, zemin(...zt, 1)); gm.receiveShadow = true; g.add(gm);
-		const ray = (x, z) => { const f = size / N, u = (x + size / 2) / f, v = (z + size / 2) / f, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= N || j >= N) return 0; const a = u - i, b = v - j, y = (I, J) => p.getY(J * (N + 1) + I); return (y(i, j) * (1 - a) + y(i + 1, j) * a) * (1 - b) + (y(i, j + 1) * (1 - a) + y(i + 1, j + 1) * a) * b; };
+		const ray = (x, z) => { const f = size / N, u = (x + size / 2) / f, v = (z + size / 2) / f, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= N || j >= N) return 0; const a = u - i, b = v - j, y = (I, J) => p.getY(J * (N + 1) + I); const B = y(i, j + 1), C = y(i + 1, j); if (a + b < 1) { const A = y(i, j); return A + (C - A) * a + (B - A) * b; } const D = y(i + 1, j + 1); return D + (B - D) * (1 - a) + (C - D) * (1 - b); }; // çizilen üçgenin tam üstü
 		for (const k of [1, -1]) { // banket
-			const a = H.w / 2 * k, b = (H.w / 2 + 3.4) * k, m = new T.Mesh(k > 0 ? ribbon(Y, a, b, -.01, 3, -.6) : ribbon(Y, b, a, -.6, 3, -.01), zemin(snow ? 'karz' : sea ? 'kuru' : 'orm', snow ? 'karz' : 'yes', 'kaya', {color: snow ? 0xf4f8ff : sea ? new T.Color(1.35, 1.25, 1.1) : new T.Color(.85, .82, .66)}, k > 0 ? 0 : null));
+			const a = H.w / 2 * k, b = (H.w / 2 + 3.4) * k, m = new T.Mesh(k > 0 ? ribbon(Y, a, b, -.01, 3, -.6) : ribbon(Y, b, a, -.6, 3, -.01), zemin(snow ? 'karz' : sea || kap ? 'kuru' : 'orm', snow ? 'karz' : kap ? 'kuru' : 'yes', 'kaya', {color: snow ? 0xf4f8ff : kap ? new T.Color(1.7, 1.4, 1.05) : sea ? new T.Color(1.35, 1.25, 1.1) : new T.Color(.85, .82, .66)}, k > 0 ? 0 : null));
 			m.receiveShadow = true; g.add(m);
 		}
 		// ağaçlar
@@ -349,14 +353,14 @@ float w=vK.x;${mask ? '' : `w=smoothstep(.25,.8,${mask === 0 ? 'vK.x' : '1.-vK.x
 		const put = (x, z, far) => {
 			const [d, i] = Y.near(x, z); if (d < H.w / 2 + (far ? 6 : 4.2)) return;
 			const y = ray(x, z) - .12; if (sea && (y < -4 || (out(x, z, i) && d > 14))) return;
-			const q = rnd(); let k, s;
-			if (snow) { k = 'fidk'; s = rr(.8, 1.9); } else if (sea) { k = q < .84 ? 'ada' : 'fidan'; s = k === 'ada' ? rr(.8, 1.7) : rr(.7, 1.3); }
+			const q = rnd(); let k, s; if (bog && !far && d < 24 && q > .30) return; if (yay && (fbm(x * .011 + 5, z * .011) < (d < 60 ? .60 : .53) || (d < 20 && q > .35))) return; // yayla: açık çayır, yer yer koru
+			if (snow) { k = 'fidk'; s = rr(.8, 1.9); } else if (kap) { k = 'ada'; s = rr(.4, 1.05); } else if (sea) { k = q < .84 ? 'ada' : 'fidan'; s = k === 'ada' ? rr(.8, 1.7) : rr(.7, 1.3); }
 			else { k = q < .40 ? 'camb' : q < .93 || d < 20 ? 'fidan' : 'jak'; s = k === 'camb' ? rr(.85, 1.45) : k === 'fidan' ? rr(.55, 1.55) : rr(.5, .8); }
 			const l = rr(.8, 1.12) * (1 - .30 * sst(d, 12, 40)), c = new T.Color(l, l, l * rr(.92, 1.04)); if (saat === 'aksam' && k === 'jak') c.multiply(new T.Color(1.9, 1.0, .35)); if (k === 'ada') c.multiply(new T.Color(1.05, 1.0, .95));
 			(agac[k] ||= []).push([x, y, z, s, s * rr(.92, 1.1), rnd() * 8, c]);
 		};
-		for (let s = 0; s < Y.L; s += 2.1) for (const k of [1, -1]) for (let j = 0; j < 5; j++) { if (rnd() > (sea ? (j ? .2 : .3) : 1)) continue; Y.at(s + rr(-2, 2), k * (H.w / 2 + 4.4 + Math.pow(rnd(), 1.5) * (12 + j * 18)), pt); put(pt.x, pt.z); }
-		for (let i = 0; i < (sea ? 1600 : 7000); i++) put(rr(-900, 900), rr(-950, 950), 1);
+		for (let s = 0; s < Y.L; s += 2.1) for (const k of [1, -1]) for (let j = 0; j < 5; j++) { if (rnd() > (kap ? .07 : bog ? .14 : sea ? (j ? .2 : .3) : 1)) continue; Y.at(s + rr(-2, 2), k * (H.w / 2 + 4.4 + Math.pow(rnd(), 1.5) * (12 + j * 18)), pt); put(pt.x, pt.z); }
+		for (let i = 0; i < (kap ? 1100 : bog ? 1500 : sea ? 1600 : 7000); i++) put(rr(-900, 900), rr(-950, 950), 1);
 		// Ağaç fotoğrafı: sekiz yönden çekilmiş; kameraya en yakın iki yön arasında geçer.
 		const yon = `attribute vec4 ek;uniform vec3 olc,gun;varying vec4 vC;varying vec2 vQ;varying float vG;
 vec3 levha(vec3 bak,out vec3 nn){vec3 o=vec3(instanceMatrix[3].x,0.,instanceMatrix[3].z);vec3 d=normalize(vec3(bak.x,0.,bak.z)-o);vec3 sag=vec3(d.z,0.,-d.x);
@@ -380,8 +384,9 @@ nn=normalize(sag*position.x*1.5+d*.75+vec3(0.,.25+position.y*.6,0.));return sag*
 			}
 		}
 		if (!snow) { // otlar
-			const kr = sea || saat === 'aksam', gg = new T.PlaneGeometry(2.5, .94).translate(0, .40, 0), l = [];
+			const kr = sea || kap || (saat === 'aksam' && !yay), gg = new T.PlaneGeometry(2.5, .94).translate(0, .40, 0), l = [];
 			for (let s = 0; s < Y.L; s += .5) for (const k of [1, -1]) for (let j = 0; j < 3; j++) {
+				if (kap && rnd() < .72) continue;
 				Y.at(s, k * (H.w / 2 + 1.7 + Math.pow(rnd(), 1.5) * 11), pt);
 				const [d, i] = Y.near(pt.x, pt.z); if (d < H.w / 2 + 1.5) continue;
 				const y = d < H.w / 2 + 3.4 ? Math.max(Y.P[i].y - .03 - (d - H.w / 2) * .175, ray(pt.x, pt.z)) : ray(pt.x, pt.z); if (y < -7) continue;
@@ -419,7 +424,7 @@ nn=normalize(sag*position.x*1.5+d*.75+vec3(0.,.25+position.y*.6,0.));return sag*
 		inst(new T.BoxGeometry(.11, 1.05, .05), new T.MeshStandardMaterial({color: 0xf1f3f5, roughness: .6}), dk);
 		inst(new T.BoxGeometry(.12, .13, .055), new T.MeshBasicMaterial({color: nt ? new T.Color(2.4, .5, .2) : 0xc23a22}), dk.map(a => [a[0], a[1] + .32, a[2], a[3], 1]), 0);
 		for (let L = 0; L < 2; L++) { // uzak dağlar
-			const n = 220, ps = [], ix = [], R0 = 1500 + L * 520, cl = new T.Color(snow ? 0xdfe8f2 : sea ? 0x7f93a6 : 0x3f5a56).lerp(hor, L ? .72 : .5);
+			const n = 220, ps = [], ix = [], R0 = 1500 + L * 520, cl = new T.Color(snow ? 0xdfe8f2 : kap ? 0xb99c7e : yay ? 0x4a7a4e : sea ? 0x7f93a6 : 0x3f5a56).lerp(hor, L ? .72 : .5);
 			for (let i = 0; i <= n; i++) {
 				const a = i / n * Math.PI * 2, h = (snow ? 420 : sea ? 170 : 250) * (.35 + fbm(Math.cos(a) * 3.2 + L * 9 + 20, Math.sin(a) * 3.2 + 20) * 1.15) * (1 + L * .45);
 				ps.push(Math.cos(a) * R0, -60, Math.sin(a) * R0, Math.cos(a) * (R0 + 260), h, Math.sin(a) * (R0 + 260)); if (i < n) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
@@ -454,8 +459,9 @@ col=mix(col,vec3(ay)*.92,clamp(fo,0.,.9));float f=1.-exp(-fd*fd*D*D);col=mix(col
 			const w0 = new T.Mesh(new T.RingGeometry(1240, 2600, 64).rotateX(-Math.PI / 2), deniz); w0.geometry.setAttribute('dp', new T.BufferAttribute(new Float32Array(w0.geometry.attributes.position.count).fill(30), 1)); w0.position.y = -10.2; g.add(w0);
 			const hs = [], rf = [];
 			for (let i = 0; i < 90; i++) { Y.at(rr(0, Y.L), 0, pt); const k = 1 - rr(.05, .2), x = pt.x * k, z = pt.z * k, d = Y.near(x, z)[0]; if (d < 18 || d > 140) continue; const y = ray(x, z), s = rr(5, 9), h = rr(4, 7), a = rr(0, 6), e = rr(.8, 1.3); hs.push([x, y + h / 2 - 1, z, a, s, h + 2, s * e]); rf.push([x, y + h + .1, z, a, s * 1.05, .4, s * e * 1.05]); }
-			inst(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({color: 0xf3efe6, roughness: .9}), hs); inst(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({color: 0x2f6fb0, roughness: .8}), rf);
+			if (!bog) inst(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({color: 0xf3efe6, roughness: .9}), hs); if (!bog) inst(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({color: 0x2f6fb0, roughness: .8}), rf);
 		}
+		const tr = {bogaz, kapa: kapadokya, yayla}[H.tip]; if (tr) tr({g, Y, H, inst, ray, out, rr, rnd, nt, saat, hava, hor, up, scene, cv, tx, fbm, noise, DK});
 	}
 
 	// ---- yağmur, kar: kameranın çevresindeki kutuda döner

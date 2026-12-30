@@ -43,6 +43,6 @@ export function car(color, o = {}) {
 	c.add(tilt); const wheels = [];
 	for (const z of WZ) for (const k of [1, -1]) { const w = new T.Group(), s = new T.Group(), t = new T.Group(); for (const n of ['t_lastik', 't_jant', 't_disk']) if (G[n]) t.add(new T.Mesh(G[n], M[n])); if (k < 0) t.rotation.y = Math.PI; s.add(t); w.add(s); w.position.set(WX * k, WR, z); c.add(w); wheels.push({w, s, f: z > 0}); }
 	const s = new T.Mesh(M.gg, M.golge); s.position.y = .014; s.renderOrder = 2; c.add(s);
-	let bv = 0; const taban = .25 + lamp * .9; stop.emissiveIntensity = taban; c.userData = {mat: boya, dis, tilt, wheels, u: {brake: {get value() { return bv; }, set value(v) { if (v !== bv) { bv = v; stop.emissiveIntensity = v ? 5.5 : taban; } }}}};
+	let bv = 0; const taban = .25 + lamp * .9; stop.emissiveIntensity = taban; c.userData = {mat: boya, dis, tilt, wheels, far: {taban: far.emissiveIntensity, m: far}, u: {brake: {get value() { return bv; }, set value(v) { if (v !== bv) { bv = v; stop.emissiveIntensity = v ? 5.5 : taban; } }}}};
 	return c;
 }

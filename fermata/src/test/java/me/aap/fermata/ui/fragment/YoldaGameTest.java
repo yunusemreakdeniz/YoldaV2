@@ -54,7 +54,7 @@ public class YoldaGameTest {
 	public void dosyalarEksiksizVeKucuk() {
 		File d = new File("src/main/assets/oyun");
 		long n = 0;
-		for (String f : new String[]{"index.html", "oyun.js", "stil.css", "KAYNAKLAR.txt", "v/araba.bin", "v/asf.webp", "v/r_tokyo.webp", "v/r_orman.webp", "v/r_sahil.webp", "v/r_kar.webp"})
+		for (String f : new String[]{"index.html", "oyun.js", "stil.css", "KAYNAKLAR.txt", "v/araba.bin", "v/asf.webp", "v/r_tokyo.webp", "v/r_orman.webp", "v/r_sahil.webp", "v/r_kar.webp", "v/r_bogaz.webp", "v/r_kapadokya.webp", "v/r_yayla.webp"})
 			assertTrue(f + " yok", new File(d, f).isFile());
 		for (File f : new File(d, "v").listFiles()) n += f.length();
 		assertTrue("Görseller büyüdü: " + n, n < 3_000_000);
