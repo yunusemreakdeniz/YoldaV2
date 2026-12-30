@@ -117,11 +117,11 @@ public class ParkFragment extends MainActivityFragment {
 			wl.topMargin = dp(4);
 			tl.addView(where, wl);
 			SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.ROOT);
-			String ago = YoldaCardStats.elapsed(System.currentTimeMillis() - at);
+			String ago = YoldaCardStats.ago(System.currentTimeMillis() - at);
 			LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-2, -2);
 			al.topMargin = dp(4);
-			tl.addView(YoldaKit.one(ctx, sameDay(at) ? ("Bugün " + hm.format(new Date(at)) + " · " + ago + " önce")
-					: (new SimpleDateFormat("d MMM HH:mm", new Locale("tr")).format(new Date(at)) + " · " + ago + " önce"), 14, false, t.muted), al);
+			tl.addView(YoldaKit.one(ctx, sameDay(at) ? ("Bugün " + hm.format(new Date(at)) + " · " + ago)
+					: (new SimpleDateFormat("d MMM HH:mm", new Locale("tr")).format(new Date(at)) + " · " + ago), 14, false, t.muted), al);
 			top.addView(tl, new LinearLayout.LayoutParams(0, -2, 1f));
 			if (far >= 30) { // yanındayken "0 m · 1 dk yürüme" yazıyordu (konum yoksa da yazılmaz)
 				LinearLayout dr = YoldaKit.vbox(ctx);

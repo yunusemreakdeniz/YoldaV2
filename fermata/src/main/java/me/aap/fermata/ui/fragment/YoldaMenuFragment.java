@@ -657,7 +657,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		l.add(flip(ctx, R.drawable.yi_car, "Arabam", "Toyota Corolla sedan · ekranlarda bu araba görünür", my, () -> me.aap.fermata.ui.view.YoldaCarArt.set(ctx, !my)));
 		if (my) { // istenmeyen yer tek tek kapanır; plaka oyunun garajında yazılandır
 			String[][] at = {{"Açılışta", "Farları yanar, sonra ana ekran gelir"}, {"Ana ekranda", "Tek Cam'da, bir şey çalmıyorken ortada durur"},
-					{"Haritada", "Yol tarifi sürerken ok yerine araba gider"}, {"Kartlarda ve bekleme saatinde", "Sürüş, Yolculuklar, Park, Varış, Oyun"}};
+					{"Haritada", "Yol tarifi sürerken ok yerine araba gider"}, {"Kartlarda ve bekleme saatinde", "Sürüş, Navigasyon, Bakım, Yakıt, Trafik, Park"}};
 			int[] ic = {R.drawable.yi_spark, R.drawable.yi_home_fill, R.drawable.yi_nav, R.drawable.yi_grid};
 			for (int i = 0; i < at.length; i++) {
 				int w = i;

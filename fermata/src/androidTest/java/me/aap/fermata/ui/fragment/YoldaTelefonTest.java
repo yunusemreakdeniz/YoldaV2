@@ -298,12 +298,15 @@ public class YoldaTelefonTest {
 			return b.toString();
 		});
 		assertTrue(why, why.isEmpty());
-		onMain(a -> { // yavaş emülatörde süre dolup gizlenmiş olabilir
-			if (a.isYoldaVideoUi()) a.getControlPanel().keepVideoControls();
-			else a.getControlPanel().onTouch(a.getBody().getVideoView());
-			return null;
-		});
-		waitFor(2000, () -> videoButtons().size() >= 3);
+		for (int i = 0; (i < 3) && ((i == 0) || videoButtons().isEmpty()); i++) { // yavaş emülatörde süre tam bu sırada dolup gizlenebilir
+			onMain(a -> {
+				if (a.isYoldaVideoUi()) a.getControlPanel().keepVideoControls();
+				else a.getControlPanel().onTouch(a.getBody().getVideoView());
+				return null;
+			});
+			SystemClock.sleep(400);
+			waitFor(2000, () -> videoButtons().size() >= 3);
+		}
 		List<String> pb = videoButtons();
 		assertTrue("Üstte duraklat düğmesi olmalı: " + pb, pb.contains("Duraklat") || pb.contains("Sürdür"));
 		why = onMain(a -> { // üstteki düğmeler birbirine binmesin

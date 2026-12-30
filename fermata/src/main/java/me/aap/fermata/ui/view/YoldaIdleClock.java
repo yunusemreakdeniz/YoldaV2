@@ -970,7 +970,7 @@ public final class YoldaIdleClock extends View {
 		if ((parkReadAt == 0) || (now - parkReadAt > 30_000)) { // "Park edildi · 2 sa 10 dk önce"; yolculuk sürerken yazmaz
 			parkReadAt = now;
 			double[] pk = (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS) && !me.aap.fermata.ui.fragment.YoldaRadar.tripActive()) ? me.aap.fermata.ui.fragment.YoldaRadar.park(ctx) : null;
-			slowPark = (pk == null) ? null : ("Park edildi · " + me.aap.fermata.ui.fragment.YoldaCardStats.elapsed(System.currentTimeMillis() - (long) pk[2]) + " önce");
+			slowPark = (pk == null) ? null : ("Park edildi · " + me.aap.fermata.ui.fragment.YoldaCardStats.ago(System.currentTimeMillis() - (long) pk[2]));
 		}
 	}
 

@@ -86,7 +86,10 @@ public final class YoldaRoad extends Drawable {
 	private int guideM = -1;
 	private String seen = "";
 
+	private final Context app;
+
 	private YoldaRoad(Context ctx, int kind, float rad, float calm, boolean car) {
+		app = ctx.getApplicationContext();
 		this.kind = kind;
 		this.rad = rad;
 		this.calm = calm;
@@ -837,6 +840,14 @@ public final class YoldaRoad extends Drawable {
 		float k = carH / 100f, x = cx + (float) Math.sin(t * .7) * .6f * u + curve * 2 * u;
 		float y = h * (1 - floor) - ((kind == PLAYER) ? 1 : 7) * u + (float) Math.sin(t * 9) * speed * .002f * u;
 		if (kind == TILE) y = h * .80f;
+		Context ctx = app;
+		if (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) { // Arabam: arkadan Corolla
+			float q = YoldaCarArt.ratio(ctx, YoldaCarArt.BACK), cw = 146 * k;
+			YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, x, y + 2 * k, cw, 1);
+			YoldaCarArt.taillights(c, x, y + 2 * k, cw, q, .35f + .65f * brake);
+			signal(c, gd, x, y + 2 * k - cw * q * .515f, cw * .31f, 34 * k);
+			return;
+		}
 		art.setShader(null);
 		c.drawBitmap(body, x - body.getWidth() / 2f, y - carH * 1.02f, art);
 		float on = .45f + .55f * brake;
@@ -856,10 +867,14 @@ public final class YoldaRoad extends Drawable {
 		c.drawPath(path, p);
 		fill(al(0xFFFFC8C8, .35f + .6f * brake));
 		c.drawRect(x - 58 * k, y - 45.8f * k, x + 58 * k, y - 44.6f * k, p);
-		if ((gd != null) && (turnM < 250) && ((((int) (t * 2.6f)) & 1) == 0)) { // sinyal
-			int dir = YoldaMapsNav.turnOf(gd.street());
-			if (dir != 0) glow(c, x + dir * 66 * k, y - 44 * k, 34 * k, 34 * k, 0xFFFFA02A, 1f);
-		}
+		signal(c, gd, x, y - 44 * k, 66 * k, 34 * k);
+	}
+
+	/** Dönüşe 250 metre kala o yana yanıp sönen sinyal. */
+	private void signal(Canvas c, @Nullable YoldaMapsNav.Guide gd, float x, float y, float off, float r) {
+		if ((gd == null) || (turnM >= 250) || ((((int) (t * 2.6f)) & 1) != 0)) return;
+		int dir = YoldaMapsNav.turnOf(gd.street());
+		if (dir != 0) glow(c, x + dir * off, y, r, r, 0xFFFFA02A, 1f);
 	}
 
 	private Bitmap carBody() {

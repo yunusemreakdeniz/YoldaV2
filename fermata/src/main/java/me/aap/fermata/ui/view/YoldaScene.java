@@ -299,12 +299,20 @@ public final class YoldaScene extends Drawable {
 		c.clipPath(clip);
 		wash.setShader(tint);
 		c.drawRect(b, wash);
-		if (live != null) {
+		if ((live != null) && !("carcare".equals(kind) && YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS))) { // bakımda kalan gün zaten yazıyor: Arabam açıksa halkanın yerinde araba durur
+			boolean trip = "trips".equals(kind) && !tile && YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS);
+			float foot = liveAt.bottom;
+			if (trip) liveAt.bottom -= liveAt.height() * .36f; // çubuklar yukarı çekilir, araba altlarında kalır
 			glow(liveAt.centerX(), liveAt.centerY(), Math.max(liveAt.width(), liveAt.height()) * .62f, A, .20 * power);
 			live.draw(c, liveAt, now, !go ? 0 : tile ? ((nap == 0) ? 1.5 * wake(now, turn) : 0) : 1);
 			if ("radar".equals(kind) && !tile && YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) { // yakındaki radarların önünde araba; öndeki radarlar üst yarıda kalır
 				float aw = Math.min(liveAt.width() * 1.5f, Math.min(b.right - w0(b) * .02f - liveAt.centerX(), liveAt.centerX() - b.left) * 2);
 				YoldaCarArt.draw(ctx, c, YoldaCarArt.FRONT, liveAt.centerX(), liveAt.bottom + aw * .06f, aw, power);
+			}
+			if (trip) {
+				liveAt.bottom = foot;
+				float q = YoldaCarArt.ratio(ctx, YoldaCarArt.SIDE), aw = Math.min(liveAt.width(), liveAt.height() * .46f / q);
+				YoldaCarArt.draw(ctx, c, YoldaCarArt.SIDE, liveAt.centerX(), foot + aw * q * .10f, aw, power);
 			}
 			c.restoreToCount(sv);
 			c = null;
@@ -590,7 +598,7 @@ public final class YoldaScene extends Drawable {
 			glow(-73, 24, 9, 0xFFE8F2FF, fr * .7);
 			return;
 		}
-		if (s.equals("traffic")) { // uzun pozlama: kırmızı ve beyaz ışık izleri
+		if (s.equals("traffic")) { // uzun pozlama: kırmızı ve beyaz ışık izleri; "Arabam" açıksa kırmızı şeritte araba
 			for (int i = 0; i < 9; i++) {
 				boolean red = i >= 4;
 				double o = (red ? (i - 3.4) : (i - 4.2)) * 13, bend = 34 * sin(i * .4 + 1);
@@ -608,6 +616,11 @@ public final class YoldaScene extends Drawable {
 				double h = 9 + 25 * rnd(i, 1);
 				box(-86 + i * 13, -40 - h, 10, h, 1.5, mix(B, 0xFF0A0A10, .45), .95);
 				for (int j = 0; j < 4; j++) if (rnd(i * 5 + j, 2) > .45) box(-84 + i * 13 + (j % 2) * 4, -37 - h + floor(j / 2.0) * 7, 2, 2.4, 0, 0xFFFFD68C, .9);
+			}
+			if (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) {
+				float a = behind ? .5f : 1;
+				YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, 40, 64, 62, a);
+				YoldaCarArt.taillights(c, 40, 64, 62, YoldaCarArt.ratio(ctx, YoldaCarArt.BACK), (float) (.5 + .2 * sin(t * 1.4)) * a);
 			}
 			return;
 		}
@@ -1194,8 +1207,27 @@ public final class YoldaScene extends Drawable {
 			pop();
 			return;
 		}
-		if (s.equals("carcare")) { // dönen jant
+		if (s.equals("carcare")) { // dönen jant; "Arabam" açıksa servis liftindeki araba
 			glow(0, 0, 100, A, .6);
+			if (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) {
+				float a = behind ? .5f : 1;
+				if (tile || (headH > 0)) { // küçük yerde yalnız araba
+					YoldaCarArt.draw(ctx, c, YoldaCarArt.HERO, 0, 50, 200, a);
+					YoldaCarArt.headlights(c, 0, 50, 200, YoldaCarArt.ratio(ctx, YoldaCarArt.HERO), (float) (.55 + .2 * sin(t * 1.3)) * a);
+					return;
+				}
+				double up = 30 + 7 * sin(t * .5), top = 58 - up;
+				for (int m = -1; m <= 1; m += 2) { // makaslı lift
+					double x = m * 34, w = 28 - (up - 30) * .22;
+					seg(x - w, 58, x + w, top + 5, 4, mix(B, 0xFF9AA3B2, .55), a);
+					seg(x + w, 58, x - w, top + 5, 4, mix(B, 0xFF9AA3B2, .8), a);
+					circ(x, (top + 63) / 2, 2.6, W, .9 * a);
+				}
+				box(-78, 57, 156, 5, 2.5, D, .9 * a);
+				box(-78, top, 156, 5.5, 2.5, mix(H, 0xFFFFFFFF, .3), a);
+				YoldaCarArt.draw(ctx, c, YoldaCarArt.PROFILE, 0, (float) top + 3, 196, a);
+				return;
+			}
 			circ(0, 0, 62, 0xFF0B0B0F, 1);
 			ring(0, 0, 58, 2, W, .14);
 			for (int i = 0; i < 28; i++) {

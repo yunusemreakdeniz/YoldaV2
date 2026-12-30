@@ -5885,32 +5885,74 @@ public class YoldaCarSimTest {
 	@Test
 	public void arabamAyari() throws Exception {
 		assertFalse("Arabam kapalı gelmeli", me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx()));
+		String[] types = {YoldaDeck.RADAR, YoldaDeck.TRIPS, YoldaDeck.GAME, YoldaDeck.CARCARE, YoldaDeck.FUEL, YoldaDeck.NAV, YoldaDeck.TRAFFIC, YoldaDeck.PARK};
+		List<String> fails = new ArrayList<>();
+		android.content.SharedPreferences rp = ctx().getSharedPreferences(YoldaRadar.PREFS, Context.MODE_PRIVATE);
+		String trips = rp.getString("trips", null), deck = prefs().getString(YoldaDeckFragment.PREF_DECK, null), order = prefs().getString("phone_order", null);
+		long now = System.currentTimeMillis(), day = 86_400_000L;
 		try {
-			setCarView("deck");
-			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
-			YoldaIdle.run(scenario, x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
-			waitIdle(8000);
-			for (boolean on : new boolean[]{false, true}) {
-				me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), on);
-				for (String k : new String[]{YoldaDeck.RADAR, YoldaDeck.TRIPS, YoldaDeck.GAME}) {
+			YoldaDeck d = new YoldaDeck();
+			List<YoldaDeck.Card> l = new ArrayList<>();
+			for (String t : types) l.add(YoldaDeck.builtIn(t));
+			d.setOrder(l);
+			onlyTheseCards();
+			prefs().edit().putString(YoldaDeckFragment.PREF_DECK, d.encode()).putString("phone_order", new org.json.JSONArray(java.util.Arrays.asList(types)).toString()).commit();
+			// ekran, görünüm, düzen, Arabam açık mı, kartlar dolu mu
+			for (String[] k : new String[][]{{"800x384", "liquid", "deck", "kapali", "bos"}, {"800x384", "liquid", "deck", "acik", "bos"}, {"870x402", "liquid", "deck", "acik", "dolu"},
+					{"640x480", "metal", "deck", "acik", "dolu"}, {"870x402", "metal", "pano", "acik", "dolu"}}) {
+				String nm = "arabamkart_" + String.join("_", k);
+				boolean full = k[4].equals("dolu");
+				me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), k[3].equals("acik"));
+				int i = 0;
+				for (String[] it : YoldaCarCare.ITEMS) YoldaCarCare.setDue(ctx(), it[0], full ? (now + (6 + 40L * i++) * day) : -1);
+				org.json.JSONArray tr = new org.json.JSONArray();
+				if (full) for (int q = 5; q >= 0; q--) tr.put(trip(now - q * day - 7_200_000L, 9_000 + 4_300 * q, 88, 1, 0, 0));
+				rp.edit().putString("trips", tr.toString()).commit();
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView(k[2]);
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, x -> x.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				if (k[2].equals("deck")) for (String t : types) {
 					boolean ok = onMain(x -> {
-						if (!(x.getActiveFragment() instanceof YoldaDeckFragment d)) return false;
-						for (int i = 0; i < d.getDeck().size(); i++) {
-							if (!k.equals(d.getDeck().get(i).type())) continue;
-							d.scrollToCard(i);
+						if (!(x.getActiveFragment() instanceof YoldaDeckFragment f)) return false;
+						for (int n = 0; n < f.getDeck().size(); n++) {
+							if (!t.equals(f.getDeck().get(n).type())) continue;
+							f.scrollToCard(n);
 							return true;
 						}
 						return false;
 					});
-					if (!ok) continue; // bu kart destede olmayabilir
+					if (!ok) {
+						fails.add(nm + ": destede " + t + " yok");
+						continue;
+					}
 					waitIdle(1500);
-					shot("arabam_" + (on ? "acik_" : "kapali_") + k);
+					shot(nm + "_" + t);
+					String cut = onMain(x -> cutText(x.getBody()));
+					if (!cut.isEmpty()) fails.add(nm + " " + t + ": " + cut);
 				}
+				else shot(nm + "_ana");
+				onMain(x -> {
+					CardPageFragment.open(x, YoldaDeck.CARCARE);
+					return null;
+				});
+				waitIdle(1800);
+				shot(nm + "_sayfa");
+				String cut = onMain(x -> cutText(x.getBody()));
+				if (!cut.isEmpty()) fails.add(nm + " bakım sayfası: " + cut);
 			}
 			assertTrue(me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx()));
 		} finally {
-			me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), false);
+			for (String[] it : YoldaCarCare.ITEMS) YoldaCarCare.setDue(ctx(), it[0], -1);
+			rp.edit().putString("trips", trips).commit();
+			prefs().edit().putString(YoldaDeckFragment.PREF_DECK, deck).putString("phone_order", order).commit();
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
+			me.aap.fermata.ui.view.YoldaCarArt.resetForTest(ctx());
 		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
 	/** "Arabam" açıkken her yer: açılış, ana ekran (dururken, yolda, frende, çalarken), harita, varış, park, bekleme saati, ayarlar. */

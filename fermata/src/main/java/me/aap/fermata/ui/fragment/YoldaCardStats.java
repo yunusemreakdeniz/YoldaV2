@@ -35,6 +35,11 @@ public final class YoldaCardStats {
 		return (h / 24) + " gün " + (h % 24) + " sa";
 	}
 
+	/** "az önce", "12 dk önce", "2 sa 10 dk önce". */
+	public static String ago(long ms) {
+		return (ms < 60_000L) ? "az önce" : (elapsed(ms) + " önce");
+	}
+
 	/** Uzun başlık: kelimenin ortasından kesilmeden en çok {@code max} harf. */
 	public static String headline(String s, int max) {
 		String t = s.trim();

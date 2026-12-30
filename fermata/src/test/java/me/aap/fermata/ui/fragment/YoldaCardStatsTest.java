@@ -14,6 +14,8 @@ public class YoldaCardStatsTest {
 	@Test
 	public void sure() {
 		assertEquals("25 dk", YoldaCardStats.elapsed(25 * 60_000L));
+		assertEquals("az önce", YoldaCardStats.ago(59_000L));
+		assertEquals("25 dk önce", YoldaCardStats.ago(25 * 60_000L));
 		assertEquals("1 sa 25 dk", YoldaCardStats.elapsed(85 * 60_000L));
 		assertEquals("2 gün 3 sa", YoldaCardStats.elapsed((51 * 60 + 10) * 60_000L));
 		assertEquals(5, YoldaCardStats.walkMin(350));

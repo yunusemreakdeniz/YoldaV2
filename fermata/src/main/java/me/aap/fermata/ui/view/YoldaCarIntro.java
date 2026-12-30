@@ -165,7 +165,7 @@ public final class YoldaCarIntro extends View {
 		if (day > 0) YoldaCarArt.draw(ctx, c, YoldaCarArt.HERO, cx, bottom, cw, day * gone);
 		float light = drl * .40f + beam * (.32f + .75f * (1 - part(1150, 1480))); // açılınca bir an parlar
 		YoldaCarArt.headlights(c, cx, bottom, cw, q, light * gone);
-		float say = soft(part(1080, 1340)) * veil;
+		float say = soft(part(1080, 1340)) * (1 - part(LAND_MS, LAND_MS + 140)); // selam, ana ekran belirmeden çekilir
 		if (say > 0) {
 			boolean tall = h > w;
 			ink.setTextAlign(tall ? Paint.Align.CENTER : Paint.Align.RIGHT);

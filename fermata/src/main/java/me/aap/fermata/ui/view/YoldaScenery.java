@@ -515,7 +515,14 @@ public final class YoldaScenery extends View {
 		o.set(cx - half, top + th * .36f, cx + half, top + th * .64f);
 		c.drawRect(o, p);
 		if (night) glow(c, cx, top + th * .5f, half * .9f, 0xFFFB923C, .22f);
-		for (int i = -1; i <= 1; i += 2) pump(c, cx + i * half * .30f, hor + 3 * den, Math.min(u * .46f, half * .8f), night);
+		float ph = Math.min(u * .46f, half * .8f);
+		if (YoldaCarArt.isOn(getContext(), YoldaCarArt.CARDS)) { // Arabam: tek pompa, önünde depo kapağı pompadan yana duran araba
+			float cw = half * 1.66f;
+			pump(c, cx + half * .60f, hor + 1 * den, ph, night);
+			YoldaCarArt.draw(getContext(), c, YoldaCarArt.PROFILE, cx - half * .34f, hor + 7 * den, cw, 1);
+			return;
+		}
+		for (int i = -1; i <= 1; i += 2) pump(c, cx + i * half * .30f, hor + 3 * den, ph, night);
 	}
 
 	private void pump(Canvas c, float cx, float base, float u, boolean night) {
