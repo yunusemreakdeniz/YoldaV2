@@ -45,7 +45,7 @@ public final class YoldaCarIntro extends View {
 	private static final float[] NEAR_PLATE = {-.0894f, .7371f, .1623f, .7624f, .1597f, .9317f, -.0923f, .8899f};
 	private static final float[] FRONT_PLATE = {.6840f, .5397f, .7755f, .5425f, .7768f, .5995f, .6852f, .6005f};
 	/** Karşıdan bakışta arabanın karedeki yeri: ortası ve eni. */
-	private static final float CAR_X = .556f, CAR_W = .560f;
+	private static final float CAR_X = .526f, CAR_W = .560f;
 
 	private final Paint pic = new Paint(Paint.FILTER_BITMAP_FLAG), add = new Paint(Paint.FILTER_BITMAP_FLAG), flat = new Paint(Paint.DITHER_FLAG), ink = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Matrix m = new Matrix();
@@ -242,7 +242,7 @@ public final class YoldaCarIntro extends View {
 	private void front(Canvas c, int w, int h, boolean tall, float fit, float fill) {
 		float z = 1.05f - .05f * part(SIDE, DARK - 70);
 		float s = tall ? (w * .94f / (CAR_W * W)) : Math.min(fill, w * .60f / (CAR_W * W)); // dar ekranda selama yer kalsın
-		float cx = w * (tall ? .5f : .665f), cy = h * (tall ? .42f : .5f);
+		float cx = w * (tall ? .5f : .655f), cy = h * (tall ? .42f : .5f);
 		place(s * z, CAR_X, .5f, cx, cy);
 		float lamp = part(1780, 1920), power = part(1580, 1700) * (.5f + .5f * lamp);
 		draw(c, 4, pic, power);

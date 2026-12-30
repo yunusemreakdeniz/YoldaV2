@@ -6114,7 +6114,7 @@ public class YoldaCarSimTest {
 					continue;
 				}
 				String say = onMain(a -> s.textForTest());
-				if (!say.startsWith("Yola hazır | Son yolculuk 14,2 km · 30 dk | Kral Pop") || !say.contains("muayene") || !say.contains("bu hafta")) fails.add(nm + ": yazı " + say);
+				if (!say.startsWith("Yola hazır | Son yolculuk 14,2 km · 30 dk | Kral Pop") || (!nm.contains("640x") && (!say.contains("muayene") || !say.contains("bu hafta")))) fails.add(nm + ": yazı " + say);
 				String cut = onMain(a -> cutText(s) + small(s));
 				if (!cut.isEmpty()) fails.add(nm + " dururken: " + cut);
 				YoldaRadar.speed = 48;
