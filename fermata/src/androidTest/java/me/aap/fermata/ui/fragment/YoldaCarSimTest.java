@@ -4940,6 +4940,8 @@ public class YoldaCarSimTest {
 			shot("oyun_garaj");
 			assertTrue("Garaj gelmedi: " + oyunJs("document.body.innerText"), garaj);
 			String kucuk = oyunJs("[...document.querySelectorAll('#ui button')].map(b=>[b.getAttribute('aria-label')||b.innerText,b.getBoundingClientRect()]).filter(x=>x[1].height<47.5&&x[1].width>0).map(x=>x[0]).join()");
+			String tasan = oyunJs("[...document.querySelectorAll('.mod')].filter(m=>[...m.querySelectorAll('b,span')].some(s=>{const r=document.createRange();r.selectNodeContents(s);return r.getBoundingClientRect().right>m.getBoundingClientRect().right-8})).map(m=>m.innerText).join()");
+			assertEquals("Kart yazısı kenardan taşıyor", "\"\"", tasan);
 			// plaka oyunun kendi tuşlarıyla değişir (sistem klavyesi ekranı yeniden kurup yazmayı kapatıyordu)
 			oyunJs("document.querySelector('[data-a=plaka]').click()");
 			for (int i = 0; i < 11; i++) oyunJs("document.querySelector('[data-p=\"<\"]').click()");
