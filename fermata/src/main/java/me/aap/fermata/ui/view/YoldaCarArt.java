@@ -23,25 +23,36 @@ import androidx.annotation.VisibleForTesting;
 import me.aap.fermata.R;
 
 /**
- * Oyundaki arabanın gri hâli (oyunun modelinden çekildi, saydam): açılışta, ana ekranda, haritada, bekleme saatinde ve
- * kartlarda. Herkes Corolla kullanmıyor: Ayarlar'daki "Arabam" ile açılır, kapalı gelir; açıkken yerler tek tek kapatılır.
+ * Oyundaki araba (oyunun modelinden çekildi, saydam; rengi {@link YoldaCarMix} ile): açılışta, ana ekranda, haritada,
+ * bekleme saatinde ve kartlarda. Herkes Corolla kullanmıyor: Ayarlar'daki "Arabam" ile açılır, kapalı gelir; açıkken yerler
+ * tek tek kapatılır.
  */
 public final class YoldaCarArt {
 	public static final int FRONT = 0, SIDE = 1, BACK = 2, HERO = 3, NIGHT = 4, TOP = 5, PROFILE = 6;
 	/** Göründüğü yerler. */
-	public static final int OPEN = 0, HOME = 1, MAP = 2, CARDS = 3;
+	public static final int OPEN = 0, HOME = 1, MAP = 2, CARDS = 3, CLOCK = 4;
 
+	/** Boyasız hâlleri ve gri katları; gece, öndeki arabanın yalnız kenar ışığı ve lambaları. */
 	@DrawableRes
 	private static final int[] RES = {R.drawable.yolda_araba_on, R.drawable.yolda_araba_yan, R.drawable.yolda_araba_arka, R.drawable.yolda_araba_hero,
-			R.drawable.yolda_araba_gece, R.drawable.yolda_araba_ust, R.drawable.yolda_araba_profil};
+			R.drawable.yolda_araba_hero, R.drawable.yolda_araba_ust, R.drawable.yolda_araba_profil};
+	@DrawableRes
+	private static final int[] MAPS = {R.drawable.yolda_araba_on_k, R.drawable.yolda_araba_yan_k, R.drawable.yolda_araba_arka_k, R.drawable.yolda_araba_hero_k,
+			R.drawable.yolda_araba_hero_k, R.drawable.yolda_araba_ust_k, R.drawable.yolda_araba_profil_k};
+	private static long retryAt;
 	private static final Bitmap[] ART = new Bitmap[RES.length]; // en büyüğü ~2 MB; yalnız çizilince açılır
+	private static final long[] KEY = new long[RES.length]; // hangi boya ve kenar ışığıyla kuruldu
 	/** Boş plakanın köşeleri (resmin oranıyla; sol üstten saat yönünde); plakası görünmeyende null. */
+	private static final float[] HERO_PLATE = {.7024f, .6074f, .8817f, .5911f, .8826f, .6719f, .7034f, .6918f};
 	private static final float[][] PLATE = {
-			{.0825f, .6200f, .1764f, .6527f, .1757f, .7277f, .0819f, .6915f},
-			{.8735f, .6421f, .9212f, .6121f, .9220f, .6861f, .8743f, .7204f},
-			{.3606f, .5671f, .6394f, .5671f, .6387f, .6476f, .3613f, .6476f},
-			{.0972f, .6080f, .2346f, .6219f, .2335f, .7065f, .0961f, .6892f},
-			{.0972f, .6080f, .2346f, .6219f, .2335f, .7065f, .0961f, .6892f}, null, null};
+			{.0489f, .6203f, .1463f, .6529f, .1455f, .7280f, .0483f, .6918f},
+			{.8735f, .6420f, .9212f, .6122f, .9220f, .6861f, .8743f, .7204f},
+			{.3606f, .5671f, .6394f, .5671f, .6386f, .6476f, .3613f, .6476f}, HERO_PLATE, HERO_PLATE, null, null};
+	/** Boyalar: adı, sahnedeki ve (düz ışıklı) kartlardaki rengi. */
+	public static final String[] COLORS = {"Gri", "Beyaz", "Siyah", "Kırmızı", "Mavi"};
+	private static final int[] PAINT = {0xFF8B9298, 0xFFE4E7E9, 0xFF0B0C0F, 0xFF7A0F18, 0xFF1F4F86}, FLAT = {0xFF737980, 0xFFDDE0E3, 0xFF0B0C0F, 0xFF7A0F18, 0xFF1F4F86};
+	/** Renk düğmelerinde görünen hâli. */
+	public static final int[] SWATCH = {0xFF8B9298, 0xFFE4E7E9, 0xFF0B0C0F, 0xFF8F1420, 0xFF1F4F86};
 	private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 	private static final Paint INK = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
 	private static final Paint GLOW = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -49,11 +60,12 @@ public final class YoldaCarArt {
 	private static final Matrix M = new Matrix();
 	private static final float[] FROM = {0, 0, 512, 0, 512, 112}, TO = new float[6];
 
-	private static final String PREF = "my_car", PLATE_PREF = "my_car_plate", NO_PLATE = "34 YLD 210";
-	private static final String[] KEYS = {"my_car_open", "my_car_home", "my_car_map", "my_car_cards"};
+	private static final String PREF = "my_car", PLATE_PREF = "my_car_plate", COLOR_PREF = "my_car_color", NO_PLATE = "34 YLD 210";
+	private static final String[] KEYS = {"my_car_open", "my_car_home", "my_car_map", "my_car_cards", "my_car_clock"};
 	private static volatile Boolean on;
 	private static final Boolean[] PLACES = new Boolean[KEYS.length];
 	private static volatile String plate;
+	private static volatile int color = -1;
 
 	static {
 		INK.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
@@ -84,19 +96,54 @@ public final class YoldaCarArt {
 	/** Alt anahtar: "Arabam" açıkken bu yer seçili mi (varsayılan açık). */
 	public static boolean chosen(Context ctx, int place) {
 		Boolean o = PLACES[place];
-		if (o == null) PLACES[place] = o = prefs(ctx).getBoolean(KEYS[place], true);
+		if (o == null) PLACES[place] = o = prefs(ctx).getBoolean(KEYS[place], (place != CLOCK) || prefs(ctx).getBoolean(KEYS[CARDS], true)); // saat önce kartlarla ortaktı
 		return o;
 	}
 
 	public static void set(Context ctx, boolean v) {
 		on = v;
 		prefs(ctx).edit().putBoolean(PREF, v).apply();
-		if (!v) for (int i = 0; i < ART.length; i++) ART[i] = null; // resimler bellekte kalmasın
+		if (!v) drop(); // resimler bellekte kalmasın
 	}
 
 	public static void set(Context ctx, int place, boolean v) {
 		PLACES[place] = v;
 		prefs(ctx).edit().putBoolean(KEYS[place], v).apply();
+	}
+
+	private static synchronized void drop() {
+		java.util.Arrays.fill(ART, null);
+	}
+
+	/** Seçili boya ({@link #COLORS} sırasıyla). */
+	public static int color(Context ctx) {
+		int c = color;
+		if (c < 0) color = c = Math.max(0, Math.min(COLORS.length - 1, prefs(ctx).getInt(COLOR_PREF, 0)));
+		return c;
+	}
+
+	public static void setColor(Context ctx, int c) {
+		color = c;
+		prefs(ctx).edit().putInt(COLOR_PREF, c).apply();
+	}
+
+	/** Kenar ışığı: temanın vurgusu, beyaza yakın (araba boyanmış gibi durmasın). */
+	private static int rim(Context ctx) {
+		return androidx.core.graphics.ColorUtils.blendARGB(YoldaKit.accent(ctx), 0xFFFFFFFF, .28f);
+	}
+
+	static YoldaCarMix.Look look(Context ctx, float light, float body, float edge) {
+		return new YoldaCarMix.Look(PAINT[color(ctx)], rim(ctx), 3, light, body, edge);
+	}
+
+	/** Açılıştaki ve ana ekrandaki resimler arka planda hazırlansın: ilk çizimde ekran beklemesin. */
+	public static void warm(Context ctx) {
+		if (!isOn(ctx, HOME)) return;
+		Context app = ctx.getApplicationContext();
+		int key = rim(ctx); // tema ekranın bağlamından okunur
+		Thread t = new Thread(() -> art(app, HERO, key), "yolda-araba");
+		t.setPriority(Thread.NORM_PRIORITY - 1);
+		t.start();
 	}
 
 	/** Oyunun garajında yazılan plaka (yalnız bu telefonda durur). */
@@ -121,22 +168,33 @@ public final class YoldaCarArt {
 
 	@VisibleForTesting
 	public static void resetForTest(Context ctx) {
-		SharedPreferences.Editor e = prefs(ctx).edit().remove(PREF).remove(PLATE_PREF);
+		SharedPreferences.Editor e = prefs(ctx).edit().remove(PREF).remove(PLATE_PREF).remove(COLOR_PREF);
 		for (String k : KEYS) e.remove(k);
 		e.commit();
 		on = null;
 		plate = null;
+		color = -1;
 		java.util.Arrays.fill(PLACES, null);
 	}
 
 	@Nullable
 	private static Bitmap art(Context ctx, int view) {
+		return art(ctx, view, ((view == HERO) || (view == NIGHT)) ? rim(ctx) : 0);
+	}
+
+	@Nullable
+	private static synchronized Bitmap art(Context ctx, int view, int rim) {
+		int c = color(ctx);
+		long key = ((long) c << 32) | (rim & 0xFFFFFFFFL);
 		Bitmap b = ART[view];
-		if (b != null) return b;
-		BitmapFactory.Options o = new BitmapFactory.Options();
-		o.inScaled = false;
-		b = BitmapFactory.decodeResource(ctx.getResources(), RES[view], o);
+		if ((b != null) && (KEY[view] == key)) return b;
+		if ((b == null) && (KEY[view] == key) && (android.os.SystemClock.uptimeMillis() < retryAt)) return null; // bellek yetmedi: her karede denenmesin
+		boolean night = view == NIGHT;
+		b = YoldaCarMix.mix(ctx, RES[view], MAPS[view], (rim == 0) ? new YoldaCarMix.Look(FLAT[c], 0, 1.4f, 1, 1, 0)
+				: new YoldaCarMix.Look(PAINT[c], rim, 3, night ? .3f : 1, night ? .10f : 1, night ? .42f : 1));
 		if (b != null) b.setHasMipMap(true); // küçük kutuda pürüzsüz küçülsün
+		else retryAt = android.os.SystemClock.uptimeMillis() + 5000;
+		KEY[view] = key;
 		return ART[view] = b;
 	}
 
@@ -156,15 +214,20 @@ public final class YoldaCarArt {
 		P.setAlpha(a);
 		c.drawBitmap(b, null, AT, P);
 		float[] q = PLATE[view];
-		if ((q == null) || (width * (q[2] - q[0]) < 5)) return;
+		if (q != null) plate(ctx, c, q, AT.left, AT.top, width, h, (view == NIGHT) ? (a / 2) : a);
+	}
+
+	/** Plakanın yazısı; q: köşeleri, resmin oranıyla. */
+	static void plate(Context ctx, Canvas c, float[] q, float left, float top, float width, float h, int alpha) {
+		if ((alpha <= 0) || (width * (q[2] - q[0]) < 5)) return;
 		for (int i = 0; i < 6; i += 2) {
-			TO[i] = AT.left + q[i] * width;
-			TO[i + 1] = AT.top + q[i + 1] * h;
+			TO[i] = left + q[i] * width;
+			TO[i + 1] = top + q[i + 1] * h;
 		}
 		if (!M.setPolyToPoly(FROM, 0, TO, 0, 3)) return;
 		String s = plate(ctx);
 		INK.setColor(0xFF11151A);
-		INK.setAlpha(a);
+		INK.setAlpha(alpha);
 		INK.setTextSize(92);
 		float w = INK.measureText(s);
 		if (w > 425) INK.setTextSize(92 * 425 / w);
@@ -172,6 +235,57 @@ public final class YoldaCarArt {
 		c.concat(M);
 		c.drawText(s, 280, 57 - (INK.ascent() + INK.descent()) / 2, INK);
 		c.restore();
+	}
+
+	private static final Paint RING = new Paint(Paint.ANTI_ALIAS_FLAG), FADE = new Paint();
+
+	/** Sahnenin arabanın altına taşan payı (arabanın boyuyla). */
+	static final float FOOT = .095f;
+
+	/** Vitrin: arabanın altında temanın renginde ışıklı halka, zemine vuran ışık ve yansıma; üstünde araba, farları yanık. */
+	static void podium(Context ctx, Canvas c, float cx, float bottom, float width, float alpha, float lights) {
+		Bitmap b = art(ctx, HERO);
+		if ((b == null) || (width <= 0) || (alpha <= 0)) return;
+		float h = width * b.getHeight() / b.getWidth(), d = ctx.getResources().getDisplayMetrics().density;
+		int rim = rim(ctx);
+		oval(c, cx, bottom - h * .34f, width * .74f, h * .62f, 0xFF000000, .42f * alpha); // manzara arabanın arkasında sakinleşsin
+		oval(c, cx, bottom - h * .02f, width * .62f, h * .22f, rim, .34f * alpha);
+		float l = cx - width * .51f, t = bottom - h * .275f, r = cx + width * .51f, g = bottom + h * .085f;
+		RING.setStyle(Paint.Style.STROKE);
+		for (int i = 0; i < 3; i++) { // ince çizgi, çevresinde ışıması; arkası sönük
+			RING.setStrokeWidth(d * (i == 0 ? 9 : i == 1 ? 4.5f : 1.4f));
+			int k = Math.round(255 * alpha * (i == 0 ? .08f : i == 1 ? .16f : .85f));
+			RING.setShader(new android.graphics.LinearGradient(0, t, 0, g, new int[]{(rim & 0xFFFFFF) | ((k / 8) << 24), (rim & 0xFFFFFF) | ((k / 5) << 24), (rim & 0xFFFFFF) | (k << 24)},
+					new float[]{0, .45f, 1}, Shader.TileMode.CLAMP));
+			c.drawOval(l, t, r, g, RING);
+		}
+		RING.setShader(null);
+		float axis = bottom - h * .1225f, deep = h * .34f; // yansıma
+		c.saveLayer(cx - width / 2, axis, cx + width / 2, axis + deep, null);
+		c.save();
+		c.scale(1, -1, 0, axis);
+		AT.set(cx - width / 2, bottom - h, cx + width / 2, bottom);
+		P.setAlpha(Math.round(255 * .28f * alpha));
+		c.drawBitmap(b, null, AT, P);
+		c.restore();
+		FADE.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+		FADE.setShader(new android.graphics.LinearGradient(0, axis, 0, axis + deep, 0xFF000000, 0, Shader.TileMode.CLAMP));
+		c.drawRect(cx - width / 2, axis, cx + width / 2, axis + deep, FADE);
+		c.restore();
+		draw(ctx, c, HERO, cx, bottom, width, alpha);
+		headlights(c, cx, bottom, width, h / width, alpha * lights);
+	}
+
+	private static void oval(Canvas c, float x, float y, float rx, float ry, int color, float power) {
+		int a = Math.round(255 * Math.min(1, power)), k = color & 0xFFFFFF;
+		RING.setStyle(Paint.Style.FILL);
+		RING.setShader(new RadialGradient(0, 0, 1, new int[]{(a << 24) | k, ((a / 3) << 24) | k, k}, new float[]{0, .55f, 1}, Shader.TileMode.CLAMP));
+		c.save();
+		c.translate(x, y);
+		c.scale(rx, ry);
+		c.drawCircle(0, 0, 1, RING);
+		c.restore();
+		RING.setShader(null);
 	}
 
 	private static RadialGradient white, red;
@@ -195,9 +309,9 @@ public final class YoldaCarArt {
 	/** Öndeki arabanın (HERO, NIGHT) far ve sis farı ışıkları. */
 	static void headlights(Canvas c, float cx, float bottom, float width, float ratio, float power) {
 		float l = cx - width / 2, t = bottom - width * ratio, h = width * ratio;
-		glow(c, l + width * .395f, t + h * .47f, width * .10f, width * .10f, false, power * .62f);
-		glow(c, l + width * .083f, t + h * .46f, width * .055f, width * .055f, false, power * .48f);
-		glow(c, l + width * .450f, t + h * .755f, width * .055f, width * .055f, false, power * .52f);
+		glow(c, l + width * .508f, t + h * .482f, width * .105f, width * .105f, false, power * .60f);
+		glow(c, l + width * .958f, t + h * .470f, width * .045f, width * .045f, false, power * .40f);
+		glow(c, l + width * .455f, t + h * .755f, width * .050f, width * .050f, false, power * .52f);
 	}
 
 	/** Arkadan görünen arabanın stop ışıkları ve yoldaki kızıllığı. */

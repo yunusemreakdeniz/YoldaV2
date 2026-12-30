@@ -969,7 +969,7 @@ public final class YoldaIdleClock extends View {
 		slowDate2 = new SimpleDateFormat("d MMMM", tr).format(today);
 		if ((parkReadAt == 0) || (now - parkReadAt > 30_000)) { // "Park edildi · 2 sa 10 dk önce"; yolculuk sürerken yazmaz
 			parkReadAt = now;
-			double[] pk = (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS) && !me.aap.fermata.ui.fragment.YoldaRadar.tripActive()) ? me.aap.fermata.ui.fragment.YoldaRadar.park(ctx) : null;
+			double[] pk = (YoldaCarArt.isOn(ctx, YoldaCarArt.CLOCK) && !me.aap.fermata.ui.fragment.YoldaRadar.tripActive()) ? me.aap.fermata.ui.fragment.YoldaRadar.park(ctx) : null;
 			slowPark = (pk == null) ? null : ("Park edildi · " + me.aap.fermata.ui.fragment.YoldaCardStats.ago(System.currentTimeMillis() - (long) pk[2]));
 		}
 	}
@@ -1382,7 +1382,7 @@ public final class YoldaIdleClock extends View {
 				line(cv, m.sub(), l, y, colW, 15, false, alpha(ink, 0.78f * k), Paint.Align.LEFT);
 				y += dp(24) + big / 2;
 				buttons(cv, l + small + g + big / 2, y, small, big, g, m.playing(), ink, tint, k);
-			} else if (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS) && (w - l >= dp(200))) { // araba: gece yalnız farları seçilir
+			} else if (YoldaCarArt.isOn(ctx, YoldaCarArt.CLOCK) && (w - l >= dp(200))) { // araba: gece yalnız farları seçilir
 				float cw = Math.min(Math.min(w - l - dp(4), dp(380)), (contentH - top - dp(70)) / YoldaCarArt.ratio(ctx, YoldaCarArt.HERO)), x = l + (w - l) / 2 - dp(2);
 				float ch = cw * YoldaCarArt.ratio(ctx, YoldaCarArt.HERO), block = dp(30) + ch + dp(34);
 				float y = Math.max(top, (contentH - block) / 2) + dp(18);

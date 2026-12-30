@@ -4368,7 +4368,7 @@ public class YoldaCarSimTest {
 		me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), true); // Görünüm: Arabam'ın alt satırları ve plaka da görünsün
 		String[] pages = {YoldaMenuFragment.HOME, YoldaMenuFragment.LOOK, YoldaMenuFragment.VOICE, YoldaMenuFragment.PLAY, YoldaMenuFragment.CAR,
 				YoldaMenuFragment.ACCOUNTS, YoldaMenuFragment.REPAIR, YoldaMenuFragment.NEWS, YoldaMenuFragment.ABOUT, YoldaMenuFragment.PRIVACY,
-				YoldaMenuFragment.LICENSES};
+				YoldaMenuFragment.LICENSES, YoldaMenuFragment.MYCAR};
 		try {
 			for (String[] k : new String[][]{{"859x396", "metal", "tek"}, {"800x384", "liquid", "pano"}, {"640x360", "classic", "deck"}, {"360x740", "metal", "deck"}}) {
 				boolean land = !k[0].startsWith("360");
@@ -4395,7 +4395,7 @@ public class YoldaCarSimTest {
 					shot("ayar_" + nm);
 				}
 				// seçimler ayrı pencerede değil sayfada açılır; Geri aynı bölüme döner
-				for (String[] q : new String[][]{{YoldaMenuFragment.PLAY, "Uyku zamanlayıcısı", YoldaMenuFragment.PICK}, {YoldaMenuFragment.LOOK, "Plaka", YoldaMenuFragment.FORM},
+				for (String[] q : new String[][]{{YoldaMenuFragment.PLAY, "Uyku zamanlayıcısı", YoldaMenuFragment.PICK}, {YoldaMenuFragment.LOOK, "Arabam", YoldaMenuFragment.MYCAR}, {YoldaMenuFragment.MYCAR, "Plaka", YoldaMenuFragment.FORM},
 						{YoldaMenuFragment.CAR, "Direksiyon tuşları", YoldaMenuFragment.PICK}, {YoldaMenuFragment.CAR, "Sesli karşılama", YoldaMenuFragment.PICK},
 						{YoldaMenuFragment.ACCOUNTS, "TomTom", YoldaMenuFragment.FORM}, {YoldaMenuFragment.ACCOUNTS, "Gemini", YoldaMenuFragment.FORM},
 						{YoldaMenuFragment.ACCOUNTS, "Xtream Codes", YoldaMenuFragment.FORM}, {YoldaMenuFragment.ABOUT, "Tanı günlüğü", YoldaMenuFragment.LOG}}) {
@@ -5965,7 +5965,7 @@ public class YoldaCarSimTest {
 			shell("settings put global animator_duration_scale 1");
 			me.aap.fermata.ui.view.YoldaCarArt.resetForTest(ctx());
 			me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), true);
-			me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = 1600; // kalkmasın, bakabilelim
+			me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = 2350; // kalkmasın, bakabilelim
 			setCarView("tek");
 			setMirroring(0); // telefon
 			for (int i = 0; i < 2; i++) { // ikincisinde uygulama bellekte
@@ -6018,7 +6018,7 @@ public class YoldaCarSimTest {
 				return null;
 			});
 			if (!intro(false)) fails.add("ayar açılınca örnek oynamadı");
-			android.os.SystemClock.sleep(6500);
+			android.os.SystemClock.sleep(8000);
 			if (intro(false)) fails.add("karşılama kalkmadı");
 		} finally {
 			me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = -1;
@@ -6064,8 +6064,11 @@ public class YoldaCarSimTest {
 			YoldaRadar.ignoreGps = true;
 			rp.edit().putString("trips", new org.json.JSONArray().put(trip(System.currentTimeMillis() - 7_200_000L, 14_200, 91, 0, 0, 0)).toString()).commit();
 			YoldaPlayHistory.add(ctx(), "yolda:test:radyo", "Kral Pop", "Radyo", "https://yolda.invalid/radyo1", 0, 0);
-			for (String[] k : new String[][]{{"870x402", "liquid"}, {"800x384", "metal"}, {"1280x720", "lens"}, {"640x480", "classic"}}) {
+			int paint = 0;
+			for (String[] k : new String[][]{{"870x402", "liquid"}, {"800x384", "metal"}, {"1280x720", "lens"}, {"640x480", "classic"}, {"1024x600", "liquid"}}) {
 				String nm = "arabam_" + k[0] + "_" + k[1];
+				me.aap.fermata.ui.view.YoldaCarArt.setColor(ctx(), paint++ % me.aap.fermata.ui.view.YoldaCarArt.COLORS.length); // her ekranda başka boya
+				YoldaCarCare.setDue(ctx(), "muayene", System.currentTimeMillis() + 7 * 86_400_000L);
 				carSize(k[0]);
 				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
 				setCarView("tek");
@@ -6077,13 +6080,13 @@ public class YoldaCarSimTest {
 				String size = wrongSize(k[0]);
 				if (!size.isEmpty()) fails.add(nm + ": " + size);
 				if (k[1].equals("liquid") || k[1].equals("classic")) {
-					for (int ms : new int[]{260, 800, 1180, 1600, 1950}) {
+					for (int ms : new int[]{400, 880, 1250, 2350, 3020}) {
 						me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = ms;
 						onMain(a -> {
 							a.splashForTest();
 							return null;
 						});
-						android.os.SystemClock.sleep(900);
+						android.os.SystemClock.sleep(2600);
 						shot(nm + "_0acilis" + ms);
 						onMain(a -> {
 							ViewGroup h = a.findViewById(R.id.main_activity);
@@ -6096,7 +6099,7 @@ public class YoldaCarSimTest {
 						a.splashForTest();
 						return null;
 					});
-					android.os.SystemClock.sleep(6000);
+					android.os.SystemClock.sleep(8000);
 					if (onMain(a -> {
 						ViewGroup h = a.findViewById(R.id.main_activity);
 						for (int i = 0; i < h.getChildCount(); i++) if (h.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaCarIntro) return true;
@@ -6111,7 +6114,7 @@ public class YoldaCarSimTest {
 					continue;
 				}
 				String say = onMain(a -> s.textForTest());
-				if (!say.startsWith("Yola hazır | Son yolculuk 14,2 km · 30 dk | Kral Pop")) fails.add(nm + ": yazı " + say);
+				if (!say.startsWith("Yola hazır | Son yolculuk 14,2 km · 30 dk | Kral Pop") || !say.contains("muayene") || !say.contains("bu hafta")) fails.add(nm + ": yazı " + say);
 				String cut = onMain(a -> cutText(s) + small(s));
 				if (!cut.isEmpty()) fails.add(nm + " dururken: " + cut);
 				YoldaRadar.speed = 48;
@@ -6191,6 +6194,7 @@ public class YoldaCarSimTest {
 			ip.edit().remove("idle_clock_min").commit();
 			me.aap.fermata.ui.view.YoldaIdleClock.setNightMode(ctx(), "auto");
 			me.aap.fermata.ui.view.YoldaCarArt.resetForTest(ctx());
+			YoldaCarCare.setDue(ctx(), "muayene", -1);
 			rp.edit().putString("trips", trips).commit();
 			YoldaRadar.ignoreGps = gps;
 			YoldaRadar.speed = -1;

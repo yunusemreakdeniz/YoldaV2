@@ -3196,8 +3196,8 @@ public class NavFragment extends MainActivityFragment {
 		b.setPadding(dp(18), dp(12), dp(14), dp(12));
 		glass(b, 24);
 		FrameLayout top = new FrameLayout(ctx);
-		int ch = Math.max(dp(74), Math.min(Math.round((w - dp(32)) * .62f * .48f), room - dp(96)));
-		int cw = Math.min(Math.round(ch / .48f), Math.round((w - dp(32)) * .64f));
+		int ch = Math.max(dp(74), Math.min(Math.round((w - dp(32)) * .55f * .57f), room - dp(96)));
+		int cw = Math.min(Math.round(ch / .57f), Math.round((w - dp(32)) * .64f));
 		top.addView(new me.aap.fermata.ui.view.YoldaCarView(ctx, me.aap.fermata.ui.view.YoldaCarArt.HERO, true, true), new FrameLayout.LayoutParams(cw, ch, Gravity.END | Gravity.BOTTOM));
 		LinearLayout t = YoldaKit.vbox(ctx);
 		t.addView(YoldaKit.one(ctx, "Vardın", 28, true, 0xFFFFFFFF));

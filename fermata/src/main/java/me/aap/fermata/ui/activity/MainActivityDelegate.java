@@ -656,7 +656,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			yoldaGoHome();
 		}
 		long away = isCarActivity() ? ((carPausedAt > 0) ? (android.os.SystemClock.elapsedRealtime() - carPausedAt) : 0)
-				: ((phonePausedAt > 0) ? (android.os.SystemClock.elapsedRealtime() - phonePausedAt) : 0);
+				: ((phonePausedAt != 0) ? (android.os.SystemClock.elapsedRealtime() - phonePausedAt) : 0);
 		phonePausedAt = 0;
 		if ((away > 0) && !isVideoMode()) yoldaStep("karşılama", () -> carHello(false, away)); // eski ekran yeniden kullanıldı: kurulum çalışmaz
 		carPausedAt = 0;
@@ -3941,6 +3941,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** Yolda açılışı (telefonda ve araçta): Cam Y çizilir, üstünden ışık akar, "Yolda" yazısı ve dalgalar. */
 	private void showYoldaSplash(ConstraintLayout host) {
 		Context ctx = host.getContext();
+		me.aap.fermata.ui.view.YoldaCarArt.warm(ctx);
 		if (carHelloOn(ctx)) {
 			carHello(freshStart, 0);
 			return;
@@ -3991,13 +3992,18 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	/** Karşılamayı şimdi oynatır (açılışta; Ayarlar'da Arabam açılınca da örnek olarak). */
 	public void playCarHello() {
-		if (!carHelloOn(getContext()) || !(getAppActivity().findViewById(R.id.main_activity) instanceof ConstraintLayout host)) return;
+		if (carHelloOn(getContext())) watchCarHello();
+	}
+
+	/** Ayarlar'daki "Karşılamayı izle": Açılışta kapalıyken de oynar. */
+	public void watchCarHello() {
+		if (!(getAppActivity().findViewById(R.id.main_activity) instanceof ConstraintLayout host)) return;
 		for (int i = 0; i < host.getChildCount(); i++) if (host.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaCarIntro) return; // zaten oynuyor
 		if (isCarActivity()) carIntroShown = true;
 		else yoldaSplashShown = true;
 		me.aap.fermata.ui.fragment.YoldaLog.add("Karşılama: " + (isCarActivity() ? "araç" : "telefon"));
 		Context ctx = host.getContext();
-		me.aap.fermata.ui.view.YoldaCarIntro c = new me.aap.fermata.ui.view.YoldaCarIntro(ctx, host);
+		me.aap.fermata.ui.view.YoldaCarIntro c = new me.aap.fermata.ui.view.YoldaCarIntro(ctx);
 		c.setElevation(toIntPx(ctx, 50));
 		host.addView(c, whole());
 		c.play(() -> host.removeView(c));

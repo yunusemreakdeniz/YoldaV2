@@ -1218,8 +1218,8 @@ public final class YoldaScene extends Drawable {
 			if (!behind && YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) { // dar kartta tarih satırlarının arkasında seçilmiyor: jant kalır
 				float a = 1;
 				if (tile || (headH > 0)) { // küçük yerde yalnız araba
-					YoldaCarArt.draw(ctx, c, YoldaCarArt.HERO, 0, 50, 200, a);
-					YoldaCarArt.headlights(c, 0, 50, 200, YoldaCarArt.ratio(ctx, YoldaCarArt.HERO), (float) (.55 + .2 * sin(t * 1.3)) * a);
+					YoldaCarArt.draw(ctx, c, YoldaCarArt.HERO, 0, 50, 176, a);
+					YoldaCarArt.headlights(c, 0, 50, 176, YoldaCarArt.ratio(ctx, YoldaCarArt.HERO), (float) (.55 + .2 * sin(t * 1.3)) * a);
 					return;
 				}
 				double up = 30 + 7 * sin(t * .5), top = 58 - up;

@@ -2019,6 +2019,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		play.setPadding(dp(12), dp(12), dp(12), dp(12));
 		carStage = new me.aap.fermata.ui.view.YoldaCarStage(ctx, play, go);
 		carStage.setVisibility(View.GONE);
+		lastTripAt = 0;
 		carStage.setFeed(this::fillStage);
 		mid.addView(carStage, new FrameLayout.LayoutParams(-1, -1));
 		return oneMid = mid;
@@ -2072,6 +2073,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if ((lastTripAt == 0) || (now - lastTripAt > 60_000)) { // kayıtlar diskte: dakikada bir okunur
 				lastTripAt = now;
 				List<YoldaRadar.TripItem> l = YoldaRadar.tripItems(ctx);
+				List<YoldaDriveCore.TripRec> recs = new ArrayList<>();
+				for (YoldaRadar.TripItem x : l) recs.add(x.rec());
+				int week = YoldaCardStats.week(recs, System.currentTimeMillis()).meters();
+				Object[] care = YoldaCarCare.nearest(ctx, System.currentTimeMillis()); // iki aydan yakınsa
+				boolean soon = (care != null) && ((int) care[1] <= 60);
+				s.setFacts((week < 1000) ? "" : YoldaDriveCore.distText(week), "bu hafta", soon ? YoldaCarCare.left((int) care[1]) : "", soon ? YoldaCarCare.brief((String) care[0]) : "");
 				lastTripText = l.isEmpty() ? "" : ("Son yolculuk " + YoldaDriveCore.distText(l.get(0).rec().meters()) + " · " + YoldaCardStats.elapsed(l.get(0).rec().durationMs()));
 			}
 			line = lastTripText;

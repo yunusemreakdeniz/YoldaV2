@@ -74,6 +74,11 @@ public final class YoldaCarCare {
 		return d + " gün";
 	}
 
+	/** Kalemin tek sözcüklük küçük harfli adı. */
+	static String brief(String name) {
+		return name.startsWith("Trafik") ? "sigorta" : name.startsWith("Yağ") ? "yağ" : name.toLowerCase(new Locale("tr"));
+	}
+
 	public static long due(Context ctx, String key) {
 		return prefs(ctx).getLong(key, -1);
 	}

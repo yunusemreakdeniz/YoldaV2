@@ -22,7 +22,7 @@ import me.aap.fermata.ui.fragment.YoldaRadar;
 
 /**
  * Tek Cam'ın ortası, bir şey çalmıyorken ("Arabam" açıksa): üstte yolculuğun durumu ve son dinleneni sürdüren kapsül, altta
- * araba. Dururken önden, yola çıkınca arkadan görünür. Yalnız durum değişince çizilir; sürekli hareketi yok (pil).
+ * araba. Dururken ışıklı sahnesinde önden görünür, iki yanında haftanın yolu ve yaklaşan bakım; yola çıkınca arkasını döner. Yalnız durum değişince çizilir; sürekli hareketi yok (pil).
  */
 @SuppressLint("ViewConstructor")
 public final class YoldaCarStage extends FrameLayout {
@@ -32,13 +32,14 @@ public final class YoldaCarStage extends FrameLayout {
 
 	private final TextView title, sub, name, note;
 	private final LinearLayout cap, texts;
+	private final LinearLayout[] facts = new LinearLayout[2]; // sol ve sağ altta: sayı, altında ne olduğu
 	private final View play;
 	private final float d;
 	private final RectF car = new RectF();
 	/** Sayfa her saniye yazıları tazelesin. */
 	@Nullable
 	private Runnable feed;
-	private boolean rear, held;
+	private boolean rear;
 	private float turn, brake, wantBrake, flash = 1; // turn 0: önden, 1: arkadan
 	private long last, restAt, brakeUntil, flashAt;
 	private int speed = -1;
@@ -78,6 +79,17 @@ public final class YoldaCarStage extends FrameLayout {
 		cap.setOnClickListener(resume);
 		cap.setFocusable(true);
 		addView(cap, new LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+		for (int i = 0; i < 2; i++) {
+			LinearLayout f = facts[i] = YoldaKit.vbox(ctx);
+			for (int k = 0; k < 2; k++) {
+				TextView v = YoldaKit.one(ctx, "", (k == 0) ? 18 : 13, k == 0, (k == 0) ? 0xFFFFFFFF : 0xFFE0D6D0);
+				v.setGravity((i == 0) ? Gravity.START : Gravity.END);
+				v.setShadowLayer(6 * d, 0, d, 0xF2000000);
+				f.addView(v, side(i));
+			}
+			f.setVisibility(GONE);
+			addView(f, new LayoutParams(-2, -2, Gravity.BOTTOM | ((i == 0) ? Gravity.START : Gravity.END)));
+		}
 		addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, or, ob) -> {
 			if ((r - l) != (or - ol)) post(this::fit);
 		});
@@ -105,6 +117,33 @@ public final class YoldaCarStage extends FrameLayout {
 		}
 	}
 
+	private static LinearLayout.LayoutParams side(int i) {
+		LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+		p.gravity = (i == 0) ? Gravity.START : Gravity.END;
+		return p;
+	}
+
+	/** Arabanın iki yanındaki bilgiler (boş olan görünmez); yolda gizlenir. */
+	public void setFacts(String a, String aName, String b, String bName) {
+		String[][] t = {{a, aName}, {b, bName}};
+		for (int i = 0; i < 2; i++) {
+			put((TextView) facts[i].getChildAt(0), t[i][0]);
+			put((TextView) facts[i].getChildAt(1), t[i][1]);
+			facts[i].setTag(t[i][0].isEmpty() ? null : t[i][0]);
+		}
+		showFacts();
+	}
+
+	private void showFacts() {
+		for (LinearLayout f : facts) {
+			int v = (rear || (f.getTag() == null) || (getWidth() < px(300))) ? GONE : VISIBLE;
+			if (f.getVisibility() != v) {
+				f.setVisibility(v);
+				invalidate();
+			}
+		}
+	}
+
 	private static void put(TextView v, String s) {
 		if (!s.contentEquals(v.getText())) v.setText(s);
 	}
@@ -124,46 +163,17 @@ public final class YoldaCarStage extends FrameLayout {
 		title.setMaxWidth(w - room);
 		sub.setMaxWidth(w - room);
 		texts.setLayoutParams(l);
+		showFacts();
 		invalidate();
-	}
-
-	/** Arabanın ekrandaki yeri (açılış arabayı buraya oturtur); henüz yerleşmediyse null. */
-	@Nullable
-	RectF place(View root) {
-		if (!isShown() || (getWidth() <= 0) || rear) return null;
-		measureCar(false);
-		int[] a = new int[2], b = new int[2];
-		getLocationInWindow(a);
-		root.getLocationInWindow(b);
-		RectF r = new RectF(car);
-		r.offset(a[0] - b[0], a[1] - b[1]);
-		return r;
-	}
-
-	/** Açılıştaki araba yerine oturana dek buradaki çizilmez. */
-	void hold(boolean on) {
-		if (held == on) return;
-		held = on;
-		invalidate();
-	}
-
-	@Nullable
-	static YoldaCarStage find(@Nullable View v) {
-		if (v instanceof YoldaCarStage s) return s.isShown() ? s : null;
-		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
-			YoldaCarStage s = find(g.getChildAt(i));
-			if (s != null) return s;
-		}
-		return null;
 	}
 
 	private void measureCar(boolean back) {
 		float w = getWidth(), h = getHeight(), top = Math.max(texts.getBottom(), 0);
 		int art = back ? YoldaCarArt.BACK : YoldaCarArt.HERO;
 		float q = YoldaCarArt.ratio(getContext(), art), room = h - top - 2 * d;
-		float cw = back ? Math.min(w * .52f, room * .84f / q) : Math.min(w * .94f, (room + px(8)) / q);
-		float bottom = h - (back ? h * .035f : 0);
-		if (!back) bottom = Math.min(bottom, top + (room + cw * q) / 2 + px(4)); // alan yüksekse ortada
+		float foot = 1 + YoldaCarArt.FOOT, cw = back ? Math.min(w * .52f, room * .84f / q) : Math.min(w * .70f, (room + px(12)) / (q * foot)); // iki yanda bilgilere yer
+		float bottom = h - (back ? h * .035f : (cw * q * YoldaCarArt.FOOT + d));
+		if (!back) bottom = Math.min(bottom, top + (room + cw * q * foot) / 2 - cw * q * YoldaCarArt.FOOT); // alan yüksekse ortada
 		car.set((w - cw) / 2, bottom - cw * q, (w + cw) / 2, bottom);
 	}
 
@@ -193,6 +203,7 @@ public final class YoldaCarStage extends FrameLayout {
 		wantBrake = (rear && ((sp <= REST) || (now < brakeUntil))) ? 1 : 0;
 		if ((was != rear) || (bw != wantBrake)) {
 			last = SystemClock.uptimeMillis();
+			showFacts();
 			invalidate();
 		}
 	}
@@ -232,7 +243,6 @@ public final class YoldaCarStage extends FrameLayout {
 	@Override
 	protected void onDraw(@NonNull Canvas c) {
 		super.onDraw(c);
-		if (held) return;
 		long now = SystemClock.uptimeMillis();
 		float dt = Math.min(.1f, (now - last) / 1000f);
 		last = now;
@@ -244,9 +254,7 @@ public final class YoldaCarStage extends FrameLayout {
 		Context ctx = getContext();
 		if (turn < 1) {
 			measureCar(false);
-			float a = 1 - turn, cw = car.width() * (1 - .06f * turn);
-			YoldaCarArt.draw(ctx, c, YoldaCarArt.HERO, car.centerX(), car.bottom, cw, a);
-			YoldaCarArt.headlights(c, car.centerX(), car.bottom, cw, YoldaCarArt.ratio(ctx, YoldaCarArt.HERO), a * (.72f + .9f * flash));
+			YoldaCarArt.podium(ctx, c, car.centerX(), car.bottom, car.width() * (1 - .06f * turn), 1 - turn, .72f + .9f * flash);
 		}
 		if (turn > 0) {
 			measureCar(true);
@@ -268,6 +276,10 @@ public final class YoldaCarStage extends FrameLayout {
 
 	@VisibleForTesting
 	public String textForTest() {
-		return title.getText() + " | " + sub.getText() + " | " + ((cap.getVisibility() == VISIBLE) ? (name.getText() + " | " + note.getText()) : "-");
+		return title.getText() + " | " + sub.getText() + " | " + ((cap.getVisibility() == VISIBLE) ? (name.getText() + " | " + note.getText()) : "-") + fact(0) + fact(1);
+	}
+
+	private String fact(int i) {
+		return (facts[i].getVisibility() != VISIBLE) ? "" : (" | " + ((TextView) facts[i].getChildAt(0)).getText() + " " + ((TextView) facts[i].getChildAt(1)).getText());
 	}
 }
