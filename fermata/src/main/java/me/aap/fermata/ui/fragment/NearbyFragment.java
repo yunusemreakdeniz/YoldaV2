@@ -103,9 +103,9 @@ public class NearbyFragment extends MainActivityFragment {
 		boolean works = ROADWORKS.equals(mode); // yol çalışmaları: bulunduğun yerin 30 km çevresi
 		boolean charger = CHARGER.equals(mode) || works;
 		String dest = charger ? null : destination(ctx);
-		double[] me = YoldaGuide.here(ctx);
-		double la = (me == null) ? Double.NaN : me[0], lo = (me == null) ? Double.NaN : me[1];
-		if (charger && (me != null)) YoldaGuide.refresh(ctx, () -> {
+		double[] at0 = YoldaGuide.here(ctx);
+		double la = (at0 == null) ? Double.NaN : at0[0], lo = (at0 == null) ? Double.NaN : at0[1];
+		if (charger && (at0 != null)) YoldaGuide.refresh(ctx, () -> {
 			if (isAdded() && !isHidden()) load();
 		});
 		if (!charger && (dest == null)) {
