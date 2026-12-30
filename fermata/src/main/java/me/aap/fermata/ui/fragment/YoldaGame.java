@@ -40,14 +40,14 @@ import me.aap.utils.app.App;
  * Oyun: bütün ekranı kaplayan katman. Oyunun kendisi assets/oyun içinde (kaynağı deponun oyun klasöründe); ağa hiç
  * çıkmaz, dosyalar uygulamanın içinden verilir.
  * <p>
- * Araç ekranında: araba gidiyorsa dokunma istemeyen, arabanın hızıyla akan sakin sahne; duruyorsa oyunun kendisi.
+ * Araç ekranında: araba gidiyorsa oyun arabanın gerçek hızıyla akar ve dokunma istemez; duruyorsa oyunun kendisi.
  * Telefonda: oyunun kendisi. Araç ekranı bağlı ve araba duruyorsa telefon direksiyon olur, oyun araç ekranında oynanır;
- * araba giderken oyun telefonda kalır.
+ * araba giderken yolcu telefondan şerit değiştirir, hız arabanındır.
  */
 @SuppressLint("ViewConstructor")
 public final class YoldaGame extends FrameLayout {
 	private static final String HOST = "appassets.androidplatform.net", ROOT = "/oyun/";
-	/** Bu hızın üstünde araç ekranında oyun oynanmaz (sahne sakin olana döner). */
+	/** Bu hızın üstünde araç ekranında dokunarak oynanmaz; oyun gerçek hızla akar, yolcu telefondan yönetir. */
 	static final int MOVING_KMH = 8;
 	private static final long SPEED_KEEP_MS = 3 * 60_000L;
 
@@ -362,7 +362,6 @@ public final class YoldaGame extends FrameLayout {
 					open.close();
 					return;
 				}
-				if (k.equals("basla") && (speed() >= MOVING_KMH)) return; // araba giderken oyun telefonda kalır
 				YoldaGame g = show(c);
 				if (g != null) g.command(k, (v == null) ? "" : v);
 			});

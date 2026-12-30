@@ -4899,6 +4899,12 @@ public class YoldaCarSimTest {
 			assertTrue("Araba giderken sakin sahneye geçmedi", canli);
 			assertTrue("Gösterge arabanın hızını göstermeli: " + oyunJs("document.getElementById('hz').textContent"),
 					waitFor(60_000, () -> oyunJs("document.getElementById('hz').textContent").matches("\"(5[7-9]|6[0-2])\"")));
+			// yolcu telefondan yönetir: araç ekranı bunu görür, hız arabanınki kalır
+			oyunJs("window.dt=setInterval(()=>yolda.gir(-0.4,0,1,0),150);1");
+			boolean yolcu = waitFor(30_000, () -> oyunJs("document.getElementById('cy').textContent").contains("yolcu"));
+			shot("oyun_yolcu");
+			oyunJs("clearInterval(window.dt)");
+			assertTrue("Yolcunun joystick'i araç ekranına ulaşmadı", yolcu);
 			onMain(a -> {
 				a.onBackPressed();
 				return null;

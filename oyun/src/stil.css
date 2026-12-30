@@ -54,3 +54,4 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .ici .hizb2,.ici.canli .hizb,.uzak .yonl,.uzak .ped{visibility:hidden}.ici .har2{display:none}
 .don{height:48px;padding:0 18px 0 13px;gap:7px;font-weight:700;white-space:nowrap}
 @media(orientation:landscape){.dik{flex-direction:row;gap:10px}.hud .ust{align-items:flex-start}}
+.jk{position:relative;width:min(60vh,250px);height:min(60vh,250px);border-radius:50%;margin:0 auto 10px;touch-action:none;pointer-events:auto}.jk em{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff,#dbe5ee 55%,#a9b8c6);box-shadow:0 10px 24px rgba(0,0,0,.45);pointer-events:none}.jk i{position:absolute;inset:auto;top:0!important;bottom:0!important;height:auto;margin:0;display:flex;align-items:center;opacity:.7}.jk i.l{left:12px}.jk i.r{right:12px}.kumanda.cl .ort{justify-content:center}.kumanda.cl .ort .bos{display:none}
