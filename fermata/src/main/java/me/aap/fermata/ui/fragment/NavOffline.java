@@ -122,7 +122,7 @@ final class NavOffline {
 		String title = known ? name : name.isEmpty() ? "Konum bekleniyor" : name;
 		YoldaKit.add(l, YoldaKit.row(ctx, R.drawable.yi_place, YoldaMap.glow(ctx), title, "Başka yer seç: şehir yaz ya da haritaya basılı tut", YoldaKit.chevron(ctx),
 				v -> nav.pickArea()), 2);
-		if (!here) YoldaKit.add(l, YoldaKit.pill(ctx, "Bulunduğum yer", YoldaKit.Kind.GHOST, R.drawable.yi_locate, v -> {
+		if (!here) YoldaKit.add(l, YoldaKit.pill(ctx, "Bulunduğum yeri seç", YoldaKit.Kind.GHOST, R.drawable.yi_locate, v -> {
 			here = true;
 			name = "";
 			lat = lon = Double.NaN;
