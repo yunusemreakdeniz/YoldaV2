@@ -38,6 +38,17 @@ public class YoldaGameTest {
 		assertEquals("Dururken kesilirse bilinmiyor", -1, YoldaGame.keepSpeed(3, 1000));
 	}
 
+	@Test
+	public void gercekDonusOyunaGecer() {
+		assertEquals("Sağa", 10, YoldaGame.turn(80, 90, 1000), .01);
+		assertEquals("Sola", -10, YoldaGame.turn(90, 80, 1000), .01);
+		assertEquals("Kuzeyden geçerken", 6, YoldaGame.turn(357, 3, 1000), .01);
+		assertEquals("Kuzeyden sola", -6, YoldaGame.turn(3, 357, 1000), .01);
+		assertEquals("Yön yok", 0, YoldaGame.turn(-1, 90, 1000), 0);
+		assertEquals("Ara uzun (tünel)", 0, YoldaGame.turn(10, 90, 9000), 0);
+		assertEquals("Sıçrama sınırlı", 45, YoldaGame.turn(0, 170, 1000), .01);
+	}
+
 	/** Oyunun istediği bütün dosyalar pakette ve toplamı küçük (uygulama şişmesin). */
 	@Test
 	public void dosyalarEksiksizVeKucuk() {

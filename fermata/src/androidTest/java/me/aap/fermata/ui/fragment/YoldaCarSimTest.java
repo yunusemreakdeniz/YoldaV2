@@ -4899,12 +4899,21 @@ public class YoldaCarSimTest {
 			assertTrue("Araba giderken sakin sahneye geçmedi", canli);
 			assertTrue("Gösterge arabanın hızını göstermeli: " + oyunJs("document.getElementById('hz').textContent"),
 					waitFor(60_000, () -> oyunJs("document.getElementById('hz').textContent").matches("\"(5[7-9]|6[0-2])\"")));
-			// yolcu telefondan yönetir: araç ekranı bunu görür, hız arabanınki kalır
-			oyunJs("window.dt=setInterval(()=>yolda.gir(-0.4,0,1,0),150);1");
-			boolean yolcu = waitFor(30_000, () -> oyunJs("document.getElementById('cy').textContent").contains("yolcu"));
+			// araba sağa dönüyor: oyundaki yol da sağa kıvrılır, direksiyon döner
+			YoldaGame.turnForTest = 9;
+			android.os.SystemClock.sleep(6000);
+			shot("oyun_canli_donus");
+			YoldaGame.turnForTest = 0;
+			// yolcu telefondan başlatır: araba giderken de istediği gibi oynar; bırakınca ekran yine arabayı izler
+			oyunJs("window.dt=setInterval(()=>yolda.gir(0,0,1,0),200);yolda.komut('basla','')");
+			boolean yolcu = oyunBekle("oyun", 240_000);
+			android.os.SystemClock.sleep(8000);
+			String hal = oyunJs("yolda.durum()");
 			shot("oyun_yolcu");
 			oyunJs("clearInterval(window.dt)");
-			assertTrue("Yolcunun joystick'i araç ekranına ulaşmadı", yolcu);
+			assertTrue("Yolcu araba giderken oynayamadı", yolcu);
+			assertTrue("Yolcu oynarken oyun arabayı izlemeye döndü: " + hal, hal.contains("oyun"));
+			assertTrue("Yolcu bırakınca ekran arabayı izlemeli", oyunBekle("canli", 240_000));
 			onMain(a -> {
 				a.onBackPressed();
 				return null;

@@ -40,14 +40,14 @@ import me.aap.utils.app.App;
  * Oyun: bütün ekranı kaplayan katman. Oyunun kendisi assets/oyun içinde (kaynağı deponun oyun klasöründe); ağa hiç
  * çıkmaz, dosyalar uygulamanın içinden verilir.
  * <p>
- * Araç ekranında: araba gidiyorsa oyun arabanın gerçek hızıyla akar ve dokunma istemez; duruyorsa oyunun kendisi.
- * Telefonda: oyunun kendisi. Araç ekranı bağlı ve araba duruyorsa telefon direksiyon olur, oyun araç ekranında oynanır;
- * araba giderken yolcu telefondan şerit değiştirir, hız arabanındır.
+ * Araç ekranında: araba gidiyorsa oyun arabanın gerçek hızını, frenini ve dönüşlerini izler, dokunma istemez; duruyorsa
+ * oyunun kendisi. Telefonda: oyunun kendisi. Araç ekranı bağlıysa telefon joystick olur; yolcu araç ekranında istediği
+ * gibi oynar (araba giderken de), bırakınca ekran yine arabayı izler.
  */
 @SuppressLint("ViewConstructor")
 public final class YoldaGame extends FrameLayout {
 	private static final String HOST = "appassets.androidplatform.net", ROOT = "/oyun/";
-	/** Bu hızın üstünde araç ekranında dokunarak oynanmaz; oyun gerçek hızla akar, yolcu telefondan yönetir. */
+	/** Bu hızın üstünde araç ekranında dokunarak oynanmaz; oyun arabayı izler, yolcu telefondan oynar. */
 	static final int MOVING_KMH = 8;
 	private static final long SPEED_KEEP_MS = 3 * 60_000L;
 
@@ -62,6 +62,8 @@ public final class YoldaGame extends FrameLayout {
 	static volatile String rolForTest;
 	@VisibleForTesting
 	static volatile int speedForTest = -1;
+	@VisibleForTesting
+	static volatile float turnForTest;
 
 	private final MainActivityDelegate a;
 	private final boolean car, passenger;
@@ -78,6 +80,24 @@ public final class YoldaGame extends FrameLayout {
 			if (!isAttachedToWindow()) return;
 			if (ready) js("yolda.arac(" + speed() + ",'" + sky(YoldaWeather.cachedNow()) + "','" + time() + "')");
 			postDelayed(this, 1000);
+		}
+	};
+	private double lastHeading = -1;
+	private long lastFix;
+	/** Araç ekranında: her yeni konumda gerçek hız ve dönüş, oyundaki araba aynı hareketi yapsın. */
+	private final Runnable move = new Runnable() {
+		@Override
+		public void run() {
+			if (!isAttachedToWindow()) return;
+			long fix = (speedForTest >= 0) ? SystemClock.elapsedRealtime() : YoldaRadar.fixAt;
+			if (ready && (fix != 0) && (fix != lastFix)) {
+				double h = YoldaRadar.heading;
+				float t = (speedForTest >= 0) ? turnForTest : turn(lastHeading, h, fix - lastFix);
+				lastHeading = h;
+				lastFix = fix;
+				js(String.format(Locale.ROOT, "yolda.hareket(%d,%.1f)", speed(), t));
+			}
+			postDelayed(this, 250);
 		}
 	};
 	/** Telefon direksiyonken araç ekranındaki yarışın durumu telefona yansır. */
@@ -169,6 +189,7 @@ public final class YoldaGame extends FrameLayout {
 		}
 		if ((web == null) && !failed) load();
 		post(second);
+		if (car) post(move);
 		if (passenger) post(mirror);
 	}
 
@@ -176,6 +197,7 @@ public final class YoldaGame extends FrameLayout {
 	protected void onDetachedFromWindow() {
 		super.onDetachedFromWindow();
 		removeCallbacks(second);
+		removeCallbacks(move);
 		removeCallbacks(mirror);
 		WebView w = web;
 		web = null;
@@ -326,6 +348,13 @@ public final class YoldaGame extends FrameLayout {
 			return lastSpeed;
 		}
 		return keepSpeed(lastSpeed, now - lastSpeedAt);
+	}
+
+	/** İki konum arasındaki dönüş: derece/sn, sağa artı. Yön bilinmiyorsa ya da ara uzunsa 0. */
+	static float turn(double from, double to, long ms) {
+		if ((from < 0) || (to < 0) || (ms < 200) || (ms > 4000)) return 0;
+		double d = (to - from + 540) % 360 - 180;
+		return (float) Math.max(-45, Math.min(45, d * 1000 / ms));
 	}
 
 	static int keepSpeed(int last, long ageMs) {

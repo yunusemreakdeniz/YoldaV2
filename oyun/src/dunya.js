@@ -1,5 +1,9 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+/** Canlı sürüşte yol gerçek yol gibi kıvrılır: ileri uzaklığa göre yana kaydırma. Katsayılar bakış matrisinin boş iki gözünde taşınır, her malzeme aynı anda görür. */
+export const KIVIR = 'if(projectionMatrix[2][3]<-.5){float kb=projectionMatrix[3][0],kc=projectionMatrix[3][1],kz=clamp(KZ-4.,0.,150.);gl_Position.x+=projectionMatrix[0][0]*kz*kz*(kb+kc*kz)-kb;gl_Position.y-=kc;}';
+T.ShaderChunk.project_vertex += '\n' + KIVIR.replace('KZ', '-mvPosition.z');
 let seed = 7;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const rr = (a, b) => a + (b - a) * rnd();
@@ -432,7 +436,7 @@ nn=normalize(sag*position.x*1.5+d*.75+vec3(0.,.25+position.y*.6,0.));return sag*
 			c3.putImageData(im, 0, 0);
 			const n2 = tx(c3, 0, 1), sg2 = new T.PlaneGeometry(2500, 2500, 190, 190).rotateX(-Math.PI / 2), sp = sg2.attributes.position, dp = new Float32Array(sp.count); for (let i = 0; i < sp.count; i++) dp[i] = -10 - p.getY(i); sg2.setAttribute('dp', new T.BufferAttribute(dp, 1));
 			const su = {n: {value: n2}, t: {value: 0}, m: {value: foto || null}, q: {value: new T.Vector3(Math.atan2(sun.z, sun.x), hava !== 'acik' ? .467 : saat === 'aksam' ? .612 : .595, fk)}, hz: {value: hor}, ug: {value: gunes}, sc: {value: new T.Color(S.s).multiplyScalar((1 - grey) * (nt ? .25 : 1))}, dr: {value: new T.Color(nt ? 0x020a12 : saat === 'aksam' ? 0x0a2c45 : 0x04395e)}, sg: {value: new T.Color(nt ? 0x06202a : saat === 'aksam' ? 0x2a7f86 : 0x2fc0bd)}, ay: {value: (nt ? .12 : saat === 'aksam' ? .55 : .9) * (1 - grey * .4)}, fd: {value: scene.fog.density}, ka: {value: foto ? 1 : 0}};
-			const deniz = new T.ShaderMaterial({uniforms: su, vertexShader: 'attribute float dp;varying vec3 w;varying float d;void main(){d=dp;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+			const deniz = new T.ShaderMaterial({uniforms: su, vertexShader: 'attribute float dp;varying vec3 w;varying float d;void main(){d=dp;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);' + KIVIR.replace('KZ', '-(viewMatrix*vec4(w,1.)).z') + '}',
 				fragmentShader: `uniform sampler2D n,m;uniform float t,ay,fd,ka;uniform vec3 q,hz,ug,sc,dr,sg;varying vec3 w;varying float d;
 vec3 gok(vec3 v){v.y=abs(v.y);v=normalize(v);float e=asin(clamp(v.y,0.,1.))*57.29578;vec3 c=hz;if(ka>.5){c=texture2D(m,vec2((atan(v.z,v.x)-q.x)/6.2831853+q.y,1.-(90.-e)/93.6)).rgb;c=c*(.85+.9*c*c)*q.z;}return mix(hz,c,smoothstep(0.,.16,v.y));}
 void main(){vec3 V=cameraPosition-w;float D=length(V);V/=D;vec2 p=w.xz;
@@ -470,5 +474,5 @@ vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;a=${k ? '.95' : 'mix
 		m.frustumCulled = false; m.renderOrder = 9; scene.add(m);
 		up.push((t, c, p, v) => { u.t.value = t; u.c.value.copy(c); if (v) u.v.value.copy(v); });
 	}
-	return {Y, up, wet, nt, snow, tk};
+	return {Y, up, wet, nt, snow, tk, gok: sky};
 }

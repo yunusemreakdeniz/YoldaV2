@@ -76,7 +76,7 @@ export class Oyun {
 		const w = this.w = kur(s, H, o.hava, o.saat, this.ren), Y = this.Y = w.Y, lamp = w.nt || o.hava !== 'acik' ? 1 : .25;
 		this.H = H; this.t = 0; this.ex = w.nt ? 1.15 : w.snow ? 1.9 : o.saat === 'aksam' ? 1.75 : o.hava === 'acik' ? 1.45 : 1.6;
 		const lane = i => H.lanes === 4 ? [1.75, 5.25][i % 2] : H.w / 4;
-		this.cars = []; this.serit = lane(0); this.gecis = 0;
+		this.cars = []; this.serit = lane(0);
 		const add = (c, d) => { c.rotation.order = 'YXZ'; s.add(c); this.cars.push(Object.assign({c, s: 0, x: 0, v: 0, psi: 0, st: 0, roll: 0, spin: 0, lap: 0}, d)); };
 		const s0 = o.s ?? 60;
 		this.tut = TUTUS[H.ad === 'Kar geçidi' ? 'kar' : o.hava]; this.guc = .35; this.gucta = 0; this.arka = 0; this.puan = 0; this.kat = 1; this.temiz = 0; this.yolu = 0; this.sure = 0; this.turlar = []; this.turSay = o.tur || 2; this.bitis = null; this.carpma = 0;
@@ -96,7 +96,7 @@ export class Oyun {
 			const L = this.far = new T.SpotLight(0xf3f6ff, w.tk ? 260 : 620, 95, .46, .75, 1.5); s.add(L, L.target);
 			const e = this.stop = new T.PointLight(0xff2418, 1.6, 6, 1.8); s.add(e);
 		} else this.far = this.stop = null;
-		this.cp = null; this.fov = 58; this.kp = null;
+		this.cp = null; this.fov = 58; this.kp = null; this.kr = 0; this.ya = null; this.gen = false; this.kurt = 0; this.tikan = 0;
 		this.mapFit(); this.kamera(o.cam);
 	}
 
@@ -108,7 +108,7 @@ export class Oyun {
 
 	/** Sürücünün gözü: baş arabayla gider, yatış ve frenleme yumuşar, bakış viraja döner. */
 	goz(m, dt) {
-		const b = this.cam, u = m.c.userData, V = T.Vector3; m.c.updateMatrixWorld(true); const f = 1 - Math.exp(-dt * 5); this.ga = lp(this.ga || 0, cl(m.a || 0, -9, 6), f); this.gv = lp(this.gv || 0, cl(this.Y.k * 24, -.28, .28), 1 - Math.exp(-dt * 2.2));
+		const b = this.cam, u = m.c.userData, V = T.Vector3; m.c.updateMatrixWorld(true); const f = 1 - Math.exp(-dt * 5); this.ga = lp(this.ga || 0, cl(m.a || 0, -9, 6), f); this.gv = lp(this.gv || 0, cl((this.o.canli ? this.kr || 0 : this.Y.k) * 24, -.28, .28), 1 - Math.exp(-dt * 2.2));
 		b.position.copy(u.tilt.localToWorld(new V(GOZ[0] + m.roll * .25, GOZ[1], GOZ[2] - this.ga * .003))); b.up.set(0, 1, 0);
 		b.lookAt(u.tilt.localToWorld(new V(GOZ[0] - .62 + this.gv * 4, GOZ[1] - .34 - this.ga * .006, 5))); const fv = b.aspect > 1.4 ? 50 : 62; if (b.fov !== fv) { b.fov = fv; b.updateProjectionMatrix(); }
 		this.kp.don.rotation.z = lp(this.kp.don.rotation.z, m.st * (this.o.canli ? .7 : 1.2), 1 - Math.exp(-dt * 10));
@@ -140,16 +140,27 @@ export class Oyun {
 		if (this.carpma) this.carpma = Math.max(0, this.carpma - dt);
 	}
 
-	/** Canlı sürüş: arabalar gerçek hıza göre dizilir. Yolcu oynuyorsa biraz yavaş giderler (sollanır), oynamıyorsa önümüzde aynı hızda akarlar. */
+	/** Canlı sürüş: öndekiler gerçek hıza göre aralık bırakır; sen yavaşlayınca yavaşlar, durunca dururlar. */
 	trafik() {
-		const m = this.cars[0], L = this.Y.L, on = this.o.yolcu; let i = 0;
+		const m = this.cars[0], L = this.Y.L, ar = 9 + m.v * 1.5, on = []; let i = 0;
 		for (const c of this.cars) {
-			if (c.me) continue; const d = (c.s - m.s + L * 1.5) % L - L / 2; i++;
-			if (c.ters) { c.vt = Math.max(7, Math.min(28, m.v * .85)); if (on && d < -70) { c.s = (m.s + 420 + i * 90) % L; c.v = c.vt; } continue; }
-			c.vt = on ? m.v * (.70 + (i * 7 % 5) * .035) : m.v + (d > 0 && d < 34 ? 3 : d > 90 ? -1.5 : 0);
-			if (on && c.on > 0 && d <= 0 && d > -30) { this.gecis = (this.gecis || 0) + 1; this.puan += 50 * this.kat; this.olay?.('gec', this.gecis); }
-			c.on = d; if (d < -60 || d > 620) { c.s = (m.s + (on ? 170 + i * 62 : 60 + i * 55)) % L; c.v = m.v * .8; c.on = 1; c.x = c.tx; }
+			if (c.me) continue; const d = c.d = (c.s - m.s + L * 1.5) % L - L / 2; i++;
+			if (c.ters) { c.vt = cl(m.v * .85, 7, 28); if (d < -70) { c.s = (m.s + 380 + i * 80) % L; c.v = c.vt; } continue; }
+			if (d < -45 || d > 700) { c.s = (m.s + 200 + i * 28) % L; c.v = m.v; c.d = 200 + i * 28; c.x = c.tx; } if (c.d > 0) on.push(c); else c.vt = Math.max(0, m.v - 1);
 		}
+		on.sort((a, b) => a.d - b.d).forEach((c, n) => { const h = ar * (1 + n * 1.25); c.vt = m.v < .8 && c.d < h + 14 ? 0 : Math.max(0, m.v + cl((h - c.d) * .16, -3.5, 4)); });
+	}
+
+	/** Görüntüdeki yol: oyunun kendi virajı silinir, yerine gerçek dönüş konur. */
+	kivir() {
+		const e = this.cam.projectionMatrix.elements; let b = 0, c = 0;
+		if (this.o?.canli && this.mod !== 'garaj') {
+			const Y = this.Y, m = this.cars[0], p = Y.at(m.s, m.x, new T.Vector3()), a = Y.yaw, tx = Math.sin(a), tz = Math.cos(a), f = z => { const q = Y.at(m.s + z, m.x, new T.Vector3()).sub(p), i = Math.max(z * .5, q.x * tx + q.z * tz); return [i, (-.5 * (this.kr || 0) * i * i - (-q.x * tz + q.z * tx)) / (i * i)]; }, [z1, g1] = f(55), [z2, g2] = f(135);
+			c = (g2 - g1) / Math.max(20, z2 - z1); b = g1 - c * z1;
+			const g = this.w.gok; if (g) { if (this.ya != null) { let d = a - this.ya; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d; } g.rotation.y -= (this.kr || 0) * m.v * (this.kdt || 0); this.ya = a; }
+			const gen = Math.abs(150 * 150 * (b + c * 150)) > 14; if (gen !== this.gen) { this.gen = gen; this.sc.traverse(o => { if (o.isMesh && (o.kes ??= o.frustumCulled)) o.frustumCulled = !gen; }); }
+		}
+		e[12] = b; e[13] = c;
 	}
 
 	/** Araba sıra numaraları, öndekinden arkaya. */
@@ -157,7 +168,21 @@ export class Oyun {
 
 	sira() { const m = this.cars[0]; return 1 + this.cars.filter(c => !c.me && !c.ters && c.s + c.lap * this.Y.L > m.s + m.lap * this.Y.L).length; }
 
+	/** Takılan araba kendi şeridine, yola dönük ve hareketli bırakılır; kısa süre kimseye çarpmaz. */
+	kurtar() {
+		const m = this.cars[0], k = this.kime; m.x = this.mod === 'yaris' ? cl(m.x, -this.H.w * .25, this.H.w * .25) : this.serit; m.psi = m.kay = m.st = 0; m.v = Math.max(m.v, 9); m.hay = 2.6; this.kurt = this.tikan = this.carpma = 0; this.kime = null;
+		if (k) { k.s = (m.s - 16 + this.Y.L) % this.Y.L; k.x = k.tx; k.psi = 0; k.v = k.vt; } this.cp = null; this.olay?.('kurtar');
+	}
+
+	/** Çarpışınca ya da gaza basıldığı halde gidemeyince kendiliğinden kurtarır. */
+	takili(dt) {
+		const m = this.cars[0]; if (m.hay > 0) m.hay -= dt; if (this.hal !== 'sur' || this.o.canli || this.o.auto) return;
+		if (this.kurt > 0 && (this.kurt -= dt) <= 0) { this.kurtar(); return; }
+		this.tikan = m.v < 2.2 && this.in.gas && !this.in.fren && this.sure > 3 ? this.tikan + dt : 0; if (this.tikan > 1.6) this.kurtar();
+	}
+
 	step(dt) {
+		this.takili(dt);
 		this.t += dt; this.akis(dt); const bekle = this.hal === 'geri', bitti = this.hal === 'bitti', me = this.cars[0], mp = me.s + me.lap * this.Y.L;
 		const Y = this.Y, H = this.H, race = this.mod === 'yaris', auto = this.o.auto;
 		for (const c of this.cars) {
@@ -165,12 +190,12 @@ export class Oyun {
 			const k = Y.k * dir; let w, a;
 			let kk = 0; for (let j = 0; j < 9; j++) kk = Math.max(kk, Math.abs(Y.K[(Math.floor(c.s / Y.d) + dir * j * 4 + Y.N * 9) % Y.N]));
 			if (bekle) { c.v = 0; c.a = 0; continue; }
-			if (c.me && this.o.canli) { // hız arabanın gerçek hızı; yol kendiliğinden izlenir, yolcu yalnız sağa sola alır
-				const on = this.o.yolcu; c.st = lp(c.st, on ? this.in.steer : 0, 1 - Math.exp(-dt * 6)); const pd = on ? -c.st * Math.min(.17, 4.4 / Math.max(4, c.v)) * cl(c.v / 4, 0, 1) : cl((c.x - (this.o.tx ?? c.tx0 ?? (c.tx0 = c.x))) * .07, -.1, .1);
-				w = k * c.v + (pd - c.psi) * 4; a = cl(((this.o.hiz ?? 0) - c.v) * 1.3, -9, 7); if (!on) c.st = lp(c.st, cl(-w * Math.max(6, c.v) / 14, -.6, .6), .2);
+			if (c.me && this.o.canli) { // hız, fren ve dönüş gerçek arabanın; yol onun döndüğü kadar kıvrılır
+				const o = this.o; o.dn = lp(o.dn || 0, o.don || 0, 1 - Math.exp(-dt * 2.4)); o.don = (o.don || 0) * Math.exp(-dt * .25); this.kr = lp(this.kr || 0, c.v > 1.5 ? cl(o.dn / Math.max(3, c.v), -.024, .024) : 0, 1 - Math.exp(-dt * 4));
+				w = k * c.v + (cl((c.x - (o.tx ?? c.tx0 ?? (c.tx0 = c.x))) * .07, -.1, .1) - c.psi) * 4; a = cl(((o.hiz ?? 0) - c.v) * 1.6, -9, 7); c.st = lp(c.st, cl(-this.kr * 70, -1.5, 1.5), 1 - Math.exp(-dt * 8));
 			} else if (c.me && !auto && !bitti) {
 				c.st = lp(c.st, this.in.steer, 1 - Math.exp(-dt * 7));
-				const ist = -c.st * Math.min(1.15, 13.5 / Math.max(6, c.v)) * cl(c.v / 5, 0, 1), enc = 10.8 * this.tut * (1 - this.in.fren * .25) / Math.max(5, c.v), as = Math.abs(ist) / enc;
+				const ist = -c.st * Math.min(1.15, 13.5 / Math.max(6, c.v)) * cl(c.v / 5, 0, 1) + k * c.v * (race ? .35 : .85) * (1 - Math.min(1, Math.abs(c.st) * 1.6)), /* joystick ortadayken araba yolu izler */ enc = 10.8 * this.tut * (1 - this.in.fren * .25) / Math.max(5, c.v), as = Math.abs(ist) / enc;
 				w = as > 1 ? Math.sign(ist) * enc * 1.04 : ist; c.kay = lp(c.kay || 0, as > 1 ? Math.sign(ist) * Math.min(.42, (as - 1) * .55 + this.in.fren * .12) : 0, 1 - Math.exp(-dt * (as > 1 ? 3.2 : 4.5))); c.v -= Math.abs(c.kay) * 5.5 * dt;
 				a = this.in.gas * (7.6 + this.gucta * 5.5) * (1 - c.v / (race ? 45 + this.gucta * 7 + this.arka * 2 : 47)) - this.in.fren * 12 - .25 - (this.in.gas || this.in.fren ? 0 : 1.1);
 				if (!race) a = Math.min(a, (this.limit / 3.6 - c.v) * 1.4); // hız sınırlayıcı: sürüşte sınır aşılmaz
@@ -186,27 +211,27 @@ export class Oyun {
 			c.x -= Math.sin(c.psi) * c.v * dt * dir; c.s += Math.cos(c.psi) * c.v * dt * dir;
 			const lim = H.w / 2 - (this.w.tk ? 1.05 : .4); c.dis = Math.abs(c.x) > lim - .05; if (Math.abs(c.x) > lim) { c.x = Math.sign(c.x) * lim; c.psi *= .3; if (c.me && !auto) c.v *= Math.exp(-dt * 1.4); }
 			if (c.s > Y.L) { c.s -= Y.L; c.lap++; } else if (c.s < 0) c.s += Y.L;
-			c.spin += c.v * dt / .325; c.roll = lp(c.roll, cl(-w * c.v * .0052, -.07, .07), 1 - Math.exp(-dt * 6));
+			c.spin += c.v * dt / .325; c.roll = lp(c.roll, cl(-(c.me && this.o.canli ? this.kr * c.v : w) * c.v * .0052, -.07, .07), 1 - Math.exp(-dt * 6));
 		}
 		for (let i = 0; i < this.cars.length; i++) for (let j = i + 1; j < this.cars.length; j++) { // çarpışma
 			const a = this.cars[i], b = this.cars[j], d = (b.s - a.s + Y.L * 1.5) % Y.L - Y.L / 2, x = b.x - a.x;
-			if (Math.abs(d) < 4.6 && Math.abs(x) < 1.85) { if (this.o.canli) { const p = (1.86 - Math.abs(x)) / 2 * (Math.sign(x) || 1); if (a.me || b.me) { if (!this.carpma && this.o.yolcu) this.olay?.('carp'); this.carpma = .5; } a.x -= p * .35; b.x += p * .9; continue; }
-				if ((a.me || b.me) && !this.carpma && Math.abs(a.v - b.v) + (a.ters !== b.ters ? 9 : 0) > 3) { this.carpma = 1; this.olay?.('carp'); } if (4.6 - Math.abs(d) < (1.85 - Math.abs(x)) * 2) { const f = d > 0 ? a : b, o = f === a ? b : a; if (a.ters !== b.ters) { a.v *= .5; b.v *= .5; } else { const v = f.v; f.v = Math.min(f.v, o.v * .92); o.v = Math.max(o.v, v * .9); } f.s -= (4.6 - Math.abs(d)) * (f.ters ? -1 : 1) * .5; } else { const p = (1.85 - Math.abs(x)) / 2 * (Math.sign(x) || 1); a.x -= p; b.x += p; } }
+			if (Math.abs(d) < 4.6 && Math.abs(x) < 1.85) { if (a.hay > 0 || b.hay > 0) continue; if (this.o.canli) { const f = a.me ? b : b.me ? a : d > 0 ? a : b; f.x += (f === b ? 1 : -1) * (Math.sign(x) || 1) * .02; continue; }
+				if ((a.me || b.me) && !this.carpma && Math.abs(a.v - b.v) + (a.ters !== b.ters ? 9 : 0) > 3) { this.carpma = 1; this.olay?.('carp'); } if (4.6 - Math.abs(d) < (1.85 - Math.abs(x)) * 2) { const f = d > 0 ? a : b, o = f === a ? b : a; if (a.ters !== b.ters) { a.v *= .5; b.v *= .5; if ((a.me || b.me) && !this.kurt) { this.kurt = .8; this.kime = a.me ? b : a; } } else { const v = f.v; f.v = Math.min(f.v, o.v * .92); o.v = Math.max(o.v, v * .9); } f.s -= (4.6 - Math.abs(d)) * (f.ters ? -1 : 1) * .5; } else { const p = (1.85 - Math.abs(x)) / 2 * (Math.sign(x) || 1); a.x -= p; b.x += p; } }
 		}
 	}
 
 	yerlestir(dt) {
-		const Y = this.Y, p = new T.Vector3();
+		this.kdt = dt; const Y = this.Y, p = new T.Vector3();
 		for (const c of this.cars) {
 			Y.at(c.s, c.x, p); c.c.position.copy(p); const u = c.c.userData;
 			c.c.rotation.set(-Y.pitch * (c.ters ? -1 : 1), Y.yaw + (c.ters ? Math.PI : 0) + c.psi * 1.0 + (c.me ? -c.st * .035 + (c.kay || 0) : 0), 0);
 			u.tilt.rotation.set(cl(-c.a * .0035, -.03, .03), 0, c.roll); u.u.brake.value = c.a < -2.2 ? 1 : 0;
-			for (const w of u.wheels) { w.s.rotation.x = c.spin; if (w.f) w.w.rotation.y = -c.st * .34; }
+			for (const w of u.wheels) { w.s.rotation.x = c.spin; if (w.f) w.w.rotation.y = -cl(c.st, -1, 1) * .34; }
 		}
 		const m = this.cars[0], b = this.cam, y = m.c.rotation.y - (m.kay || 0) * .72, k = this.o.cam || 'arka', dir = new T.Vector3(Math.sin(y), 0, Math.cos(y)), right = new T.Vector3(-dir.z, 0, dir.x), at = m.c.position;
 		const kam = {arka: [-6.9, 2.15, 0, 9, .95], alcak: [-5.6, .95, 1.9, 6, .85], yan: [-4.4, 1.25, 4.1, 3.2, .7], on: [7.2, 1.05, 2.9, -2, .75], kus: [-15, 8.5, 0, 14, 0]}[k === 'ic' ? 'arka' : k];
 		const tp = at.clone().addScaledVector(dir, kam[0] - m.v * (k === 'arka' ? .012 : 0)).addScaledVector(right, kam[2]); tp.y += kam[1]; if (this.hal === 'geri' && k === 'arka') { const g = cl(this.geri / 3.6, 0, 1), a = g * g * 2.2; tp.sub(at).applyAxisAngle(new T.Vector3(0, 1, 0), a).multiplyScalar(1 - .2 * g).add(at); tp.y -= g * .7; }
-		const tl = at.clone().addScaledVector(dir, kam[3]); tl.y += kam[4]; if (k === 'arka') { const q = new T.Vector3(); Y.at(m.s + 16 + m.v * .35, m.x * .7, q); tl.lerp(q.setY(q.y + .9), .55); }
+		const tl = at.clone().addScaledVector(dir, kam[3]); tl.y += kam[4]; if (k === 'arka' && this.o.canli) tl.addScaledVector(right, -(this.kr || 0) * 60); else if (k === 'arka') { const q = new T.Vector3(); Y.at(m.s + 16 + m.v * .35, m.x * .7, q); tl.lerp(q.setY(q.y + .9), .55); }
 		if (this.ic) this.goz(m, dt); else {
 		if (!this.cp) { this.cp = tp; this.cl = tl; } else { this.cp.lerp(tp, 1 - Math.exp(-dt * 11)); this.cl.lerp(tl, 1 - Math.exp(-dt * 9)); }
 		b.position.copy(this.cp); b.up.set(Math.sin(c0(m.st) * .02), 1, 0); b.lookAt(this.cl);
@@ -215,6 +240,6 @@ export class Oyun {
 		const v = dir.clone().multiplyScalar(m.v); for (const f of this.w.up) f(this.t, b.position, at, v);
 	}
 
-	ciz() { const u = this.comp.uniforms; for (const y of this.sc.userData.yakin || []) y[0].visible = Math.hypot(y[1] - this.cam.position.x, y[2] - this.cam.position.z) < y[3]; u.hiz.value = this.mod === 'garaj' || this.ic ? 0 : cl((this.cars[0].v - 12) / 40, 0, 1) + (this.fg || 0) * .06; u.poz.value = this.poz ?? this.ex ?? 1.12; if (this.duz) this.ren.render(this.sc, this.cam); else this.comp.ciz(this.sc, this.cam); }
+	ciz() { this.kivir(); const u = this.comp.uniforms; for (const y of this.sc.userData.yakin || []) y[0].visible = Math.hypot(y[1] - this.cam.position.x, y[2] - this.cam.position.z) < y[3]; u.hiz.value = this.mod === 'garaj' || this.ic ? 0 : cl((this.cars[0].v - 12) / 40, 0, 1) + (this.fg || 0) * .06; u.poz.value = this.poz ?? this.ex ?? 1.12; if (this.duz) this.ren.render(this.sc, this.cam); else this.comp.ciz(this.sc, this.cam); }
 }
 const c0 = x => x;
