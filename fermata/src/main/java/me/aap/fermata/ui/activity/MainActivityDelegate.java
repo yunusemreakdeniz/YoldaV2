@@ -4003,10 +4003,12 @@ public class MainActivityDelegate extends ActivityDelegate
 		c.play(() -> host.removeView(c));
 	}
 
-	/** Test: telefondan bu kadar önce çıkılmış say. */
+	/** Test: ekrandan bu kadar önce çıkılmış say. */
 	@androidx.annotation.VisibleForTesting
 	public void awayForTest(long ms) {
-		phonePausedAt = android.os.SystemClock.elapsedRealtime() - ms;
+		long at = android.os.SystemClock.elapsedRealtime() - ms;
+		if (isCarActivity()) carPausedAt = at;
+		else phonePausedAt = at;
 	}
 
 	/** Araçtan ayrılındı: sonraki bağlantıda araba yeniden karşılar. */

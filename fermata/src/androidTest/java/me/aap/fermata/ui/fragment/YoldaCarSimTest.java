@@ -5965,6 +5965,7 @@ public class YoldaCarSimTest {
 			me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), true);
 			me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = 1600; // kalkmasın, bakabilelim
 			setCarView("tek");
+			setMirroring(0); // telefon
 			for (int i = 0; i < 2; i++) { // ikincisinde uygulama bellekte
 				if (scenario != null) scenario.close();
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
@@ -5987,6 +5988,21 @@ public class YoldaCarSimTest {
 			scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
 			if (!waitFor(5000, () -> intro(false))) fails.add("uzun aradan dönünce karşılama yok");
 			onMain(a -> intro(a, true));
+			// araç: aynı ekran yeniden kullanılır; her bağlantıda bir kez
+			setMirroring(1);
+			me.aap.fermata.ui.activity.MainActivityDelegate.carLeft();
+			for (int i = 0; i < 2; i++) {
+				scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED);
+				onMain(a -> {
+					a.awayForTest(60_000);
+					return null;
+				});
+				scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+				boolean seen = waitFor(5000, () -> intro(false));
+				if (i == 0) shot("arabam_karsilama_arac");
+				if (seen != (i == 0)) fails.add((i == 0) ? "araç yeniden bağlanınca karşılama yok" : "aynı bağlantıda haritadan dönünce karşılama çıktı");
+				onMain(a -> intro(a, true));
+			}
 			me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), me.aap.fermata.ui.view.YoldaCarArt.OPEN, false);
 			onMain(a -> {
 				a.playCarHello();
