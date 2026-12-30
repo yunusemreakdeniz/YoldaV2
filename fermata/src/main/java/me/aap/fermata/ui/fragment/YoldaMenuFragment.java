@@ -658,9 +658,20 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			me.aap.fermata.ui.view.YoldaCarArt.set(ctx, !my);
 			if (!my) a.playCarHello(); // açılınca karşılama hemen görülsün
 		}));
-		if (my) { // istenmeyen yer tek tek kapanır; plaka oyunun garajında yazılandır
+		if (my) { // istenmeyen yer tek tek kapanır; plaka oyunun garajıyla ortak
 			String[][] at = {{"Açılışta", "Farları yanar, sonra ana ekran gelir"}, {"Ana ekranda", "Tek Cam'da, bir şey çalmıyorken ortada durur"},
 					{"Haritada", "Yol tarifi sürerken ok yerine araba gider"}, {"Kartlarda ve bekleme saatinde", "Sürüş, Navigasyon, Bakım, Yakıt, Trafik, Park"}};
+			String saved = me.aap.fermata.ui.view.YoldaCarArt.savedPlate(ctx);
+			l.add(line(ctx, R.drawable.yi_edit, 0, "Plaka", saved.isEmpty() ? "Yazılmadı · örnek plaka görünüyor" : saved, null, x -> write(new Form("Plaka",
+					"Arabam'ın ve oyundaki arabanın plakası. Yalnız bu telefonda durur.", null, true, new String[]{"Plakan"}, new String[]{"34 YLD 210"}, new String[]{saved}, "Kaydet", v -> {
+				String p = me.aap.fermata.ui.view.YoldaPlate.clean(v[0]);
+				if (p.isEmpty()) {
+					YoldaStyle.toast(ctx, "Plakayı yaz, örnek 34 YLD 210");
+					return false;
+				}
+				me.aap.fermata.ui.view.YoldaCarArt.setPlate(ctx, p);
+				return true;
+			}, null))));
 			int[] ic = {R.drawable.yi_spark, R.drawable.yi_home_fill, R.drawable.yi_nav, R.drawable.yi_grid};
 			for (int i = 0; i < at.length; i++) {
 				int w = i;

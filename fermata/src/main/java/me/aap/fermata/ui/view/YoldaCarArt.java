@@ -106,6 +106,11 @@ public final class YoldaCarArt {
 		return s;
 	}
 
+	/** Yazılmış plaka; hiç yazılmadıysa boş. */
+	public static String savedPlate(Context ctx) {
+		return prefs(ctx).getString(PLATE_PREF, "");
+	}
+
 	public static void setPlate(Context ctx, @Nullable String s) {
 		String t = (s == null) ? "" : s.trim();
 		if (t.isEmpty() || (t.length() > 16)) t = NO_PLATE;

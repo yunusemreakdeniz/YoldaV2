@@ -8,6 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(473, "31 Aralık", List.of("Plakanı Ayarlar, Görünüm, Arabam'ın altından yazabilirsin; oyundaki araba da aynı plakayı kullanır",
+					"Yolculuklar ve dar ekrandaki Trafik kartında araba düzgün yerinde, Sürüş kartında hız sınırı satır sonunda bölünmez")),
 			new Note(472, "31 Aralık", List.of("Arabam karşılaması artık telefonda uygulamayı her açtığında, araçta her bağlantıda çıkar; önce yalnız ilk açılışta çıkıyordu",
 					"Arabam'ı ya da Açılışta'yı açınca karşılama hemen oynar, nasıl göründüğünü görürsün")),
 			new Note(471, "30 Aralık", List.of("Arabam: Ayarlar, Görünüm'den açınca (kapalı gelir) araba açılışta farlarını yakıp seni karşılar, sonra ana ekrandaki yerine oturur",

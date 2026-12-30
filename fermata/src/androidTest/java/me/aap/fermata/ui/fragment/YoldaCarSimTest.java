@@ -4365,6 +4365,7 @@ public class YoldaCarSimTest {
 	public void ayarlarSayfalari() {
 		List<String> fails = new ArrayList<>();
 		YoldaTomTom.setKey(ctx(), "deneme-anahtari"); // Hesaplar: anahtar durumu satırları da görünsün
+		me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), true); // Görünüm: Arabam'ın alt satırları ve plaka da görünsün
 		String[] pages = {YoldaMenuFragment.HOME, YoldaMenuFragment.LOOK, YoldaMenuFragment.VOICE, YoldaMenuFragment.PLAY, YoldaMenuFragment.CAR,
 				YoldaMenuFragment.ACCOUNTS, YoldaMenuFragment.REPAIR, YoldaMenuFragment.NEWS, YoldaMenuFragment.ABOUT, YoldaMenuFragment.PRIVACY,
 				YoldaMenuFragment.LICENSES};
@@ -4394,7 +4395,7 @@ public class YoldaCarSimTest {
 					shot("ayar_" + nm);
 				}
 				// seçimler ayrı pencerede değil sayfada açılır; Geri aynı bölüme döner
-				for (String[] q : new String[][]{{YoldaMenuFragment.PLAY, "Uyku zamanlayıcısı", YoldaMenuFragment.PICK},
+				for (String[] q : new String[][]{{YoldaMenuFragment.PLAY, "Uyku zamanlayıcısı", YoldaMenuFragment.PICK}, {YoldaMenuFragment.LOOK, "Plaka", YoldaMenuFragment.FORM},
 						{YoldaMenuFragment.CAR, "Direksiyon tuşları", YoldaMenuFragment.PICK}, {YoldaMenuFragment.CAR, "Sesli karşılama", YoldaMenuFragment.PICK},
 						{YoldaMenuFragment.ACCOUNTS, "TomTom", YoldaMenuFragment.FORM}, {YoldaMenuFragment.ACCOUNTS, "Gemini", YoldaMenuFragment.FORM},
 						{YoldaMenuFragment.ACCOUNTS, "Xtream Codes", YoldaMenuFragment.FORM}, {YoldaMenuFragment.ABOUT, "Tanı günlüğü", YoldaMenuFragment.LOG}}) {
@@ -4501,6 +4502,7 @@ public class YoldaCarSimTest {
 			});
 			if (!waitFor(3000, () -> onMain(a -> a.getActiveFragmentId() != R.id.yolda_menu_fragment))) fails.add("başta Geri sayfadan çıkmalı");
 		} finally {
+			me.aap.fermata.ui.view.YoldaCarArt.resetForTest(ctx());
 			YoldaTomTom.setKey(ctx(), null);
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
 			setCarView("deck");
