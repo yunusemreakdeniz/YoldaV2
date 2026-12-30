@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(466, "30 Aralık", List.of("Köprü, tünel ve gişe uyarısı bir kez söyleniyor; \"600 metre, 550 metre\" diye art arda tekrarlamıyor",
+					"Üstünden geçen ya da yandaki yolun köprüsü sayılmıyor; buzlanma uyarısı yalnız sıcaklık 3°C ve altındayken",
+					"Hızlı giderken uyarılar üst üste binmiyor, söylenen uzaklık gerçeğine daha yakın")),
 			new Note(465, "30 Aralık", List.of("Araba giderken araç ekranındaki oyun arabanı izliyor: hızı, freni ve dönüşleri gerçek; yol da senin döndüğün gibi kıvrılıyor. Ekrana dokunmak gerekmiyor",
 					"Yolcu telefonunu joystick gibi kullanıp araç ekranında istediği gibi oynuyor, araba giderken de. Bırakınca ekran yine arabanı izliyor",
 					"Çarpışınca ya da takılınca araba kendiliğinden yola dönüyor",

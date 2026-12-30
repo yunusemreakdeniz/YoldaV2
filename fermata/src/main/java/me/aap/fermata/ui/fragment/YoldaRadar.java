@@ -765,10 +765,10 @@ public final class YoldaRadar {
 			if ((rd != null) && (en.indexOf('c') >= 0) && (sp >= 60) && rd.highway().matches("^(motorway|trunk|primary|secondary|tertiary)(_link)?$"))
 				hl.addAll(YoldaHazards.curves(rd.id(), rd.pts()));
 			int t = YoldaWeatherWatch.knownTemp();
-			int month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH);
-			boolean cold = (t != Integer.MIN_VALUE) ? (t <= 3) : ((month == java.util.Calendar.DECEMBER) || (month <= java.util.Calendar.FEBRUARY));
+			boolean cold = (t != Integer.MIN_VALUE) && (t <= 3); // sıcaklık bilinmiyorsa "buzlanma" denmez (kışın 15°C'de de deniyordu)
 			YoldaHazards.Hazard h = YoldaHazards.next(la, lo, hd, sp, hl, en, cold, hzMem, now);
-			if (h != null) alert(ctx, YoldaHazards.text(h.kind(), (int) YoldaRadarCore.dist(la, lo, h.lat(), h.lon())), false, 'h');
+			// cümle söylenene dek gidilen yol (~2 sn) düşülür: hızlıyken söylenen uzaklık geride kalıyordu
+			if (h != null) alert(ctx, YoldaHazards.text(h.kind(), (int) Math.max(0, YoldaRadarCore.dist(la, lo, h.lat(), h.lon()) - sp / 3.6 * 2)), false, 'h');
 		}
 		// mola yerleri
 		stops = feature(ctx, "stops") ? YoldaDriveCore.stopsAhead(la, lo, hd, pl, 30_000, 8) : new ArrayList<>();
@@ -869,8 +869,9 @@ public final class YoldaRadar {
 					char k = "yes".equals(t.optString("tunnel")) ? 't' : 'i';
 					// iki ucu da giriş: hangi yönden gelinirse önündeki uç uyarılır
 					JSONObject f = g.getJSONObject(0), l = g.getJSONObject(g.length() - 1);
-					hz.add(new YoldaHazards.Hazard(id * 8 + 5, f.getDouble("lat"), f.getDouble("lon"), k));
-					hz.add(new YoldaHazards.Hazard(id * 8 + 6, l.getDouble("lat"), l.getDouble("lon"), k));
+					double a1 = f.getDouble("lat"), o1 = f.getDouble("lon"), a2 = l.getDouble("lat"), o2 = l.getDouble("lon"), dir = YoldaRadarCore.bearing(a1, o1, a2, o2);
+					hz.add(new YoldaHazards.Hazard(id * 8 + 5, a1, o1, k, dir));
+					hz.add(new YoldaHazards.Hazard(id * 8 + 6, a2, o2, k, dir));
 				}
 			}
 			synchronized (hazards) {

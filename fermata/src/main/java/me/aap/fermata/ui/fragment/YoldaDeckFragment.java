@@ -3765,9 +3765,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		ki.setImageResource(kindIcon(e.kind()));
 		ki.setImageTintList(ColorStateList.valueOf(YoldaKokpitPalette.blend(kc | 0xFF000000, 0xFFFFFFFF, 0.28f)));
 		kb.addView(ki, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-		boolean xl = bigCard();
+		boolean xl = bigCard(), low = xl && (room < 100); // alçak kartta yazı ve pay küçülür: düğmeler karttan taşıyordu
+		if (low) box.setPadding(dp(14), dp(6), dp(14), dp(6));
 		// geniş kartta simge yere göre: alçak kartta kutu sığmayıp ilerleme çubuğu kesiliyordu
-		int side = xl ? Math.max(44, Math.min(84, room - 24 - ((e.percent() >= 1) ? 18 : 0))) : 44;
+		int side = xl ? Math.max(44, Math.min(84, room - (low ? 12 : 24) - ((e.percent() >= 1) ? 18 : 0))) : 44;
 		r.addView(kb, new LinearLayout.LayoutParams(dp(side), dp(side)));
 		if (xl) {
 			kg.setCornerRadius(dp(Math.min(24, side * .29f)));
@@ -3777,14 +3778,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout tx = new LinearLayout(ctx);
 		tx.setOrientation(LinearLayout.VERTICAL);
 		tx.setPadding(dp(xl ? 18 : 12), 0, 0, 0);
-		TextView n = text(ctx, e.name(), xl ? 27 : lowFx ? 17 : 15, true, 0xFFFFFFFF);
+		TextView n = text(ctx, e.name(), low ? 21 : xl ? 27 : lowFx ? 17 : 15, true, 0xFFFFFFFF);
 		n.setSingleLine(true);
 		n.setEllipsize(TextUtils.TruncateAt.END);
 		tx.addView(n);
 		int pc = e.percent();
 		if (pc < 1) pc = -1; // "%0" yazma, boş çubuk gösterme
 		TextView m = text(ctx, e.kind() + " · " + YoldaPlayHistory.ago(e.at(), System.currentTimeMillis()) + ((pc >= 0) ? (" · %" + pc) : ""),
-				xl ? 17 : lowFx ? 14 : 12, false, 0xCCFFFFFF);
+				low ? 14 : xl ? 17 : lowFx ? 14 : 12, false, 0xCCFFFFFF);
 		m.setSingleLine(true);
 		m.setEllipsize(TextUtils.TruncateAt.END);
 		tx.addView(m);

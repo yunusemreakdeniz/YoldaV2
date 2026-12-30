@@ -16,7 +16,11 @@ public final class YoldaHazards {
 	/** l hemzemin geçit, b kasis, p okul yanı yaya geçidi, c keskin viraj, t tünel, g gişe, i köprü (buzlanma). */
 	public static final String KINDS = "lbpctgi";
 
-	public record Hazard(long id, double lat, double lon, char kind) {
+	/** {@code dir}: köprü / tünelin doğrultusu (derece), bilinmiyorsa -1. */
+	public record Hazard(long id, double lat, double lon, char kind, double dir) {
+		public Hazard(long id, double lat, double lon, char kind) {
+			this(id, lat, lon, kind, -1);
+		}
 	}
 
 	private YoldaHazards() {
@@ -68,6 +72,42 @@ public final class YoldaHazards {
 		return base;
 	}
 
+	/**
+	 * Bir uyarıdan sonra aynı türden yenisi en erken ne zaman (ms). Haritada tek köprü onlarca parça, tek gişe her
+	 * şerit için ayrı nokta: hepsi ayrı söylenince "600 metre sonra köprü, 550 metre sonra köprü" diye art arda konuşuyordu.
+	 */
+	static long quietMs(char kind) {
+		return switch (kind) {
+			case 'i' -> 10 * 60_000L;
+			case 'g', 't' -> 90_000L;
+			case 'l' -> 40_000L;
+			case 'b', 'p' -> 25_000L;
+			default -> 8_000L;
+		};
+	}
+
+	/** Uyarılan yerin çevresindeki aynı türden noktalar (m) aynı tehlikedir: yavaş gidilse de yeniden söylenmez. */
+	static int sameWithin(char kind) {
+		return switch (kind) {
+			case 'i' -> 1500;
+			case 't' -> 800;
+			case 'g' -> 600;
+			case 'b' -> 120;
+			case 'p', 'l' -> 80;
+			default -> 0;
+		};
+	}
+
+	/** Ayrı türlerin uyarıları da üst üste binmesin: hızlıyken cümle bitmeden yenisi başlıyordu. */
+	private static final long GAP_MS = 7_000;
+
+	/** Benim yolumda mı: üstünden / altından geçen başka yolun ve yandaki yolun köprüsü, tüneli sayılmaz. */
+	private static boolean onMyWay(Hazard h, double heading, double off, double d) {
+		if ((h.kind() != 'i') && (h.kind() != 't') && (h.kind() != 'g')) return true;
+		if ((h.dir() >= 0) && (Math.min(YoldaRadarCore.angleDiff(heading, h.dir()), YoldaRadarCore.angleDiff(heading, (h.dir() + 180) % 360)) > 40)) return false;
+		return d * Math.sin(Math.toRadians(off)) <= Math.max(40, d * .2);
+	}
+
 	/** Söylenecek cümle. */
 	public static String text(char kind, int meters) {
 		String d = (meters >= 150) ? (Math.max(50, Math.round(meters / 50f) * 50) + " metre sonra ") : "Dikkat, ";
@@ -86,6 +126,24 @@ public final class YoldaHazards {
 	/** Uyarılan tehlikeler (id → elapsedRealtime). */
 	public static final class Memory {
 		private final Map<Long, Long> said = new HashMap<>();
+		private final Map<Character, Long> kindAt = new HashMap<>();
+		private long lastAt = Long.MIN_VALUE / 2;
+
+		/** Bu türden uyarının sırası geldi mi (hemzemin geçit başka uyarıyı beklemez). */
+		boolean open(char kind, long now) {
+			Long at = kindAt.get(kind);
+			return ((at == null) || (now - at >= quietMs(kind))) && ((kind == 'l') || (now - lastAt >= GAP_MS));
+		}
+
+		void warned(Hazard h, List<Hazard> all, long now) {
+			mark(h.id(), now);
+			if ((h.kind() == 'i') || (h.kind() == 't')) mark(h.id() ^ 3, now); // öteki ucu
+			int same = sameWithin(h.kind());
+			for (Hazard o : all)
+				if ((same > 0) && (o.kind() == h.kind()) && (YoldaRadarCore.dist(h.lat(), h.lon(), o.lat(), o.lon()) <= same)) mark(o.id(), now);
+			kindAt.put(h.kind(), now);
+			lastAt = now;
+		}
 
 		boolean fresh(long id, long now) {
 			Long at = said.get(id);
@@ -110,15 +168,16 @@ public final class YoldaHazards {
 		double bestD = Double.MAX_VALUE;
 		for (Hazard h : list) {
 			if (enabled.indexOf(h.kind()) < 0) continue;
-			if ((h.kind() == 'i') && !cold) continue;
+			if (((h.kind() == 'i') && !cold) || !mem.open(h.kind(), now)) continue;
 			double d = YoldaRadarCore.dist(lat, lon, h.lat(), h.lon());
 			if ((d > warnDist(h.kind(), speedKmh)) || (d < 15) || (d >= bestD)) continue;
-			if (YoldaRadarCore.angleDiff(heading, YoldaRadarCore.bearing(lat, lon, h.lat(), h.lon())) > 35) continue;
+			double off = YoldaRadarCore.angleDiff(heading, YoldaRadarCore.bearing(lat, lon, h.lat(), h.lon()));
+			if ((off > 35) || !onMyWay(h, heading, off, d)) continue;
 			if (!mem.fresh(h.id(), now)) continue;
 			best = h;
 			bestD = d;
 		}
-		if (best != null) mem.mark(best.id(), now);
+		if (best != null) mem.warned(best, list, now);
 		return best;
 	}
 
