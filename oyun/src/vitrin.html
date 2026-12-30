@@ -1,0 +1,36 @@
+<!doctype html><meta charset=utf-8><style>html,body,#o{margin:0;width:100%;height:100%;background:#000;overflow:hidden}canvas{display:block}</style><div id=o></div>
+<script type=importmap>{"imports":{"three":"../lib/package/build/three.module.min.js","three/addons/":"../lib/package/examples/jsm/"}}</script>
+<script type=module>
+import {Oyun} from './oyun.js';import * as T from 'three';const q=Object.fromEntries(new URLSearchParams(location.search)),n=k=>q[k]===undefined?undefined:+q[k];
+const g=new Oyun(document.getElementById('o'));g.boy();window.g=g;
+try{
+g.plakaYaz(q.plk?' ':'34 YLD 210');await g.arabaYukle();g.renk=n('renk')||0;g.garaj({yaw:0});const s=g.sc,me=g.me;
+for(const o of [...s.children])if(o.isLight)s.remove(o);
+s.traverse(o=>{if(o.geometry?.type==='RingGeometry')o.visible=!!q.halka});
+const sicak=new T.Color('#'+(q.ton||'ffb27a'));
+const es=new T.Scene();es.background=new T.Color(+(q.zemin||.004),+(q.zemin||.004),+(q.zemin||.005));
+const m=(x,y,z,w,h,k,c=0xffffff,hx=0,hy=.6,hz=0)=>{const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k),side:T.DoubleSide}));o.position.set(x,y,z);o.lookAt(hx,hy,hz);es.add(o)};
+const K=+(q.tavan??1),R=+(q.kenar??1),A=+(q.arka??1),O=+(q.on??1);
+if(K)for(let i=-2;i<=2;i++)m(i*1.7,4.6,0,.16,11,9*K);            // tavandaki ışık çubukları
+if(R){m(-7,1.5,-1,.35,10,9*R,sicak,0,.8,0);m(7,1.5,-1,.35,10,9*R,sicak,0,.8,0)}
+if(A)m(0,2.2,-9,14,.5,7*A,sicak);
+if(O)m(0,3.6,9,8,.5,3.5*O);
+if(q.ust){const[a,b,c2,k]=q.ust.split(',').map(Number);m(a,b,0,c2,9,k,0xffffff,0,.6,0)}
+if(q.boy)m(+q.boy,1.05,0,9,.10,14,sicak,0,.75,0);
+const pm=new T.PMREMGenerator(g.ren),rt=pm.fromScene(es,+(q.yum??.004));s.environment=rt.texture;s.environmentIntensity=+(q.cevre??1.15);
+s.traverse(o=>{if(o.geometry?.type==='CircleGeometry'){o.material.envMap=rt.texture;o.material.envMapIntensity=+(q.zeminisik??.12);o.material.roughness=.45;o.material.color.set(0x0a0c10);o.material.opacity=+(q.zopak??.80)}});
+s.background=new T.Color(0x000000);s.fog=new T.Fog(0x000000,8,30);
+me.userData.mat.color.set('#'+(q.boya||'8b9298'));if(q.siyah)me.userData.mat.color.set(0x05060a);
+const F=me.userData.far;F.m.emissiveIntensity=F.taban*+(q.far??1);
+s.traverse(o=>{if(o.isMesh&&o.material.emissive){const h=o.material.emissive.getHex();if(h===0xe6f0ff)o.material.emissiveIntensity=+(q.drl??1);if(h===0xff1512)o.material.emissiveIntensity=+(q.stop??.3)}});
+// duvarda ışık şeridi
+if(q.duvar){const o=new T.Mesh(new T.PlaneGeometry(26,.05),new T.MeshBasicMaterial({color:sicak.clone().multiplyScalar(3*+q.duvar),fog:false}));o.position.set(0,2.5,-7);s.add(o)}
+const isik=(x,y,z,r,a,c)=>{const cv=document.createElement('canvas');cv.width=cv.height=256;const x2=cv.getContext('2d'),gr=x2.createRadialGradient(128,128,0,128,128,128);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.12,'rgba(255,255,255,.45)');gr.addColorStop(.4,'rgba(255,255,255,.10)');gr.addColorStop(1,'rgba(255,255,255,0)');x2.fillStyle=gr;x2.fillRect(0,0,256,256);const sp=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv),color:new T.Color(c||0xeaf3ff),opacity:a,transparent:true,blending:T.AdditiveBlending,depthWrite:false,depthTest:false,fog:false}));sp.position.set(x,y,z);sp.scale.setScalar(r);s.add(sp)};
+const H=+(q.hale||0);if(H){isik(-.70,.70,2.12,1.7,.75*H);if(!q.tekhale)isik(.70,.70,2.12,1.7,.75*H)}
+if(q.yer){const l=new T.SpotLight(0xf2f7ff,+q.yer,18,.5,.9,1.2);l.position.set(0,.9,2.4);l.target.position.set(0,-.2,7.5);s.add(l,l.target)}
+if(q.teker)me.userData.wheels.forEach(w=>{if(w.f)w.w.rotation.y=+q.teker});else me.userData.wheels.forEach(w=>{if(w.f)w.w.rotation.y=0});
+const v=q.kp.split(',').map(Number),c=g.cam;c.clearViewOffset();c.fov=+(q.fov||26);c.position.set(v[0],v[1],v[2]);c.lookAt(v[3],v[4],v[5]);c.updateProjectionMatrix();
+if(q.mat){s.fog=null;s.background=new T.Color('#'+q.mat);for(const o of s.children)if(o.isMesh)o.visible=false;g.ref.visible=false;g.duz=1}
+g.ren.toneMappingExposure=+(q.poz||1);if(q.dogru){g.ren.toneMapping=T.LinearToneMapping;g.ren.toneMappingExposure=+q.dogru}g.ciz();if(q.plk){g.me.updateMatrixWorld(true);g.cam.updateMatrixWorld(true);{const P=[];g.me.traverse(o=>{const p=o.isMesh&&o.geometry.parameters;if(p&&o.geometry.type==='PlaneGeometry'&&Math.abs(p.width-.52)<1e-6){const n=new T.Vector3(0,0,1).transformDirection(o.matrixWorld),w=o.getWorldPosition(new T.Vector3());if(n.dot(g.cam.position.clone().sub(w))>0)P.push([[-.26,.057],[.26,.057],[.26,-.057],[-.26,-.057]].map(([x,y])=>{const v=new T.Vector3(x,y,0).applyMatrix4(o.matrixWorld).project(g.cam);return[(v.x+1)/2,(1-v.y)/2]}))}});console.error('PLAKA '+JSON.stringify(P))}}requestAnimationFrame(()=>{g.ciz();document.title='ok'});
+}catch(e){console.error('HATA '+(e.stack||e));document.title='ok'}
+</script>

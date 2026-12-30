@@ -12,6 +12,8 @@ const GOK = {acik: 'Açık', bulut: 'Bulutlu', yagmur: 'Yağmur', sis: 'Sis', ka
 const S = Object.assign({renk: 0, harita: 'sahil', hava: 'acik', saat: 'aksam', zor: 'orta', gaz: 1, ses: 1, mod: 'yaris', plaka: '34 YLD 210', cam: 'arka', tur: '5', yol: 'uzun', yer: 'tel', egim: 0}, oku('sec', {}));
 for (const k of ['harita', 'hava', 'saat', 'zor', 'mod', 'plaka', 'tur', 'yol']) if (Q[k]) S[k] = Q[k];
 if (Q.renk) S.renk = +Q.renk;
+/** Plaka Ayarlar'da da yazılabilir: iki yer aynı plakayı kullanır. */
+const plkEs = () => { const p = window.Yolda?.plakaAl?.(); if (p && !Q.plaka) S.plaka = p; }; plkEs();
 const TUR = {2: '2', 5: '5', 10: '10', kupa: 'Kupa', tkupa: 'Türkiye'}, YOL = {uzun: 'Uzun yol', tek: 'Tek yer'};
 /** Uzun yol: sekiz kilometrede bir yer, gün ve hava değişir; hiç bitmez. */
 const ETAP = [['orman', 'acik', 'gunduz'], ['sahil', 'acik', 'aksam'], ['yayla', 'bulut', 'gunduz'], ['kapadokya', 'acik', 'gunduz'], ['bogaz', 'acik', 'aksam'], ['tokyo', 'yagmur', 'gece'], ['kar', 'kar', 'gunduz'], ['orman', 'sis', 'gunduz'], ['kapadokya', 'acik', 'aksam'], ['yayla', 'sis', 'gunduz'], ['sahil', 'bulut', 'gunduz'], ['bogaz', 'acik', 'gece'], ['kar', 'acik', 'aksam'], ['orman', 'yagmur', 'aksam'], ['yayla', 'acik', 'aksam'], ['sahil', 'acik', 'gunduz'], ['tokyo', 'acik', 'gece'], ['kapadokya', 'acik', 'gece'], ['bogaz', 'yagmur', 'gunduz'], ['orman', 'acik', 'gece']], ETM = +(Q.etap || 8000);
@@ -22,7 +24,7 @@ let yolda = null, kupa = null, kdurum = null;
 const CANLI = ['orman', 'sahil', 'yayla', 'bogaz', 'kapadokya', 'tokyo'];
 /** Ayar: araba giderken araç ekranında oynanmaz, yolcu kendi telefonunda oynar. İki ekran da aynı ayarı okur. */
 const gid = () => !!oku('gid', 0) && A.hiz >= 8, aracta = () => ROL === 'yolcu' && S.yer === 'arac' && !gid(), kl = () => KUPALAR[S.tur] || KUPALAR.kupa;
-const kaydet = () => yaz('sec', S);
+const kaydet = () => { yaz('sec', S); window.Yolda?.plaka?.(S.plaka); };
 /** İki telefonla yarış: ikinci telefon oyunu buradan açar (yerel ağ), arabasını kendi sürer. ag: süren yarış. */
 let iki = 0, r2 = 4, ag = null, ws = null; const konuk = () => ROL === 'konuk';
 const agDurum = () => { try { return JSON.parse(B?.ag?.('durum', '') || '{}'); } catch { return {}; } }, agYolla = o => { const s = JSON.stringify(o); if (konuk()) { if (ws?.readyState === 1) ws.send(s); } else B?.ag?.('gonder', s); };
@@ -67,7 +69,7 @@ function agBagla() {
 }
 function garaj() {
 	if (konuk()) return bekle(); agBitir();
-	if (ekran === 'canli') Object.assign(S, oku('sec', {})); yolda = null; ekran = 'garaj'; g.renk = S.renk; g.plakaYaz?.(S.plaka); g.garaj({kay: innerWidth > innerHeight ? .15 : 0, fov: innerWidth > innerHeight ? 25 : 50}); g.derle(); ui.className = 'garaj';
+	if (ekran === 'canli') Object.assign(S, oku('sec', {})); plkEs(); yolda = null; ekran = 'garaj'; window.Yolda?.plaka?.(S.plaka); g.renk = S.renk; g.plakaYaz?.(S.plaka); g.garaj({kay: innerWidth > innerHeight ? .15 : 0, fov: innerWidth > innerHeight ? 25 : 50}); g.derle(); ui.className = 'garaj';
 	gor.tazele(); if (RENK[S.renk]?.[2] > gor.yildiz()) S.renk = 0;
 	ui.innerHTML = `<div class="ust"><div class="ad"><b>Corolla</b><span>1.8 Hybrid · E210</span></div><div class="bos"></div>${ROL === 'yolcu' ? cam('sira yer', `<button data-s="yer:tel" class="${S.yer === 'arac' ? '' : 'on'}">Telefonda</button><button data-s="yer:arac" class="${S.yer === 'arac' ? 'on' : ''}">Araç ekranında</button>`) : ''}${dg('oy', ik('yildiz') + `<b>${gor.yildiz()}</b> Görevler`, 'Görevler ve rekorlar', 'data-a="gorev"')}${dg('yuv', ik('ayar'), 'Ayarlar', 'data-a="ayar"')}${kpt()}</div>
 	<div class="modlar">${[['yaris', 'bayrak', 'Yarış', 'Altı araba, kısa tur ya da kupa'], ['surus', 'yol', 'Sürüş', 'Bitmeyen yol, değişen hava']].map(m => dg('mod' + (S.mod === m[0] ? ' on' : ''), `<i>${ik(m[1])}</i><div><b>${m[2]}</b><span>${m[3]}</span></div>`, m[2], `data-mod="${m[0]}"`)).join('')}</div>

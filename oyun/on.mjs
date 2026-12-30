@@ -56,7 +56,7 @@ export function onYap(P){
   const ds=deri(sisM[0],sisM[1]);disk('piyano',k,...sisM,.024,.045,28,6,R=>ds-.004+.015*sm(0,.008,.045-R)-.013*(1-sm(.026,.034,R)));disk('far',k,...sisM,0,.027,24,4,R=>ds+.001+.004*(1-(R/.027)**2))}
  const dy=(x,y)=>H(x,y)*0+deri(x,y);sup('piyano',CERp,70,6,.006,-.003,dy);sup('gumus',KRp,80,6,.011,-.002,dy);
  // logo çukuru ve farları birleştiren ince çıta
- kes('piyano',-.45,.45,.55,.665,.0055,(x,y)=>Math.min(CUK(x,y),(LOGO(x,y)-1)*.06),(x,y)=>-.004+.0105*sm(0,.007,CUK(x,y)));
+ kes('piyano',-.45,.45,.55,.665,.0035,(x,y)=>Math.min(CUK(x,y),(LOGO(x,y)-1)*.06),(x,y)=>-.004+.0105*sm(0,.007,CUK(x,y)));
  const FAR={};
  // 4b) FAR: eski camın yüzeyi yeniden kurulur, içi baştan çizilir (LED mercekler, gümüş ayraçlar, gündüz ışığı)
  {const FY=.560,FN=36,fz=new Float64Array(NX*FN).fill(-9),fb=new Float64Array(NX*FN).fill(-9);
@@ -66,13 +66,13 @@ export function onYap(P){
   const F=ara(coz(w,h,FN),FY,FN),a=arac(F,.69);
   const UC=[[.392,.6375],[.47,.6365],[.56,.627],[.66,.616],[.72,.6085],[.752,.612],[.772,.640],[.783,.700],[.785,.750],[.778,.800],[.762,.8015],[.70,.769],[.60,.735],[.52,.7135],[.488,.703]],LAM=cok(yum(UC,2).map(v=>[a.s(v[0]),v[1]])),lam=(x,y)=>LAM(a.s(x),y);
   // ağzın tamamı (lamba + farlara uzanan siyah bant): arka karanlık
-  const AG=cok([[.255,.60],[.255,.69],[.30,.695],[.40,.706],[.50,.722],[.60,.744],[.70,.778],[.758,.808],[.777,.804],[.786,.76],[.785,.70],[.774,.635],[.745,.598],[.50,.620]].map(v=>[a.s(v[0]),v[1]]));
+  const AG=cok([[.255,.60],[.255,.69],[.30,.695],[.40,.706],[.50,.722],[.60,.744],[.70,.778],[.760,.810],[.783,.806],[.800,.76],[.800,.70],[.790,.632],[.752,.596],[.50,.620]].map(v=>[a.s(v[0]),v[1]]));
   // gümüş ayraçlar: altta yatay, dışa doğru kırılıp yükselen üç kol
   const AY=[[[.410,.6435,.006],[.475,.643,.010],[.520,.6395,.011],[.548,.652,.011],[.572,.690,.010],[.590,.722,.005]],[[.540,.6335,.006],[.600,.629,.010],[.640,.6255,.0115],[.664,.642,.0115],[.684,.690,.0105],[.704,.748,.005]],[[.655,.6195,.006],[.700,.6155,.010],[.738,.6165,.012],[.758,.645,.012],[.770,.700,.011],[.7735,.765,.005]]];
   const DR=[[[.412,.6400,.0035],[.475,.6385,.0055],[.524,.6345,.006],[.553,.650,.0055],[.576,.690,.004]],[[.548,.6285,.0035],[.602,.6240,.0055],[.644,.6205,.006],[.669,.640,.0055],[.688,.688,.004]],[[.662,.6145,.0035],[.702,.6105,.0055],[.742,.6115,.006],[.7635,.643,.0055],[.7745,.700,.0045],[.777,.755,.003]]];
   const ME=[[.4705,.671,.0165,0],[.5215,.6785,.0165,0],[.6145,.679,.0255,1],[.7165,.692,.0355,2]];
-  for(const k of [1,-1]){const x0=k>0?.25:-.80,x1=k>0?.80:-.25,B=[x0,x1,.60,.815];
-   a.kes('piyano',...B,.010,(x,y)=>AG(a.s(x),y),(x,y)=>-.010-.022*sm(0,.05,AG(a.s(x),y))-.012*sm(0,.03,lam(x,y)));
+  for(const k of [1,-1]){const x0=k>0?.25:-.83,x1=k>0?.83:-.25,B=[x0,x1,.60,.815];
+   a.kes('piyano',...B,.010,(x,y)=>AG(a.s(x),y),(x,y)=>-.010-1.3*Math.max(0,Math.abs(x)-.779)-.022*sm(0,.05,AG(a.s(x),y))-.012*sm(0,.03,lam(x,y)));
    a.kes('farcam',...B,.010,(x,y)=>lam(x,y)+.002,()=>.0015);
    for(const [mx,my,mr,t] of ME){a.disk('gumus',k,mx,my,mr*.95,mr*1.22,30,4,R=>-.026+.011*Math.sqrt(Math.max(0,1-((R/mr-1.085)/.136)**2)));a.disk('mercek',k,mx,my,0,mr,30,7,R=>-.030+mr*.62*Math.sqrt(Math.max(0,1-(R/mr)**2*.97)));a.disk('far',k,mx,my,0,mr*(t?.36:.42),20,3,R=>-.0285+mr*.64*Math.sqrt(Math.max(0,1-(R/mr)**2)))}
   }
@@ -88,8 +88,8 @@ export function onYap(P){
   // duvarın yüzü içe baksın
   const ax=q.nor[v0*3]*q.pos[v0*3]+q.nor[v0*3+1]*(q.pos[v0*3+1]-.4);if(ax>0)for(let i=v0;i<q.pos.length/3;i++){q.nor[i*3]*=-1;q.nor[i*3+1]*=-1}}
  // 6) eski parçalar: tümüyle yeni derinin arkasında kalanlar çıkarılır
- let at0=0;const icinde=(x,y,alt=.214)=>{x=Math.abs(x);return x<(y<.37?.860:.838)&&y>alt&&(y<lin(UST,x)-.008||x>.455&&x<.648&&y<.6525)};
- for(const q of P){const sil=q.mesh==='Object_56';if(q.mesh==='Object_51')continue;const y=[];for(let t=0;t<q.ix.length;t+=3){{let cx=0,cy=0,cz=0;for(let e=0;e<3;e++){const j=q.ix[t+e]*3;cx+=Math.abs(q.pos[j])/3;cy+=q.pos[j+1]/3;cz+=q.pos[j+2]/3}const by=q.ad==='Carro_Pintura';if(cz>1.5&&(by&&(cx<.128&&cy>.562&&cy<.662||cx>.80&&cx<.862&&cy>.214&&cy<.365&&cz>1.865)||!by&&cy>.555&&cy<.83&&cx>.262&&cx<.81&&cz>FAR.F(cx,cy)-.22||by&&cy>.6&&cy<.82&&cx>.38&&cx<.79&&FAR.lam(cx,cy)>.003&&cz>FAR.F(cx,cy)-.06||(!by||cx<.80&&cy>.216&&cz>H(cx,cy)-.03)&&cx>.56&&cx<.82&&cy>.2&&cy<.32&&cz>H(cx,Math.max(cy,.21))-.09)){at0++;continue}}let hep=1,orta=0,lg=q.ad==='Carro_Pintura'?1:0;for(let e=0;e<3;e++){const j=q.ix[t+e]*3,X=q.pos[j],Y=q.pos[j+1],Z=q.pos[j+2];if(!(Z>1.62&&icinde(X,Y,q.ad==='Carro_Pintura'?.214:.198)&&Z>H(X,Math.max(Y,.21))-(q.ad==='Carro_Pintura'||sil?.3:.17)+(LOGO(X,Y)<1.15&&q.ad!=='Carro_Pintura'?9:0)))hep=0;if(!(Z>2.2&&Math.abs(X)<.125&&Y>.54&&Y<.664))lg=0;if(Z>1.5&&Y<.4&&Math.abs(X)>.74)orta++}
+ const tasan=(q,t)=>{let n=0;for(let e=0;e<3;e++){const j=q.ix[t+e]*3;if(FAR.lam(Math.abs(q.pos[j]),q.pos[j+1])<-.012)n++}if(n&&process.env.BAK)console.log('tasan',[0,1,2].map(e=>[0,1,2].map(k=>q.pos[q.ix[t+e]*3+k].toFixed(3)).join()).join(' '));return n>0};let at0=0;const icinde=(x,y,alt=.214)=>{x=Math.abs(x);return x<(y<.37?.860:.838)&&y>alt&&(y<lin(UST,x)-.008||x>.455&&x<.648&&y<.6525)};
+ for(const q of P){const sil=q.mesh==='Object_56';if(q.mesh==='Object_51')continue;const y=[];for(let t=0;t<q.ix.length;t+=3){{let cx=0,cy=0,cz=0;for(let e=0;e<3;e++){const j=q.ix[t+e]*3;cx+=Math.abs(q.pos[j])/3;cy+=q.pos[j+1]/3;cz+=q.pos[j+2]/3}const by=q.ad==='Carro_Pintura';if(cz>1.5&&(by&&(cx<.128&&cy>.562&&cy<.662||cx>.80&&cx<.862&&cy>.214&&cy<.365&&cz>1.865)||!by&&cy>.555&&cy<.83&&cx>.262&&cx<.81&&cz>FAR.F(cx,cy)-.22||by&&cy>.6&&cy<.82&&cx>.38&&cx<.79&&FAR.lam(cx,cy)>.003&&cz>FAR.F(cx,cy)-.06&&!tasan(q,t)||(!by||cx<.80&&cy>.216&&cz>H(cx,cy)-.03)&&cx>.56&&cx<.82&&cy>.2&&cy<.32&&cz>H(cx,Math.max(cy,.21))-.09)){at0++;continue}}let hep=1,orta=0,lg=q.ad==='Carro_Pintura'?1:0;for(let e=0;e<3;e++){const j=q.ix[t+e]*3,X=q.pos[j],Y=q.pos[j+1],Z=q.pos[j+2];if(!(Z>1.62&&icinde(X,Y,q.ad==='Carro_Pintura'?.214:.198)&&Z>H(X,Math.max(Y,.21))-(q.ad==='Carro_Pintura'||sil?.3:.17)+(LOGO(X,Y)<1.15&&q.ad!=='Carro_Pintura'?9:0)))hep=0;if(!(Z>2.2&&Math.abs(X)<.125&&Y>.54&&Y<.664))lg=0;if(Z>1.5&&Y<.4&&Math.abs(X)>.74)orta++}
    if(lg||hep&&!(/Vidros|Refletor|Preto_1|Laranja/.test(q.ad)&&q.pos[q.ix[t]*3+1]>.60)||q.ad==='Carro_Metal_Lanterna_Traseira'&&orta===3){at0++;continue}y.push(q.ix[t],q.ix[t+1],q.ix[t+2])}q.ix=Uint32Array.from(y)}
  if(process.env.BAK)for(const q of P){let n=0,m=-9;for(let t=0;t<q.ix.length;t+=3){let cx=0,cy=0,cz=0;for(let e=0;e<3;e++){const j=q.ix[t+e]*3;cx+=Math.abs(q.pos[j])/3;cy+=q.pos[j+1]/3;cz+=q.pos[j+2]/3}if(cx>.56&&cx<.74&&cy>.215&&cy<.26&&cz>H(cx,cy)-.03){n++;m=Math.max(m,cz-H(cx,cy))}}if(n)console.log('BAK',q.mesh,q.ad,n,m.toFixed(3))}
  for(const g in yeni){console.log('on',g,yeni[g].ix.length/3)}console.log('cikan',at0,'plaka z',H(0,.42).toFixed(3),H(.26,.42).toFixed(3));
