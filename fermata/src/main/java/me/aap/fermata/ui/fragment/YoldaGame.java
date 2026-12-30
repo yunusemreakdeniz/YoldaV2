@@ -392,7 +392,7 @@ public final class YoldaGame extends FrameLayout {
 					return;
 				}
 				YoldaGame g = show(c);
-				if (g != null) g.command(k, (v == null) ? "" : v);
+				if ((g != null) && g.car) g.command(k, (v == null) ? "" : v); // komutu yalnız araç ekranı dinler
 			});
 		}
 
