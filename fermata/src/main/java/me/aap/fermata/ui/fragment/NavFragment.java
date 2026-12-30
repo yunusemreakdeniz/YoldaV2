@@ -1805,7 +1805,7 @@ public class NavFragment extends MainActivityFragment {
 		if ((h == null) && spot.info().isEmpty()) return;
 		TextView st = YoldaKit.one(ctx, "", 14, true, 0xD9FFFFFF);
 		String state = (h == null) ? "" : h.text().split(" · ")[0], info = spot.info(), s = state;
-		int room = (wide() ? panelW() : (root.getWidth() - dp(24))) - dp(32) - dp(60 + 48);
+		int room = (wide() ? panelW() : (root.getWidth() - dp(24))) - dp(32) - dp(60 + 56);
 		for (String i = info; !i.isEmpty(); i = i.contains(" · ") ? i.substring(0, i.lastIndexOf(" · ")) : "") { // sığan kadarı; tamamı aşağıdaki satırda
 			String t = state.isEmpty() ? i : (state + " · " + i);
 			if (st.getPaint().measureText(t) > room) continue;
@@ -2938,10 +2938,10 @@ public class NavFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
 		sl.rightMargin = dp(8);
 		pill.addView(sum, sl);
-		if (!YoldaGuide.following()) { // dar ekranda kapsüle sığmaz: sağdaki düğmelerin altına
+		if (!YoldaGuide.following() && !along) { // dar ekranda kapsüle sığmaz: sağdaki düğmelerin altına; panel açıkken yer yok
 			View.OnClickListener sh = v -> share(shareBox.getVisibility() != View.VISIBLE);
 			if (wide) pill.addView(YoldaKit.round(ctx, R.drawable.yi_send, "Varışını paylaş", YoldaKit.Kind.GHOST, 48, sh));
-			else if (!along) {
+			else {
 				side.addView(round(ctx, R.drawable.yi_send, "Varışını paylaş", sh));
 				((LinearLayout.LayoutParams) side.getChildAt(side.getChildCount() - 1).getLayoutParams()).topMargin = step();
 			}
@@ -3194,9 +3194,9 @@ public class NavFragment extends MainActivityFragment {
 		boolean car = getActivityDelegate().isCarActivityNotMirror();
 		YoldaMessages.Msg m = YoldaQuickMsg.replyTarget(YoldaMessages.last, System.currentTimeMillis());
 		b.removeAllViews();
-		b.addView(YoldaKit.text(ctx, s, 16, true, 0xFFFFFFFF));
+		b.addView(YoldaKit.text(ctx, s.replaceAll("(\\d) (km|m)\\b", "$1\u00a0$2"), 16, true, 0xFFFFFFFF)); // sayı birimiyle aynı satırda
 		LinearLayout r = YoldaKit.hbox(ctx);
-		TextView any = YoldaKit.pill(ctx, car ? "Telefondan gönder" : "Kişi seç", (m == null) ? YoldaKit.Kind.PRIMARY : YoldaKit.Kind.GHOST, 0, v -> {
+		TextView any = YoldaKit.pill(ctx, car ? "Telefonda seç" : "Kişi seç", (m == null) ? YoldaKit.Kind.PRIMARY : YoldaKit.Kind.GHOST, 0, v -> {
 			share(false);
 			boolean ok = car ? YoldaArrive.toPhone(ctx, s) : YoldaArrive.pick(ctx, s);
 			if (car || !ok) YoldaStyle.toast(ctx, !ok ? (car ? "Telefonda bildirim izni kapalı" : "Paylaşım açılamadı") : "Telefonuna bildirim geldi: dokun, kişiyi seç");
@@ -3495,6 +3495,7 @@ public class NavFragment extends MainActivityFragment {
 				});
 		if (at != null) b.setImageTintList(android.content.res.ColorStateList.valueOf(0xFFFFC44D));
 		hd.addView(b, hd.getChildCount() - 1);
+		((LinearLayout.LayoutParams) b.getLayoutParams()).rightMargin = dp(8);
 	}
 
 	/** Yerin adı: yazılır ya da Ev / İş seçilir; kayıtlıysa silinebilir. Pencere açılmaz. */
@@ -3536,7 +3537,10 @@ public class NavFragment extends MainActivityFragment {
 			}
 			YoldaSaved.add(ctx, new YoldaSaved.Place(n, s.dest(), s.about().equals(n) ? "" : s.about()));
 			YoldaStyle.toast(ctx, n + " kaydedildi");
-			if (s.dest().equals(target) || (YoldaSaved.of(ctx, target) != null)) targetName = n;
+			if (mode == Mode.PREVIEW) { // yazıyla aranan yer artık noktasıyla kayıtlı
+				target = s.dest();
+				targetName = n;
+			}
 			marks(ctx);
 			nameEnd();
 		};
@@ -3567,7 +3571,10 @@ public class NavFragment extends MainActivityFragment {
 		prefs(ctx).edit().putString(key, s.dest()).apply();
 		String n = "nav_home".equals(key) ? "Ev" : "İş";
 		YoldaStyle.toast(ctx, n + " adresi kaydedildi");
-		if (s.dest().equals(target)) targetName = n;
+		if (mode == Mode.PREVIEW) {
+			target = s.dest();
+			targetName = n;
+		}
 		marks(ctx);
 		nameEnd();
 	}
