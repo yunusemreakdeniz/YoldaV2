@@ -250,11 +250,11 @@ public class PharmacyFragment extends MainActivityFragment {
 
 	/** En yakın görünenlerin yolu sorulur: kuş uçuşu 1,5 km olan eczaneye yol 6 km olabiliyor, sıra da değişiyor. */
 	private void askRoads() {
-		double[] me = myLoc;
-		if (!isAdded() || (me == null) || !showDist) return;
+		double[] my = myLoc;
+		if (!isAdded() || (my == null) || !showDist) return;
 		List<Pharmacy> want = new ArrayList<>();
 		int n = 0;
-		for (Pharmacy p : YoldaPharmacy.sortByDistance(shown, me)) {
+		for (Pharmacy p : YoldaPharmacy.sortByDistance(shown, my)) {
 			if (!p.hasLocation() || (++n > 25)) break;
 			if (asked.add(YoldaPharmacy.legKey(p))) want.add(p);
 		}
@@ -263,7 +263,7 @@ public class PharmacyFragment extends MainActivityFragment {
 		List<double[]> to = new ArrayList<>();
 		for (Pharmacy p : want) to.add(new double[]{p.lat(), p.lon()});
 		me.aap.utils.app.App.get().getExecutor().submit(() -> {
-			YoldaFar.Leg[] l = YoldaFar.ask(me[0], me[1], -1, to);
+			YoldaFar.Leg[] l = YoldaFar.ask(my[0], my[1], -1, to);
 			me.aap.utils.app.App.get().getHandler().post(() -> {
 				if (!isAdded() || (s != seq)) return;
 				boolean any = false;
@@ -271,7 +271,7 @@ public class PharmacyFragment extends MainActivityFragment {
 					if (l[i] == null) continue;
 					any = true;
 					legs.put(YoldaPharmacy.legKey(want.get(i)), l[i]);
-					YoldaFar.learn(me[0], me[1], want.get(i).lat(), want.get(i).lon(), l[i]);
+					YoldaFar.learn(my[0], my[1], want.get(i).lat(), want.get(i).lon(), l[i]);
 				}
 				if (any) showList();
 			});
