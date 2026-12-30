@@ -202,7 +202,7 @@ public final class YoldaScene extends Drawable {
 	}
 
 	private static final String KINDS = " resume youtube ytch podcast media tv tvch radio radioch stream favs radar park trips "
-			+ "pharmacy fuel fx prayer news status charger notes quickmsg calendar carcare traffic sports quake phone calls mirror web url eq settings add music weather ";
+			+ "pharmacy fuel fx prayer news status charger notes quickmsg calendar carcare traffic sports quake game phone calls mirror web url eq settings add music weather ";
 
 	/** Türün sahnesi var mı (testler: hiçbir kart eksik kalmasın). */
 	public static boolean has(String kind) {

@@ -53,7 +53,7 @@ public class YoldaDeckTest {
 		assertEquals("Hızlı mesaj", d.get(21).title());
 		assertEquals("Takvim", d.get(22).title());
 		assertEquals("Araç bakımı", d.get(23).title());
-		assertEquals("Ekolayzer", d.get(31).title());
+		assertEquals("Ekolayzer", d.get(32).title());
 		assertEquals("Ekle", d.get(34).title());
 	}
 
@@ -93,7 +93,7 @@ public class YoldaDeckTest {
 		assertFalse("Ekle kaldırılamaz", d.remove(d.indexOf("add")));
 		assertEquals(List.of("phone"), d.missingBuiltIns());
 		int at = d.restore("phone");
-		assertEquals(27, at); // depremin ardına, ekran yansıtmanın önüne
+		assertEquals(28, at); // oyunun ardına, ekran yansıtmanın önüne
 		assertTrue(d.missingBuiltIns().isEmpty());
 	}
 
