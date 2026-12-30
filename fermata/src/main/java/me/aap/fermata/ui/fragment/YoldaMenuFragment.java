@@ -654,7 +654,10 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				YoldaStyle.invalidateBackdrop();
 			}));
 		boolean my = me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx);
-		l.add(flip(ctx, R.drawable.yi_car, "Arabam", "Toyota Corolla sedan · ekranlarda bu araba görünür", my, () -> me.aap.fermata.ui.view.YoldaCarArt.set(ctx, !my)));
+		l.add(flip(ctx, R.drawable.yi_car, "Arabam", "Toyota Corolla sedan · ekranlarda bu araba görünür", my, () -> {
+			me.aap.fermata.ui.view.YoldaCarArt.set(ctx, !my);
+			if (!my) a.playCarHello(); // açılınca karşılama hemen görülsün
+		}));
 		if (my) { // istenmeyen yer tek tek kapanır; plaka oyunun garajında yazılandır
 			String[][] at = {{"Açılışta", "Farları yanar, sonra ana ekran gelir"}, {"Ana ekranda", "Tek Cam'da, bir şey çalmıyorken ortada durur"},
 					{"Haritada", "Yol tarifi sürerken ok yerine araba gider"}, {"Kartlarda ve bekleme saatinde", "Sürüş, Navigasyon, Bakım, Yakıt, Trafik, Park"}};
@@ -662,7 +665,10 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			for (int i = 0; i < at.length; i++) {
 				int w = i;
 				boolean v = me.aap.fermata.ui.view.YoldaCarArt.chosen(ctx, w);
-				l.add(flip(ctx, ic[i], at[i][0], at[i][1], v, () -> me.aap.fermata.ui.view.YoldaCarArt.set(ctx, w, !v)));
+				l.add(flip(ctx, ic[i], at[i][0], at[i][1], v, () -> {
+					me.aap.fermata.ui.view.YoldaCarArt.set(ctx, w, !v);
+					if (!v && (w == me.aap.fermata.ui.view.YoldaCarArt.OPEN)) a.playCarHello();
+				}));
 			}
 		}
 		int idle = YoldaIdleClock.minutes(ctx);

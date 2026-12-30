@@ -233,6 +233,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Override
 	public void onActivityCreate(@Nullable Bundle state) {
 		yoldaRestored = (state != null) && !processHadPhoneActivity;
+		freshStart = state == null; // dönme ya da tema değişimi değil, uygulama açıldı
 		try {
 			if (!isCarActivity()) processHadPhoneActivity = true;
 		} catch (Throwable ignore) {
@@ -654,6 +655,10 @@ public class MainActivityDelegate extends ActivityDelegate
 			me.aap.fermata.ui.fragment.YoldaLog.add("Araç yeniden bağlandı: ana ekran açıldı");
 			yoldaGoHome();
 		}
+		long away = isCarActivity() ? ((carPausedAt > 0) ? (android.os.SystemClock.elapsedRealtime() - carPausedAt) : 0)
+				: ((phonePausedAt > 0) ? (android.os.SystemClock.elapsedRealtime() - phonePausedAt) : 0);
+		phonePausedAt = 0;
+		if ((away > 0) && !isVideoMode()) yoldaStep("karşılama", () -> carHello(false, away)); // eski ekran yeniden kullanıldı: kurulum çalışmaz
 		carPausedAt = 0;
 		me.aap.fermata.ui.view.YoldaStyle.toastHost(this); // servisten gelen bilgi yazısı açık ekrana düşsün
 		me.aap.fermata.ui.fragment.YoldaWake.resumed(this); // "Merhaba Yolda" dinlemeye başla (açıksa)
@@ -670,6 +675,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			carPausedAt = android.os.SystemClock.elapsedRealtime();
 			me.aap.fermata.ui.fragment.YoldaLog.add("Araç ekranı arka planda (harita / başka uygulama)" + (isVideoMode() ? " · video açıktı" : ""));
 		}
+		else phonePausedAt = android.os.SystemClock.elapsedRealtime();
 		me.aap.fermata.ui.fragment.YoldaWake.pause(this); // yalnız bu ekran dinliyorsa durur
 		if (!isCarActivity() && (speechListener != null)) { // telefonda uygulamadan çıkıldı: sesli asistan da mikrofonu bıraksın
 			SpeechListener sl = speechListener;
@@ -3935,14 +3941,8 @@ public class MainActivityDelegate extends ActivityDelegate
 	/** Yolda açılışı (telefonda ve araçta): Cam Y çizilir, üstünden ışık akar, "Yolda" yazısı ve dalgalar. */
 	private void showYoldaSplash(ConstraintLayout host) {
 		Context ctx = host.getContext();
-		if (me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx, me.aap.fermata.ui.view.YoldaCarArt.OPEN) && !me.aap.fermata.ui.view.YoldaMotion.still()) {
-			if (isCarActivity() ? carIntroShown : yoldaSplashShown) return; // araçta her bağlantıda, telefonda her açılışta bir kez
-			if (isCarActivity()) carIntroShown = true;
-			else yoldaSplashShown = true;
-			me.aap.fermata.ui.view.YoldaCarIntro c = new me.aap.fermata.ui.view.YoldaCarIntro(ctx, host);
-			c.setElevation(toIntPx(ctx, 50));
-			host.addView(c, whole());
-			c.play(() -> host.removeView(c));
+		if (carHelloOn(ctx)) {
+			carHello(freshStart, 0);
 			return;
 		}
 		if (yoldaSplashShown) return;
@@ -3962,6 +3962,52 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	private static boolean carIntroShown;
+	private boolean freshStart = true;
+	private long phonePausedAt;
+	private static final long PHONE_AWAY = 5 * 60_000L;
+
+	/** Arabam'ın karşılaması açık mı. Pil tasarrufu sistem animasyonlarını durdurur ama karşılamayı durdurmaz; kendi ayarı ve geliştirici ayarı durdurur. */
+	private static boolean carHelloOn(Context ctx) {
+		return me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx, me.aap.fermata.ui.view.YoldaCarArt.OPEN) && !me.aap.fermata.ui.view.YoldaMotion.reduced()
+				&& (android.provider.Settings.Global.getFloat(ctx.getContentResolver(), android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1) != 0);
+	}
+
+	/**
+	 * Karşılama şimdi çıksın mı. Araçta her bağlantıda bir kez (giderken kopup bağlanınca çıkmaz); telefonda uygulama her
+	 * açıldığında ve beş dakikadan uzun aradan sonra dönünce.
+	 */
+	@androidx.annotation.VisibleForTesting
+	public static boolean carHelloDue(boolean car, boolean shown, boolean fresh, long away, int kmh) {
+		if (car) return !shown && (fresh || (away > 15_000)) && (kmh < 20);
+		return !shown || fresh || (away > PHONE_AWAY);
+	}
+
+	private void carHello(boolean fresh, long away) {
+		if (!carHelloOn(getContext())) return;
+		boolean car = isCarActivity();
+		if (!carHelloDue(car, car ? carIntroShown : yoldaSplashShown, fresh, away, me.aap.fermata.ui.fragment.YoldaRadar.speed)) return;
+		playCarHello();
+	}
+
+	/** Karşılamayı şimdi oynatır (açılışta; Ayarlar'da Arabam açılınca da örnek olarak). */
+	public void playCarHello() {
+		if (!carHelloOn(getContext()) || !(getAppActivity().findViewById(R.id.main_activity) instanceof ConstraintLayout host)) return;
+		for (int i = 0; i < host.getChildCount(); i++) if (host.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaCarIntro) return; // zaten oynuyor
+		if (isCarActivity()) carIntroShown = true;
+		else yoldaSplashShown = true;
+		me.aap.fermata.ui.fragment.YoldaLog.add("Karşılama: " + (isCarActivity() ? "araç" : "telefon"));
+		Context ctx = host.getContext();
+		me.aap.fermata.ui.view.YoldaCarIntro c = new me.aap.fermata.ui.view.YoldaCarIntro(ctx, host);
+		c.setElevation(toIntPx(ctx, 50));
+		host.addView(c, whole());
+		c.play(() -> host.removeView(c));
+	}
+
+	/** Test: telefondan bu kadar önce çıkılmış say. */
+	@androidx.annotation.VisibleForTesting
+	public void awayForTest(long ms) {
+		phonePausedAt = android.os.SystemClock.elapsedRealtime() - ms;
+	}
 
 	/** Araçtan ayrılındı: sonraki bağlantıda araba yeniden karşılar. */
 	public static void carLeft() {

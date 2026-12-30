@@ -5955,6 +5955,75 @@ public class YoldaCarSimTest {
 		assertTrue(String.join("\n", fails), fails.isEmpty());
 	}
 
+	/** Kullanıcı (31 Ara): karşılama çıkmıyordu. Uygulama bellekteyken yeniden açılınca, uzun aradan dönünce ve ayar açılınca çıkmalı; dönmede ve kısa arada çıkmamalı. */
+	@Test
+	public void arabamKarsilama() throws Exception {
+		List<String> fails = new ArrayList<>();
+		try {
+			shell("settings put global animator_duration_scale 1");
+			me.aap.fermata.ui.view.YoldaCarArt.resetForTest(ctx());
+			me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), true);
+			me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = 1600; // kalkmasın, bakabilelim
+			setCarView("tek");
+			for (int i = 0; i < 2; i++) { // ikincisinde uygulama bellekte
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				if (!waitFor(15_000, () -> intro(false))) fails.add((i + 1) + ". açılışta karşılama yok");
+				shot("arabam_karsilama_" + i);
+			}
+			onMain(a -> intro(a, true));
+			scenario.recreate();
+			android.os.SystemClock.sleep(4000);
+			if (intro(false)) fails.add("ekran yeniden kurulunca karşılama çıktı");
+			scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED);
+			scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+			android.os.SystemClock.sleep(1500);
+			if (intro(false)) fails.add("kısa arada karşılama çıktı");
+			scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED);
+			onMain(a -> {
+				a.awayForTest(6 * 60_000L);
+				return null;
+			});
+			scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+			if (!waitFor(5000, () -> intro(false))) fails.add("uzun aradan dönünce karşılama yok");
+			onMain(a -> intro(a, true));
+			me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), me.aap.fermata.ui.view.YoldaCarArt.OPEN, false);
+			onMain(a -> {
+				a.playCarHello();
+				return null;
+			});
+			if (intro(false)) fails.add("Açılışta kapalıyken karşılama çıktı");
+			me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), me.aap.fermata.ui.view.YoldaCarArt.OPEN, true);
+			me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = -1;
+			onMain(a -> {
+				a.playCarHello();
+				return null;
+			});
+			if (!intro(false)) fails.add("ayar açılınca örnek oynamadı");
+			android.os.SystemClock.sleep(6500);
+			if (intro(false)) fails.add("karşılama kalkmadı");
+		} finally {
+			me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = -1;
+			me.aap.fermata.ui.view.YoldaCarArt.resetForTest(ctx());
+			shell("settings put global animator_duration_scale 0");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	private boolean intro(boolean remove) {
+		return onMain(a -> intro(a, remove));
+	}
+
+	private static boolean intro(me.aap.fermata.ui.activity.MainActivityDelegate a, boolean remove) {
+		ViewGroup h = a.findViewById(R.id.main_activity);
+		if (h == null) return false;
+		for (int i = h.getChildCount() - 1; i >= 0; i--) if (h.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaCarIntro c) {
+			if (remove) h.removeView(c);
+			return true;
+		}
+		return false;
+	}
+
 	/** "Arabam" açıkken her yer: açılış, ana ekran (dururken, yolda, frende, çalarken), harita, varış, park, bekleme saati, ayarlar. */
 	@Test
 	public void arabamHerYerde() throws Exception {

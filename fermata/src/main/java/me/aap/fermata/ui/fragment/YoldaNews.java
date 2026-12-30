@@ -8,6 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(472, "31 Aralık", List.of("Arabam karşılaması artık telefonda uygulamayı her açtığında, araçta her bağlantıda çıkar; önce yalnız ilk açılışta çıkıyordu",
+					"Arabam'ı ya da Açılışta'yı açınca karşılama hemen oynar, nasıl göründüğünü görürsün")),
 			new Note(471, "30 Aralık", List.of("Arabam: Ayarlar, Görünüm'den açınca (kapalı gelir) araba açılışta farlarını yakıp seni karşılar, sonra ana ekrandaki yerine oturur",
 					"Tek Cam'da bir şey çalmıyorken ortada araba durur; yola çıkınca arkasını döner, frende stopları parlar. Sağ üstteki düğme son dinlediğini sürdürür",
 					"Sürüş, Yolculuklar, Navigasyon, Araç bakımı, Yakıt, Trafik ve Park kartlarında da Arabam görünür",
