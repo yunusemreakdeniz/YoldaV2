@@ -42,8 +42,8 @@ export class Oyun {
 
 	/** Malzemeler ekran donmadan hazırlansın; bitene dek kare çizilmez (yükleme ya da tünel ekranı durur). */
 	async derle() {
-		const r = this.ren, s = this.sc; if (!r.compileAsync || !s) return; const n = this.derleniyor = (this.derleniyor || 0) + 1;
-		try { r.setRenderTarget(this.duz ? null : this.comp.ana); const p = r.compileAsync(s, this.cam); r.setRenderTarget(null); await Promise.race([p, new Promise(x => setTimeout(x, 15000))]); } catch { r.setRenderTarget(null); }
+		const r = this.ren, s = this.sc; if (!s) return; const n = this.derleniyor = (this.derleniyor || 0) + 1;
+		try { r.setRenderTarget(this.duz ? null : this.comp.ana); const m = [...r.compile(s, this.cam)]; r.setRenderTarget(null); const b = performance.now(); while (this.derleniyor === n && performance.now() - b < 15000 && m.some(x => r.properties.get(x).currentProgram?.isReady() === false)) await new Promise(x => setTimeout(x, 30)); } catch { r.setRenderTarget(null); }
 		if (this.derleniyor === n) this.derleniyor = 0;
 	}
 
@@ -71,26 +71,27 @@ export class Oyun {
 
 	basla(o) {
 		this.o = o; this.mod = o.mod; plaka(o.plaka);
-		const H = HARITA[o.harita], s = this.sahne(o.saat === 'gece' ? [.5, .82] : [0, 1]);
+		const H = o.canli ? {...HARITA[o.harita], tek: 1} : HARITA[o.harita], s = this.sahne(o.saat === 'gece' ? [.5, .82] : [0, 1]);
 		this.cam.clearViewOffset();
 		const w = this.w = kur(s, H, o.hava, o.saat, this.ren), Y = this.Y = w.Y, lamp = w.nt || o.hava !== 'acik' ? 1 : .25;
 		this.H = H; this.t = 0; this.ex = w.nt ? 1.15 : w.snow ? 1.9 : o.saat === 'aksam' ? 1.75 : o.hava === 'acik' ? 1.45 : 1.6;
 		const lane = i => H.lanes === 4 ? [1.75, 5.25][i % 2] : H.w / 4;
-		this.cars = []; this.serit = lane(0);
+		this.cars = []; this.serit = o.canli && H.lanes === 2 ? -lane(0) : lane(0); this.sagx = H.lanes === 2 ? lane(0) : 5.25; this.ara = 0; this.bekle = 0;
 		const add = (c, d) => { c.rotation.order = 'YXZ'; s.add(c); this.cars.push(Object.assign({c, s: 0, x: 0, v: 0, psi: 0, st: 0, roll: 0, spin: 0, lap: 0}, d)); };
 		const s0 = o.s ?? 60;
 		this.tut = TUTUS[H.ad === 'Kar geçidi' ? 'kar' : o.hava]; this.guc = .35; this.gucta = 0; this.arka = 0; this.puan = 0; this.kat = 1; this.temiz = 0; this.yolu = 0; this.sure = 0; this.turlar = []; this.turSay = o.tur || 2; this.bitis = null; this.carpma = 0;
 		this.hal = o.mod === 'yaris' && !o.auto ? 'geri' : 'sur'; this.geri = 3.6; this.limit = LIMIT[o.harita]; this.zk = ZOR[o.zor || 'orta'][2];
 		const L0 = Y.L, grid = i => ({s: L0 - 14 - i * 8.5, x: (i % 2 ? 1 : -1) * H.w * .2, v: 0, lap: -1});
 		if (this.hal === 'geri') { // altı araba, oyuncu en arkada başlar
-			add(this.me = car(RENK[this.renk][1], {lamp, ben: 1}), {me: 1, ...grid(5)});
-			[3, 4, 1, 5, 2].forEach((r, i) => { const g = grid(i); add(car(RENK[r][1], {lamp, sade: 1}), {...g, tx: g.x, vt: (34.4 + (4 - i) * .9) * ZOR[o.zor || 'orta'][1]}); });
+			const ev = o.ag !== 'konuk', bas = o.ag ? 4 : 5; add(this.me = car(RENK[this.renk][1], {lamp, ben: 1}), {me: 1, ...grid(ev ? 5 : 4)});
+			if (o.ag) add(car(RENK[o.renk2 ?? 4][1], {lamp}), {uzak: 1, ...grid(ev ? 4 : 5)}); // öbür telefonun arabası
+			[3, 4, 1, 5, 2].slice(0, bas).forEach((r, i) => { const g = grid(i); if (o.ag === 'konuk') g.uzak = 1; add(car(RENK[r][1], {lamp, sade: 1}), {...g, tx: g.x, vt: (34.4 + (4 - i) * .9) * ZOR[o.zor || 'orta'][1]}); });
 		} else if (o.mod === 'yaris') {
 			add(this.me = car(RENK[this.renk][1], {lamp, ben: 1}), {me: 1, s: s0, x: lane(0), v: o.v ?? 0});
 			[[11, 3], [24, 4], [38, 1], [-26, 5], [56, 2]].forEach(([d, r], i) => add(car(RENK[r][1], {lamp, sade: 1}), {s: s0 + d, x: (i % 2 ? 1 : -1) * H.w * .22, tx: (i % 2 ? 1 : -1) * H.w * .22, v: o.v ?? 0, vt: 41 + i * 1.3}));
 		} else {
-			add(this.me = car(RENK[this.renk][1], {lamp, ben: 1}), {me: 1, s: s0, x: lane(0), v: o.v ?? 0});
-			for (let i = 0; i < 12; i++) { const ters = o.canli ? i % 3 === 2 : i % 2, r = [1, 2, 0, 4, 3][i % 5]; add(car(RENK[r][1], {lamp, sade: 1}), {ters, s: s0 + 48 + i * Y.L / 12 * (ters ? .5 : 1) + (i === 1 ? 20 : 0), x: (ters ? -1 : 1) * lane(1 + i), tx: (ters ? -1 : 1) * lane(1 + i), v: 14, vt: LIMIT[o.harita] / 3.6 * (.62 + i % 4 * .075)}); /* sınırda giden oyuncu öndekini geçebilsin */ }
+			add(this.me = car(RENK[this.renk][1], {lamp, ben: 1}), {me: 1, s: s0, x: this.serit, v: o.v ?? 0});
+			for (let i = 0; i < 12; i++) { const ters = o.canli ? 0 : i % 2, r = [1, 2, 0, 4, 3][i % 5]; add(car(RENK[r][1], {lamp, sade: 1}), {ters, no: i, s: s0 + 48 + i * Y.L / 12 * (ters ? .5 : 1) + (i === 1 ? 20 : 0), x: (ters ? -1 : 1) * lane(1 + i), tx: (ters ? -1 : 1) * lane(1 + i), v: 14, vt: LIMIT[o.harita] / 3.6 * (.62 + i % 4 * .075)}); /* sınırda giden oyuncu öndekini geçebilsin */ }
 		}
 		if (w.nt || o.hava === 'sis') {
 			const L = this.far = new T.SpotLight(0xf3f6ff, w.tk ? 260 : 620, 95, .46, .75, 1.5); s.add(L, L.target);
@@ -125,7 +126,7 @@ export class Oyun {
 	/** Yarış akışı: geri sayım, turlar, bitiş; sürüşte temiz sürüş puanı. */
 	akis(dt) {
 		const m = this.cars[0], Y = this.Y;
-		if (this.hal === 'geri') { this.geri -= dt; if (this.geri <= 0) { this.hal = 'sur'; this.olay?.('basla'); } return; }
+		if (this.hal === 'geri') { if (this.bekle) return; this.geri -= dt; if (this.geri <= 0) { this.hal = 'sur'; this.olay?.('basla'); } return; }
 		if (this.hal !== 'sur') return;
 		this.sure += dt; this.yolu += m.v * dt; this.gucta = this.in.guc && this.guc > .02 && m.v > 8 ? 1 : 0;
 		this.arka = 0; for (const c of this.cars) if (!c.me && !c.ters) { const d = (c.s - m.s + Y.L * 1.5) % Y.L - Y.L / 2; if (d > 5 && d < 20 && Math.abs(c.x - m.x) < 1.5 && m.v > 18) this.arka = 1; }
@@ -137,7 +138,7 @@ export class Oyun {
 			const k = 1 + Math.min(4, Math.floor(this.temiz / 500)); if (k !== this.kat) { if (k > this.kat) this.olay?.('kat', k); this.kat = k; }
 		}
 		if (!this.o.canli) for (const c of this.cars) if (!c.me && !c.ters) { const d = (c.s - m.s + Y.L * 1.5) % Y.L - Y.L / 2; if (c.ds > 0 && c.ds < 30 && d <= 0 && d > -30) this.gecti = (this.gecti || 0) + 1; else if (c.ds <= 0 && c.ds > -30 && d > 0 && d < 30) this.gecti = Math.max(0, (this.gecti || 0) - 1); c.ds = d; }
-		if (this.o.canli) this.trafik(dt);
+		if (this.o.canli) this.trafik(dt); else for (const c of this.cars) if (c.ters) { const d = (c.s - m.s + Y.L * 1.5) % Y.L - Y.L / 2; if (c.dt0 > 0 && c.dt0 < 20 && d <= 0) this.olay?.('karsi', c); c.dt0 = d; }
 		if (this.carpma) this.carpma = Math.max(0, this.carpma - dt);
 	}
 
@@ -149,15 +150,26 @@ export class Oyun {
 	}
 	selektor() { this.sel = .62; this.yolVer(80); }
 
-	/** Canlı sürüş: öndekiler gerçek hıza göre aralık bırakır; sen yavaşlayınca yavaşlar, durunca dururlar. */
-	trafik() {
-		const m = this.cars[0], L = this.Y.L, ar = 9 + m.v * 1.5, on = []; let i = 0;
+	/**
+	 * Canlı sürüş: yol tek yönlü, araban hep sol şeritte ve şeridinden çıkmaz; hızı gerçek hız. Sağdakiler sağda kalır,
+	 * soldakine uzaktan selektör atılır, sağ şerit boşalınca çekilir. Sen durunca öndekiler de durur; kimseye yaklaşılmaz.
+	 */
+	trafik(dt) {
+		const m = this.cars[0], L = this.Y.L, v = m.v, sol = this.serit, sag = this.sagx; let uz = 60; this.ara = Math.max(0, (this.ara || 0) - dt);
+		for (const c of this.cars) if (!c.me) { c.d = (c.s - m.s + L * 1.5) % L - L / 2; if (c.kur) uz = Math.max(uz, c.d); }
 		for (const c of this.cars) {
-			if (c.me) continue; const d = c.d = (c.s - m.s + L * 1.5) % L - L / 2; i++;
-			if (c.ters) { c.vt = cl(m.v * .85, 7, 28); if (d < -70) { c.s = (m.s + 380 + i * 80) % L; c.v = c.vt; } continue; }
-			if (d < -45 || d > 700) { c.s = (m.s + 200 + i * 28) % L; c.v = m.v; c.d = 200 + i * 28; c.x = c.tx; } if (c.d > 0) on.push(c); else c.vt = Math.max(0, m.v - 1);
+			if (c.me) continue;
+			if (!c.kur || c.d < -45 || c.d > 640) { // geride kalan araba ileride yeniden belirir
+				uz += 26 + (c.no * 37 + (c.sefer = (c.sefer || 0) + 1) * 53) % 46; c.kur = 1; c.d = uz; c.s = (m.s + uz) % L; c.sola = (c.no + c.sefer) % 2 === 0; c.x = c.tx = c.sola ? sol : sag; c.psi = 0; c.cek = 0; c.oran = (c.sola ? .66 : .60) + (c.no * 7 + c.sefer * 5) % 10 * .012; c.v = v * c.oran;
+			}
+			c.vt = v < .8 ? 0 : Math.min(v * c.oran, 36); if (c.d <= 0) continue;
+			if (c.sola) {
+				if (!c.cek && c.d < Math.max(34, v * 3.6) && v > 2.5 && !this.ara) { c.cek = .75; this.ara = 2.2; this.sel = .62; this.olay?.('selek'); }
+				else if (c.cek > 0 && (c.cek -= dt) <= 0) c.cek = -1;
+				if (c.cek < 0) { let y = 0; for (const o of this.cars) if (o !== c && !o.me && !o.sola && Math.abs(o.d - c.d) < 11) y = o.d > c.d ? -1 : 1; if (!y) { c.sola = 0; c.tx = sag; } else c.vt = v + 2; } // sağı doluysa önce onu geçer
+				if (c.d < 10 + v * .55) c.vt = Math.max(c.vt, v + 1.5);
+			} else if (c.d < 14 + v * .4 && Math.abs(c.x - sol) < 2.1) c.vt = Math.max(c.vt, v + 1); // çekilirken yavaşlamaz
 		}
-		on.sort((a, b) => a.d - b.d).forEach((c, n) => { const h = ar * (1 + n * 1.25); c.vt = m.v < .8 && c.d < h + 14 ? 0 : Math.max(0, m.v + cl((h - c.d) * .16, -3.5, 4)); });
 	}
 
 	/** Görüntüdeki yol: oyunun kendi virajı silinir, yerine gerçek dönüş konur. */
@@ -180,7 +192,15 @@ export class Oyun {
 	/** Takılan araba kendi şeridine, yola dönük ve hareketli bırakılır; kısa süre kimseye çarpmaz. */
 	kurtar() {
 		const m = this.cars[0], k = this.kime; m.x = this.mod === 'yaris' ? cl(m.x, -this.H.w * .25, this.H.w * .25) : this.serit; m.psi = m.kay = m.st = 0; m.v = Math.max(m.v, 9); m.hay = 2.6; this.kurt = this.tikan = this.carpma = 0; this.kime = null;
-		if (k) { k.s = (m.s - 16 + this.Y.L) % this.Y.L; k.x = k.tx; k.psi = 0; k.v = k.vt; } this.cp = null; this.olay?.('kurtar');
+		if (k && !k.uzak) { k.s = (m.s - 16 + this.Y.L) % this.Y.L; k.x = k.tx; k.psi = 0; k.v = k.vt; } this.cp = null; this.olay?.('kurtar');
+	}
+
+	/** Öbür telefondan gelen araba: [yol (tur dahil), x, hız, açı, direksiyon, ivme, kayma]. Arada kendi hızıyla akıtılır. */
+	uzakAl(i, d) { const c = this.cars?.[i]; if (c?.uzak && d) c.h = {m: d[0], x: d[1], v: d[2], psi: d[3], st: d[4], a: d[5], kay: d[6]}; }
+	uzakVer(i) { const c = this.cars[i]; return [c.s + c.lap * this.Y.L, c.x, c.v, c.psi, c.st, c.a || 0, c.kay || 0].map(v => +v.toFixed(3)); }
+	uzakAdim(c, dt) {
+		const h = c.h, L = this.Y.L; if (!h) return; h.m += h.v * dt; let m = c.s + c.lap * L; const e = h.m - m, f = 1 - Math.exp(-dt * 7); m = Math.abs(e) > 30 ? h.m : m + h.v * dt + e * f;
+		c.lap = Math.floor(m / L); c.s = m - c.lap * L; c.x = lp(c.x, h.x, f); c.psi = lp(c.psi, h.psi, f); c.st = lp(c.st, h.st, f); c.kay = lp(c.kay || 0, h.kay, f); c.v = h.v; c.a = h.a; c.spin += c.v * dt / .325;
 	}
 
 	/** Çarpışınca ya da gaza basıldığı halde gidemeyince kendiliğinden kurtarır. */
@@ -195,6 +215,7 @@ export class Oyun {
 		this.t += dt; this.akis(dt); const bekle = this.hal === 'geri', bitti = this.hal === 'bitti', me = this.cars[0], mp = me.s + me.lap * this.Y.L;
 		const Y = this.Y, H = this.H, race = this.mod === 'yaris', auto = this.o.auto;
 		for (const c of this.cars) {
+			if (c.uzak) { this.uzakAdim(c, dt); continue; }
 			const dir = c.ters ? -1 : 1; Y.at(c.s, 0, this.tmp ||= new T.Vector3());
 			const k = Y.k * dir; let w, a;
 			let kk = 0; for (let j = 0; j < 9; j++) kk = Math.max(kk, Math.abs(Y.K[(Math.floor(c.s / Y.d) + dir * j * 4 + Y.N * 9) % Y.N]));

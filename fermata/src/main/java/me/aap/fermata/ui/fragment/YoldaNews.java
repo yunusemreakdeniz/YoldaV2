@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(468, "30 Aralık", List.of("İki telefonla yarış: Yarış > İki kişi. İkinci telefon kamerasıyla karekodu okutur, uygulama kurmadan kendi ekranında yarışır. İki telefonun aynı Wi-Fi ağında ya da birinin internet paylaşımında olması yeter",
+					"Oyunun sesi yenilendi: vites geçişleriyle dört silindirli motor, yolda hibrit sessizliği, lastik, rüzgâr, tavana vuran yağmur, yanından geçen arabalar",
+					"Araba giderken oyunda hep sol şeritten gidiyorsun ve karşıdan araç gelmiyor. Öndekine kendiliğinden selektör atılıyor, sağa çekiliyor. Araba şeridinden çıkmıyor; yalnız gerçek hızını alıyor")),
 			new Note(467, "30 Aralık", List.of("Oyuna üç yer eklendi: İstanbul Boğazı (köprü, vapurlar, Kız Kulesi), Kapadokya (peri bacaları, balonlar) ve Karadeniz yaylası. Dört yarışlık Türkiye kupası da var",
 					"Görevler ve rekorlar: her gün üç görev, uzun hedefler, yıldızla açılan yeni araba renkleri",
 					"Yağmurda silecekler çalışıyor, camda damlalar birikiyor. Korna ve selektör var; öndeki araba sağa çekilip yol veriyor. Düğmeleri telefon kumandasında da duruyor",

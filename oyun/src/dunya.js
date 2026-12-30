@@ -114,7 +114,8 @@ function asphalt(H, snow) {
 		c.fillStyle = g; c.fillRect(x - 34, 0, 68, h);
 	}
 	c.fillStyle = snow ? 'rgba(255,255,255,.35)' : '#dfe3e6'; c.fillRect(m(.45), 0, m(.14), h); c.fillRect(w - m(.59), 0, m(.14), h);
-	if (H.lanes === 2) { c.fillStyle = '#e2e6e8'; if (snow) c.globalAlpha = .4; c.fillRect(w / 2 - m(.2), 0, m(.12), h); c.fillRect(w / 2 + m(.08), 0, m(.12), h); c.globalAlpha = 1; }
+	if (H.lanes === 2 && H.tek) { c.fillStyle = '#e2e6e8'; if (snow) c.globalAlpha = .4; c.fillRect(w / 2 - m(.07), 0, m(.14), h * .42); c.globalAlpha = 1; } // tek yönlü iki şerit: kesik çizgi
+	else if (H.lanes === 2) { c.fillStyle = '#e2e6e8'; if (snow) c.globalAlpha = .4; c.fillRect(w / 2 - m(.2), 0, m(.12), h); c.fillRect(w / 2 + m(.08), 0, m(.12), h); c.globalAlpha = 1; }
 	else for (let i = 1; i < H.lanes; i++) {
 		const x = i / H.lanes * w; c.fillStyle = '#e8eaec';
 		if (i === H.lanes / 2) { c.fillRect(x - m(.17), 0, m(.1), h); c.fillRect(x + m(.07), 0, m(.1), h); } else c.fillRect(x - m(.07), 0, m(.14), h * .42);

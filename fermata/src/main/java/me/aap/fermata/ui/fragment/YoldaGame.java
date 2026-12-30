@@ -72,6 +72,10 @@ public final class YoldaGame extends FrameLayout {
 	@Nullable
 	private WebView web;
 	private boolean ready, failed, carWasOpen;
+	/** İki telefonla yarışta ikinci telefonun bağlandığı yerel sunucu; haberleri yarışı süren ekran alır. */
+	@Nullable
+	private static volatile YoldaLan lan;
+	private static volatile WeakReference<YoldaGame> lanOwner = new WeakReference<>(null);
 	private static int lastSpeed = -1;
 	private static long lastSpeedAt;
 	private final Runnable second = new Runnable() {
@@ -199,6 +203,9 @@ public final class YoldaGame extends FrameLayout {
 		removeCallbacks(second);
 		removeCallbacks(move);
 		removeCallbacks(mirror);
+		YoldaGame other = car ? phoneRef.get() : carRef.get();
+		if ((other == null) || (other == this) || !other.isAttachedToWindow()) lanClose();
+		else if (lanOwner.get() == this) lanOwner = new WeakReference<>(other);
 		WebView w = web;
 		web = null;
 		ready = false;
@@ -251,6 +258,48 @@ public final class YoldaGame extends FrameLayout {
 	private void js(String s) {
 		WebView w = web;
 		if (w != null) w.evaluateJavascript(s, null);
+	}
+
+	private static synchronized void lanClose() {
+		YoldaLan l = lan;
+		lan = null;
+		if (l == null) return;
+		l.close();
+		YoldaLog.add("Oyun: iki telefon bağlantısı kapandı");
+	}
+
+	private static synchronized void lanOpen(Context app) {
+		if (lan != null) return;
+		try {
+			lan = new YoldaLan(p -> app.getAssets().open("oyun/" + p), new YoldaLan.Events() {
+				@Override
+				public void message(String s) {
+					toOwner(s);
+				}
+
+				@Override
+				public void link(boolean on) {
+					YoldaLog.add("Oyun: ikinci telefon " + (on ? "bağlandı" : "ayrıldı"));
+					if (!on) toOwner("{\"t\":\"koptu\"}");
+				}
+			});
+		} catch (java.io.IOException ex) {
+			YoldaLog.add("Oyun: iki telefon bağlantısı açılamadı: " + ex.getMessage());
+		}
+	}
+
+	private static void toOwner(String s) {
+		String q = org.json.JSONObject.quote(s);
+		App.get().getHandler().post(() -> {
+			YoldaGame g = lanOwner.get();
+			if ((g != null) && g.ready) g.js("yolda.agGel(" + q + ")");
+		});
+	}
+
+	@Nullable
+	@VisibleForTesting
+	static YoldaLan lanForTest() {
+		return lan;
 	}
 
 	/** Araç ekranındaki oyuna telefondan gelen komut. */
@@ -404,6 +453,25 @@ public final class YoldaGame extends FrameLayout {
 				if ((g != null) && g.ready && g.isAttachedToWindow())
 					g.js(String.format(Locale.ROOT, "yolda.gir(%.2f,%d,%d,%d)", Math.max(-1, Math.min(1, s)), f, gas, u));
 			});
+		}
+
+		/** İki telefonla yarış: ac, sahip, gonder, kapat, durum. Dönen: {adres, bagli}. */
+		@Keep
+		@JavascriptInterface
+		public String ag(String k, String v) {
+			YoldaLan l;
+			switch (String.valueOf(k)) {
+				case "ac" -> lanOpen(App.get());
+				case "sahip" -> lanOwner = new WeakReference<>(YoldaGame.this);
+				case "kapat" -> lanClose();
+				case "gonder" -> {
+					if (((l = lan) != null) && (v != null)) l.send(v);
+					return "";
+				}
+			}
+			l = lan;
+			String u = (l == null) ? null : l.url();
+			return "{\"adres\":" + ((u == null) ? "null" : org.json.JSONObject.quote(u)) + ",\"bagli\":" + ((l != null) && l.linked()) + "}";
 		}
 
 		@Keep
