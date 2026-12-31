@@ -2066,6 +2066,7 @@ public class NavFragment extends MainActivityFragment {
 				if ((r.getChildAt(c) != b) && (r.getChildAt(c) instanceof LinearLayout t) && (t.getChildCount() > 0) && (t.getChildAt(0) instanceof TextView n)) n.setMaxLines(4);
 			l.addView(r);
 		}
+		if (now.size() > 1) l.addView(YoldaKit.row(ctx, R.drawable.yi_routes, accent(ctx), "En kısa sıraya diz", "Durakların sırasını süreye göre seçer", null, v -> sortStops()));
 		String[][] saved = {{"nav_home", "Ev"}, {"nav_work", "İş"}};
 		for (String[] s : saved) {
 			String d = savedPlace(ctx, s[0]);
@@ -2080,6 +2081,39 @@ public class NavFragment extends MainActivityFragment {
 			if (r.equals(target) && !dr) continue;
 			l.addView(YoldaKit.row(ctx, R.drawable.yi_history, accent(ctx), r, null, null, v -> stopTo(r, r)));
 		}
+	}
+
+	/** Durakları en kısa sıraya diz: yolda süren tarifi, önizlemede seçilen yolu değiştirir. */
+	private void sortStops() {
+		Context ctx = requireContext();
+		YoldaStyle.toast(ctx, "En kısa sıra aranıyor…");
+		if (mode == Mode.DRIVE) {
+			alongClose();
+			YoldaGuide.sortStops(ctx, s -> YoldaStyle.toast(ctx, s));
+			return;
+		}
+		double[] me = YoldaGuide.here(ctx), to = YoldaRouteRadars.parseLatLon(target);
+		if ((plans != null) && !plans.isEmpty()) {
+			double[] q = plans.get(0).pts();
+			to = new double[]{q[q.length - 2], q[q.length - 1]};
+		}
+		if ((me == null) || (to == null)) {
+			YoldaStyle.toast(ctx, "Yol hazır olunca yeniden dene");
+			return;
+		}
+		double[] end = to;
+		List<YoldaRoute.Stop> now = List.copyOf(via);
+		YoldaRoute.Avoid av = YoldaRoute.avoid(ctx);
+		NET.submit(() -> {
+			YoldaStopOrder.Found f = YoldaStopOrder.find(me, -1, av, now, end);
+			App.get().getHandler().post(() -> {
+				if (!isAdded() || (mode != Mode.PREVIEW) || !now.equals(via)) return;
+				YoldaStyle.toast(ctx, YoldaStopOrder.say(f));
+				if ((f == null) || f.stops().equals(now)) return;
+				via = new ArrayList<>(f.stops());
+				stopsChanged();
+			});
+		});
 	}
 
 	/** Yazılan, kayıtlı ya da söylenen yer durak olur; adresse yeri aranır. */

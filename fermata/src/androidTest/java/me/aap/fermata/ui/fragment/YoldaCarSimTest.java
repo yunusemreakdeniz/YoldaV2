@@ -1740,6 +1740,7 @@ public class YoldaCarSimTest {
 		android.os.SystemClock.sleep(900);
 		navShot(nm + "_4durakpanel", "DRIVE", fails);
 		if (!onMain(a -> byDesc(nav(a).overForTest(), "Shell: durağı kaldır") != null)) fails.add(nm + ": eklenen durak panelde yok");
+		if ((YoldaGuide.pendings().size() > 1) != onMain(a -> byText(nav(a).overForTest(), "En kısa sıraya diz") != null)) fails.add(nm + ": durakları sıralama satırı, " + YoldaGuide.pendings().size() + " durak");
 		onMain(a -> {
 			nav(a).typeForTest("Kadı");
 			return null;

@@ -38,6 +38,7 @@ public final class YoldaActions {
 			{"[kayıtlı yer]e git", "Navigasyonda adıyla kaydettiğin yer (annemlere git, yazlığa git)"},
 			{"varışımı paylaş", "yol tarifi sürerken varış saatini mesaj olarak hazırlar"},
 			{"[yer]'e uğra / durak ekle [yer]", "yol tarifi sürerken durak ekler; ne kadar uzattığını söyler"},
+			{"durakları sırala", "yol tarifi sürerken kalan durakları en kısa sıraya dizer"},
 			{"en yakın [benzinlik / eczane / nöbetçi eczane / otopark / restoran / kafe / şarj istasyonu / hastane]", "yakındakiler; tarif sürerken yol üstündekiler"},
 			{"park yerim nerede / buraya park ettim", "park yeri"},
 			{"gideceğim yerde otopark var mı / [yer]de otopark", "varılacak yerin çevresindeki otoparklar"},

@@ -665,6 +665,34 @@ public final class YoldaGuide {
 		restop(ctx, l, null, "Durakların sırası değişti. ");
 	}
 
+	/** Kalan durakları en kısa sıraya diz; {@code said} sonucu alır (ana iş parçacığında). */
+	static void sortStops(Context ctx, java.util.function.Consumer<String> said) {
+		List<YoldaRoute.Stop> now = pendings();
+		YoldaRoute.Plan p = plan;
+		double[] m = me();
+		if ((p == null) || (now.size() < 2)) {
+			said.accept("Sıralamak için en az iki durak olmalı");
+			return;
+		}
+		if (m == null) {
+			said.accept("Konum bekleniyor");
+			return;
+		}
+		double hd = heading();
+		int n = p.pts().length;
+		double[] to = {p.pts()[n - 2], p.pts()[n - 1]};
+		Context app = ctx.getApplicationContext();
+		YoldaRoute.Avoid av = YoldaRoute.avoid(ctx);
+		NET.submit(() -> {
+			YoldaStopOrder.Found f = YoldaStopOrder.find(m, hd, av, now, to);
+			App.get().getHandler().post(() -> {
+				if (!active() || !now.equals(pendings())) return; // bu arada durak geçildi ya da değişti
+				if ((f != null) && !f.stops().equals(now)) restop(app, f.stops(), null, "");
+				said.accept(YoldaStopOrder.say(f));
+			});
+		});
+	}
+
 	/** Süren istek: yenisi gelince eskisinin yanıtı atılır. */
 	private static int lookSeq;
 

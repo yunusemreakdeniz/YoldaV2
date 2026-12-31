@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(478, "31 Aralık", List.of("Navigasyonda birden çok durağın varsa \"En kısa sıraya diz\": bütün sıraları dener, boşuna dolaşmazsın; ne kadar kazandığını söyler. Yolda \"durakları sırala\" demen de yeter")),
 			new Note(477, "31 Aralık", List.of("Ana ekrandaki araba artık gerçekten gidiyor: hızlandıkça stoplarının ışığı arkada uzar, altındaki asfalt kayar; fren yapınca iz kısalır, durunca kapanır",
 					"\"Animasyonları azalt\" açıkken, pil azken ve radar yaklaşırken bu hareket durur")),
 			new Note(476, "31 Aralık", List.of("Kendi arabanı ekle: Ayarlar, Görünüm, Arabam'da telefonundaki bir 3B modeli (GLB) seç; önünü, boyunu, farlarını ve stoplarını göster, gerisini Yolda hazırlar",

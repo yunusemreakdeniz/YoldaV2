@@ -718,6 +718,7 @@ public final class YoldaVoice {
 			}
 			case NAV_RESUME -> reply(a, NavFragment.voiceResume(a));
 			case NAV_SHARE -> reply(a, NavFragment.voiceShare(a));
+			case NAV_SORT -> YoldaGuide.sortStops(a.getContext(), s -> reply(a, s.replace(" · ", ". ")));
 			case NAV_STOP -> reply(a, cap(NavFragment.voiceStop(a, it.arg())));
 			case NAV_NEARBY -> {
 				if ("nöbetçi eczane".equals(it.arg())) {

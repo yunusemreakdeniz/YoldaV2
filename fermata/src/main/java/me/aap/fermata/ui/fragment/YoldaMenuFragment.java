@@ -724,7 +724,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 
 	private int tileHeight(Context ctx) {
 		android.content.res.Configuration g = ctx.getResources().getConfiguration();
-		return dp((g.screenWidthDp < 600) ? 190 : Math.max(140, Math.min(300, g.screenHeightDp - 242))); // alttaki iki düğme de görünsün
+		return dp((g.screenWidthDp < 600) ? 190 : Math.max(140, Math.min(300, g.screenHeightDp - (YoldaCarArt.isOn(ctx) ? 212 : 242)))); // alttaki iki düğme de görünsün
 	}
 
 	private LinearLayout tile(Context ctx, String name, String say, boolean on, View.OnClickListener click) {
