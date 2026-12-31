@@ -144,6 +144,16 @@ public final class YoldaScene extends Drawable {
 		return this;
 	}
 
+	/** Kareye yakın kart: yazılar burada biter, sahne altından başlar (640x480'de çizim yazının arkasında kalıyordu). */
+	public YoldaScene under(float topPx) {
+		below = topPx;
+		onBoundsChange(getBounds());
+		invalidateSelf();
+		return this;
+	}
+
+	private float below;
+
 	/** Alçak kart: en sağdaki düğmenin payı; çizim onun soluna çekilir (› çizimin üstüne biniyordu). */
 	public YoldaScene end(float rightPx) {
 		endR = rightPx;
@@ -221,7 +231,7 @@ public final class YoldaScene extends Drawable {
 		float w = b.width(), h = b.height();
 		if ((w <= 0) || (h <= 0)) return;
 		boolean flat = w > h * 1.35f, head = headH > 0;
-		behind = !(corner || wide || tile || head || flat);
+		behind = !(corner || wide || tile || head || flat || (below > 0));
 		tint = new LinearGradient(b.left, b.top, b.left + w, b.top + h, new int[]{t0, t1, t2}, new float[]{0f, .45f, 1f}, Shader.TileMode.CLAMP);
 		float floor = Math.max(h * .42f, Math.min(h * .62f, h - text)); // kutuda yazı burada başlar
 		if (corner) area.set(b.right - w * CORNER, b.top + h * .05f, b.right - w * .02f, Math.min(b.bottom - Math.max(foot, h * .05f), b.top + w * .5f));
@@ -231,7 +241,7 @@ public final class YoldaScene extends Drawable {
 		else if (flat && tall) area.set(b.right - w * (SIDE + .05f), b.top + Math.max(roof, h * .05f), b.right - w * .015f, b.bottom - h * .04f);
 		else if (flat && (endR > 0)) area.set(b.right - endR - w * .30f, b.top + h * .05f, b.right - endR, b.bottom - h * .05f);
 		else if (flat) area.set(b.right - w * SIDE, b.top + Math.max(roof, h * .05f), b.right - w * .02f, b.bottom - Math.max(foot, h * .05f));
-		else area.set(b.left + w * .08f, b.top + h * .24f, b.right - w * .08f, b.bottom - Math.max(foot, h * .05f));
+		else area.set(b.left + w * .08f, b.top + ((below > 0) ? below : (h * .24f)), b.right - w * .08f, b.bottom - Math.max(foot, h * .05f));
 		if (live != null) liveBox(b, floor);
 		if ((area.width() <= 0) || (area.height() <= 0)) {
 			k = 0;

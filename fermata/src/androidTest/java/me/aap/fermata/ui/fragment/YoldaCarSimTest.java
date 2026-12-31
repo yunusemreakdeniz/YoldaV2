@@ -798,6 +798,12 @@ public class YoldaCarSimTest {
 		cardsOf("800x384", me.aap.fermata.ui.view.YoldaGlass.METAL, "384_metal_");
 	}
 
+	/** Kareye yakın ekran: çizim yazının arkasında değil, altındaki boşlukta durmalı (31 Ara: Park ve Trafik yazısı okunmuyordu). */
+	@Test
+	public void aracDesteKartlariKare() {
+		cardsOf("640x480", me.aap.fermata.ui.view.YoldaGlass.METAL, "640_metal_");
+	}
+
 	private void cardsOf(String... one) {
 		String[][] runs = {one};
 		List<String> fails = new ArrayList<>();
@@ -4417,6 +4423,9 @@ public class YoldaCarSimTest {
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
 				waitIdle(5000);
+				YoldaLog.clear(ctx()); // önceki testin ve ekran boyu değişirkenki ara ölçülerin kaydı sayılmasın: sayfa asıl boyunda yeniden kurulur
+				scenario.recreate();
+				waitIdle(3500);
 				for (String x : YoldaLog.read(ctx()).split("\n")) if (x.contains("Deste: ") && x.contains(" taştı")) fails.add("ana " + k[0] + ": " + x);
 				YoldaLog.clear(ctx());
 				shot("ana_" + k[0] + "_" + k[1]);

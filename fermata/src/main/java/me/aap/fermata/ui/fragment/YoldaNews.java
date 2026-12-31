@@ -8,6 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(479, "31 Aralık", List.of("Kareye yakın araç ekranlarında kartların çizimi yazının arkasında kalmıyor: yazı üstte, çizim altındaki boşlukta",
+					"Hava kartında yol tarifi sürerken çıkan \"Rotada\" kutusunun son satırı yarım kesilmiyor; YouTube kartında uzun video adı ikinci satıra iniyor")),
 			new Note(478, "31 Aralık", List.of("Ev ya da İş adresini kaydedince bulunan yer hemen haritada açılır ve \"burası mı?\" diye sorar; yanlışsa yola çıkmadan değiştirirsin. Navigasyon seçeneklerinde de kayıtlı adresin sana uzaklığı yazar",
 					"Kapalı yerde (iş yeri, ev) harita seni kilometrelerce geride, eski yerinde göstermiyor: bina içinde gelen konum artık eski yerin yerine geçiyor",
 					"Navigasyonda birden çok durağın varsa \"En kısa sıraya diz\": bütün sıraları dener, boşuna dolaşmazsın; ne kadar kazandığını söyler. Yolda \"durakları sırala\" demen de yeter", "Müzik kartında YouTube kapaklarının üstünde ve altında kalan siyah bant yok; radyo çizgisinde istasyon adları dar ekranda birbirine değmiyor", "Araçta bir öneriye dokununca klavye kendiliğinden kapanıyor; açık kalıp yolu ve düğmeleri örtmüyor")),

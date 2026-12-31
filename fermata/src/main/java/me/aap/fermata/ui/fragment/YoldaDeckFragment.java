@@ -8165,8 +8165,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			sub.setVisibility(View.GONE); // açıklama yerine kartın canlı bilgisi
 			// geniş kartta kısa gövde ortada durur (altı boş kalmasın), uzun gövde zaten doldurur
 			// kısa yazılı gövde her kartta başlıkla düğmelerin tam ortasında durur (kimi üste yapışıktı, kimi ortadaydı)
-			boolean centred = bigCard() || (sp.body == sideBody);
-			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(sceneBody(c, sp, sub, fz, ctx), sp.hero ? -1 : -2, centred ? Gravity.CENTER_VERTICAL : Gravity.TOP);
+			bodyOnTop = false;
+			int bodyW = sceneBody(c, sp, sub, fz, ctx);
+			boolean centred = !bodyOnTop && (bigCard() || (sp.body == sideBody));
+			FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(bodyW, sp.hero ? -1 : -2, centred ? Gravity.CENTER_VERTICAL : Gravity.TOP);
 			if (!sp.hero && !((sp.body == sideBody) && wideCard())) {
 				// ortalanan gövdede pay iki yana bölünür: yalnız üstte olunca dolu gövde aşağı kayıp taşıyor, taşma
 				// payı da bütün kartları bir kez daha kurduruyordu
@@ -8175,7 +8177,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			}
 			mid.addView(sp.body, bl);
 			fade.add(sp.body);
-		} else if ((cardScene != null) && !wideCard() && (cardW > cardH * 1.35f)) sceneBody(c, sp, sub, fz, ctx); // dar, yatık kart: yazı çizimin solunda
+		} else if ((cardScene != null) && !wideCard()) sceneBody(c, sp, sub, fz, ctx); // dar kart: yatıkta yazı çizimin solunda, kareye yakında üstünde
 		boolean told = (sp.body == null) && (sub.getVisibility() == View.VISIBLE) && (cardScene != null) && wideCard();
 		if (told) { // yalnız açıklaması olan kart da aynı hizada: yazı başlıkla düğmelerin ortasında
 			sub.setPadding(0, 0, 0, 0);
@@ -11818,7 +11820,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				sub.setMaxLines(3);
 				sub.setLayoutParams(new LinearLayout.LayoutParams(sceneTextW(fz), -2));
 				shrinkSub(sub, sceneTextW(fz), cardH - dp(2 * fz.pad() + fz.chip() + 8 + 16) - (sp.acts.isEmpty() ? 0 : (primaryH(ctx, fz) + dp(10))));
-			} else s.power(!flat ? ((sp.body == null) ? 0.9f : 0.38f) : 0.12f); // satırlar ve kutular bütün eni kullanır: çizim yazıların arkasında karışıklık yapıyordu
+			} else if (flat || !sceneUnder(sp, sub, fz, ctx)) s.power(0.12f); // satırlar ve kutular bütün eni kullanır: çizim yazıların arkasında karışıklık yapıyordu
 			return -1;
 		}
 		s.power(1f);
@@ -11833,6 +11835,23 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (sp.body == null) sceneSub(sub, fz);
 		return sceneTextW(fz);
 	}
+
+	/** Kareye yakın kart: yazının altıyla düğmelerin üstü arasında yer varsa çizim oraya oturur; yoksa false. */
+	private boolean sceneUnder(Spec sp, TextView sub, Fit fz, Context ctx) {
+		View text = (sp.body != null) ? sp.body : sub;
+		if (text.getVisibility() != View.VISIBLE) return false;
+		if (sp.body == null) sub.setTextColor(0xFFFFFFFF); // çizim arkada değil: soluk yazıya gerek yok
+		text.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, cardW - dp(2 * fz.pad())), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+		int top = dp(fz.pad() + fz.chip() + 8 + (noble() ? 9 : 0) + ((sp.body != null) ? 12 : 0)) + text.getMeasuredHeight() + dp(6);
+		int foot = sp.acts.isEmpty() ? dp(fz.pad()) : (primaryH(ctx, fz) + dp(fz.pad() + 14));
+		if (cardH - top - foot < dp(72)) return false;
+		cardScene.between(0, foot).under(top).power(.9f);
+		bodyOnTop = true;
+		return true;
+	}
+
+	/** Gövdenin altında sahne var: gövde ortalanmaz, başlığın altında durur. */
+	private boolean bodyOnTop;
 
 	/** Kısa yazılı, bir ya da iki kısa düğmeli geniş kart: düğme bütün eni kaplamaz, sahne büyür. */
 	private boolean tallScene(Spec sp) {
