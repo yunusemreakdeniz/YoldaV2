@@ -1747,6 +1747,7 @@ public class YoldaCarSimTest {
 		android.os.SystemClock.sleep(900);
 		navShot(nm + "_4durakpanel", "DRIVE", fails);
 		if (!onMain(a -> byDesc(nav(a).overForTest(), "Shell: durağı kaldır") != null)) fails.add(nm + ": eklenen durak panelde yok");
+		if (!onMain(a -> YoldaGuide.tell("stop")).contains("ıradaki")) fails.add(nm + ": sonraki durak söylenmedi: " + onMain(a -> YoldaGuide.tell("stop")));
 		if ((YoldaGuide.pendings().size() > 1) != onMain(a -> byText(nav(a).overForTest(), "En kısa sıraya diz") != null)) fails.add(nm + ": durakları sıralama satırı, " + YoldaGuide.pendings().size() + " durak");
 		onMain(a -> {
 			nav(a).typeForTest("Kadı");
@@ -2653,6 +2654,17 @@ public class YoldaCarSimTest {
 				speedCheck(nm, tall, p, fails);
 				lineCheck(nm + "_4yakin", p, 4000, fails);
 				onMain(a -> byDesc(nav(a).overForTest(), "Ortala").performClick());
+				android.os.SystemClock.sleep(1400);
+				String view = onMain(a -> { // haritaya sesle bakış
+					if (!YoldaVoice.handle(a, List.of("yolun tamamını göster"))) return "yolun tamamını göster anlaşılmadı";
+					if (!nav(a).wholeForTest()) return "sesle yolun tamamı gelmedi";
+					if (!YoldaVoice.handle(a, List.of("haritayı ortala"))) return "haritayı ortala anlaşılmadı";
+					if (nav(a).wholeForTest()) return "sesle araca dönmedi";
+					if (!YoldaVoice.handle(a, List.of("haritayı yakınlaştır")) || !byDesc(nav(a).overForTest(), "Ortala").isShown()) return "sesle yakınlaşmadı";
+					YoldaVoice.handle(a, List.of("haritayı ortala"));
+					return byDesc(nav(a).overForTest(), "Ortala").isShown() ? "yakınlaştırmadan araca dönmedi" : "";
+				});
+				if (!view.isEmpty()) fails.add(nm + ": " + view);
 				android.os.SystemClock.sleep(1400);
 				// yol üstünde ara: panel açıkken harita aracı izler; seçilen yer durak olur, uzattığı süre yazar
 				onMain(a -> {

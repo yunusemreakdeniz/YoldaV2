@@ -272,6 +272,15 @@ public class YoldaIntentsTest {
 		for (String s : new String[]{"navigasyonu kapat", "yol tarifini bitir", "rotayı iptal et"}) kind(Kind.NAV_DO, "stop", s);
 		for (String s : new String[]{"navigasyonu sustur", "navigasyonun sesini kapat", "tarifin sesini kıs"}) kind(Kind.NAV_DO, "mute", s);
 		for (String s : new String[]{"navigasyonun sesini aç", "navigasyonu seslendir"}) kind(Kind.NAV_DO, "unmute", s);
+		for (String s : new String[]{"sonraki durak ne", "sıradaki durak neresi", "kaç durak kaldı", "kaç durağım var", "durağa ne kadar kaldı", "başka durak var mı", "duraklarım neler"}) kind(Kind.NAV_ASK, "stop", s);
+		for (String s : new String[]{"durağı atla", "sıradaki durağı geç", "durağı iptal et", "bu durağa uğramayalım", "sonraki durağı kaldır"}) kind(Kind.NAV_DO, "skip", s);
+		for (String s : new String[]{"yolun tamamını göster", "kalan yolu göster", "bütün yolu göster", "rotanın tamamını göster"}) kind(Kind.NAV_DO, "all", s);
+		for (String s : new String[]{"haritayı yakınlaştır", "haritayı biraz daha yakınlaştır", "haritayı büyüt"}) kind(Kind.NAV_DO, "in", s);
+		for (String s : new String[]{"haritayı uzaklaştır", "haritayı küçült"}) kind(Kind.NAV_DO, "out", s);
+		for (String s : new String[]{"haritayı ortala", "haritada beni göster", "arabama dön"}) kind(Kind.NAV_DO, "me", s);
+		kind(Kind.NAV_STOP, "", "durak ekle");
+		kind(Kind.NAV_SORT, null, "durakları sırala");
+		kind(Kind.OPEN_APP, "nav", "haritayı aç");
 		kind(Kind.OPEN_APP, "nav", "navigasyonu aç"); // komşu komutlar yerinde
 		kind(Kind.NAV_RESUME, null, "yola devam et");
 		kind(Kind.TRIP, "stop", "yolculuğu bitir");

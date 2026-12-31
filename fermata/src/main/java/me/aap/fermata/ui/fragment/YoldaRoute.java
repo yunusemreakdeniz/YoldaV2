@@ -104,6 +104,14 @@ public final class YoldaRoute {
 		return to + YoldaGuide.spoken(left) + ", " + words(time(sec)) + " kaldı. Varış " + arrive(sec);
 	}
 
+	/** "Kaç durak var", "sonraki durak ne": sıradaki durak, yolu ve süresi. */
+	static String tellStops(Plan p, int at, List<Stop> l) {
+		if (l.isEmpty()) return "Önünde durak yok";
+		Stop s = l.get(0);
+		return ((l.size() > 1) ? (l.size() + " durağın var. Sıradaki ") : "Sıradaki durak ") + s.name() + ", " + YoldaGuide.spoken(Math.max(0, s.at() - at)) + ", "
+				+ words(time(seconds(p, at, s.at()))) + " kaldı";
+	}
+
 	/** Kısaltmaları okunur yapar: "1 sa 10 dk" → "1 saat 10 dakika", "300 m" → "300 metre". */
 	static String words(String s) {
 		return s.replaceAll("\\bsa\\b", "saat").replaceAll("\\bdk\\b\\.?", "dakika").replaceAll("(\\d) ?km\\b", "$1 kilometre").replaceAll("(\\d) ?m\\b", "$1 metre").replace(" 0 dakika", "");

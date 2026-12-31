@@ -121,6 +121,10 @@ public class YoldaRouteTest {
 		assertTrue(s, s.matches("9 kilometre, 15 dakika kaldı\\. Varış \\d\\d:\\d\\d"));
 		s = YoldaRoute.tell("eta", p, 0, new YoldaRoute.Stop("Migros", 0, 0, 1500));
 		assertTrue(s, s.matches("Migros durağına 1 virgül 5 kilometre, 2 dakika\\. Hedefe 9 kilometre, 15 dakika kaldı\\. Varış \\d\\d:\\d\\d"));
+		YoldaRoute.Stop mg = new YoldaRoute.Stop("Migros", 0, 0, 1500);
+		assertEquals("Önünde durak yok", YoldaRoute.tellStops(p, 0, List.of()));
+		assertEquals("Sıradaki durak Migros, 1 virgül 5 kilometre, 2 dakika kaldı", YoldaRoute.tellStops(p, 0, List.of(mg)));
+		assertTrue(YoldaRoute.tellStops(p, 0, List.of(mg, new YoldaRoute.Stop("Shell", 0, 0, 2500))).startsWith("2 durağın var. Sıradaki Migros, "));
 		assertEquals("Önünde dönüş yok, yolu izle", YoldaRoute.tell("next", p, 0, null));
 		YoldaRoute.Step t = plan().steps().get(0);
 		assertEquals("Sola dön, D100", YoldaRoute.tell("next", plan(), t.at() - 10, null));

@@ -727,7 +727,10 @@ public final class YoldaVoice {
 			case NAV_RESUME -> reply(a, NavFragment.voiceResume(a));
 			case NAV_SHARE -> reply(a, NavFragment.voiceShare(a));
 			case NAV_ASK -> reply(a, YoldaGuide.tell(it.arg()));
-			case NAV_DO -> reply(a, YoldaGuide.act(ctx, it.arg()));
+			case NAV_DO -> reply(a, switch (it.arg()) {
+				case "all", "in", "out", "me" -> NavFragment.voiceView(a, it.arg());
+				default -> YoldaGuide.act(ctx, it.arg());
+			});
 			case NAV_SORT -> YoldaGuide.sortStops(a.getContext(), s -> reply(a, s.replace(" · ", ". ")));
 			case NAV_STOP -> reply(a, cap(NavFragment.voiceStop(a, it.arg())));
 			case NAV_NEARBY -> {

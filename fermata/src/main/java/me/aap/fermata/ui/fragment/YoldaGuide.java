@@ -754,7 +754,7 @@ public final class YoldaGuide {
 		YoldaRoute.Stop in = p.stops().get(0);
 		for (YoldaRoute.Stop s : p.stops()) if ((s.lat() == added.lat()) && (s.lon() == added.lon())) in = s;
 		Offer o = offer = new Offer(p, seconds() - p.seconds(), true, in);
-		say(ctx, in.name() + ". " + NavFragment.longer(o.gain()).replace(" sa ", " saat ").replace(" dk", " dakika") + ". Eklemek için ekrana dokun.");
+		say(ctx, in.name() + ". " + NavFragment.longer(o.gain()).replace(" sa ", " saat ").replace(" dk", " dakika") + ". Eklemek için ekle de ya da ekrana dokun.");
 		App.get().getHandler().postDelayed(() -> {
 			if (offer == o) refuse();
 		}, OFFER);
@@ -1094,6 +1094,13 @@ public final class YoldaGuide {
 			}
 		}
 		if (looking || busy) return "Yol aranıyor, birazdan söyleyeceğim";
+		if ("skip".equals(what)) {
+			YoldaRoute.Stop s = pending();
+			if (s == null) return "Önünde durak yok";
+			if (me() == null) return "Konum bekleniyor";
+			dropStop(ctx, 0);
+			return s.name() + " durağını atlıyorum";
+		}
 		if (me() == null) return "Konum bekleniyor";
 		others(ctx);
 		aloud = looking;
@@ -1114,6 +1121,7 @@ public final class YoldaGuide {
 			return YoldaDriveCore.averageText(v.isActive(), v.meters(), v.average(), (v.limit() > 0) ? v.limit() : YoldaRadar.limit, zoneLeft());
 		}
 		YoldaRoute.Plan p = plan;
+		if ((p != null) && !there && "stop".equals(what)) return YoldaRoute.tellStops(p, (int) pos(), pendings());
 		if (p != null) return there ? (YoldaRoute.arrived(p) + ".") : YoldaRoute.tell(what, p, (int) pos(), pending());
 		YoldaMapsNav.Guide g = YoldaMapsNav.guide();
 		if (g == null) return "Şu an yol tarifi yok";

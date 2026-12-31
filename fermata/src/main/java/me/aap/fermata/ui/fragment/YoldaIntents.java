@@ -316,6 +316,14 @@ public final class YoldaIntents {
 			return Intent.of(Kind.NAV_ASK, "traffic");
 		if (c.matches("(benim )?ortalama(m| hızım)( şu an| şimdi)?( kaç| ne| ne kadar| nasıl)?|(koridorun|hız koridorunun|denetimin) bitmesine (ne kadar|kaç (km|kilometre)) (kaldı|var)|koridor ne zaman bitiyor"))
 			return Intent.of(Kind.NAV_ASK, "avg");
+		// duraklar ve haritaya bakış: "sonraki durak ne", "durağı atla", "yolun tamamını göster", "haritayı yakınlaştır"
+		if (c.matches("(sonraki|sıradaki|bir sonraki|ilk) (durak|durağım|durağımız)( ne| neresi| nerede| ne kadar uzakta)?|(kaç|başka) (tane )?dura(k|ğım|ğımız)( daha)? (var|kaldı)( mı)?|(sonraki |sıradaki )?dura(ğa|ğıma) (daha )?(ne kadar|kaç (km|kilometre|dakika))( kaldı| var)?|duraklar(ım|ımız)? (neler|ne)"))
+			return Intent.of(Kind.NAV_ASK, "stop");
+		if (c.matches("(bu |şu |sonraki |sıradaki )?dura(ğı|ğımı|k) (atla|geç|kaldır|sil|çıkar|iptal et|iptal)|(bu |sonraki |sıradaki )?durağa (uğrama|uğramayalım|uğramayacağım|gitme|gitmeyelim)")) return Intent.of(Kind.NAV_DO, "skip");
+		if (c.matches("(kalan )?(yolun|yolumun|rotanın|güzergahın|güzergâhın) (tamamını|hepsini|bütününü|kalanını) (göster|görelim|aç)|(bütün|tüm|kalan) (yolu|rotayı|güzergahı|güzergâhı) göster|(yola|rotaya) (yukarıdan|kuşbakışı|genel) bak")) return Intent.of(Kind.NAV_DO, "all");
+		if (c.matches("(haritayı|haritada|harita) (biraz (daha )?|daha )?(yakınlaştır|yakınlaş|yaklaştır|yaklaş|büyüt)")) return Intent.of(Kind.NAV_DO, "in");
+		if (c.matches("(haritayı|haritada|harita) (biraz (daha )?|daha )?(uzaklaştır|uzaklaş|küçült)")) return Intent.of(Kind.NAV_DO, "out");
+		if (c.matches("(haritayı|haritada) (beni |bana |aracı |arabayı )?(ortala|bul|göster|dön|getir)|(haritada )?(arabama|aracıma|bana|konumuma) (dön|ortala)")) return Intent.of(Kind.NAV_DO, "me");
 		// yoldayken komut: "yola geç", "bu yolda kal", "başka yol var mı", "navigasyonu kapat", "navigasyonu sustur"
 		if (c.matches("((bu|o|yeni|hızlı|daha hızlı|önerilen|önerdiğin|diğer|öbür|öteki) )?yola geç(elim|iver)?")) return Intent.of(Kind.NAV_DO, "accept");
 		if (c.matches("(bu|aynı|kendi) yold?a (kal|kalalım|devam( et| edelim)?)|yolu(mu)? değiştirme")) return Intent.of(Kind.NAV_DO, "refuse");

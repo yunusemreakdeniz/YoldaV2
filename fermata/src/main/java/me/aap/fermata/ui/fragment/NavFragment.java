@@ -312,6 +312,11 @@ public class NavFragment extends MainActivityFragment {
 
 	private void takePending() {
 		if ((map == null) || !live) return; // sayfa kurulunca alınır
+		if (pendingView != null) {
+			String w = pendingView;
+			pendingView = null;
+			root.postDelayed(() -> look(w), 1400); // harita araca indikten sonra
+		}
 		if (pendingTraffic) {
 			pendingTraffic = false;
 			if ((mode == Mode.LIST) || (mode == Mode.PREVIEW)) close();
@@ -3176,6 +3181,7 @@ public class NavFragment extends MainActivityFragment {
 		glass(pill, 28);
 		pill.setClickable(true);
 		pill.setContentDescription("Kalan yolun tamamını göster");
+		restPill = pill;
 		pill.setOnClickListener(v -> {
 			YoldaStyle.haptic(v);
 			if (YoldaGuide.there()) {
@@ -3613,7 +3619,7 @@ public class NavFragment extends MainActivityFragment {
 	@Nullable
 	private YoldaRoute.Step wholeAt;
 	@Nullable
-	private View turnCol, sideBox;
+	private View turnCol, sideBox, restPill;
 	/** Dönüşe bu kadar kala (m) kart kendiliğinden geri gelir. */
 	private static final int WHOLE_TO = 200;
 
@@ -4431,6 +4437,56 @@ public class NavFragment extends MainActivityFragment {
 		pendingShare = true;
 		if (a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) f.takePending();
 		return "Varışın " + YoldaRoute.arrive(YoldaGuide.seconds()) + ". Kime gideceğini ekrandan seç";
+	}
+
+	/** Sayfa açılınca haritada yapılacak ("all", "in"…). */
+	@Nullable
+	private static String pendingView;
+
+	/** "Haritayı yakınlaştır / uzaklaştır / yolun tamamını göster / haritayı ortala": söylenecek yanıt. */
+	static String voiceView(MainActivityDelegate a, String what) {
+		if (!own(a.getContext())) return "Bunu yalnız Yolda haritasında yapabiliyorum";
+		if ("all".equals(what)) {
+			if (YoldaGuide.there()) return YoldaGuide.tell("eta");
+			if (!YoldaGuide.active()) return (YoldaMapsNav.guide() != null) ? "Yolu Google Haritalar gösteriyor, tamamı onda" : "Şu an yol tarifi yok";
+		}
+		if ((a.getActiveFragment() instanceof NavFragment f) && f.live && (f.map != null)) {
+			if (!f.look(what)) return "Önce açık olan aramayı kapat";
+		} else {
+			pendingView = what;
+			if (a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) f.takePending();
+		}
+		return switch (what) {
+			case "in" -> "Yakınlaştırdım";
+			case "out" -> "Uzaklaştırdım";
+			case "all" -> "Kalan yolun tamamı ekranda. " + YoldaGuide.tell("eta");
+			default -> "Haritayı sana ortaladım";
+		};
+	}
+
+	/** Haritaya bakışı değiştirir; panel açıkken harita ona göre durduğu için dokunmaz. Sürüşte 8 saniye sonra araca döner. */
+	private boolean look(String what) {
+		if (along || picking) return false;
+		if (!live || (map == null)) return true;
+		boolean ride = (mode == Mode.DRIVE) || (mode == Mode.MIRROR);
+		switch (what) {
+			case "in" -> zoom(1);
+			case "out" -> zoom(-1);
+			case "all" -> {
+				if ((mode == Mode.DRIVE) && (restPill != null) && !whole) rest(restPill);
+			}
+			default -> {
+				if (ride) follow.run();
+				else map.center(true);
+			}
+		}
+		return true;
+	}
+
+	/** Test: kalan yolun tamamı mı gösteriliyor. */
+	@VisibleForTesting
+	boolean wholeForTest() {
+		return whole;
 	}
 
 	private static boolean pendingTrip;
