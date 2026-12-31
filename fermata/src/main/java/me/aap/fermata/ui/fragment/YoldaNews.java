@@ -9,7 +9,7 @@ final class YoldaNews {
 
 	static final List<Note> ALL = List.of(
 			new Note(483, "31 Aralık", List.of("Ana ekranda giderken görünen arabanın arkası biraz küçüldü: yazıya ve yola daha çok yer kaldı",
-					"Ana ekran dururken telefon daha az çiziyor: manzara, dalga ve kart süsleri yoğun anlarda da aynı karede ilerler, daha akıcı ve pile daha hafif",
+					"Telefon yoğunken manzara ve dalga daha düzgün akar: süslerle ayrı ayrı değil, aynı karede çizilir",
 					"Trafik varışını geciktirince haritadaki varış saati beş dakika sarı kalır, uyarıyı kaçırsan da görürsün",
 					"Haritadaki hız levhasının rakamı dönüş kutusunun altında yarım kalmıyor")),
 			new Note(482, "31 Aralık", List.of("Yolda trafik artıp varışını geciktirirse ve daha hızlı bir yol yoksa Yolda bunu söyler: kaç dakika geciktiğini ve yeni varış saatini bir kez duyarsın (canlı trafik için TomTom anahtarı gerekir)")),

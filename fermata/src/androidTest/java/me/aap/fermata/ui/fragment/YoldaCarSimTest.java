@@ -2681,6 +2681,7 @@ public class YoldaCarSimTest {
 					YoldaGuide.start(a.getContext(), p, "Ev");
 					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 902)[0], YoldaRoute.at(p, 902)[1], 14, -1);
 					YoldaGuide.found(a.getContext(), List.of(p), 0, p.seconds() - 480, false);
+					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 905)[0], YoldaRoute.at(p, 905)[1], 14, -1);
 					return null;
 				});
 				android.os.SystemClock.sleep(700);
@@ -2688,7 +2689,7 @@ public class YoldaCarSimTest {
 				String bar = onMain(a -> YoldaRoute.arrive(YoldaGuide.seconds()) + " " + YoldaRoute.arrive(YoldaGuide.seconds() - 60)); // dakika arada dönmüş olabilir
 				String said = me.aap.fermata.ui.view.YoldaStyle.lastToast.replaceAll(".*, ", "");
 				if (!bar.contains(said)) fails.add(nm + ": uyarı " + said + " diyor, çubukta " + bar);
-				if (!YoldaGuide.delayed()) fails.add(nm + ": varış saati sarı değil");
+				if (!onMain(a -> painted(nav(a).overForTest(), YoldaRoute.arrive(YoldaGuide.seconds()), 0xFFFFC46B))) fails.add(nm + ": varış saati sarı değil");
 				navShot(nm + "_4gecikme", "DRIVE", fails);
 				onMain(a -> {
 					YoldaGuide.found(a.getContext(), List.of(p, quick), 0, 1440, false);
@@ -3567,6 +3568,14 @@ public class YoldaCarSimTest {
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), "classic");
 		}
 		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	/** Bu yazı ekranda bu renkte mi. */
+	private static boolean painted(View v, String text, int color) {
+		if ((v == null) || (v.getVisibility() != View.VISIBLE)) return false;
+		if ((v instanceof android.widget.TextView t) && text.contentEquals(t.getText())) return t.getCurrentTextColor() == color;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) if (painted(g.getChildAt(i), text, color)) return true;
+		return false;
 	}
 
 	private static NavFragment nav(MainActivityDelegate a) {
