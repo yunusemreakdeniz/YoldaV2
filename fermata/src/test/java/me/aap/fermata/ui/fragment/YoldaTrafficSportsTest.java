@@ -43,6 +43,20 @@ public class YoldaTrafficSportsTest {
 		assertEquals("01:30", l.get(1).time());
 	}
 
+	/** Kartta son maçın altında sıradaki maç durur; fikstürün tamamı gelince bir önceki sonuca dönmesin. */
+	@Test
+	@SuppressWarnings("unchecked")
+	public void kartinAltSatiri() {
+		YoldaSports.Match p1 = new YoldaSports.Match("A", "B", 1, 0, "2026-12-20", ""), p2 = new YoldaSports.Match("C", "D", 2, 2, "2026-12-19", ""),
+				n1 = new YoldaSports.Match("Istanbul Basaksehir", "B", -1, -1, "2027-01-15", "20:00"), n2 = new YoldaSports.Match("D", "A", -1, -1, "2027-01-16", "20:00");
+		List<YoldaSports.Match> no = java.util.Collections.emptyList();
+		assertEquals(n1, YoldaSports.second(new List[]{java.util.Arrays.asList(p1, p2), java.util.Arrays.asList(n1, n2)}));
+		assertEquals(p2, YoldaSports.second(new List[]{java.util.Arrays.asList(p1, p2), no}));
+		assertEquals(n2, YoldaSports.second(new List[]{no, java.util.Arrays.asList(n1, n2)}));
+		assertEquals(null, YoldaSports.second(new List[]{no, no}));
+		assertTrue(new YoldaSports.Match("Başakşehir", "B", -1, -1, "", "").has("Istanbul Basaksehir"));
+	}
+
 	@Test
 	public void sporAylariVeAdlar() throws Exception {
 		assertEquals(java.util.Arrays.asList("202612", "202701", "202702"), YoldaSports.months(java.time.LocalDate.of(2027, 1, 1)));

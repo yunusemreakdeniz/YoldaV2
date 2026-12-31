@@ -10175,8 +10175,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		sc.addView(mid, ml);
 		sc.addView(teamText(ctx, m.away(), Gravity.START | Gravity.CENTER_VERTICAL), new LinearLayout.LayoutParams(0, dp(bh), 1f));
 		col.addView(sc, topLp(-1, -2, dp(8)));
-		YoldaSports.Match other = played ? ((ms[0].size() > 1) ? ms[0].get(1) : (!ms[1].isEmpty() ? ms[1].get(0) : null))
-				: ((ms[1].size() > 1) ? ms[1].get(1) : null);
+		YoldaSports.Match other = YoldaSports.second(ms);
 		if ((other != null) && (fit >= bh + 64)) {
 			TextView ot = text(ctx, other.line(), 16, true, 0xE6FFFFFF);
 			ot.setGravity(Gravity.CENTER);
@@ -10213,8 +10212,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		TextView aw = teamText(ctx, m.away(), Gravity.START | Gravity.CENTER_VERTICAL);
 		sc.addView(aw, new LinearLayout.LayoutParams(0, dp((wideCard() && (room >= 140)) ? 72 : 44), 1f));
 		col.addView(sc);
-		YoldaSports.Match other = played ? ((ms[0].size() > 1) ? ms[0].get(1) : (!ms[1].isEmpty() ? ms[1].get(0) : null))
-				: ((ms[1].size() > 1) ? ms[1].get(1) : null);
+		YoldaSports.Match other = YoldaSports.second(ms);
 		if ((other != null) && (room >= 90)) {
 			TextView o = text(ctx, other.line(), bigCard() ? 18 : lowFx ? 15 : 13, true, 0xA6FFFFFF);
 			o.setGravity(Gravity.CENTER);

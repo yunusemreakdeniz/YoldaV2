@@ -45,7 +45,7 @@ public final class YoldaSports {
 		}
 
 		boolean has(String team) {
-			String t = YoldaChannelAlt.norm(team);
+			String t = YoldaChannelAlt.norm(turkish(team)); // eski sürümde seçilen "Istanbul Basaksehir" de tutar
 			return !t.isEmpty() && (YoldaChannelAlt.norm(home).contains(t) || YoldaChannelAlt.norm(away).contains(t));
 		}
 	}
@@ -141,6 +141,13 @@ public final class YoldaSports {
 		return new List[]{new ArrayList<>(past), new ArrayList<>(next)};
 	}
 
+	/** Kartın alt satırı: büyük yazılan maçtan sonra sıradaki maç; yoksa bir önceki sonuç. */
+	@Nullable
+	static Match second(List<Match>[] ms) {
+		if (ms[0].isEmpty()) return (ms[1].size() > 1) ? ms[1].get(1) : null;
+		return !ms[1].isEmpty() ? ms[1].get(0) : (ms[0].size() > 1) ? ms[0].get(1) : null;
+	}
+
 	/** İki haftalık maç yeter (18 takım); uzun liste sayfayı doldurmasın. */
 	private static List<Match> cut(List<Match> l) {
 		return (l.size() > 18) ? new ArrayList<>(l.subList(0, 18)) : l;
@@ -206,6 +213,8 @@ public final class YoldaSports {
 			for (int i = 0; i < ev.length(); i++) {
 				JSONObject e = ev.getJSONObject(i);
 				if (!seen.add(e.optString("id", e.optString("date") + i))) continue;
+				JSONObject st = e.getJSONObject("status").getJSONObject("type");
+				if (st.optString("name").matches(".*(POSTPONED|CANCELED|ABANDONED|SUSPENDED).*")) continue; // ertelenen maç 0-0 bitmiş görünmesin
 				JSONArray cs = e.getJSONArray("competitions").getJSONObject(0).getJSONArray("competitors");
 				String home = "", away = "", hs = "", as = "";
 				for (int j = 0; j < cs.length(); j++) {
@@ -220,8 +229,6 @@ public final class YoldaSports {
 						as = c.optString("score", "");
 					}
 				}
-				JSONObject st = e.getJSONObject("status").getJSONObject("type");
-				if (st.optString("name").matches(".*(POSTPONED|CANCELED|ABANDONED|SUSPENDED).*")) continue; // ertelenen maç 0-0 bitmiş görünmesin
 				boolean done = "post".equals(st.optString("state"));
 				java.time.ZonedDateTime when = java.time.OffsetDateTime.parse(e.getString("date").replaceAll("T(\\d\\d:\\d\\d)Z$", "T$1:00Z"))
 						.atZoneSameInstant(tz);

@@ -246,7 +246,7 @@ public final class YoldaVoice {
 					}
 					for (YoldaSports.Match m2 : ms[1]) {
 						if ((team != null) && !m2.has(team)) continue;
-						b.append(". Sıradaki: ").append(m2.line());
+						b.append((b.length() > 0) ? ". Sıradaki: " : "Sıradaki: ").append(m2.line());
 						break;
 					}
 					reply(a, (b.length() == 0) ? ("“" + team + "” maçı bulunamadı") : b.toString());
