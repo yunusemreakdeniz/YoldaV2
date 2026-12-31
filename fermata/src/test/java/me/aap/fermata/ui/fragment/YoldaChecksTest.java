@@ -72,6 +72,14 @@ public class YoldaChecksTest {
 		}
 	}
 
+	/** Ritim karenin başından sayılır: çizim sırası gecikse de manzara aynı tazelemede kalır; eski ya da ilerideki an sayılmaz. */
+	@Test
+	public void ritimKareninBasindan() {
+		for (int late = 0; late < 25; late++) assertEquals(1000, me.aap.fermata.ui.view.YoldaMotion.frame(1000, 1000 + late));
+		assertEquals("Kare dışında çizim", 1500, me.aap.fermata.ui.view.YoldaMotion.frame(1000, 1500));
+		assertEquals("İleri an", 1000, me.aap.fermata.ui.view.YoldaMotion.frame(1016, 1000));
+	}
+
 	@Test
 	public void yeniSurum() {
 		assertEquals("v2-430", YoldaUpdate.newer("v2-430", 426));

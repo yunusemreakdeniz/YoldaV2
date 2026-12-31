@@ -45,8 +45,22 @@ public final class YoldaMotion {
 
 	/** Manzara bir kare ilerledi: öteki süsler onunla aynı karede çizilir. */
 	static void lead(long now, long gap) {
+		long f = frame(now);
 		step = gap;
-		if ((now - base >= 22) || (now < base)) base = now;
+		if ((f - base >= 22) || (f < base)) base = f;
+	}
+
+	/**
+	 * Çizilmekte olan karenin başladığı an. Çizimin sırası yoğunken 10-20 ms gecikebiliyor; ritim çizim anından sayılınca
+	 * manzara bir tazeleme geriye düşüyor, süslerle ayrı karelerde çiziliyordu (31 Ara: boşta 37 kare).
+	 */
+	static long frame(long now) {
+		return frame(android.view.animation.AnimationUtils.currentAnimationTimeMillis(), now);
+	}
+
+	/** Hesabın kendisi: kare dışında çizilirse ({@code f} eski ya da ileride) şimdiki an geçer. */
+	public static long frame(long f, long now) {
+		return ((f <= now) && (now - f < 60)) ? f : now;
 	}
 
 	/**
@@ -55,7 +69,7 @@ public final class YoldaMotion {
 	 */
 	public static long next(long now, long delay) {
 		if ((now - base > 200) || (now < base)) { // manzara durgun: ilk çizilen ritmi verir
-			base = now;
+			base = frame(now);
 			step = 28;
 		}
 		return beat(base, now, delay, step);

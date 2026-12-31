@@ -208,7 +208,7 @@ public final class YoldaGlow extends Drawable {
 				steppedAt = now;
 				YoldaMotion.lead(now, gap);
 			}
-			scheduleSelf(tick, now + gap);
+			scheduleSelf(tick, YoldaMotion.frame(now) + gap); // karenin başından: süslerle aynı tazelemeye denk gelsin
 		}
 	}
 
@@ -541,11 +541,12 @@ public final class YoldaGlow extends Drawable {
 			if (!ease) lens.flow();
 		}
 		if (go) {
-			if (now - steppedAt >= gap - 6) {
+			long at = YoldaMotion.frame(now);
+			if (at - steppedAt >= gap - 6) {
 				more = waves.step(now, live, true); // ses yokken de ağır ağır süzülür
 				beat = live ? waves.swell() : 0f;
 				if (more) {
-					steppedAt = now;
+					steppedAt = at;
 					YoldaMotion.lead(now, gap);
 				}
 				if (more && !hold && (now - flowedAt >= (live ? (car ? 80 : 50) : (car ? 160 : 110)))) { // camın içi dışarıdan geri kalmasın
