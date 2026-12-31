@@ -150,6 +150,9 @@ public abstract class MediaLibFragment extends MainActivityFragment implements M
 			adapter.setListView(v);
 			v.setAdapter(adapter);
 			h.attachToRecyclerView(v);
+			v.setEmptyWatch(() -> {
+				if (isAdded() && !isHidden()) ToolBarMediator.sync(a);
+			});
 			ap.addBroadcastListener(v);
 			ap.addBroadcastListener(this);
 			a.addBroadcastListener(this);

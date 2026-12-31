@@ -438,6 +438,14 @@ public final class YoldaKit {
 			return this;
 		}
 
+		/** Son satırda artan kutular satırı doldurur (yanı boş kalmaz). */
+		private boolean stretch;
+
+		public AutoGrid stretch() {
+			stretch = true;
+			return this;
+		}
+
 		public AutoGrid fillRow() {
 			fillRow = true;
 			return this;
@@ -496,8 +504,8 @@ public final class YoldaKit {
 				removeAllViews();
 				for (View v : cells) if (v.getParent() instanceof ViewGroup g) g.removeView(v);
 				for (int i = 0; i < cells.size(); i += n) {
-					View[] rc = new View[n];
-					for (int k = 0; k < n; k++) rc[k] = (i + k < cells.size()) ? cells.get(i + k) : new android.widget.Space(getContext());
+					View[] rc = new View[stretch ? Math.min(n, cells.size() - i) : n];
+					for (int k = 0; k < rc.length; k++) rc[k] = (i + k < cells.size()) ? cells.get(i + k) : new android.widget.Space(getContext());
 					LinearLayout row = joined ? cellRow(getContext(), rc) : grid(getContext(), gapDp, rc);
 					LayoutParams lp = new LayoutParams(-1, -2);
 					if (i > 0) lp.topMargin = dp(getContext(), gapDp);

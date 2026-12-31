@@ -5802,6 +5802,9 @@ public class YoldaCarSimTest {
 					android.graphics.Rect p = new android.graphics.Rect(), q = new android.graphics.Rect();
 					if (!a.findViewById(R.id.frame_layout).getGlobalVisibleRect(p)) return "cam görünmüyor";
 					View tb = a.findViewById(R.id.tool_bar), fab = a.findViewById(R.id.floating_button);
+					me.aap.fermata.ui.view.MediaItemListView ml = ((MediaLibFragment) a.getActiveFragment()).list();
+					if ((ml != null) && (ml.getAdapter().getItemCount() == 0) && tb.isShown()) return "boş listede alt düğmeler duruyor";
+					if ((ml != null) && (ml.getAdapter().getItemCount() > 0) && !tb.isShown()) return "dolu listede alt düğmeler yok";
 					if (tb.isShown() && tb.getGlobalVisibleRect(q)) {
 						if (tb.getBackground() == null) return "alt düğmelerin camı yok";
 						if (Math.abs(q.right - p.right) > 3) return "alt şerit camla hizasız: " + q + " / " + p;

@@ -56,13 +56,13 @@ public class ToolBarMediator implements ToolBarView.Mediator.BackTitleFilter {
 		addButton(tb, R.drawable.sort, ToolBarMediator::onSortButtonClick, R.id.tool_sort);
 
 		if ((f instanceof MediaLibFragment) && ((MediaLibFragment) f).isGridSupported()) {
-			int gridIcon = a.isGridView() ? R.drawable.view_list : R.drawable.view_grid;
+			int gridIcon = a.isGridView() ? R.drawable.yi_list : R.drawable.yi_grid;
 			addButton(tb, gridIcon, ToolBarMediator::onGridButtonClick, R.id.tool_grid);
 		}
 
 		if ((f instanceof MediaLibFragment) && a.getPrefs().getShowPgUpDownPref(a)) {
-			addButton(tb, R.drawable.pg_down, ToolBarMediator::onPgUpDownButtonClick, R.id.tool_pg_down, LEFT);
-			addButton(tb, R.drawable.pg_up, ToolBarMediator::onPgUpDownButtonClick, R.id.tool_pg_up, LEFT);
+			addButton(tb, R.drawable.yi_down, ToolBarMediator::onPgUpDownButtonClick, R.id.tool_pg_down, LEFT);
+			addButton(tb, R.drawable.yi_up, ToolBarMediator::onPgUpDownButtonClick, R.id.tool_pg_up, LEFT);
 		} else {
 			tb.findViewById(me.aap.utils.R.id.tool_bar_back_button);
 		}
@@ -118,8 +118,27 @@ public class ToolBarMediator implements ToolBarView.Mediator.BackTitleFilter {
 		return null;
 	}
 
+	/** Listede yazarak arama: huni değil büyüteç. */
+	@Override
+	public int getFilterButtonIcon() {
+		return R.drawable.yi_search;
+	}
+
+	/** Liste boşken sıralanacak, aranacak bir şey yok: çubuk kalkar, sayfa alta kadar iner. Arama yazılıyken durur. */
+	static void sync(MainActivityDelegate a) {
+		ToolBarView tb = a.getToolBar();
+		if ((tb == null) || (tb.getMediator() != instance) || a.isBarsHidden() || a.isVideoMode()) return;
+		if (!(a.getActiveFragment() instanceof MediaLibFragment f)) return;
+		MediaItemListView l = f.list();
+		android.widget.TextView q = tb.getFilter();
+		boolean empty = f.isRootPage() && (l != null) && l.isShownEmpty() && ((q == null) || (q.length() == 0));
+		int v = empty ? GONE : VISIBLE;
+		if (tb.getVisibility() != v) tb.setVisibility(v);
+	}
+
 	private void setButtonsVisibility(ToolBarView tb, ActivityFragment f) {
 		if (!(f instanceof MediaLibFragment)) return;
+		sync(MainActivityDelegate.get(tb.getContext()));
 		MediaLibFragment.ListAdapter a = ((MediaLibFragment) f).getAdapter();
 		if (a == null) return;
 		BrowsableItem b = a.getParent();
@@ -243,7 +262,7 @@ public class ToolBarMediator implements ToolBarView.Mediator.BackTitleFilter {
 		MainActivityDelegate a = MainActivityDelegate.get(v.getContext());
 		MainActivityPrefs prefs = a.getPrefs();
 		boolean grid = a.isGridView();
-		((ImageButton) v).setImageResource(grid ? R.drawable.view_grid : R.drawable.view_list);
+		((ImageButton) v).setImageResource(grid ? R.drawable.yi_grid : R.drawable.yi_list);
 		prefs.setGridViewPref(a, !grid);
 	}
 

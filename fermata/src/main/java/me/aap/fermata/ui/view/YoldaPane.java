@@ -274,6 +274,7 @@ public final class YoldaPane {
 					LinearLayout g = (LinearLayout) v;
 					if (g.getOrientation() == LinearLayout.VERTICAL) fit(g);
 				} else if (v instanceof ViewGroup g) scrap(g);
+				if ((prev == null) && label(v) && (col.getParent() instanceof YoldaKit.Adaptive)) lp.topMargin = dp(col, 10); // üstünde çizgi var: bölüm adı ona yapışmasın
 				if (prev != null) lp.topMargin = (s && (ps || label(prev))) ? 0 : (s || ps) ? dp(col, 8) : lp.topMargin;
 				v.setLayoutParams(lp);
 			}

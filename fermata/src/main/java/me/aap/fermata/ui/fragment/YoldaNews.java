@@ -8,6 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(486, "31 Aralık", List.of("Favoriler, Klasörler ve Listeler boşken alttaki işe yaramayan düğmeler kalkar; liste doluyken düğmelerin simgeleri uygulamanın öbür simgeleriyle aynı",
+					"Döviz ve Notlar sayfasında bölüm adı üstündeki çizgiye yapışmıyor, telefonda Ayarlar'daki kısayollar satırı dolduruyor")),
 			new Note(485, "31 Aralık", List.of("Varınca haritada artık işe yaramayan düğmeler (başka yol, durak ekle, ses) kalkar, yerlerine yakındaki otoparklar gelir",
 					"Yol tarifi sürerken ortalama hız denetimi başlayınca ne kadar sürdüğünü, ortalaman sınırı aşınca kaçla gidersen sınıra ineceğini söyler",
 					"Dar telefonda ana sayfadaki saat hava kutusuna değmiyor")),

@@ -297,7 +297,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		go.add(shortcut(ctx, R.drawable.yi_list, "Listeler", v -> a.showFragment(R.id.playlists_fragment)));
 		if (AddonManager.get().hasAddon(R.id.web_browser_fragment))
 			go.add(shortcut(ctx, R.drawable.yi_globe, "Tarayıcı", v -> a.showFragment(R.id.web_browser_fragment)));
-		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 96, 8, go), 8);
+		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 96, 8, go).stretch(), 8);
 
 		int bad = YoldaChecks.problems(YoldaChecks.all(ctx));
 		int build = YoldaUpdate.buildNumber(BuildConfig.VERSION_NAME);

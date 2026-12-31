@@ -80,6 +80,27 @@ public class MediaItemListView extends RecyclerView implements PreferenceStore.L
 
 	private int emptyIcon;
 
+	/** Boş liste ipucu görünüyor mu; değişince haber verilir (alttaki düğmeler kalkar / gelir). */
+	private boolean emptyShown;
+	@androidx.annotation.Nullable
+	private Runnable emptyWatch;
+
+	public void setEmptyWatch(@androidx.annotation.Nullable Runnable r) {
+		emptyWatch = r;
+	}
+
+	public boolean isShownEmpty() {
+		return emptyShown;
+	}
+
+	private void empty(boolean on) {
+		if (emptyShown == on) return;
+		emptyShown = on;
+		if (emptyWatch != null) post(() -> {
+			if (emptyWatch != null) emptyWatch.run();
+		});
+	}
+
 	/** Liste boşken gösterilecek ipucu (ör. "Henüz klasör yok — + ile ekleyin"). */
 	public void setEmptyHint(@androidx.annotation.Nullable java.util.function.Supplier<CharSequence> hint) {
 		emptyHint = hint;
@@ -122,6 +143,7 @@ public class MediaItemListView extends RecyclerView implements PreferenceStore.L
 		RecyclerView.Adapter<?> ad = super.getAdapter();
 		if ((h == null) || (ad == null) || (ad.getItemCount() != 0) || (getWidth() == 0)) {
 			emptySince = 0;
+			empty(false);
 			return;
 		}
 		long now = android.os.SystemClock.uptimeMillis();
@@ -148,7 +170,8 @@ public class MediaItemListView extends RecyclerView implements PreferenceStore.L
 		int w = Math.max(1, Math.max(Math.min(getWidth() - Math.round(72 * d), Math.round(200 * d)),
 				Math.min(getWidth() - Math.round(200 * d), Math.round(380 * d))));
 		android.text.StaticLayout l = android.text.StaticLayout.Builder.obtain(st, 0, st.length(), p, w)
-				.setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setLineSpacing(4 * d, 1f).build();
+				.setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setLineSpacing(4 * d, 1f)
+				.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED).build(); // son sözcük tek başına alta düşmez
 		float pad = 20 * d, ic = 60 * d;
 		boolean icon = (emptyIcon != 0) && (getHeight() > l.getHeight() + 2 * pad + ic + 28 * d);
 		float ch = l.getHeight() + 2 * pad + (icon ? (ic + 14 * d) : 0), top = Math.max(0, (getHeight() - ch) / 2f);
@@ -196,6 +219,7 @@ public class MediaItemListView extends RecyclerView implements PreferenceStore.L
 		c.restore();
 		hintLayout = l;
 		hintText = text;
+		empty(true);
 	}
 
 	@NonNull
