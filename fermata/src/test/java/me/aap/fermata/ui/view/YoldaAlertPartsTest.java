@@ -22,6 +22,8 @@ public class YoldaAlertPartsTest {
 		is("200 metre sonra tünel, farlarını aç", 200, "Tünel, farlarını aç", 0);
 		is("Ortalaman 96, sınır 82. Yavaşla", -1, "Ortalaman 96. Yavaşla", 82);
 		is("Ortalama hız denetimi başladı, sınır 110", -1, "Ortalama hız denetimi başladı", 110);
+		is("Ortalama hız denetimi başladı, sınır 82. Yaklaşık 3 kilometre sürüyor", -1, "Ortalama hız denetimi başladı. Yaklaşık 3 kilometre sürüyor", 82);
+		is("Ortalaman 96, sınır 82. 70 ile gidersen sınıra inersin", -1, "Ortalaman 96. 70 ile gidersen sınıra inersin", 82);
 		is("Okul bölgesi, yavaşla", -1, "Okul bölgesi, yavaşla", 0);
 	}
 

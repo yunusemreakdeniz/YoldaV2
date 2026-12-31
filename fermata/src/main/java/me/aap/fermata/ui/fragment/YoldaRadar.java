@@ -743,14 +743,16 @@ public final class YoldaRadar {
 			boolean ended = avg.update(la, lo, now, passed);
 			int lim = (avg.limit() > 0) ? avg.limit() : limit;
 			if (!was && avg.isActive()) {
-				alert(ctx, "Ortalama hız denetimi başladı" + ((lim > 0) ? (", sınır " + lim) : ""), false, 'a');
+				int len = YoldaGuide.zoneLeft();
+				alert(ctx, "Ortalama hız denetimi başladı" + ((lim > 0) ? (", sınır " + lim) : "") + ((len > 0) ? (". Yaklaşık " + Math.max(1, Math.round(len / 1000f)) + " kilometre sürüyor") : ""), false, 'a');
 			} else if (ended) {
 				int res = avg.lastResult();
 				alert(ctx, "Ortalama hız denetimi bitti" + ((res > 0) ? (", ortalaman " + res) : "")
 						+ (((res > 0) && (lim > 0) && YoldaRadarCore.overSpeed(res, lim)) ? ", sınırın üstünde" : ""), false, 'a');
 			} else if (avg.isActive() && (lim > 0) && YoldaRadarCore.overSpeed(avg.average(), lim) && (now - avgWarnAt > 60_000)) {
 				avgWarnAt = now;
-				alert(ctx, "Ortalaman " + avg.average() + ", sınır " + lim + ". Yavaşla", false, 'a');
+				int v = YoldaDriveCore.pace(avg.meters(), avg.average(), lim, YoldaGuide.zoneLeft());
+				alert(ctx, "Ortalaman " + avg.average() + ", sınır " + lim + ((v > 0) ? (". " + v + " ile gidersen sınıra inersin") : ". Yavaşla"), false, 'a');
 			}
 		}
 		// okul / hastane

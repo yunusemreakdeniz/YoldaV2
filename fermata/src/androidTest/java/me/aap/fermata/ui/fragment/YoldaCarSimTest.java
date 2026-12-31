@@ -1572,6 +1572,7 @@ public class YoldaCarSimTest {
 				shot("uyari_" + nm + "_gecti");
 				if (!waitFor(6000, () -> !onMain(me.aap.fermata.ui.view.YoldaAlertOverlay::isShown))) fails.add(nm + ": radar geçilince uyarı kapanmadı");
 				alertShot(nm, "yazi", null, 50, "2 saattir ara vermeden sürüyorsun. Bir mola iyi gelir", false, 'f', fails);
+				alertShot(nm, "koridor", null, 80, "Ortalama hız denetimi başladı, sınır 82. Yaklaşık 12 kilometre sürüyor", false, 'a', fails);
 				onMain(a -> {
 					if (alertView(a) != null) alertView(a).dismiss(); // yavaş öykünücüde süresi dolup kendiliğinden kapanmış olabilir
 					return null;
