@@ -3355,6 +3355,7 @@ public class NavFragment extends MainActivityFragment {
 		}
 		fillSpeed();
 		eta.setText(YoldaRoute.arrive(YoldaGuide.seconds()));
+		eta.setTextColor(YoldaGuide.delayed() ? 0xFFFFC46B : 0xFFFFFFFF);
 		left.setText(YoldaRoute.time(YoldaGuide.seconds()) + "   " + YoldaRoute.dist(YoldaGuide.left()));
 		if (restBar != null) {
 			restBar.setVisibility((p.live() || !p.jams().isEmpty()) ? View.VISIBLE : View.GONE); // trafik bilinmiyorken düz çizgi bir şey söylemez
@@ -3391,6 +3392,7 @@ public class NavFragment extends MainActivityFragment {
 		camPill.setVisibility(View.GONE);
 		restBar.setVisibility(View.GONE);
 		eta.setText("Yolculuğu bitir");
+		eta.setTextColor(0xFFFFFFFF);
 		left.setText("");
 		fillSpeed();
 		driveCredit();

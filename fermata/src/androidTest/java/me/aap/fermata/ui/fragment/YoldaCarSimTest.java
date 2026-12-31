@@ -2688,6 +2688,7 @@ public class YoldaCarSimTest {
 				String bar = onMain(a -> YoldaRoute.arrive(YoldaGuide.seconds()) + " " + YoldaRoute.arrive(YoldaGuide.seconds() - 60)); // dakika arada dönmüş olabilir
 				String said = me.aap.fermata.ui.view.YoldaStyle.lastToast.replaceAll(".*, ", "");
 				if (!bar.contains(said)) fails.add(nm + ": uyarı " + said + " diyor, çubukta " + bar);
+				if (!YoldaGuide.delayed()) fails.add(nm + ": varış saati sarı değil");
 				navShot(nm + "_4gecikme", "DRIVE", fails);
 				onMain(a -> {
 					YoldaGuide.found(a.getContext(), List.of(p, quick), 0, 1440, false);

@@ -1958,13 +1958,13 @@ public final class YoldaMap extends View {
 		});
 	}
 
-	/** Sürerken levha ve radar kartın camından yazının arkasında görünmesin: ortası kartın altındaysa çizilmez. */
+	/** Sürerken levha ve radar kartın camından yazının arkasında görünmesin: ortası (rakamı) karta değiyorsa çizilmez. */
 	private boolean behind() {
-		return driving && inside(under, p2[0], p2[1]);
+		return driving && inside(under, p2[0], p2[1], 10 * d); // rakamın yarısı kartın altında kalıyordu ("50" yerine "0")
 	}
 
-	static boolean inside(List<float[]> boxes, float x, float y) {
-		for (float[] r : boxes) if ((x > r[0]) && (x < r[2]) && (y > r[1]) && (y < r[3])) return true;
+	static boolean inside(List<float[]> boxes, float x, float y, float near) {
+		for (float[] r : boxes) if ((x > r[0] - near) && (x < r[2] + near) && (y > r[1] - near) && (y < r[3] + near)) return true;
 		return false;
 	}
 

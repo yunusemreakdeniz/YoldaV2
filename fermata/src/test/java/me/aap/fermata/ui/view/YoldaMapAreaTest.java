@@ -18,6 +18,16 @@ public class YoldaMapAreaTest {
 	@Rule
 	public TemporaryFolder tmp = new TemporaryFolder();
 
+	/** Haritadaki hız levhası: rakamı dönüş kutusuna değiyorsa çizilmez, açıkta tam görünür. */
+	@Test
+	public void levhaKutununAltindaYarimKalmaz() {
+		List<float[]> box = List.of(new float[]{200, 10, 580, 140});
+		assertTrue(YoldaMap.inside(box, 585, 118, 10)); // ortası dışarıda ama rakam altta
+		assertTrue(YoldaMap.inside(box, 400, 60, 10));
+		org.junit.Assert.assertFalse(YoldaMap.inside(box, 600, 118, 10));
+		org.junit.Assert.assertFalse(YoldaMap.inside(box, 400, 160, 10));
+	}
+
 	@Test
 	public void bolgeSinirinIcinde() {
 		for (double lat : new double[]{36, 38.4, 41, 42})

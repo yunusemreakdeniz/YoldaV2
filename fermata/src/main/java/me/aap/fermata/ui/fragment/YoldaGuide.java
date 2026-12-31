@@ -342,6 +342,7 @@ public final class YoldaGuide {
 		offer = null;
 		refusedAt = 0;
 		late = 0;
+		lateAt = 0;
 		lostLogged = false;
 		App.get().getHandler().removeCallbacks(coast);
 		App.get().getHandler().postDelayed(coast, 1000);
@@ -836,6 +837,13 @@ public final class YoldaGuide {
 	/** Yola çıkalı (ya da son söylenenden beri) trafiğin eklediği süre (sn). */
 	private static int late;
 
+	/** Gecikme ne zaman söylendi: varış saati bir süre sarı kalır, yazıyı kaçıran da görür. */
+	private static long lateAt;
+
+	static boolean delayed() {
+		return (lateAt != 0) && (SystemClock.elapsedRealtime() - lateAt < 5 * 60_000L);
+	}
+
 	/** Trafik yoklaması süreyi ne kadar değiştirdi: azalma birikeni eritir, yolda geçen süre sayılmaz. */
 	static int lateBy(int late, int was, int secs) {
 		return Math.max(0, late + secs - was);
@@ -851,6 +859,7 @@ public final class YoldaGuide {
 		if (follow || there || !lateWorth(late, secs)) return;
 		int m = Math.round(late / 60f);
 		late = 0;
+		lateAt = SystemClock.elapsedRealtime();
 		String at = YoldaRoute.arrive(seconds()); // ekrandaki varış saatiyle aynı hesap
 		YoldaLog.add("Yol tarifi: trafik varışı " + m + " dk geciktirdi, " + at);
 		YoldaStyle.toast(ctx, "Trafik arttı · varış " + m + " dk geç, " + at);
@@ -913,6 +922,7 @@ public final class YoldaGuide {
 		track = new YoldaTrack(p, speed < 5); // sürerken gelen yol: "önce yola çık" denmez, uzaksa hemen yeniden hesaplanır
 		apart = 0;
 		late = 0;
+		lateAt = 0;
 		saidStep = null;
 		routeAt = SystemClock.elapsedRealtime();
 		YoldaRoute.Step s = YoldaRoute.next(p, at);
