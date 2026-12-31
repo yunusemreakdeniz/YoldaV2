@@ -307,12 +307,15 @@ public final class YoldaInfo {
 				YoldaLog.add("Döviz kurları alınamadı: " + ex.getClass().getSimpleName() + " (yedek: Truncgil)");
 			}
 			prefs(ctx).edit().putBoolean("fx_tcmb_ok", ok).apply();
+			boolean gold = false;
 			try {
 				store(ctx, "fx_gold", get("https://finans.truncgil.com/today.json"));
+				gold = true;
 			} catch (Throwable ex) {
 				YoldaLog.add("Altın fiyatları alınamadı: " + ex.getClass().getSimpleName());
 			}
-			prefs(ctx).edit().putLong("fx_at", System.currentTimeMillis()).apply();
+			// biri alınamadıysa 3 dakika sonra yeniden sorulur: tek bir kopuklukta altın yarım saat görünmüyordu
+			prefs(ctx).edit().putLong("fx_at", System.currentTimeMillis() - ((ok && gold) ? 0 : 27 * 60_000L)).apply();
 		}
 		List<Rate> out = fxFromTcmb(ctx) ? new ArrayList<>(parseTcmb(prefs(ctx).getString("fx_tcmb", ""))) : new ArrayList<>();
 		String g = prefs(ctx).getString("fx_gold", null);

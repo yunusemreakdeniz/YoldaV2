@@ -1106,7 +1106,9 @@ public final class YoldaKit {
 		l.setGravity(Gravity.CENTER_VERTICAL);
 		l.setMinimumHeight(dp(c, 132));
 		LinearLayout tx = vbox(c);
-		tx.addView(text(c, keepLastWords(text), 17, true, theme(c).ink), new LinearLayout.LayoutParams(-1, -2));
+		TextView say = text(c, keepLastWords(text), 17, true, theme(c).ink);
+		say.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE); // dengeli bölme "Henüz not / yok. Yaz ya da" yapıyordu
+		tx.addView(say, new LinearLayout.LayoutParams(-1, -2));
 		// dik telefonda düğme çizimin yanına sığmıyordu ("Yeniden…"): kendi satırında, kutunun eninde
 		boolean below = (action != null) && (YoldaStyle.widthDp(c) < 480);
 		if ((action != null) && !below) {

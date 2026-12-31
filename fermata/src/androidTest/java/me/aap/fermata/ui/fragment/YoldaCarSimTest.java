@@ -5592,6 +5592,7 @@ public class YoldaCarSimTest {
 	public void icSayfaSahneleri() {
 		android.content.SharedPreferences rp = ctx().getSharedPreferences(YoldaRadar.PREFS, Context.MODE_PRIVATE);
 		String old = rp.getString("trips", null), was = me.aap.fermata.ui.view.YoldaGlass.look(ctx()), mode = InfoFragment.mode;
+		android.content.SharedPreferences fx = ctx().getSharedPreferences("yolda_info", Context.MODE_PRIVATE);
 		try {
 			org.json.JSONArray j = new org.json.JSONArray();
 			j.put(trip(System.currentTimeMillis() - 60_000L, 28_000, 91, 1, 0, 40_000));
@@ -5620,11 +5621,29 @@ public class YoldaCarSimTest {
 					String cut = onMain(a -> cutNumbers(a.getWindow().getDecorView()));
 					assertEquals(look + " " + p + ": kesik saat ya da sayı", "", cut);
 				}
+				// altın alınamadı: sayfa bunu yazar (31 Ara'da başlık "Döviz ve altın", altın sessizce yoktu)
+				fx.edit().putString("fx_tcmb", "<Tarih_Date><Currency CrossOrder=\"0\" Kod=\"USD\" CurrencyCode=\"USD\"><Unit>1</Unit><Isim>ABD DOLARI</Isim>"
+						+ "<CurrencyName>US DOLLAR</CurrencyName><ForexBuying>51.61</ForexBuying><ForexSelling>51.70</ForexSelling></Currency></Tarih_Date>")
+						.putBoolean("fx_tcmb_ok", true).remove("fx_gold").putLong("fx_at", System.currentTimeMillis()).commit();
+				onMain(a -> {
+					a.showFragment(R.id.home_fragment);
+					return null;
+				});
+				waitIdle(800);
+				onMain(a -> {
+					InfoFragment.mode = InfoFragment.FX;
+					a.showFragment(R.id.yolda_info_fragment);
+					return null;
+				});
+				waitIdle(2500);
+				shot("ic_sahne_" + look + "_altinsiz");
+				assertTrue(look + ": altının alınamadığı yazmıyor", onMain(a -> hasText(a.getWindow().getDecorView(), "Altın fiyatları şu an alınamadı")));
 			}
 		} catch (Exception ex) {
 			throw new AssertionError(ex);
 		} finally {
 			InfoFragment.mode = mode;
+			fx.edit().remove("fx_tcmb").remove("fx_at").commit();
 			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
 			android.content.SharedPreferences.Editor e = rp.edit();
 			if (old == null) e.remove("trips");

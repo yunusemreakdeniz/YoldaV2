@@ -164,12 +164,12 @@ public class InfoFragment extends MainActivityFragment {
 				w.setContentDescription(r.name() + " satış " + YoldaInfo.money(r.sell()) + ", alış " + YoldaInfo.money(r.buy()));
 				(au ? gold : fx).add(w);
 			}
-			if (!fx.isEmpty() && !gold.isEmpty()) {
+			if (!fx.isEmpty()) {
 				LinearLayout[] cs = YoldaKit.columns(col, 1, 1, 480);
 				YoldaKit.add(cs[0], YoldaKit.label(ctx, "Döviz · satış"), 0);
 				YoldaKit.add(cs[0], YoldaKit.list(ctx, fx), 4);
 				YoldaKit.add(cs[1], YoldaKit.label(ctx, "Altın · satış"), 0);
-				YoldaKit.add(cs[1], YoldaKit.list(ctx, gold), 4);
+				YoldaKit.add(cs[1], !gold.isEmpty() ? YoldaKit.list(ctx, gold) : noGold(ctx), 4);
 				return;
 			}
 		}
@@ -188,6 +188,14 @@ public class InfoFragment extends MainActivityFragment {
 			tiles.add(b);
 		}
 		YoldaKit.add(col, new YoldaKit.AutoGrid(ctx, 150, 8, tiles), 16);
+		boolean au = false;
+		for (YoldaInfo.Rate r : rates) au |= r.name().toLowerCase(new java.util.Locale("tr")).contains("altın");
+		if (!au) YoldaKit.add(col, noGold(ctx), 12);
+	}
+
+	/** Altın gelmediyse sayfa bunu söyler: "Döviz ve altın" başlığı altında sessizce eksik kalıyordu. */
+	private View noGold(Context ctx) {
+		return YoldaKit.note(ctx, R.drawable.yi_info, YoldaKit.accent(ctx), loading ? "Altın fiyatları yükleniyor…" : "Altın fiyatları şu an alınamadı. Sağ üstteki düğmeyle yeniden dene.");
 	}
 
 	private void renderPrayer(Context ctx, LinearLayout col) {
