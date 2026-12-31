@@ -59,7 +59,7 @@ final class YoldaWebStart extends ScrollView {
 		s.setClickable(true);
 		s.setContentDescription("İnternette ara");
 		s.setOnClickListener(v -> page.yoldaSearch());
-		s.addView(YoldaKit.one(ctx, "İnternette ara ya da adres yaz", 18, false, YoldaStyle.alpha(t.ink, .75f)), new LinearLayout.LayoutParams(0, -2, 1f));
+		s.addView(YoldaKit.one(ctx, "İnternette ara", 18, false, YoldaStyle.alpha(t.ink, .75f)), new LinearLayout.LayoutParams(0, -2, 1f));
 		s.addView(YoldaKit.round(ctx, R.drawable.yi_mic, "Sesle ara", YoldaKit.Kind.GHOST, 48, v -> page.yoldaVoice()));
 		col.addView(s, new LinearLayout.LayoutParams(-1, YoldaKit.dp(ctx, 56)));
 

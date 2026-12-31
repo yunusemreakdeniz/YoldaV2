@@ -842,7 +842,7 @@ public final class YoldaKit {
 		tl.addView(tt);
 		if ((sub != null) && (sub.length() > 0)) {
 			TextView s = text(c, sub, 13, false, theme(c).muted);
-			s.setMaxLines(2);
+			s.setMaxLines((icon == 0) ? 4 : 2); // anahtar satırının açıklaması bizim cümlemiz: dar telefonda kesilmesin
 			s.setEllipsize(TextUtils.TruncateAt.END);
 			LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
 			sp.topMargin = dp(c, 3);
