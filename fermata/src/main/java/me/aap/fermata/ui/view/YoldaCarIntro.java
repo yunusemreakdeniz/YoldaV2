@@ -29,10 +29,10 @@ import me.aap.fermata.R;
 import me.aap.fermata.ui.fragment.YoldaWeather;
 
 /**
- * "Arabam" açıkken açılış filmi, üç saniye: farın yakın planı (gündüz ışığı uyanır, farlar açılır), yandan ışığın çizdiği
+ * "Arabam" açıkken açılış filmi, beş saniye: farın yakın planı (gündüz ışığı uyanır, farlar açılır), yandan ışığın çizdiği
  * hat, karşıdan ayna zeminde araba ve selam; sonra kararır, ana ekran belirir. Duran resimlerin yavaşça yaklaşmasıyla
  * kurulur, telefonu yormaz. Dokununca biter. Resimler arka planda hazırlanır; süre çizilen karelerle ilerler (takılınca
- * atlamaz), altı buçuk saniyede her durumda kapanır.
+ * atlamaz), dokuz saniyede her durumda kapanır.
  */
 @SuppressLint("ViewConstructor")
 public final class YoldaCarIntro extends View {
@@ -42,6 +42,12 @@ public final class YoldaCarIntro extends View {
 	/** Sahnelerin bitişi, kararmanın sonu ve ana ekranın tam göründüğü an. */
 	static final int NEAR = 950, SIDE = 1600, DARK = 2820, END = 3220;
 	private static final float W = 1440, H = 666; // film karesi
+
+	/** Sahnenin akış hızı: üç saniyede geçince selam okunamıyordu (31 Ara); far 1,4 sn, ışık 1 sn, karşıdan bakış 2,4 sn. */
+	private static float pace(float t) {
+		return (t < NEAR) ? .68f : (t < SIDE) ? .62f : (t < DARK) ? .5f : .9f;
+	}
+
 	private static final float[] NEAR_PLATE = {-.0894f, .7371f, .1623f, .7624f, .1597f, .9317f, -.0923f, .8899f};
 	private static final float[] FRONT_PLATE = {.6840f, .5397f, .7755f, .5425f, .7768f, .5995f, .6852f, .6005f};
 	/** Karşıdan bakışta arabanın karedeki yeri: ortası ve eni. */
@@ -90,7 +96,7 @@ public final class YoldaCarIntro extends View {
 
 	public void play(Runnable onEnd) {
 		end = onEnd;
-		if (freezeForTest < 0) postDelayed(this::finish, 6500);
+		if (freezeForTest < 0) postDelayed(this::finish, 9000);
 		Context ctx = getContext();
 		YoldaCarMix.Look look = YoldaCarArt.look(ctx, 1, 1, 1), side = new YoldaCarMix.Look(look.rim(), 0, 1, 1, 1, 0); // yanda araba karanlıkta: yalnız ışığın rengi
 		new Thread(() -> {
@@ -166,7 +172,7 @@ public final class YoldaCarIntro extends View {
 		long now = SystemClock.uptimeMillis();
 		if (gone) t = Math.max(t, DARK);
 		int to = (ready == 0) ? 0 : (ready == 1) ? NEAR : (ready == 2) ? SIDE : END; // sahnesi hazır değilse bekler
-		if (last != 0) t = Math.max(t, Math.min((t >= DARK) ? END : to, t + Math.min(48, now - last)));
+		if (last != 0) t = Math.max(t, Math.min((t >= DARK) ? END : to, t + Math.min(48, now - last) * pace(t)));
 		last = now;
 		if (freezeForTest >= 0) t = freezeForTest;
 		if (t >= END) {
@@ -256,7 +262,7 @@ public final class YoldaCarIntro extends View {
 			c.drawRect(0, foot - up, w, foot + 2, flat);
 			flat.setShader(null);
 		}
-		float say = part(1900, 2150) * (1 - part(2600, 2750));
+		float say = part(1840, 2000) * (1 - part(2660, 2800));
 		if (say <= 0) return;
 		float room = tall ? (w * .88f) : (cx - CAR_W * W * s / 2 - w * .06f - 10 * d), size = tall ? (w * .095f) : Math.min(h * .115f, w * .044f);
 		ink.setTypeface(Typeface.DEFAULT_BOLD);

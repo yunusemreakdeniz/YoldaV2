@@ -6035,7 +6035,7 @@ public class YoldaCarSimTest {
 				return null;
 			});
 			if (!intro(false)) fails.add("ayar açılınca örnek oynamadı");
-			android.os.SystemClock.sleep(8000);
+			android.os.SystemClock.sleep(10_500);
 			if (intro(false)) fails.add("karşılama kalkmadı");
 		} finally {
 			me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = -1;
@@ -6116,7 +6116,7 @@ public class YoldaCarSimTest {
 						a.splashForTest();
 						return null;
 					});
-					android.os.SystemClock.sleep(8000);
+					android.os.SystemClock.sleep(10_500);
 					if (onMain(a -> {
 						ViewGroup h = a.findViewById(R.id.main_activity);
 						for (int i = 0; i < h.getChildCount(); i++) if (h.getChildAt(i) instanceof me.aap.fermata.ui.view.YoldaCarIntro) return true;
