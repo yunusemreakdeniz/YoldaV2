@@ -707,7 +707,7 @@ public final class YoldaStyle {
 	/** Kısa bildirimin üstüne düşmeyeceği görünüm (haritadaki radar mesafesi). */
 	public static final String KEEP_CLEAR = "yolda_acik_kalsin";
 
-	/** Kısa bildirim bunun üstüne düşecekse sağına geçer (haritadaki yeni yol / durak sorusunun düğmeleri). */
+	/** Kısa bildirim bunun üstüne düşecekse sağına, yer yoksa en alta geçer (haritadaki yeni yol / durak sorusunun düğmeleri). */
 	public static final String KEEP_BESIDE = "yolda_yaninda";
 
 	/** Kısa bildirimin simgesi: ne olduğu bir bakışta anlaşılsın. */
@@ -797,9 +797,11 @@ public final class YoldaStyle {
 				by.getLocationOnScreen(p);
 				cl.getLocationOnScreen(q);
 				int right = p[0] - q[0] + by.getWidth(), line = cl.getHeight() - cl.getPaddingBottom() - lp.bottomMargin;
-				if ((p[1] - q[1] + by.getHeight() > line - 60 * d) && (cl.getWidth() - right > 180 * d)) {
-					lp.leftMargin = right - cl.getPaddingLeft() + Math.round(8 * d);
-					t.setMaxLines(3);
+				if (p[1] - q[1] + by.getHeight() > line - 60 * d) {
+					if (cl.getWidth() - right > 180 * d) {
+						lp.leftMargin = right - cl.getPaddingLeft() + Math.round(8 * d);
+						t.setMaxLines(3);
+					} else lp.bottomMargin = Math.round(INSET * d); // yanında yer yok: en alta, sorunun düğmeleri açık kalsın
 				}
 			}
 			t.setTag("yolda_toast");

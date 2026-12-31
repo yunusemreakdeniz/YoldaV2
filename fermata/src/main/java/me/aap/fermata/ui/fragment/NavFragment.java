@@ -3161,7 +3161,7 @@ public class NavFragment extends MainActivityFragment {
 		offerBox.setPadding(dp(16), dp(12), dp(12), dp(12));
 		offerBox.setClickable(true);
 		offerBox.setVisibility(View.GONE);
-		if (wide) offerBox.setTag(YoldaStyle.KEEP_BESIDE);
+		offerBox.setTag(YoldaStyle.KEEP_BESIDE);
 		glass(offerBox, 24);
 		shownOffer = null;
 		LinearLayout.LayoutParams ofl = new LinearLayout.LayoutParams(-1, -2);

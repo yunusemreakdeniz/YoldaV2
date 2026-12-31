@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(488, "31 Aralık", List.of("Kareye yakın araç ekranında bilgi yazısı yeni yol ve durak sorusunun düğmelerini kapatmıyor")),
 			new Note(487, "31 Aralık", List.of("Haritada varış saati bir dakika ileri geri oynamıyor, uyarıda ve çubukta aynı; bilgi yazısı yeni yol sorusunun düğmelerini kapatmıyor")),
 			new Note(486, "31 Aralık", List.of("Haritaya dokunmadan bak: \"yolun tamamını göster\", \"haritayı yakınlaştır\", \"haritayı uzaklaştır\", \"haritayı ortala\". Sürerken birkaç saniye sonra yine arabana döner",
 					"Duraklı yolda \"sonraki durak ne\", \"kaç durak kaldı\" diye sor, uğramayacaksan \"durağı atla\" de. Durak eklerken de ekrana dokunman gerekmez, \"ekle\" demen yeter",
