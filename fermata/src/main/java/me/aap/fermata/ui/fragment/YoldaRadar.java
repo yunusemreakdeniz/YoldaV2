@@ -474,6 +474,26 @@ public final class YoldaRadar {
 		return meters > 200 + 2 * accuracy;
 	}
 
+	/** Kapalı yerde gelen kaba konum bilinen yere ne yapar: yerine geçer, onu doğrular ya da bir şey söylemez. */
+	enum Place {
+		TAKE, SAME, UNSURE
+	}
+
+	/**
+	 * Karar hep bilinen yere olan uzaklıkla verilir. Önce dinlenme yerine bakılıyordu: iş yerinde ilk konum kaba gelince eski yer
+	 * kalıyor, sonraki iyi konum "hâlâ aynı yerde" sayılıp eski yeri taze gösteriyordu (kullanıcı, 31 Ara: işteyken 5,7 km uzakta).
+	 *
+	 * @param off   gelen konumun bilinen yere uzaklığı (m); yer bilinmiyorsa eksi
+	 * @param known bilinen yerin yanılma payı
+	 */
+	static Place place(double off, float accuracy, float known) {
+		if ((off < 0) || left(off, accuracy) || (accuracy * 2 < known)) return Place.TAKE; // bilinen yer kabaysa iyisi hep alınır
+		return (accuracy <= 100) ? Place.SAME : Place.UNSURE;
+	}
+
+	/** Bilinen yerin yanılma payı (m); 0: bilinmiyor ya da GPS. */
+	static volatile float placeAcc;
+
 	/** Telefon yerinden oynadı gibi: GPS bir dakika açılır; araç hızı görülürse açık kalır, görülmezse yeniden kapanır. */
 	private static void probe(String why) {
 		if (!listening || (current != Rate.REST) || within(since(probeAt), PROBE_GAP)) return;
@@ -562,17 +582,18 @@ public final class YoldaRadar {
 			if ((current != Rate.FAST) && !LocationManager.GPS_PROVIDER.equals(l.getProvider())) {
 				float acc = l.hasAccuracy() ? l.getAccuracy() : 500;
 				boolean away = (rested != null) && left(rested.distanceTo(l), acc);
-				if ((rested == null) || away) {
-					rested = l;
-					if ((acc <= 200) || Double.isNaN(lat)) { // hava, yakındakiler eski yerde kalmasın
-						lat = l.getLatitude();
-						lon = l.getLongitude();
-						placeAt = SystemClock.elapsedRealtime();
-						changed();
-					}
+				if ((rested == null) || away) rested = l;
+				float off = Double.isNaN(lat) ? -1 : at(lat, lon).distanceTo(l);
+				Place now = place(off, acc, placeAcc);
+				if (now == Place.TAKE) { // hava, yakındakiler, "buradasın" eski yerde kalmasın
+					if (off > 1000) YoldaLog.add("Konum: eski yer bırakıldı, " + Math.round(off / 100) / 10f + " km uzakta kalmıştı (yanılma " + Math.round(acc) + " m)");
+					lat = l.getLatitude();
+					lon = l.getLongitude();
+					placeAcc = acc;
 				}
+				if (now != Place.UNSURE) placeAt = SystemClock.elapsedRealtime();
+				if (now == Place.TAKE) changed();
 				if (away) probe("yer değişti");
-				else if (acc <= 100) placeAt = SystemClock.elapsedRealtime(); // hâlâ aynı yerde
 				adjustRate();
 				return;
 			}
@@ -605,6 +626,7 @@ public final class YoldaRadar {
 		int sp = l.hasSpeed() ? Math.round(l.getSpeed() * 3.6f) : -1;
 		double hd = (l.hasBearing() && (sp >= 8)) ? l.getBearing() : ((sp >= 0) && (sp < 5) ? -1 : heading);
 		feed(l.getLatitude(), l.getLongitude(), sp, hd);
+		placeAcc = l.hasAccuracy() ? l.getAccuracy() : 0;
 	}
 
 	private static final YoldaRadarCore.RoadLock roadLock = new YoldaRadarCore.RoadLock();

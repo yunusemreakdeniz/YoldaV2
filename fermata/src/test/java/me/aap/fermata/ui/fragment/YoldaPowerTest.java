@@ -10,6 +10,17 @@ import org.junit.Test;
 public class YoldaPowerTest {
 	private static final long MIN = 60_000L;
 
+	/** İşteyken harita 5,7 km geride gösteriyordu: kaba konum eski yeri bırakmalı, iyi konum eski yeri doğrulamamalı. */
+	@Test
+	public void eskiYerTakilmaz() {
+		assertEquals("ilk konum kaba bile olsa eski yer bırakılır", YoldaRadar.Place.TAKE, YoldaRadar.place(5700, 500, 0));
+		assertEquals("iyi konum eski yeri doğrulamaz", YoldaRadar.Place.TAKE, YoldaRadar.place(5700, 30, 0));
+		assertEquals(YoldaRadar.Place.SAME, YoldaRadar.place(60, 30, 0));
+		assertEquals("kaba konum bir şey söylemez", YoldaRadar.Place.UNSURE, YoldaRadar.place(700, 800, 0));
+		assertEquals("yer hiç bilinmiyorsa kaba konum da alınır", YoldaRadar.Place.TAKE, YoldaRadar.place(-1, 900, 0));
+		assertEquals("kaba yerin yerine iyisi geçer", YoldaRadar.Place.TAKE, YoldaRadar.place(150, 25, 500));
+	}
+
 	@Test
 	public void gpsHizi() {
 		assertEquals("araçta hep sürekli", YoldaRadar.Rate.FAST, YoldaRadar.rate(true, false, false, -1, -1, -1));

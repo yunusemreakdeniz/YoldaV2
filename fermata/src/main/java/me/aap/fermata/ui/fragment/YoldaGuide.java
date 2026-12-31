@@ -1094,15 +1094,19 @@ public final class YoldaGuide {
 
 	/** Konumun yanılma payı (m); bilinmiyorsa 0. */
 	public static float accuracy() {
-		return accuracy;
+		return fromRadar() ? YoldaRadar.placeAcc : accuracy;
 	}
 
 	/** {enlem, boylam, yön}; bilinmiyorsa null. */
 	@Nullable
 	public static double[] me() {
-		boolean radar = !Double.isNaN(YoldaRadar.lat);
-		if (!Double.isNaN(lat) && !(radar && newer(YoldaRadar.placeAt, latAt))) return new double[]{lat, lon, head};
-		return radar ? new double[]{YoldaRadar.lat, YoldaRadar.lon, YoldaRadar.heading} : null;
+		if (fromRadar()) return new double[]{YoldaRadar.lat, YoldaRadar.lon, YoldaRadar.heading};
+		return Double.isNaN(lat) ? null : new double[]{lat, lon, head};
+	}
+
+	/** Radarın dinlediği yer bizimkinden yeni mi (ya da tek bilinen o mu). */
+	private static boolean fromRadar() {
+		return !Double.isNaN(YoldaRadar.lat) && (Double.isNaN(lat) || newer(YoldaRadar.placeAt, latAt));
 	}
 
 	/** Son bilinen yerin öğrenildiği an (elapsedRealtime). */
@@ -1124,7 +1128,7 @@ public final class YoldaGuide {
 
 	/** Yer kabaca biliniyor (baz istasyonu) ya da yarım dakikadan eski: tam konum gelince hesap yenilensin. */
 	static boolean rough() {
-		return !YoldaRadar.ignoreGps && ((accuracy > 150) || (SystemClock.elapsedRealtime() - Math.max(latAt, YoldaRadar.placeAt) > 30_000));
+		return !YoldaRadar.ignoreGps && ((accuracy() > 150) || (SystemClock.elapsedRealtime() - Math.max(latAt, YoldaRadar.placeAt) > 30_000));
 	}
 
 	/** Telefonun bildiği en yeni yer; bizimki daha yeniyse o. Bilinmiyorsa null. */
@@ -1192,8 +1196,11 @@ public final class YoldaGuide {
 	private static final LocationListener COARSE = new LocationListener() {
 		@Override
 		public void onLocationChanged(Location l) {
-			if (YoldaRadar.ignoreGps || (l.hasAccuracy() && (l.getAccuracy() > 1000))
-					|| (SystemClock.elapsedRealtime() - Math.max(latAt, YoldaRadar.placeAt) < 30_000)) return;
+			if (YoldaRadar.ignoreGps || (SystemClock.elapsedRealtime() - Math.max(latAt, YoldaRadar.placeAt) < 30_000)) return;
+			if (l.hasAccuracy() && (l.getAccuracy() > 1000)) { // çok kaba: yalnız eskimiş yer kesinlikle yanlışsa
+				double[] k = me();
+				if ((k != null) && !(old() && YoldaRadar.left(YoldaRadarCore.dist(k[0], k[1], l.getLatitude(), l.getLongitude()), l.getAccuracy()))) return;
+			}
 			seen(l.getLatitude(), l.getLongitude(), -1);
 			accuracy = l.hasAccuracy() ? l.getAccuracy() : 500;
 			changed();
