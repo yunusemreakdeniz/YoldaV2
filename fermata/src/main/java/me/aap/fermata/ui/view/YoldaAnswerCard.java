@@ -360,7 +360,7 @@ public final class YoldaAnswerCard extends LinearLayout {
 	}
 
 	private TextView text(Context ctx, float sp, boolean bold, int color) {
-		TextView v = new TextView(ctx);
+		TextView v = YoldaKit.whole(new TextView(ctx));
 		v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
 		v.setTextColor(color);
 		if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);

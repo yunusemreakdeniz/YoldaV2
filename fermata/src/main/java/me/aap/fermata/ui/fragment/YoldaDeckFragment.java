@@ -394,7 +394,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	 * (yazı tipi Herr Von Muellerhoff, SIL Open Font License; lisans assets/licenses içinde).
 	 */
 	private TextView signature(Context ctx) {
-		TextView s = new TextView(ctx);
+		TextView s = YoldaKit.whole(new TextView(ctx));
 		s.setText("Akdeniz");
 		try {
 			s.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.yolda_signature));
@@ -14714,7 +14714,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	private static TextView text(Context ctx, String s, float size, boolean bold, int color) {
-		TextView v = new TextView(ctx);
+		TextView v = YoldaKit.whole(new TextView(ctx));
 		v.setText(s);
 		v.setTextSize(YoldaStyle.type(size) * YoldaStyle.textScale(ctx) * cardTextScale);
 		v.setTextColor(color);

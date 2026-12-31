@@ -133,7 +133,7 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		txt.setPadding(dp(slim ? 8 : 12), 0, dp(slim ? 2 : 6), 0);
 		txt.setGravity(Gravity.CENTER_VERTICAL);
 		txt.setOnClickListener(v -> openCurrent());
-		title = new TextView(ctx);
+		title = YoldaKit.whole(new TextView(ctx));
 		title.setTextColor(0xFFFFFFFF);
 		title.setTypeface(Typeface.DEFAULT_BOLD);
 		title.setTextSize(15 * YoldaStyle.textScale(ctx));
@@ -148,7 +148,7 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		LinearLayout subRow = new LinearLayout(ctx);
 		subRow.setOrientation(LinearLayout.HORIZONTAL);
 		subRow.setGravity(Gravity.CENTER_VERTICAL);
-		live = new TextView(ctx);
+		live = YoldaKit.whole(new TextView(ctx));
 		live.setText("● CANLI");
 		live.setTextColor(0xFFFFFFFF);
 		live.setTextSize(10 * YoldaStyle.textScale(ctx));
@@ -164,7 +164,7 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
 		llp.rightMargin = dp(6);
 		subRow.addView(live, llp);
-		sub = new TextView(ctx);
+		sub = YoldaKit.whole(new TextView(ctx));
 		sub.setTextColor(me.aap.fermata.ui.view.YoldaStyle.TEXT_2);
 		sub.setTextSize(13 * YoldaStyle.textScale(ctx));
 		sub.setSingleLine(true);
@@ -393,7 +393,7 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 	}
 
 	private TextView jump(Context ctx, String label, String desc, boolean ahead) {
-		TextView b = new TextView(ctx);
+		TextView b = YoldaKit.whole(new TextView(ctx));
 		b.setText(label);
 		b.setTextColor(0xFFFFFFFF);
 		b.setTextSize(15 * YoldaStyle.textScale(ctx));

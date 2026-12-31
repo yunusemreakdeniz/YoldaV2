@@ -346,7 +346,7 @@ public class VoiceGlowView extends FrameLayout {
 	}
 
 	private TextView text(Context ctx, String s, float sp, boolean bold) {
-		TextView v = new TextView(ctx);
+		TextView v = YoldaKit.whole(new TextView(ctx));
 		v.setText(s);
 		v.setTextSize(sp);
 		v.setTextColor(0xFFFFFFFF);

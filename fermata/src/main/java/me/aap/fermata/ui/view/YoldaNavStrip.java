@@ -466,7 +466,7 @@ public final class YoldaNavStrip extends LinearLayout {
 	}
 
 	private TextView label(Context ctx, float size, int color) {
-		TextView t = new TextView(ctx);
+		TextView t = YoldaKit.whole(new TextView(ctx));
 		t.setTextSize(size);
 		t.setTextColor(color);
 		t.setTypeface(Typeface.DEFAULT_BOLD);

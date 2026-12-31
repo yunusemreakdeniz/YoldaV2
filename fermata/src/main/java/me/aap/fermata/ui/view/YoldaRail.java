@@ -792,7 +792,7 @@ public final class YoldaRail extends LinearLayout {
 	}
 
 	private TextView text(Context ctx, String s, float size, boolean bold, int color) {
-		TextView v = new TextView(ctx);
+		TextView v = YoldaKit.whole(new TextView(ctx));
 		v.setText(s);
 		v.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
 		v.setTextColor(color);

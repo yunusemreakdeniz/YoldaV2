@@ -359,7 +359,7 @@ public class RadarFragment extends MainActivityFragment {
 	private long histClearAt;
 
 	private TextView histPill(Context ctx, String s) {
-		TextView b = new TextView(ctx);
+		TextView b = YoldaKit.whole(new TextView(ctx));
 		b.setText(s);
 		b.setTextSize(16);
 		b.setTypeface(Typeface.DEFAULT_BOLD);
@@ -383,12 +383,12 @@ public class RadarFragment extends MainActivityFragment {
 		Locale tr = new Locale("tr");
 		boolean today = android.text.format.DateUtils.isToday(e.at());
 		String when = new java.text.SimpleDateFormat(today ? "HH:mm" : "d MMM HH:mm", tr).format(new java.util.Date(e.at()));
-		TextView top = new TextView(ctx);
+		TextView top = YoldaKit.whole(new TextView(ctx));
 		top.setText(when + " · " + e.kindLabel() + (e.hasPlace() ? "  ›" : ""));
 		top.setTextSize(13);
 		top.setTextColor(t.muted);
 		row.addView(top);
-		TextView tx = new TextView(ctx);
+		TextView tx = YoldaKit.whole(new TextView(ctx));
 		tx.setText(e.text());
 		tx.setTextSize(16);
 		tx.setTypeface(Typeface.DEFAULT_BOLD);
@@ -492,7 +492,7 @@ public class RadarFragment extends MainActivityFragment {
 	}
 
 	private TextView text(Context ctx, String s, float size, boolean bold, int color) {
-		TextView v = new TextView(ctx);
+		TextView v = YoldaKit.whole(new TextView(ctx));
 		v.setText(s);
 		v.setTextSize(size);
 		v.setTextColor(color);

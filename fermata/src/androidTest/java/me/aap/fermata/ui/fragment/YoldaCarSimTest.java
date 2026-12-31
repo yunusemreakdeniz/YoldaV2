@@ -57,6 +57,7 @@ public class YoldaCarSimTest {
 
 	@Before
 	public void start() throws Exception {
+		YoldaIdle.owner = Thread.currentThread();
 		MainActivityDelegate.skipSetupThisRun = true;
 		MainActivityDelegate.yoldaPageError = null;
 		String pkg = ctx().getPackageName();
@@ -97,6 +98,8 @@ public class YoldaCarSimTest {
 
 	@After
 	public void stop() throws Exception {
+		if (YoldaIdle.stale()) return; // süresi dolmuş test: sonraki testin ekranına dokunma
+		YoldaIdle.owner = null;
 		if (scenario != null) scenario.close();
 		scenario = null;
 		setMirroring(0);
@@ -1168,9 +1171,11 @@ public class YoldaCarSimTest {
 				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
 				if (!tall) setCarView("tek");
 				if (scenario != null) scenario.close();
+				shell("settings put global animator_duration_scale 0"); // açılış ekranın durmasını bekler: akan ana sayfada yavaş emülatörde 12 dakika bitmedi
 				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
 				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 				waitIdle(5000);
+				shell("settings put global animator_duration_scale 1");
 				for (int q = 0; q < 2; q++) {
 					boolean queue = q == 1;
 					onMain(a -> {

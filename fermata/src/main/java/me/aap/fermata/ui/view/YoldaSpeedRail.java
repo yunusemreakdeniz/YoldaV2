@@ -38,7 +38,7 @@ public class YoldaSpeedRail extends LinearLayout {
 		setClickable(true);
 		setElevation(dp(12));
 
-		sign = new TextView(ctx);
+		sign = YoldaKit.whole(new TextView(ctx));
 		sign.setGravity(Gravity.CENTER);
 		sign.setTypeface(Typeface.DEFAULT_BOLD);
 		sign.setTextColor(0xFF111111);
@@ -50,7 +50,7 @@ public class YoldaSpeedRail extends LinearLayout {
 		sign.setBackground(sd);
 		addView(sign, new LayoutParams(dp(46), dp(46)));
 
-		speed = new TextView(ctx);
+		speed = YoldaKit.whole(new TextView(ctx));
 		speed.setGravity(Gravity.CENTER);
 		speed.setTypeface(Typeface.DEFAULT_BOLD);
 		speed.setIncludeFontPadding(false);
@@ -71,7 +71,7 @@ public class YoldaSpeedRail extends LinearLayout {
 		ic.setImageResource(R.drawable.yi_radar);
 		ic.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
 		radar.addView(ic, new LayoutParams(dp(22), dp(22)));
-		radarText = new TextView(ctx);
+		radarText = YoldaKit.whole(new TextView(ctx));
 		radarText.setTextColor(0xFFFFFFFF);
 		radarText.setTypeface(Typeface.DEFAULT_BOLD);
 		radarText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
@@ -90,7 +90,7 @@ public class YoldaSpeedRail extends LinearLayout {
 	private final TextView zoneText;
 
 	private TextView badge(Context ctx, int color) {
-		TextView v = new TextView(ctx);
+		TextView v = YoldaKit.whole(new TextView(ctx));
 		v.setGravity(Gravity.CENTER);
 		v.setTypeface(Typeface.DEFAULT_BOLD);
 		v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);

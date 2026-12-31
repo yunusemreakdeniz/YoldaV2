@@ -1093,7 +1093,7 @@ public final class YoldaCallScreen extends FrameLayout {
 		}
 
 		private TextView label(Context ctx, float size, boolean bold, int color) {
-			TextView t = new TextView(ctx);
+			TextView t = YoldaKit.whole(new TextView(ctx));
 			t.setTextSize(size);
 			t.setTextColor(color);
 			if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1392,7 +1392,7 @@ public final class YoldaCallScreen extends FrameLayout {
 	}
 
 	private TextView text(Context ctx, String s, float size, boolean bold, int color) {
-		TextView v = new TextView(ctx);
+		TextView v = YoldaKit.whole(new TextView(ctx));
 		v.setText(s);
 		v.setTextSize(size);
 		v.setTextColor(color);

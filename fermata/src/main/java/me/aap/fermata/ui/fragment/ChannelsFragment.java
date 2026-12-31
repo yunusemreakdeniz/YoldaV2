@@ -673,7 +673,7 @@ public class ChannelsFragment extends MainActivityFragment {
 	}
 
 	private static TextView text(Context ctx, String s, float size, boolean bold, int color) {
-		TextView tv = new TextView(ctx);
+		TextView tv = me.aap.fermata.ui.view.YoldaKit.whole(new TextView(ctx));
 		tv.setText(s);
 		tv.setTextSize(me.aap.fermata.ui.view.YoldaStyle.type(size) * me.aap.fermata.ui.view.YoldaStyle.textScale(ctx)); // araçta küçük
 		tv.setTextColor(color);

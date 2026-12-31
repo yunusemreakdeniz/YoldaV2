@@ -157,7 +157,7 @@ public class YoldaQualityPill extends LinearLayout {
 	}
 
 	private TextView chip(Context ctx, String s, boolean sel) {
-		TextView b = new TextView(ctx);
+		TextView b = YoldaKit.whole(new TextView(ctx));
 		b.setText(s);
 		b.setTextSize(a.isCarActivity() ? 17 : 14);
 		b.setTypeface(Typeface.DEFAULT_BOLD);

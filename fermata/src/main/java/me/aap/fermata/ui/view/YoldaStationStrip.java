@@ -87,7 +87,7 @@ public final class YoldaStationStrip extends ViewGroup {
 		}
 
 		private static TextView text(Context ctx, float sp, int color) {
-			TextView t = new TextView(ctx);
+			TextView t = YoldaKit.whole(new TextView(ctx));
 			t.setTextSize(sp * YoldaStyle.textScale(ctx));
 			t.setTextColor(color);
 			t.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -444,7 +444,7 @@ public final class YoldaStationStrip extends ViewGroup {
 			g.setCornerRadius(24 * getResources().getDisplayMetrics().density);
 			g.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)), 0x66FFFFFF);
 			YoldaGlass.paint(this, g);
-			word = new TextView(ctx);
+			word = YoldaKit.whole(new TextView(ctx));
 			String n = pretty(pi.getName());
 			word.setText((n.length() <= 14) ? n.replace(' ', '\n') : n);
 			word.setTextColor(0xFFFFFFFF);

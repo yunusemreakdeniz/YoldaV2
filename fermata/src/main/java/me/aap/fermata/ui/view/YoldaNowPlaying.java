@@ -1502,7 +1502,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 	}
 
 	private static TextView text(Context ctx, String s, float size, boolean bold, int color) {
-		TextView v = new TextView(ctx);
+		TextView v = YoldaKit.whole(new TextView(ctx));
 		v.setText(s);
 		v.setTextSize(size);
 		v.setTextColor(color);

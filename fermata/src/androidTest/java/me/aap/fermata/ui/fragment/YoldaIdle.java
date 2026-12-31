@@ -25,7 +25,19 @@ final class YoldaIdle {
 	private YoldaIdle() {
 	}
 
+	/**
+	 * Süren testin iş parçacığı (null: denetlenmez). Süresi dolan test arkada çalışmayı sürdürüp sonraki testlerin sayfasını
+	 * değiştiriyordu (31 Ara: bir takılma üç düşüş gösterdi).
+	 */
+	static volatile Thread owner;
+
+	static boolean stale() {
+		Thread o = owner;
+		return (o != null) && (o != Thread.currentThread());
+	}
+
 	static void idle() {
+		if (stale()) throw new IllegalStateException("Süresi dolmuş test");
 		CountDownLatch l = new CountDownLatch(1);
 		inst().waitForIdle(l::countDown);
 		try {

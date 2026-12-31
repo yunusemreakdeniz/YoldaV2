@@ -442,7 +442,7 @@ public final class YoldaCalls {
 		p.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{bg,
 				YoldaStyle.glass(ctx, t, 28)}));
 		p.setElevation(45 * d);
-		TextView h = new TextView(ctx);
+		TextView h = me.aap.fermata.ui.view.YoldaKit.whole(new TextView(ctx));
 		h.setText("Kimi arayayım?");
 		h.setTextColor(t.ink);
 		h.setTextSize(18);
@@ -451,7 +451,7 @@ public final class YoldaCalls {
 		p.addView(h);
 		for (int i = 0; i < opts.size(); i++) {
 			Contact c = opts.get(i);
-			TextView b = new TextView(ctx);
+			TextView b = me.aap.fermata.ui.view.YoldaKit.whole(new TextView(ctx));
 			b.setText((i + 1) + ".  " + c.name());
 			b.setTextColor(t.ink);
 			b.setTextSize(18);
@@ -468,7 +468,7 @@ public final class YoldaCalls {
 			lp.topMargin = Math.round(8 * d);
 			p.addView(b, lp);
 		}
-		TextView cancel = new TextView(ctx);
+		TextView cancel = me.aap.fermata.ui.view.YoldaKit.whole(new TextView(ctx));
 		cancel.setText("Vazgeç");
 		cancel.setTextColor(t.muted);
 		cancel.setTextSize(15);

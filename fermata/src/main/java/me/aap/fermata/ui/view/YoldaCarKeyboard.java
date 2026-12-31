@@ -188,7 +188,7 @@ public final class YoldaCarKeyboard {
 	}
 
 	private static TextView key(Context ctx, String label, String desc, View.OnClickListener click) {
-		TextView t = new TextView(ctx);
+		TextView t = YoldaKit.whole(new TextView(ctx));
 		t.setText(label);
 		t.setTextSize(label.length() > 2 ? 15 : 20);
 		t.setTextColor(0xFFF4F4F5);

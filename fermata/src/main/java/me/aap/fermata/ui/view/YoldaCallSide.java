@@ -260,7 +260,7 @@ final class YoldaCallSide extends LinearLayout {
 	}
 
 	private static TextView text(Context ctx, float dp, int color) {
-		TextView t = new TextView(ctx);
+		TextView t = YoldaKit.whole(new TextView(ctx));
 		t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, dp);
 		t.setTextColor(color);
 		t.setTypeface(Typeface.DEFAULT_BOLD);

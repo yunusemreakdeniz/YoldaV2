@@ -104,7 +104,7 @@ public final class YoldaSwipe {
 	public static void flash(ViewGroup host, String text) {
 		Context ctx = host.getContext();
 		float d = ctx.getResources().getDisplayMetrics().density;
-		TextView t = new TextView(ctx);
+		TextView t = YoldaKit.whole(new TextView(ctx));
 		t.setText(text);
 		t.setTextSize(20);
 		t.setTextColor(0xFFFFFFFF);

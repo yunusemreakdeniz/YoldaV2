@@ -559,7 +559,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 	}
 
 	private TextView text(Context ctx, float sp) {
-		TextView v = new TextView(ctx);
+		TextView v = YoldaKit.whole(new TextView(ctx));
 		v.setTextSize(sp);
 		v.setTextColor(0xFFFFFFFF);
 		v.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));

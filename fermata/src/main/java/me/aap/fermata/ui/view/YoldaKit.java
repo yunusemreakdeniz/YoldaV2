@@ -57,7 +57,7 @@ public final class YoldaKit {
 	// ---- yazı ----
 
 	public static TextView text(Context c, CharSequence s, float sp, boolean bold, int color) {
-		TextView v = new TextView(c);
+		TextView v = YoldaKit.whole(new TextView(c));
 		v.setText(s);
 		v.setTextSize(YoldaStyle.type(sp) * YoldaStyle.textScale(c));
 		v.setTextColor(color);

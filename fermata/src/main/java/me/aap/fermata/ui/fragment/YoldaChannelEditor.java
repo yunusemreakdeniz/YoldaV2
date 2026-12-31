@@ -246,7 +246,7 @@ public final class YoldaChannelEditor {
 	}
 
 	private static TextView text(Context ctx, String s, float size, boolean bold, int color) {
-		TextView v = new TextView(ctx);
+		TextView v = me.aap.fermata.ui.view.YoldaKit.whole(new TextView(ctx));
 		v.setText(s);
 		v.setTextSize(YoldaStyle.type(size) * YoldaStyle.textScale(ctx));
 		v.setTextColor(color);

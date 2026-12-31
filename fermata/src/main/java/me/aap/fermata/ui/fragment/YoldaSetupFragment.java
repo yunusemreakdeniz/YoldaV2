@@ -706,7 +706,7 @@ public class YoldaSetupFragment extends MainActivityFragment {
 	}
 
 	private TextView text(Context ctx, String s, float size, boolean bold) {
-		TextView tv = new TextView(ctx);
+		TextView tv = me.aap.fermata.ui.view.YoldaKit.whole(new TextView(ctx));
 		tv.setText(s);
 		tv.setTextSize(me.aap.fermata.ui.view.YoldaStyle.type(size) * me.aap.fermata.ui.view.YoldaStyle.textScale(ctx)); // araçta küçük
 		tv.setTextColor(0xFFFFFFFF);

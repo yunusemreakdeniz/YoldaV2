@@ -106,7 +106,7 @@ public final class YoldaStationTile extends FrameLayout {
 	}
 
 	private TextView text(Context ctx, float sp) {
-		TextView v = new TextView(ctx);
+		TextView v = YoldaKit.whole(new TextView(ctx));
 		v.setText(name);
 		v.setTextSize(sp * YoldaStyle.textScale(ctx));
 		v.setTextColor(0xFFFFFFFF);
