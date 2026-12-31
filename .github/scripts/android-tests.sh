@@ -21,15 +21,17 @@ for i in $(seq 1 24); do
 done
 echo "Emülatör hazır: işlemcinin %$idle kadarı boş ($i. ölçüm)"
 adb logcat -c || true
-adb logcat -v time -s YoldaTest:I YoldaUiUx:I YoldaClick:I AndroidRuntime:E YoldaV2:W Yolda:I chromium:E cr_AwContents:W DEBUG:F libc:F > "$OUT/canli-gunluk.txt" 2>&1 &
+adb logcat -v time -s YoldaTest:I YoldaUiUx:I YoldaClick:I TestRunner:I AndroidRuntime:E YoldaV2:W Yolda:I chromium:E cr_AwContents:W DEBUG:F libc:F > "$OUT/canli-gunluk.txt" 2>&1 &
 LOGPID=$!
 # Tek sınıf istendiğinde bütün sistem günlüğü de tutulur (emülatör kapanınca geriye yalnız bu kalıyor)
 [ -n "${CLASSES:-}" ] && (adb logcat -v time > "$OUT/tam-gunluk.txt" 2>&1 &)
 # "Sınıf@i/n": sınıfın testleri n parçaya bölünür (tek parça süre sınırına sığmıyordu: 26 Ara; 3 parça da sınırdaydı: 27 Ara)
 # Tam koşu iki emülatörde (PART): araç ekranı testleri bir yanda, kalan sınıflar ve dayanıklılık öbür yanda
-CAR="YoldaCarSimTest@0/5 YoldaCarSimTest@1/5 YoldaCarSimTest@2/5 YoldaCarSimTest@3/5 YoldaCarSimTest@4/5 YoldaAtoZTest"
+# 31 Ara: 5 parçadan biri 40 dakikaya sığmadı; 8 parça, iki emülatörde
+CAR="YoldaCarSimTest@0/8 YoldaCarSimTest@1/8 YoldaCarSimTest@2/8 YoldaCarSimTest@3/8"
+CAR2="YoldaCarSimTest@4/8 YoldaCarSimTest@5/8 YoldaCarSimTest@6/8 YoldaCarSimTest@7/8 YoldaAtoZTest"
 REST="YoldaRemoteTest YoldaIconUiTest YoldaMapHandTest YoldaWakeTest YoldaFunctionalTest YoldaPlaybackTest YoldaMusicTest YoldaOfflineTest YoldaTelefonTest YoldaGestureTest YoldaPharmacyTest YoldaUiUxTest YoldaClickAllTest YoldaStabilityTest"  # YoldaLiquidUiTest ayrı koşulur (-f classes=YoldaLiquidUiTest): süre sınırı
-case "${PART:-}" in arac) ALL=$CAR;; genel) ALL=$REST;; *) ALL="$CAR $REST";; esac
+case "${PART:-}" in arac) ALL=$CAR;; arac2) ALL=$CAR2;; genel) ALL=$REST;; *) ALL="$CAR $CAR2 $REST";; esac
 for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarken hızlı)
   echo "=== $c başlıyor $(date -u +%H:%M:%S)"
   # -k: TERM ile kapanmazsa 30 sn sonra KILL (Gradle bazen TERM'i yutup takılı kalıyordu)
@@ -91,7 +93,7 @@ PKG=com.yolda.auto.debug
 # Tüm eklentiler içinde tek APK (kullanıcıya verilenle aynı yapı); yalnız ana parça eklentisiz çöker
 APK=$(ls fermata/build/outputs/apk_from_bundle/autoDebug/*.apk 2>/dev/null | head -1)
 echo "Dayanıklılık APK: $APK"
-if [ -n "$APK" ] && [ "${PART:-}" != arac ]; then
+if [ -n "$APK" ] && [[ "${PART:-}" != arac* ]]; then
   echo "=== Dayanıklılık testi başlıyor $(date -u +%H:%M:%S)"
   adb uninstall $PKG >/dev/null 2>&1 || true
   adb install -r -g "$APK" || true
