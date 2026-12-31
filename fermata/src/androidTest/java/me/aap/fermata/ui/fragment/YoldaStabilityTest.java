@@ -828,6 +828,7 @@ public class YoldaStabilityTest {
 			end = android.os.SystemClock.elapsedRealtime() + 5000;
 			while (YoldaDriveService.running && (android.os.SystemClock.elapsedRealtime() < end)) sleep(200);
 			assertFalse("Arkada kalan uygulamanın hizmeti kapanmalı", YoldaDriveService.running);
+			InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {}); // hizmetin kapanışı bitsin: konum ondan hemen sonra bırakılır
 			assertFalse("Konum bırakılmalı", YoldaRadar.isListening());
 			scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
 			end = android.os.SystemClock.elapsedRealtime() + 8000;

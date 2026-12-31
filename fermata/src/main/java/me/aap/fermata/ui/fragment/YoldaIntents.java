@@ -565,7 +565,7 @@ public final class YoldaIntents {
 			return Intent.of(Kind.RADAR_ON);
 		if (c.matches("(burada|burda|şurada) radar var|buraya radar ekle|radar ekle|bunu radar olarak (ekle|kaydet)"))
 			return Intent.of(Kind.RADAR_ADD);
-		if (c.matches("((önde|yakında|ileride|yolda) )?radar var mı|radar nerede|en yakın radar( nerede)?|(burada |bu yolda )?hız sınırı (kaç|ne)"
+		if (c.matches("((önde|yakında|ileride|yolda) )?radar var mı|radar nerede|en yakın radar( nerede)?|(burada |bu yolda |ileride |ilerde |önümde |sonraki |sıradaki )?hız sınırı (kaç|ne)( olacak)?|hız sınırı (ne zaman|nerede) (düşüyor|değişiyor|düşecek|değişecek)"
 				+ "|kaçla gidebilirim|sınır kaç")) return Intent.of(Kind.RADAR_INFO);
 
 		// park yeri, yolculuk

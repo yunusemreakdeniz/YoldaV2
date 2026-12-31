@@ -924,6 +924,9 @@ public final class YoldaVoice {
 		YoldaRadarCore.Ahead ah = YoldaRadar.ahead;
 		int lim = YoldaRadar.limit;
 		String l = (lim > 0) ? ("Hız sınırı " + lim + (YoldaRadar.limitEstimated ? ", tahmini" : "")) : "Bu yolun hız sınırını bilmiyorum";
+		YoldaLimits.Drop dr = YoldaGuide.active() ? YoldaLimits.next() : null;
+		int in = (dr != null) ? YoldaGuide.until(dr.at()) : 0;
+		if ((lim > 0) && (in >= 50)) l += ", " + YoldaRoute.dist(in) + " sonra " + dr.limit();
 		if (ah == null) return "Önde radar yok. " + l;
 		return ah.meters() + " metre sonra " + ah.cam().label().toLowerCase(TR) + ". " + l;
 	}

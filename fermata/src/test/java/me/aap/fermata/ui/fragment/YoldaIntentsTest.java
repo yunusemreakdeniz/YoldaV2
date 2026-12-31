@@ -243,6 +243,8 @@ public class YoldaIntentsTest {
 		kind(Kind.RADAR_ON, "radar uyarısını aç");
 		kind(Kind.RADAR_INFO, "önde radar var mı");
 		kind(Kind.RADAR_INFO, "hız sınırı kaç");
+		kind(Kind.RADAR_INFO, "ileride hız sınırı kaç");
+		kind(Kind.RADAR_INFO, "hız sınırı nerede düşüyor");
 		kind(Kind.RADAR_INFO, "en yakın radar nerede");
 		kind(Kind.RADAR_ADD, "burada radar var");
 		kind(Kind.RADAR_ADD, "buraya radar ekle");

@@ -1818,7 +1818,15 @@ public class YoldaCarSimTest {
 				return null;
 			});
 			android.os.SystemClock.sleep(900);
+			YoldaLimits.Drop low = new YoldaLimits.Drop(1040, 50, YoldaRoute.at(p, 1040)[0], YoldaRoute.at(p, 1040)[1]);
+			onMain(a -> { // sınırın düştüğü yerin levhası
+				YoldaLimits.pin(low);
+				nav(a).mapForTest().invalidate();
+				return null;
+			});
+			android.os.SystemClock.sleep(600);
 			navShot(nm + "_4tamekran", "DRIVE", fails);
+			if (YoldaLimits.next() != low) fails.add(nm + ": sınır levhası kayboldu");
 			if (!onMain(a -> byDesc(nav(a).overForTest(), "Hız 92, sınır 70") != null)) fails.add(nm + ": tam ekranda hız sınırı yok");
 			NavFragment.avgForTest = new int[]{96, 70}; // ortalama hız denetimi: ortalama hızın yanında
 			onMain(a -> {
@@ -1843,6 +1851,7 @@ public class YoldaCarSimTest {
 		} finally {
 			NavFragment.speedForTest = null;
 			NavFragment.avgForTest = null;
+			YoldaLimits.pin(null);
 		}
 	}
 

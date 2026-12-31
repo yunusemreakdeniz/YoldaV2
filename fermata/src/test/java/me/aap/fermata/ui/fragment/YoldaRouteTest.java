@@ -47,6 +47,40 @@ public class YoldaRouteTest {
 		assertTrue(YoldaRoute.parseOsrm("{\"code\":\"NoRoute\"}", "Ev").isEmpty());
 	}
 
+	private static YoldaRadarCore.Road road(long id, int limit, boolean guess, double... pts) {
+		return new YoldaRadarCore.Road(id, "primary", limit, guess, false, pts);
+	}
+
+	/** Sınırın düştüğü yer: 500. metrede 90'dan 50'ye; kesişen yol, tahmin ve uyuşmayan veri levha çıkarmaz. */
+	@Test
+	public void sinirNeredeDusuyor() throws Exception {
+		YoldaRoute.Plan p = plan();
+		YoldaRadarCore.Road a = road(1, 90, false, 41, 29, 41, 29.00595), cross = road(2, 30, false, 40.998, 29.003, 41.002, 29.003);
+		List<YoldaRadarCore.Road> l = List.of(a, cross, road(3, 50, false, 41, 29.00595, 41, 29.0119));
+		YoldaLimits.Drop d = YoldaLimits.find(p, 0, l, 90);
+		assertEquals(50, d.limit());
+		assertEquals(500, d.at(), 30);
+		assertNull("şu anki sınır yola uymuyor", YoldaLimits.find(p, 0, l, 82));
+		assertNull("geçildi", YoldaLimits.find(p, 600, l, 50));
+		assertNull("tahmin", YoldaLimits.find(p, 0, List.of(a, road(3, 50, true, 41, 29.00595, 41, 29.0119)), 90));
+		assertNull("önce artıyor", YoldaLimits.find(p, 0, List.of(a, road(3, 110, false, 41, 29.00595, 41, 29.0119)), 90));
+		assertNull("sınır bilinmiyor", YoldaLimits.find(p, 0, l, 0));
+		YoldaLimits.Drop turn = YoldaLimits.find(p, 0, List.of(road(1, 90, false, 41, 29, 41, 29.0119), road(4, 50, false, 41, 29.0119, 41.009, 29.0119)), 90);
+		assertEquals("dönülen yolun sınırı", 1000, turn.at(), 40);
+	}
+
+	@Test
+	public void sinirIstegi() throws Exception {
+		YoldaRoute.Plan p = plan();
+		double[] k = YoldaLimits.ahead(p, 0);
+		assertTrue(YoldaLimits.covered(p, 0, k));
+		assertFalse(YoldaLimits.covered(p, 0, new double[0]));
+		assertFalse("yolun sonu bilinmiyor", YoldaLimits.covered(p, 900, java.util.Arrays.copyOf(k, 20)));
+		String q = YoldaLimits.query(k);
+		assertTrue(q, q.contains("way(around:25,41.00000,29.00000,"));
+		assertFalse("ondalık virgül olmasın", q.contains("41,00"));
+	}
+
 	@Test
 	public void donelKavsak() throws Exception {
 		String js = OSRM.replace("{\"type\":\"turn\",\"modifier\":\"left\"}", "{\"type\":\"roundabout\",\"modifier\":\"straight\",\"exit\":3}");

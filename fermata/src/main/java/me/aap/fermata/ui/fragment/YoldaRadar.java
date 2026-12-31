@@ -1230,33 +1230,7 @@ public final class YoldaRadar {
 				JSONArray el = new JSONObject(overpass(q, 20_000)).getJSONArray("elements");
 				boolean settlement = YoldaRadarCore.settlementFromAreas(el) || YoldaRadarCore.settlementNear(el, la, lo);
 				inSettlement = settlement;
-				List<Road> got = new ArrayList<>();
-				for (int i = 0; i < el.length(); i++) {
-					JSONObject o = el.getJSONObject(i);
-					JSONObject t = o.optJSONObject("tags");
-					JSONArray g = o.optJSONArray("geometry");
-					if ((t == null) || (g == null) || (g.length() < 2)) continue;
-					double[] pts = new double[g.length() * 2];
-					for (int j = 0; j < g.length(); j++) {
-						pts[2 * j] = g.getJSONObject(j).getDouble("lat");
-						pts[2 * j + 1] = g.getJSONObject(j).getDouble("lon");
-					}
-					String hw = t.optString("highway");
-					boolean oneway = "yes".equals(t.optString("oneway")) || hw.equals("motorway");
-					int lim = YoldaRadarCore.parseMaxspeed(t.optString("maxspeed"));
-					boolean est = false;
-					if (lim == 0) {
-						lim = YoldaRadarCore.parseMaxspeed(t.optString("maxspeed:type", t.optString("source:maxspeed")));
-						if (lim == 0) { // girilmemiş: yol türü ve yerleşim yerine göre yasal sınır (tahmini, "~")
-							String sw = t.optString("sidewalk", t.optString("sidewalk:both", ""));
-							boolean side = !sw.isEmpty() && !sw.equals("no") && !sw.equals("none") && !sw.equals("separate");
-							lim = YoldaRadarCore.estimateLimit(hw, oneway, t.optString("name", null), t.optString("ref", null), side,
-									t.optString("zone:maxspeed", t.optString("maxspeed:type", t.optString("source:maxspeed", null))), settlement);
-							est = lim > 0;
-						}
-					}
-					got.add(new Road(o.getLong("id"), hw, lim, est, oneway, pts));
-				}
+				List<Road> got = roadsOf(el, settlement);
 				synchronized (roads) {
 					for (Road r : got) roads.put(r.id(), r);
 					// En fazla 1500 yol: en eskiler çıkar
@@ -1275,7 +1249,39 @@ public final class YoldaRadar {
 		});
 	}
 
-	private static String overpass(String query, int timeout) throws Exception {
+	/** Overpass yanıtındaki yollar: yazılı sınırıyla; yazılı değilse yolun türünden tahminle. */
+	static List<Road> roadsOf(JSONArray el, boolean settlement) throws org.json.JSONException {
+		List<Road> got = new ArrayList<>();
+		for (int i = 0; i < el.length(); i++) {
+			JSONObject o = el.getJSONObject(i);
+			JSONObject t = o.optJSONObject("tags");
+			JSONArray g = o.optJSONArray("geometry");
+			if ((t == null) || (g == null) || (g.length() < 2)) continue;
+			double[] pts = new double[g.length() * 2];
+			for (int j = 0; j < g.length(); j++) {
+				pts[2 * j] = g.getJSONObject(j).getDouble("lat");
+				pts[2 * j + 1] = g.getJSONObject(j).getDouble("lon");
+			}
+			String hw = t.optString("highway");
+			boolean oneway = "yes".equals(t.optString("oneway")) || hw.equals("motorway");
+			int lim = YoldaRadarCore.parseMaxspeed(t.optString("maxspeed"));
+			boolean est = false;
+			if (lim == 0) {
+				lim = YoldaRadarCore.parseMaxspeed(t.optString("maxspeed:type", t.optString("source:maxspeed")));
+				if (lim == 0) { // girilmemiş: yol türü ve yerleşim yerine göre yasal sınır (tahmini, "~")
+					String sw = t.optString("sidewalk", t.optString("sidewalk:both", ""));
+					boolean side = !sw.isEmpty() && !sw.equals("no") && !sw.equals("none") && !sw.equals("separate");
+					lim = YoldaRadarCore.estimateLimit(hw, oneway, t.optString("name", null), t.optString("ref", null), side,
+							t.optString("zone:maxspeed", t.optString("maxspeed:type", t.optString("source:maxspeed", null))), settlement);
+					est = lim > 0;
+				}
+			}
+			got.add(new Road(o.getLong("id"), hw, lim, est, oneway, pts));
+		}
+		return got;
+	}
+
+	static String overpass(String query, int timeout) throws Exception {
 		Exception last = null;
 		for (int k = 0; k < OVERPASS.length; k++) {
 			String u = OVERPASS[Math.floorMod(mirror + k, OVERPASS.length)];

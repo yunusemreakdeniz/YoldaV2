@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import me.aap.fermata.ui.fragment.YoldaKokpitPalette;
+import me.aap.fermata.ui.fragment.YoldaLimits;
 import me.aap.fermata.ui.fragment.YoldaNearby;
 import me.aap.fermata.ui.fragment.YoldaRoute;
 
@@ -1980,6 +1981,8 @@ public final class YoldaMap extends View {
 				spot(out, wx(q[1]), wy(q[0]), 19, 19);
 			}
 			for (YoldaRoute.Cam k : main.plan.cams()) if (!driving || (k.at() >= passed)) spot(out, wx(k.cam().lon()), wy(k.cam().lat()), 17, 17);
+			YoldaLimits.Drop dr = drop();
+			if (dr != null) spot(out, wx(dr.lon()), wy(dr.lat()), 22, 66);
 			int n = main.x.length - 1;
 			spot(out, main.x[n], main.y[n], 17, 44);
 			for (YoldaRoute.Stop st : main.plan.stops()) if (!driving || (passed < st.at())) spot(out, wx(st.lon()), wy(st.lat()), 15, 38);
@@ -2031,6 +2034,11 @@ public final class YoldaMap extends View {
 				if (off(30) || behind()) continue;
 				if (driving && (k.cam().limit() > 0)) sign(c, p2[0], p2[1], k.cam().limit());
 				else camera(c, p2[0], p2[1]);
+			}
+			YoldaLimits.Drop dr = drop();
+			if (dr != null) {
+				screen(wx(dr.lon()), wy(dr.lat()));
+				if (!off(40) && !behind()) post(c, p2[0], p2[1], dr.limit());
 			}
 			int n = main.x.length - 1;
 			if (!driving) {
@@ -2153,6 +2161,34 @@ public final class YoldaMap extends View {
 		rf.set(x - 1.6f * d, y - 7.5f * d, x + 1.6f * d, y + 2 * d);
 		c.drawRoundRect(rf, 1.6f * d, 1.6f * d, fill);
 		circle(c, x, y + 5.5f * d, 1.9f * d, 0xFF101014);
+	}
+
+	/** Sürerken önde hız sınırının düştüğü yer (yoksa null). */
+	@Nullable
+	private YoldaLimits.Drop drop() {
+		YoldaLimits.Drop dr = driving ? YoldaLimits.next() : null;
+		return ((dr != null) && (dr.at() > passed)) ? dr : null;
+	}
+
+	/** Yol kenarı levhası: sınırın düştüğü yer. Direkli ve beyaz tabelalı, yuvarlak radar işaretiyle karışmaz. */
+	private void post(Canvas c, float x, float y, int limit) {
+		circle(c, x, y, 5 * d, 0xFF101014);
+		circle(c, x, y, 3 * d, 0xFFFFFFFF);
+		rf.set(x - 1.5f * d, y - 22 * d, x + 1.5f * d, y - 3 * d);
+		fill.setColor(0xFFFFFFFF);
+		c.drawRect(rf, fill);
+		rf.set(x - 20 * d, y - 63 * d, x + 20 * d, y - 21 * d);
+		fill.setColor(0x55000000);
+		c.drawRoundRect(rf, 9 * d, 9 * d, fill);
+		rf.inset(d, d);
+		fill.setColor(0xFFFFFFFF);
+		c.drawRoundRect(rf, 8 * d, 8 * d, fill);
+		float cy = y - 42 * d;
+		circle(c, x, cy, 17 * d, CAM_RED);
+		circle(c, x, cy, 13 * d, 0xFFFFFFFF);
+		ink.setColor(0xFF101014);
+		ink.setTextSize(((limit >= 100) ? 11 : 14) * d);
+		c.drawText(Integer.toString(limit), x, cy - (ink.ascent() + ink.descent()) / 2, ink);
 	}
 
 	private void sign(Canvas c, float x, float y, int limit) {

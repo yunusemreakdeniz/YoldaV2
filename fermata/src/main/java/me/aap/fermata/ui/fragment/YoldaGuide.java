@@ -377,6 +377,7 @@ public final class YoldaGuide {
 		boolean was = there;
 		there = kept = false;
 		plan = slowPlan = null;
+		YoldaLimits.clear();
 		App.get().getHandler().removeCallbacks(coast);
 		offer = null;
 		lookSeq++;
@@ -430,6 +431,11 @@ public final class YoldaGuide {
 			changed();
 		}
 	};
+
+	/** Yolun {@code m} metresine kalan yol (m). */
+	static int until(int m) {
+		return (plan == null) ? 0 : (int) Math.max(0, m - pos());
+	}
 
 	/** Kalan yol (m). */
 	public static int left() {
@@ -595,6 +601,7 @@ public final class YoldaGuide {
 		off = 0;
 		offRoute = false;
 		at = s.at();
+		YoldaLimits.onRoute(ctx, p, at);
 		if (track.steady() > 10) redo = 0;
 		if ((p.meters() - at < 30) || ((p.meters() - at < 45) && (speed < 1.5))) { // 80 m kala kırmızı ışıkta duran varmış sayılıyordu
 			reach(ctx, p, la, lo, head);
