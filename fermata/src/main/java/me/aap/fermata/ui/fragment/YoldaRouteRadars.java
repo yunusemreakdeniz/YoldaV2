@@ -72,8 +72,9 @@ public final class YoldaRouteRadars {
 	@Nullable
 	static String announceText(Source from, Source to, int radars, int corridors, @Nullable String why) {
 		if (to == Source.OFFICIAL) {
-			return "Radar kaynağı İçişleri Bakanlığı. Rotada " + radars + " radar"
-					+ ((corridors > 0) ? (" ve " + corridors + " ortalama hız koridoru") : "") + " var";
+			if ((radars <= 0) && (corridors <= 0)) return "Bakanlığın listesinde bu yolda radar yok. Haritadaki radarlar uyarmaya devam ediyor"; // liste boş, OpenStreetMap radarları sürüyor
+			return "Radar kaynağı İçişleri Bakanlığı. Rotada " + ((radars > 0) ? (radars + " radar") : "")
+					+ ((corridors > 0) ? (((radars > 0) ? " ve " : "") + corridors + " ortalama hız koridoru") : "") + " var";
 		}
 		if (from == Source.OFFICIAL) {
 			return ((why != null) && why.startsWith("Hedefe varıldı")) ? "Hedefe varıldı. Radar kaynağı OpenStreetMap"

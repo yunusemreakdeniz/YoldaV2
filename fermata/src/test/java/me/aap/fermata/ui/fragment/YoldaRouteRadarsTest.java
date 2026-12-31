@@ -68,6 +68,9 @@ public class YoldaRouteRadarsTest {
 		assertEquals("Radar kaynağı İçişleri Bakanlığı. Rotada 12 radar ve 2 ortalama hız koridoru var",
 				YoldaRouteRadars.announceText(O, B, 12, 2, null));
 		assertEquals("Radar kaynağı İçişleri Bakanlığı. Rotada 3 radar var", YoldaRouteRadars.announceText(O, B, 3, 0, null));
+		assertEquals("Radar kaynağı İçişleri Bakanlığı. Rotada 1 ortalama hız koridoru var", YoldaRouteRadars.announceText(O, B, 0, 1, null));
+		String none = YoldaRouteRadars.announceText(O, B, 0, 0, null); // "Rotada 0 radar var" haritadaki radarla çelişiyordu
+		assertTrue(none, none.contains("radar yok") && none.contains("uyarmaya devam"));
 		assertEquals("Hedefe varıldı. Radar kaynağı OpenStreetMap",
 				YoldaRouteRadars.announceText(B, O, 0, 0, "Hedefe varıldı; OpenStreetMap radarları kullanılıyor"));
 		assertEquals("Radar kaynağı OpenStreetMap'e döndü", YoldaRouteRadars.announceText(B, O, 0, 0, null));

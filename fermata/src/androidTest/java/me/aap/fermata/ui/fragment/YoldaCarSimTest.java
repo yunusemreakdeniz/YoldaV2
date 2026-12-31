@@ -2682,6 +2682,24 @@ public class YoldaCarSimTest {
 					return null;
 				});
 				if (YoldaGuide.offer() != null) fails.add(nm + ": geri çevrilen yol hemen yeniden önerildi");
+				android.os.SystemClock.sleep(400);
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaStyle.toast(a.getContext(), "Bilgi yazısı radar mesafesini kapatmasın", 4000);
+					return null;
+				});
+				android.os.SystemClock.sleep(700);
+				String over = onMain(a -> { // dar ekranda "810 m" yazısının üstüne düşüyordu
+					View root = a.findViewById(R.id.main_activity);
+					View t = root.findViewWithTag("yolda_toast"), k = root.findViewWithTag(me.aap.fermata.ui.view.YoldaStyle.KEEP_CLEAR);
+					if (t == null) return "bilgi yazısı çıkmadı";
+					if ((k == null) || !k.isShown()) return "";
+					android.graphics.Rect x = new android.graphics.Rect(), y = new android.graphics.Rect();
+					t.getGlobalVisibleRect(x);
+					k.getGlobalVisibleRect(y);
+					return android.graphics.Rect.intersects(x, y) ? ("bilgi yazısı radar mesafesini kapatıyor " + x + " " + y) : "";
+				});
+				if (!over.isEmpty()) fails.add(nm + ": " + over);
+				navShot(nm + "_4bilgi", "DRIVE", fails);
 				boolean moved = onMain(a -> {
 					YoldaGuide.found(a.getContext(), List.of(p, quick), 0, 1440, true);
 					YoldaGuide.accept(a.getContext());

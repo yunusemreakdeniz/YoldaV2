@@ -3177,6 +3177,7 @@ public class NavFragment extends MainActivityFragment {
 
 		camPill = YoldaKit.one(ctx, "", 16, true, 0xFFFFFFFF);
 		camPill.setGravity(Gravity.CENTER);
+		camPill.setTag(YoldaStyle.KEEP_CLEAR);
 		camPill.setPadding(dp(16), 0, dp(18), 0);
 		GradientDrawable cg = new GradientDrawable();
 		cg.setCornerRadius(dp(26));
