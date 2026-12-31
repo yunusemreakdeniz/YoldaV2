@@ -262,11 +262,12 @@ final class YoldaCarWorkshop extends LinearLayout {
 			b.setGravity(Gravity.CENTER_VERTICAL);
 			b.setBackground(YoldaStyle.glass(getContext(), YoldaKit.theme(getContext()), 26));
 			b.addView(small("−", "Boyunu kısalt", -.1f), new LayoutParams(dp(48), dp(52)));
-			TextView n = YoldaKit.one(getContext(), String.format(new Locale("tr"), tall ? "%.1f m" : "Boy %.1f m", length), 15, true, YoldaKit.theme(getContext()).ink);
+			b.setContentDescription("Boyu");
+			TextView n = YoldaKit.one(getContext(), String.format(new Locale("tr"), (tall || (getResources().getConfiguration().screenWidthDp < 720)) ? "%.1f m" : "Boy %.1f m", length), 15, true, YoldaKit.theme(getContext()).ink);
 			n.setGravity(Gravity.CENTER);
 			b.addView(n, new LayoutParams(0, -2, 1f));
 			b.addView(small("+", "Boyunu uzat", .1f), new LayoutParams(dp(48), dp(52)));
-			place(b, 1.25f);
+			place(b, tall ? 1.8f : 1.25f); // dar ekranda da iki düğme arasında boy okunsun
 			add("Devam", YoldaKit.Kind.PRIMARY, 1, v -> go(HEAD));
 		} else {
 			add("Geri", YoldaKit.Kind.GHOST, .8f, v -> go(step - 1));
@@ -287,7 +288,7 @@ final class YoldaCarWorkshop extends LinearLayout {
 		LinearLayout r = YoldaKit.hbox(ctx);
 		r.setGravity(Gravity.CENTER_VERTICAL);
 		r.setPadding(0, dp(5), dp(4), dp(5));
-		TextView n = YoldaKit.one(ctx, ok ? "✓" : (i == 3) ? "–" : String.valueOf(i + 1), 14, true, (ok || now) ? 0xFFFFFFFF : t.muted);
+		TextView n = YoldaKit.one(ctx, ok ? "✓" : (i == 3) ? "–" : String.valueOf(i + 1), 14, true, (ok || now) ? YoldaStyle.onAccent(ctx) : t.muted); // açık renkli vurguda beyaz işaret kayboluyordu
 		n.setGravity(Gravity.CENTER);
 		n.setBackground(YoldaKit.fill(ctx, (ok || now) ? YoldaKit.accent(ctx) : 0x24FFFFFF, 999));
 		r.addView(n, new LayoutParams(dp(28), dp(28)));

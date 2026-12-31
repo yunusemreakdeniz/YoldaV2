@@ -6179,7 +6179,7 @@ public class YoldaCarSimTest {
 				onMain(a -> a.showFragment(R.id.yolda_nav_fragment));
 				android.os.SystemClock.sleep(5000);
 				shot(nm + "_9harita");
-				for (String t : new String[]{YoldaDeck.RADAR, YoldaDeck.TRIPS, YoldaDeck.CARCARE, YoldaDeck.FUEL}) {
+				for (String t : new String[]{YoldaDeck.CARCARE}) { // ötekilerin kendi sayfası var
 					onMain(a -> {
 						CardPageFragment.open(a, t);
 						return null;

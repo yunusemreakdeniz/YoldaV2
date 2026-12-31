@@ -195,6 +195,14 @@ async function hazirla() {
 }
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32766) s += btoa(String.fromCharCode.apply(null, u.subarray(i, i + 32766))); return s; };
 
+// Kimi model her üçgeni ayrı yüzeyle kaydeder; ortak nokta kalmayınca sadeleşmez. Aynı yerdeki, yönü yakın noktalar birleşir.
+function kaynak(I, F, N, uv) {
+	const n = F.length / 3, hd = new Map(), yer = new Uint32Array(n), T3 = new Float32Array(N.length); for (let i = 0; i < n; i++) {
+		const a = i * 3, k = Math.round(F[a] * 5e3) + ',' + Math.round(F[a + 1] * 5e3) + ',' + Math.round(F[a + 2] * 5e3) + (uv.length ? ',' + Math.round(uv[i * 2] * 2e3) + ',' + Math.round(uv[i * 2 + 1] * 2e3) : ''); let L = hd.get(k), j = -1; if (!L) hd.set(k, L = []);
+		for (const c of L) if (N[c * 3] * N[a] + N[c * 3 + 1] * N[a + 1] + N[c * 3 + 2] * N[a + 2] > .8) { j = c; break; } if (j < 0) L.push(j = i); yer[i] = j; for (let e = 0; e < 3; e++) T3[j * 3 + e] += N[a + e];
+	}
+	for (let i = 0; i < n; i++) { const a = i * 3, u = Math.hypot(T3[a], T3[a + 1], T3[a + 2]); if (u > 1e-6) for (let e = 0; e < 3; e++) N[a + e] = T3[a + e] / u; } const o = []; for (let i = 0; i < I.length; i += 3) { const a = yer[I[i]], b = yer[I[i + 1]], c = yer[I[i + 2]]; if (a !== b && b !== c && a !== c) o.push(a, b, c); } return new Uint32Array(o);
+}
 // ---- oyun için hafif kopya ----
 async function oyunIcin() {
 	await MeshoptSimplifier.ready; const P = parcala(), W = bilgi.teker = tekerler(P), G = new Map(); let tum = 0;
@@ -211,7 +219,7 @@ async function oyunIcin() {
 			if (!K[k]) continue; const harita = new Map(), pos = [], nor = [], uv = [], ix = [], w = W && k < 4 ? W[k] : {x: 0, y: 0, z: 0}, u2 = new T.Vector2(); let no2 = 0;
 			for (const [p, x] of K[k]) { no2++; const U = uvli && p.A[kan ? 'uv' + kan : 'uv'], M = new Map(); for (const i of x) { let j = M.get(i); if (j === undefined) { j = pos.length / 3; M.set(i, j); pos.push(p.pos[i * 3] - w.x, p.pos[i * 3 + 1] - w.y, p.pos[i * 3 + 2] - w.z); nor.push(p.nor[i * 3], p.nor[i * 3 + 1], p.nor[i * 3 + 2]); if (uvli) { if (U) { u2.fromBufferAttribute(U, i); u2.applyMatrix3(ilk.matrix); } else u2.set(0, 0); uv.push(u2.x, u2.y); } } ix.push(j); } }
 			let I = new Uint32Array(ix); const F = new Float32Array(pos), N = new Float32Array(nor), hedef = Math.max(36, Math.floor(I.length * oran / 3) * 3);
-			if (oran < 1 && I.length > 300) { const at = new Float32Array(F.length / 3 * (uvli ? 5 : 3)), s = uvli ? 5 : 3; for (let i = 0; i < F.length / 3; i++) { at[i * s] = N[i * 3]; at[i * s + 1] = N[i * 3 + 1]; at[i * s + 2] = N[i * 3 + 2]; if (uvli) { at[i * s + 3] = uv[i * 2]; at[i * s + 4] = uv[i * 2 + 1]; } } const ag = uvli ? [.3, .3, .3, .4, .4] : [.3, .3, .3]; let [y] = MeshoptSimplifier.simplifyWithAttributes(I, F, 3, at, s, ag, null, hedef, .008, ['Prune']); if (y.length > hedef * 1.6) [y] = MeshoptSimplifier.simplifyWithAttributes(I, F, 3, at, s, ag, null, hedef, .03, ['Prune']); if (y.length > hedef * 3) [y] = MeshoptSimplifier.simplifySloppy(I, F, 3, null, hedef, .02); I = y; }
+			if (oran < 1 && I.length > 300) { I = kaynak(I, F, N, uv); const at = new Float32Array(F.length / 3 * (uvli ? 5 : 3)), s = uvli ? 5 : 3; for (let i = 0; i < F.length / 3; i++) { at[i * s] = N[i * 3]; at[i * s + 1] = N[i * 3 + 1]; at[i * s + 2] = N[i * 3 + 2]; if (uvli) { at[i * s + 3] = uv[i * 2]; at[i * s + 4] = uv[i * 2 + 1]; } } const ag = uvli ? [.3, .3, .3, .4, .4] : [.3, .3, .3]; let [y] = MeshoptSimplifier.simplifyWithAttributes(I, F, 3, at, s, ag, null, hedef, .008, ['Prune']); if (y.length > hedef * 1.6) [y] = MeshoptSimplifier.simplifyWithAttributes(I, F, 3, at, s, ag, null, hedef, .03, uvli ? ['Prune'] : ['Prune', 'Permissive']); if (y.length > hedef * 3) [y] = MeshoptSimplifier.simplifySloppy(I, F, 3, null, hedef, .02); I = y; }
 			if (!I.length) continue; const yer = new Int32Array(F.length / 3).fill(-1), sira = []; for (let i = 0; i < I.length; i++) { const v = I[i]; if (yer[v] < 0) { yer[v] = sira.length; sira.push(v); } I[i] = yer[v]; }
 			const n = sira.length, fp = new Float32Array(n * 3), fn = new Int8Array(n * 4), fu = uvli ? new Float32Array(n * 2) : null; sira.forEach((v, i) => { for (let e = 0; e < 3; e++) { fp[i * 3 + e] = F[v * 3 + e]; fn[i * 4 + e] = Math.round(cl(N[v * 3 + e], -1, 1) * 127); } if (fu) { fu[i * 2] = uv[v * 2]; fu[i * 2 + 1] = uv[v * 2 + 1]; } }); const X = n < 65536 ? new Uint16Array(I) : I, by = a => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
 			parca.push({t: W ? k : 4, m: no, p: koy(by(fp)), n: koy(by(fn)), u: fu ? koy(by(fu)) : null, x: koy(by(X)), g: X.BYTES_PER_ELEMENT}); await nefes();

@@ -724,7 +724,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 
 	private int tileHeight(Context ctx) {
 		android.content.res.Configuration g = ctx.getResources().getConfiguration();
-		return dp((g.screenWidthDp < 600) ? 190 : Math.max(168, Math.min(300, g.screenHeightDp - 196)));
+		return dp((g.screenWidthDp < 600) ? 190 : Math.max(140, Math.min(300, g.screenHeightDp - 242))); // alttaki iki düğme de görünsün
 	}
 
 	private LinearLayout tile(Context ctx, String name, String say, boolean on, View.OnClickListener click) {
@@ -751,7 +751,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		iv.setImageBitmap(art);
 		iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
 		iv.setAlpha(on ? 1f : .72f);
-		b.addView(iv, new LinearLayout.LayoutParams(-1, 0, 1f));
+		b.addView(iv, new LinearLayout.LayoutParams(-1, tileHeight(ctx) - dp(72))); // ağırlık verilince kutu dikey ekranda sayfa boyu uzuyordu
 		TextView n = YoldaKit.text(ctx, name, 16, true, YoldaKit.theme(ctx).ink), s = YoldaKit.text(ctx, say, 13, false, YoldaKit.theme(ctx).muted);
 		n.setMaxLines(2);
 		b.addView(n, top(6));
@@ -879,8 +879,10 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				{"Kartlarda", "Sürüş, Bakım, Yakıt, Park"}, {"Bekleme saatinde", "Gece yalnız farları seçilir"}};
 		int[] ic = {R.drawable.yi_spark, R.drawable.yi_home_fill, R.drawable.yi_nav, R.drawable.yi_grid, R.drawable.yi_clock};
 		LinearLayout col = YoldaKit.page(root, ctx);
-		col.addView(YoldaKit.header(ctx, "Nerede görünsün", YoldaCarArt.isOn(ctx) ? null : "Arabam kapalı: açınca seçtiklerin görünür",
-				YoldaKit.pill(ctx, "Karşılamayı izle", YoldaKit.Kind.GHOST, R.drawable.yi_play, v -> a.watchCarHello())));
+		boolean slim = ctx.getResources().getConfiguration().screenWidthDp < 600; // dar ekranda başlık kesilmesin
+		TextView film = YoldaKit.pill(ctx, slim ? "İzle" : "Karşılamayı izle", YoldaKit.Kind.GHOST, R.drawable.yi_play, v -> a.watchCarHello());
+		film.setContentDescription("Karşılamayı izle");
+		col.addView(YoldaKit.header(ctx, "Nerede görünsün", YoldaCarArt.isOn(ctx) ? null : "Arabam kapalı: açınca seçtiklerin görünür", film));
 		List<View> rows = new ArrayList<>();
 		for (int i = 0; i < at.length; i++) {
 			int w = i;
