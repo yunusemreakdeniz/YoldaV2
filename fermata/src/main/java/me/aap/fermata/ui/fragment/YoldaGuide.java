@@ -833,7 +833,6 @@ public final class YoldaGuide {
 		}, OFFER);
 	}
 
-	/** Aynı yolun taze süresi ve trafiği: ses ve ekran bölünmeden yerine geçer. */
 	/** Yola çıkalı (ya da son söylenenden beri) trafiğin eklediği süre (sn). */
 	private static int late;
 
@@ -852,13 +851,14 @@ public final class YoldaGuide {
 		if (follow || there || !lateWorth(late, secs)) return;
 		int m = Math.round(late / 60f);
 		late = 0;
-		String at = YoldaRoute.arrive(secs);
+		String at = YoldaRoute.arrive(seconds()); // ekrandaki varış saatiyle aynı hesap
 		YoldaLog.add("Yol tarifi: trafik varışı " + m + " dk geciktirdi, " + at);
 		YoldaStyle.toast(ctx, "Trafik arttı · varış " + m + " dk geç, " + at);
 		YoldaRoute.Step s = next();
 		if ((s == null) || (s.at() - progress() > 400)) say(ctx, "Trafik arttı. Varışın " + m + " dakika gecikti, " + at + ". Daha hızlı bir yol yok."); // dönüş yakınken sözü kesmez
 	}
 
+	/** Aynı yolun taze süresi ve trafiği: ses ve ekran bölünmeden yerine geçer. */
 	private static void refresh(YoldaRoute.Plan p) {
 		double[] m = me();
 		plan = p;
