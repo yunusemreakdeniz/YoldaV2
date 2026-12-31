@@ -347,7 +347,7 @@ public class HttpFileDownloader {
 		}
 
 		public void setCharset(CharSequence charset) {
-			if (charset != null) this.charset = charset.toString().toUpperCase();
+			if (charset != null) this.charset = charset.toString().toUpperCase(java.util.Locale.ROOT);
 		}
 
 		@Override

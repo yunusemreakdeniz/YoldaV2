@@ -196,8 +196,8 @@ public interface FelexItem extends MediaLib.Item {
 		@Override
 		protected FutureSupplier<String> buildSubtitle() {
 			var info = getDict().getInfo();
-			return completed(info.getSourceLang().getLanguage().toUpperCase() + '-' +
-					info.getTargetLang().getLanguage().toUpperCase());
+			return completed(info.getSourceLang().getLanguage().toUpperCase(java.util.Locale.ROOT) + '-' +
+					info.getTargetLang().getLanguage().toUpperCase(java.util.Locale.ROOT));
 		}
 
 		@Override

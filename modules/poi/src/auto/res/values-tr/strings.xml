@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="poi_file_or_url">Nokta veri dosyası ya da adresi</string>
+    <string name="locale">tr</string>
+    <string name="speed_unit">km/s</string>
+    <string name="distance_unit">m</string>
+    <string name="speed_limit_i">Hız sınırı ${speed_limit}</string>
+    <string name="speed_limit_a">${distance} metre sonra hız sınırı ${speed_limit}</string>
+    <string name="speed_limit_w">Hızınız ${speed}, sınır ${speed_limit}!</string>
+</resources>

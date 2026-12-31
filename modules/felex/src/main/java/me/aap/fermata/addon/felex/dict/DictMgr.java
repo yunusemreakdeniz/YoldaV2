@@ -306,7 +306,7 @@ public class DictMgr extends BasicEventBroadcaster<DictMgr.ProgressChangeListene
 
 	private static InputStream openExampleAsset() throws IOException {
 		try {
-			String lang = Locale.getDefault().getLanguage().toLowerCase();
+			String lang = Locale.getDefault().getLanguage().toLowerCase(java.util.Locale.ROOT);
 			return App.get().getAssets().open("Example_" + lang + DICT_EXT);
 		} catch (IOException ex) {
 			return App.get().getAssets().open("Example" + DICT_EXT);

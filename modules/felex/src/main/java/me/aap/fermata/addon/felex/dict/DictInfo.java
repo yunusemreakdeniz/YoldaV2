@@ -74,14 +74,14 @@ public class DictInfo {
 			this.charMap = CollectionUtils.map(Arrays.asList(charMap.split("\\|")), (i, p, a) -> {
 				var s = p.split("=");
 				if (s.length != 2) return;
-				s[0] = s[0].trim().toLowerCase();
-				s[1] = s[1].trim().toLowerCase();
+				s[0] = s[0].trim().toLowerCase(java.util.Locale.ROOT);
+				s[1] = s[1].trim().toLowerCase(java.util.Locale.ROOT);
 				if (s[0].isEmpty() || s[1].isEmpty()) return;
 				a.add(new CharMap(s[0].codePointAt(0), s[1]));
 			}, ArrayList::new);
 		}
-		for (var lang : new String[]{sourceLang.getLanguage().toLowerCase(),
-				targetLang.getLanguage().toLowerCase()}) {
+		for (var lang : new String[]{sourceLang.getLanguage().toLowerCase(java.util.Locale.ROOT),
+				targetLang.getLanguage().toLowerCase(java.util.Locale.ROOT)}) {
 			for (var m : getCharMap(lang)) {
 				if (!this.charMap.contains(m)) this.charMap.add(m);
 			}
@@ -237,8 +237,8 @@ public class DictInfo {
 	@NonNull
 	@Override
 	public String toString() {
-		return getName() + " (" + sourceLang.getLanguage().toUpperCase() + '-' +
-				targetLang.getLanguage().toUpperCase() + ')';
+		return getName() + " (" + sourceLang.getLanguage().toUpperCase(java.util.Locale.ROOT) + '-' +
+				targetLang.getLanguage().toUpperCase(java.util.Locale.ROOT) + ')';
 	}
 
 	private static List<CharMap> getCharMap(String lang) {

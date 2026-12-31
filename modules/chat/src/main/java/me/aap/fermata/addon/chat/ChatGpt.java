@@ -137,7 +137,7 @@ class ChatGpt implements EventBroadcaster<ChatGpt.Listener> {
 		private final String name;
 
 		Role() {
-			this.name = name().toLowerCase();
+			this.name = name().toLowerCase(java.util.Locale.ROOT);
 		}
 
 		@NonNull

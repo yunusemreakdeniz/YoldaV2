@@ -176,7 +176,8 @@ public class YoutubeAddon extends WebBrowserAddon implements PreferenceStore.Lis
 	}
 
 	VideoScale getScale() {
-		switch (getPreferenceStore().getStringPref(VIDEO_SCALE)) {
+		// Türkçe telefonda "fıll", "contaın" diye kaydedilmişti: ayar hiç işlemiyordu
+		switch (getPreferenceStore().getStringPref(VIDEO_SCALE).replace('ı', 'i')) {
 			case "fill":
 				return VideoScale.FILL;
 			case "contain":
@@ -217,7 +218,7 @@ public class YoutubeAddon extends WebBrowserAddon implements PreferenceStore.Lis
 		FILL, CONTAIN, COVER, NONE;
 
 		String prefName() {
-			return name().toLowerCase();
+			return name().toLowerCase(java.util.Locale.ROOT);
 		}
 	}
 }

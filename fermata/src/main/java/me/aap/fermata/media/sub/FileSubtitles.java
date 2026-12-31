@@ -30,7 +30,7 @@ public class FileSubtitles {
 		}
 
 		private static final Type[] values = values();
-		private final String fileExt = '.' + name().toLowerCase();
+		private final String fileExt = '.' + name().toLowerCase(java.util.Locale.ROOT);
 	}
 
 	public static List<String> getSupportedFileExtensions() {

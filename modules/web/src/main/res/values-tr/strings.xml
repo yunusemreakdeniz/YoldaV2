@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="force_dark">Destekleniyorsa koyu görünüme zorla</string>
+    <string name="force_dark_sub">%1$s. Cihazın temasını izlemesi için \"Otomatik\" seçin.</string>
+    <string name="force_dark_auto">Otomatik</string>
+    <string name="force_dark_enabled">Açık</string>
+    <string name="force_dark_disabled">Kapalı</string>
+    <string name="user_agent">Tarayıcı kimliği</string>
+    <string name="user_agent_desktop">Tarayıcı kimliği · masaüstü sürümü</string>
+    <string name="desktop_version">Masaüstü sürümü</string>
+    <string name="full_screen">Tam ekran</string>
+    <string name="full_screen_exit">Tam ekrandan çık</string>
+    <string name="video_scaling_fill_proportional">Orantılı doldur</string>
+    <string name="video_quality">Görüntü kalitesi</string>
+    <string name="open_on_start">Başlangıçta aç</string>
+    <string name="auto_highest_video_quality">En yüksek kaliteyi kendiliğinden seç</string>
+    <string name="youtube_player_controls">Tam ekranda YouTube\'un düğmelerini kullan</string>
+    <string name="youtube_player_controls_sub">Yolda\'nın düğmeleri yerine: ilerleme çubuğu, altyazı, ayarlar, çift dokunarak sarma</string>
+    <string name="reopen_video_min">Araçta son videoyu yeniden aç (dakika)</string>
+    <string name="reopen_video_min_sub">Araç ekranı yeniden açıldığında, örneğin araba kapanıp açılınca, bu süreden önce bıraktığınız video kaldığı yerden açılır. 0: hep YouTube ana sayfası</string>
+    <string name="try_to_skip_ad">Reklamları atlamayı dene</string>
+    <string name="sponsorblock_sub">YouTube izlerken izleyicilerin işaretlediği bölümleri atlar.</string>
+    <string name="sponsorblock_enable">SponsorBlock açık</string>
+    <string name="sponsorblock_enable_sub">Çalan videonun bölüm bilgisi sponsor.ajay.app adresinden alınır.</string>
+    <string name="sponsorblock_cat_sponsor">Sponsorlu bölümler</string>
+    <string name="sponsorblock_cat_selfpromo">Kendi tanıtımı</string>
+    <string name="sponsorblock_cat_interaction">Beğen ve abone ol hatırlatmaları</string>
+    <string name="sponsorblock_cat_intro">Giriş ve aralar</string>
+    <string name="sponsorblock_cat_outro">Kapanış ekranı ve jenerik</string>
+    <string name="sponsorblock_cat_preview">Ön izleme ve özet</string>
+    <string name="sponsorblock_cat_hook">Merak uyandıran girişler</string>
+    <string name="sponsorblock_cat_music_offtopic">Müzik dışı bölümler</string>
+    <string name="sponsorblock_cat_filler">Konu dışı bölümler</string>
+    <string name="sponsorblock_cat_filler_sub">Çok fazla yer atlayabilir; kapalı gelir.</string>
+    <string name="youtube_pause_on_leave">Ekrandan çıkınca duraklat</string>
+    <string name="youtube_pause_on_leave_sub">Yolda ekrandan çıkınca durur, dönünce sürer. Kapalıysa arkada çalmaya devam eder</string>
+</resources>
