@@ -9607,16 +9607,24 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			l2 = "Rotada " + show.place() + " " + YoldaRouteWeather.hhmm(show.etaMs()) + " · " + YoldaRouteWeather.cond(show.code(), show.temp());
 			l2c = (ws != null) ? 0xFFFDBA74 : 0xFF7DD3FC;
 		}
+		View route = box ? routeBox(ctx, rw, false) : null;
+		int boxDp = 0;
+		if (route != null) {
+			route.measure(0, 0);
+			boxDp = Math.round(route.getMeasuredHeight() / ctx.getResources().getDisplayMetrics().density);
+		}
 		View main = bigBody(ctx, emojiBox(ctx, YoldaWeather.emojiNow(w.code())), w.temp() + "°", 0xFFFFFFFF,
 				YoldaWeather.text(w.code()) + " · En yüksek " + hl[0] + "° · En düşük " + hl[1] + "°", l2, l2c,
-				box ? (room - 100) : room);
+				box ? (room - boxDp - 10) : room);
 		if (!box) {
 			s.body = main;
 			return s;
 		}
 		LinearLayout col = vbox(ctx);
 		col.addView(main);
-		col.addView(routeBox(ctx, rw), topLp(-1, -2, dp(10)));
+		main.measure(View.MeasureSpec.makeMeasureSpec(Math.max(dp(200), cardW - dp(40)), View.MeasureSpec.EXACTLY), 0);
+		if (main.getMeasuredHeight() + dp(10 + boxDp) > dp(room)) route = routeBox(ctx, rw, true); // varış satırı kutunun dibinde kesiliyordu
+		col.addView(route, topLp(-1, -2, dp(10)));
 		s.body = col;
 		return s;
 	}
@@ -9633,7 +9641,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Hava kartında rota kutusu: "ROTADA · ANKARA'YA 4 SA 40 DK", en önemli durak, varış. */
-	private View routeBox(Context ctx, YoldaRouteWeather.Route rw) {
+	private View routeBox(Context ctx, YoldaRouteWeather.Route rw, boolean brief) {
 		YoldaRouteWeather.Stop ws = YoldaRouteWeather.worst(rw.stops());
 		YoldaRouteWeather.Stop end = rw.stops().get(rw.stops().size() - 1);
 		boolean warn = (ws != null) && (YoldaRouteWeather.hazard(ws.code(), ws.temp()) >= 2);
@@ -9644,7 +9652,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		g.setColor((ac & 0x00FFFFFF) | 0x1F000000);
 		g.setStroke(Math.max(1, dp(1)), (ac & 0x00FFFFFF) | 0x59000000);
 		YoldaGlass.paint(b, g);
-		b.setPadding(dp(14), dp(10), dp(14), dp(10));
+		b.setTag("rota_kutusu");
+		b.setPadding(dp(14), dp(brief ? 7 : 10), dp(14), dp(brief ? 7 : 10));
 		TextView l = text(ctx, up("Rotada · " + rw.to() + " · " + YoldaDriveCore.duration(rw.durationMs())), lowFx ? 13 : 12, true, ac);
 		l.setLetterSpacing(0.08f);
 		l.setSingleLine(true);
@@ -9656,7 +9665,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		m.setSingleLine(true);
 		m.setEllipsize(TextUtils.TruncateAt.END);
 		b.addView(m, topLp(-1, -2, dp(4)));
-		if (key != end) {
+		if ((key != end) && !brief) {
 			TextView e = text(ctx, "Varış " + end.place() + " " + YoldaRouteWeather.hhmm(end.etaMs()) + " · "
 					+ YoldaRouteWeather.cond(end.code(), end.temp()), lowFx ? 14 : 13, false, 0xCCFFFFFF);
 			e.setSingleLine(true);

@@ -289,7 +289,7 @@ public final class YoldaStage extends FrameLayout {
 		crowded = (!wide && (kind == COVERS) && (h < dp(260))) || (dial && !bare && (h < dp(175))); // iki satırlık ad etiketi kapağın üstüne itiyordu (640x480)
 		tiny = wide && !bare && (h < dp(138)); // çok alçak: yalnız ad ve düğmeler
 		labels();
-		title.setMaxLines((low || dial) ? 1 : 2);
+		title.setMaxLines(((low && ((kind != CINEMA) || (h < dp(130)))) || dial) ? 1 : 2); // filmde üstü resim: uzun ad ikinci satıra iner, "Hapishan…" diye kesilmez
 		titleSp = YoldaStyle.type(low ? 22 : dial ? 30 : (!wide && !bare && (kind != CINEMA)) ? 23 : 27) * YoldaStyle.textScale(getContext());
 		titleW = ((lp.width > 0) ? lp.width : w - lp.leftMargin) - lp.rightMargin;
 		fitTitle();

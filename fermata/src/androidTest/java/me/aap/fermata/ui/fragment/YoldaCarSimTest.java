@@ -7009,6 +7009,13 @@ public class YoldaCarSimTest {
 			});
 			waitIdle(1500);
 			shot("arac_kart_rota_havasi");
+			String kutu = onMain(x -> {
+				View r = x.findViewById(R.id.main_activity).findViewWithTag("rota_kutusu");
+				if (!(r instanceof ViewGroup g)) return "rota kutusu yok";
+				for (int i = 0; i < g.getChildCount(); i++) if ((g.getChildAt(i) instanceof android.widget.TextView t) && (t.getLayout() != null) && (t.getHeight() < t.getLayout().getHeight())) return "satır kesik: " + t.getText();
+				return "";
+			});
+			assertEquals("", kutu);
 			String box = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "Rota boyunca hava"));
 			String btn = onMain(x -> findDesc(x.findViewById(R.id.main_activity), "Rota boyunca hava: İstanbul"));
 			Log.i(TAG, "Rota havası kartı: kutu " + box + " · düğme " + btn);
