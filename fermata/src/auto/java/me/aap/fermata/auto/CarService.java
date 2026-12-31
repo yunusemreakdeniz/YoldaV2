@@ -17,12 +17,8 @@ public class CarService extends CarActivityService {
 		return MainCarActivity.class;
 	}
 
-	/** Açık giriş sayısı (Yolda ve Yolda Tam Ekran): biri kapanınca öteki sessiz kalmasın. */
-	private static int live;
-
 	@Override
 	public void onCreate() {
-		live++;
 		Log.d("Creating CarService: " + this);
 		super.onCreate();
 	}
@@ -30,10 +26,6 @@ public class CarService extends CarActivityService {
 	@Override
 	public void onDestroy() {
 		Log.d("Destroying CarService: " + this);
-		if (--live > 0) {
-			super.onDestroy();
-			return;
-		}
 		FermataMediaServiceConnection s = MainCarActivity.service;
 		if (s == null) return;
 		MainCarActivity.service = null;

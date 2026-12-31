@@ -1836,8 +1836,6 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	private int yoldaTopTop;
-	/** Android Auto'nun bildirdiği son kenar payı (günlüğe bir kez yazılsın). */
-	private androidx.core.graphics.Insets yoldaCarBars;
 	/** Maps yol şeridinin kapladığı üst pay (px; şerit yokken 0): sayfa şeridin altından başlar. */
 	private int yoldaNavStripPad;
 
@@ -4148,14 +4146,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			View rootV = a.findViewById(R.id.main_activity);
 			if (rootV != null) ViewCompat.setOnApplyWindowInsetsListener(rootV, (v, insets) -> {
 				var bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-				int low = a.yoldaWide() ? bars.bottom : v.getPaddingBottom(); // alt çubuk sayfanın üstünde yüzüyor
-				if ((v.getPaddingLeft() != bars.left) || (v.getPaddingRight() != bars.right) || (v.getPaddingBottom() != low))
-					v.setPadding(bars.left, v.getPaddingTop(), bars.right, low);
-				if (!bars.equals(yoldaCarBars)) {
-					yoldaCarBars = bars;
-					me.aap.fermata.ui.fragment.YoldaLog.add("Araç ekranı" + (a.yoldaWide() ? " (tam ekran)" : "") + ": kenar payı sol " + bars.left + ", üst " + bars.top
-							+ ", sağ " + bars.right + ", alt " + bars.bottom + " px");
-				}
+				if ((v.getPaddingLeft() != bars.left) || (v.getPaddingRight() != bars.right))
+					v.setPadding(bars.left, v.getPaddingTop(), bars.right, v.getPaddingBottom());
 				return insets;
 			});
 		}

@@ -178,7 +178,6 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 
 	private MainActivityDelegate onCreate(Bundle state, FermataMediaServiceConnection s) {
 		MainActivityDelegate d = new MainActivityDelegate(this, s.createBinder());
-		front = this;
 		ActivityDelegate.setContextToDelegate(ctx -> d);
 		delegate = completed(d);
 		try {
@@ -206,16 +205,12 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 			return;
 		}
 		root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-			if (((r - l) == (or - ol)) && ((b - t) == (ob - ot)) && (v.getPaddingBottom() == lowPad)) return;
-			lowPad = v.getPaddingBottom();
-			root.post(() -> fixConfig(d, r - l, b - t - lowPad));
+			if (((r - l) == (or - ol)) && ((b - t) == (ob - ot))) return;
+			root.post(() -> fixConfig(d, r - l, b - t));
 		});
-		lowPad = root.getPaddingBottom();
-		if (root.getWidth() > 0) root.post(() -> fixConfig(d, root.getWidth(), root.getHeight() - lowPad));
+		if (root.getWidth() > 0) root.post(() -> fixConfig(d, root.getWidth(), root.getHeight()));
 	}
 
-	/** Android Auto'nun sayfanın üstünde duran alt çubuğuna bırakılan yer (yalnız tam ekran girişinde). */
-	private int lowPad;
 	private boolean toastShown;
 
 	@SuppressWarnings("deprecation")
@@ -268,17 +263,8 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 	@Override
 	public void onResume() {
 		super.onResume();
-		MainActivityDelegate d = delegate.peek();
-		if ((d != null) && (front != this)) { // iki girişten öteki öndeydi
-			front = this;
-			ActivityDelegate.setContextToDelegate(ctx -> d);
-		}
 		getActivityDelegate().onSuccess(MainActivityDelegate::onActivityResume);
 	}
-
-	/** Yolda ve Yolda Tam Ekran aynı anda açık kalabilir: öndeki. */
-	@SuppressWarnings("StaticFieldLeak")
-	private static MainCarActivity front;
 
 	@Override
 	@SuppressWarnings("unchecked")
@@ -286,11 +272,7 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 		if (mirror != null) mirror.close();
 		super.onDestroy();
 		getActivityDelegate().onSuccess(MainActivityDelegate::onActivityDestroy)
-				.thenRun(() -> {
-					if ((front != null) && (front != this)) return;
-					front = null;
-					ActivityDelegate.setContextToDelegate(null);
-				});
+				.thenRun(() -> ActivityDelegate.setContextToDelegate(null));
 		delegate = (FutureSupplier<MainActivityDelegate>) NO_DELEGATE;
 	}
 

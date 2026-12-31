@@ -38,11 +38,6 @@ public interface FermataActivity extends AppActivity {
 		return false;
 	}
 
-	/** Yolda: araçta "Yolda Tam Ekran" girişinden mi açıldı (sayfa Android Auto'nun alt çubuğunun altına uzanır). */
-	default boolean yoldaWide() {
-		return false;
-	}
-
 	/** Yolda: telefon ekranı paneli açık mı. */
 	default boolean yoldaMirrorShown() {
 		return false;

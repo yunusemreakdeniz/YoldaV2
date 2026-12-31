@@ -59,34 +59,6 @@
             </intent-filter>
         </service>
 
-        <!-- Yolda Tam Ekran: Android Auto'nun yeni tasarımında alt çubuğun altına uzanan harita türü. Kapalı gelir,
-             Ayarlar, Araç'tan açılır; adları değişmez (açmış olan telefonda seçim kaybolur). -->
-        <service
-            android:name="me.aap.fermata.auto.YoldaWideService"
-            android:enabled="false"
-            android:exported="true"
-            android:label="Yolda Tam Ekran"
-            tools:ignore="ExportedService,HardcodedText">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION_NAVIGATION" />
-            </intent-filter>
-        </service>
-        <service
-            android:name="me.aap.fermata.auto.YoldaWideService$Both"
-            android:enabled="false"
-            android:exported="true"
-            android:label="Yolda Tam Ekran 2"
-            tools:ignore="ExportedService,HardcodedText">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION" />
-                <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION_NAVIGATION" />
-            </intent-filter>
-        </service>
-
         <service
             android:name="me.aap.fermata.auto.MirrorService"
             android:exported="true"

@@ -8,8 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(487, "31 Aralık", List.of("Deneme: Ayarlar, Araç, \"Android Auto'da tam ekran\". Açınca Android Auto'nun listesine Yolda Tam Ekran gelir; Android Auto 18.3 ve üstünde alt çubuğun arkasına uzanması beklenir. Kapalı gelir, asıl Yolda aynı kalır",
-					"Haritada varış saati bir dakika ileri geri oynamıyor, uyarıda ve çubukta aynı; bilgi yazısı yeni yol sorusunun düğmelerini kapatmıyor")),
+			new Note(487, "31 Aralık", List.of("Haritada varış saati bir dakika ileri geri oynamıyor, uyarıda ve çubukta aynı; bilgi yazısı yeni yol sorusunun düğmelerini kapatmıyor")),
 			new Note(486, "31 Aralık", List.of("Haritaya dokunmadan bak: \"yolun tamamını göster\", \"haritayı yakınlaştır\", \"haritayı uzaklaştır\", \"haritayı ortala\". Sürerken birkaç saniye sonra yine arabana döner",
 					"Duraklı yolda \"sonraki durak ne\", \"kaç durak kaldı\" diye sor, uğramayacaksan \"durağı atla\" de. Durak eklerken de ekrana dokunman gerekmez, \"ekle\" demen yeter",
 					"Favoriler, Klasörler ve Listeler boşken alttaki işe yaramayan düğmeler kalkar; liste doluyken düğmelerin simgeleri uygulamanın öbür simgeleriyle aynı",
