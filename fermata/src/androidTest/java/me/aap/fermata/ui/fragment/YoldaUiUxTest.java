@@ -182,6 +182,15 @@ public class YoldaUiUxTest {
 		assertTrue("Fermata geçen metinler: " + bad, bad.isEmpty());
 	}
 
+	/** Telefon İngilizce olsa da ekranlar Türkçe: "Favorites", "Media engine" gibi başlıklar kalıyordu (31 Ara). */
+	@Test
+	public void telefonIngilizceykenEkranlarTurkce() {
+		String[] s = onMain(a -> new String[]{a.getContext().getString(R.string.favorites),
+				a.getContext().getString(R.string.engine_prefs),
+				me.aap.fermata.FermataApplication.get().getString(R.string.favorites)});
+		org.junit.Assert.assertArrayEquals(new String[]{"Favoriler", "Medya motoru", "Favoriler"}, s);
+	}
+
 	/**
 	 * Tasarım "Hey Yolda — sesli arama": dinlerken Hey Yolda düğmesi ve sesli asistan paneli (dinliyor, sonuç).
 	 * Emülatörde mikrofon olmadığı için panel elle kurulur; panel ekrana sığmalı, sonuç satırı görünmeli.

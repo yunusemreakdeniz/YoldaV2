@@ -14,6 +14,13 @@ android {
         }
     }
 
+    // Dil paketi bölünmesin: testler paketten kuruyor, telefon İngilizceyse Türkçe metinler hiç yüklenmiyordu
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     if (localProps['storeFile'] != null) {
         signingConfigs {
             release {
