@@ -15,6 +15,17 @@ public class YoldaArtTest {
 		return px;
 	}
 
+	/** YouTube'un 4:3 resmindeki siyah bantlar tanınır; koyu ama dolu kapak kırpılmaz. */
+	@Test
+	public void siyahBantTaninir() {
+		int[] px = new int[16 * 24];
+		java.util.Arrays.fill(px, 0xFF101010);
+		for (int i = 48; i < px.length - 48; i++) px[i] = 0xFF7090B0;
+		assertTrue(YoldaArt.banded(px));
+		px[5] = 0xFF604020;
+		assertTrue("üstte resim var", !YoldaArt.banded(px));
+	}
+
 	@Test
 	public void renkUstVeAltYaridan() {
 		int[] t = YoldaArt.tints(fill(0xFF1F6F8B, 0xFFB23A48));

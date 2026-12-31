@@ -148,11 +148,25 @@ public final class YoldaArt {
 			Bitmap c = b.copy(Bitmap.Config.ARGB_8888, false);
 			if (c != null) b = c;
 		}
+		if (Math.abs(b.getWidth() * 3 - b.getHeight() * 4) <= 8) { // YouTube'un 4:3 resmi: geniş video üstte ve altta siyah bantla gelir
+			int[] g = new int[16 * 24];
+			Bitmap.createScaledBitmap(b, 16, 24, true).getPixels(g, 0, 16, 0, 0, 16, 24);
+			int cut = Math.round(b.getHeight() * .125f);
+			if (banded(g)) b = Bitmap.createBitmap(b, 0, cut, b.getWidth(), b.getHeight() - 2 * cut);
+		}
 		Bitmap tiny = Bitmap.createScaledBitmap(b, 12, 12, true);
 		int[] px = new int[144];
 		tiny.getPixels(px, 0, 12, 0, 0, 12, 12);
 		int[] t = tints(px);
 		return new Art(k, b, t[0], t[1]);
+	}
+
+	/** 16×24'e küçültülmüş resmin ilk ve son üç satırı bütünüyle siyah mı (bant). */
+	static boolean banded(int[] px) {
+		for (int i = 0; i < 48; i++) for (int c : new int[]{px[i], px[px.length - 1 - i]}) {
+			if (Math.max((c >> 16) & 0xFF, Math.max((c >> 8) & 0xFF, c & 0xFF)) > 24) return false;
+		}
+		return true;
 	}
 
 	/** Küçültülmüş resmin üst ve alt yarısından birer canlı renk (gri kapakta nötr kalır). */

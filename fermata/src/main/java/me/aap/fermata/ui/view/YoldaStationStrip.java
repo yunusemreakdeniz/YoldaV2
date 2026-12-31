@@ -247,7 +247,7 @@ public final class YoldaStationStrip extends ViewGroup {
 	protected void onMeasure(int ws, int hs) {
 		int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs);
 		setMeasuredDimension(w, h);
-		per = perOf(w, getResources().getDisplayMetrics().density);
+		per = perOf(w, getResources().getDisplayMetrics().density * YoldaStyle.textScale(getContext()));
 		int top = scaleH(h), sw = MeasureSpec.makeMeasureSpec(Math.round(per * .94f), MeasureSpec.EXACTLY);
 		boolean tight = h - top < dp(50); // iki satır ad ve tür sığmaz
 		for (Slot s : slots) {
@@ -277,7 +277,8 @@ public final class YoldaStationStrip extends ViewGroup {
 
 	/** İki istasyonun arası: beş ad rahat sığıyorsa beş, dar yerde üç (kenarda yarım ad kalmasın). */
 	static float perOf(int w, float density) {
-		return (w >= 370 * density) ? (w / 5f) : Math.max(72 * density, w / 3.1f);
+		return (w >= 460 * density) // 410'da "TRT Radyo / 3" ikiye bölünüp yandakine değiyordu
+				 ? (w / 5f) : Math.max(72 * density, w / 3.1f);
 	}
 
 	/** Kayan adlar kenarda kesilmez, solar. */
