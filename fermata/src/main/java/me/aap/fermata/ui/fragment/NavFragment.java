@@ -3044,9 +3044,12 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Sürüş sayfası Haritalar'ın yolculuğu için mi kuruldu (düğmeleri azdır). */
 	private boolean asMaps;
+	/** Sayfa varış için mi kuruldu: yolla ilgili düğmelerin yerinde otopark. */
+	private boolean asThere;
 
 	private void drive(Context ctx) {
 		asMaps = YoldaGuide.following();
+		asThere = YoldaGuide.there();
 		YoldaRoute.Plan p = YoldaGuide.plan();
 		if ((p == null) || (map == null)) return;
 		int m = edge(), top = header(), bot = footer(), w = root.getWidth();
@@ -3122,13 +3125,20 @@ public class NavFragment extends MainActivityFragment {
 		// düğmeler altta yan yana: genişte varış çubuğunun sağında, dar ekranda üstünde (kullanıcı isteği 31 Ara)
 		LinearLayout side = YoldaKit.hbox(ctx);
 		boolean mute = YoldaGuide.muted(ctx);
-		sideAdd(ctx, side, mute ? R.drawable.yi_volume_off : R.drawable.yi_volume, mute ? "Sesli tarifi aç" : "Sesli tarifi kapat", v -> {
+		if (!asThere) sideAdd(ctx, side, mute ? R.drawable.yi_volume_off : R.drawable.yi_volume, mute ? "Sesli tarifi aç" : "Sesli tarifi kapat", v -> {
 			YoldaGuide.mute(ctx, !YoldaGuide.muted(ctx));
 			boolean off = YoldaGuide.muted(ctx);
 			((ImageView) v).setImageResource(off ? R.drawable.yi_volume_off : R.drawable.yi_volume);
 			v.setContentDescription(off ? "Sesli tarifi aç" : "Sesli tarifi kapat");
 		});
-		if (!YoldaGuide.following()) {
+		if (asThere) {
+			routesBtn = null;
+			if (!targetLabel().toLowerCase(new Locale("tr")).contains("otopark")) sideAdd(ctx, side, R.drawable.yi_parking, "Yakındaki otoparklar", v -> {
+				if (YoldaGuide.following()) YoldaMapsSync.userStopped();
+				YoldaGuide.stop();
+				nearby(KINDS[1]);
+			});
+		} else if (!YoldaGuide.following()) {
 			routesBtn = sideAdd(ctx, side, R.drawable.yi_routes, "Başka yollar", v -> YoldaGuide.others(ctx));
 			sideAdd(ctx, side, R.drawable.yi_add_location, "Yol üstünde ara, durak ekle", v -> alongOpen(-1));
 		} else routesBtn = null;
@@ -3696,7 +3706,7 @@ public class NavFragment extends MainActivityFragment {
 				map.center(true);
 				return;
 			}
-			if ((asMaps != YoldaGuide.following()) && !along && !picking) { // anlatan değişti (Haritalar'ınki kesildi): düğmeler de değişir
+			if (((asMaps != YoldaGuide.following()) || (asThere != YoldaGuide.there())) && !along && !picking) { // anlatan değişti (Haritalar'ınki kesildi) ya da varıldı: düğmeler de değişir
 				show(Mode.DRIVE);
 				return;
 			}

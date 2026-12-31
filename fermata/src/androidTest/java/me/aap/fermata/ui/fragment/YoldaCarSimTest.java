@@ -2841,6 +2841,7 @@ public class YoldaCarSimTest {
 				if (!YoldaGuide.there()) fails.add(nm + ": varış sayılmadı");
 				if (!"DRIVE".equals(onMain(a -> nav(a).modeForTest()))) fails.add(nm + ": varınca tarif kendiliğinden kapandı");
 				navShot(nm + "_6vardin", "DRIVE", fails);
+				if (!onMain(a -> (byDesc(nav(a).overForTest(), "Yakındaki otoparklar") != null) && (byDesc(nav(a).overForTest(), "Başka yollar") == null))) fails.add(nm + ": varınca düğmeler değişmedi");
 				onMain(a -> { // vardıktan sonra uzaklaşınca da kapanmaz, yeni yol aramaz
 					double[] q0 = YoldaRoute.at(p, p.meters() - 900);
 					YoldaGuide.feed(a.getContext(), q0[0], q0[1], 12, 0);

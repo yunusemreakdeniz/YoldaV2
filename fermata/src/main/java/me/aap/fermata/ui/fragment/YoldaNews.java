@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(485, "31 Aralık", List.of("Varınca haritada artık işe yaramayan düğmeler (başka yol, durak ekle, ses) kalkar, yerlerine yakındaki otoparklar gelir")),
 			new Note(484, "31 Aralık", List.of("Yol tarifi sürerken haritanın düğmeleri altta, varış çubuğunun yanında yan yana; sıradaki radarın mesafesi sağ üstte",
 					"Dar telefonda boş sayfaların yazıları düzgün yerden bölünür, düğmelerde son harfin ucu kesilmez",
 					"Alçak ekranlarda (küçük araç ekranı, yan çevrilmiş telefon) şarkı çalarken uzun ad düğmeleri sıkıştırmaz",
