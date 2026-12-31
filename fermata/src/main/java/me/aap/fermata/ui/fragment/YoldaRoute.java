@@ -84,6 +84,31 @@ public final class YoldaRoute {
 		return null;
 	}
 
+	/** Yoldayken sorulan sorunun sesli yanıtı: {@code eta} kalan yol ve varış, {@code next} sıradaki dönüş, {@code traffic} öndeki yoğunluk. */
+	static String tell(String what, Plan p, int at, @Nullable Stop stop) {
+		if ("next".equals(what)) {
+			Step s = next(p, at);
+			if (s == null) return "Önünde dönüş yok, yolu izle";
+			int m = s.at() - at;
+			return say(s, (m < 30) ? 0 : YoldaGuide.round(m)) + then(p, s, 14);
+		}
+		if ("traffic".equals(what)) {
+			Slow s = slow(p, at);
+			if (s == null) return p.live() ? "Önünde yavaş trafik görünmüyor" : "Bu yol için canlı trafik bilgisi yok";
+			String late = (s.delay() >= 60) ? (", yaklaşık " + words(time(s.delay())) + " gecikme") : "";
+			if (s.from() > at + 30) return YoldaGuide.spoken(s.from() - at) + " sonra " + s.name() + late;
+			return s.name().substring(0, 1).toUpperCase(new Locale("tr")) + s.name().substring(1) + ", " + YoldaGuide.spoken(s.to() - at) + " daha sürüyor" + late;
+		}
+		int left = Math.max(0, p.meters() - at), sec = seconds(p, at, p.meters());
+		String to = (stop == null) ? "" : (stop.name() + " durağına " + YoldaGuide.spoken(Math.max(0, stop.at() - at)) + ", " + words(time(seconds(p, at, stop.at()))) + ". Hedefe ");
+		return to + YoldaGuide.spoken(left) + ", " + words(time(sec)) + " kaldı. Varış " + arrive(sec);
+	}
+
+	/** Kısaltmaları okunur yapar: "1 sa 10 dk" → "1 saat 10 dakika", "300 m" → "300 metre". */
+	static String words(String s) {
+		return s.replaceAll("\\bsa\\b", "saat").replaceAll("\\bdk\\b\\.?", "dakika").replaceAll("(\\d) ?km\\b", "$1 kilometre").replaceAll("(\\d) ?m\\b", "$1 metre").replace(" 0 dakika", "");
+	}
+
 	/** "1,2 km sonra yavaş trafik, +4 dk"; içindeyken "Yavaş trafik, 800 m daha". */
 	/** Dar yer için kısası: "Yol çalışması, +4 dk". */
 	static String slowShort(Slow s) {

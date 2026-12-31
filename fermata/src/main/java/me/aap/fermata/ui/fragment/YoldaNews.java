@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(480, "31 Aralık", List.of("Yol tarifi sürerken sorabilirsin: \"ne kadar kaldı\", \"kaçta varırım\", \"sonraki dönüş ne\", \"önümde trafik var mı\". Yolda sesle yanıtlar, ekrana bakman gerekmez")),
 			new Note(479, "31 Aralık", List.of("Kareye yakın araç ekranlarında kartların çizimi yazının arkasında kalmıyor: yazı üstte, çizim altındaki boşlukta",
 					"Hava kartında yol tarifi sürerken çıkan \"Rotada\" kutusunun son satırı yarım kesilmiyor; YouTube kartında uzun video adı ikinci satıra iniyor")),
 			new Note(478, "31 Aralık", List.of("Ev ya da İş adresini kaydedince bulunan yer hemen haritada açılır ve \"burası mı?\" diye sorar; yanlışsa yola çıkmadan değiştirirsin. Navigasyon seçeneklerinde de kayıtlı adresin sana uzaklığı yazar",

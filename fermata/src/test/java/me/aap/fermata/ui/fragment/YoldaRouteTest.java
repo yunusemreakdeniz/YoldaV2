@@ -99,6 +99,25 @@ public class YoldaRouteTest {
 	}
 
 	@Test
+	public void sorulanaYanit() throws Exception {
+		YoldaRoute.Plan p = jammed(new YoldaRoute.Jam(2000, 3400, 2, 180, YoldaRoute.WORK));
+		assertEquals("2 kilometre sonra yol çalışması, yaklaşık 3 dakika gecikme", YoldaRoute.tell("traffic", p, 0, null));
+		assertEquals("Yol çalışması, 700 metre daha sürüyor, yaklaşık 2 dakika gecikme", YoldaRoute.tell("traffic", p, 2700, null));
+		assertEquals("Önünde yavaş trafik görünmüyor", YoldaRoute.tell("traffic", p, 3400, null));
+		String s = YoldaRoute.tell("eta", p, 0, null);
+		assertTrue(s, s.matches("9 kilometre, 15 dakika kaldı\\. Varış \\d\\d:\\d\\d"));
+		s = YoldaRoute.tell("eta", p, 0, new YoldaRoute.Stop("Migros", 0, 0, 1500));
+		assertTrue(s, s.matches("Migros durağına 1 virgül 5 kilometre, 2 dakika\\. Hedefe 9 kilometre, 15 dakika kaldı\\. Varış \\d\\d:\\d\\d"));
+		assertEquals("Önünde dönüş yok, yolu izle", YoldaRoute.tell("next", p, 0, null));
+		YoldaRoute.Step t = plan().steps().get(0);
+		assertEquals("Sola dön, D100", YoldaRoute.tell("next", plan(), t.at() - 10, null));
+		assertTrue(YoldaRoute.tell("next", plan(), t.at() - 310, null).startsWith("300 metre sonra sola dön, D100"));
+		assertEquals("1 saat 10 dakika", YoldaRoute.words(YoldaRoute.time(4200)));
+		assertEquals("2 saat", YoldaRoute.words("2 sa 0 dk"));
+		assertEquals("400 metre sonra Atatürk Bulvarı", YoldaRoute.words("400 m sonra Atatürk Bulvarı"));
+	}
+
+	@Test
 	public void cumleler() throws Exception {
 		YoldaRoute.Step s = plan().steps().get(0), v = plan().steps().get(1);
 		assertEquals("300 metre sonra sola dön, D100", YoldaRoute.say(s, 300));

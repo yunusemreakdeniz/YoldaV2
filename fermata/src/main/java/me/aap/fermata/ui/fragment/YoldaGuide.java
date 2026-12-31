@@ -999,11 +999,22 @@ public final class YoldaGuide {
 	}
 
 	/** Söylenecek mesafe: 50 m'nin katı, 1 km üstü olduğu gibi. */
+	/** Yoldayken sorulan sorunun yanıtı ({@link YoldaIntents.Kind#NAV_ASK}); Google Haritalar yol gösteriyorsa onun bildirdikleriyle. */
+	static String tell(String what) {
+		YoldaRoute.Plan p = plan;
+		if (p != null) return there ? (YoldaRoute.arrived(p) + ".") : YoldaRoute.tell(what, p, (int) pos(), pending());
+		YoldaMapsNav.Guide g = YoldaMapsNav.guide();
+		if (g == null) return "Şu an yol tarifi yok";
+		if ("next".equals(what)) return YoldaRoute.words((g.dist().isEmpty() ? "" : (g.dist() + " sonra ")) + g.street());
+		if ("eta".equals(what) && (g.eta() != null) && !g.eta().isEmpty()) return YoldaRoute.words(g.eta().replace(" · ", ", "));
+		return "Yolu Google Haritalar gösteriyor, bu bilgi onda";
+	}
+
 	static int round(int m) {
 		return (m >= 1000) ? m : Math.max(50, Math.round(m / 50f) * 50);
 	}
 
-	private static String spoken(int m) {
+	static String spoken(int m) {
 		return (m < 1000) ? (round(m) + " metre") : (String.format(new java.util.Locale("tr"), (m < 10_000) ? "%.1f" : "%.0f", m / 1000f)
 				.replace(",0", "").replace(",", " virgül ") + " kilometre");
 	}

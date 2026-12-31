@@ -27,6 +27,8 @@ public final class YoldaIntents {
 		NAV_SORT,
 		/** Yarım kalan yolculuğu sürdür. */
 		NAV_RESUME, NAV_SHARE,
+		/** Yoldayken soru (arg: eta = ne kadar kaldı, next = sıradaki dönüş, traffic = öndeki trafik). */
+		NAV_ASK,
 		YT_SEARCH, SONG, RADIO_SEARCH, RESUME, HELP, REPEAT, THEME_AUTO, SPEAK_ON, SPEAK_OFF, SPEAK_FAST, SPEAK_SLOW, SPEAK_NORMAL, RADAR_ON, RADAR_OFF, RADAR_INFO, RADAR_ADD, PARK_WHERE, PARK_SET, TRIP_INFO, CALL, CHANNEL,
 		/** Kısa sohbet (arg: temizlenmiş cümle; yanıtı {@link YoldaChat} verir). */
 		CHAT,
@@ -288,6 +290,15 @@ public final class YoldaIntents {
 			return Intent.of(Kind.TRAFFIC, "home");
 		if (c.matches("(işe|iş yerine|ofise) (kaç dakika|ne kadar( sürer)?|ne zaman varırım|kaç saat)( var| kaldı)?"))
 			return Intent.of(Kind.TRAFFIC, "work");
+		// yoldayken: "ne kadar kaldı", "kaçta varırım", "sonraki dönüş ne", "önümde trafik var mı"
+		if (c.matches("(yol(un|umuz|um)?( bitmesine)? |hedefe |varmamıza |varmaya |varışa )?((daha )?ne kadar|(daha )?kaç (km|kilometre|dakika|dakikalık|saat)|(daha )?çok( mu)?)( yol(um|umuz)?)?( daha)? (kaldı|var)( mı)?"
+				+ "|(hedefe |oraya )?(kaçta|saat kaçta|ne zaman) (varırım|varırız|varıyoruz|varıyorum|varacağım|varacağız|orada (oluruz|olurum))|varış(ım|ımız)? (saati(m|miz)? )?(kaçta|kaç|ne zaman|ne)|geldik mi|vardık mı"))
+			return Intent.of(Kind.NAV_ASK, "eta");
+		if (c.matches("(sonraki|sıradaki|bir sonraki|ilk) (dönüş|dönüşüm|sapak|çıkış|adım|manevra)( ne| nerede| nereye| ne zaman| ne tarafa| hangisi)?|(şimdi |sonra |buradan )?(nereye|ne tarafa|nereden|hangi yöne|sağa mı sola mı) (dönüyorum|döneceğim|dönüyoruz|döneceğiz|döneyim|gideceğim|gidiyorum|dönülecek|dönmeliyim)"
+				+ "|(yol )?(tarifi(ni)?|dönüşü) (tekrarla|tekrar söyle|tekrar et|yinele)"))
+			return Intent.of(Kind.NAV_ASK, "next");
+		if (c.matches("(yolda|yolumda|yolumuzda|önümde|önümüzde|önde|ileride|ilerde|rotada|güzergahta|güzergâhta)( bir)? (trafik|sıkışıklık|yoğunluk|kaza)( var)?( mı| nasıl| ne durumda)?|(yolun|yolumun|yolumuzun|önümüzün|rotanın) (trafiği|yoğunluğu) (nasıl|ne durumda|var mı)|trafik (var mı|nasıl)( önümde| yolda)?"))
+			return Intent.of(Kind.NAV_ASK, "traffic");
 		// spor: "maç sonuçları", "galatasaray maçı ne zaman", "fenerbahçe kaç kaç bitti"
 		if (c.matches("(maç sonuçları|skorlar|süper lig( sonuçları)?|maçlar|bugünkü maçlar)"))
 			return Intent.of(Kind.SPORTS, (String) null);
