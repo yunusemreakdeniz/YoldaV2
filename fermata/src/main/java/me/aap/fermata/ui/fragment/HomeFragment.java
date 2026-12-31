@@ -63,8 +63,10 @@ public class HomeFragment extends MainActivityFragment {
 	private static final String PREFS = YoldaStyle.PREFS;
 	static final String MUSIC_URL = "https://music.youtube.com";
 
+	/** Eski kimlik HT Spor'un canlı yayınını açıyordu (1 Oca); kayıtlı listelerde de değişir. */
+	private static final String HABERTURK = "UCn6dNfiRE_Xunu7iMyvD7AA", HT_SPOR = "UCK3mI2lsk3LSo8PBUc8JTSw";
 	private static final String[][] DEFAULT_YT = {
-			{"Habertürk", "https://m.youtube.com/channel/UCK3mI2lsk3LSo8PBUc8JTSw/live"},
+			{"Habertürk", "https://m.youtube.com/channel/" + HABERTURK + "/live"},
 			{"CNN Türk", "https://m.youtube.com/channel/UCV6zcRug6Hqp1UX_FdyUeBg/live"},
 			{"Show TV", "https://m.youtube.com/channel/UC9JMe_We017gYrRc7kZHgmg/live"},
 			{"Haber Global", "https://m.youtube.com/channel/UCtc-a9ZUIg0_5HpsPxEO7Qg/live"},
@@ -1159,7 +1161,8 @@ public class HomeFragment extends MainActivityFragment {
 			JSONArray arr = new JSONArray(json);
 			for (int i = 0; i < arr.length(); i++) {
 				JSONObject o = arr.getJSONObject(i);
-				l.add(new String[]{o.getString("n"), o.getString("u")});
+				String n = o.getString("n"), u = o.getString("u");
+				l.add(new String[]{n, "Habertürk".equals(n) ? u.replace(HT_SPOR, HABERTURK) : u});
 			}
 		} catch (Exception ex) {
 			Log.e(ex, "YouTube kanalları okunamadı");

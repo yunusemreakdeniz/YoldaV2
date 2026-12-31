@@ -10,7 +10,9 @@ final class YoldaNews {
 	static final List<Note> ALL = List.of(
 			new Note(491, "1 Ocak", List.of("Akaryakıt fiyatı bulunduğun ilçenin: listede başka ilçe (İstanbul'da hep Adalar) seçiliyordu, İstanbul'un Avrupa yakası hiç sorulmuyordu",
 					"Akaryakıtta fiyatın yanındaki tarih ve değişim oku o fiyatın kendisine ait; LPG artık Türkiye değil il ortalaması",
-					"Haritada yer ararken önerilerde ilçeden sonra il de yazar: aynı adlı mahalleler karışmaz")),
+					"Haritada yer ararken önerilerde ilçeden sonra il de yazar: aynı adlı mahalleler karışmaz",
+					"YouTube kanallarındaki Habertürk artık HT Spor'u değil Habertürk TV'yi açıyor",
+					"TV4, 24 TV, TV 360, TGRT Haber ve Kral Pop TV'nin yayın adresleri yenilendi")),
 			new Note(490, "1 Ocak", List.of("Maç saatleri doğru: sıradaki maçlar üç saat erken yazıyordu",
 					"Spor kartı ve sayfasında önümüzdeki iki haftanın ve son iki haftanın bütün maçları var; önce yalnız birer maç geliyordu. Takımını seçince son maçlarındaki form da dolu görünür",
 					"Yazılarda ve düğmelerde son harfin ucu kesilmiyor",

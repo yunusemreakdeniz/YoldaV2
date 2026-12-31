@@ -19,6 +19,8 @@ import me.aap.utils.pref.PreferenceStore.Pref;
 /**
  * Yolda: ilk açılışta uygulamayla gelen kanal listesini (assets/yolda.m3u) TV'ye kendiliğinden ekler.
  * Liste yalnız kanalların kendi yayın sunucularındaki adresleri içerir. Kullanıcı silerse geri eklenmez.
+ * Listeden kanal silme, sırasını değiştirme: favoriler ve son izlenen kanal sıra numarasıyla saklanıyor, başka
+ * kanala kayar. Ölen kanalın yalnız adresi değiştirilir, yeni kanal sona eklenir.
  * Uygulama güncellenince liste dosyası yenilenir; TV kaynağı aynı dosyayı okumaya devam eder.
  */
 public final class YoldaSeed {
