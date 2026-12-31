@@ -7993,7 +7993,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				if (!Double.isNaN(YoldaRadar.lat)) {
 					double m = YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pk[0], pk[1]);
 					big = (m < 30) ? "Yanında" : spanUnits(YoldaDriveCore.distText(m)); // "0 m · Yürüyerek 1 dk" yazıyordu
-					l1 = ((m > 8000) || (m < 30)) ? (ago + " önce park ettin") : ("Yürüyerek " + YoldaCardStats.walkMin(m) + " dk · " + ago + " önce"); // başka şehirdeyken "133252 dk" yazıyordu
+					l1 = ((m > 8000) || (m < 30)) ? (YoldaCardStats.ago(now - (long) pk[2]) + " park ettin") : ("Yürüyerek " + YoldaCardStats.walkMin(m) + " dk · " + YoldaCardStats.ago(now - (long) pk[2])); // başka şehirdeyken "133252 dk" yazıyordu
 				} else {
 					big = spanUnits(ago);
 					l1 = "park edeli";
@@ -9458,7 +9458,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		if (!Double.isNaN(YoldaRadar.lat)) {
 			double m = YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pk[0], pk[1]);
 			big = (m < 30) ? "Yanında" : spanUnits(YoldaDriveCore.distText(m));
-			l1 = ((m > 8000) || (m < 30)) ? (ago + " önce park ettin") : ("Yürüyerek " + YoldaCardStats.walkMin(m) + " dk · " + ago + " önce"); // başka şehirdeyken "133252 dk" yazıyordu
+			l1 = ((m > 8000) || (m < 30)) ? (YoldaCardStats.ago(now - (long) pk[2]) + " park ettin") : ("Yürüyerek " + YoldaCardStats.walkMin(m) + " dk · " + YoldaCardStats.ago(now - (long) pk[2])); // başka şehirdeyken "133252 dk" yazıyordu
 		} else {
 			big = spanUnits(ago);
 			l1 = "park edeli";

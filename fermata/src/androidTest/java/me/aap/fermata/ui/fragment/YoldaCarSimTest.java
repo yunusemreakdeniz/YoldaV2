@@ -6872,9 +6872,10 @@ public class YoldaCarSimTest {
 			long[] st = new long[3];
 			java.util.Map<String, Integer> who = new java.util.TreeMap<>();
 			java.util.Map<Long, Integer> gaps = new java.util.TreeMap<>();
-			long[] seen = new long[1];
+			long[] seen = new long[2]; // son ve ilk kare
 			android.view.ViewTreeObserver.OnPreDrawListener spy = () -> {
 				long now = android.os.SystemClock.uptimeMillis();
+				if (seen[1] == 0) seen[1] = now;
 				if (seen[0] != 0) gaps.merge((now - seen[0]) / 8 * 8, 1, Integer::sum);
 				seen[0] = now;
 				StringBuilder b = new StringBuilder();
@@ -6904,12 +6905,14 @@ public class YoldaCarSimTest {
 			});
 			int n = 0; // çizilen kareler: Android, süs kendi karesinde çizim isteyince ardından bir de boş kare uyandırır (onlar sayılmaz)
 			for (int v : who.values()) n += v;
+			// geçen gerçek süre: yavaş emülatörde ölçüm 10 yerine 12 saniye sürüyor, 31 kare 37 sayılıyordu (1 Oca)
+			float sec = Math.max(5, (seen[0] - seen[1]) / 1000f), fps = n / sec;
 			Log.i(TAG, "PERF aralık " + view + ": " + gaps);
 			who.entrySet().stream().sorted((p, q) -> q.getValue() - p.getValue()).limit(8)
 					.forEach(e -> Log.i(TAG, "PERF çizen " + view + ": " + e.getValue() + " x " + e.getKey()));
-			Log.i(TAG, "PERF hareketli " + view + " boşta: saniyede " + (n / 10f) + " kare, kare başına " + (st[1] / Math.max(1, n)) + " ms");
+			Log.i(TAG, "PERF hareketli " + view + " boşta: saniyede " + fps + " kare (" + n + " kare, " + sec + " sn), kare başına " + (st[1] / Math.max(1, n)) + " ms");
 			// ortak ritim saniyede 30 kare; emülatörün tazelemesi tam 60 Hz değil (31 Ara: 33 ölçüldü). Ritim bozulursa 60'a çıkar
-			if (n > 360) fails.add(view + " boşta saniyede " + (n / 10) + " kare");
+			if (fps > 36) fails.add(view + " boşta saniyede " + fps + " kare");
 			if (song) onMain(x -> {
 				me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
 				return null;

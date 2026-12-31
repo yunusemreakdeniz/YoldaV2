@@ -2684,13 +2684,16 @@ public class NavFragment extends MainActivityFragment {
 		if (paid && free) {
 			if (!l.get(i).paid()) return "Ücretsiz";
 			String via = l.get(i).via(); // birden çok ücretli yol: hangisi olduğu ana yolunun koduyla ayrılır
-			int same = 0, twin = 0;
+			String km = YoldaRoute.dist(l.get(i).meters());
+			int same = 0, twin = 0, equal = 0;
 			for (YoldaRoute.Plan p : l) {
 				if (!p.paid()) continue;
 				same++;
 				if (via.equals(p.via())) twin++;
+				if (km.equals(YoldaRoute.dist(p.meters()))) equal++;
 			}
-			return ((same > 1) && (twin == 1) && !via.isEmpty() && (via.length() <= 6)) ? ("₺ " + via) : "Ücretli";
+			if ((same > 1) && (twin == 1) && !via.isEmpty() && (via.length() <= 6)) return "₺ " + via;
+			return ((same > 1) && (equal == 1)) ? ("₺ " + km) : "Ücretli"; // ikisi de aynı ana yoldan: "24 dk Ücretli" iki kez yazıyordu
 		}
 		int min = Integer.MAX_VALUE;
 		for (YoldaRoute.Plan p : l) min = Math.min(min, p.seconds());
@@ -2700,7 +2703,10 @@ public class NavFragment extends MainActivityFragment {
 			for (YoldaRoute.Plan p : l) least = Math.min(least, p.meters());
 			if (l.get(0).meters() == least) return "En kısa";
 		}
-		return (d == 0) ? "En hızlı" : ("+" + YoldaRoute.time(d * 60));
+		if (d != 0) return "+" + YoldaRoute.time(d * 60);
+		for (int k = 0; k < i; k++) // süresi eşit ikinci yol: "En hızlı" iki kez yazılmaz, uzunluğu ayırır
+			if (Math.round((l.get(k).seconds() - min) / 60f) == 0) return YoldaRoute.dist(l.get(i).meters());
+		return "En hızlı";
 	}
 
 	private void choose(int i) {

@@ -416,6 +416,19 @@ public class YoldaRouteTest {
 		assertEquals("ücretli yola kaydırılmaz", 9000, YoldaRoute.tidy(List.of(road(600, 9000, 0), road(660, 4000, 5000)), false).get(0).meters());
 	}
 
+	/** Süresi ve ana yolu aynı iki seçenek uzunluğuyla ayrılır. */
+	@Test
+	public void esitSecenekler() throws Exception {
+		List<YoldaRoute.Plan> t = List.of(road(1440, 7600, 9000), road(1440, 8400, 9000), road(4000, 30_000, 0));
+		assertEquals("₺ 7,6 km", NavFragment.tileNote(t, 0));
+		assertEquals("₺ 8,4 km", NavFragment.tileNote(t, 1));
+		assertEquals("Ücretsiz", NavFragment.tileNote(t, 2));
+		assertEquals("ayırt edilemiyorsa yalnız ücreti", "Ücretli", NavFragment.tileNote(List.of(road(1440, 7600, 9000), road(1440, 7610, 9000), road(4000, 30_000, 0)), 0));
+		List<YoldaRoute.Plan> f = List.of(road(600, 4000, 0), road(605, 5200, 0));
+		assertEquals("En hızlı", NavFragment.tileNote(f, 0));
+		assertEquals("5,2 km", NavFragment.tileNote(f, 1));
+	}
+
 	@Test
 	public void secenekler() throws Exception {
 		List<YoldaRoute.Plan> l = List.of(with(2000, 9000), with(1500, 8000), with(9000, 0));
