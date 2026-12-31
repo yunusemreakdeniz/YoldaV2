@@ -135,6 +135,7 @@ public final class YoldaRadar {
 	public static volatile YoldaDriveCore.Place zone;
 	public static volatile List<YoldaDriveCore.Stop> stops = new ArrayList<>();
 	private static final Map<Long, YoldaDriveCore.Place> places = new LinkedHashMap<>();
+	private static volatile int placesRev; // liste değiştikçe artar
 	private static long lastZoneId = Long.MIN_VALUE, lastZoneAt, avgWarnAt;
 	private static double placesLat = Double.NaN, placesLon = Double.NaN;
 	private static long placesAt, placesFailAt;
@@ -772,7 +773,9 @@ public final class YoldaRadar {
 			if (h != null) alert(ctx, YoldaHazards.text(h.kind(), (int) Math.max(0, YoldaRadarCore.dist(la, lo, h.lat(), h.lon()) - sp / 3.6 * 2)), false, 'h');
 		}
 		// mola yerleri
-		stops = feature(ctx, "stops") ? YoldaDriveCore.stopsAhead(la, lo, hd, pl, 30_000, 8) : new ArrayList<>();
+		boolean rest = feature(ctx, "stops");
+		List<YoldaDriveCore.Stop> way = rest ? YoldaRouteStops.now(pl, placesRev, 30_000, 8) : null; // yol tarifi varsa rotaya göre
+		stops = !rest ? new ArrayList<>() : (way != null) ? way : YoldaDriveCore.stopsAhead(la, lo, hd, pl, 30_000, 8);
 		if (feature(ctx, "zones") || feature(ctx, "stops") || !en.isEmpty()) fetchPlaces(la, lo);
 		// yorgunluk
 		if (feature(ctx, "fatigue") && fatigue.update(now, sp)) {
@@ -818,6 +821,7 @@ public final class YoldaRadar {
 				synchronized (places) {
 					for (YoldaDriveCore.Place p : got) places.put(p.id(), p);
 					while (places.size() > 4000) places.remove(places.keySet().iterator().next());
+					placesRev++;
 				}
 				fetchHazards(la, lo);
 				placesLat = la;
@@ -899,6 +903,7 @@ public final class YoldaRadar {
 		synchronized (places) {
 			places.clear();
 			for (YoldaDriveCore.Place p : l) places.put(p.id(), p);
+			placesRev++;
 		}
 		placesLat = lat;
 		placesLon = lon;

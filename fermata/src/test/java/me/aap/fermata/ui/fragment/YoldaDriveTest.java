@@ -272,4 +272,25 @@ public class YoldaDriveTest {
 		assertEquals(2000, s.get(0).meters(), 5);
 		assertEquals(1, YoldaDriveCore.stopsAhead(LAT0, LON0, 0, List.of(f1, f2, rest), 30_000, 1).size());
 	}
+
+	/** Yol 5 km kuzeye, sonra doğuya: dümdüz ilerideki tesis yolda değil; uzaklık kuş uçuşu değil yoldan (31 Ara). */
+	@Test
+	public void molaYerleriRotayaGore() {
+		YoldaRoute.Plan p = new YoldaRoute.Plan("Ev", new double[]{LAT0, LON0, latAt(5000), LON0, latAt(5000), lonAt(10_000)},
+				new int[]{0, 5000, 15_000}, 15_000, 900, 0, false, List.of(), List.of(), List.of(), 0, "D750");
+		Place near = new Place(1, latAt(2000), lonAt(60), 'f', "Opet");
+		Place turn = new Place(2, latAt(4950), lonAt(4000), 'r', "Tesis");
+		Place wrong = new Place(3, latAt(9000), LON0, 'r', "Düz ileride");
+		Place across = new Place(4, latAt(5080), lonAt(6000), 'r', "Karşı yönde");
+		Place school = new Place(5, latAt(1000), LON0, 's', "Okul");
+		List<YoldaRouteStops.At> l = YoldaRouteStops.place(p, List.of(turn, wrong, across, school, near));
+		assertEquals(2, l.size());
+		List<Stop> s = YoldaRouteStops.ahead(l, 1000, 30_000, 8);
+		assertEquals(1L, s.get(0).place().id());
+		assertEquals(1000, s.get(0).meters(), 20);
+		assertEquals(2L, s.get(1).place().id());
+		assertEquals(8000, s.get(1).meters(), 30); // kuş uçuşu 5,6 km
+		assertEquals(1, YoldaRouteStops.ahead(l, 3000, 30_000, 8).size()); // geçilen artık yok
+		assertEquals(0, YoldaRouteStops.ahead(l, 3000, 5000, 8).size());
+	}
 }

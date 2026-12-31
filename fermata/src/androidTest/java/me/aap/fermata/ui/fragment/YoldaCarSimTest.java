@@ -6513,7 +6513,8 @@ public class YoldaCarSimTest {
 			who.entrySet().stream().sorted((p, q) -> q.getValue() - p.getValue()).limit(8)
 					.forEach(e -> Log.i(TAG, "PERF çizen " + view + ": " + e.getValue() + " x " + e.getKey()));
 			Log.i(TAG, "PERF hareketli " + view + " boşta: saniyede " + (n / 10f) + " kare, kare başına " + (st[1] / Math.max(1, n)) + " ms");
-			if (n > 320) fails.add(view + " boşta saniyede " + (n / 10) + " kare");
+			// ortak ritim saniyede 30 kare; emülatörün tazelemesi tam 60 Hz değil (31 Ara: 33 ölçüldü). Ritim bozulursa 60'a çıkar
+			if (n > 360) fails.add(view + " boşta saniyede " + (n / 10) + " kare");
 			if (song) onMain(x -> {
 				me.aap.fermata.ui.view.YoldaArt.forTest(null, false);
 				return null;

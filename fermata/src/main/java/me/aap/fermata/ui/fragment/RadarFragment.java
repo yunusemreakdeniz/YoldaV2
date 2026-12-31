@@ -437,8 +437,13 @@ public class RadarFragment extends MainActivityFragment {
 		w.setSingleLine(true);
 		w.setEllipsize(TextUtils.TruncateAt.END);
 		row.addView(w, new LinearLayout.LayoutParams(0, -2, 1f));
-		row.addView(button(ctx, "Git", v -> NavFragment.voiceGo(a, null, String.format(Locale.ROOT, "%.6f,%.6f",
-				s.place().lat(), s.place().lon()))), new LinearLayout.LayoutParams(-2, dp(42)));
+		boolean on = YoldaGuide.active() && !YoldaGuide.following(); // yol tarifi sürerken yolculuk silinmesin: durak olur
+		row.addView(button(ctx, on ? "Uğra" : "Git", v -> {
+			if (YoldaGuide.active() && !YoldaGuide.following()) {
+				YoldaGuide.addStop(ctx, s.place().name().isEmpty() ? s.place().label() : s.place().name(), s.place().lat(), s.place().lon());
+				a.showFragment(me.aap.fermata.R.id.yolda_nav_fragment);
+			} else NavFragment.voiceGo(a, null, String.format(Locale.ROOT, "%.6f,%.6f", s.place().lat(), s.place().lon()));
+		}), new LinearLayout.LayoutParams(-2, dp(48)));
 		row.setContentDescription(name + ", " + meters(s.meters()) + " ileride");
 		return row;
 	}

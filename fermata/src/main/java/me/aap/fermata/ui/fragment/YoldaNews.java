@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(475, "31 Aralık", List.of("Yol tarifi sürerken mola yerleri gideceğin yola göre: yalnız yolunun üstündekiler, yoldan kaç kilometre sonra olduğuyla; karşı yöndeki tesisler çıkmaz. Mola hatırlatması da bunu söyler",
+					"Mola yerindeki \"Uğra\" yolculuğunu silmez, tesisi durak olarak ekler",
+					"Park sayfasındaki ve ayarlardaki açıklamalar dar telefonda kesilmiyor")),
 			new Note(474, "31 Aralık", List.of("Yola çıkmadan önce \"Ne zaman çıkayım?\": varmak istediğin saati seç, çıkış saatini söyler (TomTom anahtarın varsa o saatteki olağan trafikle); istersen vaktinde haber verir",
 					"Hatırlatmalar uygulama kapalıyken de gelir: park süresi, notlar ve çıkış saati telefonun alarmıyla kurulur",
 					"Dinlerken alttaki çubuk örnek komutların arkasından görünmüyor, dar ekranda üst düğmeler kesilmiyor",
