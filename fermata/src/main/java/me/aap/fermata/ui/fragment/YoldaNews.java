@@ -11,6 +11,7 @@ final class YoldaNews {
 			new Note(486, "31 Aralık", List.of("Haritaya dokunmadan bak: \"yolun tamamını göster\", \"haritayı yakınlaştır\", \"haritayı uzaklaştır\", \"haritayı ortala\". Sürerken birkaç saniye sonra yine arabana döner",
 					"Duraklı yolda \"sonraki durak ne\", \"kaç durak kaldı\" diye sor, uğramayacaksan \"durağı atla\" de. Durak eklerken de ekrana dokunman gerekmez, \"ekle\" demen yeter",
 					"Favoriler, Klasörler ve Listeler boşken alttaki işe yaramayan düğmeler kalkar; liste doluyken düğmelerin simgeleri uygulamanın öbür simgeleriyle aynı",
+					"Kanal daha açılırken sonraki kanala geçince ekranda eski kanalın adı kalmıyor",
 					"Döviz ve Notlar sayfasında bölüm adı üstündeki çizgiye yapışmıyor, telefonda Ayarlar'daki kısayollar satırı dolduruyor")),
 			new Note(485, "31 Aralık", List.of("Varınca haritada artık işe yaramayan düğmeler (başka yol, durak ekle, ses) kalkar, yerlerine yakındaki otoparklar gelir",
 					"Yol tarifi sürerken ortalama hız denetimi başlayınca ne kadar sürdüğünü, ortalaman sınırı aşınca kaçla gidersen sınıra ineceğini söyler",

@@ -2051,6 +2051,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		engine = eng = getEngineManager().createEngine(eng, i, this);
 		yoldaOpenStart = android.os.SystemClock.elapsedRealtime();
 		yoldaOpenName = i.getName();
+		if (yoldaOpenItem != null) yoldaOpenItem = i; // kanal açılırken tuşla geçildi: yayın geç gelirse ekranda eski kanalın adı kalıyordu
 
 		if (eng == null) {
 			yoldaOpenStart = 0;
