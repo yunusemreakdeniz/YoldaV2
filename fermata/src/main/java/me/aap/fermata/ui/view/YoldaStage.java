@@ -320,6 +320,31 @@ public final class YoldaStage extends FrameLayout {
 		return ((kind == COVERS) || (kind == SCREENS)) ? Math.round(reel.cardH() / getResources().getDisplayMetrics().density) : -1;
 	}
 
+	/** Etiket satırının ortası; etiket yoksa ya da yazısı {@code right}'tan sağa uzanıyorsa -1. */
+	private float tagRow(float right) {
+		if ((tag.getVisibility() != VISIBLE) || (tag.getLayout() == null) || (tag.getHeight() == 0)) return -1;
+		android.graphics.Rect r = new android.graphics.Rect(0, 0, tag.getWidth(), tag.getHeight());
+		offsetDescendantRectToMyCoords(tag, r);
+		return (r.left + tag.getPaddingLeft() + tag.getLayout().getLineMax(0) > right) ? -1 : r.exactCenterY() - reel.getTop();
+	}
+
+	private float dotX = -1, dotY = -1;
+
+	/** Test: çizilen sayfa noktaları adın ya da alt yazının üstüne binmiyor. */
+	public boolean dotsClearForTest() {
+		if ((kind != CINEMA) || (dotY < 0)) return true;
+		for (TextView t : new TextView[]{title, sub}) {
+			if ((t.getVisibility() != VISIBLE) || (t.getLayout() == null)) continue;
+			android.graphics.Rect r = new android.graphics.Rect(0, 0, t.getWidth(), t.getHeight());
+			offsetDescendantRectToMyCoords(t, r);
+			for (int i = 0; i < t.getLineCount(); i++) {
+				float top = r.top + t.getPaddingTop() + t.getLayout().getLineTop(i), end = r.left + t.getPaddingLeft() + t.getLayout().getLineMax(i);
+				if ((dotX < end) && (dotY > top) && (dotY < top + t.getLineHeight())) return false;
+			}
+		}
+		return true;
+	}
+
 	/** Yerleşim sürerken değişen yazılar eski ölçüsünde kalıyor, sanatçı adı kesiliyordu (dikey, ilk açılış). */
 	private void relayout() {
 		for (View v : new View[]{tag, title, sub, texts}) v.forceLayout();
@@ -1112,6 +1137,15 @@ public final class YoldaStage extends FrameLayout {
 			int k = Math.min(n, 8);
 			if (k < 2) return;
 			float x = getWidth() - dp(22) - (k - 1) * dp(11), y = getHeight() - dp(36);
+			if (!wide) { // dar kartta ad boydan boya: noktalar iki satırlık adın üstüne biniyordu, etiketin satırına çıkar
+				y = tagRow(x - dp(10));
+				if (y < 0) {
+					dotY = -1;
+					return;
+				}
+			}
+			dotX = x;
+			dotY = y;
 			line.setStyle(Paint.Style.FILL);
 			for (int i = 0; i < k; i++) {
 				float d = Math.abs(i - pos);

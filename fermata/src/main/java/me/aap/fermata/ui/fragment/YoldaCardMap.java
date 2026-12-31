@@ -175,7 +175,7 @@ final class YoldaCardMap extends FrameLayout {
 	protected void onSizeChanged(int w, int h, int ow, int oh) {
 		super.onSizeChanged(w, h, ow, oh);
 		int c = YoldaMap.glass(getContext());
-		float[] at = wide() ? new float[]{0, .34f, .66f} : new float[]{0, .4f, .72f};
+		float[] at = wide() ? new float[]{0, .34f, .66f} : (dest == null) ? new float[]{0, .36f, .56f} : new float[]{0, .4f, .72f};
 		int[] cl = {YoldaStyle.alpha(c, .94f), YoldaStyle.alpha(c, .74f), YoldaStyle.alpha(c, 0)};
 		shade.setShader(wide() ? new LinearGradient(0, 0, w, 0, cl, at, Shader.TileMode.CLAMP) : new LinearGradient(0, 0, 0, h, cl, at, Shader.TileMode.CLAMP));
 		float ft = Math.max(1, footer * FOOT); // kaynak yazısı düğmelerin hemen üstünde: karartma ona değmez
@@ -204,8 +204,10 @@ final class YoldaCardMap extends FrameLayout {
 		double[] me = YoldaGuide.me();
 		if (me != null) map.setMe(me[0], me[1], me[2]);
 		boolean w = wide();
-		float l = chip ? px(9) : w ? getWidth() * .5f : px(36), r = px(chip ? 9 : 36), b = footer + px(chip ? 7 : 22),
+		float l = chip ? px(9) : w ? getWidth() * .5f : px(36), r = px(chip ? 9 : 36), b = footer + px(chip ? 7 : 28), // konum noktası kaynak yazısına değmesin
 				t = chip ? px(17) : w ? Math.max(px(56), Math.min(px(96), getHeight() - b - px(70))) : Math.max(px(56), (getHeight() - footer) * .52f);
+		// işaretin ucu yeri gösterir, gövdesi yukarı uzanır: dar kartta yazının altında kalıyordu
+		if (!chip && !w && (dest == null)) t = Math.max(t, Math.min(t + px(46), getHeight() - b - px(56)));
 		if (dest == null) {
 			if (placed) return;
 			placed = true;

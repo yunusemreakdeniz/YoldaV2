@@ -807,6 +807,12 @@ public class YoldaCarSimTest {
 		cardsOf("640x480", me.aap.fermata.ui.view.YoldaGlass.METAL, "640_metal_");
 	}
 
+	private static boolean dotsClear(android.view.View v) {
+		if (v instanceof me.aap.fermata.ui.view.YoldaStage s) return s.dotsClearForTest();
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) if (!dotsClear(g.getChildAt(i))) return false;
+		return true;
+	}
+
 	private void cardsOf(String... one) {
 		String[][] runs = {one};
 		List<String> fails = new ArrayList<>();
@@ -837,6 +843,8 @@ public class YoldaCarSimTest {
 					String half = onMain(a -> (a.getActiveFragment() instanceof YoldaDeckFragment d) ? (halfShown(d.cardView(pos)) + brokenWords(d.cardView(pos))) : "deste yok");
 					Log.i(TAG, "Araç kartı " + run[2] + pos + " " + key + ((notes + half).isEmpty() ? ": TAMAM" : (": " + notes + " " + half)));
 					if (!half.isEmpty()) fails.add(run[0] + " " + run[1] + " " + key + ": " + half);
+					if (!onMain(a -> !(a.getActiveFragment() instanceof YoldaDeckFragment d) || dotsClear(d.cardView(pos)))) // 1 Oca: 640x480'de YouTube
+						fails.add(run[0] + " " + run[1] + " " + key + ": sayfa noktaları adın üstünde");
 				}
 			}
 		} finally {
