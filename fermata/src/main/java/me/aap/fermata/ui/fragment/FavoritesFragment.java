@@ -38,7 +38,7 @@ public class FavoritesFragment extends MediaLibFragment {
 		me.aap.fermata.ui.view.MediaItemListView l = list();
 		if (l != null) l.setEmptyIcon(R.drawable.yi_star);
 		if (l != null)
-			l.setEmptyHint(() -> "Henüz favori yok\nÇalarken ★ simgesine dokunun\nya da sesle \"favorilere ekle\" deyin");
+			l.setEmptyHint(() -> "Henüz favori yok\nÇalarken ★ simgesine dokun ya da sesle \"favorilere ekle\" de");
 	}
 
 	@Override

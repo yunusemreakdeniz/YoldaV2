@@ -117,7 +117,7 @@ public class FoldersFragment extends MediaLibFragment {
 		if (l != null) l.setEmptyIcon(R.drawable.yi_movie);
 		if (l != null) {
 			l.setEmptyHint(() -> isRootFolder()
-					? "Henüz klasör yok\nKlasör eklemek için dokunun (müzik veya video klasörü)"
+					? "Henüz klasör yok\nKlasör eklemek için dokun (müzik veya video klasörü)"
 					: "Bu klasör boş");
 			l.setEmptyHintAction(() -> {
 				if (isRootFolder()) addFolder();

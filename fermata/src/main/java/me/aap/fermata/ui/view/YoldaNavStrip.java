@@ -400,7 +400,7 @@ public final class YoldaNavStrip extends LinearLayout {
 			arrow.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
 			dist.setVisibility(GONE);
 			way = eta = null;
-			street.setText((ar.where() != null) ? ("Vardınız · " + ar.where()) : "Hedefe vardınız");
+			street.setText((ar.where() != null) ? ("Vardın · " + ar.where()) : "Hedefe vardın");
 			sub.setText(((ar.tookMs() >= 60_000) ? (me.aap.fermata.ui.fragment.YoldaCardStats.elapsed(ar.tookMs()) + " sürdü · ") : "")
 					+ "dokun, kapat");
 			setContentDescription(street.getText() + ". Dokun, kapat");

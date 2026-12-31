@@ -1622,7 +1622,7 @@ public class YoldaUiUxTest {
 						YoldaDeckFragment d = (YoldaDeckFragment) a.getActiveFragment();
 						return allText(d.cardView(d.getDeck().indexOf(YoldaDeck.NAV)));
 					});
-					assertTrue("Varışta kart \"Vardınız\" göstermeli: " + t, t.contains("VARDINIZ") && t.contains("Kadıköy Rıhtım"));
+					assertTrue("Varışta kart \"Vardın\" göstermeli: " + t, t.contains("VARDIN") && t.contains("Kadıköy Rıhtım"));
 				}
 				issues.addAll(audit("yol_" + mode + "_5_varis"));
 				onMain(a -> {

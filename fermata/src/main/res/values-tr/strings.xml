@@ -345,7 +345,7 @@
     <string name="other">Diğer</string>
     <string name="check_updates">Başlangıçta güncelleme kontrol et</string>
     <string name="update">Güncelleme</string>
-    <string name="update_question">Yeni güncelleme var %1$s \nUygulamayı güncellemek ister misiniz?</string>
+    <string name="update_question">Yeni güncelleme var %1$s \nUygulamayı güncellemek ister misin?</string>
     <string name="export_prefs">Tercihleri dışa dosyaya aktar</string>
     <string name="export_prefs_sub">Ayarları, klasörleri, çalma listelerini vb. dışa dosyaya aktarın</string>
     <string name="export_prefs_ok">Tercihler dosyaya kaydedildi %1$s.</string>

@@ -9392,7 +9392,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 
 	private Spec specArrival(Context ctx, YoldaMapsNav.Arrival ar) {
 		guideViews = null;
-		Spec s = new Spec("VARDINIZ");
+		Spec s = new Spec("VARDIN");
 		s.act("Park yeri", R.drawable.yi_parking, true, "Park yerini kaydet", v -> {
 			YoldaStyle.toast(ctx, YoldaRadar.savePark(ctx) ? "Park yeri kaydedildi" : "Konum henüz bilinmiyor");
 			YoldaMapsNav.dismissArrival();
@@ -9400,8 +9400,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		s.act("Kapat", R.drawable.yi_close, false, "Varış kartını kapat", v -> YoldaMapsNav.dismissArrival());
 		int room = room(s);
 		int accent = YoldaStyle.current(ctx).accent | 0xFF000000;
-		// etiket "VARDINIZ"; gövdede hedefin adı (yer kadar satır, kesilmez), altında süre
-		String where = (ar.where() != null) ? ar.where() : "Hedefe ulaştınız";
+		// etiket "VARDIN"; gövdede hedefin adı (yer kadar satır, kesilmez), altında süre
+		String where = (ar.where() != null) ? ar.where() : "Hedefe vardın";
 		String took = (ar.tookMs() >= 60_000) ? (YoldaCardStats.elapsed(ar.tookMs()) + " sürdü") : null;
 		s.body = textBody(ctx, where, took, YoldaKokpitPalette.blend(accent, 0xFFFFFFFF, 0.3f), room);
 		return s;

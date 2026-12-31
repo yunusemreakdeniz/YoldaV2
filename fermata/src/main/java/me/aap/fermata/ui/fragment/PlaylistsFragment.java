@@ -47,8 +47,8 @@ public class PlaylistsFragment extends MediaLibFragment {
 		if (l != null) l.setEmptyIcon(R.drawable.yi_list);
 		if (l != null) l.setEmptyHint(() ->
 				(getAdapter() != null) && (getAdapter().getParent() == getPlaylists())
-						? "Henüz liste yok\nBir şarkıya uzun basıp “Listeye ekle” ile liste oluşturun"
-						: "Bu liste boş\nBir şarkıya uzun basıp “Listeye ekle” ile şarkı ekleyin");
+						? "Henüz liste yok\nBir şarkıya uzun basıp “Listeye ekle” ile liste oluştur"
+						: "Bu liste boş\nBir şarkıya uzun basıp “Listeye ekle” ile şarkı ekle");
 	}
 
 	@Override

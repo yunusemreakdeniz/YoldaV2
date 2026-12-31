@@ -176,7 +176,7 @@ public final class YoldaCarStage extends FrameLayout {
 		float w = getWidth(), h = getHeight(), top = Math.max(texts.getBottom(), 0);
 		int art = back ? YoldaCarArt.BACK : YoldaCarArt.HERO;
 		float q = YoldaCarArt.ratio(getContext(), art), room = h - top - 2 * d;
-		float foot = 1 + YoldaCarArt.FOOT, cw = back ? Math.min(w * .42f, room * .68f / q) : Math.min(w * ((w < px(300)) ? .84f : .66f), (room + px(12)) / (q * foot)); // iki yanda bilgilere yer
+		float foot = 1 + YoldaCarArt.FOOT, cw = back ? Math.min(w * ((w < px(300)) ? .50f : .42f), room * .68f / q) : Math.min(w * ((w < px(300)) ? .84f : .66f), (room + px(12)) / (q * foot)); // iki yanda bilgilere yer
 		float bottom = h - (back ? h * .05f : (cw * q * YoldaCarArt.FOOT + d));
 		if (!back) bottom = Math.min(bottom, top + (room + cw * q * foot) / 2 - cw * q * YoldaCarArt.FOOT); // alan yüksekse ortada
 		car.set((w - cw) / 2, bottom - cw * q, (w + cw) / 2, bottom);

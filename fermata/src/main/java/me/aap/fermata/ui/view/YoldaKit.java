@@ -754,6 +754,7 @@ public final class YoldaKit {
 		b.setGravity(Gravity.CENTER);
 		YoldaGlass.show(b, kindBg(c, k)); // ana düğmenin ışığı kendi satırında kesilmesin
 		b.setPadding(dp(c, 20), 0, dp(c, 20), 0);
+		b.setShadowLayer(2 * c.getResources().getDisplayMetrics().density, 0, 0, 0); // görünmez: son harfin ucu ölçülen enden taşıp kesiliyordu ("Başlat")
 		b.setMinHeight(dp(c, 52));
 		b.setMinimumHeight(dp(c, 52));
 		if (icon != 0) {
@@ -1028,7 +1029,8 @@ public final class YoldaKit {
 
 	/**
 	 * Ortalanmış çok satırlı yazıda son sözcük tek başına alt satıra düşmesin ("…kontrol / et."): son iki sözcük
-	 * bölünmez boşlukla bağlanır. Son sözcük uzunsa (12+ harf) dokunulmaz, yoksa satır fazla erken kırılır.
+	 * bölünmez boşlukla bağlanır. İkisi birlikte uzunsa dokunulmaz: dar kutuda bu kez öncesi yalnız kalıyordu
+	 * ("görünür; tek / dokunuşla aranır.").
 	 */
 	public static String keepLastWords(String text) {
 		if (text == null) return null;
@@ -1037,6 +1039,7 @@ public final class YoldaKit {
 		int i = text.lastIndexOf(' ');
 		if ((i <= 0) || (i == text.length() - 1) || (text.length() - i > 13)) return text;
 		if (text.indexOf('\n', i) >= 0) return text;
+		if (text.length() - Math.max(text.lastIndexOf(' ', i - 1), text.lastIndexOf('\n', i)) - 1 > 14) return text;
 		return text.substring(0, i) + '\u00A0' + text.substring(i + 1);
 	}
 
