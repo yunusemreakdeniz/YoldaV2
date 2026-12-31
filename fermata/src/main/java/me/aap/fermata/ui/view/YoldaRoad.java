@@ -844,7 +844,7 @@ public final class YoldaRoad extends Drawable {
 		if (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) { // Arabam: arkadan Corolla
 			float q = YoldaCarArt.ratio(ctx, YoldaCarArt.BACK), cw = 146 * k;
 			YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, x, y + 2 * k, cw, 1);
-			YoldaCarArt.taillights(c, x, y + 2 * k, cw, q, .35f + .65f * brake);
+			YoldaCarArt.taillights(ctx, c, x, y + 2 * k, cw, .35f + .65f * brake);
 			signal(c, gd, x, y + 2 * k - cw * q * .515f, cw * .31f, 34 * k);
 			return;
 		}

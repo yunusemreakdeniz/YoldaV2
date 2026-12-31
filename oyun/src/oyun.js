@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {Son} from './son.js';
-import {car, plaka, arabaYukle, kabin} from './araba.js';
+import {car, plaka, arabaYukle, benimYukle, benim, kabin} from './araba.js';
 import {kokpit, GOZ} from './kokpit.js';
 import {kur, yukle, HARITA} from './dunya.js';
 
@@ -51,6 +51,8 @@ export class Oyun {
 
 	async yukle(o) { const b = this.base || '../varlik/'; await Promise.all([arabaYukle(b), yukle(b, HARITA[o.harita], o.hava, o.saat)]); }
 	arabaYukle() { return arabaYukle(this.base || '../varlik/'); }
+	benimYukle(u, boya) { return benimYukle(u, boya); }
+	get benim() { return !!benim(); }
 
 	garaj(o = {}) {
 		this.mod = 'garaj';

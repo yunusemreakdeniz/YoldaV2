@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(476, "31 Aralık", List.of("Kendi arabanı ekle: Ayarlar, Görünüm, Arabam'da telefonundaki bir 3B modeli (GLB) seç; önünü, boyunu, farlarını ve stoplarını göster, gerisini Yolda hazırlar",
+					"Eklediğin araba ana ekranda, haritada, kartlarda, karşılamada ve oyunda Corolla'nın yerine geçer; tek dokunuşla geri dönersin",
+					"Boyası ayrı duran modellerde beş renk de seçilir. Model yalnız telefonunda kalır")),
 			new Note(475, "31 Aralık", List.of("Yol tarifi sürerken mola yerleri gideceğin yola göre: yalnız yolunun üstündekiler, yoldan kaç kilometre sonra olduğuyla; karşı yöndeki tesisler çıkmaz. Mola hatırlatması da bunu söyler",
 					"Mola yerindeki \"Uğra\" yolculuğunu silmez, tesisi durak olarak ekler",
 					"Arabam'ın açılış filmi daha sakin: üç yerine beş saniye, selam yazısı rahat okunuyor. Dokununca yine geçer",

@@ -46,7 +46,7 @@ import me.aap.utils.app.App;
  */
 @SuppressLint("ViewConstructor")
 public final class YoldaGame extends FrameLayout {
-	private static final String HOST = "appassets.androidplatform.net", ROOT = "/oyun/";
+	static final String HOST = "appassets.androidplatform.net", ROOT = "/oyun/";
 	/** Bu hızın üstünde araç ekranında dokunarak oynanmaz; oyun arabayı izler, yolcu telefondan oynar. */
 	static final int MOVING_KMH = 8;
 	private static final long SPEED_KEEP_MS = 3 * 60_000L;
@@ -329,7 +329,7 @@ public final class YoldaGame extends FrameLayout {
 			w.addJavascriptInterface(new Bridge(), "Yolda");
 			w.setWebViewClient(new Client());
 			addView(w, 0, new LayoutParams(-1, -1));
-			w.loadUrl("https://" + HOST + ROOT + "index.html?rol=" + (car ? "arac" : passenger ? "yolcu" : ""));
+			w.loadUrl("https://" + HOST + ROOT + "index.html?rol=" + (car ? "arac" : passenger ? "yolcu" : "") + ownCar(getContext()));
 		} catch (Throwable ex) { // telefonda WebView yok / güncelleniyor
 			fail(ex.getClass().getSimpleName());
 		}
@@ -339,17 +339,7 @@ public final class YoldaGame extends FrameLayout {
 		@Nullable
 		@Override
 		public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-			InputStream in = null;
-			String p = String.valueOf(r.getUrl().getPath());
-			String path = assetOf(r.getUrl().getScheme(), r.getUrl().getHost(), p);
-			if (path != null) {
-				try {
-					in = getContext().getAssets().open(path);
-				} catch (Exception ignored) { // aşağıda "yok" yanıtı
-				}
-			}
-			if (in == null) return new WebResourceResponse("text/plain", "utf-8", 404, "Yok", Map.of(), new ByteArrayInputStream(new byte[0]));
-			return new WebResourceResponse(mime(p), p.endsWith(".webp") || p.endsWith(".bin") ? null : "utf-8", 200, "OK", Map.of("Cache-Control", "no-cache"), in);
+			return serve(getContext(), r, null);
 		}
 
 		@Override
@@ -381,6 +371,31 @@ public final class YoldaGame extends FrameLayout {
 			fail("görüntü işlemi kapandı");
 			return true;
 		}
+	}
+
+	/** Oyun kullanıcının kendi arabasıyla mı açılsın: adı ve seçtiyse rengi. */
+	private static String ownCar(Context ctx) {
+		if (!me.aap.fermata.ui.view.YoldaOwnCar.active(ctx)) return "";
+		int c = me.aap.fermata.ui.view.YoldaOwnCar.color(ctx);
+		return "&benim=1&ad=" + android.net.Uri.encode(me.aap.fermata.ui.view.YoldaOwnCar.name(ctx))
+				+ ((c < 0) ? "" : ("&boya=" + me.aap.fermata.ui.view.YoldaCarArt.hex(c)));
+	}
+
+	/** Sayfanın istediği dosya: oyunun klasöründen, "benim/" ise kullanıcının arabası. {@code model}: atölyenin açtığı dosya. */
+	static WebResourceResponse serve(Context ctx, WebResourceRequest r, @Nullable java.io.File model) {
+		InputStream in = null;
+		String p = String.valueOf(r.getUrl().getPath());
+		String path = assetOf(r.getUrl().getScheme(), r.getUrl().getHost(), p);
+		if (path != null) {
+			try {
+				if (path.equals("oyun/benim/araba.bin")) in = new java.io.FileInputStream(me.aap.fermata.ui.view.YoldaOwnCar.game(ctx));
+				else if (path.equals("oyun/benim/yeni.glb") && (model != null)) in = new java.io.FileInputStream(model);
+				else in = ctx.getAssets().open(path);
+			} catch (Exception ignored) { // aşağıda "yok" yanıtı
+			}
+		}
+		if (in == null) return new WebResourceResponse("text/plain", "utf-8", 404, "Yok", Map.of(), new ByteArrayInputStream(new byte[0]));
+		return new WebResourceResponse(mime(p), p.endsWith(".webp") || p.endsWith(".bin") || p.endsWith(".glb") ? null : "utf-8", 200, "OK", Map.of("Cache-Control", "no-cache"), in);
 	}
 
 	/** İstenen adresin uygulama içindeki dosyası; oyunun klasörü dışındaki her şey yok sayılır. */

@@ -25,7 +25,7 @@ import me.aap.fermata.R;
 /**
  * Oyundaki araba (oyunun modelinden çekildi, saydam; rengi {@link YoldaCarMix} ile): açılışta, ana ekranda, haritada,
  * bekleme saatinde ve kartlarda. Herkes Corolla kullanmıyor: Ayarlar'daki "Arabam" ile açılır, kapalı gelir; açıkken yerler
- * tek tek kapatılır.
+ * tek tek kapatılır. Kullanıcı kendi arabasını eklediyse ({@link YoldaOwnCar}) bütün yerlerde o çizilir.
  */
 public final class YoldaCarArt {
 	public static final int FRONT = 0, SIDE = 1, BACK = 2, HERO = 3, NIGHT = 4, TOP = 5, PROFILE = 6;
@@ -39,6 +39,8 @@ public final class YoldaCarArt {
 	@DrawableRes
 	private static final int[] MAPS = {R.drawable.yolda_araba_on_k, R.drawable.yolda_araba_yan_k, R.drawable.yolda_araba_arka_k, R.drawable.yolda_araba_hero_k,
 			R.drawable.yolda_araba_hero_k, R.drawable.yolda_araba_ust_k, R.drawable.yolda_araba_profil_k};
+	/** Corolla'nın resimlerinin boyu / eni: yerler buna göre ayrıldı. */
+	private static final float[] SHAPE = {.477f, .369f, .717f, .572f, .572f, 1.706f, .292f};
 	private static long retryAt;
 	private static final Bitmap[] ART = new Bitmap[RES.length]; // en büyüğü ~2 MB; yalnız çizilince açılır
 	private static final long[] KEY = new long[RES.length]; // hangi boya ve kenar ışığıyla kuruldu
@@ -111,8 +113,14 @@ public final class YoldaCarArt {
 		prefs(ctx).edit().putBoolean(KEYS[place], v).apply();
 	}
 
-	private static synchronized void drop() {
+	static synchronized void drop() {
 		java.util.Arrays.fill(ART, null);
+		java.util.Arrays.fill(KEY, 0);
+	}
+
+	/** Çizilen, kullanıcının kendi arabası mı. */
+	public static boolean own(Context ctx) {
+		return YoldaOwnCar.active(ctx);
 	}
 
 	/** Seçili boya ({@link #COLORS} sırasıyla). */
@@ -125,6 +133,11 @@ public final class YoldaCarArt {
 	public static void setColor(Context ctx, int c) {
 		color = c;
 		prefs(ctx).edit().putInt(COLOR_PREF, c).apply();
+	}
+
+	/** Boyanın web rengi (oyun ve atölye). */
+	public static String hex(int c) {
+		return String.format(java.util.Locale.ROOT, "%06x", FLAT[c] & 0xFFFFFF);
 	}
 
 	/** Kenar ışığı: temanın vurgusu, beyaza yakın (araba boyanmış gibi durmasın). */
@@ -171,6 +184,7 @@ public final class YoldaCarArt {
 		SharedPreferences.Editor e = prefs(ctx).edit().remove(PREF).remove(PLATE_PREF).remove(COLOR_PREF);
 		for (String k : KEYS) e.remove(k);
 		e.commit();
+		YoldaOwnCar.remove(ctx);
 		on = null;
 		plate = null;
 		color = -1;
@@ -184,13 +198,15 @@ public final class YoldaCarArt {
 
 	@Nullable
 	private static synchronized Bitmap art(Context ctx, int view, int rim) {
-		int c = color(ctx);
+		boolean own = own(ctx);
+		int c = own ? (YoldaOwnCar.color(ctx) + 101) : color(ctx);
 		long key = ((long) c << 32) | (rim & 0xFFFFFFFFL);
 		Bitmap b = ART[view];
 		if ((b != null) && (KEY[view] == key)) return b;
 		if ((b == null) && (KEY[view] == key) && (android.os.SystemClock.uptimeMillis() < retryAt)) return null; // bellek yetmedi: her karede denenmesin
 		boolean night = view == NIGHT;
-		b = YoldaCarMix.mix(ctx, RES[view], MAPS[view], (rim == 0) ? new YoldaCarMix.Look(FLAT[c], 0, 1.4f, 1, 1, 0)
+		if (own) b = YoldaOwnCar.bitmap(ctx, view, rim);
+		else b = YoldaCarMix.mix(ctx, RES[view], MAPS[view], (rim == 0) ? new YoldaCarMix.Look(FLAT[c], 0, 1.4f, 1, 1, 0)
 				: new YoldaCarMix.Look(PAINT[c], rim, 3, night ? .3f : 1, night ? .10f : 1, night ? .42f : 1));
 		if (b != null) b.setHasMipMap(true); // küçük kutuda pürüzsüz küçülsün
 		else retryAt = android.os.SystemClock.uptimeMillis() + 5000;
@@ -198,22 +214,40 @@ public final class YoldaCarArt {
 		return ART[view] = b;
 	}
 
-	/** Boyu / eni. */
+	/** Ayarlar'daki seçim kutusunun küçük resmi; öteki araba da görünür, seçili olanın resimlerine dokunmaz. */
+	@Nullable
+	public static Bitmap thumb(Context ctx, boolean own) {
+		Bitmap b = (own(ctx) == own) ? art(ctx, HERO) : own ? YoldaOwnCar.bitmap(ctx, HERO, rim(ctx))
+				: YoldaCarMix.mix(ctx, RES[HERO], MAPS[HERO], look(ctx, 1, 1, 1));
+		return (b == null) ? null : Bitmap.createScaledBitmap(b, 560, Math.max(1, 560 * b.getHeight() / b.getWidth()), true);
+	}
+
+	/** Boyu / eni (verilen ene göre kapladığı boy). */
 	public static float ratio(Context ctx, int view) {
 		Bitmap b = art(ctx, view);
-		return (b == null) ? .5f : ((float) b.getHeight() / b.getWidth());
+		return (b == null) ? .5f : (fit(ctx, view, b) * b.getHeight() / b.getWidth());
+	}
+
+	/** Yüksek bir araba (minibüs, arazi aracı) yerinden taşmasın: verilen enin bu kadarını kullanır. */
+	private static float fit(Context ctx, int view, Bitmap b) {
+		return own(ctx) ? fit(view, (float) b.getHeight() / b.getWidth()) : 1;
+	}
+
+	static float fit(int view, float ratio) {
+		return Math.min(1, SHAPE[view] * ((view == TOP) ? 1.25f : 1.12f) / ratio);
 	}
 
 	/** Araba ortası cx, gölgesinin altı bottom, eni width olacak biçimde plakasıyla çizilir. */
 	public static void draw(Context ctx, Canvas c, int view, float cx, float bottom, float width, float alpha) {
 		Bitmap b = art(ctx, view);
 		if ((b == null) || (width <= 0) || (alpha <= 0)) return;
+		width *= fit(ctx, view, b);
 		float h = width * b.getHeight() / b.getWidth();
 		AT.set(cx - width / 2, bottom - h, cx + width / 2, bottom);
 		int a = Math.round(255 * Math.min(1, alpha));
 		P.setAlpha(a);
 		c.drawBitmap(b, null, AT, P);
-		float[] q = PLATE[view];
+		float[] q = own(ctx) ? null : PLATE[view];
 		if (q != null) plate(ctx, c, q, AT.left, AT.top, width, h, (view == NIGHT) ? (a / 2) : a);
 	}
 
@@ -246,6 +280,8 @@ public final class YoldaCarArt {
 	static void podium(Context ctx, Canvas c, float cx, float bottom, float width, float alpha, float lights) {
 		Bitmap b = art(ctx, HERO);
 		if ((b == null) || (width <= 0) || (alpha <= 0)) return;
+		float full = width;
+		width *= fit(ctx, HERO, b);
 		float h = width * b.getHeight() / b.getWidth(), d = ctx.getResources().getDisplayMetrics().density;
 		int rim = rim(ctx);
 		oval(c, cx, bottom - h * .34f, width * .74f, h * .62f, 0xFF000000, .42f * alpha); // manzara arabanın arkasında sakinleşsin
@@ -272,8 +308,8 @@ public final class YoldaCarArt {
 		FADE.setShader(new android.graphics.LinearGradient(0, axis, 0, axis + deep, 0xFF000000, 0, Shader.TileMode.CLAMP));
 		c.drawRect(cx - width / 2, axis, cx + width / 2, axis + deep, FADE);
 		c.restore();
-		draw(ctx, c, HERO, cx, bottom, width, alpha);
-		headlights(c, cx, bottom, width, h / width, alpha * lights);
+		draw(ctx, c, HERO, cx, bottom, full, alpha);
+		headlights(ctx, c, HERO, cx, bottom, full, alpha * lights);
 	}
 
 	private static void oval(Canvas c, float x, float y, float rx, float ry, int color, float power) {
@@ -306,18 +342,43 @@ public final class YoldaCarArt {
 		c.restore();
 	}
 
-	/** Öndeki arabanın (HERO, NIGHT) far ve sis farı ışıkları. */
-	static void headlights(Canvas c, float cx, float bottom, float width, float ratio, float power) {
+	/** Arabanın bu görünümde yanan farları; kendi arabasında işaretlediği yerlerden. */
+	public static void headlights(Context ctx, Canvas c, int view, float cx, float bottom, float width, float power) {
+		if (own(ctx)) {
+			lamps(ctx, c, view, cx, bottom, width, false, power);
+			return;
+		}
+		if ((view != HERO) && (view != NIGHT)) return; // ötekilerde ışığın yeri sahnenin kendisinde
+		float ratio = ratio(ctx, view);
 		float l = cx - width / 2, t = bottom - width * ratio, h = width * ratio;
 		glow(c, l + width * .508f, t + h * .482f, width * .105f, width * .105f, false, power * .60f);
 		glow(c, l + width * .958f, t + h * .470f, width * .045f, width * .045f, false, power * .40f);
 		glow(c, l + width * .455f, t + h * .755f, width * .050f, width * .050f, false, power * .52f);
 	}
 
-	/** Arkadan görünen arabanın stop ışıkları ve yoldaki kızıllığı. */
-	static void taillights(Canvas c, float cx, float bottom, float width, float ratio, float power) {
-		float h = width * ratio;
+	/** Kendi arabasında işaretlenen ışıklar: ne kadar karşıdan görünüyorsa o kadar parlak. */
+	public static void lamps(Context ctx, Canvas c, int view, float cx, float bottom, float width, boolean tail, float power) {
+		YoldaOwnCar.Info i = YoldaOwnCar.info(ctx);
+		Bitmap b = art(ctx, view);
+		if ((i == null) || (b == null)) return;
+		width *= fit(ctx, view, b);
+		float h = width * b.getHeight() / b.getWidth();
+		float[] p = (tail ? i.stop() : i.far())[view];
+		float r = (view == TOP) ? .24f : tail ? .16f : .105f;
+		for (int k = 0; k + 2 < p.length; k += 3) {
+			float q = width * r * (.55f + .45f * p[k + 2]);
+			glow(c, cx - width / 2 + p[k] * width, bottom - h + p[k + 1] * h, q, q, tail, power * .62f * (.35f + .65f * p[k + 2]));
+		}
+	}
+
+	/** Arkadan görünen arabanın (BACK) stop ışıkları ve yoldaki kızıllığı. */
+	public static void taillights(Context ctx, Canvas c, float cx, float bottom, float width, float power) {
+		float h = width * ratio(ctx, BACK);
 		glow(c, cx, bottom - h * .02f, width * .72f, width * .16f, true, power * .42f);
+		if (own(ctx)) {
+			lamps(ctx, c, BACK, cx, bottom, width, true, power);
+			return;
+		}
 		glow(c, cx - width * .29f, bottom - h * .515f, width * .17f, width * .15f, true, power * .60f);
 		glow(c, cx + width * .29f, bottom - h * .515f, width * .17f, width * .15f, true, power * .60f);
 	}

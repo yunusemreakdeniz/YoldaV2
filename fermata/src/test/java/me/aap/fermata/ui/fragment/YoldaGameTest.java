@@ -54,8 +54,11 @@ public class YoldaGameTest {
 	public void dosyalarEksiksizVeKucuk() {
 		File d = new File("src/main/assets/oyun");
 		long n = 0;
-		for (String f : new String[]{"index.html", "oyun.js", "stil.css", "KAYNAKLAR.txt", "v/araba.bin", "v/asf.webp", "v/r_tokyo.webp", "v/r_orman.webp", "v/r_sahil.webp", "v/r_kar.webp", "v/r_bogaz.webp", "v/r_kapadokya.webp", "v/r_yayla.webp"})
+		for (String f : new String[]{"index.html", "oyun.js", "stil.css", "atolye.html", "atolye.js", "KAYNAKLAR.txt", "v/araba.bin", "v/asf.webp", "v/r_tokyo.webp", "v/r_orman.webp", "v/r_sahil.webp", "v/r_kar.webp", "v/r_bogaz.webp", "v/r_kapadokya.webp", "v/r_yayla.webp"})
 			assertTrue(f + " yok", new File(d, f).isFile());
+		int ortak = 0; // three.js oyunla atölyenin ortak dosyasında: eskisi pakette kalıp yer kaplamasın
+		for (File f : d.listFiles()) if (f.getName().startsWith("ortak-")) ortak++;
+		assertEquals("Ortak dosya", 1, ortak);
 		for (File f : new File(d, "v").listFiles()) n += f.length();
 		assertTrue("Görseller büyüdü: " + n, n < 3_000_000);
 	}

@@ -4385,7 +4385,7 @@ public class YoldaCarSimTest {
 		me.aap.fermata.ui.view.YoldaCarArt.set(ctx(), true); // Görünüm: Arabam'ın alt satırları ve plaka da görünsün
 		String[] pages = {YoldaMenuFragment.HOME, YoldaMenuFragment.LOOK, YoldaMenuFragment.VOICE, YoldaMenuFragment.PLAY, YoldaMenuFragment.CAR,
 				YoldaMenuFragment.ACCOUNTS, YoldaMenuFragment.REPAIR, YoldaMenuFragment.NEWS, YoldaMenuFragment.ABOUT, YoldaMenuFragment.PRIVACY,
-				YoldaMenuFragment.LICENSES, YoldaMenuFragment.MYCAR};
+				YoldaMenuFragment.LICENSES, YoldaMenuFragment.MYCAR, YoldaMenuFragment.CARLOOK, YoldaMenuFragment.CARPLACES};
 		try {
 			for (String[] k : new String[][]{{"859x396", "metal", "tek"}, {"800x384", "liquid", "pano"}, {"640x360", "classic", "deck"}, {"360x740", "metal", "deck"}}) {
 				boolean land = !k[0].startsWith("360");
@@ -4412,7 +4412,8 @@ public class YoldaCarSimTest {
 					shot("ayar_" + nm);
 				}
 				// seçimler ayrı pencerede değil sayfada açılır; Geri aynı bölüme döner
-				for (String[] q : new String[][]{{YoldaMenuFragment.PLAY, "Uyku zamanlayıcısı", YoldaMenuFragment.PICK}, {YoldaMenuFragment.LOOK, "Arabam", YoldaMenuFragment.MYCAR}, {YoldaMenuFragment.MYCAR, "Plaka", YoldaMenuFragment.FORM},
+				for (String[] q : new String[][]{{YoldaMenuFragment.PLAY, "Uyku zamanlayıcısı", YoldaMenuFragment.PICK}, {YoldaMenuFragment.LOOK, "Arabam", YoldaMenuFragment.MYCAR}, {YoldaMenuFragment.CARLOOK, "Plaka", YoldaMenuFragment.FORM},
+						{YoldaMenuFragment.MYCAR, "Renk ve plaka", YoldaMenuFragment.CARLOOK}, {YoldaMenuFragment.MYCAR, "Nerede görünsün", YoldaMenuFragment.CARPLACES},
 						{YoldaMenuFragment.CAR, "Direksiyon tuşları", YoldaMenuFragment.PICK}, {YoldaMenuFragment.CAR, "Sesli karşılama", YoldaMenuFragment.PICK},
 						{YoldaMenuFragment.ACCOUNTS, "TomTom", YoldaMenuFragment.FORM}, {YoldaMenuFragment.ACCOUNTS, "Gemini", YoldaMenuFragment.FORM},
 						{YoldaMenuFragment.ACCOUNTS, "Xtream Codes", YoldaMenuFragment.FORM}, {YoldaMenuFragment.ABOUT, "Tanı günlüğü", YoldaMenuFragment.LOG}}) {
@@ -6039,6 +6040,177 @@ public class YoldaCarSimTest {
 			if (intro(false)) fails.add("karşılama kalkmadı");
 		} finally {
 			me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = -1;
+			me.aap.fermata.ui.view.YoldaCarArt.resetForTest(ctx());
+			shell("settings put global animator_duration_scale 0");
+		}
+		assertTrue(String.join("\n", fails), fails.isEmpty());
+	}
+
+	private String atolye() {
+		return onMain(a -> {
+			YoldaCarWorkshop w = YoldaCarWorkshop.find(a.getActiveFragment().getView());
+			return (w == null) ? "yok" : w.stateForTest();
+		});
+	}
+
+	private String arabaDugmesi(String text) {
+		return onMain(a -> {
+			View b = byLabel(a.getActiveFragment().getView(), text);
+			if (b == null) return text + " yok";
+			b.performClick();
+			return "";
+		});
+	}
+
+	/** Kendi arabanı ekle (kullanıcı onayı 31 Ara): dosya denetlenir, üç adımda hazırlanır, sonra her yerde ve oyunda o araba görünür. */
+	@Test
+	public void kendiArabam() throws Exception {
+		List<String> fails = new ArrayList<>();
+		boolean gps = YoldaRadar.ignoreGps;
+		try {
+			shell("settings put global animator_duration_scale 1");
+			me.aap.fermata.ui.view.YoldaCarArt.resetForTest(ctx());
+			YoldaRadar.ignoreGps = true;
+			YoldaRadar.speed = 0;
+			assertTrue("Bozuk dosya alınmamalı", String.valueOf(me.aap.fermata.ui.view.YoldaOwnCar.take(ctx(), new java.io.ByteArrayInputStream(new byte[400]))).contains("GLB"));
+			assertFalse(me.aap.fermata.ui.view.YoldaOwnCar.has(ctx()));
+			for (String[] k : new String[][]{{"360x740", "metal", "deck"}, {"640x360", "classic", "deck"}, {"870x402", "liquid", "tek"}}) {
+				String nm = "kendi_" + k[0];
+				boolean land = !k[0].startsWith("360"), last = k[0].startsWith("870");
+				try (java.io.InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("araba_test.glb")) {
+					assertEquals("Sağlam model alınmalı", "null", String.valueOf(me.aap.fermata.ui.view.YoldaOwnCar.take(ctx(), in)));
+				}
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView(k[2]);
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+				waitIdle(5000);
+				onMain(a -> {
+					YoldaMenuFragment.open(a, YoldaMenuFragment.MYCAR);
+					return null;
+				});
+				waitIdle(1500);
+				shot(nm + "_0sayfa");
+				String why = onMain(YoldaCarSimTest::faults);
+				if (!why.isEmpty()) fails.add(nm + " sayfa: " + why);
+				if (!onMain(a -> byLabel(a.getActiveFragment().getView(), "Kendi arabanı ekle") != null)) fails.add(nm + ": ekleme kutusu yok");
+				onMain(a -> {
+					YoldaMenuFragment.openWorkshop(a, false);
+					return null;
+				});
+				if (!waitFor(90_000, () -> atolye().startsWith("hazır"))) {
+					fails.add(nm + ": model açılmadı: " + atolye());
+					shot(nm + "_acilmadi");
+					continue;
+				}
+				if (!atolye().startsWith("hazır 1 2/2")) fails.add(nm + ": ışıklar kendiliğinden bulunmadı: " + atolye());
+				String[] step = {"Devam", "Devam", "Hazırla"};
+				for (int i = 0; i < 3; i++) {
+					android.os.SystemClock.sleep(3500);
+					shot(nm + "_" + (i + 1) + "adim");
+					why = onMain(YoldaCarSimTest::faults);
+					if (!why.isEmpty()) fails.add(nm + " adım " + (i + 1) + ": " + why);
+					if (i == 1) { // ekran yeniden kurulunca aynı adımdan sürer
+						onMain(a -> {
+							((YoldaMenuFragment) a.getActiveFragment()).onConfigurationChanged(a.getContext().getResources().getConfiguration());
+							return null;
+						});
+						android.os.SystemClock.sleep(1500);
+						if (!waitFor(90_000, () -> atolye().startsWith("hazır 2 2/2"))) fails.add(nm + ": dönünce adım kayboldu: " + atolye());
+					}
+					if ((i == 2) && !last) break; // çekim bir kez denenir
+					why = arabaDugmesi(step[i]);
+					if (!why.isEmpty()) fails.add(nm + ": " + why);
+				}
+				if (!last) {
+					onMain(a -> {
+						a.yoldaBack(); // stoplardan farlara
+						return null;
+					});
+					if (!atolye().startsWith("hazır 2")) fails.add(nm + ": Geri önceki adıma dönmedi: " + atolye());
+					continue;
+				}
+				android.os.SystemClock.sleep(1500);
+				shot(nm + "_4cekim");
+				if (!waitFor(240_000, () -> me.aap.fermata.ui.view.YoldaOwnCar.has(ctx()))) {
+					fails.add(nm + ": hazırlanamadı: " + atolye());
+					shot(nm + "_olmadi");
+					break;
+				}
+				waitIdle(1500);
+				if (!me.aap.fermata.ui.view.YoldaOwnCar.active(ctx()) || !me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx())) fails.add("Eklenen araba seçili değil");
+				if (!YoldaMenuFragment.MYCAR.equals(onMain(a -> ((YoldaMenuFragment) a.getActiveFragment()).page()))) fails.add("Bitince Arabam sayfasına dönmedi");
+				shot(nm + "_5sayfa");
+				why = onMain(YoldaCarSimTest::faults);
+				if (!why.isEmpty()) fails.add(nm + " eklenmiş sayfa: " + why);
+				if (!me.aap.fermata.ui.view.YoldaOwnCar.paintable(ctx())) fails.add("Boya bulunmadı");
+				for (int c : new int[]{4, -1}) {
+					me.aap.fermata.ui.view.YoldaOwnCar.setColor(ctx(), c);
+					onMain(a -> {
+						YoldaMenuFragment.open(a, YoldaMenuFragment.CARLOOK);
+						return null;
+					});
+					waitIdle(1500);
+					shot(nm + "_6renk" + c);
+					why = onMain(YoldaCarSimTest::faults);
+					if (!why.isEmpty()) fails.add(nm + " renk sayfası: " + why);
+				}
+				for (int ms : new int[]{500, 1035, 2300}) {
+					me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = ms;
+					onMain(a -> {
+						a.watchCarHello();
+						return null;
+					});
+					android.os.SystemClock.sleep(2500);
+					shot(nm + "_7film" + ms);
+					onMain(a -> intro(a, true));
+				}
+				me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = -1;
+				onMain(a -> a.showFragment(R.id.home_fragment));
+				android.os.SystemClock.sleep(3500);
+				shot(nm + "_8ev");
+				if (onMain(a -> stage(a.getActiveFragment().getView())) == null) fails.add("Ana ekranda kendi arabası yok");
+				YoldaRadar.speed = 48;
+				android.os.SystemClock.sleep(2500);
+				shot(nm + "_8yolda");
+				YoldaRadar.speed = 0;
+				onMain(a -> a.showFragment(R.id.yolda_nav_fragment));
+				android.os.SystemClock.sleep(5000);
+				shot(nm + "_9harita");
+				for (String t : new String[]{YoldaDeck.RADAR, YoldaDeck.TRIPS, YoldaDeck.CARCARE, YoldaDeck.FUEL}) {
+					onMain(a -> {
+						CardPageFragment.open(a, t);
+						return null;
+					});
+					android.os.SystemClock.sleep(1800);
+					shot(nm + "_kart_" + t);
+				}
+				onMain(a -> {
+					YoldaGame.open(a);
+					return null;
+				});
+				if (!waitFor(60_000, () -> "hazır".equals(YoldaGame.stateForTest())) || !oyunBekle("garaj", 120_000)) fails.add("Oyun açılmadı");
+				android.os.SystemClock.sleep(5000);
+				shot(nm + "_oyun");
+				String txt = oyunJs("document.body.innerText");
+				if (!txt.contains("Kendi araban")) fails.add("Oyunda kendi arabası yok: " + txt);
+				onMain(a -> {
+					YoldaGame.find(a).close();
+					return null;
+				});
+				me.aap.fermata.ui.view.YoldaOwnCar.use(ctx(), false);
+				if (me.aap.fermata.ui.view.YoldaCarArt.own(ctx()) || !me.aap.fermata.ui.view.YoldaOwnCar.has(ctx())) fails.add("Corolla'ya dönünce model durmalı, seçim kalkmalı");
+				me.aap.fermata.ui.view.YoldaOwnCar.use(ctx(), true);
+				me.aap.fermata.ui.view.YoldaOwnCar.remove(ctx());
+				if (me.aap.fermata.ui.view.YoldaOwnCar.has(ctx()) || me.aap.fermata.ui.view.YoldaCarArt.own(ctx())) fails.add("Silinen model duruyor");
+			}
+		} finally {
+			me.aap.fermata.ui.view.YoldaCarIntro.freezeForTest = -1;
+			YoldaRadar.ignoreGps = gps;
+			YoldaRadar.speed = -1;
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), me.aap.fermata.ui.view.YoldaGlass.CLASSIC);
 			me.aap.fermata.ui.view.YoldaCarArt.resetForTest(ctx());
 			shell("settings put global animator_duration_scale 0");
 		}

@@ -2208,7 +2208,8 @@ public final class YoldaMap extends View {
 		if (YoldaCarArt.isOn(getContext(), YoldaCarArt.MAP)) { // ok yerine araba; boyu okunkinden uzun, yolu kapatmayacak kadar dar
 			float cw = 40 * d, ch = cw * YoldaCarArt.ratio(getContext(), YoldaCarArt.TOP);
 			YoldaCarArt.draw(getContext(), c, YoldaCarArt.TOP, 0, ch * .56f, cw, 1);
-			for (int i = -1; i <= 1; i += 2) YoldaCarArt.glow(c, i * cw * .33f, ch * .27f, 8 * d, 8 * d, true, .55f);
+			if (YoldaCarArt.own(getContext())) YoldaCarArt.lamps(getContext(), c, YoldaCarArt.TOP, 0, ch * .56f, cw, true, .8f);
+			else for (int i = -1; i <= 1; i += 2) YoldaCarArt.glow(c, i * cw * .33f, ch * .27f, 8 * d, 8 * d, true, .55f);
 			c.restore();
 			return;
 		}

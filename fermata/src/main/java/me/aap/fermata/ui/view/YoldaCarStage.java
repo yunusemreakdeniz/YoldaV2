@@ -260,7 +260,7 @@ public final class YoldaCarStage extends FrameLayout {
 			measureCar(true);
 			float cw = car.width() * (1.10f - .10f * turn);
 			YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, car.centerX(), car.bottom, cw, turn);
-			YoldaCarArt.taillights(c, car.centerX(), car.bottom, cw, YoldaCarArt.ratio(ctx, YoldaCarArt.BACK), turn * (.62f + .55f * brake));
+			YoldaCarArt.taillights(ctx, c, car.centerX(), car.bottom, cw, turn * (.62f + .55f * brake));
 		}
 		if ((turn != (rear ? 1 : 0)) || (brake != wantBrake)) postInvalidateOnAnimation();
 		else if ((flashAt != 0) && (f <= 620)) postInvalidateDelayed(40);

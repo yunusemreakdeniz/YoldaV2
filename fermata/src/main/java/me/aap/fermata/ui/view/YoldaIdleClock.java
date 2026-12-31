@@ -1389,7 +1389,7 @@ public final class YoldaIdleClock extends View {
 				line(cv, day + ", " + date, x, y, w - l - dp(12), 17, !night, alpha(ink, 0.88f * k), Paint.Align.CENTER);
 				float foot = y + dp(12) + ch;
 				YoldaCarArt.draw(ctx, cv, night ? YoldaCarArt.NIGHT : YoldaCarArt.HERO, x, foot, cw, 1);
-				YoldaCarArt.headlights(cv, x, foot, cw, YoldaCarArt.ratio(ctx, YoldaCarArt.HERO), night ? .34f : .7f);
+				YoldaCarArt.headlights(ctx, cv, night ? YoldaCarArt.NIGHT : YoldaCarArt.HERO, x, foot, cw, night ? .34f : .7f);
 				if (now != null) line(cv, now, x, foot + dp(24), w - l - dp(12), 15, true, alpha(ink, 0.9f * k), Paint.Align.CENTER);
 				else if (slowPark != null) line(cv, slowPark, x, foot + dp(24), w - l - dp(12), 14, false, alpha(ink, 0.72f * k), Paint.Align.CENTER);
 			} else {

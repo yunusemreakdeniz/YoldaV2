@@ -32,7 +32,8 @@ import me.aap.fermata.ui.fragment.YoldaWeather;
  * "Arabam" açıkken açılış filmi, beş saniye: farın yakın planı (gündüz ışığı uyanır, farlar açılır), yandan ışığın çizdiği
  * hat, karşıdan ayna zeminde araba ve selam; sonra kararır, ana ekran belirir. Duran resimlerin yavaşça yaklaşmasıyla
  * kurulur, telefonu yormaz. Dokununca biter. Resimler arka planda hazırlanır; süre çizilen karelerle ilerler (takılınca
- * atlamaz), dokuz saniyede her durumda kapanır.
+ * atlamaz), dokuz saniyede her durumda kapanır. Kullanıcının kendi arabasında film kareleri yoktur: araba karanlıkta kenar
+ * ışığıyla belirir, farları yanar, selam verir.
  */
 @SuppressLint("ViewConstructor")
 public final class YoldaCarIntro extends View {
@@ -56,6 +57,7 @@ public final class YoldaCarIntro extends View {
 	private final Paint pic = new Paint(Paint.FILTER_BITMAP_FLAG), add = new Paint(Paint.FILTER_BITMAP_FLAG), flat = new Paint(Paint.DITHER_FLAG), ink = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Matrix m = new Matrix();
 	private final String hello, line;
+	private final boolean own;
 	private final float d;
 	/** Yakın: kare, gündüz ışığı, far; yan: kare; karşı: kare, far. Biten sahneninki bırakılır. */
 	private final Bitmap[] film = new Bitmap[6];
@@ -69,6 +71,7 @@ public final class YoldaCarIntro extends View {
 	public YoldaCarIntro(Context ctx) {
 		super(ctx);
 		d = ctx.getResources().getDisplayMetrics().density;
+		own = YoldaCarArt.own(ctx);
 		hello = hello(Calendar.getInstance().get(Calendar.HOUR_OF_DAY));
 		line = line();
 		setContentDescription(hello);
@@ -101,6 +104,12 @@ public final class YoldaCarIntro extends View {
 		YoldaCarMix.Look look = YoldaCarArt.look(ctx, 1, 1, 1), side = new YoldaCarMix.Look(look.rim(), 0, 1, 1, 1, 0); // yanda araba karanlıkta: yalnız ışığın rengi
 		new Thread(() -> {
 			try {
+				if (own) { // resimleri ekranlarla ortak: yalnız hazır olsunlar
+					YoldaCarArt.ratio(ctx, YoldaCarArt.NIGHT);
+					YoldaCarArt.ratio(ctx, YoldaCarArt.HERO);
+					ready = 3;
+					return;
+				}
 				put(0, YoldaCarMix.mix(ctx, R.drawable.yolda_film_yakin, R.drawable.yolda_film_yakin_k, look));
 				put(1, YoldaCarMix.load(ctx, R.drawable.yolda_film_yakin_gunduz, false));
 				put(2, YoldaCarMix.load(ctx, R.drawable.yolda_film_yakin_far, false));
@@ -188,7 +197,8 @@ public final class YoldaCarIntro extends View {
 		if (t < DARK) {
 			boolean tall = h > w;
 			float fit = w / W, fill = Math.max(fit, h / H);
-			if (t < NEAR) near(c, w, h, tall, fit, fill);
+			if (own) mine(c, w, h, tall);
+			else if (t < NEAR) near(c, w, h, tall, fit, fill);
 			else if (t < SIDE) side(c, w, h, tall, fit, fill);
 			else front(c, w, h, tall, fit, fill);
 			if (!tall) { // sinema çerçevesi
@@ -204,6 +214,20 @@ public final class YoldaCarIntro extends View {
 			}
 		}
 		postInvalidateOnAnimation();
+	}
+
+	/** Kendi arabası: karanlıkta kenar ışığı, iki selektör, yanan farlar ve selam; araba yavaşça yaklaşır. */
+	private void mine(Canvas c, int w, int h, boolean tall) {
+		Context ctx = getContext();
+		float q = YoldaCarArt.ratio(ctx, YoldaCarArt.HERO), z = .94f + .10f * t / DARK;
+		float cw = (tall ? (w * .92f) : Math.min(w * .54f, h * .56f / q)) * z, cx = w * (tall ? .5f : .66f), bottom = h * (tall ? .50f : .72f);
+		float lit = part(1180, 1560), edge = part(60, 700) * (1 - lit * .6f);
+		boolean blink = ((t > 860) && (t < 930)) || ((t > 1000) && (t < 1070));
+		if (lit < 1) YoldaCarArt.draw(ctx, c, YoldaCarArt.NIGHT, cx, bottom, cw, edge);
+		YoldaCarArt.podium(ctx, c, cx, bottom, cw, lit, .9f);
+		if (blink) YoldaCarArt.headlights(ctx, c, YoldaCarArt.NIGHT, cx, bottom, cw, 1.3f);
+		float say = part(1640, 1820) * (1 - part(2660, 2800));
+		if (say > 0) greet(c, w, h, tall, tall ? (w * .88f) : (cx - cw / 2 - w * .06f - 10 * d), bottom + cw * q * .16f, say);
 	}
 
 	private void near(Canvas c, int w, int h, boolean tall, float fit, float fill) {
@@ -264,7 +288,12 @@ public final class YoldaCarIntro extends View {
 		}
 		float say = part(1840, 2000) * (1 - part(2660, 2800));
 		if (say <= 0) return;
-		float room = tall ? (w * .88f) : (cx - CAR_W * W * s / 2 - w * .06f - 10 * d), size = tall ? (w * .095f) : Math.min(h * .115f, w * .044f);
+		greet(c, w, h, tall, tall ? (w * .88f) : (cx - CAR_W * W * s / 2 - w * .06f - 10 * d), foot, say);
+	}
+
+	/** Selam ve altında hava; {@code foot}: dikey ekranda arabanın bittiği yer. */
+	private void greet(Canvas c, int w, int h, boolean tall, float room, float foot, float say) {
+		float size = tall ? (w * .095f) : Math.min(h * .115f, w * .044f);
 		ink.setTypeface(Typeface.DEFAULT_BOLD);
 		ink.setTextSize(size);
 		float tw = ink.measureText(hello);

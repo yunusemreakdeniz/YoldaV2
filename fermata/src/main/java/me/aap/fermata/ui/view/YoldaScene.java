@@ -594,6 +594,10 @@ public final class YoldaScene extends Drawable {
 			if (!my) return;
 			YoldaCarArt.draw(ctx, c, YoldaCarArt.FRONT, 0, 68, 168, behind ? .5f : 1);
 			double fr = .55 + .2 * sin(t * 1.3); // farların nefesi
+			if (YoldaCarArt.own(ctx)) {
+				YoldaCarArt.headlights(ctx, c, YoldaCarArt.FRONT, 0, 68, 168, (float) fr * (behind ? .5f : 1));
+				return;
+			}
 			glow(-26, 26, 15, 0xFFE8F2FF, fr);
 			glow(-73, 24, 9, 0xFFE8F2FF, fr * .7);
 			return;
@@ -621,7 +625,7 @@ public final class YoldaScene extends Drawable {
 				float a = behind ? .5f : 1;
 				float x = behind ? 31 : 40, y = behind ? 26 : 64, w = behind ? 42 : 62; // dar kartta alttaki düğmenin arkasında kalmasın
 				YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, x, y, w, a);
-				YoldaCarArt.taillights(c, x, y, w, YoldaCarArt.ratio(ctx, YoldaCarArt.BACK), (float) (.5 + .2 * sin(t * 1.4)) * a);
+				YoldaCarArt.taillights(ctx, c, x, y, w, (float) (.5 + .2 * sin(t * 1.4)) * a);
 			}
 			return;
 		}
@@ -830,7 +834,8 @@ public final class YoldaScene extends Drawable {
 			if (YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS)) {
 				double x = 37 + 3 * sin(t * .7);
 				YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, (float) x, (float) (62 + .5 * sin(t * 5)), 56, 1); // öteki kartlardaki araba
-				for (int e = -1; e <= 1; e += 2) glow(x + e * 21, 42, 11, 0xFFFF3B3B, .55);
+				if (YoldaCarArt.own(ctx)) YoldaCarArt.taillights(ctx, c, (float) x, (float) (62 + .5 * sin(t * 5)), 56, .7f);
+				else for (int e = -1; e <= 1; e += 2) glow(x + e * 21, 42, 11, 0xFFFF3B3B, .55);
 				return;
 			}
 			double x = 24 + 5 * sin(t * .7), y = 40 + .8 * sin(t * 5);
@@ -1083,7 +1088,8 @@ public final class YoldaScene extends Drawable {
 			boolean my = YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS);
 			if (my && (headH > 0)) { // başlıktaki küçük yer: harita sığmıyor, iğnesi kartın üst kenarında kesiliyordu
 				YoldaCarArt.draw(ctx, c, YoldaCarArt.SIDE, 0, 46, 200, 1);
-				glow(72, 6, 15, 0xFFE8F2FF, .5 + .2 * sin(t * 1.3));
+				if (YoldaCarArt.own(ctx)) YoldaCarArt.headlights(ctx, c, YoldaCarArt.SIDE, 0, 46, 200, (float) (.7 + .2 * sin(t * 1.3)));
+				else glow(72, 6, 15, 0xFFE8F2FF, .5 + .2 * sin(t * 1.3));
 				return;
 			}
 			push(0, my ? -22 : 0, 0, my ? .94 : 1);
@@ -1119,7 +1125,8 @@ public final class YoldaScene extends Drawable {
 			pop();
 			if (!my) return;
 			YoldaCarArt.draw(ctx, c, YoldaCarArt.SIDE, -8, 66, 160, behind ? .5f : 1);
-			glow(50, 34, 13, 0xFFE8F2FF, .5 + .2 * sin(t * 1.3));
+			if (YoldaCarArt.own(ctx)) YoldaCarArt.headlights(ctx, c, YoldaCarArt.SIDE, -8, 66, 160, (float) (.7 + .2 * sin(t * 1.3)) * (behind ? .5f : 1));
+			else glow(50, 34, 13, 0xFFE8F2FF, .5 + .2 * sin(t * 1.3));
 			return;
 		}
 		if (s.equals("status")) { // telefon ve çevresinde pil halkası
@@ -1219,7 +1226,7 @@ public final class YoldaScene extends Drawable {
 				float a = 1;
 				if (tile || (headH > 0)) { // küçük yerde yalnız araba
 					YoldaCarArt.draw(ctx, c, YoldaCarArt.HERO, 0, 50, 176, a);
-					YoldaCarArt.headlights(c, 0, 50, 176, YoldaCarArt.ratio(ctx, YoldaCarArt.HERO), (float) (.55 + .2 * sin(t * 1.3)) * a);
+					YoldaCarArt.headlights(ctx, c, YoldaCarArt.HERO, 0, 50, 176, (float) (.55 + .2 * sin(t * 1.3)) * a);
 					return;
 				}
 				double up = 30 + 7 * sin(t * .5), top = 58 - up;

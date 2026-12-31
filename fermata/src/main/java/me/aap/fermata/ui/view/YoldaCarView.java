@@ -26,6 +26,6 @@ public final class YoldaCarView extends View {
 		float q = YoldaCarArt.ratio(getContext(), art), cw = Math.min(getWidth(), getHeight() / q), cx = end ? (getWidth() - cw / 2) : (getWidth() / 2f);
 		float bottom = (getHeight() + cw * q) / 2;
 		YoldaCarArt.draw(getContext(), c, art, cx, bottom, cw, 1);
-		if (lights) YoldaCarArt.headlights(c, cx, bottom, cw, q, .8f);
+		if (lights) YoldaCarArt.headlights(getContext(), c, art, cx, bottom, cw, .8f);
 	}
 }

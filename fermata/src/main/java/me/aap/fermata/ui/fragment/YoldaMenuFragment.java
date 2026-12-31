@@ -41,6 +41,7 @@ import me.aap.fermata.ui.view.YoldaIdleClock;
 import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaMotion;
 import me.aap.fermata.ui.view.YoldaOne;
+import me.aap.fermata.ui.view.YoldaOwnCar;
 import me.aap.fermata.ui.view.YoldaPane;
 import me.aap.fermata.ui.view.YoldaStyle;
 import me.aap.fermata.ui.view.YoldaThemePicker;
@@ -55,7 +56,8 @@ import me.aap.utils.ui.fragment.ActivityFragment;
 public class YoldaMenuFragment extends MainActivityFragment {
 	/** Bölümler. */
 	public static final String HOME = "", LOOK = "gorunum", VOICE = "ses", PLAY = "oynatma", CAR = "arac", ACCOUNTS = "hesaplar",
-			REPAIR = "onarim", NEWS = "yenilikler", ABOUT = "hakkinda", PRIVACY = "gizlilik", LICENSES = "lisans", PICK = "secim", LOG = "gunluk", FORM = "giris", MYCAR = "arabam";
+			REPAIR = "onarim", NEWS = "yenilikler", ABOUT = "hakkinda", PRIVACY = "gizlilik", LICENSES = "lisans", PICK = "secim", LOG = "gunluk", FORM = "giris", MYCAR = "arabam",
+			CARLOOK = "araba_renk", CARPLACES = "araba_yer", OWNCAR = "araba_ekle";
 	static final String SOURCE = "https://github.com/yunusemreakdeniz/YoldaV2";
 	private static final int GOOD = 0xFF9BE3B0, WARN = 0xFFFFC46B;
 
@@ -174,6 +176,8 @@ public class YoldaMenuFragment extends MainActivityFragment {
 	@Override
 	public boolean onBackPressed() {
 		if (HOME.equals(page) || (root == null)) return super.onBackPressed();
+		YoldaCarWorkshop w = OWNCAR.equals(page) ? YoldaCarWorkshop.find(root) : null;
+		if ((w != null) && w.back()) return true;
 		back();
 		return true;
 	}
@@ -258,6 +262,9 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		switch (page) {
 			case LOOK -> group(ctx, "Görünüm", look(ctx, a));
 			case MYCAR -> myCar(ctx, a);
+			case CARLOOK -> carLook(ctx, a);
+			case CARPLACES -> carPlaces(ctx, a);
+			case OWNCAR -> workshop(ctx);
 			case VOICE -> group(ctx, "Ses ve asistan", voice(ctx, a));
 			case PLAY -> group(ctx, "Oynatma", play(ctx, a));
 			case CAR -> group(ctx, "Araç", car(ctx, a));
@@ -656,7 +663,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 				YoldaStyle.invalidateBackdrop();
 			}));
 		boolean my = YoldaCarArt.isOn(ctx);
-		l.add(line(ctx, R.drawable.yi_car, 0, "Arabam", my ? ("Açık · " + YoldaCarArt.COLORS[YoldaCarArt.color(ctx)].toLowerCase(new Locale("tr")) + " · " + YoldaCarArt.plate(ctx))
+		l.add(line(ctx, R.drawable.yi_car, 0, "Arabam", my ? YoldaOwnCar.active(ctx) ? ("Açık · " + YoldaOwnCar.name(ctx)) : ("Açık · " + YoldaCarArt.COLORS[YoldaCarArt.color(ctx)].toLowerCase(new Locale("tr")) + " · " + YoldaCarArt.plate(ctx))
 				: "Kapalı · araban ekranlarda görünsün", null, v -> go(MYCAR)));
 		int idle = YoldaIdleClock.minutes(ctx);
 		l.add(line(ctx, R.drawable.yi_clock, 0, "Bekleme saati", (idle == 0) ? "Kapalı" : (idle + " dakika dokunulmazsa · "
@@ -669,10 +676,9 @@ public class YoldaMenuFragment extends MainActivityFragment {
 
 	// ---- Arabam ----
 
-	/** Solda arabanın önizlemesi, boyası ve plakası; sağda görüneceği yerler. Seçilen hemen önizlemede görünür. */
+	/** Hangi araba görünsün: hazır gelen Corolla ya da kullanıcının kendi modeli. Dokunulan seçilir. */
 	private void myCar(Context ctx, MainActivityDelegate a) {
-		YoldaStyle.Theme t = YoldaKit.theme(ctx);
-		boolean my = YoldaCarArt.isOn(ctx);
+		boolean my = YoldaCarArt.isOn(ctx), has = YoldaOwnCar.has(ctx), own = YoldaOwnCar.active(ctx);
 		FrameLayout sw = new FrameLayout(ctx); // anahtarın dokunma alanı 48 dp
 		sw.addView(YoldaStyle.toggleSwitch(ctx, my, YoldaKit.accent(ctx)), new FrameLayout.LayoutParams(dp(52), dp(30), Gravity.CENTER));
 		sw.setLayoutParams(new LinearLayout.LayoutParams(dp(64), dp(48)));
@@ -684,48 +690,215 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			render();
 			if (!my) a.playCarHello(); // açılınca karşılama hemen görülsün
 		});
-		LinearLayout[] p = YoldaKit.split(root, ctx, YoldaKit.header(ctx, "Arabam", "Toyota Corolla sedan", sw), .5f, .5f);
-		LinearLayout l = p[0];
-		int sh = ctx.getResources().getConfiguration().screenHeightDp;
-		boolean side = YoldaPane.wanted(ctx) && (ctx.getResources().getConfiguration().screenWidthDp >= 720);
-		l.addView(new me.aap.fermata.ui.view.YoldaCarPodium(ctx, my), new LinearLayout.LayoutParams(-1, dp(side ? Math.max(120, Math.min(300, sh - 236)) : 190)));
-		LinearLayout cs = YoldaKit.hbox(ctx);
-		for (int i = 0; i < YoldaCarArt.COLORS.length; i++) cs.addView(swatch(ctx, i), new LinearLayout.LayoutParams(0, -2, 1f));
-		l.addView(cs, top(4));
-		l.addView(plateRow(ctx), top(6));
-		LinearLayout r = p[1];
-		if (!my) {
-			TextView n = YoldaKit.text(ctx, "Açınca araban açılışta seni karşılar, ana ekranda sahnesinde durur, haritada ok yerine gider. Herkes Corolla kullanmıyor, onun için kapalı gelir.",
-					15, false, t.muted);
-			YoldaKit.add(r, n, 0);
-			LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-2, dp(48));
-			wp.topMargin = dp(14);
-			r.addView(YoldaKit.pill(ctx, "Karşılamayı izle", YoldaKit.Kind.GHOST, R.drawable.yi_play, v -> a.watchCarHello()), wp);
+		LinearLayout col = YoldaKit.page(root, ctx);
+		col.addView(YoldaKit.header(ctx, "Arabam", my ? "Hangi araba görünsün" : "Kapalı", sw));
+		if (!my) YoldaKit.add(col, YoldaKit.text(ctx, "Açınca araban açılışta seni karşılar, ana ekranda sahnesinde durur, haritada ok yerine gider.", 15, false, YoldaKit.theme(ctx).muted), 6);
+		LinearLayout two = YoldaKit.hbox(ctx);
+		two.addView(carTile(ctx, "Toyota Corolla", "Hazır gelen", YoldaCarArt.thumb(ctx, false), !own, v -> choose(ctx, a, false)), new LinearLayout.LayoutParams(0, -1, 1f));
+		LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -1, 1f);
+		rp.leftMargin = dp(12);
+		two.addView(has ? carTile(ctx, YoldaOwnCar.name(ctx), "Kendi araban", YoldaCarArt.thumb(ctx, true), own, v -> choose(ctx, a, true)) : addTile(ctx, a), rp);
+		YoldaKit.add(col, two, 10);
+		if (carBad != null) YoldaKit.add(col, YoldaKit.text(ctx, carBad, 14, false, WARN), 10);
+		LinearLayout go = YoldaKit.hbox(ctx);
+		go.addView(wide(ctx, own ? "Renk ve model" : "Renk ve plaka", v -> go(CARLOOK)), new LinearLayout.LayoutParams(0, dp(52), 1f));
+		LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(0, dp(52), 1f);
+		gp.leftMargin = dp(12);
+		go.addView(wide(ctx, "Nerede görünsün", v -> go(CARPLACES)), gp);
+		YoldaKit.add(col, go, 14);
+	}
+
+	private TextView wide(Context ctx, String name, View.OnClickListener click) {
+		TextView b = YoldaKit.pill(ctx, name, YoldaKit.Kind.GHOST, 0, click);
+		b.setPadding(dp(8), 0, dp(8), 0);
+		return b;
+	}
+
+	private void choose(Context ctx, MainActivityDelegate a, boolean own) {
+		boolean was = YoldaCarArt.isOn(ctx);
+		YoldaOwnCar.use(ctx, own);
+		if (!was) YoldaCarArt.set(ctx, true);
+		render();
+		if (!was) a.playCarHello();
+	}
+
+	private int tileHeight(Context ctx) {
+		android.content.res.Configuration g = ctx.getResources().getConfiguration();
+		return dp((g.screenWidthDp < 600) ? 190 : Math.max(168, Math.min(300, g.screenHeightDp - 196)));
+	}
+
+	private LinearLayout tile(Context ctx, String name, String say, boolean on, View.OnClickListener click) {
+		LinearLayout b = YoldaKit.vbox(ctx);
+		b.setPadding(dp(14), dp(10), dp(14), dp(12));
+		b.setMinimumHeight(tileHeight(ctx));
+		android.graphics.drawable.GradientDrawable g = (android.graphics.drawable.GradientDrawable) YoldaKit.fill(ctx, on ? ((YoldaKit.accent(ctx) & 0xFFFFFF) | 0x2E000000) : 0x12FFFFFF, 22);
+		if (on) g.setStroke(dp(2), YoldaKit.accent(ctx));
+		else g.setStroke(dp(1), 0x33FFFFFF);
+		b.setBackground(g);
+		b.setClickable(true);
+		b.setFocusable(true);
+		b.setContentDescription(name + ", " + say + (on ? ", seçili" : ""));
+		b.setOnClickListener(v -> {
+			YoldaStyle.haptic(v);
+			click.onClick(v);
+		});
+		return b;
+	}
+
+	private View carTile(Context ctx, String name, String say, @Nullable android.graphics.Bitmap art, boolean on, View.OnClickListener click) {
+		LinearLayout b = tile(ctx, name, say, on, click);
+		ImageView iv = new ImageView(ctx);
+		iv.setImageBitmap(art);
+		iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		iv.setAlpha(on ? 1f : .72f);
+		b.addView(iv, new LinearLayout.LayoutParams(-1, 0, 1f));
+		TextView n = YoldaKit.text(ctx, name, 16, true, YoldaKit.theme(ctx).ink), s = YoldaKit.text(ctx, say, 13, false, YoldaKit.theme(ctx).muted);
+		n.setMaxLines(2);
+		b.addView(n, top(6));
+		b.addView(s);
+		return b;
+	}
+
+	/** Kesik çizgili boş yer: dokununca telefonun dosya seçicisi açılır. */
+	private View addTile(Context ctx, MainActivityDelegate a) {
+		LinearLayout b = tile(ctx, "Kendi arabanı ekle", "3B dosya seç", false, v -> pickCar(a));
+		android.graphics.drawable.GradientDrawable g = (android.graphics.drawable.GradientDrawable) YoldaKit.fill(ctx, 0x0CFFFFFF, 22);
+		g.setStroke(dp(1.5f), 0x73FFFFFF, dp(6), dp(5));
+		b.setBackground(g);
+		b.setGravity(Gravity.CENTER);
+		b.addView(roundIcon(ctx, R.drawable.yi_add, 0, 52), new LinearLayout.LayoutParams(dp(52), dp(52)));
+		TextView n = YoldaKit.text(ctx, "Kendi arabanı ekle", 16, true, YoldaKit.theme(ctx).ink), s = YoldaKit.text(ctx, picking ? "Model okunuyor…" : "3B dosya (GLB) seç, 40 MB'a kadar", 13, false, YoldaKit.theme(ctx).muted);
+		n.setGravity(Gravity.CENTER);
+		s.setGravity(Gravity.CENTER);
+		b.addView(n, top(10));
+		b.addView(s, top(2));
+		return b;
+	}
+
+	private static boolean picking;
+	/** Son seçilen dosya neden olmadı; sayfada yazar, yeni seçimde kalkar. */
+	@Nullable
+	private static String carBad;
+
+	/** Telefonun dosya seçicisi; seçilen dosya arka planda kopyalanıp denetlenir, uygunsa hazırlama sayfası açılır. */
+	private void pickCar(MainActivityDelegate a) {
+		Context ctx = a.getContext();
+		if (a.isCarActivity()) {
+			YoldaStyle.toast(ctx, "Arabanı telefonda ekle: Ayarlar, Görünüm, Arabam");
 			return;
 		}
+		if (picking) return;
+		a.startActivityForResult(() -> new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")).onCompletion((d, err) -> {
+			android.net.Uri u = (d == null) ? null : d.getData();
+			if (err != null) YoldaStyle.toast(ctx, "Dosya seçici açılmadı");
+			if (u == null) return;
+			picking = true;
+			carBad = null;
+			if (isAdded()) render();
+			new Thread(() -> {
+				String bad = YoldaOwnCar.pick(ctx.getApplicationContext(), u);
+				a.getHandler().post(() -> {
+					picking = false;
+					if (bad != null) {
+						YoldaLog.add("Kendi araban: dosya olmadı: " + bad);
+						carBad = bad;
+						if (isAdded() && (MYCAR.equals(page) || CARLOOK.equals(page))) {
+							if (CARLOOK.equals(page)) back();
+							else render();
+						} else YoldaStyle.toast(ctx, bad);
+					} else openWorkshop(a, false);
+				});
+			}, "yolda-araba-ekle").start();
+		});
+	}
+
+	private static boolean carEdit;
+
+	/** Hazırlama sayfası; {@code edit}: eklenmiş arabanın yönü ve ışıkları yeniden düzeltilir. */
+	static void openWorkshop(MainActivityDelegate a, boolean edit) {
+		carEdit = edit;
+		YoldaCarWorkshop.forget();
+		if ((a.getActiveFragment() instanceof YoldaMenuFragment f) && (f.root != null) && f.isAdded()) {
+			if (OWNCAR.equals(f.page)) f.render();
+			else f.go(OWNCAR);
+		} else open(a, OWNCAR);
+	}
+
+	private void workshop(Context ctx) {
+		YoldaStyle.applyScreenBackground(root, YoldaKit.theme(ctx));
+		root.addView(new YoldaCarWorkshop(ctx, carEdit, () -> {
+			if (!isAdded() || !OWNCAR.equals(page)) return;
+			page = MYCAR;
+			trail.clear();
+			trail.push(HOME);
+			trail.push(LOOK);
+			turn(MYCAR);
+		}), new FrameLayout.LayoutParams(-1, -1));
+	}
+
+	/** Solda önizleme ve boyalar; sağda Corolla'nın plakası ya da kendi modelinin işleri. */
+	private void carLook(Context ctx, MainActivityDelegate a) {
+		boolean own = YoldaOwnCar.active(ctx), paint = !own || YoldaOwnCar.paintable(ctx);
+		LinearLayout[] p = YoldaKit.split(root, ctx, YoldaKit.header(ctx, own ? "Renk ve model" : "Renk ve plaka", own ? YoldaOwnCar.name(ctx) : "Toyota Corolla sedan"), .5f, .5f);
+		LinearLayout l = p[0], r = p[1];
+		int sh = ctx.getResources().getConfiguration().screenHeightDp;
+		boolean side = YoldaPane.wanted(ctx) && (ctx.getResources().getConfiguration().screenWidthDp >= 720);
+		l.addView(new me.aap.fermata.ui.view.YoldaCarPodium(ctx, true), new LinearLayout.LayoutParams(-1, dp(side ? Math.max(120, Math.min(300, sh - (paint ? 178 : 110))) : 190)));
+		if (paint) {
+			LinearLayout cs = YoldaKit.hbox(ctx);
+			for (int i = own ? -1 : 0; i < YoldaCarArt.COLORS.length; i++) cs.addView(swatch(ctx, i, own), new LinearLayout.LayoutParams(0, -2, 1f));
+			l.addView(cs, top(4));
+		}
+		if (!own) {
+			YoldaKit.add(r, plateRow(ctx), 0);
+			YoldaKit.add(r, YoldaKit.text(ctx, "Plaka oyundaki arabada da görünür. Yalnız bu telefonda durur.", 13, false, YoldaKit.theme(ctx).muted), 8);
+			return;
+		}
+		List<View> rows = new ArrayList<>();
+		rows.add(line(ctx, R.drawable.yi_edit, 0, "Adı", YoldaOwnCar.name(ctx), null, v -> write(new Form("Arabanın adı", "Ayarlarda ve oyunun garajında görünür.", null, false, new String[]{"Adı"},
+				new String[]{"Örnek: Doblo"}, new String[]{YoldaOwnCar.name(ctx)}, "Kaydet", x -> {
+			YoldaOwnCar.setName(ctx, x[0]);
+			return !x[0].trim().isEmpty();
+		}, null))));
+		if (!a.isCarActivity()) {
+			rows.add(line(ctx, R.drawable.yi_spark, 0, "Yönünü ve ışıklarını düzelt", "Önü, boyu, farları, stopları", null, v -> openWorkshop(a, true)));
+			rows.add(line(ctx, R.drawable.yi_refresh, 0, "Başka model seç", "Yerine yenisi gelir", null, v -> pickCar(a)));
+		}
+		rows.add(line(ctx, R.drawable.yi_close, 0, "Modeli sil", "Corolla'ya dönülür", null, v -> a.createDialogBuilder(ctx).setTitle("Kendi araban silinsin mi?")
+				.setMessage("Model ve resimleri bu telefondan silinir.").setPositiveButton("Sil", (d, w) -> {
+					YoldaOwnCar.remove(ctx);
+					if (isAdded() && CARLOOK.equals(page)) back();
+				}).setNegativeButton("Vazgeç", null).show()));
+		YoldaKit.add(r, YoldaKit.list(ctx, rows), 0);
+		if (!paint) YoldaKit.add(r, YoldaKit.text(ctx, "Bu modelde boya ayrı durmuyor, kendi rengiyle görünür.", 13, false, YoldaKit.theme(ctx).muted), 8);
+	}
+
+	/** Arabanın görüneceği yerler ve karşılamanın örneği. */
+	private void carPlaces(Context ctx, MainActivityDelegate a) {
 		String[][] at = {{"Açılışta", "Kısa film, sonra ana ekran"}, {"Ana ekranda", "Tek Cam'da, bir şey çalmıyorken"}, {"Haritada", "Ok yerine araban gider"},
 				{"Kartlarda", "Sürüş, Bakım, Yakıt, Park"}, {"Bekleme saatinde", "Gece yalnız farları seçilir"}};
 		int[] ic = {R.drawable.yi_spark, R.drawable.yi_home_fill, R.drawable.yi_nav, R.drawable.yi_grid, R.drawable.yi_clock};
+		LinearLayout col = YoldaKit.page(root, ctx);
+		col.addView(YoldaKit.header(ctx, "Nerede görünsün", YoldaCarArt.isOn(ctx) ? null : "Arabam kapalı: açınca seçtiklerin görünür",
+				YoldaKit.pill(ctx, "Karşılamayı izle", YoldaKit.Kind.GHOST, R.drawable.yi_play, v -> a.watchCarHello())));
 		List<View> rows = new ArrayList<>();
 		for (int i = 0; i < at.length; i++) {
 			int w = i;
 			boolean v = YoldaCarArt.chosen(ctx, w);
 			rows.add(flip(ctx, ic[i], at[i][0], at[i][1], v, () -> YoldaCarArt.set(ctx, w, !v)));
 		}
-		YoldaKit.add(r, YoldaKit.list(ctx, rows), 0);
-		LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-2, dp(48));
-		wp.topMargin = dp(12);
-		r.addView(YoldaKit.pill(ctx, "Karşılamayı izle", YoldaKit.Kind.GHOST, R.drawable.yi_play, v -> a.watchCarHello()), wp);
+		YoldaKit.add(col, YoldaKit.list(ctx, rows), 10);
 	}
 
 	/** Boya düğmesi: parlak yuvarlak ve adı; seçili olanın çevresinde halka. */
-	private View swatch(Context ctx, int i) {
-		boolean on = i == YoldaCarArt.color(ctx);
+	private View swatch(Context ctx, int i, boolean own) {
+		boolean on = i == (own ? YoldaOwnCar.color(ctx) : YoldaCarArt.color(ctx));
+		String name = (i < 0) ? "Kendi" : YoldaCarArt.COLORS[i];
 		LinearLayout b = YoldaKit.vbox(ctx);
 		b.setGravity(Gravity.CENTER_HORIZONTAL);
 		b.setPadding(0, dp(4), 0, dp(4));
 		b.setMinimumHeight(dp(60));
-		int ring = YoldaKit.accent(ctx), c = YoldaCarArt.SWATCH[i], light = YoldaKokpitPalette.blend(c, 0xFFFFFFFF, .55f), dark = YoldaKokpitPalette.blend(c, 0xFF000000, .35f);
+		int ring = YoldaKit.accent(ctx), c = (i < 0) ? 0xFF9AA3AD : YoldaCarArt.SWATCH[i], light = YoldaKokpitPalette.blend(c, 0xFFFFFFFF, .55f), dark = YoldaKokpitPalette.blend(c, 0xFF000000, .35f);
 		View dot = new View(ctx) {
 			private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
@@ -733,7 +906,8 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			protected void onDraw(@NonNull android.graphics.Canvas cv) {
 				float r = getWidth() / 2f, d = dp(1);
 				p.setStyle(android.graphics.Paint.Style.FILL);
-				p.setShader(new android.graphics.RadialGradient(r * .72f, r * .62f, r * 1.2f, new int[]{light, c, dark}, new float[]{0, .45f, 1}, android.graphics.Shader.TileMode.CLAMP));
+				if (i < 0) p.setShader(new android.graphics.SweepGradient(r, r, new int[]{0xFFE4E7E9, 0xFF1F4F86, 0xFF8F1420, 0xFF8B9298, 0xFFE4E7E9}, null)); // modelin kendi rengi
+				else p.setShader(new android.graphics.RadialGradient(r * .72f, r * .62f, r * 1.2f, new int[]{light, c, dark}, new float[]{0, .45f, 1}, android.graphics.Shader.TileMode.CLAMP));
 				cv.drawCircle(r, r, r - 5 * d, p);
 				p.setShader(null);
 				p.setStyle(android.graphics.Paint.Style.STROKE);
@@ -743,15 +917,16 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			}
 		};
 		b.addView(dot, new LinearLayout.LayoutParams(dp(36), dp(36)));
-		TextView n = YoldaKit.text(ctx, YoldaCarArt.COLORS[i], 12.5f, on, on ? YoldaKit.theme(ctx).ink : YoldaKit.theme(ctx).muted);
+		TextView n = YoldaKit.text(ctx, name, 12.5f, on, on ? YoldaKit.theme(ctx).ink : YoldaKit.theme(ctx).muted);
 		LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2);
 		np.topMargin = dp(3);
 		b.addView(n, np);
 		b.setFocusable(true);
-		b.setContentDescription(YoldaCarArt.COLORS[i] + (on ? ", seçili" : ""));
+		b.setContentDescription(((i < 0) ? "Modelin kendi rengi" : name) + (on ? ", seçili" : ""));
 		b.setOnClickListener(v -> {
 			YoldaStyle.haptic(v);
-			YoldaCarArt.setColor(ctx, i);
+			if (own) YoldaOwnCar.setColor(ctx, i);
+			else YoldaCarArt.setColor(ctx, i);
 			render();
 		});
 		return b;
@@ -780,7 +955,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		row.addView(pl, new LinearLayout.LayoutParams(-2, dp(42)));
 		LinearLayout tl = YoldaKit.vbox(ctx);
 		tl.addView(YoldaKit.text(ctx, "Plaka", 15, true, YoldaKit.theme(ctx).ink));
-		tl.addView(YoldaKit.text(ctx, saved.isEmpty() ? "Değiştir" : "Değiştir", 13, false, YoldaKit.theme(ctx).muted));
+		tl.addView(YoldaKit.text(ctx, "Değiştir", 13, false, YoldaKit.theme(ctx).muted));
 		LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1f);
 		tp.leftMargin = dp(12);
 		row.addView(tl, tp);
