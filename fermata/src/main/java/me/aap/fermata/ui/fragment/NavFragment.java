@@ -3454,7 +3454,7 @@ public class NavFragment extends MainActivityFragment {
 	private void thereCard(Context ctx, boolean on) {
 		if ((turnBox == null) || !(turnBox.getParent() instanceof LinearLayout col)) return;
 		YoldaGuide.Summary s = on ? YoldaGuide.summary() : null;
-		int w = col.getWidth(), room = root.getHeight() - header() - footer() - lowH(60) - gap() * 2 - (wide() ? 0 : (dp(sideSize()) + gap()));
+		int w = (col.getWidth() > 0) ? col.getWidth() : col.getLayoutParams().width, room = root.getHeight() - header() - footer() - lowH(60) - gap() * 2 - (wide() ? 0 : (dp(sideSize()) + gap()));
 		if ((s == null) || (w < dp(230)) || (room < dp(150)) || !me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx, me.aap.fermata.ui.view.YoldaCarArt.CARDS)) {
 			if (thereBox != null) col.removeView(thereBox);
 			thereBox = null;
