@@ -21,12 +21,22 @@ public final class YoldaPlayHistory {
 	private static final java.util.Set<String> GENERIC = java.util.Set.of("index", "playlist", "master", "manifest",
 			"live", "stream", "chunklist", "play", "video", "audio", "watch", "mono", "stereo");
 
+	static final String NAMELESS = "Adsız kayıt";
+	private static final java.util.regex.Pattern CODE = java.util.regex.Pattern.compile(
+			"(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?=(?:[^0-9]*[0-9]){4})(?=[^a-f]*[a-f])[0-9a-f]{20,}|[0-9]{16,}");
+
+	/** Ad değil, makinenin verdiği kod mu ("9f1c2e7a-…", uzun onaltılık dizi)? Uzantısı varsa ona bakılmaz. */
+	static boolean isCode(String s) {
+		java.util.regex.Matcher m = MEDIA_EXT.matcher(s);
+		return CODE.matcher(m.matches() ? m.group(1) : s).matches();
+	}
+
 	/** Gösterilecek ad: düzgün ad olduğu gibi; adres ise dosya adı (uzantısız) ya da site adı. */
 	static String displayName(@Nullable String name, @Nullable String url) {
 		String n = (name == null) ? "" : name.trim();
-		if (!n.isEmpty() && !looksLikeUrl(n)) return n;
-		String u = !n.isEmpty() ? n : ((url == null) ? "" : url.trim());
-		if (u.isEmpty()) return n;
+		if (!n.isEmpty() && !looksLikeUrl(n) && !isCode(n)) return n;
+		String u = looksLikeUrl(n) ? n : ((url == null) ? "" : url.trim());
+		if (u.isEmpty()) return isCode(n) ? NAMELESS : n;
 		int sch = u.indexOf("://");
 		String rest = (sch >= 0) ? u.substring(sch + 3) : u;
 		int cut = indexOfAny(rest, "?#");
@@ -48,8 +58,8 @@ public final class YoldaPlayHistory {
 		int dot = seg.lastIndexOf('.');
 		if (dot > 0) seg = seg.substring(0, dot);
 		seg = seg.replace('_', ' ').trim();
-		if ((seg.length() < 2) || GENERIC.contains(seg.toLowerCase(java.util.Locale.ROOT)))
-			return host.isEmpty() ? n : host;
+		if ((seg.length() < 2) || GENERIC.contains(seg.toLowerCase(java.util.Locale.ROOT)) || isCode(seg))
+			return !host.isEmpty() ? host : (isCode(n) || isCode(seg)) ? NAMELESS : n;
 		return seg;
 	}
 
@@ -60,7 +70,7 @@ public final class YoldaPlayHistory {
 	public static String cleanTitle(@Nullable String title) {
 		if (title == null) return null;
 		String t = title.trim();
-		if (looksLikeUrl(t)) return displayName(t, null);
+		if (looksLikeUrl(t) || isCode(t)) return displayName(t, null);
 		java.util.regex.Matcher m = MEDIA_EXT.matcher(t);
 		if (m.matches() && (t.indexOf(' ') < 0)) return m.group(1).replace('_', ' ').trim();
 		return t;

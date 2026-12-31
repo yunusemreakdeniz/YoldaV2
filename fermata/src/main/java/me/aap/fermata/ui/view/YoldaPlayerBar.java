@@ -454,7 +454,7 @@ public class YoldaPlayerBar extends FrameLayout implements MediaSessionCallback.
 		if (isYoutubeItem(pi)) {
 			return ((md != null) && !TextUtils.isEmpty(md.getTitle())) ? md.getTitle() : "YouTube";
 		}
-		return pi.getName();
+		return me.aap.fermata.ui.fragment.YoldaPlayHistory.cleanTitle(pi.getName()); // dosya adı kodsa ya da adresse okunur ad
 	}
 
 	public static boolean isYoutube(MediaSessionCallback cb) {

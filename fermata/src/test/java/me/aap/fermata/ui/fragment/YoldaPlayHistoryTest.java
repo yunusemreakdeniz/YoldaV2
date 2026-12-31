@@ -62,6 +62,18 @@ public class YoldaPlayHistoryTest {
 		assertEquals(1, l.size());
 	}
 
+	/** Makinenin verdiği kod ad diye gösterilmez; gerçek adlara dokunulmaz. */
+	@Test
+	public void kodAdDegil() {
+		String id = "9f1c2e7a-0b4d-4c1e-9a77-3d2f5b6c8e10";
+		assertEquals("site.com", YoldaPlayHistory.displayName("https://www.site.com/v/" + id + ".mp4", null));
+		assertEquals("site.com", YoldaPlayHistory.displayName(id, "https://site.com/v/" + id + ".mp4"));
+		assertEquals("Adsız kayıt", YoldaPlayHistory.displayName(id, null));
+		assertEquals("Adsız kayıt", YoldaPlayHistory.displayName(id + ".mp3", "file:///storage/" + id + ".mp3"));
+		assertEquals("Adsız kayıt", YoldaPlayHistory.cleanTitle("d41d8cd98f00b204e9800998ecf8427e.mp4"));
+		for (String s : new String[]{"VID_20240512_101112", "Beyaz Show 2024", "5445", "dQw4w9WgXcQ", "Facebookabcdefabcdefab"}) assertEquals(s, YoldaPlayHistory.displayName(s, null));
+	}
+
 	/** Şimdi çalıyor başlığında dosya uzantısı / adres görünmez. */
 	@Test
 	public void temizBaslik() {
