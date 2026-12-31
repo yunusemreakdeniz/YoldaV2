@@ -8,6 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(481, "31 Aralık", List.of("YouTube Müzik bazı ağlarda aramaya yanıt vermediğinde Müzik ekranı boş kalmıyor: şarkılar YouTube'dan bulunur",
+					"Müzik ekranı yüklenemezse \"Tekrar dene\" düğmesi çıkar")),
 			new Note(480, "31 Aralık", List.of("Haritayı sürerken sesle yönet: \"başka yol var mı\", \"yola geç\", \"bu yolda kal\", \"navigasyonu sustur\", \"navigasyonu kapat\". Daha hızlı yol önerilince de ekrana dokunman gerekmez",
 					"Yol tarifiyle ilgili sözler Gemini açıkken de beklemeden, internetsiz yanıtlanır",
 					"Yol tarifi sürerken sorabilirsin: \"ne kadar kaldı\", \"kaçta varırım\", \"sonraki dönüş ne\", \"önümde trafik var mı\". Yolda sesle yanıtlar, ekrana bakman gerekmez",

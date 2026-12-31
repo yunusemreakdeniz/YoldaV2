@@ -21,6 +21,20 @@ public class YtPicksTest {
 		return new YtMusic.Found(t(id, title, by, sec), views, days, false, false);
 	}
 
+	/** YouTube Müzik kapalıyken video sonuçları şarkı gibi gösterilir. */
+	@Test
+	public void videolardanSarkilar() {
+		List<YtMusic.Track> r = YtMusic.asSongs(List.of(t("a", "Tarkan - Kuzu Kuzu (Official Video)", "Tarkan Resmi", 240), t("b", "Kısa", "X", 30),
+				t("c", "2 saat kesintisiz pop", "Y", 7200), t("d", "Şımarık | Official Audio", "Tarkan", 200), t("e", "Sezen Aksu - Gülümse [Lyric Video] (Remix)", "Z", 210), t("f", "(Official Video)", "Q", 100)));
+		assertEquals(4, r.size());
+		assertEquals("Kuzu Kuzu", r.get(0).title());
+		assertEquals("Tarkan", r.get(0).artist());
+		assertEquals("Şımarık", r.get(1).title());
+		assertEquals("Tarkan", r.get(1).artist());
+		assertEquals("Gülümse (Remix)", r.get(2).title());
+		assertEquals("(Official Video)", r.get(3).title());
+	}
+
 	@Test
 	public void kisaVideoVeTikTuzagiElenir() {
 		List<YtMusic.Found> l = new ArrayList<>();

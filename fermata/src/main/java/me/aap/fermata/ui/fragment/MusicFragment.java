@@ -388,6 +388,7 @@ public class MusicFragment extends MainActivityFragment {
 	 */
 	private void showHome() {
 		Context ctx = requireContext();
+		again = this::showHome;
 		int seq = ++requestSeq;
 		listTracks.clear();
 		listTitle = null;
@@ -481,6 +482,7 @@ public class MusicFragment extends MainActivityFragment {
 		String[] pool = YtPicks.MOOD.get(mood);
 		if (pool == null) return;
 		Context ctx = requireContext();
+		again = () -> showMood(mood);
 		int seq = ++requestSeq;
 		content.removeAllViews();
 		LinearLayout s = section(ctx, mood, null);
@@ -594,6 +596,7 @@ public class MusicFragment extends MainActivityFragment {
 
 	private void showList(String title, String query, boolean playFirst) {
 		Context ctx = requireContext();
+		again = () -> showList(title, query, playFirst);
 		int seq = ++requestSeq;
 		content.removeAllViews();
 		LinearLayout s = section(ctx, title, null);
@@ -826,11 +829,25 @@ public class MusicFragment extends MainActivityFragment {
 		return sl;
 	}
 
-	private TextView errorText(Context ctx, @Nullable Throwable err) {
+	/** Boş kalan sayfayı yeniden ister ("Tekrar dene"). */
+	@Nullable
+	private Runnable again;
+
+	private LinearLayout errorText(Context ctx, @Nullable Throwable err) {
 		int side = YoldaStyle.edge(ctx, YoldaStyle.compact(ctx) ? 16 : 24);
 		TextView e = text(ctx, (err != null) ? ("Yüklenemedi: " + reason(err)) : "Sonuç yok", 14, false, t.muted);
-		e.setPadding(dp(side), 0, dp(side), dp(8));
-		return e;
+		LinearLayout l = me.aap.fermata.ui.view.YoldaKit.vbox(ctx);
+		l.setPadding(dp(side), 0, dp(side), dp(8));
+		l.addView(e);
+		Runnable r = again;
+		if ((err != null) && (r != null)) { // eskiden yalnız yazı kalıyordu: yeniden denemek için sayfadan çıkmak gerekiyordu
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(52));
+			lp.topMargin = dp(12);
+			l.addView(me.aap.fermata.ui.view.YoldaKit.pill(ctx, "Tekrar dene", me.aap.fermata.ui.view.YoldaKit.Kind.GHOST, 0, v -> {
+				if (isAdded()) r.run();
+			}), lp);
+		}
+		return l;
 	}
 
 	static String subtitle(YtMusic.Track tr) {

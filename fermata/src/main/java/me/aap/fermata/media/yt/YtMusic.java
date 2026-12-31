@@ -149,22 +149,77 @@ public final class YtMusic {
 			if (p.isDone()) return;
 			try {
 				init();
-				SearchExtractor ex = ServiceList.YouTube.getSearchExtractor(query,
-						Collections.singletonList(filter), "");
-				ex.fetchPage();
-				List<Track> out = new ArrayList<>();
-				for (InfoItem i : ex.getInitialPage().getItems()) {
-					if (!(i instanceof StreamInfoItem s)) continue;
-					out.add(new Track(s.getUrl(), s.getName(), s.getUploaderName(), bestImage(s.getThumbnails()),
-							Math.max(0, s.getDuration())));
-				}
-				p.complete(out);
+				p.complete(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS.equals(filter) ? findSongs(query) : fetch(query, filter));
 			} catch (Throwable ex) {
 				Log.e(ex, "Müzik araması başarısız: ", query);
 				p.completeExceptionally(ex);
 			}
 		});
 		return p;
+	}
+
+	private static List<Track> fetch(String query, String filter) throws Exception {
+		SearchExtractor ex = ServiceList.YouTube.getSearchExtractor(query, Collections.singletonList(filter), "");
+		ex.fetchPage();
+		List<Track> out = new ArrayList<>();
+		for (InfoItem i : ex.getInitialPage().getItems()) {
+			if (!(i instanceof StreamInfoItem s)) continue;
+			out.add(new Track(s.getUrl(), s.getName(), s.getUploaderName(), bestImage(s.getThumbnails()), Math.max(0, s.getDuration())));
+		}
+		return out;
+	}
+
+	/** YouTube Müzik'in kapalı olduğu süre: her aramada yeniden sorup beklenmez. */
+	private static final long SHUT_MS = 10 * 60_000L;
+	private static volatile long shutAt;
+
+	@androidx.annotation.VisibleForTesting
+	public static void shutForTest(boolean shut) {
+		shutAt = shut ? Math.max(1, android.os.SystemClock.elapsedRealtime()) : 0;
+	}
+
+	/**
+	 * Şarkı araması. YouTube Müzik arama yerine web sayfası döndürüyorsa (bazı ağlarda oluyor; test ağında 31 Ara'da
+	 * bütün müzik ekranı boş kaldı) uygulamanın YouTube ekranındaki olağan video araması kullanılır.
+	 */
+	private static List<Track> findSongs(String query) throws Exception {
+		long now = android.os.SystemClock.elapsedRealtime();
+		Exception why = null;
+		if ((shutAt == 0) || (now - shutAt > SHUT_MS)) {
+			try {
+				List<Track> l = fetch(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS);
+				shutAt = 0;
+				if (!l.isEmpty()) return l;
+			} catch (java.io.IOException noNet) {
+				throw noNet; // internet yok: ikinci arama da boşuna
+			} catch (Exception ex) {
+				why = ex;
+				shutAt = now;
+				android.util.Log.i("Yolda", "YouTube Müzik yanıt vermiyor (" + ex.getClass().getSimpleName() + "), şarkılar YouTube'dan aranıyor");
+			}
+		}
+		List<Track> l = asSongs(fetch(query, YoutubeSearchQueryHandlerFactory.VIDEOS));
+		if (l.isEmpty() && (why != null)) throw why;
+		return l;
+	}
+
+	private static final java.util.regex.Pattern EXTRA = java.util.regex.Pattern.compile(
+			"(?iu)\\s*[(\\[|][^)\\]|]*\\b(official|resmi|video|klip|clip|audio|lyrics?|sözleri|visualizer|hd|4k)\\b[^)\\]|]*[)\\]]?");
+
+	/** Video sonuçlarından şarkılar: çok kısa ve çok uzunlar elenir, "Sanatçı - Şarkı (Official Video)" ayrılır. */
+	static List<Track> asSongs(List<Track> videos) {
+		List<Track> out = new ArrayList<>();
+		for (Track v : videos) {
+			if ((v.durationSec() < 60) || (v.durationSec() > 12 * 60)) continue;
+			String name = EXTRA.matcher(v.title()).replaceAll("").trim(), by = v.artist();
+			int d = name.indexOf(" - ");
+			if ((d > 0) && (d + 3 < name.length())) {
+				by = name.substring(0, d).trim();
+				name = name.substring(d + 3).trim();
+			}
+			out.add(new Track(v.url(), name.isEmpty() ? v.title() : name, by, v.thumb(), v.durationSec()));
+		}
+		return out;
 	}
 
 	/** Bulunan akışlar 2 saat saklanır (YouTube adresleri ~6 saat geçerli): sıradaki şarkı beklemeden başlar. */

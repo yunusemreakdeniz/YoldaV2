@@ -135,6 +135,24 @@ public class YoldaFunctionalTest {
 		assertEquals(R.id.home_fragment, onMain(MainActivityDelegate::getActiveFragmentId).intValue());
 	}
 
+	/** YouTube Müzik yanıt vermeyince (test ağında 31 Ara) şarkılar YouTube aramasından gelir. */
+	@Test
+	public void muzikKapaliykenYoutubedenBulunur() throws Exception {
+		YtMusic.shutForTest(true);
+		try {
+			List<YtMusic.Track> list = YtMusic.search("Tarkan").get(null, 45, TimeUnit.SECONDS);
+			assertNotNull(list);
+			assertFalse("Yedek arama boş dönmemeli", list.isEmpty());
+			for (YtMusic.Track t : list) {
+				assertFalse(t.title().isEmpty());
+				assertEquals("şarkının kimliği", 11, t.id().length());
+				assertTrue(t.title() + " " + t.durationSec(), (t.durationSec() >= 60) && (t.durationSec() <= 720));
+			}
+		} finally {
+			YtMusic.shutForTest(false);
+		}
+	}
+
 	@Test
 	public void muzikAramasiSonucDoner() throws Exception {
 		List<YtMusic.Track> list = YtMusic.search("Tarkan").get(null, 45, TimeUnit.SECONDS);
