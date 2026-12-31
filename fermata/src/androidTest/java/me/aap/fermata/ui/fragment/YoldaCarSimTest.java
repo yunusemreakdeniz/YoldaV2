@@ -2233,6 +2233,26 @@ public class YoldaCarSimTest {
 					onMain(a -> nav(a).overForTest().findViewWithTag("yer_dogru_mu").performClick());
 					android.os.SystemClock.sleep(1800);
 					shot(nm + "_2duzelt");
+					onMain(a -> { // adres yazılıp kaydedilince yeri sorulur
+						ArrayList<View> l = new ArrayList<>();
+						View o = nav(a).overForTest();
+						android.widget.EditText e = edit(o);
+						e.setText(adres);
+						o.findViewsWithText(l, "Adresi kaydet", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+						return !l.isEmpty() && l.get(0).performClick();
+					});
+					android.os.SystemClock.sleep(3500);
+					shot(nm + "_3onay");
+					String ask = onMain(a -> {
+						View r = nav(a).overForTest().findViewWithTag("yer_onay");
+						if (r == null) return "kaydedilen adresin yeri sorulmuyor";
+						String cut = cutText(r);
+						ArrayList<View> l = new ArrayList<>();
+						r.findViewsWithText(l, "Değiştir", View.FIND_VIEWS_WITH_TEXT);
+						return (l.isEmpty() || !l.get(0).performClick()) ? "Değiştir düğmesi yok" : cut;
+					});
+					if (!ask.isEmpty()) fails.add(nm + ": " + ask);
+					android.os.SystemClock.sleep(1800);
 					boolean ok = onMain(a -> {
 						ArrayList<View> l = new ArrayList<>();
 						nav(a).overForTest().findViewsWithText(l, "Şu anki konumum", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
@@ -4899,6 +4919,16 @@ public class YoldaCarSimTest {
 		if ((rail == null) || !rail.isShown()) return "";
 		rail.getLocationOnScreen(r);
 		return (p[0] < r[0] + rail.getWidth()) ? "sol sütunun üstüne biniyor" : "";
+	}
+
+	/** Sayfadaki ilk yazı kutusu. */
+	private static android.widget.EditText edit(View v) {
+		if (v instanceof android.widget.EditText e) return e;
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			android.widget.EditText e = edit(g.getChildAt(i));
+			if (e != null) return e;
+		}
+		return null;
 	}
 
 	private static String cutText(View v) {

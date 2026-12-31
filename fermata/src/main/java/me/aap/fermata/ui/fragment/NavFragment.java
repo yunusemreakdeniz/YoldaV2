@@ -1465,8 +1465,60 @@ public class NavFragment extends MainActivityFragment {
 		}
 		Context ctx = requireContext();
 		prefs(ctx).edit().putString(s[0], dest).apply();
+		if (!google() && (YoldaRouteRadars.parseLatLon(dest) == null)) { // yazıyla girildi: yanlış yere çözüldüyse baştan görünsün
+			checking = dest;
+			go(dest, s[1], false);
+			return;
+		}
 		me.aap.fermata.ui.view.YoldaStyle.toast(ctx, s[1] + " adresi kaydedildi: " + name);
 		show(Mode.EXPLORE);
+	}
+
+	/** Yeni kaydedilen Ev / İş adresi: haritadaki yeri onaylanana dek önizlemede sorulur (kullanıcı 31 Ara: iş adresi yanlış yerdeydi). */
+	@Nullable
+	private String checking;
+
+	/** "İş burası mı?": bulunan yer, altında onay ve değiştirme. */
+	private void checkRow(Context ctx, LinearLayout info) {
+		String key = target.equals(savedPlace(ctx, "nav_home")) ? "nav_home" : "nav_work", n = "nav_home".equals(key) ? "Ev" : "İş";
+		YoldaPlaces.Found f = YoldaPlaces.foundOf(target);
+		LinearLayout b = YoldaKit.vbox(ctx);
+		b.setTag("yer_onay");
+		LinearLayout r = YoldaKit.row(ctx, R.drawable.yi_place, ((f == null) || f.sure()) ? accent(ctx) : YoldaKit.WARN, n + " burası mı?",
+				((f == null) ? target : f.spot().about()) + " · haritadaki iğneye bak", null, null);
+		if ((r.getChildCount() > 1) && (r.getChildAt(1) instanceof ViewGroup t)) for (int i = 0; i < t.getChildCount(); i++) if (t.getChildAt(i) instanceof TextView x) x.setMaxLines(4);
+		b.addView(r);
+		LinearLayout h = YoldaKit.hbox(ctx);
+		TextView yes = YoldaKit.pill(ctx, "Evet, burası", YoldaKit.Kind.PRIMARY, 0, v -> {
+			YoldaPlaces.confirm(ctx, target);
+			checking = null;
+			YoldaStyle.toast(ctx, n + " adresi kaydedildi");
+			close();
+		}), no = YoldaKit.pill(ctx, "Değiştir", YoldaKit.Kind.GHOST, 0, v -> {
+			checking = null;
+			close();
+			setPlace(ctx, key, n);
+		});
+		yes.setPadding(dp(8), 0, dp(8), 0);
+		no.setPadding(dp(8), 0, dp(8), 0);
+		h.addView(yes, new LinearLayout.LayoutParams(0, dp(48), 1f));
+		LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, dp(48), 1f);
+		nl.leftMargin = dp(8);
+		h.addView(no, nl);
+		LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, dp(48));
+		hl.topMargin = dp(4);
+		hl.bottomMargin = dp(10);
+		b.addView(h, hl);
+		info.addView(b);
+	}
+
+	/** Kayıtlı Ev / İş satırının altı: adres ve bulunulan yere uzaklığı; yanlış kayıt tek bakışta belli olur. */
+	private static String savedAbout(Context ctx, String dest) {
+		String s = (YoldaRouteRadars.parseLatLon(dest) == null) ? dest : "Haritada seçilen yer";
+		double[] at = YoldaPlaces.known(ctx, dest), me = YoldaGuide.me();
+		if ((at == null) || (me == null)) return s;
+		int m = (int) YoldaRadarCore.dist(me[0], me[1], at[0], at[1]);
+		return s + ((m < 200) ? " · şu an buradasın" : (" · kuş uçuşu " + YoldaPlaceSuggest.distance(m) + " uzakta"));
 	}
 
 	private static String placeHint(String title) {
@@ -2401,7 +2453,7 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Yazıyla kayıtlı hedefin nereye çözüldüğü: yanlışsa yola çıkmadan görülür ve düzeltilir. */
 	private void whereRow(Context ctx, LinearLayout info) {
-		if ((target == null) || YoldaPlaces.kept(ctx, target)) return;
+		if ((target == null) || target.equals(checking) || YoldaPlaces.kept(ctx, target)) return;
 		YoldaPlaces.Found f = YoldaPlaces.foundOf(target);
 		if (f == null) return;
 		String key = target.equals(savedPlace(ctx, "nav_home")) ? "nav_home" : target.equals(savedPlace(ctx, "nav_work")) ? "nav_work" : null;
@@ -2450,6 +2502,7 @@ public class NavFragment extends MainActivityFragment {
 		LinearLayout info = YoldaKit.vbox(ctx);
 		p.addView(scroll(ctx, info), new LinearLayout.LayoutParams(-1, 0, 1f));
 		boolean ok = (plans != null) && !plans.isEmpty();
+		if ((checking != null) && checking.equals(target)) checkRow(ctx, info);
 		if (!ok) {
 			info.addView(YoldaKit.text(ctx, (error != null) ? error : waiting ? (YoldaRadar.hasPermission(ctx) ? "Konum bekleniyor…"
 					: "Konum izni kapalı. Radar sayfasından açabilirsin.") : "Yol hesaplanıyor…", 16, false, 0xE6FFFFFF));
@@ -3683,7 +3736,7 @@ public class NavFragment extends MainActivityFragment {
 		for (String[] k : new String[][]{{"nav_home", "Ev"}, {"nav_work", "İş"}}) {
 			String s = savedPlace(ctx, k[0]);
 			l.addView(YoldaKit.row(ctx, "Ev".equals(k[1]) ? R.drawable.yi_home_fill : R.drawable.yi_work, accent(ctx), k[1] + " adresi",
-					(s == null) ? "Kaydet" : s, null, v -> setPlace(ctx, k[0], k[1])));
+					(s == null) ? "Kaydet" : savedAbout(ctx, s), null, v -> setPlace(ctx, k[0], k[1])));
 		}
 		YoldaKit.add(l, YoldaKit.text(ctx, "Yolda'nın yol tarifi OpenStreetMap ile çizilir. Ayarlarda TomTom anahtarın varsa canlı trafik de hesaba katılır.",
 				13, false, 0xCCFFFFFF), 8);
