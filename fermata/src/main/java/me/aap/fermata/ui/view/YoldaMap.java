@@ -1994,7 +1994,7 @@ public final class YoldaMap extends View {
 		if (!Double.isNaN(meLat)) spot(out, wx(meLon), wy(meLat), driving ? 28 : 13, driving ? 28 : 13);
 		if (credit) {
 			float y = (creditY > 0) ? (creditY + 5 * d) : (ah() - footer);
-			out.add(new float[]{aw() - creditX - 200 * d, y - 18 * d, aw() - creditX, y});
+			out.add(new float[]{aw() - creditX - 200 * d, y - (creditTwo() ? 30 : 18) * d, aw() - creditX, y});
 		}
 	}
 
@@ -2325,7 +2325,7 @@ public final class YoldaMap extends View {
 		if ((scaleAt == 0) || (left <= 0) || (cur.tilt > 12) || (creditY <= 0)) return false;
 		double m1 = perMeter(cur.zoom, cur.y), max = 92 * d / m1, step = Math.pow(10, Math.floor(Math.log10(max)));
 		double len = (step * 5 <= max) ? step * 5 : (step * 2 <= max) ? step * 2 : step;
-		float px = (float) (len * m1), right = w - creditX - 12 * d, y = creditY - 17 * d;
+		float px = (float) (len * m1), right = w - creditX - 12 * d, y = creditY - 17 * d - (creditTwo() ? 12 * d : 0);
 		String s = (len >= 1000) ? (Math.round(len / 1000) + " km") : (Math.round(len) + " m");
 		taken();
 		if (!free(right - Math.max(px, 40 * d), y - 18 * d, right, y + 3 * d)) return true;
@@ -2350,12 +2350,19 @@ public final class YoldaMap extends View {
 	/** Harita verisinin kaynağı (lisans gereği hep görünür). */
 	private float creditY;
 
+	/** Dar ekranda sürerken iki satır: tek satırın başı araç okunun altında kalıyordu. */
+	private boolean creditTwo() {
+		return driving && (aw() < 480 * d);
+	}
+
 	private void credit(Canvas c, int w, int h) {
 		if (!credit) return;
 		ink.setTextAlign(Paint.Align.RIGHT);
 		ink.setTextSize(10 * d);
 		ink.setColor(day ? 0xB3202430 : 0xA6FFFFFF);
-		String s = "© OpenMapTiles © OpenStreetMap";
+		boolean two = creditTwo();
+		String s = two ? "© OpenStreetMap" : "© OpenMapTiles © OpenStreetMap";
+		float tall = two ? 22 * d : 10 * d;
 		float right = w - creditX - 12 * d, left = right - ink.measureText(s);
 		creditY = h - footer - 5 * d;
 		if (cover != null) for (int i = 0; i < cover.getChildCount(); i++) covers(cover.getChildAt(i), v -> { // dar ekranda alttaki çubuk örtmesin
@@ -2365,9 +2372,10 @@ public final class YoldaMap extends View {
 			} catch (IllegalArgumentException ex) { // bu sırada kaldırıldı
 				return;
 			}
-			if ((cr.height() < h / 4) && (cr.left < right) && (cr.right > left) && (cr.top < creditY) && (cr.bottom > creditY - 10 * d)) creditY = cr.top - 6 * d;
+			if ((cr.height() < h / 4) && (cr.left < right) && (cr.right > left) && (cr.top < creditY) && (cr.bottom > creditY - tall)) creditY = cr.top - 6 * d;
 		});
 		c.drawText(s, right, creditY, ink);
+		if (two) c.drawText("© OpenMapTiles", right, creditY - 12 * d, ink);
 		ink.setTextAlign(Paint.Align.CENTER);
 	}
 }
