@@ -22,7 +22,8 @@ import me.aap.fermata.ui.fragment.YoldaRadar;
 
 /**
  * Tek Cam'ın ortası, bir şey çalmıyorken ("Arabam" açıksa): üstte yolculuğun durumu ve son dinleneni sürdüren kapsül, altta
- * araba. Dururken ışıklı sahnesinde önden görünür, iki yanında haftanın yolu ve yaklaşan bakım; yola çıkınca arkasını döner. Yalnız durum değişince çizilir; sürekli hareketi yok (pil).
+ * araba. Dururken ışıklı sahnesinde önden görünür, iki yanında haftanın yolu ve yaklaşan bakım; yola çıkınca arkasını döner.
+ * Dururken yalnız durum değişince çizilir (pil); giderken stopların ışığı arkada uzar, altındaki asfalt kayar ({@link YoldaCarTrail}).
  */
 @SuppressLint("ViewConstructor")
 public final class YoldaCarStage extends FrameLayout {
@@ -43,6 +44,10 @@ public final class YoldaCarStage extends FrameLayout {
 	private float turn, brake, wantBrake, flash = 1; // turn 0: önden, 1: arkadan
 	private long last, restAt, brakeUntil, flashAt;
 	private int speed = -1;
+	private final YoldaCarTrail trail = new YoldaCarTrail();
+	private final float[] lamps = new float[4];
+	private float flow, wantFlow, phase; // hareketin gücü (hızla), akışın yeri (0-1, başa sarar)
+	private int frames;
 
 	public YoldaCarStage(Context ctx, View play, OnClickListener resume) {
 		super(ctx);
@@ -201,6 +206,12 @@ public final class YoldaCarStage extends FrameLayout {
 		if ((sp >= 0) && (speed >= 0) && (speed - sp >= 4)) brakeUntil = now + 1500;
 		speed = sp;
 		wantBrake = (rear && ((sp <= REST) || (now < brakeUntil))) ? 1 : 0;
+		float wf = wantFlow;
+		wantFlow = (rear && YoldaMotion.calm()) ? YoldaCarTrail.power(sp) : 0; // radar yaklaşırken, pil azken ya da animasyonlar azaltılmışken hareket yok
+		if ((wantFlow != wf) && ((wantFlow > 0) || (flow > 0)) && (SystemClock.uptimeMillis() - last > 200)) {
+			last = SystemClock.uptimeMillis();
+			invalidate();
+		}
 		if ((was != rear) || (bw != wantBrake)) {
 			last = SystemClock.uptimeMillis();
 			showFacts();
@@ -218,6 +229,7 @@ public final class YoldaCarStage extends FrameLayout {
 		removeCallbacks(tick);
 		look(YoldaRadar.speed, SystemClock.elapsedRealtime());
 		turn = rear ? 1 : 0;
+		flow = 0;
 		post(tick);
 	}
 
@@ -249,6 +261,11 @@ public final class YoldaCarStage extends FrameLayout {
 		boolean still = YoldaMotion.still();
 		turn = step(turn, rear ? 1 : 0, still ? 1 : dt / .55f);
 		brake = step(brake, wantBrake, still ? 1 : dt / .22f);
+		flow = still ? 0 : (flow + (wantFlow - flow) * Math.min(1, dt / .7f));
+		if ((wantFlow == 0) && (flow < .02f)) flow = 0;
+		phase += YoldaCarTrail.pace(flow) * dt;
+		phase -= (float) Math.floor(phase);
+		frames++;
 		long f = now - flashAt;
 		flash = ((flashAt == 0) || (f > 620)) ? 0 : (((f / 155) % 2) == 0) ? 1 : 0;
 		Context ctx = getContext();
@@ -259,11 +276,45 @@ public final class YoldaCarStage extends FrameLayout {
 		if (turn > 0) {
 			measureCar(true);
 			float cw = car.width() * (1.10f - .10f * turn);
-			YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, car.centerX(), car.bottom, cw, turn);
-			YoldaCarArt.taillights(ctx, c, car.centerX(), car.bottom, cw, turn * (.62f + .55f * brake));
+			float x = car.centerX(), floor = getHeight();
+			trail.ground(c, x, car.bottom, cw, floor, phase, flow, turn);
+			rear(ctx, c, x, cw);
+			YoldaCarArt.taillights(ctx, c, x, car.bottom, cw, turn * (.62f + .55f * brake));
+			if (flow > 0) trail.tails(c, YoldaCarArt.tailSpots(ctx, x, car.bottom, cw, lamps), cw, floor, phase, flow, turn);
 		}
 		if ((turn != (rear ? 1 : 0)) || (brake != wantBrake)) postInvalidateOnAnimation();
+		else if (flow > 0) postInvalidateDelayed(YoldaMotion.pause(28)); // ekranın ortak ritmi: saniyede 30
 		else if ((flashAt != 0) && (f <= 620)) postInvalidateDelayed(40);
+	}
+
+	/** Giderken gövde hafifçe yaylanır, lastikler yerinde kalır. */
+	private void rear(Context ctx, Canvas c, float x, float cw) {
+		double t = phase * Math.PI * 2;
+		float sway = (float) (Math.sin(t * 2) * .75 + Math.sin(t * 3 + 1) * .35) * flow * cw / 289;
+		if (Math.abs(sway) < .05f) {
+			YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, x, car.bottom, cw, turn);
+			return;
+		}
+		float cut = car.bottom - car.height() * .125f;
+		c.save();
+		c.clipRect(0, cut, getWidth(), getHeight());
+		YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, x, car.bottom, cw, turn);
+		c.restore();
+		c.save();
+		c.clipRect(0, 0, getWidth(), cut);
+		c.translate(0, sway);
+		YoldaCarArt.draw(ctx, c, YoldaCarArt.BACK, x, car.bottom, cw, turn);
+		c.restore();
+	}
+
+	@VisibleForTesting
+	public float flowForTest() {
+		return flow;
+	}
+
+	@VisibleForTesting
+	public int framesForTest() {
+		return frames;
 	}
 
 	private static float step(float v, float to, float by) {

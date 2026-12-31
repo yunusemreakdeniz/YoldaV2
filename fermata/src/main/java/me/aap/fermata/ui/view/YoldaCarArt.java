@@ -371,6 +371,23 @@ public final class YoldaCarArt {
 		}
 	}
 
+	/** Arkadan görünen arabanın sol ve sağ stopunun yeri (x, y, x, y); kendi arabasında işaretlediği yerler, hiç işaretlemediyse null. */
+	@Nullable
+	static float[] tailSpots(Context ctx, float cx, float bottom, float width, float[] out) {
+		if (!own(ctx)) {
+			float h = width * ratio(ctx, BACK);
+			out[0] = cx - width * .306f;
+			out[2] = cx + width * .306f;
+			out[1] = out[3] = bottom - h * .512f;
+			return out;
+		}
+		YoldaOwnCar.Info i = YoldaOwnCar.info(ctx);
+		Bitmap b = art(ctx, BACK);
+		if ((i == null) || (b == null) || (i.stop()[BACK].length < 3)) return null;
+		width *= fit(ctx, BACK, b);
+		return YoldaCarTrail.spots(i.stop()[BACK], cx, bottom, width, width * b.getHeight() / b.getWidth(), out);
+	}
+
 	/** Arkadan görünen arabanın (BACK) stop ışıkları ve yoldaki kızıllığı. */
 	public static void taillights(Context ctx, Canvas c, float cx, float bottom, float width, float power) {
 		float h = width * ratio(ctx, BACK);
