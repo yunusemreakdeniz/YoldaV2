@@ -101,6 +101,9 @@ public class YoldaRouteTest {
 	/** Trafik varışı geciktirince: küçük oynamalar birikir, açılan trafik eritir, uzun yolda pay büyür. */
 	@Test
 	public void gecikmeHaberi() {
+		assertEquals("birkaç saniye oynayınca saat değişmez", 1_000_000, YoldaGuide.steady(1_000_000, 1_044_000));
+		assertEquals(1_046_000, YoldaGuide.steady(1_000_000, 1_046_000));
+		assertEquals(900_000, YoldaGuide.steady(1_000_000, 900_000));
 		int l = YoldaGuide.lateBy(0, 1800, 1980); // 3 dk
 		assertEquals(180, l);
 		assertTrue(!YoldaGuide.lateWorth(l, 1980));

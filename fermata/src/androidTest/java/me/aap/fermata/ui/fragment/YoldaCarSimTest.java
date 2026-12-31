@@ -2704,7 +2704,21 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(900);
 				if (YoldaGuide.offer() == null) fails.add(nm + ": hızlı yol önerilmedi");
+				onMain(a -> {
+					me.aap.fermata.ui.view.YoldaStyle.toast(a.getContext(), "Yoğurtçu Şükrü Sokağı için yol hesaplanıyor", 4000);
+					return null;
+				});
+				android.os.SystemClock.sleep(700);
 				navShot(nm + "_4oneri", "DRIVE", fails);
+				String hid = onMain(a -> { // bilgi yazısı yeni yol sorusunun düğmelerine biniyordu
+					View box = a.findViewById(R.id.main_activity).findViewWithTag("yolda_toast"), ask = a.findViewById(R.id.main_activity).findViewWithTag(me.aap.fermata.ui.view.YoldaStyle.KEEP_BESIDE);
+					if ((box == null) || (ask == null) || !ask.isShown()) return "";
+					android.graphics.Rect boxAt = new android.graphics.Rect(), askAt = new android.graphics.Rect();
+					box.getGlobalVisibleRect(boxAt);
+					ask.getGlobalVisibleRect(askAt);
+					return android.graphics.Rect.intersects(boxAt, askAt) ? ("bilgi yazısı soruyu kapatıyor " + boxAt + " " + askAt) : "";
+				});
+				if (!hid.isEmpty()) fails.add(nm + ": " + hid);
 				// trafik arttı, başka yol yok: varışın geciktiği yazılır
 				onMain(a -> {
 					YoldaGuide.start(a.getContext(), p, "Ev");
@@ -2715,10 +2729,10 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(700);
 				if (!me.aap.fermata.ui.view.YoldaStyle.lastToast.contains("varış 8 dk geç")) fails.add(nm + ": gecikme yazılmadı: " + me.aap.fermata.ui.view.YoldaStyle.lastToast);
-				String bar = onMain(a -> YoldaRoute.arrive(YoldaGuide.seconds()) + " " + YoldaRoute.arrive(YoldaGuide.seconds() - 60)); // dakika arada dönmüş olabilir
+				String bar = onMain(a -> YoldaGuide.arrival());
 				String said = me.aap.fermata.ui.view.YoldaStyle.lastToast.replaceAll(".*, ", "");
-				if (!bar.contains(said)) fails.add(nm + ": uyarı " + said + " diyor, çubukta " + bar);
-				if (!onMain(a -> painted(nav(a).overForTest(), YoldaRoute.arrive(YoldaGuide.seconds()), 0xFFFFC46B))) fails.add(nm + ": varış saati sarı değil");
+				if (!bar.equals(said)) fails.add(nm + ": uyarı " + said + " diyor, çubukta " + bar);
+				if (!onMain(a -> painted(nav(a).overForTest(), bar, 0xFFFFC46B))) fails.add(nm + ": varış saati sarı değil");
 				navShot(nm + "_4gecikme", "DRIVE", fails);
 				onMain(a -> {
 					YoldaGuide.found(a.getContext(), List.of(p, quick), 0, 1440, false);

@@ -447,6 +447,19 @@ public final class YoldaGuide {
 		return ((p == null) || there) ? 0 : YoldaRoute.seconds(p, (int) pos(), p.meters());
 	}
 
+	private static long arriveAt;
+
+	/** Ekranda, uyarıda ve seste aynı varış saati: birkaç saniyelik oynama dakikayı ileri geri değiştirmez. */
+	static String arrival() {
+		arriveAt = steady(arriveAt, System.currentTimeMillis() + seconds() * 1000L);
+		return YoldaRoute.clock(arriveAt);
+	}
+
+	/** Yazan varış ile yeni hesap arasında 45 saniyeden az varsa yazan kalır. */
+	static long steady(long shown, long now) {
+		return (Math.abs(now - shown) < 45_000) ? shown : now;
+	}
+
 	/** Yolun kaçıncı metresinde. */
 	public static int progress() {
 		return (int) pos();
@@ -870,7 +883,7 @@ public final class YoldaGuide {
 		int m = Math.round(late / 60f);
 		late = 0;
 		lateAt = SystemClock.elapsedRealtime();
-		String at = YoldaRoute.arrive(seconds()); // ekrandaki varış saatiyle aynı hesap
+		String at = arrival();
 		YoldaLog.add("Yol tarifi: trafik varışı " + m + " dk geciktirdi, " + at);
 		YoldaStyle.toast(ctx, "Trafik arttı · varış " + m + " dk geç, " + at);
 		YoldaRoute.Step s = next();
@@ -1122,7 +1135,7 @@ public final class YoldaGuide {
 		}
 		YoldaRoute.Plan p = plan;
 		if ((p != null) && !there && "stop".equals(what)) return YoldaRoute.tellStops(p, (int) pos(), pendings());
-		if (p != null) return there ? (YoldaRoute.arrived(p) + ".") : YoldaRoute.tell(what, p, (int) pos(), pending());
+		if (p != null) return there ? (YoldaRoute.arrived(p) + ".") : YoldaRoute.tell(what, p, (int) pos(), pending()).replaceFirst("Varış \\d\\d:\\d\\d$", "Varış " + arrival());
 		YoldaMapsNav.Guide g = YoldaMapsNav.guide();
 		if (g == null) return "Şu an yol tarifi yok";
 		if ("next".equals(what)) return YoldaRoute.words((g.dist().isEmpty() ? "" : (g.dist() + " sonra ")) + g.street());
@@ -1151,7 +1164,7 @@ public final class YoldaGuide {
 		String what = offRoute ? "Yol yeniden hesaplanıyor" : (apart > 0) ? ("Yola çık, " + YoldaRoute.dist(apart)) : (s == null) ? label
 				: s.arrive() ? ("Hedef: " + label) : (YoldaRoute.verb(s) + (s.road().isEmpty() ? "" : (" · " + s.road())));
 		YoldaMapsNav.own(YoldaRoute.dist(m), m, what, YoldaRoute.time(seconds()) + " · " + YoldaRoute.dist(left()) + " · varış "
-				+ YoldaRoute.arrive(seconds()), (s == null) ? null : YoldaTurn.bitmap(ctx, s));
+				+ arrival(), (s == null) ? null : YoldaTurn.bitmap(ctx, s));
 	}
 
 	// ---- konum ----

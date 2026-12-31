@@ -2065,7 +2065,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			String to = YoldaGuide.label();
 			head = (to.isEmpty() ? "Hedefe" : to.equals("Ev") ? "Eve" : to.equals("İş") ? "İşe" : to) + " " + YoldaRoute.time(YoldaGuide.seconds());
 			YoldaRoute.Slow z = YoldaRoute.slow(p, YoldaGuide.progress());
-			line = YoldaRoute.dist(YoldaGuide.left()) + ((p.live() && (z == null)) ? " · yol açık" : (" · varış " + YoldaRoute.arrive(YoldaGuide.seconds())));
+			line = YoldaRoute.dist(YoldaGuide.left()) + ((p.live() && (z == null)) ? " · yol açık" : (" · varış " + YoldaGuide.arrival()));
 		} else if (s.isRear()) {
 			head = "İyi yolculuklar";
 			int m = YoldaRadar.tripMeters();

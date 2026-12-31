@@ -940,7 +940,11 @@ public final class YoldaRoute {
 
 	/** Şimdi yola çıkılırsa varış saati. */
 	public static String arrive(int sec) {
-		return new java.text.SimpleDateFormat("HH:mm", Locale.ROOT).format(new java.util.Date(System.currentTimeMillis() + sec * 1000L));
+		return clock(System.currentTimeMillis() + sec * 1000L);
+	}
+
+	static String clock(long ms) {
+		return new java.text.SimpleDateFormat("HH:mm", Locale.ROOT).format(new java.util.Date(ms));
 	}
 
 	// ---- geometri (birim testli) ----

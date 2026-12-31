@@ -3161,6 +3161,7 @@ public class NavFragment extends MainActivityFragment {
 		offerBox.setPadding(dp(16), dp(12), dp(12), dp(12));
 		offerBox.setClickable(true);
 		offerBox.setVisibility(View.GONE);
+		if (wide) offerBox.setTag(YoldaStyle.KEEP_BESIDE);
 		glass(offerBox, 24);
 		shownOffer = null;
 		LinearLayout.LayoutParams ofl = new LinearLayout.LayoutParams(-1, -2);
@@ -3408,7 +3409,7 @@ public class NavFragment extends MainActivityFragment {
 			if (lanes != null) lanes.setVisibility(View.GONE);
 		}
 		fillSpeed();
-		eta.setText(YoldaRoute.arrive(YoldaGuide.seconds()));
+		eta.setText(YoldaGuide.arrival());
 		eta.setTextColor(YoldaGuide.delayed() ? 0xFFFFC46B : 0xFFFFFFFF);
 		left.setText(YoldaRoute.time(YoldaGuide.seconds()) + "   " + YoldaRoute.dist(YoldaGuide.left()));
 		if (restBar != null) {
@@ -3526,7 +3527,7 @@ public class NavFragment extends MainActivityFragment {
 		if (YoldaGuide.plan() == null) return;
 		if (whole) follow.run(); // kart yol görünümünde gizli
 		Context ctx = requireContext();
-		String s = YoldaArrive.text(targetLabel(), YoldaRoute.arrive(YoldaGuide.seconds()), YoldaRoute.dist(YoldaGuide.left()), YoldaGuide.there());
+		String s = YoldaArrive.text(targetLabel(), YoldaGuide.arrival(), YoldaRoute.dist(YoldaGuide.left()), YoldaGuide.there());
 		boolean car = getActivityDelegate().isCarActivityNotMirror();
 		YoldaMessages.Msg m = YoldaQuickMsg.replyTarget(YoldaMessages.last, System.currentTimeMillis());
 		b.removeAllViews();
@@ -4436,7 +4437,7 @@ public class NavFragment extends MainActivityFragment {
 		if (!YoldaGuide.active() || YoldaGuide.following()) return "Önce Yolda'nın yol tarifini başlat, sonra varışını paylaşalım";
 		pendingShare = true;
 		if (a.showFragment(R.id.yolda_nav_fragment) instanceof NavFragment f) f.takePending();
-		return "Varışın " + YoldaRoute.arrive(YoldaGuide.seconds()) + ". Kime gideceğini ekrandan seç";
+		return "Varışın " + YoldaGuide.arrival() + ". Kime gideceğini ekrandan seç";
 	}
 
 	/** Sayfa açılınca haritada yapılacak ("all", "in"…). */

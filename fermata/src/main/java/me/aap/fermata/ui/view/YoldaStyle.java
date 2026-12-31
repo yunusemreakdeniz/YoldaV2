@@ -707,6 +707,9 @@ public final class YoldaStyle {
 	/** Kısa bildirimin üstüne düşmeyeceği görünüm (haritadaki radar mesafesi). */
 	public static final String KEEP_CLEAR = "yolda_acik_kalsin";
 
+	/** Kısa bildirim bunun üstüne düşecekse sağına geçer (haritadaki yeni yol / durak sorusunun düğmeleri). */
+	public static final String KEEP_BESIDE = "yolda_yaninda";
+
 	/** Kısa bildirimin simgesi: ne olduğu bir bakışta anlaşılsın. */
 	@androidx.annotation.DrawableRes
 	static int toastIcon(String text) {
@@ -787,6 +790,17 @@ public final class YoldaStyle {
 				cl.getLocationOnScreen(q);
 				int top = p[1] - q[1], line = cl.getHeight() - cl.getPaddingBottom() - lp.bottomMargin;
 				if ((top < line) && (top + keep.getHeight() > line - 48 * d)) lp.bottomMargin += line - top + Math.round(8 * d);
+			}
+			View by = cl.findViewWithTag(KEEP_BESIDE);
+			if ((by != null) && by.isShown() && (cl.getHeight() > 0)) {
+				int[] p = new int[2], q = new int[2];
+				by.getLocationOnScreen(p);
+				cl.getLocationOnScreen(q);
+				int right = p[0] - q[0] + by.getWidth(), line = cl.getHeight() - cl.getPaddingBottom() - lp.bottomMargin;
+				if ((p[1] - q[1] + by.getHeight() > line - 60 * d) && (cl.getWidth() - right > 180 * d)) {
+					lp.leftMargin = right - cl.getPaddingLeft() + Math.round(8 * d);
+					t.setMaxLines(3);
+				}
 			}
 			t.setTag("yolda_toast");
 			for (int i = cl.getChildCount() - 1; i >= 0; i--) { // önceki yazı varsa hemen kalksın
