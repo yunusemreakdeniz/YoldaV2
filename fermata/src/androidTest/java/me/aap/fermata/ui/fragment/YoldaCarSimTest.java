@@ -2700,12 +2700,12 @@ public class YoldaCarSimTest {
 				android.os.SystemClock.sleep(700);
 				String over = onMain(a -> { // dar ekranda "810 m" yazısının üstüne düşüyordu
 					View root = a.findViewById(R.id.main_activity);
-					View box = root.findViewWithTag("yolda_toast"), far = root.findViewWithTag(me.aap.fermata.ui.view.YoldaStyle.KEEP_CLEAR);
+					View box = root.findViewWithTag("yolda_toast"), pill = root.findViewWithTag(me.aap.fermata.ui.view.YoldaStyle.KEEP_CLEAR);
 					if (box == null) return "bilgi yazısı çıkmadı";
-					if ((far == null) || !far.isShown()) return "";
+					if ((pill == null) || !pill.isShown()) return "";
 					android.graphics.Rect boxAt = new android.graphics.Rect(), farAt = new android.graphics.Rect();
 					box.getGlobalVisibleRect(boxAt);
-					far.getGlobalVisibleRect(farAt);
+					pill.getGlobalVisibleRect(farAt);
 					return android.graphics.Rect.intersects(boxAt, farAt) ? ("bilgi yazısı radar mesafesini kapatıyor " + boxAt + " " + farAt) : "";
 				});
 				if (!over.isEmpty()) fails.add(nm + ": " + over);
