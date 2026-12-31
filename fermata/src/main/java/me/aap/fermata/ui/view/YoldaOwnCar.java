@@ -288,7 +288,8 @@ public final class YoldaOwnCar {
 		for (String k : new String[]{"buffers", "images"}) {
 			JSONArray a = o.optJSONArray(k);
 			for (int i = 0; (a != null) && (i < a.length()); i++) {
-				String u = a.getJSONObject(i).optString("uri", "");
+				JSONObject q = a.optJSONObject(i);
+				String u = (q == null) ? "" : q.optString("uri", "");
 				if (!u.isEmpty() && !u.startsWith("data:")) return "Bu dosyanın parçaları ayrı. Modeli tek dosya (GLB) olarak indir.";
 			}
 		}

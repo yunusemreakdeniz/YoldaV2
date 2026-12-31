@@ -763,7 +763,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 	private View addTile(Context ctx, MainActivityDelegate a) {
 		LinearLayout b = tile(ctx, "Kendi arabanı ekle", "3B dosya seç", false, v -> pickCar(a));
 		android.graphics.drawable.GradientDrawable g = (android.graphics.drawable.GradientDrawable) YoldaKit.fill(ctx, 0x0CFFFFFF, 22);
-		g.setStroke(dp(1.5f), 0x73FFFFFF, dp(6), dp(5));
+		g.setStroke(Math.max(2, dp(3) / 2), 0x73FFFFFF, dp(6), dp(5));
 		b.setBackground(g);
 		b.setGravity(Gravity.CENTER);
 		b.addView(roundIcon(ctx, R.drawable.yi_add, 0, 52), new LinearLayout.LayoutParams(dp(52), dp(52)));
