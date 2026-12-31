@@ -3637,7 +3637,7 @@ public class YoldaCarSimTest {
 			if (m[0] >= l[0]) o.append("düğmeler yan yana değil; ");
 			if (tail) {
 				if ((all != null) && (l[3] > box(all)[1])) o.append("düğmeler varış çubuğuna biniyor; ");
-				if ((over.getHeight() > over.getWidth()) && (over.getHeight() - nav(a).mapForTest().creditForTest() > m[1] - span(over)[0] + 2)) o.append("kaynak yazısı düğmelerin altında; ");
+				if ((over.getRootView().getHeight() > over.getRootView().getWidth()) && (over.getHeight() - nav(a).mapForTest().creditForTest() > m[1] - span(over)[0] + 2)) o.append("kaynak yazısı düğmelerin altında; ");
 			} else {
 				same(o, "düğmeler / Merhaba Yolda üstü", span(mute)[0], mic[0]);
 				same(o, "düğmeler / Merhaba Yolda altı", span(mute)[1], mic[1]);

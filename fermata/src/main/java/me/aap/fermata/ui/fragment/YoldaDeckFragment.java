@@ -1242,7 +1242,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		when.addView(phClock, new LinearLayout.LayoutParams(-1, dp(58)));
 		phDate = text(ctx, "", 14, false, 0xFFC5CBD8);
 		when.addView(phDate);
-		hero.addView(when, new LinearLayout.LayoutParams(0, -2, 1f));
+		LinearLayout.LayoutParams whl = new LinearLayout.LayoutParams(0, -2, 1f);
+		whl.rightMargin = dp(12); // saat hava kutusuna değmesin
+		hero.addView(when, whl);
 		// Hava: simge, büyük sıcaklık, altında yer (tasarım taslağındaki gibi)
 		LinearLayout wpill = hrow(ctx);
 		wpill.setGravity(Gravity.CENTER_VERTICAL);
@@ -1262,7 +1264,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phWeatherPlace = text(ctx, "Hava", 12, false, 0xFFC5CBD8);
 		phWeatherPlace.setMaxLines(1);
 		phWeatherPlace.setEllipsize(TextUtils.TruncateAt.END);
-		phWeatherPlace.setMaxWidth(dp(120));
+		phWeatherPlace.setMaxWidth(dp((YoldaStyle.widthDp(ctx) < 390) ? 100 : 120));
 		wt.addView(phWeatherPlace);
 		wpill.addView(wt);
 		LinearLayout wcol = new LinearLayout(ctx); // imza: hava kutusunun üstünde, sabit
