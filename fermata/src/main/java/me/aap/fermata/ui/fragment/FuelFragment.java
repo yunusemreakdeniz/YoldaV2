@@ -94,6 +94,11 @@ public class FuelFragment extends MainActivityFragment {
 		}));
 	}
 
+	/** "2027-01-01…" → "01.01.2027"; boşsa boş. */
+	private static String day(String d) {
+		return (d.length() < 10) ? "" : (d.substring(8, 10) + "." + d.substring(5, 7) + "." + d.substring(0, 4));
+	}
+
 	private void render() {
 		if ((root == null) || !isAdded()) return;
 		Context ctx = requireContext();
@@ -103,12 +108,10 @@ public class FuelFragment extends MainActivityFragment {
 		YoldaFuel.Prices p = YoldaFuel.cached(ctx);
 		String type = YoldaFuel.type(ctx);
 		String when = "";
-		if ((p != null) && (p.fetchedAt().length() >= 10)) {
-			String d = p.fetchedAt().substring(0, 10); // yyyy-MM-dd
-			when = d.substring(8, 10) + "." + d.substring(5, 7) + "." + d.substring(0, 4);
-		}
+		if ((p != null) && (p.fetchedAt().length() >= 10)) when = day(p.fetchedAt());
+		String own = (p == null) ? "" : day(YoldaFuelLocal.date(ctx, type, p));
 		String src = (p == null) ? (loading ? "Fiyatlar alınıyor…" : "")
-				: (YoldaFuelLocal.price(ctx, type, p)[1] + (when.isEmpty() ? "" : (" · " + when)));
+				: (YoldaFuelLocal.price(ctx, type, p)[1] + (own.isEmpty() ? "" : (" · " + own)));
 		col.addView(YoldaKit.header(ctx, "Akaryakıt", src,
 				YoldaKit.round(ctx, R.drawable.yi_refresh, loading ? "Yenileniyor" : "Fiyatları yenile", YoldaKit.Kind.GHOST, 48, v -> load(true))));
 
@@ -122,14 +125,15 @@ public class FuelFragment extends MainActivityFragment {
 			for (String ty : TYPES) {
 				boolean sel = ty.equals(type);
 				double tp = (double) YoldaFuelLocal.price(ctx, ty, p)[0];
-				String ch = YoldaFuel.change(p.changeOf(ty));
+				double dv = YoldaFuelLocal.change(ctx, ty, p);
+				String ch = YoldaFuel.change(dv);
 				LinearLayout r = YoldaKit.hbox(ctx);
 				r.setPadding(dp(16), dp(10), dp(16), dp(10));
 				r.setMinimumHeight(dp(68));
 				YoldaKit.select(r, sel);
 				LinearLayout tl = YoldaKit.vbox(ctx);
 				tl.addView(YoldaKit.one(ctx, YoldaFuel.label(ty), 16, true, t.ink));
-				TextView cv = YoldaKit.one(ctx, ch.isEmpty() ? "Değişim yok" : (ch + " ₺ bu hafta"), 13, true,
+				TextView cv = YoldaKit.one(ctx, !ch.isEmpty() ? (ch + " ₺ son değişim") : Double.isNaN(dv) ? "Litre fiyatı" : "Değişim yok", 13, true,
 						ch.startsWith("▲") ? YoldaKit.BAD : ch.startsWith("▼") ? YoldaKit.GOOD : t.muted);
 				YoldaKit.shrinkable(cv);
 				LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
@@ -219,7 +223,7 @@ public class FuelFragment extends MainActivityFragment {
 		if (!Double.isNaN(draft)) YoldaKit.add(col, pumpEditor(ctx, ty0, hasManual), 10);
 
 		// Kaynak (lisans gereği görünür)
-		TextView srcNote = YoldaKit.text(ctx, "İl / ilçe benzin ve motorin: Opet'in fiyat servisi (alınamazsa ortalama). Ortalama ve LPG: "
+		TextView srcNote = YoldaKit.text(ctx, "İl / ilçe benzin ve motorin: Opet'in fiyat servisi (alınamazsa il ortalaması). Ortalama ve LPG: "
 				+ YoldaFuel.ATTRIBUTION + (when.isEmpty() ? "" : (" · " + when)) + ". İstasyon fiyatları farklı olabilir.", 12, false, t.muted);
 		YoldaKit.add(col, srcNote, 16);
 	}

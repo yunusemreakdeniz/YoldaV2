@@ -27,7 +27,13 @@ public final class YoldaFuel {
 
 	/** Fiyatlar (TL / litre, bilinmiyorsa NaN), değişimler ve verinin tarihi. */
 	public record Prices(double gasoline, double diesel, double lpg, double dGasoline, double dDiesel, double dLpg,
-											 String fetchedAt) {
+											 String fetchedAt, double[][] il) {
+		/** İl ortalaması (plaka 1..81); bilinmiyorsa NaN. */
+		public double of(int plate, String type) {
+			double[] a = ((plate < 1) || (plate > il.length)) ? null : il[plate - 1];
+			return (a == null) ? Double.NaN : a["diesel".equals(type) ? 1 : "lpg".equals(type) ? 2 : 0];
+		}
+
 		public double of(String type) {
 			return switch (type) {
 				case "diesel" -> diesel;
@@ -65,8 +71,33 @@ public final class YoldaFuel {
 		JSONObject p = tr.optJSONObject("prices"), c = tr.optJSONObject("price_changes");
 		if (p == null) return null;
 		Prices r = new Prices(num(p, "gasoline"), num(p, "diesel"), num(p, "lpg"), num(c, "gasoline"), num(c, "diesel"),
-				num(c, "lpg"), tr.optString("fetched_at", ""));
+				num(c, "lpg"), tr.optString("fetched_at", ""), provinces(tr.optJSONArray("subdivisions")));
 		return (Double.isNaN(r.gasoline()) && Double.isNaN(r.diesel()) && Double.isNaN(r.lpg())) ? null : r;
+	}
+
+	/** "TR-06" … kayıtları → plaka sırasıyla {benzin, motorin, LPG}. */
+	private static double[][] provinces(@Nullable org.json.JSONArray a) {
+		double[][] r = new double[81][];
+		for (int i = 0; (a != null) && (i < a.length()); i++) {
+			JSONObject o = a.optJSONObject(i), p = (o == null) ? null : o.optJSONObject("prices");
+			String c = (o == null) ? "" : o.optString("code", "");
+			if ((p == null) || !c.matches("TR-\\d\\d")) continue;
+			int n = Integer.parseInt(c.substring(3));
+			if ((n >= 1) && (n <= 81)) r[n - 1] = new double[]{num(p, "gasoline"), num(p, "diesel"), num(p, "lpg")};
+		}
+		return r;
+	}
+
+	/** Saklanacak kayıt: yalnız kullanılan alanlar (il kayıtlarının adları ve kaynakları 50 KB tutuyor). */
+	static JSONObject slim(JSONObject tr) throws Exception {
+		JSONObject o = new JSONObject();
+		for (String k : new String[]{"prices", "price_changes", "fetched_at"}) if (tr.has(k)) o.put(k, tr.get(k));
+		org.json.JSONArray a = tr.optJSONArray("subdivisions"), s = new org.json.JSONArray();
+		for (int i = 0; (a != null) && (i < a.length()); i++) {
+			JSONObject x = a.optJSONObject(i);
+			if (x != null) s.put(new JSONObject().put("code", x.optString("code", "")).put("prices", x.optJSONObject("prices")));
+		}
+		return o.put("subdivisions", s);
 	}
 
 	private static double num(@Nullable JSONObject o, String k) {
@@ -120,16 +151,23 @@ public final class YoldaFuel {
 		prefs(ctx).edit().putFloat("per100", (float) Math.max(2, Math.min(30, v))).apply();
 	}
 
+	private static volatile String memoJson;
+	private static volatile Prices memo;
+
 	/** Önbellekteki fiyatlar (yoksa null). */
 	@Nullable
 	public static Prices cached(Context ctx) {
 		String s = prefs(ctx).getString("json", null);
 		if (s == null) return null;
+		if (s == memoJson) return memo; // kart, canlı veri ve nabız satırı art arda soruyor
+		Prices r = null;
 		try {
-			return parse(s);
-		} catch (Exception ex) {
-			return null;
+			r = parse(s);
+		} catch (Exception ignore) {
 		}
+		memo = r;
+		memoJson = s;
+		return r;
 	}
 
 	private static String download() throws Exception {
@@ -157,7 +195,7 @@ public final class YoldaFuel {
 			if (r != null) {
 				// yalnız Türkiye kaydı saklanır (yanıt 175 ülke, büyük)
 				JSONObject tr = new JSONObject(body).getJSONObject("data").getJSONObject("TR");
-				p.edit().putString("json", new JSONObject().put("data", new JSONObject().put("TR", tr)).toString())
+				p.edit().putString("json", new JSONObject().put("data", new JSONObject().put("TR", slim(tr))).toString())
 						.putLong("at", System.currentTimeMillis()).apply();
 			}
 			return (r != null) ? r : cached(ctx);

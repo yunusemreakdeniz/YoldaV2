@@ -9,6 +9,18 @@ import java.util.List;
 
 /** Navigasyon yer önerileri: Photon yanıtı, yerel eşleşme, uzaklık yazısı. */
 public class YoldaPlaceSuggestTest {
+	/** Aynı adlı mahalleler ayırt edilsin: ilçeden sonra il de yazar (gerçek yanıt, 1 Oca 2027). */
+	@Test
+	public void ilDeYazar() throws Exception {
+		String a = "{\"features\":[{\"properties\":{\"name\":\"Cumhuriyet Mahallesi\",\"city\":\"Sivrihisar\",\"state\":\"Eskişehir\"}},"
+				+ "{\"properties\":{\"name\":\"Cumhuriyet Mahallesi\",\"county\":\"Kulu\",\"state\":\"Konya\"}},"
+				+ "{\"properties\":{\"name\":\"Valilik\",\"city\":\"Bursa\",\"state\":\"Bursa\"}}]}";
+		List<YoldaPlaceSuggest.Suggestion> l = YoldaPlaceSuggest.parse(a, Double.NaN, Double.NaN);
+		assertEquals("Sivrihisar, Eskişehir", l.get(0).sub());
+		assertEquals("Kulu, Konya", l.get(1).sub());
+		assertEquals("Bursa", l.get(2).sub());
+	}
+
 	@Test
 	public void photonOkunur() throws Exception {
 		String json = "{\"features\":["

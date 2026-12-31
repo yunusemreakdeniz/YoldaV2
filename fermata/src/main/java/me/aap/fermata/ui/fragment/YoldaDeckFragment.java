@@ -6476,12 +6476,13 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			fuelAskedAt = now;
 			Context app = ctx.getApplicationContext();
 			YoldaFuel.Prices before = YoldaFuel.cached(app);
+			YoldaFuelLocal.Local lb = YoldaFuelLocal.cached(app);
 			me.aap.utils.function.CheckedSupplier<YoldaFuel.Prices, Throwable> job = () -> {
 				YoldaFuelLocal.refresh(app, false); // bulunduğun il / ilçe
 				return YoldaFuel.refresh(app, false);
 			};
 			me.aap.utils.app.App.get().execute(job).onSuccess(p -> {
-				if ((p != null) && !p.equals(before)) me.aap.utils.app.App.get().getHandler().post(() -> {
+				if ((p != null) && ((p != before) || !java.util.Objects.equals(lb, YoldaFuelLocal.cached(app)))) me.aap.utils.app.App.get().getHandler().post(() -> {
 					if (isAdded()) refreshCard(YoldaDeck.FUEL);
 				});
 			});
@@ -9800,10 +9801,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			});
 			board.addView(r, new LinearLayout.LayoutParams(-1, dp(row)));
 		}
-		String ch = YoldaFuel.change(fp.changeOf(sel));
+		String ch = YoldaFuel.change(YoldaFuelLocal.change(ctx, sel, fp));
 		View t = bigBody(ctx, null, YoldaFuel.money((double) YoldaFuelLocal.price(ctx, sel, fp)[0]), 0xFFFFFFFF,
 				YoldaFuel.label(sel) + ((loc != null) ? (" · " + loc.province()) : ""), ch.isEmpty() ? "Litre fiyatı" : ("Son değişim " + ch + " ₺"),
-				ch.isEmpty() ? 0xCCFFFFFF : (fp.changeOf(sel) > 0) ? 0xFFFCA5A5 : 0xFF86EFAC, room);
+				ch.isEmpty() ? 0xCCFFFFFF : (YoldaFuelLocal.change(ctx, sel, fp) > 0) ? 0xFFFCA5A5 : 0xFF86EFAC, room);
 		s.body = sceneryText(ctx, t, board, 186);
 		return scenery(ctx, s, c, new me.aap.fermata.ui.view.YoldaScenery(ctx, me.aap.fermata.ui.view.YoldaScenery.FUEL, YoldaWeather.nightNow() ? 1 : 0,
 				fit().pad() + 186)); // sağdaki tabelanın kapladığı en
@@ -9829,7 +9830,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		List<View> cells = new ArrayList<>();
 		for (String ty : new String[]{"gasoline", "diesel", "lpg"}) {
 			double pr = (double) YoldaFuelLocal.price(ctx, ty, fp)[0];
-			double d = fp.changeOf(ty);
+			double d = YoldaFuelLocal.change(ctx, ty, fp);
 			String ch = YoldaFuel.change(d);
 			CharSequence val = withTail(YoldaFuel.money(pr), ch.isEmpty() ? "—" : ch,
 					ch.isEmpty() ? 0x80FFFFFF : ((d > 0) ? 0xFFFCA5A5 : 0xFF86EFAC));
@@ -12887,7 +12888,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		View gfu = glanceRow(ctx, YoldaDeck.FUEL, v -> open(c)); // seçili yakıt fiyatı büyük
 		if (gfu != null) row.addView(gfu);
 		if (fp != null) for (String ty : new String[]{"gasoline", "diesel", "lpg"}) {
-			String ch = YoldaFuel.change(fp.changeOf(ty));
+			String ch = YoldaFuel.change(YoldaFuelLocal.change(ctx, ty, fp));
 			row.addView(chipBtn(ctx, YoldaFuel.label(ty) + " " + YoldaFuel.money((double) YoldaFuelLocal.price(ctx, ty, fp)[0])
 					+ (ch.isEmpty() ? "" : ("  " + ch)), v -> {
 				YoldaFuel.setType(ctx, ty);

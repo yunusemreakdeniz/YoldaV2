@@ -25,6 +25,20 @@ public class YoldaFuelTest {
 		assertNull(YoldaFuel.parse("{\"data\":{}}"));
 	}
 
+	/** LPG ve Opet'in yanıt vermediği yer il ortalamasından; saklanan kısa kayıt aynı fiyatları verir. */
+	@Test
+	public void ilOrtalamasi() throws Exception {
+		org.json.JSONObject tr = new org.json.JSONObject("{\"prices\":{\"gasoline\":77.27,\"diesel\":89.13,\"lpg\":46.57},\"fetched_at\":\"2026-12-27T18:32:59+03:00\","
+				+ "\"sources\":[\"x\"],\"subdivisions\":[{\"code\":\"TR-01\",\"name\":\"Adana\",\"prices\":{\"gasoline\":79.2,\"diesel\":91.1,\"lpg\":46.94}},{\"code\":\"TR-X\"}]}");
+		org.json.JSONObject s = YoldaFuel.slim(tr);
+		org.junit.Assert.assertFalse(s.has("sources"));
+		YoldaFuel.Prices p = YoldaFuel.parse("{\"data\":{\"TR\":" + s + "}}");
+		assertEquals(46.94, p.of(1, "lpg"), 1e-9);
+		assertEquals(91.1, p.of(1, "diesel"), 1e-9);
+		assertTrue(Double.isNaN(p.of(6, "lpg")) && Double.isNaN(p.of(0, "lpg")) && Double.isNaN(p.of(934, "lpg")));
+		assertEquals(46.57, p.of("lpg"), 1e-9);
+	}
+
 	@Test
 	public void maliyet() {
 		assertEquals(497.62, YoldaFuel.cost(100_000, 7, 71.0886), 0.01);

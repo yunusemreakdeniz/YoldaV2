@@ -174,12 +174,12 @@ public final class YoldaPlaceSuggest {
 			String name = p.optString("name", "");
 			String district = p.optString("district", p.optString("locality", ""));
 			String county = p.optString("county", "");
-			String city = p.optString("city", p.optString("state", ""));
+			String city = p.optString("city", ""), state = p.optString("state", ""); // il: "Merkez" ya da "Yenişehir" hangi ilde?
 			String title = !name.isEmpty() ? name : (street + (hn.isEmpty() ? "" : (" " + hn))).trim();
 			if (title.isEmpty()) continue;
 			List<String> parts = new ArrayList<>();
 			if (!name.isEmpty() && !street.isEmpty()) parts.add(street + (hn.isEmpty() ? "" : (" " + hn)));
-			for (String s : new String[]{district, county, city}) {
+			for (String s : new String[]{district, county, city, state}) {
 				if (!s.isEmpty() && !s.equals(title) && !parts.contains(s)) parts.add(s);
 			}
 			String sub = String.join(", ", parts);
