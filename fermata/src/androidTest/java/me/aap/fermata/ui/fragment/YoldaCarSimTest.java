@@ -5637,7 +5637,7 @@ public class YoldaCarSimTest {
 				});
 				waitIdle(2500);
 				shot("ic_sahne_" + look + "_altinsiz");
-				assertTrue(look + ": altının alınamadığı yazmıyor", onMain(a -> hasText(a.getWindow().getDecorView(), "Altın fiyatları şu an alınamadı")));
+				assertTrue(look + ": altının alınamadığı yazmıyor", onMain(a -> hasText(a.getWindow().getDecorView(), "Altın fiyatları şu an alınamadı. Sağ üstteki düğmeyle yeniden dene.")));
 			}
 		} catch (Exception ex) {
 			throw new AssertionError(ex);
