@@ -31,6 +31,31 @@ public class YoldaTrafficSportsTest {
 		assertTrue(!l.get(1).has("galatasaray"));
 	}
 
+	/** TheSportsDB saati UTC verir (gerçek yanıt, 1 Oca 2027): maç 3 saat erken yazıyordu. Gece yarısını aşan maç ertesi güne geçer. */
+	@Test
+	public void macSaatiTurkiye() throws Exception {
+		String js = "{\"events\":[{\"strTimestamp\":\"2027-01-15T17:00:00\",\"strHomeTeam\":\"Gaziantep\",\"strAwayTeam\":\"Galatasaray\",\"intHomeScore\":null,"
+				+ "\"intAwayScore\":null,\"dateEvent\":\"2027-01-15\",\"strTime\":\"17:00:00\"},{\"strTimestamp\":\"2027-01-31T22:30:00\",\"strHomeTeam\":\"A\","
+				+ "\"strAwayTeam\":\"B\",\"dateEvent\":\"2027-01-31\",\"strTime\":\"22:30:00\"}]}";
+		List<YoldaSports.Match> l = YoldaSports.parse(js);
+		assertEquals("Gaziantep - Galatasaray · 15 Oca 20:00", l.get(0).line());
+		assertEquals("2027-02-01", l.get(1).date());
+		assertEquals("01:30", l.get(1).time());
+	}
+
+	@Test
+	public void sporAylariVeAdlar() throws Exception {
+		assertEquals(java.util.Arrays.asList("202612", "202701", "202702"), YoldaSports.months(java.time.LocalDate.of(2027, 1, 1)));
+		assertEquals(java.util.Arrays.asList("202703", "202704"), YoldaSports.months(java.time.LocalDate.of(2027, 3, 25)));
+		assertEquals("Gençlerbirliği", YoldaSports.turkish("Genclerbirligi"));
+		assertEquals("Başakşehir", YoldaSports.turkish("Istanbul Basaksehir"));
+		assertEquals("İstanbulspor", YoldaSports.turkish("Istanbulspor"));
+		assertEquals("Konyaspor", YoldaSports.turkish("Konyaspor"));
+		String off = "{\"events\":[{\"id\":\"9\",\"date\":\"2026-12-12T16:00Z\",\"status\":{\"type\":{\"state\":\"post\",\"name\":\"STATUS_POSTPONED\"}},\"competitions\":[]}]}";
+		String[] r = YoldaSports.espnToEvents(java.util.Arrays.asList(off), java.time.ZoneId.of("Europe/Istanbul"));
+		assertTrue(YoldaSports.parse(r[0]).isEmpty() && YoldaSports.parse(r[1]).isEmpty());
+	}
+
 	@Test
 	public void sesliKomut() {
 		assertEquals("home", YoldaIntents.parse("eve kaç dakika").arg());
@@ -50,11 +75,11 @@ public class YoldaTrafficSportsTest {
 		String[] r = YoldaSports.espnToEvents(java.util.Arrays.asList(d1, d2, d1, "{}"), java.time.ZoneId.of("Europe/Istanbul"));
 		List<YoldaSports.Match> past = YoldaSports.parse(r[0]), next = YoldaSports.parse(r[1]);
 		assertEquals(1, past.size()); // aynı maç iki günde gelse de bir kez
-		assertEquals("Eyupspor 0-4 Galatasaray", past.get(0).line());
+		assertEquals("Eyüpspor 0-4 Galatasaray", past.get(0).line());
 		assertEquals("2026-12-12", past.get(0).date());
 		assertEquals("19:00", past.get(0).time()); // UTC 16:00 → İstanbul 19:00
 		assertEquals(1, next.size());
 		assertTrue(!next.get(0).played()); // süren maçın skoru yazılmaz
-		assertEquals("Besiktas - Trabzonspor · 14 Ara 20:00", next.get(0).line());
+		assertEquals("Beşiktaş - Trabzonspor · 14 Ara 20:00", next.get(0).line());
 	}
 }
