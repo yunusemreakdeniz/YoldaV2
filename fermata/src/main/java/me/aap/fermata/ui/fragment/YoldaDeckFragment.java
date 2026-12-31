@@ -11820,7 +11820,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				sub.setMaxLines(3);
 				sub.setLayoutParams(new LinearLayout.LayoutParams(sceneTextW(fz), -2));
 				shrinkSub(sub, sceneTextW(fz), cardH - dp(2 * fz.pad() + fz.chip() + 8 + 16) - (sp.acts.isEmpty() ? 0 : (primaryH(ctx, fz) + dp(10))));
-			} else if (flat || !sceneUnder(sp, sub, fz, ctx)) s.power(0.12f); // satırlar ve kutular bütün eni kullanır: çizim yazıların arkasında karışıklık yapıyordu
+			} else if (flat || !sceneUnder(sp.body, !sp.acts.isEmpty(), sub, fz, ctx)) s.power(0.12f); // satırlar ve kutular bütün eni kullanır: çizim yazıların arkasında karışıklık yapıyordu
 			return -1;
 		}
 		s.power(1f);
@@ -11837,13 +11837,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	}
 
 	/** Kareye yakın kart: yazının altıyla düğmelerin üstü arasında yer varsa çizim oraya oturur; yoksa false. */
-	private boolean sceneUnder(Spec sp, TextView sub, Fit fz, Context ctx) {
-		View text = (sp.body != null) ? sp.body : sub;
+	private boolean sceneUnder(@Nullable View body, boolean buttons, TextView sub, Fit fz, Context ctx) {
+		View text = (body != null) ? body : sub;
+		cardScene.under(0);
 		if (text.getVisibility() != View.VISIBLE) return false;
-		if (sp.body == null) sub.setTextColor(0xFFFFFFFF); // çizim arkada değil: soluk yazıya gerek yok
+		if (body == null) sub.setTextColor(0xFFFFFFFF); // çizim arkada değil: soluk yazıya gerek yok
 		text.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, cardW - dp(2 * fz.pad())), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
-		int top = dp(fz.pad() + fz.chip() + 8 + (noble() ? 9 : 0) + ((sp.body != null) ? 12 : 0)) + text.getMeasuredHeight() + dp(6);
-		int foot = sp.acts.isEmpty() ? dp(fz.pad()) : (primaryH(ctx, fz) + dp(fz.pad() + 14));
+		int top = dp(fz.pad() + fz.chip() + 8 + (noble() ? 9 : 0) + ((body != null) ? 12 : 0)) + text.getMeasuredHeight() + dp(6);
+		int foot = !buttons ? dp(fz.pad()) : (primaryH(ctx, fz) + dp(fz.pad() + 14));
 		if (cardH - top - foot < dp(72)) return false;
 		cardScene.between(0, foot).under(top).power(.9f);
 		bodyOnTop = true;
@@ -12045,6 +12046,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			radarSubView = new java.lang.ref.WeakReference<>(sub);
 			if (!editing) head.addView(radarSwitch(ctx), switchLp()); // Açık / Kapalı: kartın içinde, başlığın sağında
 		}
+		if ((cardScene != null) && !wideCard() && !fz.row() && !editing && (cardW <= cardH * 1.35f) && (YoldaDeck.RADAR.equals(c.type()) || YoldaDeck.ADD.equals(c.type()))
+				&& !sceneUnder(null, YoldaDeck.RADAR.equals(c.type()), sub, fz, ctx)) cardScene.power(.12f); // şablonsuz kartlar
 		if (fz.row()) { // tek satır: düğme(ler) başlığın sağında, dikeyde ortada
 			v.setGravity(Gravity.CENTER_VERTICAL);
 			if (editing) {
