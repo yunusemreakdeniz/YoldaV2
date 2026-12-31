@@ -14677,7 +14677,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private TextView chipBtn(Context ctx, String s, View.OnClickListener click) {
 		int ch = (cardH > 0) ? fit().chipH() : 56; // çip boyu büyüdükçe yazı da büyür
 		TextView c = text(ctx, s, (ch >= 72) ? (lowFx ? 20 : 18) : (ch >= 64) ? (lowFx ? 18 : 16) : (lowFx ? 17 : 15), true, 0xFFFFFFFF);
-		c.setGravity(Gravity.CENTER);
+		YoldaKit.whole(c).setGravity(Gravity.CENTER);
 		c.setPadding(dp((ch >= 72) ? 24 : 18), 0, dp((ch >= 72) ? 24 : 18), 0);
 		GradientDrawable g = new GradientDrawable();
 		g.setCornerRadius(dp(999));

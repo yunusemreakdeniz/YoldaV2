@@ -1923,6 +1923,19 @@ public class YoldaUiUxTest {
 				return;
 			}
 		}
+		// son harfin ucu kutunun dışında kalıyor mu ("Yolculuk", "Ara"): mürekkep, yazının çizim payından geniş
+		for (int i = 0; (i < l.getLineCount()) && (tv.getShadowRadius() == 0); i++) {
+			if (l.getEllipsisCount(i) > 0) continue;
+			android.graphics.Rect ink = new android.graphics.Rect();
+			int st = l.getLineStart(i), en = l.getLineVisibleEnd(i);
+			if (en <= st) continue;
+			tv.getPaint().getTextBounds(t.toString(), st, en, ink);
+			float right = l.getLineLeft(i) + ink.right, room = tv.getWidth() - tv.getCompoundPaddingLeft() - tv.getCompoundPaddingRight();
+			if (right > room + .5f) {
+				out.add(name + ": son harfin ucu kesik (" + Math.round(right - room) + " px) — " + desc(tv));
+				return;
+			}
+		}
 		float sp = tv.getTextSize() / tv.getResources().getDisplayMetrics().scaledDensity;
 		if (sp >= 20) {
 			for (int i = 0; i < l.getLineCount(); i++) {

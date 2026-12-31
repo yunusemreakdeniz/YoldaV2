@@ -71,6 +71,15 @@ public final class YoldaKit {
 		TextView v = text(c, s, sp, bold, color);
 		v.setSingleLine(true);
 		v.setEllipsize(TextUtils.TruncateAt.END);
+		return whole(v);
+	}
+
+	/**
+	 * Son harfin ucu ölçülen enden bir iki piksel taşar ve yazının kutusunda kesilir ("Başlat", "Yolculuk", "Ara").
+	 * Görünmez gölge kutunun çizim payını genişletir.
+	 */
+	public static TextView whole(TextView v) {
+		if (v.getShadowRadius() == 0) v.setShadowLayer(2 * v.getResources().getDisplayMetrics().density, 0, 0, 0);
 		return v;
 	}
 
@@ -762,7 +771,6 @@ public final class YoldaKit {
 		b.setGravity(Gravity.CENTER);
 		YoldaGlass.show(b, kindBg(c, k)); // ana düğmenin ışığı kendi satırında kesilmesin
 		b.setPadding(dp(c, 20), 0, dp(c, 20), 0);
-		b.setShadowLayer(2 * c.getResources().getDisplayMetrics().density, 0, 0, 0); // görünmez: son harfin ucu ölçülen enden taşıp kesiliyordu ("Başlat")
 		b.setMinHeight(dp(c, 52));
 		b.setMinimumHeight(dp(c, 52));
 		if (icon != 0) {

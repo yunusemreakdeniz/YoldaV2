@@ -8,6 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(490, "31 Aralık", List.of("Seçim düğmelerinde (müzik türleri, takımlar, kanal grupları) son harfin ucu kesilmiyor",
+					"Dar telefonda haritanın kaynak yazısı araç okunun altında kalmıyor")),
 			new Note(489, "31 Aralık", List.of("Yol tarifi sürerken hız sınırı ileride düşüyorsa haritada o noktada levhası görünür; \"hız sınırı kaç\" diye sorunca kaç metre sonra kaça düştüğünü de söyler (yalnız haritada sınırı yazılı yollarda)")),
 			new Note(488, "31 Aralık", List.of("Kareye yakın araç ekranında bilgi yazısı yeni yol ve durak sorusunun düğmelerini kapatmıyor")),
 			new Note(487, "31 Aralık", List.of("Haritada varış saati bir dakika ileri geri oynamıyor, uyarıda ve çubukta aynı; bilgi yazısı yeni yol sorusunun düğmelerini kapatmıyor")),

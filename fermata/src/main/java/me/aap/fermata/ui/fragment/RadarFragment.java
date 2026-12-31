@@ -480,7 +480,7 @@ public class RadarFragment extends MainActivityFragment {
 
 	private TextView button(Context ctx, String label, View.OnClickListener click) {
 		TextView b = text(ctx, label, 15, true, t.ink);
-		b.setGravity(Gravity.CENTER);
+		YoldaKit.whole(b).setGravity(Gravity.CENTER);
 		b.setSingleLine(true);
 		b.setEllipsize(TextUtils.TruncateAt.END);
 		b.setBackground(YoldaStyle.glass(ctx, t, 999));

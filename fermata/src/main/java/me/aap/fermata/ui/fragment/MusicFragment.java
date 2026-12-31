@@ -40,6 +40,7 @@ import me.aap.fermata.media.yt.YtPhoneCopy;
 import me.aap.fermata.media.yt.YtPicks;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.YoldaDownloadButton;
+import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaNowPlaying;
 import me.aap.fermata.ui.view.YoldaPane;
 import me.aap.fermata.ui.view.YoldaStrip;
@@ -157,7 +158,7 @@ public class MusicFragment extends MainActivityFragment {
 		boolean car = YoldaStyle.searchOnTop(ctx, a.isCarActivity()); // yatay telefonda da arama başlıkta: altta yüzen kutu listeyi kapatıyordu
 		if (car) {
 			TextView ara = text(ctx, "Ara", 15, true, t.ink);
-			ara.setGravity(Gravity.CENTER);
+			YoldaKit.whole(ara).setGravity(Gravity.CENTER);
 			ara.setMinHeight(dp(48));
 			ara.setPadding(dp(20), 0, dp(20), 0);
 			ara.setBackground(YoldaStyle.glass(ctx, t, 999));
@@ -167,7 +168,7 @@ public class MusicFragment extends MainActivityFragment {
 			top.addView(ara, alp);
 		}
 		TextView full = text(ctx, "Tam site", 14, true, t.ink);
-		full.setGravity(Gravity.CENTER);
+		YoldaKit.whole(full).setGravity(Gravity.CENTER);
 		full.setMinHeight(dp(48));
 		full.setPadding(dp(14), 0, dp(14), 0);
 		full.setBackground(YoldaStyle.glass(ctx, t, 999));

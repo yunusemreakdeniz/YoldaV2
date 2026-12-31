@@ -786,7 +786,7 @@ public class PharmacyFragment extends MainActivityFragment {
 	private TextView chip(Context ctx, String s, boolean on, View.OnClickListener click) {
 		TextView c = text(ctx, s, 15, true, on ? YoldaStyle.onAccent(ctx) : t.ink);
 		c.setSingleLine(true);
-		c.setGravity(Gravity.CENTER);
+		YoldaKit.whole(c).setGravity(Gravity.CENTER);
 		c.setPadding(dp(16), 0, dp(16), 0);
 		c.setBackground(on ? YoldaStyle.accentFill(ctx, 999) : YoldaStyle.glass(ctx, t, 999));
 		c.setClickable(true);
@@ -803,7 +803,7 @@ public class PharmacyFragment extends MainActivityFragment {
 	private TextView button(Context ctx, @DrawableRes int icon, String s, boolean primary, View.OnClickListener click) {
 		TextView b = text(ctx, s, 16, true, primary ? YoldaStyle.onAccent(ctx) : t.ink);
 		b.setSingleLine(true);
-		b.setGravity(Gravity.CENTER);
+		YoldaKit.whole(b).setGravity(Gravity.CENTER);
 		b.setBackground(primary ? YoldaStyle.accentFill(ctx, 999) : YoldaStyle.glass(ctx, t, 999));
 		android.graphics.drawable.Drawable d = ctx.getDrawable(icon);
 		if (d != null) {

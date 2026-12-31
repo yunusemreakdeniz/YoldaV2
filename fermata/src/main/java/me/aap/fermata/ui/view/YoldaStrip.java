@@ -51,6 +51,7 @@ public final class YoldaStrip extends LinearLayout {
 		else v.setBackground(on ? null : YoldaStyle.glass(c, YoldaStyle.current(c), 999));
 		v.setGravity(Gravity.CENTER);
 		v.setMaxLines(1);
+		YoldaKit.whole(v);
 		v.setPadding(Math.round(widthDp * d), 0, Math.round(widthDp * d), 0);
 		v.setMinHeight(Math.round(48 * d));
 		LayoutParams lp = new LayoutParams(-2, Math.round(48 * d));
