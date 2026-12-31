@@ -1532,7 +1532,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		b.addView(iv, new LinearLayout.LayoutParams(dp(24), dp(24)));
 		// Yazı: tek satır, tam genişlikte ortalı, üst yazı tipi boşluğu yok ("İş"teki İ noktası satırı aşağı itmesin);
 		// büyük yazı boyutunda sığmazsa küçülür (iki satıra kırılıp simgeleri kaydırmasın)
-		TextView tv = text(ctx, label, 12, true, 0xFFFFFFFF);
+		TextView tv = text(ctx, "Benzinlik".equals(label) ? "Benzin" : label, 12, true, 0xFFFFFFFF); // sol sütundaki gibi: uzunu köşeye dayanıyordu
 		tv.setIncludeFontPadding(false);
 		tv.setGravity(Gravity.CENTER);
 		tv.setMaxLines(1);

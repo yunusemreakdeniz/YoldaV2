@@ -60,6 +60,11 @@ public final class YoldaMapSpeed extends View {
 		invalidate();
 	}
 
+	/** Ortalama da yazıyor: kutu geniş. */
+	public boolean isLong() {
+		return avg != -2;
+	}
+
 	private float base() {
 		return ((limit > 0) ? 134 : 82) * d;
 	}

@@ -248,6 +248,7 @@ public final class YoldaGuide {
 		follow = true;
 		YoldaTrip.clear();
 		YoldaLog.add("Yol tarifi: Haritalar yeniden anlatıyor");
+		changed();
 	}
 
 	private static boolean restored;

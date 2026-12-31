@@ -3042,7 +3042,11 @@ public class NavFragment extends MainActivityFragment {
 		show(YoldaGuide.active() ? Mode.DRIVE : Mode.EXPLORE);
 	}
 
+	/** Sürüş sayfası Haritalar'ın yolculuğu için mi kuruldu (düğmeleri azdır). */
+	private boolean asMaps;
+
 	private void drive(Context ctx) {
+		asMaps = YoldaGuide.following();
 		YoldaRoute.Plan p = YoldaGuide.plan();
 		if ((p == null) || (map == null)) return;
 		int m = edge(), top = header(), bot = footer(), w = root.getWidth();
@@ -3605,8 +3609,14 @@ public class NavFragment extends MainActivityFragment {
 
 	/** Haritanın kaynak yazısı alttaki düğmelerin arkasında kalmaz: onların üstünde. */
 	private void driveCredit() {
-		if ((map == null) || (!grid() && !wide())) return;
-		boolean up = wide() && (sideBox != null) && (sideBox.getParent() != null) && (sideBox.getVisibility() == View.VISIBLE);
+		if (map == null) return;
+		boolean up = (sideBox != null) && (sideBox.getParent() != null) && (sideBox.getVisibility() == View.VISIBLE);
+		if (!grid() && !wide()) { // dikey telefon: düğmelerin üstünde; ortalama hız kutuyu genişletince onun da üstünde
+			boolean far = (speedPill != null) && (speedPill.getVisibility() == View.VISIBLE) && speedPill.isLong();
+			map.setCredit(0, footer() + lowH(56) + (up ? (gap() + dp(sideSize())) : 0) + (far ? (gap() + dp(60)) : 0));
+			return;
+		}
+		up &= wide();
 		map.setCredit(grid() ? -dp(12) : 0, up ? (footer() + lowH(56)) : (footer() - dp(grid() ? 4 : 8)));
 	}
 
@@ -3684,6 +3694,10 @@ public class NavFragment extends MainActivityFragment {
 				map.setRoute(null, null, 0, 0, 0, 0);
 				show(Mode.EXPLORE);
 				map.center(true);
+				return;
+			}
+			if ((asMaps != YoldaGuide.following()) && !along && !picking) { // anlatan değişti (Haritalar'ınki kesildi): düğmeler de değişir
+				show(Mode.DRIVE);
 				return;
 			}
 			if (map.isFollowing()) map.drive(p);

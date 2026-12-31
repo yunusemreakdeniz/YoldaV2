@@ -2030,13 +2030,19 @@ public class YoldaCarSimTest {
 				if (!tall) callSide(nm + " gelen", glass, was, fails);
 				onMain(a -> {
 					me.aap.fermata.ui.view.YoldaCallScreen.simulate(a, android.telephony.TelephonyManager.CALL_STATE_OFFHOOK, "05321234567");
-					YoldaGuide.keep(a.getContext());
 					return null;
 				});
 				android.os.SystemClock.sleep(2500);
+				if (!tall) callSide(nm + " görüşme", mic, was, fails);
+				onMain(a -> { // Haritalar'ın bildirimi kalktı: tarif Yolda'nın, düğmeleri hemen tamamlanır
+					YoldaGuide.keep(a.getContext());
+					return null;
+				});
+				android.os.SystemClock.sleep(1500);
 				shot(nm);
+				if (!onMain(a -> byDesc(nav(a).overForTest(), "Yol üstünde ara, durak ekle") != null)) fails.add(nm + ": tarif Yolda'ya geçince durak ekleme düğmesi gelmedi");
 				if (!tall) {
-					callSide(nm + " görüşme", mic, was, fails);
+					was = onMain(a -> places(a));
 					onMain(a -> { // sütun gizli: küçük kapsül dönüş kartının ve düğmelerin arasında
 						a.setYoldaAreaFull(true);
 						return null;
@@ -3630,6 +3636,7 @@ public class YoldaCarSimTest {
 			if (m[0] >= l[0]) o.append("düğmeler yan yana değil; ");
 			if (tail) {
 				if ((all != null) && (l[3] > box(all)[1])) o.append("düğmeler varış çubuğuna biniyor; ");
+				if ((over.getHeight() > over.getWidth()) && (over.getHeight() - nav(a).mapForTest().creditForTest() > m[1] - span(over)[0] + 2)) o.append("kaynak yazısı düğmelerin altında; ");
 			} else {
 				same(o, "düğmeler / Merhaba Yolda üstü", span(mute)[0], mic[0]);
 				same(o, "düğmeler / Merhaba Yolda altı", span(mute)[1], mic[1]);
