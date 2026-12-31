@@ -66,7 +66,7 @@ public final class YoldaMapSpeed extends View {
 
 	@Override
 	protected void onMeasure(int w, int h) {
-		setMeasuredDimension(Math.round(base() + ((avg == -2) ? 0 : 70 * d), Math.round(60 * d));
+		setMeasuredDimension(Math.round(base() + ((avg == -2) ? 0 : 70 * d)), Math.round(60 * d));
 	}
 
 	@Override
