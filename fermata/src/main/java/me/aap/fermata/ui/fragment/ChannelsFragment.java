@@ -347,6 +347,7 @@ public class ChannelsFragment extends MainActivityFragment {
 		if (s.getVisibility() == View.VISIBLE) {
 			s.setText("");
 			s.setVisibility(View.GONE);
+			me.aap.fermata.ui.view.YoldaCarKeyboard.hide();
 			if (imm != null) imm.hideSoftInputFromWindow(s.getWindowToken(), 0);
 		} else {
 			s.setVisibility(View.VISIBLE);

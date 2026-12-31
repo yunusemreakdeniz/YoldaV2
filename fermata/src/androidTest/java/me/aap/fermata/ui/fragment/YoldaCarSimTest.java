@@ -2246,7 +2246,7 @@ public class YoldaCarSimTest {
 					String ask = onMain(a -> {
 						View r = nav(a).overForTest().findViewWithTag("yer_onay");
 						if (r == null) return "kaydedilen adresin yeri sorulmuyor";
-						String cut = cutText(r);
+						String cut = me.aap.fermata.ui.view.YoldaCarKeyboard.isOpen() ? "klavye açık kaldı, düğmeleri örtüyor" : cutText(r);
 						ArrayList<View> l = new ArrayList<>();
 						r.findViewsWithText(l, "Değiştir", View.FIND_VIEWS_WITH_TEXT);
 						return (l.isEmpty() || !l.get(0).performClick()) ? "Değiştir düğmesi yok" : cut;
@@ -2256,7 +2256,7 @@ public class YoldaCarSimTest {
 					boolean ok = onMain(a -> {
 						ArrayList<View> l = new ArrayList<>();
 						nav(a).overForTest().findViewsWithText(l, "Şu anki konumum", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
-						return !l.isEmpty() && l.get(0).isShown() && l.get(0).performClick();
+						return !l.isEmpty() && l.get(0).isShown() && cutText(l.get(0)).isEmpty() && l.get(0).performClick();
 					});
 					android.os.SystemClock.sleep(700);
 					if (!ok) fails.add(nm + ": şu anki konumum satırı yok");

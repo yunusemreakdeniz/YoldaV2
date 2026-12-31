@@ -1328,6 +1328,7 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private void hideKeyboard() {
+		me.aap.fermata.ui.view.YoldaCarKeyboard.hide(); // araç klavyesi açık kalıp yolu ve düğmeleri örtüyordu
 		if (input == null) return;
 		android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
 				requireContext().getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -1639,8 +1640,13 @@ public class NavFragment extends MainActivityFragment {
 		r.addView(icon(ctx, ic, accent(ctx)), new LinearLayout.LayoutParams(dp(24), dp(24)));
 		LinearLayout tx = YoldaKit.vbox(ctx);
 		tx.setPadding(dp(14), 0, dp(8), 0);
-		tx.addView(YoldaKit.one(ctx, s.title(), 17, true, 0xFFFFFFFF));
-		if (!s.sub().isEmpty()) tx.addView(YoldaKit.one(ctx, s.sub(), 13, false, YoldaStyle.TEXT_2));
+		TextView nm = YoldaKit.text(ctx, s.title(), 17, true, 0xFFFFFFFF), sb = YoldaKit.text(ctx, s.sub(), 13, false, YoldaStyle.TEXT_2);
+		for (TextView t : new TextView[]{nm, sb}) { // dar telefonda "Şu anki konumu…" diye kesiliyordu
+			t.setMaxLines(2);
+			t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+		}
+		tx.addView(nm);
+		if (!s.sub().isEmpty()) tx.addView(sb);
 		r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
 		String d = YoldaPlaceSuggest.distance(s.meters());
 		if (!d.isEmpty()) r.addView(YoldaKit.one(ctx, d, 14, true, YoldaStyle.TEXT_2));

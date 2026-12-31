@@ -585,6 +585,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		if (root == null) return;
 		android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
 				root.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+		me.aap.fermata.ui.view.YoldaCarKeyboard.hide();
 		if (imm != null) imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
 		root.clearFocus();
 	}

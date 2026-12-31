@@ -98,6 +98,19 @@ public final class YoldaCarKeyboard {
 		hg.addView(panel, lp);
 		open = panel;
 		watchMotion(panel);
+		e.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() { // yazı kutusu kalktı: klavye yeni sayfayı örtmesin
+			@Override
+			public void onViewAttachedToWindow(@androidx.annotation.NonNull View v) {
+			}
+
+			@Override
+			public void onViewDetachedFromWindow(@androidx.annotation.NonNull View v) {
+				v.removeOnAttachStateChangeListener(this);
+				me.aap.fermata.FermataApplication.get().getHandler().post(() -> {
+					if ((target == v) && !v.isAttachedToWindow()) hide();
+				});
+			}
+		});
 	}
 
 	public static void hide() {

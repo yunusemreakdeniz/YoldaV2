@@ -686,6 +686,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 
 	private void hideKeyboard(View v) {
 		InputMethodManager imm = (InputMethodManager) v.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+		me.aap.fermata.ui.view.YoldaCarKeyboard.hide();
 		if (imm != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
 	}
 

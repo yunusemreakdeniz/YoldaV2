@@ -499,6 +499,7 @@ public class MusicFragment extends MainActivityFragment {
 		InputMethodManager imm = (InputMethodManager) search.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
 		if (search.getVisibility() == View.VISIBLE) {
 			search.setVisibility(View.GONE);
+			me.aap.fermata.ui.view.YoldaCarKeyboard.hide();
 			if (imm != null) imm.hideSoftInputFromWindow(search.getWindowToken(), 0);
 		} else {
 			search.setVisibility(View.VISIBLE);
@@ -1049,6 +1050,7 @@ public class MusicFragment extends MainActivityFragment {
 
 	private void hideKeyboard(View v) {
 		InputMethodManager imm = (InputMethodManager) v.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+		me.aap.fermata.ui.view.YoldaCarKeyboard.hide();
 		if (imm != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
 	}
 

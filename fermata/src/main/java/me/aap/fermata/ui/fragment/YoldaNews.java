@@ -10,7 +10,7 @@ final class YoldaNews {
 	static final List<Note> ALL = List.of(
 			new Note(478, "31 Aralık", List.of("Ev ya da İş adresini kaydedince bulunan yer hemen haritada açılır ve \"burası mı?\" diye sorar; yanlışsa yola çıkmadan değiştirirsin. Navigasyon seçeneklerinde de kayıtlı adresin sana uzaklığı yazar",
 					"Kapalı yerde (iş yeri, ev) harita seni kilometrelerce geride, eski yerinde göstermiyor: bina içinde gelen konum artık eski yerin yerine geçiyor",
-					"Navigasyonda birden çok durağın varsa \"En kısa sıraya diz\": bütün sıraları dener, boşuna dolaşmazsın; ne kadar kazandığını söyler. Yolda \"durakları sırala\" demen de yeter", "Müzik kartında YouTube kapaklarının üstünde ve altında kalan siyah bant yok; radyo çizgisinde istasyon adları dar ekranda birbirine değmiyor")),
+					"Navigasyonda birden çok durağın varsa \"En kısa sıraya diz\": bütün sıraları dener, boşuna dolaşmazsın; ne kadar kazandığını söyler. Yolda \"durakları sırala\" demen de yeter", "Müzik kartında YouTube kapaklarının üstünde ve altında kalan siyah bant yok; radyo çizgisinde istasyon adları dar ekranda birbirine değmiyor", "Araçta bir öneriye dokununca klavye kendiliğinden kapanıyor; açık kalıp yolu ve düğmeleri örtmüyor")),
 			new Note(477, "31 Aralık", List.of("Ana ekrandaki araba artık gerçekten gidiyor: hızlandıkça stoplarının ışığı arkada uzar, altındaki asfalt kayar; fren yapınca iz kısalır, durunca kapanır",
 					"\"Animasyonları azalt\" açıkken, pil azken ve radar yaklaşırken bu hareket durur")),
 			new Note(476, "31 Aralık", List.of("Kendi arabanı ekle: Ayarlar, Görünüm, Arabam'da telefonundaki bir 3B modeli (GLB) seç; önünü, boyunu, farlarını ve stoplarını göster, gerisini Yolda hazırlar",
