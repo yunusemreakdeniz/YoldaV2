@@ -255,6 +255,7 @@ public class YoldaIntentsTest {
 				"hedefe ne kadar kaldı", "daha çok var mı", "kaçta varırım", "ne zaman varırız", "varış saati kaç", "geldik mi"}) kind(Kind.NAV_ASK, "eta", s);
 		for (String s : new String[]{"sonraki dönüş ne", "sıradaki dönüş nerede", "şimdi nereye dönüyorum", "ne tarafa döneceğim", "sonraki çıkış", "tarifi tekrarla"}) kind(Kind.NAV_ASK, "next", s);
 		for (String s : new String[]{"önümde trafik var mı", "yolda trafik var mı", "yolda trafik nasıl", "ileride kaza var mı", "yolun trafiği nasıl", "trafik var mı"}) kind(Kind.NAV_ASK, "traffic", s);
+		for (String s : new String[]{"ortalamam kaç", "ortalama hızım kaç", "ortalama hızım ne", "koridorun bitmesine ne kadar kaldı"}) kind(Kind.NAV_ASK, "avg", s);
 		kind(Kind.TRAFFIC, "home", "eve ne kadar kaldı"); // komşu komutlar yerinde
 		kind(Kind.TRAFFIC, "work", "işe ne zaman varırım");
 		kind(Kind.NAV_SHARE, null, "ne zaman varacağımı yaz");

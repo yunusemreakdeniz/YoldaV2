@@ -29,6 +29,22 @@ public class YoldaDriveTest {
 
 	// ---- ortalama hız ----
 
+	/** "Ortalamam kaç": sınıra inmek için gereken hız doğru, tehlikeli yavaşlık önerilmez. */
+	@Test
+	public void ortalamamKac() {
+		int v = YoldaDriveCore.pace(5000, 100, 90, 5000); // 10 km / 90 = 400 sn; 180 sn geçti; 5 km 220 sn'de: 81,8
+		assertEquals(80, v);
+		assertEquals(-1, YoldaDriveCore.pace(9000, 120, 90, 1000)); // yetişmez
+		assertEquals(-1, YoldaDriveCore.pace(5000, 85, 90, 5000)); // zaten altında
+		assertEquals(-1, YoldaDriveCore.pace(5000, 100, 90, 0)); // sonu bilinmiyor
+		assertEquals("Şu an ortalama hız denetiminde değilsin", YoldaDriveCore.averageText(false, 0, -1, 0, 0));
+		assertEquals("Ortalaman 85, sınır 90", YoldaDriveCore.averageText(true, 5000, 85, 90, 0));
+		String s = YoldaDriveCore.averageText(true, 5000, 100, 90, 5000);
+		assertTrue(s, s.startsWith("Ortalaman 100, sınır 90. Denetimin bitmesine yaklaşık 5 kilometre") && s.endsWith("80 ile gidersen sınıra inersin"));
+		assertTrue(YoldaDriveCore.averageText(true, 9000, 120, 90, 1000).endsWith("Yavaşla"));
+		assertTrue(YoldaDriveCore.averageText(true, 50, -1, 90, 0).endsWith("Sınır 90"));
+	}
+
 	/** 10 km'lik koridor 100 km/s ile: başlar, ortalama ≈ 100, çıkışta biter; çıkış noktası yeni koridor açmaz. */
 	@Test
 	public void ortalamaHizKoridoru() {

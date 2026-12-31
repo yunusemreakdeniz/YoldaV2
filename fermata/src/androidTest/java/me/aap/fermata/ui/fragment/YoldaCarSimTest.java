@@ -1818,6 +1818,15 @@ public class YoldaCarSimTest {
 			android.os.SystemClock.sleep(900);
 			navShot(nm + "_4tamekran", "DRIVE", fails);
 			if (!onMain(a -> byDesc(nav(a).overForTest(), "Hız 92, sınır 70") != null)) fails.add(nm + ": tam ekranda hız sınırı yok");
+			NavFragment.avgForTest = new int[]{96, 70}; // ortalama hız denetimi: ortalama hızın yanında
+			onMain(a -> {
+				YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 898.5)[0], YoldaRoute.at(p, 898.5)[1], 14, -1);
+				return null;
+			});
+			android.os.SystemClock.sleep(900);
+			navShot(nm + "_4ortalama", "DRIVE", fails);
+			if (!onMain(a -> byDesc(nav(a).overForTest(), "Hız 92, sınır 70, ortalama 96") != null)) fails.add(nm + ": denetimde ortalama yok");
+			NavFragment.avgForTest = null;
 			if (tall) return;
 			onMain(a -> {
 				a.setYoldaAreaFull(false);
@@ -1831,6 +1840,7 @@ public class YoldaCarSimTest {
 			if (onMain(a -> byDesc(nav(a).overForTest(), "Hız 92, sınır 70") != null)) fails.add(nm + ": sütun varken hız iki yerde");
 		} finally {
 			NavFragment.speedForTest = null;
+			NavFragment.avgForTest = null;
 		}
 	}
 

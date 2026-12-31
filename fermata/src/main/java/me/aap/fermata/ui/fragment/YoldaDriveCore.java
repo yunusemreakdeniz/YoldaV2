@@ -93,6 +93,28 @@ public final class YoldaDriveCore {
 		}
 	}
 
+	/**
+	 * Ortalama sınırın üstündeyken denetimin kalanında hangi hızla gidilirse sınıra inilir (beşin katına yuvarlanır).
+	 * Sınırın yarısından çok yavaş gitmek gerekiyorsa söylenmez (yolda tehlikeli): -1.
+	 */
+	static int pace(int meters, int average, int limit, int left) {
+		if ((left <= 0) || (meters <= 0) || (limit <= 0) || (average <= limit)) return -1;
+		double hours = (meters + left) / 1000d / limit - meters / 1000d / average;
+		if (hours <= 0) return -1;
+		int v = (int) (left / 1000d / hours) / 5 * 5;
+		return (v >= Math.max(30, limit * .65)) ? v : -1;
+	}
+
+	/** "Ortalamam kaç" yanıtı; {@code left}: denetimin bitmesine kalan metre, bilinmiyorsa 0. */
+	static String averageText(boolean active, int meters, int average, int limit, int left) {
+		if (!active) return "Şu an ortalama hız denetiminde değilsin";
+		String end = (left > 0) ? (". Denetimin bitmesine yaklaşık " + YoldaGuide.spoken(left)) : "";
+		if (average < 0) return "Denetim yeni başladı, ortalaman birazdan belli olur" + ((limit > 0) ? (". Sınır " + limit) : "") + end;
+		if (limit <= 0) return "Ortalaman " + average + ", sınırı bilmiyorum" + end;
+		int v = pace(meters, average, limit, left);
+		return "Ortalaman " + average + ", sınır " + limit + end + ((average <= limit) ? "" : (v > 0) ? (". " + v + " ile gidersen sınıra inersin") : ". Yavaşla");
+	}
+
 	// ---- yorgunluk ----
 
 	/**

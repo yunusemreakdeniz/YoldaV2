@@ -8,6 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(485, "31 Aralık", List.of("Ortalama hız denetimi olan yolda tam ekran haritada ve telefonda da ortalaman görünür: hızının yanında yazar, sınırı aşınca kızarır",
+					"\"Ortalamam kaç\" diye sor: ortalamanı, sınırı, denetimin bitmesine ne kadar kaldığını ve sınıra inmek için kaçla gitmen gerektiğini söyler")),
 			new Note(484, "31 Aralık", List.of("Yol tarifi sürerken haritanın düğmeleri altta, varış çubuğunun yanında yan yana; sıradaki radarın mesafesi sağ üstte",
 					"Dar telefonda boş sayfaların yazıları düzgün yerden bölünür, düğmelerde son harfin ucu kesilmez",
 					"Alçak ekranlarda (küçük araç ekranı, yan çevrilmiş telefon) şarkı çalarken uzun ad düğmeleri sıkıştırmaz",

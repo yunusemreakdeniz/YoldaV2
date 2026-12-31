@@ -314,6 +314,8 @@ public final class YoldaIntents {
 			return Intent.of(Kind.NAV_ASK, "next");
 		if (c.matches("(yolda|yolumda|yolumuzda|önümde|önümüzde|önde|ileride|ilerde|rotada|güzergahta|güzergâhta)( bir)? (trafik|sıkışıklık|yoğunluk|kaza)( var)?( mı| nasıl| ne durumda)?|(yolun|yolumun|yolumuzun|önümüzün|rotanın) (trafiği|yoğunluğu) (nasıl|ne durumda|var mı)|trafik (var mı|nasıl)( önümde| yolda)?"))
 			return Intent.of(Kind.NAV_ASK, "traffic");
+		if (c.matches("(benim )?ortalama(m| hızım)( şu an| şimdi)?( kaç| ne| ne kadar| nasıl)?|(koridorun|hız koridorunun|denetimin) bitmesine (ne kadar|kaç (km|kilometre)) (kaldı|var)|koridor ne zaman bitiyor"))
+			return Intent.of(Kind.NAV_ASK, "avg");
 		// yoldayken komut: "yola geç", "bu yolda kal", "başka yol var mı", "navigasyonu kapat", "navigasyonu sustur"
 		if (c.matches("((bu|o|yeni|hızlı|daha hızlı|önerilen|önerdiğin|diğer|öbür|öteki) )?yola geç(elim|iver)?")) return Intent.of(Kind.NAV_DO, "accept");
 		if (c.matches("(bu|aynı|kendi) yold?a (kal|kalalım|devam( et| edelim)?)|yolu(mu)? değiştirme")) return Intent.of(Kind.NAV_DO, "refuse");

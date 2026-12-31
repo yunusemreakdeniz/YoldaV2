@@ -466,6 +466,15 @@ public final class YoldaGuide {
 		return null;
 	}
 
+	/** İçinde olunan ortalama hız denetiminin bitmesine kalan metre (yoldaki sıradaki denetim noktası); bilinmiyorsa 0. */
+	static int zoneLeft() {
+		YoldaRoute.Plan p = plan;
+		int at = (int) pos(), in = YoldaRadar.avg.meters();
+		if ((p != null) && YoldaRadar.avg.isActive()) for (YoldaRoute.Cam c : p.cams())
+			if ((c.cam().kind() == 'a') && (c.at() > at) && (in + c.at() - at >= 1000)) return c.at() - at;
+		return 0;
+	}
+
 	/** Yeni yol hesaplanıyor mu. */
 	public static boolean rerouting() {
 		return busy;
@@ -1099,6 +1108,10 @@ public final class YoldaGuide {
 
 	/** Yoldayken sorulan sorunun yanıtı ({@link YoldaIntents.Kind#NAV_ASK}); Google Haritalar yol gösteriyorsa onun bildirdikleriyle. */
 	static String tell(String what) {
+		if ("avg".equals(what)) {
+			YoldaDriveCore.AvgSpeed v = YoldaRadar.avg;
+			return YoldaDriveCore.averageText(v.isActive(), v.meters(), v.average(), (v.limit() > 0) ? v.limit() : YoldaRadar.limit, zoneLeft());
+		}
 		YoldaRoute.Plan p = plan;
 		if (p != null) return there ? (YoldaRoute.arrived(p) + ".") : YoldaRoute.tell(what, p, (int) pos(), pending());
 		YoldaMapsNav.Guide g = YoldaMapsNav.guide();

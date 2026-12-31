@@ -11,7 +11,8 @@ import androidx.annotation.NonNull;
 
 /**
  * Haritanın üstünde hız ve yolun hız sınırı (kullanıcı isteği 28 Ara): sol sütun görünmüyorken (tam ekran, dikey
- * telefon) ikisi de kayboluyordu. Camın üstünde solda hız, sağda levha; sınır bilinmiyorsa yalnız hız.
+ * telefon) ikisi de kayboluyordu. Camın üstünde solda hız, sağda levha; sınır bilinmiyorsa yalnız hız. Ortalama hız
+ * denetiminde en sağa o ana kadarki ortalama eklenir (31 Ara).
  */
 @SuppressLint("ViewConstructor")
 public final class YoldaMapSpeed extends View {
@@ -19,7 +20,8 @@ public final class YoldaMapSpeed extends View {
 	private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), tx = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
 	private final float d;
 	private int speed = -1, limit;
-	private boolean guess, over;
+	private boolean guess, over, avgOver;
+	private int avg = -2;
 
 	public YoldaMapSpeed(Context ctx) {
 		super(ctx);
@@ -37,14 +39,34 @@ public final class YoldaMapSpeed extends View {
 		limit = lim;
 		this.guess = guess;
 		this.over = over;
-		setContentDescription(((spd < 0) ? "Hız bilinmiyor" : ("Hız " + spd)) + ((lim > 0) ? (", sınır " + lim + (guess ? ", tahmin" : "")) : ""));
+		say();
 		if (size) requestLayout();
 		invalidate();
 	}
 
+	private void say() {
+		setContentDescription(((speed < 0) ? "Hız bilinmiyor" : ("Hız " + speed)) + ((limit > 0) ? (", sınır " + limit + (guess ? ", tahmin" : "")) : "")
+				+ ((avg >= 0) ? (", ortalama " + avg) : ""));
+	}
+
+	/** Ortalama hız denetimi: -2 denetim yok, -1 başladı ama henüz belli değil. */
+	public void average(int km, boolean over) {
+		if ((km == avg) && (over == avgOver)) return;
+		boolean size = (km == -2) != (avg == -2);
+		avg = km;
+		avgOver = over;
+		say();
+		if (size) requestLayout();
+		invalidate();
+	}
+
+	private float base() {
+		return ((limit > 0) ? 134 : 82) * d;
+	}
+
 	@Override
 	protected void onMeasure(int w, int h) {
-		setMeasuredDimension(Math.round(((limit > 0) ? 134 : 82) * d), Math.round(60 * d));
+		setMeasuredDimension(Math.round(base() + ((avg == -2) ? 0 : 70 * d), Math.round(60 * d));
 	}
 
 	@Override
@@ -56,8 +78,20 @@ public final class YoldaMapSpeed extends View {
 		tx.setColor(0xCCFFFFFF);
 		tx.setTextSize(12 * d);
 		c.drawText("km/s", x, h / 2 + 20 * d, tx);
+		if (avg != -2) {
+			float ax = base() + 28 * d;
+			p.setStyle(Paint.Style.FILL);
+			p.setColor(0x40FFFFFF);
+			c.drawRect(base() - 5 * d, h / 2 - 16 * d, base() - 4 * d, h / 2 + 16 * d, p);
+			tx.setColor(avgOver ? OVER : 0xFFFFFFFF);
+			tx.setTextSize(24 * d);
+			c.drawText((avg < 0) ? "…" : Integer.toString(avg), ax, h / 2 + 4 * d, tx);
+			tx.setColor(0xCCFFFFFF);
+			tx.setTextSize(12 * d);
+			c.drawText("ortalama", ax, h / 2 + 20 * d, tx);
+		}
 		if (limit <= 0) return;
-		float cx = getWidth() - 34 * d, cy = h / 2, r = 24 * d;
+		float cx = base() - 34 * d, cy = h / 2, r = 24 * d;
 		p.setStyle(Paint.Style.FILL);
 		p.setColor(0xFFFFFFFF);
 		c.drawCircle(cx, cy, r, p);

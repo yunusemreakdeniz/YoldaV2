@@ -928,6 +928,10 @@ public class NavFragment extends MainActivityFragment {
 	@VisibleForTesting
 	@Nullable
 	static int[] speedForTest;
+	/** Test: {ortalama hız, denetimin sınırı}. */
+	@VisibleForTesting
+	@Nullable
+	static int[] avgForTest;
 
 	/** Sürüşte alttaki düğmelerin boyu (dp): genişte varış çubuğuyla aynı satırda, onun boyunda. */
 	private int sideSize() {
@@ -962,6 +966,10 @@ public class NavFragment extends MainActivityFragment {
 		int lim = (t != null) ? t[1] : (YoldaRadar.hasFix() ? YoldaRadar.limit : 0), spd = (t != null) ? t[0] : YoldaRadar.hasFix() ? YoldaRadar.speed : YoldaGuide.kmh();
 		boolean guess = (t != null) ? (t[2] > 0) : YoldaRadar.limitEstimated;
 		v.set(spd, lim, guess, (lim > 0) && (spd >= 0) && !guess && YoldaRadarCore.overSpeed(spd, lim));
+		int[] at = avgForTest;
+		boolean zone = (at != null) || (YoldaRadar.avg.isActive() && YoldaRadar.feature(v.getContext(), "avg"));
+		int av = (at != null) ? at[0] : YoldaRadar.avg.average(), al = (at != null) ? at[1] : (YoldaRadar.avg.limit() > 0) ? YoldaRadar.avg.limit() : lim;
+		v.average(zone ? av : -2, zone && YoldaRadarCore.overSpeed(av, al));
 		boolean busy = whole || (along && !wide()) || ((mode == Mode.DRIVE) && (shownOffer != null) && wide())
 				|| ((mode == Mode.EXPLORE) && (sugBox != null) && (sugBox.getVisibility() == View.VISIBLE));
 		v.setVisibility((railOn || busy || ((spd < 0) && (lim <= 0))) ? View.GONE : View.VISIBLE);

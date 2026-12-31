@@ -41,6 +41,7 @@ public final class YoldaActions {
 			{"ne kadar kaldı / kaçta varırım", "yol tarifi sürerken kalan yol, süre ve varış saati"},
 			{"sonraki dönüş ne", "yol tarifi sürerken sıradaki dönüşü söyler"},
 			{"önümde trafik var mı", "yol tarifi sürerken öndeki yavaş trafiği, yol çalışmasını, gecikmeyi söyler"},
+			{"ortalamam kaç", "ortalama hız denetiminde ortalamanı, sınırı ve ne kadar kaldığını söyler"},
 			{"başka yol var mı", "yol tarifi sürerken seçenek yol arar"},
 			{"yola geç / bu yolda kal", "önerilen yeni yolu kabul eder ya da geri çevirir"},
 			{"navigasyonu kapat", "yol tarifini bitirir"},
