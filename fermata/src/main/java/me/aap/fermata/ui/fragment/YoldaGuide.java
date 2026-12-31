@@ -626,6 +626,7 @@ public final class YoldaGuide {
 			YoldaStyle.toast(ctx, "Duraklı yolda başka yol için TomTom anahtarı gerekir");
 			return;
 		}
+		aloud = false;
 		look(ctx, m[0], m[1], heading(), true);
 		changed();
 	}
@@ -802,7 +803,10 @@ public final class YoldaGuide {
 		int secs = (now != null) ? now.seconds() : was;
 		if ((now != null) && now.live()) refresh(now);
 		if (best == null) {
-			if (asked) YoldaStyle.toast(ctx, (l == null) ? "Başka yol sorulamadı · internetini kontrol et" : "Buradan başka uygun yol yok");
+			String none = (l == null) ? "Başka yol sorulamadı · internetini kontrol et" : "Buradan başka uygun yol yok";
+			if (asked) YoldaStyle.toast(ctx, none);
+			if (asked && aloud) YoldaSpeak.sayAlways(ctx, none.replace(" · ", ", "));
+			aloud = false;
 			return;
 		}
 		int gain = secs - best.seconds();
@@ -811,9 +815,11 @@ public final class YoldaGuide {
 		if (!asked && !shut && (!best.live() || !suggests(ctx) || !worth(gain, secs, since, refusedGain))) return;
 		Offer o = offer = new Offer(best, gain, asked, null);
 		YoldaLog.add("Yol tarifi: başka yol " + (asked ? "gösterildi, " : "önerildi, ") + (gain / 60) + " dk fark, " + best.via());
-		if (!asked && shut) say(ctx, "Önünde kapalı yol var. Başka bir yol buldum. Geçmek istersen ekrana dokun.");
+		if (asked && aloud) YoldaSpeak.sayAlways(ctx, offered(gain, best.paid()));
+		aloud = false;
+		if (!asked && shut) say(ctx, "Önünde kapalı yol var. Başka bir yol buldum. Geçmek için ekrana dokun ya da yola geç de.");
 		else if (!asked) say(ctx, "Trafik yoğun. " + Math.round(gain / 60f) + " dakika daha hızlı bir yol var"
-				+ (best.paid() ? ", ücretli" : "") + ". Geçmek istersen ekrana dokun.");
+				+ (best.paid() ? ", ücretli" : "") + ". Geçmek için ekrana dokun ya da yola geç de.");
 		App.get().getHandler().postDelayed(() -> {
 			if (offer == o) refuse();
 		}, OFFER);
@@ -999,6 +1005,54 @@ public final class YoldaGuide {
 	}
 
 	/** Söylenecek mesafe: 50 m'nin katı, 1 km üstü olduğu gibi. */
+	/** Başka yol sesle istendi: sonuç da söylenir. */
+	private static boolean aloud;
+
+	/** Yoldayken verilen sesli komut ({@link YoldaIntents.Kind#NAV_DO}); dönen cümle söylenir. */
+	static String act(Context ctx, String what) {
+		switch (what) {
+			case "mute", "unmute" -> {
+				mute(ctx, "mute".equals(what));
+				changed();
+				return "mute".equals(what) ? "Dönüşleri söylemeyi kapattım, ekranda gösteriyorum" : "Dönüşleri yine söyleyeceğim";
+			}
+			case "stop" -> {
+				if (active()) {
+					if (following()) YoldaMapsSync.userStopped();
+					stop();
+					return "Yol tarifi bitti";
+				}
+				if (YoldaMapsNav.guide() == null) return "Şu an yol tarifi yok";
+				return YoldaMapsNav.exit() ? "Google Haritalar'daki yol tarifi bitti" : "Google Haritalar'daki yol tarifini oradan kapatabilirsin";
+			}
+		}
+		if (!active()) return (YoldaMapsNav.guide() != null) ? "Yolu Google Haritalar gösteriyor, onu oradan değiştirebilirsin" : "Şu an yol tarifi yok";
+		Offer o = offer;
+		switch (what) {
+			case "accept" -> {
+				if (o == null) return "Önerilen bir yol yok. Başka yol var mı diye sorabilirsin";
+				accept(ctx);
+				return (o.stop() ? "Durağı ekledim. " : "Yeni yola geçtim. ") + tell("next");
+			}
+			case "refuse" -> {
+				refuse();
+				return ((o != null) && o.stop()) ? "Durağı eklemedim" : "Bu yolda devam ediyoruz";
+			}
+		}
+		if (looking || busy) return "Yol aranıyor, birazdan söyleyeceğim";
+		if (me() == null) return "Konum bekleniyor";
+		others(ctx);
+		aloud = looking;
+		if (looking) return "Başka yol arıyorum";
+		return "Duraklı yolda başka yol için TomTom anahtarı gerekir";
+	}
+
+	/** Bulunan seçenek yolun sesli anlatımı. */
+	static String offered(int gain, boolean paid) {
+		int m = Math.round(Math.abs(gain) / 60f);
+		return "Başka yol buldum, " + ((m == 0) ? "süresi aynı" : (m + " dakika daha " + ((gain > 0) ? "kısa" : "uzun"))) + (paid ? ", ücretli" : "") + ". Geçmek için yola geç de.";
+	}
+
 	/** Yoldayken sorulan sorunun yanıtı ({@link YoldaIntents.Kind#NAV_ASK}); Google Haritalar yol gösteriyorsa onun bildirdikleriyle. */
 	static String tell(String what) {
 		YoldaRoute.Plan p = plan;

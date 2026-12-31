@@ -29,6 +29,8 @@ public final class YoldaIntents {
 		NAV_RESUME, NAV_SHARE,
 		/** Yoldayken soru (arg: eta = ne kadar kaldı, next = sıradaki dönüş, traffic = öndeki trafik). */
 		NAV_ASK,
+		/** Yoldayken komut (arg: accept, refuse, others = başka yol, stop, mute, unmute). */
+		NAV_DO,
 		YT_SEARCH, SONG, RADIO_SEARCH, RESUME, HELP, REPEAT, THEME_AUTO, SPEAK_ON, SPEAK_OFF, SPEAK_FAST, SPEAK_SLOW, SPEAK_NORMAL, RADAR_ON, RADAR_OFF, RADAR_INFO, RADAR_ADD, PARK_WHERE, PARK_SET, TRIP_INFO, CALL, CHANNEL,
 		/** Kısa sohbet (arg: temizlenmiş cümle; yanıtı {@link YoldaChat} verir). */
 		CHAT,
@@ -266,6 +268,19 @@ public final class YoldaIntents {
 					+ "|^(.+?) (?:şarkısını|şarkılarını|parçasını|albümünü) (?:aç|dinle|oynat|dinlet)$");
 
 	/** Söylenen cümlenin niyeti; kanal adı olabilecek bir şeyse CHANNEL (arg = aranacak ad), anlaşılmazsa null. */
+	/**
+	 * Yol tarifi sürerken önce buna bakılır: tarifle ilgili soru ve komutlar internet beklemeden yanıtlanır.
+	 * {@code offer}: ekranda "bu yola geç / kal" sorusu duruyor, kısa yanıt da anlaşılır.
+	 */
+	@Nullable
+	static Intent drive(String raw, boolean offer) {
+		String c = clean(raw);
+		if (offer && c.matches("evet( geç| ekle| değiştir)?|geç|geçelim|kabul( et| ediyorum)?|onayla|(durağı |bunu )?ekle")) return Intent.of(Kind.NAV_DO, "accept");
+		if (offer && c.matches("hayır( geçme| ekleme)?|kal|geçme|ekleme|istemiyorum|gerek yok|vazgeç|boş ?ver")) return Intent.of(Kind.NAV_DO, "refuse");
+		Intent it = parse(raw);
+		return ((it != null) && ((it.kind() == Kind.NAV_ASK) || (it.kind() == Kind.NAV_DO))) ? it : null;
+	}
+
 	public static Intent parse(String raw) {
 		String c = clean(raw);
 		if (c.isEmpty()) return null;
@@ -299,6 +314,13 @@ public final class YoldaIntents {
 			return Intent.of(Kind.NAV_ASK, "next");
 		if (c.matches("(yolda|yolumda|yolumuzda|önümde|önümüzde|önde|ileride|ilerde|rotada|güzergahta|güzergâhta)( bir)? (trafik|sıkışıklık|yoğunluk|kaza)( var)?( mı| nasıl| ne durumda)?|(yolun|yolumun|yolumuzun|önümüzün|rotanın) (trafiği|yoğunluğu) (nasıl|ne durumda|var mı)|trafik (var mı|nasıl)( önümde| yolda)?"))
 			return Intent.of(Kind.NAV_ASK, "traffic");
+		// yoldayken komut: "yola geç", "bu yolda kal", "başka yol var mı", "navigasyonu kapat", "navigasyonu sustur"
+		if (c.matches("((bu|o|yeni|hızlı|daha hızlı|önerilen|önerdiğin|diğer|öbür|öteki) )?yola geç(elim|iver)?")) return Intent.of(Kind.NAV_DO, "accept");
+		if (c.matches("(bu|aynı|kendi) yold?a (kal|kalalım|devam( et| edelim)?)|yolu(mu)? değiştirme")) return Intent.of(Kind.NAV_DO, "refuse");
+		if (c.matches("(bana )?(başka|alternatif|farklı|daha hızlı|daha kısa) (bir )?(yol|yollar|rota|güzergah|güzergâh)(u|ları|yı|ı)?( var mı| göster| bul| öner| ara| seç)?|yolu(mu)? değiştir|rotayı değiştir|alternatifleri göster")) return Intent.of(Kind.NAV_DO, "others");
+		if (c.matches("(navigasyonu|navigasyon|yol tarifini|tarifi|rotayı) (kapat|bitir|durdur|iptal et|sonlandır|iptal)")) return Intent.of(Kind.NAV_DO, "stop");
+		if (c.matches("(navigasyonu|yol tarifini|tarifi) (sustur|sessize al|sessiz yap)|(navigasyonun?|tarifin?|yol tarifinin?) sesini (kapat|kes|kıs)|navigasyon sussun")) return Intent.of(Kind.NAV_DO, "mute");
+		if (c.matches("(navigasyonun?|tarifin?|yol tarifinin?) sesini aç|navigasyonu (seslendir|konuştur)|navigasyon (konuşsun|sesli olsun)")) return Intent.of(Kind.NAV_DO, "unmute");
 		// spor: "maç sonuçları", "galatasaray maçı ne zaman", "fenerbahçe kaç kaç bitti"
 		if (c.matches("(maç sonuçları|skorlar|süper lig( sonuçları)?|maçlar|bugünkü maçlar)"))
 			return Intent.of(Kind.SPORTS, (String) null);

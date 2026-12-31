@@ -264,6 +264,30 @@ public class YoldaIntentsTest {
 	}
 
 	@Test
+	public void yoldaykenKomutlar() {
+		for (String s : new String[]{"yola geç", "bu yola geç", "yeni yola geçelim", "hızlı yola geç"}) kind(Kind.NAV_DO, "accept", s);
+		for (String s : new String[]{"bu yolda kal", "bu yolda devam et", "yolu değiştirme"}) kind(Kind.NAV_DO, "refuse", s);
+		for (String s : new String[]{"başka yol var mı", "alternatif rota göster", "daha hızlı bir yol bul", "yolu değiştir", "başka yol"}) kind(Kind.NAV_DO, "others", s);
+		for (String s : new String[]{"navigasyonu kapat", "yol tarifini bitir", "rotayı iptal et"}) kind(Kind.NAV_DO, "stop", s);
+		for (String s : new String[]{"navigasyonu sustur", "navigasyonun sesini kapat", "tarifin sesini kıs"}) kind(Kind.NAV_DO, "mute", s);
+		for (String s : new String[]{"navigasyonun sesini aç", "navigasyonu seslendir"}) kind(Kind.NAV_DO, "unmute", s);
+		kind(Kind.OPEN_APP, "nav", "navigasyonu aç"); // komşu komutlar yerinde
+		kind(Kind.NAV_RESUME, null, "yola devam et");
+		kind(Kind.TRIP, "stop", "yolculuğu bitir");
+		// kısa yanıt yalnız ekranda soru dururken
+		assertEquals("accept", YoldaIntents.drive("evet", true).arg());
+		assertEquals("accept", YoldaIntents.drive("Geç", true).arg());
+		assertEquals("refuse", YoldaIntents.drive("hayır", true).arg());
+		assertEquals("refuse", YoldaIntents.drive("kal", true).arg());
+		for (String s : new String[]{"evet", "geç", "kal", "hayır", "sesi kıs", "eve git", "TRT Haber aç"}) assertEquals(s, null, YoldaIntents.drive(s, false));
+		assertEquals(null, YoldaIntents.drive("sesi kıs", true));
+		assertEquals("eta", YoldaIntents.drive("ne kadar kaldı", false).arg());
+		assertEquals("Başka yol buldum, 7 dakika daha kısa, ücretli. Geçmek için yola geç de.", YoldaGuide.offered(420, true));
+		assertEquals("Başka yol buldum, 3 dakika daha uzun. Geçmek için yola geç de.", YoldaGuide.offered(-180, false));
+		assertEquals("Başka yol buldum, süresi aynı. Geçmek için yola geç de.", YoldaGuide.offered(10, false));
+	}
+
+	@Test
 	public void parkVeYolculuk() {
 		kind(Kind.PARK_WHERE, "arabam nerede");
 		kind(Kind.PARK_WHERE, "aracımı nereye park ettim");

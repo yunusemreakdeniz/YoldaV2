@@ -8,7 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(480, "31 Aralık", List.of("Yol tarifi sürerken sorabilirsin: \"ne kadar kaldı\", \"kaçta varırım\", \"sonraki dönüş ne\", \"önümde trafik var mı\". Yolda sesle yanıtlar, ekrana bakman gerekmez",
+			new Note(480, "31 Aralık", List.of("Haritayı sürerken sesle yönet: \"başka yol var mı\", \"yola geç\", \"bu yolda kal\", \"navigasyonu sustur\", \"navigasyonu kapat\". Daha hızlı yol önerilince de ekrana dokunman gerekmez",
+					"Yol tarifiyle ilgili sözler Gemini açıkken de beklemeden, internetsiz yanıtlanır",
+					"Yol tarifi sürerken sorabilirsin: \"ne kadar kaldı\", \"kaçta varırım\", \"sonraki dönüş ne\", \"önümde trafik var mı\". Yolda sesle yanıtlar, ekrana bakman gerekmez",
 					"Kod gibi adı olan dosya ve yayınlarda uzun kod yerine site adı ya da \"Adsız kayıt\" yazar",
 					"Dar araç ekranında bilgi yazısı haritadaki radar mesafesini kapatmıyor; Bakanlığın listesi boşsa \"0 radar var\" yerine ne olduğu söylenir")),
 			new Note(479, "31 Aralık", List.of("Kareye yakın araç ekranlarında kartların çizimi yazının arkasında kalmıyor: yazı üstte, çizim altındaki boşlukta",

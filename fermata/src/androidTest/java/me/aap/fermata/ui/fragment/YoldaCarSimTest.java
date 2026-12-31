@@ -2676,6 +2676,16 @@ public class YoldaCarSimTest {
 				android.os.SystemClock.sleep(900);
 				if (YoldaGuide.offer() == null) fails.add(nm + ": hızlı yol önerilmedi");
 				navShot(nm + "_4oneri", "DRIVE", fails);
+				String told = onMain(a -> { // aynı öneri sesle de kabul edilir, sorular yanıtlanır
+					if (!YoldaGuide.tell("eta").contains("kaldı. Varış ")) return "ne kadar kaldı: " + YoldaGuide.tell("eta");
+					if (!YoldaVoice.handle(a, List.of("yola geç"))) return "yola geç anlaşılmadı";
+					if ((YoldaGuide.offer() != null) || (YoldaGuide.plan() != quick)) return "yola geç yolu değiştirmedi";
+					YoldaGuide.start(a.getContext(), p, "Ev");
+					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 902)[0], YoldaRoute.at(p, 902)[1], 14, -1);
+					YoldaGuide.found(a.getContext(), List.of(p, quick), 0, 1440, false);
+					return (YoldaGuide.offer() == null) ? "yeniden önerilmedi" : "";
+				});
+				if (!told.isEmpty()) fails.add(nm + ": " + told);
 				onMain(a -> {
 					YoldaGuide.refuse();
 					YoldaGuide.found(a.getContext(), List.of(p, quick), 0, 1440, false);
@@ -2690,13 +2700,13 @@ public class YoldaCarSimTest {
 				android.os.SystemClock.sleep(700);
 				String over = onMain(a -> { // dar ekranda "810 m" yazısının üstüne düşüyordu
 					View root = a.findViewById(R.id.main_activity);
-					View t = root.findViewWithTag("yolda_toast"), k = root.findViewWithTag(me.aap.fermata.ui.view.YoldaStyle.KEEP_CLEAR);
-					if (t == null) return "bilgi yazısı çıkmadı";
-					if ((k == null) || !k.isShown()) return "";
-					android.graphics.Rect x = new android.graphics.Rect(), y = new android.graphics.Rect();
-					t.getGlobalVisibleRect(x);
-					k.getGlobalVisibleRect(y);
-					return android.graphics.Rect.intersects(x, y) ? ("bilgi yazısı radar mesafesini kapatıyor " + x + " " + y) : "";
+					View box = root.findViewWithTag("yolda_toast"), far = root.findViewWithTag(me.aap.fermata.ui.view.YoldaStyle.KEEP_CLEAR);
+					if (box == null) return "bilgi yazısı çıkmadı";
+					if ((far == null) || !far.isShown()) return "";
+					android.graphics.Rect boxAt = new android.graphics.Rect(), farAt = new android.graphics.Rect();
+					box.getGlobalVisibleRect(boxAt);
+					far.getGlobalVisibleRect(farAt);
+					return android.graphics.Rect.intersects(boxAt, farAt) ? ("bilgi yazısı radar mesafesini kapatıyor " + boxAt + " " + farAt) : "";
 				});
 				if (!over.isEmpty()) fails.add(nm + ": " + over);
 				navShot(nm + "_4bilgi", "DRIVE", fails);
