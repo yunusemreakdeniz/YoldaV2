@@ -98,6 +98,19 @@ public class YoldaRouteTest {
 		assertTrue("çok uzak", !YoldaGuide.warns(s, -200, 900));
 	}
 
+	/** Trafik varışı geciktirince: küçük oynamalar birikir, açılan trafik eritir, uzun yolda pay büyür. */
+	@Test
+	public void gecikmeHaberi() {
+		int l = YoldaGuide.lateBy(0, 1800, 1980); // 3 dk
+		assertEquals(180, l);
+		assertTrue(!YoldaGuide.lateWorth(l, 1980));
+		l = YoldaGuide.lateBy(l, 1700, 1850); // 2,5 dk daha
+		assertTrue(YoldaGuide.lateWorth(l, 1850));
+		assertEquals("açılan trafik", 0, YoldaGuide.lateBy(l, 1800, 1200));
+		assertTrue("4 saatlik yolda 6 dakika", !YoldaGuide.lateWorth(360, 14_400));
+		assertTrue(YoldaGuide.lateWorth(1500, 14_400));
+	}
+
 	@Test
 	public void sorulanaYanit() throws Exception {
 		YoldaRoute.Plan p = jammed(new YoldaRoute.Jam(2000, 3400, 2, 180, YoldaRoute.WORK));

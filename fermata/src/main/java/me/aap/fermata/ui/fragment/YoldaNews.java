@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(482, "31 Aralık", List.of("Yolda trafik artıp varışını geciktirirse ve daha hızlı bir yol yoksa Yolda bunu söyler: kaç dakika geciktiğini ve yeni varış saatini bir kez duyarsın (canlı trafik için TomTom anahtarı gerekir)")),
 			new Note(481, "31 Aralık", List.of("YouTube Müzik bazı ağlarda aramaya yanıt vermediğinde Müzik ekranı boş kalmıyor: şarkılar YouTube'dan bulunur",
 					"Müzik ekranı yüklenemezse \"Tekrar dene\" düğmesi çıkar",
 					"Altın fiyatları alınamazsa yarım saat sessizce kaybolmuyor: sayfa bunu yazar ve kısa süre sonra yeniden dener")),

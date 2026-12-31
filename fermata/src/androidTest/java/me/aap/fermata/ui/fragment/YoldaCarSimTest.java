@@ -2676,6 +2676,20 @@ public class YoldaCarSimTest {
 				android.os.SystemClock.sleep(900);
 				if (YoldaGuide.offer() == null) fails.add(nm + ": hızlı yol önerilmedi");
 				navShot(nm + "_4oneri", "DRIVE", fails);
+				// trafik arttı, başka yol yok: varışın geciktiği yazılır
+				onMain(a -> {
+					YoldaGuide.start(a.getContext(), p, "Ev");
+					YoldaGuide.feed(a.getContext(), YoldaRoute.at(p, 902)[0], YoldaRoute.at(p, 902)[1], 14, -1);
+					YoldaGuide.found(a.getContext(), List.of(p), 0, p.seconds() - 480, false);
+					return null;
+				});
+				android.os.SystemClock.sleep(700);
+				if (!me.aap.fermata.ui.view.YoldaStyle.lastToast.contains("varış 8 dk geç")) fails.add(nm + ": gecikme yazılmadı: " + me.aap.fermata.ui.view.YoldaStyle.lastToast);
+				navShot(nm + "_4gecikme", "DRIVE", fails);
+				onMain(a -> {
+					YoldaGuide.found(a.getContext(), List.of(p, quick), 0, 1440, false);
+					return null;
+				});
 				String told = onMain(a -> { // aynı öneri sesle de kabul edilir, sorular yanıtlanır
 					if (!YoldaGuide.tell("eta").contains("kaldı. Varış ")) return "ne kadar kaldı: " + YoldaGuide.tell("eta");
 					if (!YoldaVoice.handle(a, List.of("yola geç"))) return "yola geç anlaşılmadı";

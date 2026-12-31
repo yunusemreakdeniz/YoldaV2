@@ -341,6 +341,7 @@ public final class YoldaGuide {
 		routeAt = checkAt = SystemClock.elapsedRealtime();
 		offer = null;
 		refusedAt = 0;
+		late = 0;
 		lostLogged = false;
 		App.get().getHandler().removeCallbacks(coast);
 		App.get().getHandler().postDelayed(coast, 1000);
@@ -801,8 +802,12 @@ public final class YoldaGuide {
 			else if ((best == null) || (p.seconds() < best.seconds())) best = p;
 		}
 		int secs = (now != null) ? now.seconds() : was;
-		if ((now != null) && now.live()) refresh(now);
+		if ((now != null) && now.live()) {
+			refresh(now);
+			late = lateBy(late, was, secs);
+		}
 		if (best == null) {
+			if (!asked) tellLate(ctx, secs);
 			String none = (l == null) ? "Başka yol sorulamadı · internetini kontrol et" : "Buradan başka uygun yol yok";
 			if (asked) YoldaStyle.toast(ctx, none);
 			if (asked && aloud) YoldaSpeak.sayAlways(ctx, none.replace(" · ", ", "));
@@ -812,7 +817,10 @@ public final class YoldaGuide {
 		int gain = secs - best.seconds();
 		long since = (refusedAt == 0) ? -1 : (SystemClock.elapsedRealtime() - refusedAt);
 		boolean shut = (now != null) && best.live() && YoldaRoute.closed(now, 0) && !YoldaRoute.closed(best, 0) && ((since < 0) || (since > QUIET)); // kapalı yola girilmesin: süre farkına bakılmaz
-		if (!asked && !shut && (!best.live() || !suggests(ctx) || !worth(gain, secs, since, refusedGain))) return;
+		if (!asked && !shut && (!best.live() || !suggests(ctx) || !worth(gain, secs, since, refusedGain))) {
+			if (gain < 180) tellLate(ctx, secs); // geri çevrilen hızlı yol dururken "daha hızlı yol yok" denmez
+			return;
+		}
 		Offer o = offer = new Offer(best, gain, asked, null);
 		YoldaLog.add("Yol tarifi: başka yol " + (asked ? "gösterildi, " : "önerildi, ") + (gain / 60) + " dk fark, " + best.via());
 		if (asked && aloud) YoldaSpeak.sayAlways(ctx, offered(gain, best.paid()));
@@ -826,6 +834,31 @@ public final class YoldaGuide {
 	}
 
 	/** Aynı yolun taze süresi ve trafiği: ses ve ekran bölünmeden yerine geçer. */
+	/** Yola çıkalı (ya da son söylenenden beri) trafiğin eklediği süre (sn). */
+	private static int late;
+
+	/** Trafik yoklaması süreyi ne kadar değiştirdi: azalma birikeni eritir, yolda geçen süre sayılmaz. */
+	static int lateBy(int late, int was, int secs) {
+		return Math.max(0, late + secs - was);
+	}
+
+	/** Haber vermeye değer gecikme: en az 5 dakika ve kalan yolun onda biri. */
+	static boolean lateWorth(int late, int secs) {
+		return (late >= 300) && (late >= secs / 10);
+	}
+
+	/** Daha iyi yol yok ama trafik arttı: varış saati sessizce kayıyordu, sorulmadan bir kez söylenir. */
+	private static void tellLate(Context ctx, int secs) {
+		if (follow || there || !lateWorth(late, secs)) return;
+		int m = Math.round(late / 60f);
+		late = 0;
+		String at = YoldaRoute.arrive(secs);
+		YoldaLog.add("Yol tarifi: trafik varışı " + m + " dk geciktirdi, " + at);
+		YoldaStyle.toast(ctx, "Trafik arttı · varış " + m + " dk geç, " + at);
+		YoldaRoute.Step s = next();
+		if ((s == null) || (s.at() - progress() > 400)) say(ctx, "Trafik arttı. Varışın " + m + " dakika gecikti, " + at + ". Daha hızlı bir yol yok."); // dönüş yakınken sözü kesmez
+	}
+
 	private static void refresh(YoldaRoute.Plan p) {
 		double[] m = me();
 		plan = p;
@@ -879,6 +912,7 @@ public final class YoldaGuide {
 		offRoute = false;
 		track = new YoldaTrack(p, speed < 5); // sürerken gelen yol: "önce yola çık" denmez, uzaksa hemen yeniden hesaplanır
 		apart = 0;
+		late = 0;
 		saidStep = null;
 		routeAt = SystemClock.elapsedRealtime();
 		YoldaRoute.Step s = YoldaRoute.next(p, at);
