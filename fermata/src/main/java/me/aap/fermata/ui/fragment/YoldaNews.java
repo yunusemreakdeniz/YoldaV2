@@ -8,14 +8,14 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(485, "31 Aralık", List.of("Ortalama hız denetimi olan yolda tam ekran haritada ve telefonda da ortalaman görünür: hızının yanında yazar, sınırı aşınca kızarır",
-					"\"Ortalamam kaç\" diye sor: ortalamanı, sınırı, denetimin bitmesine ne kadar kaldığını ve sınıra inmek için kaçla gitmen gerektiğini söyler",
-					"Google Haritalar'ın tarifi kesilip Yolda sürdürdüğünde durak ekleme ve başka yol düğmeleri hemen gelir",
-					"Telefonda haritanın kaynak yazısı düğmelerin altında kalmıyor")),
 			new Note(484, "31 Aralık", List.of("Yol tarifi sürerken haritanın düğmeleri altta, varış çubuğunun yanında yan yana; sıradaki radarın mesafesi sağ üstte",
 					"Dar telefonda boş sayfaların yazıları düzgün yerden bölünür, düğmelerde son harfin ucu kesilmez",
 					"Alçak ekranlarda (küçük araç ekranı, yan çevrilmiş telefon) şarkı çalarken uzun ad düğmeleri sıkıştırmaz",
-					"Eskiden kalan \"dokunun\", \"vardınız\" gibi yazılar da artık seninle \"sen\" diye konuşur")),
+					"Eskiden kalan \"dokunun\", \"vardınız\" gibi yazılar da artık seninle \"sen\" diye konuşur",
+					"Ortalama hız denetimi olan yolda tam ekran haritada ve telefonda da ortalaman görünür: hızının yanında yazar, sınırı aşınca kızarır",
+					"\"Ortalamam kaç\" diye sor: ortalamanı, sınırı, denetimin bitmesine ne kadar kaldığını ve sınıra inmek için kaçla gitmen gerektiğini söyler",
+					"Google Haritalar'ın tarifi kesilip Yolda sürdürdüğünde durak ekleme ve başka yol düğmeleri hemen gelir",
+					"Telefonda haritanın kaynak yazısı düğmelerin altında kalmıyor")),
 			new Note(483, "31 Aralık", List.of("Ana ekranda giderken görünen arabanın arkası biraz küçüldü: yazıya ve yola daha çok yer kaldı",
 					"Telefon yoğunken manzara ve dalga daha düzgün akar: süslerle ayrı ayrı değil, aynı karede çizilir",
 					"Trafik varışını geciktirince haritadaki varış saati beş dakika sarı kalır, uyarıyı kaçırsan da görürsün",
