@@ -2660,9 +2660,9 @@ public class YoldaCarSimTest {
 					if (!nav(a).wholeForTest()) return "sesle yolun tamamı gelmedi";
 					if (!YoldaVoice.handle(a, List.of("haritayı ortala"))) return "haritayı ortala anlaşılmadı";
 					if (nav(a).wholeForTest()) return "sesle araca dönmedi";
-					if (!YoldaVoice.handle(a, List.of("haritayı yakınlaştır")) || !byDesc(nav(a).overForTest(), "Ortala").isShown()) return "sesle yakınlaşmadı";
+					if (!YoldaVoice.handle(a, List.of("haritayı yakınlaştır")) || (byDesc(nav(a).overForTest(), "Ortala") == null)) return "sesle yakınlaşmadı";
 					YoldaVoice.handle(a, List.of("haritayı ortala"));
-					return byDesc(nav(a).overForTest(), "Ortala").isShown() ? "yakınlaştırmadan araca dönmedi" : "";
+					return (byDesc(nav(a).overForTest(), "Ortala") != null) ? "yakınlaştırmadan araca dönmedi" : "";
 				});
 				if (!view.isEmpty()) fails.add(nm + ": " + view);
 				android.os.SystemClock.sleep(1400);
