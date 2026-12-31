@@ -520,6 +520,21 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		return new int[]{c[1] + card.getHeight(), s[1] + v.getHeight()};
 	}
 
+	/** Testler için: ad, süreler ve denetimler kendi alanından kaç dp taşıyor (0: sığıyor, -1: ekran açık değil). */
+	public static int overflowForTest(MainActivityDelegate a) {
+		View host = a.findViewById(R.id.main_activity);
+		YoldaNowPlaying v = (host instanceof ViewGroup g) ? find(g) : null;
+		if ((v == null) || (v.info.getHeight() == 0)) return -1;
+		int need = 0;
+		for (int i = 0; i < v.info.getChildCount(); i++) {
+			View c = v.info.getChildAt(i);
+			if (c.getVisibility() == GONE) continue;
+			c.measure(MeasureSpec.makeMeasureSpec(v.info.getWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+			need += c.getMeasuredHeight() + ((LinearLayout.LayoutParams) c.getLayoutParams()).topMargin;
+		}
+		return Math.max(0, Math.round((need - v.info.getHeight()) / v.getResources().getDisplayMetrics().density));
+	}
+
 	public static boolean isShown(MainActivityDelegate a) {
 		View host = a.findViewById(R.id.main_activity);
 		return (host instanceof ViewGroup g) && (find(g) != null);
@@ -923,10 +938,22 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		spill(true);
 	}
 
-	/** Alçak ekranda "Sıradaki" ile sarma / hız satırı birlikte sığmaz: sıradaki varsa o, yoksa öteki; ad da ona göre. */
+	/** Yatayda üst düğmelerin altında ada ve denetimlere kalan boy (dp); henüz ölçülmediyse ya da dikeyde bol. */
+	private float room() {
+		return (wide && (body.getHeight() > 0)) ? (body.getHeight() / getResources().getDisplayMetrics().density - 48) : 999;
+	}
+
+	/**
+	 * Alçak ekranda "Sıradaki" ile sarma / hız satırı birlikte sığmaz: sıradaki varsa o, yoksa öteki; ad da ona göre.
+	 * Çok alçakta (640x320, yan çevrilmiş küçük telefon) sıradaki hiç sığmaz, ad küçülür ve tek satıra iner.
+	 */
 	private void fits() {
+		float room = room();
+		if ((room < 290) && (queueBox.getVisibility() == VISIBLE)) queueBox.setVisibility(GONE);
 		boolean q = queueBox.getVisibility() == VISIBLE;
-		int v = (compact && q) ? GONE : VISIBLE, lines = (compact && q) ? 1 : 2;
+		int v = ((compact && q) || (room < 244)) ? GONE : VISIBLE, lines = ((compact && q) || (room < 272)) ? 1 : 2;
+		float size = ((room < 290) ? 23 : wide ? 29 : 26) * YoldaStyle.textScale(getContext());
+		if (Math.abs(title.getTextSize() / getResources().getDisplayMetrics().scaledDensity - size) > .5f) title.setTextSize(size);
 		if (ops.getVisibility() != v) ops.setVisibility(v);
 		if (title.getMaxLines() != lines) title.setMaxLines(lines);
 	}
@@ -1277,6 +1304,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		int bw = body.getWidth();
 		int bh = body.getHeight();
 		if ((bw <= 0) || (bh <= 0)) return;
+		fits();
 		int c;
 		boolean disc = wide && !logo && (bw >= dp(560)); // plağa yer var
 		if (wide) {

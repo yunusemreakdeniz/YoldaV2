@@ -9,6 +9,7 @@ final class YoldaNews {
 
 	static final List<Note> ALL = List.of(
 			new Note(484, "31 Aralık", List.of("Dar telefonda boş sayfaların yazıları düzgün yerden bölünür, düğmelerde son harfin ucu kesilmez",
+					"Alçak ekranlarda (küçük araç ekranı, yan çevrilmiş telefon) şarkı çalarken uzun ad düğmeleri sıkıştırmaz",
 					"Eskiden kalan \"dokunun\", \"vardınız\" gibi yazılar da artık seninle \"sen\" diye konuşur")),
 			new Note(483, "31 Aralık", List.of("Ana ekranda giderken görünen arabanın arkası biraz küçüldü: yazıya ve yola daha çok yer kaldı",
 					"Telefon yoğunken manzara ve dalga daha düzgün akar: süslerle ayrı ayrı değil, aynı karede çizilir",

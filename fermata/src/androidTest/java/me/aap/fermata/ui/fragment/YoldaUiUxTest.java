@@ -1394,6 +1394,48 @@ public class YoldaUiUxTest {
 		assertTrue(fmt(issues), issues.isEmpty());
 	}
 
+	/** Alçak ekranda (küçük araç ekranı, yan çevrilmiş telefon) uzun şarkı adı düğmeleri ezmez, hiçbir şey taşmaz. */
+	@Test
+	public void simdiCaliyorAlcakEkrandaSigar() {
+		List<String> issues = new ArrayList<>();
+		try {
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+			for (int[] s : new int[][]{{640, 320}, {720, 360}, {800, 384}}) {
+				shell("wm size " + (s[1] * 2) + "x" + (s[0] * 2)); // doğal (dikey) yön, 320 dpi
+				shell("wm density 320");
+				waitIdle(3000);
+				String nm = "simdi_caliyor_" + s[0] + "x" + s[1];
+				for (boolean queue : new boolean[]{false, true}) {
+					onMain(a -> {
+						a.showFragment(R.id.home_fragment);
+						YoldaNowPlaying.expect("Bir Derdim Var Artık Tutamam İçimde Gitsem Nereye Kadar", "Mor ve Ötesi", null);
+						YoldaNowPlaying.show(a);
+						return null;
+					});
+					waitIdle(1500);
+					if (queue) onMain(a -> {
+						YoldaNowPlaying.fillQueueForTest(a);
+						return null;
+					});
+					waitIdle(1500);
+					for (String i : audit(nm + (queue ? "_sira" : ""))) if (!i.contains("Bir Derdim")) issues.add(i); // tek satırda uzun adın sonu "…" olabilir
+					int over = onMain(YoldaNowPlaying::overflowForTest);
+					if (over != 0) issues.add(nm + (queue ? " sıra varken" : "") + ": " + over + " dp taşıyor");
+				}
+			}
+		} finally {
+			YoldaNowPlaying.clearExpected();
+			onMain(a -> {
+				YoldaNowPlaying.hide(a);
+				return null;
+			});
+			shell("wm size reset");
+			shell("wm density reset");
+			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+		}
+		assertTrue(fmt(issues), issues.isEmpty());
+	}
+
 	/** Tek "Şimdi çalıyor" ekranı: dikey telefon ve araç boyutunda. */
 	@Test
 	public void simdiCaliyorEkrani() {
