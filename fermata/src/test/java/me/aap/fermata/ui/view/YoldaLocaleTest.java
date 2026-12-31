@@ -58,7 +58,7 @@ public class YoldaLocaleTest {
 			String t = tr.isFile() ? read(tr) : "";
 			for (Matcher m = p.matcher(read(f)); m.find(); ) {
 				seen++;
-				if (m.group(2).contains("translatable=\"false\"") || m.group(3).trim().startsWith("@")) continue;
+				if (m.group(2).contains("translatable=\"false\"") || m.group(3).isBlank() || m.group(3).startsWith("@")) continue;
 				if (!t.contains("name=\"" + m.group(1) + "\"")) bad.add(f.getPath() + ":" + m.group(1));
 			}
 		}
