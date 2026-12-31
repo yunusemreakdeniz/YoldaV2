@@ -789,7 +789,8 @@ public class NavFragment extends MainActivityFragment {
 	/** Dönüş kartının eni. */
 	private int turnW() {
 		int w = root.getWidth() - edge() * 2 - dp(12);
-		return wide() ? Math.min(dp(380), w - (((mode == Mode.DRIVE) && along) ? panelW() : dp(52))) : (w - dp(52));
+		boolean drive = mode == Mode.DRIVE; // sürerken sağ üstte radar mesafesi durur, düğmeler altta
+		return wide() ? Math.min(dp(380), w - ((drive && along) ? panelW() : dp(drive ? 116 : 52))) : drive ? (w + dp(12)) : (w - dp(52));
 	}
 
 	/**
@@ -804,7 +805,7 @@ public class NavFragment extends MainActivityFragment {
 		int[] x = new int[2], y = new int[2];
 		body.getLocationInWindow(x);
 		root.getLocationInWindow(y);
-		int g = dp(8), l = y[0] - x[0] + edge() + turnW() + g, r = x[0] + body.getWidth() - y[0] - root.getWidth() + edge() + dp(grid() ? YoldaRail.CLOCK_DP : 52) + g;
+		int g = dp(8), l = y[0] - x[0] + edge() + turnW() + g, r = x[0] + body.getWidth() - y[0] - root.getWidth() + edge() + dp((mode == Mode.DRIVE) ? 118 : grid() ? YoldaRail.CLOCK_DP : 52) + g;
 		if (body.getWidth() - l - r < dp(236)) return null; // ad ve düğmeler sığmaz: kart kapsülün altına iner
 		return new int[]{l, r, y[1] - x[1] + dp(grid() ? (YoldaStyle.TITLE_ROW - YoldaRail.CLOCK_DP) / 2 : 16)};
 	}
@@ -928,15 +929,27 @@ public class NavFragment extends MainActivityFragment {
 	@Nullable
 	static int[] speedForTest;
 
+	/** Sürüşte alttaki düğmelerin boyu (dp): genişte varış çubuğuyla aynı satırda, onun boyunda. */
+	private int sideSize() {
+		return wide() ? (grid() ? YoldaRail.STRIP_DP : 56) : (grid() ? YoldaRail.CLOCK_DP : 52);
+	}
+
+	/** Alttaki sıraya düğme ekler. */
+	private ImageView sideAdd(Context ctx, LinearLayout side, @DrawableRes int icon, String desc, View.OnClickListener click) {
+		ImageView b = round(ctx, icon, desc, sideSize(), click);
+		if (side.getChildCount() > 0) ((LinearLayout.LayoutParams) b.getLayoutParams()).leftMargin = dp(8);
+		side.addView(b);
+		return b;
+	}
+
 	private void addSpeed(Context ctx) {
 		if (google() || ((mode != Mode.EXPLORE) && (mode != Mode.DRIVE) && (mode != Mode.MIRROR))) return;
 		speedPill = new me.aap.fermata.ui.view.YoldaMapSpeed(ctx);
 		speedPill.setTag("harita_hizi");
 		glass(speedPill, 30);
 		int m = edge(), up = footer() + (grid() ? (lowH(0) + gap()) : dp((mode == Mode.EXPLORE) ? 80 : 68));
-		// dikeyde solda radar uyarısı durur: hız sağda (keşifte sağda düğmeler var: solda)
-		boolean end = !wide() && (mode == Mode.DRIVE);
-		over.addView(speedPill, at(-2, -2, Gravity.BOTTOM | (end ? Gravity.END : Gravity.START), m, 0, m, up));
+		if ((mode == Mode.DRIVE) && !wide()) up += dp(sideSize()) + gap(); // dar ekranda düğmeler varış çubuğunun üstünde: hız onların üstünde
+		over.addView(speedPill, at(-2, -2, Gravity.BOTTOM | Gravity.START, m, 0, m, up));
 		fillSpeed();
 	}
 
@@ -3081,31 +3094,39 @@ public class NavFragment extends MainActivityFragment {
 		glass(turnThen, 18);
 		LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
 		hl.topMargin = dp(6);
-		col.addView(turnThen, hl);
+		LinearLayout thenRow = null; // dar ekranda radar mesafesi dönüş kartının altında, sağda
+		if (wide || along) col.addView(turnThen, hl);
+		else {
+			thenRow = YoldaKit.hbox(ctx);
+			FrameLayout hold = new FrameLayout(ctx);
+			hold.addView(turnThen, new FrameLayout.LayoutParams(-2, -2));
+			thenRow.addView(hold, new LinearLayout.LayoutParams(0, -2, 1f));
+			LinearLayout.LayoutParams rw = new LinearLayout.LayoutParams(-1, -2);
+			rw.topMargin = dp(6);
+			col.addView(thenRow, rw);
+		}
 		over.addView(col, at(tw, -2, Gravity.TOP | Gravity.START, m, top, 0, 0));
 
-		LinearLayout side = YoldaKit.vbox(ctx);
+		// düğmeler altta yan yana: genişte varış çubuğunun sağında, dar ekranda üstünde (kullanıcı isteği 31 Ara)
+		LinearLayout side = YoldaKit.hbox(ctx);
 		boolean mute = YoldaGuide.muted(ctx);
-		side.addView(round(ctx, mute ? R.drawable.yi_volume_off : R.drawable.yi_volume, mute ? "Sesli tarifi aç" : "Sesli tarifi kapat", v -> {
+		sideAdd(ctx, side, mute ? R.drawable.yi_volume_off : R.drawable.yi_volume, mute ? "Sesli tarifi aç" : "Sesli tarifi kapat", v -> {
 			YoldaGuide.mute(ctx, !YoldaGuide.muted(ctx));
 			boolean off = YoldaGuide.muted(ctx);
 			((ImageView) v).setImageResource(off ? R.drawable.yi_volume_off : R.drawable.yi_volume);
 			v.setContentDescription(off ? "Sesli tarifi aç" : "Sesli tarifi kapat");
-		}));
-		recenter = round(ctx, R.drawable.yi_locate, "Ortala", v -> follow.run());
-		((LinearLayout.LayoutParams) recenter.getLayoutParams()).topMargin = step();
-		recenter.setVisibility(View.GONE);
-		side.addView(recenter);
+		});
 		if (!YoldaGuide.following()) {
-			routesBtn = round(ctx, R.drawable.yi_routes, "Başka yollar", v -> YoldaGuide.others(ctx));
-			((LinearLayout.LayoutParams) routesBtn.getLayoutParams()).topMargin = step();
-			side.addView(routesBtn);
-			ImageView al = round(ctx, R.drawable.yi_add_location, "Yol üstünde ara, durak ekle", v -> alongOpen(-1));
-			((LinearLayout.LayoutParams) al.getLayoutParams()).topMargin = step();
-			if (along) al.setVisibility(View.GONE);
-			side.addView(al);
+			routesBtn = sideAdd(ctx, side, R.drawable.yi_routes, "Başka yollar", v -> YoldaGuide.others(ctx));
+			sideAdd(ctx, side, R.drawable.yi_add_location, "Yol üstünde ara, durak ekle", v -> alongOpen(-1));
 		} else routesBtn = null;
-		if (!along || !wide) over.addView(side, at(-2, -2, Gravity.TOP | Gravity.END, 0, top, m, 0));
+		recenter = round(ctx, R.drawable.yi_locate, "Ortala", v -> follow.run());
+		if (!along) {
+			if (wide) over.addView(recenter, at(-2, -2, Gravity.TOP | Gravity.END, 0, second(), m, 0)); // radar mesafesinin altında
+			over.addView(side, at(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, m, bot + (wide ? 0 : (lowH(56) + gap()))));
+			if (!wide) side.setTag(YoldaStyle.KEEP_CLEAR);
+		}
+		recenter.setVisibility(View.GONE);
 		turnCol = col;
 		sideBox = side;
 		whole = false;
@@ -3157,27 +3178,29 @@ public class NavFragment extends MainActivityFragment {
 		LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(5));
 		rl.topMargin = dp(4);
 		sum.addView(restBar, rl);
-		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
+		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1f); // uzun yolda sıkışınca düğme değil yazı küçülür
 		sl.rightMargin = dp(8);
+		YoldaKit.shrinkable(left);
 		pill.addView(sum, sl);
-		if (!YoldaGuide.following() && !along) { // dar ekranda kapsüle sığmaz: sağdaki düğmelerin altına; panel açıkken yer yok
+		if (!YoldaGuide.following() && !along) { // dar ekranda kapsüle sığmaz: üstündeki sıraya; panel açıkken yer yok
 			View.OnClickListener sh = v -> share(shareBox.getVisibility() != View.VISIBLE);
 			if (wide) pill.addView(YoldaKit.round(ctx, R.drawable.yi_send, "Varışını paylaş", YoldaKit.Kind.GHOST, 48, sh));
-			else {
-				side.addView(round(ctx, R.drawable.yi_send, "Varışını paylaş", sh));
-				((LinearLayout.LayoutParams) side.getChildAt(side.getChildCount() - 1).getLayoutParams()).topMargin = step();
-			}
+			else sideAdd(ctx, side, R.drawable.yi_send, "Varışını paylaş", sh);
+		}
+		if (!wide && !along) { // dar ekranda sıranın başında: sağdaki düğmeler yerinden oynamaz
+			side.addView(recenter, 0);
+			((LinearLayout.LayoutParams) recenter.getLayoutParams()).rightMargin = dp(8);
 		}
 		pill.addView(YoldaKit.round(ctx, R.drawable.yi_close, "Yol tarifini bitir", YoldaKit.Kind.GHOST, 48, v -> {
 			if (YoldaGuide.following()) YoldaMapsSync.userStopped();
 			mirrorOff = false;
 			YoldaGuide.stop();
 		}));
-		if (!along || wide) over.addView(pill, at(-2, lowH(56), Gravity.BOTTOM | Gravity.START, m, 0, 0, bot));
+		if (!along || wide) over.addView(pill, at(-2, lowH(56), Gravity.BOTTOM | Gravity.START, m, 0,
+				(wide && !along) ? (m + side.getChildCount() * dp(sideSize() + 8) + dp(2)) : 0, bot));
 
 		camPill = YoldaKit.one(ctx, "", 16, true, 0xFFFFFFFF);
 		camPill.setGravity(Gravity.CENTER);
-		camPill.setTag(YoldaStyle.KEEP_CLEAR);
 		camPill.setPadding(dp(16), 0, dp(18), 0);
 		GradientDrawable cg = new GradientDrawable();
 		cg.setCornerRadius(dp(26));
@@ -3191,8 +3214,11 @@ public class NavFragment extends MainActivityFragment {
 			camPill.setCompoundDrawablesRelative(cd, null, null, null);
 			camPill.setCompoundDrawablePadding(dp(8));
 		}
-		if (!along) over.addView(camPill, wide ? at(-2, lowH(52), Gravity.BOTTOM | Gravity.END, 0, 0, m, bot + (grid() ? 0 : dp(16)))
-				: at(-2, lowH(52), Gravity.BOTTOM | Gravity.START, m, 0, 0, bot + lowH(56) + gap()));
+		if (thenRow != null) {
+			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, topH(48));
+			cl.leftMargin = dp(8);
+			thenRow.addView(camPill, cl);
+		} else if (!along) over.addView(camPill, at(-2, topH(52), Gravity.TOP | Gravity.END, 0, top, m, 0));
 		map.setCredit(grid() ? -dp(12) : 0, bot - dp(grid() ? 4 : 8));
 		map.setCover(0);
 		map.drive(p, YoldaGuide::position);
@@ -3406,7 +3432,7 @@ public class NavFragment extends MainActivityFragment {
 	private void thereCard(Context ctx, boolean on) {
 		if ((turnBox == null) || !(turnBox.getParent() instanceof LinearLayout col)) return;
 		YoldaGuide.Summary s = on ? YoldaGuide.summary() : null;
-		int w = col.getWidth(), room = root.getHeight() - header() - footer() - lowH(60) - gap() * 2;
+		int w = col.getWidth(), room = root.getHeight() - header() - footer() - lowH(60) - gap() * 2 - (wide() ? 0 : (dp(sideSize()) + gap()));
 		if ((s == null) || (w < dp(230)) || (room < dp(150)) || !me.aap.fermata.ui.view.YoldaCarArt.isOn(ctx, me.aap.fermata.ui.view.YoldaCarArt.CARDS)) {
 			if (thereBox != null) col.removeView(thereBox);
 			thereBox = null;
@@ -3569,11 +3595,11 @@ public class NavFragment extends MainActivityFragment {
 	/** Dönüşe bu kadar kala (m) kart kendiliğinden geri gelir. */
 	private static final int WHOLE_TO = 200;
 
-	/** Haritanın kaynak yazısı radar uyarısının altında kalmaz: uyarı varken onun üstünde. */
+	/** Haritanın kaynak yazısı alttaki düğmelerin arkasında kalmaz: onların üstünde. */
 	private void driveCredit() {
-		if ((map == null) || !grid()) return;
-		boolean up = wide() && (camPill != null) && (camPill.getParent() != null) && (camPill.getVisibility() == View.VISIBLE);
-		map.setCredit(-dp(12), up ? (footer() + lowH(0)) : (footer() - dp(4)));
+		if ((map == null) || (!grid() && !wide())) return;
+		boolean up = wide() && (sideBox != null) && (sideBox.getParent() != null) && (sideBox.getVisibility() == View.VISIBLE);
+		map.setCredit(grid() ? -dp(12) : 0, up ? (footer() + lowH(56)) : (footer() - dp(grid() ? 4 : 8)));
 	}
 
 	private void rest(View pill) {

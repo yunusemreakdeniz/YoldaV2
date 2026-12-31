@@ -3605,6 +3605,42 @@ public class YoldaCarSimTest {
 	}
 
 	/**
+	 * Sürüşte (kullanıcı isteği 31 Ara): düğmeler altta yan yana, radar mesafesi sağ üstte. Genişte düğmeler varış çubuğuyla
+	 * aynı satırda (Merhaba Yolda çizgisi), dar ekranda hemen üstünde; hiçbir parça ötekine binmez, sağ kenar tek.
+	 */
+	private static String driveLines(MainActivityDelegate a, ViewGroup over, int[] clock, int[] mic) {
+		StringBuilder o = new StringBuilder();
+		View cam = findPrefix(over, "Sıradaki radar"), mute = byDesc(over, "Sesli tarifi kapat"), last = byDesc(over, "Varışını paylaş"), all = byDesc(over, "Kalan yolun tamamını göster");
+		if (mute == null) mute = byDesc(over, "Sesli tarifi aç");
+		boolean tail = (last != null) && (mute != null) && (last.getParent() == mute.getParent());
+		if (!tail) last = byDesc(over, "Yol üstünde ara, durak ekle");
+		if ((mute != null) && mute.isShown() && (last != null) && last.isShown()) {
+			int[] m = box(mute), l = box(last);
+			same(o, "düğmeler aynı satırda", m[1], l[1]);
+			if (m[0] >= l[0]) o.append("düğmeler yan yana değil; ");
+			if (tail) {
+				if ((all != null) && (l[3] > box(all)[1])) o.append("düğmeler varış çubuğuna biniyor; ");
+			} else {
+				same(o, "düğmeler / Merhaba Yolda üstü", span(mute)[0], mic[0]);
+				same(o, "düğmeler / Merhaba Yolda altı", span(mute)[1], mic[1]);
+				if (nav(a).mapForTest().creditForTest() < mute.getHeight()) o.append("kaynak yazısı düğmelerin altında; ");
+			}
+			if ((cam != null) && cam.isShown()) {
+				same(o, "radar / düğmeler sağ kenarı", box(cam)[2], l[2]);
+				if (box(cam)[3] > m[1]) o.append("radar yukarıda değil; ");
+				if (!tail) same(o, "radar / saat üstü", span(cam)[0], clock[0]);
+			}
+		}
+		for (int i = 0; i < over.getChildCount(); i++) for (int j = i + 1; j < over.getChildCount(); j++) {
+			View x = over.getChildAt(i), y = over.getChildAt(j);
+			if (!x.isShown() || !y.isShown()) continue;
+			int[] b = box(x), c = box(y);
+			if ((c[0] < b[2] - 1) && (b[0] < c[2] - 1) && (c[1] < b[3] - 1) && (b[1] < c[3] - 1)) o.append(i).append(" ve ").append(j).append(". parça üst üste ").append(java.util.Arrays.toString(b)).append(java.util.Arrays.toString(c)).append("; ");
+		}
+		return o.toString();
+	}
+
+	/**
 	 * Haritadaki kutular sol sütunun çizgilerinde (kullanıcı bildirimi 28 Ara: "yerleşimde düzensizlikler var"): üst satır
 	 * saatle, alt satır Merhaba Yolda ile aynı boyda, aradakiler ortadaki camın çizgilerinde; sağ kenar tek.
 	 */
@@ -3623,7 +3659,7 @@ public class YoldaCarSimTest {
 		int right = -1;
 		for (String d : new String[]{"Navigasyon seçenekleri", "Yakınlaş", "Bulunduğum yer", "Sesli tarifi kapat", "Sesli tarifi aç", "Başka yollar", "Hedef ara"}) {
 			View v = byDesc(over, d);
-			if ((v == null) || !v.isShown()) continue;
+			if ((v == null) || !v.isShown() || mode.equals("DRIVE")) continue; // sürüşte düğmeler altta: driveLines
 			int[] p = new int[2];
 			v.getLocationOnScreen(p);
 			if (right < 0) right = p[0] + v.getWidth();
@@ -3635,6 +3671,7 @@ public class YoldaCarSimTest {
 				same(o, d + " / saat altı", span(v)[1], clock[1]);
 			}
 		}
+		if (mode.equals("DRIVE")) o.append(driveLines(a, over, clock, mic));
 		for (int i = 0; i < over.getChildCount(); i++) {
 			View v = over.getChildAt(i);
 			if (!v.isShown() || !(v.getLayoutParams() instanceof android.widget.FrameLayout.LayoutParams lp)) continue;
@@ -3654,8 +3691,6 @@ public class YoldaCarSimTest {
 				}
 				if (near > 6) o.append("alt sırada sağ çizgide biten kart yok (").append(near).append("); ");
 			}
-			if (low && v.isShown() && String.valueOf(v.getContentDescription()).startsWith("Sıradaki radar") && (over.getWidth() > over.getHeight())
-					&& (nav(a).mapForTest().creditForTest() < v.getHeight())) o.append("kaynak yazısı radar uyarısının altında; ");
 			if (!low && (lp.topMargin < 30 * v.getResources().getDisplayMetrics().density)) same(o, "üst satır / saat üstü", span(v)[0], clock[0]);
 			if (lp.leftMargin == 0 && (lp.gravity & android.view.Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK) == android.view.Gravity.START) {
 				int[] p = new int[2], q = new int[2];

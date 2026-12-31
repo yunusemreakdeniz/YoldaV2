@@ -8,7 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(484, "31 Aralık", List.of("Dar telefonda boş sayfaların yazıları düzgün yerden bölünür, düğmelerde son harfin ucu kesilmez",
+			new Note(484, "31 Aralık", List.of("Yol tarifi sürerken haritanın düğmeleri altta, varış çubuğunun yanında yan yana; sıradaki radarın mesafesi sağ üstte",
+					"Dar telefonda boş sayfaların yazıları düzgün yerden bölünür, düğmelerde son harfin ucu kesilmez",
 					"Alçak ekranlarda (küçük araç ekranı, yan çevrilmiş telefon) şarkı çalarken uzun ad düğmeleri sıkıştırmaz",
 					"Eskiden kalan \"dokunun\", \"vardınız\" gibi yazılar da artık seninle \"sen\" diye konuşur")),
 			new Note(483, "31 Aralık", List.of("Ana ekranda giderken görünen arabanın arkası biraz küçüldü: yazıya ve yola daha çok yer kaldı",
