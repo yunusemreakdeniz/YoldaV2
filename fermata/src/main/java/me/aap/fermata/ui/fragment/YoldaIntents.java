@@ -272,7 +272,7 @@ public final class YoldaIntents {
 	 * Yol tarifi sürerken önce buna bakılır: tarifle ilgili soru ve komutlar internet beklemeden yanıtlanır.
 	 * {@code offer}: ekranda "bu yola geç / kal" sorusu duruyor, kısa yanıt da anlaşılır.
 	 */
-	@Nullable
+	@androidx.annotation.Nullable
 	static Intent drive(String raw, boolean offer) {
 		String c = clean(raw);
 		if (offer && c.matches("evet( geç| ekle| değiştir)?|geç|geçelim|kabul( et| ediyorum)?|onayla|(durağı |bunu )?ekle")) return Intent.of(Kind.NAV_DO, "accept");
