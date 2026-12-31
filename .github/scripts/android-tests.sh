@@ -21,7 +21,17 @@ for i in $(seq 1 24); do
 done
 echo "Emülatör hazır: işlemcinin %$idle kadarı boş ($i. ölçüm)"
 adb logcat -c || true
-adb logcat -v time -s YoldaTest:I YoldaUiUx:I YoldaClick:I TestRunner:I AndroidRuntime:E YoldaV2:W Yolda:I chromium:E cr_AwContents:W DEBUG:F libc:F > "$OUT/canli-gunluk.txt" 2>&1 &
+# adb bağlantısı bir an koparsa günlük de o anda bitiyor, sonraki çökmeler görülmüyordu (1 Oca): günlük yeniden bağlanır,
+# kopma sayılır; o sırada düşen sınıf bir kez daha koşar
+: > "$OUT/kopma.txt"
+(
+  from=""
+  while true; do
+    adb logcat $from -v time -s YoldaTest:I YoldaUiUx:I YoldaClick:I TestRunner:I AndroidRuntime:E YoldaV2:W Yolda:I chromium:E cr_AwContents:W DEBUG:F libc:F >> "$OUT/canli-gunluk.txt" 2>&1
+    echo "$(date -u +%H:%M:%S)" >> "$OUT/kopma.txt"; from="-T 1"
+    timeout 60 adb wait-for-device; sleep 1
+  done
+) &
 LOGPID=$!
 # Tek sınıf istendiğinde bütün sistem günlüğü de tutulur (emülatör kapanınca geriye yalnız bu kalıyor)
 [ -n "${CLASSES:-}" ] && (adb logcat -v time > "$OUT/tam-gunluk.txt" 2>&1 &)
@@ -32,7 +42,11 @@ CAR="YoldaCarSimTest@0/8 YoldaCarSimTest@1/8 YoldaCarSimTest@2/8 YoldaCarSimTest
 CAR2="YoldaCarSimTest@4/8 YoldaCarSimTest@5/8 YoldaCarSimTest@6/8 YoldaCarSimTest@7/8 YoldaAtoZTest"
 REST="YoldaRemoteTest YoldaIconUiTest YoldaMapHandTest YoldaWakeTest YoldaFunctionalTest YoldaPlaybackTest YoldaMusicTest YoldaOfflineTest YoldaTelefonTest YoldaGestureTest YoldaPharmacyTest YoldaUiUxTest YoldaClickAllTest YoldaStabilityTest"  # YoldaLiquidUiTest ayrı koşulur (-f classes=YoldaLiquidUiTest): süre sınırı
 case "${PART:-}" in arac) ALL=$CAR;; arac2) ALL=$CAR2;; genel) ALL=$REST;; *) ALL="$CAR $CAR2 $REST";; esac
-for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarken hızlı)
+again=""
+set -- ${CLASSES:-$ALL} # CLASSES verilirse yalnız onlar (hata ayıklarken hızlı)
+while [ $# -gt 0 ]; do
+  c=$1; whole=$1; shift
+  drops=$(wc -l < "$OUT/kopma.txt")
   echo "=== $c başlıyor $(date -u +%H:%M:%S)"
   # -k: TERM ile kapanmazsa 30 sn sonra KILL (Gradle bazen TERM'i yutup takılı kalıyordu)
   # Tek tek istenen sınıflar (ör. YoldaLiquidUiTest) uzun olabilir; tam koşuda sınıf başına 25 dk
@@ -62,6 +76,10 @@ for c in ${CLASSES:-$ALL}; do # CLASSES verilirse yalnız onlar (hata ayıklarke
   fi
   if [ -f "$OUT/tam-gunluk.txt" ] && grep "ANR in com.yolda.auto" "$OUT/tam-gunluk.txt" | tail -3 | cut -c1-300 | grep .; then echo "!!! Yukarıdaki satır: Yolda YANIT VERMEDİ (ANR)"; fi
   echo "=== $c bitti: çıkış $rc $(date -u +%H:%M:%S)"
+  if [ $rc -ne 0 ] && [ $crashed -eq 0 ] && [ "$(wc -l < "$OUT/kopma.txt")" -gt "$drops" ] && [[ " $again " != *" $whole "* ]]; then
+    echo "!!! $c sırasında adb bağlantısı koptu: sınıf bir kez daha koşacak"
+    again="$again $whole"; set -- "$whole" "$@"; rc=0
+  fi
   [ $rc -ne 0 ] && code=1
   mkdir -p "$OUT/$c"
   cp -r fermata/build/reports/androidTests/. "$OUT/$c/" 2>/dev/null || true
@@ -116,12 +134,15 @@ if [ -n "$APK" ] && [[ "${PART:-}" != arac* ]]; then
   crashes=$(grep -c "Process: $PKG" "$OUT/dayaniklilik-cokmeler.txt" || true)
   # Donma: Yolda'nınki (ActivityManager "ANR in"), her biri bir kez. Emülatörün ses sunucusu (AudioFlinger) son 15
   # sn içinde çöktüyse ortam kaynaklı sayılır (ses çağrıları sunucu yeniden kalkana kadar bekler); ayrıca raporlanır.
-  python3 - "$OUT/dayaniklilik-gunluk.txt" "$PKG" > "$OUT/dayaniklilik-donmalar.txt" <<'PYX'
-import re, sys
+  # Ana iş parçacığı çizimi beklerken çizim iş parçacığı WebView'ün ekran kartı sürecini bekliyorsa (YouTube ilk açılırken
+  # öykünmüş ekran kartı gölgelendiricileri saniyelerce derliyor) o da ortam kaynaklıdır: yığından bakılır.
+  timeout 30 adb root >/dev/null 2>&1 && sleep 2 && timeout 120 adb pull /data/anr "$OUT/anr" >/dev/null 2>&1 || true
+  python3 - "$OUT/dayaniklilik-gunluk.txt" "$PKG" "$OUT/anr" > "$OUT/dayaniklilik-donmalar.txt" <<'PYX'
+import glob, os, re, sys
 from datetime import datetime
-log, pkg = sys.argv[1], sys.argv[2]
+log, pkg, anrdir = sys.argv[1:4]
 def ts(l):
-    try: return datetime.strptime(l[:18], '%m-%d %H:%M:%S.%f')
+    try: return datetime.strptime('2024-' + l[:18], '%Y-%m-%d %H:%M:%S.%f')
     except Exception: return None
 deaths, anrs = [], []
 for l in open(log, encoding='utf-8', errors='replace'):
@@ -131,18 +152,36 @@ for l in open(log, encoding='utf-8', errors='replace'):
     if ('E/ActivityManager' in l) and ('ANR in ' + pkg) in l:
         t = ts(l)
         if t: anrs.append(t)
+def thread(t, name):
+    m = re.search(r'^"' + name + r'" .*?(?=^\s*$)', t, re.M | re.S)
+    return m.group(0) if m else ''
+def webview(t):
+    """Donma anının yığını: WebView'ün ilk çizimi mi bekleniyordu?"""
+    for f in glob.glob(os.path.join(anrdir, 'anr_*')):
+        m = re.search(r'anr_\d{4}-(\d\d-\d\d)-(\d\d)-(\d\d)-(\d\d)', f)
+        if not m: continue
+        at = ts('%s %s:%s:%s.000' % m.groups())
+        if at is None or abs((t - at).total_seconds()) > 15: continue
+        s = open(f, encoding='utf-8', errors='replace').read()
+        i = s.find('Cmd line: ' + pkg)
+        if i < 0: continue
+        s = s[i:].split('\n----- end ')[0]
+        if 'HardwareRenderer.n' in thread(s, 'main') and re.search('TrichromeLibrary|libmonochrome|libwebviewchromium', thread(s, 'RenderThread')):
+            return True
+    return False
 own = env = 0
 for t in anrs:
     if any(0 <= (t - d).total_seconds() <= 15 for d in deaths):
-        env += 1; print('ortam', t)
+        env += 1; print('ortam (ses)', t)
+    elif webview(t):
+        env += 1; print('ortam (WebView çizimi)', t)
     else:
         own += 1; print('yolda', t)
 print('SAYI', own, env)
 PYX
   anrs=$(awk '/^SAYI/{print $2}' "$OUT/dayaniklilik-donmalar.txt")
   envanr=$(awk '/^SAYI/{print $3}' "$OUT/dayaniklilik-donmalar.txt")
-  timeout 30 adb root >/dev/null 2>&1 && sleep 2 && timeout 120 adb pull /data/anr "$OUT/anr" >/dev/null 2>&1 || true
-  echo "=== Dayanıklılık bitti: Yolda çökmesi $crashes, donma $anrs (ses sunucusu çökmesine bağlı: ${envanr:-0})"
+  echo "=== Dayanıklılık bitti: Yolda çökmesi $crashes, donma $anrs (ortam kaynaklı: ${envanr:-0})"
   if [ "${crashes:-0}" -gt 0 ] || [ "${anrs:-0}" -gt 0 ]; then
     code=1
     echo "--- Dayanıklılık çökme yığınları"
