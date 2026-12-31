@@ -1055,6 +1055,8 @@ public class YoldaMenuFragment extends MainActivityFragment {
 					: "Arabaya bağlanınca ekrana gelir", on, () -> YoldaCarOpen.toggle(a, () -> {
 						if (isAdded()) render();
 					})));
+			boolean wide = YoldaWide.isOn(ctx);
+			l.add(flip(ctx, R.drawable.yi_full, "Android Auto'da tam ekran", "Deneme: listeye Yolda Tam Ekran'ı ekler", wide, () -> YoldaWide.set(ctx, !wide)));
 		}
 		boolean co = YoldaCarOff.isOn(ctx);
 		l.add(flip(ctx, R.drawable.yi_car, "Araçtan inince durdur", "Bağlantı kesilince telefondan çalmaz", co, () -> YoldaCarOff.set(ctx, !co)));
