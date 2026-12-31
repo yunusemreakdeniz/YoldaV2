@@ -1102,11 +1102,16 @@ public final class YoldaCallScreen extends FrameLayout {
 			return t;
 		}
 
+		/** Dikey telefon: kapsülde ada ve süreye az yer kalır (sessizliği yanan mikrofon düğmesi gösterir). */
+		private boolean slim() {
+			return getResources().getConfiguration().screenWidthDp < 480;
+		}
+
 		void render() {
 			boolean ringing = state == TelephonyManager.CALL_STATE_RINGING;
 			String init = who(getContext()), shown = !init.isEmpty() ? init : (ringing ? "Gelen arama" : "Görüşme");
 			int sp = init.indexOf(' ');
-			boolean first = flat && (sp > 1) && (init.length() > 10) && Character.isLetter(init.charAt(0)); // küçük kapsülde yalnız ilk ad
+			boolean first = (flat || slim()) && (sp > 1) && (init.length() > (flat ? 10 : 13)) && Character.isLetter(init.charAt(0)); // küçük kapsülde yalnız ilk ad
 			name.setText(first ? init.substring(0, sp) : shown);
 			boolean known = !init.isEmpty() && Character.isLetter(init.charAt(0));
 			letter.setText(known ? init.substring(0, 1).toUpperCase(new java.util.Locale("tr")) : "");
@@ -1134,7 +1139,7 @@ public final class YoldaCallScreen extends FrameLayout {
 				time.setTextColor(0xCCFFFFFF);
 			} else {
 				String t = elapsed();
-				time.setText(t.isEmpty() ? (muted ? "Sessiz" : "Görüşmede") : (t + ((muted && !flat) ? " · sessiz" : "")));
+				time.setText(t.isEmpty() ? (muted ? "Sessiz" : "Görüşmede") : (t + ((muted && !flat && !slim()) ? " · sessiz" : "")));
 				time.setTextColor(muted ? 0xFFFDBA74 : 0xCCFFFFFF);
 			}
 		}

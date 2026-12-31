@@ -107,7 +107,7 @@ public class YoldaRemoteTest {
 			assertTrue("Kumanda görünür", r.isShown());
 			Drawable bg = r.getBackground();
 			assertTrue("Zemin opak olmalı", (bg instanceof ColorDrawable cd) && (Color_alpha(cd.getColor()) == 255));
-			assertTrue("Başlık görünmeli", hasText(r, "Araç kumandası"));
+			assertTrue("Başlık görünmeli", hasText(r, "Kumanda"));
 			assertTrue("Telefon görünümü düğmesi", hasText(r, "Telefon"));
 			assertTrue("Çalan satırı dolu", r.nowTitleForTest().length() > 0);
 			return null;
@@ -347,7 +347,7 @@ public class YoldaRemoteTest {
 		waitIdle(600);
 		onMain(a -> {
 			YoldaRemote r = YoldaRemote.find(a);
-			assertTrue("Başlık görünmeli", hasText(r, "Araç kumandası"));
+			assertTrue("Başlık görünmeli", hasText(r, "Kumanda"));
 			assertTrue("Tam ekran", r.getHeight() == a.findViewById(R.id.main_activity).getHeight());
 			return null;
 		});

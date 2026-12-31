@@ -359,7 +359,7 @@ public final class YoldaRemote extends FrameLayout {
 		LinearLayout hd = YoldaKit.hbox(c);
 		hd.setGravity(Gravity.CENTER_VERTICAL);
 		LinearLayout ht = YoldaKit.vbox(c);
-		ht.addView(YoldaKit.one(c, "Araç kumandası", 20, true, t.ink), new LinearLayout.LayoutParams(-1, -2));
+		ht.addView(YoldaKit.one(c, "Kumanda", 20, true, t.ink), new LinearLayout.LayoutParams(-1, -2));
 		status = YoldaKit.one(c, "Araç ekranına bağlı", 13, false, t.muted);
 		ht.addView(status, new LinearLayout.LayoutParams(-1, -2));
 		hd.addView(ht, new LinearLayout.LayoutParams(0, -2, 1f));
