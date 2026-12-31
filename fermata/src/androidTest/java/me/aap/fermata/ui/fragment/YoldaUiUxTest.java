@@ -1401,9 +1401,12 @@ public class YoldaUiUxTest {
 		try {
 			YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
 			for (int[] s : new int[][]{{640, 320}, {720, 360}, {800, 384}}) {
-				shell("wm size " + (s[1] * 2) + "x" + (s[0] * 2)); // doğal (dikey) yön, 320 dpi
-				shell("wm density 320");
+				int dpi = (int) Math.floor(160 * Math.min(1280f / s[0], 640f / s[1])); // ekran 1280x640'tan büyüyemiyor
+				shell("wm size " + Math.round(s[1] * dpi / 160f) + "x" + Math.round(s[0] * dpi / 160f)); // doğal (dikey) yön
+				shell("wm density " + dpi);
 				waitIdle(3000);
+				int w = onMain(a -> Math.round(a.findViewById(R.id.main_activity).getWidth() / a.getContext().getResources().getDisplayMetrics().density));
+				if (Math.abs(w - s[0]) > 60) issues.add("ekran " + w + " dp, istenen " + s[0]);
 				String nm = "simdi_caliyor_" + s[0] + "x" + s[1];
 				for (boolean queue : new boolean[]{false, true}) {
 					onMain(a -> {

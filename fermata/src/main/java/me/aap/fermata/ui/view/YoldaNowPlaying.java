@@ -938,24 +938,33 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		spill(true);
 	}
 
-	/** Yatayda üst düğmelerin altında ada ve denetimlere kalan boy (dp); henüz ölçülmediyse ya da dikeyde bol. */
+	/** Alçak yatay ekranda üst düğmelerin altında ada ve denetimlere kalan boy (dp); yer darlığı yoksa ya da ölçülmediyse bol. */
 	private float room() {
-		return (wide && (body.getHeight() > 0)) ? (body.getHeight() / getResources().getDisplayMetrics().density - 48) : 999;
+		return (compact && wide && (body.getHeight() > 0)) ? (body.getHeight() / getResources().getDisplayMetrics().density - 48) : 999;
 	}
 
 	/**
-	 * Alçak ekranda "Sıradaki" ile sarma / hız satırı birlikte sığmaz: sıradaki varsa o, yoksa öteki; ad da ona göre.
-	 * Çok alçakta (640x320, yan çevrilmiş küçük telefon) sıradaki hiç sığmaz, ad küçülür ve tek satıra iner.
+	 * Alçak ekranda "Sıradaki" ile sarma / hız satırı birlikte sığmaz: sıradaki varsa o, yoksa öteki. Çok alçakta
+	 * (640x320, yan çevrilmiş küçük telefon) sırayla ad küçülür, tek satıra iner, sığmayan satır gizlenir.
 	 */
 	private void fits() {
-		float room = room();
-		if ((room < 290) && (queueBox.getVisibility() == VISIBLE)) queueBox.setVisibility(GONE);
-		boolean q = queueBox.getVisibility() == VISIBLE;
-		int v = ((compact && q) || (room < 244)) ? GONE : VISIBLE, lines = ((compact && q) || (room < 272)) ? 1 : 2;
-		float size = ((room < 290) ? 23 : wide ? 29 : 26) * YoldaStyle.textScale(getContext());
+		float room = room(), ts = YoldaStyle.textScale(getContext());
+		float used = 108 + ((times.getVisibility() == VISIBLE) ? 52 : 0), opsH = 50, small = 23 * ts, line = small * 1.2f; // sanatçı ve düğmeler, süreler
+		if ((queueBox.getVisibility() == VISIBLE) && (used + line + 90 > room)) queueBox.setVisibility(GONE);
+		boolean q = queueBox.getVisibility() == VISIBLE, two = compact && q;
+		boolean o = !two && (used + line + opsH <= room);
+		float rest = room - used - (o ? opsH : 0) - (two ? 90 : 0);
+		int v = o ? VISIBLE : GONE, lines = (!two && (rest >= 2 * line)) ? 2 : 1;
+		float full = (wide ? 29 : 26) * ts, size = (rest >= lines * full * 1.2f) ? full : small;
 		if (Math.abs(title.getTextSize() / getResources().getDisplayMetrics().scaledDensity - size) > .5f) title.setTextSize(size);
 		if (ops.getVisibility() != v) ops.setVisibility(v);
 		if (title.getMaxLines() != lines) title.setMaxLines(lines);
+		// üst etiket düğmelerin yanına sığmıyorsa yarım yazılmaz ("BAĞLANIY…"); bağlanırken oynat düğmesinin halkası döner
+		int slot = label.getWidth();
+		String say = label.getText().toString();
+		if (say.startsWith("AÇILAMADI")) say = "AÇILAMADI…"; // hata uzun: baş sözcüğü sığıyorsa görünsün
+		int lv = ((slot > 0) && (label.getPaint().measureText(say) > slot)) ? INVISIBLE : VISIBLE;
+		if (label.getVisibility() != lv) label.setVisibility(lv);
 	}
 
 	/** Zemin kamera çentiğinin ve hareket çubuğunun altına kadar iner (solda duvar kâğıdından bir şerit kalıyordu). */
