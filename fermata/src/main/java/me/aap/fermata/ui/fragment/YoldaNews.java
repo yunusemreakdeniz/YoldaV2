@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(504, "1 Ocak", List.of("Alttaki devam oku yalnız boş yer varken çıkar: Akaryakıt, Temalar ve Hava sayfalarında düğmenin ve yazının üstüne binmiyor")),
 			new Note(503, "1 Ocak", List.of("Yol seçerken haritadaki süre yazısı radarın, yol çalışmasının ve hedef iğnesinin üstünü örtmüyor",
 					"Yol bilgisi kartında ve ayar sayfalarında son satır ortadan kesik görünmüyor; devamı varsa altta küçük bir ok çıkar, kaydırınca gelir")),
 			new Note(502, "1 Ocak", List.of("Hız sınırı levhası her ekranda aynı oranda: kırmızı kenarı ve rakamı ana ekranda, haritada, uyarıda ve Sürüş sayfasında aynı",

@@ -24,7 +24,9 @@ public class YoldaRowScroll extends ScrollView {
 	private boolean whole = true;
 	/** Görünen alanın altında başka satır var / okunacak kadarı görünen bir satır kenarda kesiliyor (solma onun için kalır). */
 	private boolean more, soft;
-	private float inset;
+	/** Tam görünen en alttaki satırın alt kenarı. */
+	private int last;
+	private boolean side = true;
 
 	public YoldaRowScroll(Context ctx) {
 		super(ctx);
@@ -41,9 +43,9 @@ public class YoldaRowScroll extends ScrollView {
 		whole = on;
 	}
 
-	/** Ok sağ kenara düşünce camın yuvarlak köşesinden bu kadar (dp) içeride dursun. */
-	protected void setInset(float dp) {
-		inset = dp * d;
+	/** Altta boşluk yokken ok sağ kenara konsun mu; sağında düğme ya da resim olan sayfalarda konmaz, solma kalır. */
+	protected void setSide(boolean on) {
+		side = on;
 	}
 
 	/** {@code top}..{@code bottom} satırı {@code height} yüksekliğinde yarım mı: {@code enough}'tan azı görünüyor, {@code slack}'ten çoğu kesik. */
@@ -67,7 +69,7 @@ public class YoldaRowScroll extends ScrollView {
 			} else if (bottom - getHeight() > slack) {
 				if ((v instanceof LinearLayout b) && (v.getHeight() > 120 * d)) find(b, x + v.getLeft(), top, first);
 				else soft = true;
-			}
+			} else last = Math.max(last, bottom);
 			if (down) first = false; // sayfanın ilk satırı hep görünür
 		}
 	}
@@ -77,12 +79,18 @@ public class YoldaRowScroll extends ScrollView {
 		super.onLayout(changed, l, t, r, b);
 		ends.clear();
 		more = soft = false;
+		last = 0;
 		if (whole && (getHeight() > 0) && (getChildAt(0) instanceof ViewGroup g)) find(g, g.getLeft(), g.getTop(), true);
 	}
 
-	/** En üstteyken alt kenar tam satırda mı bitiyor: solma yerine ok. */
+	/** Son tam satırın altında oka yetecek boşluk var mı. */
+	private boolean room() {
+		return getHeight() - last >= 11 * d;
+	}
+
+	/** En üstteyken solma yerine ok: alt kenar tam satırda bitiyor ve okun yazıya, düğmeye binmeyeceği yer var. */
 	private boolean clean() {
-		return !soft && (more || !ends.isEmpty());
+		return !soft && (more || !ends.isEmpty()) && (side || room());
 	}
 
 	private float moved() {
@@ -118,12 +126,11 @@ public class YoldaRowScroll extends ScrollView {
 	@Override
 	public void draw(Canvas c) {
 		super.draw(c);
-		float a = (more || !ends.isEmpty()) ? (1 - moved()) : 0;
+		float a = clean() ? (1 - moved()) : 0;
 		if (a <= 0) return;
-		int gap = ends.isEmpty() ? 0 : getHeight();
-		for (int[] e : ends) gap = Math.min(gap, getHeight() - e[1]);
-		boolean mid = gap >= 11 * d; // boşluk darsa ok yazının üstüne değil sağ kenara
-		float x = mid ? (getWidth() / 2f) : (getWidth() - 11 * d - inset), y = getScrollY() + getHeight() - (mid ? (gap / 2f) : (8 * d));
+		int gap = getHeight() - last;
+		boolean mid = room(); // boşluk darsa ok yazının üstüne değil sağ kenara
+		float x = mid ? (getWidth() / 2f) : (getWidth() - 11 * d), y = getScrollY() + getHeight() - (mid ? Math.min(gap / 2f, 14 * d) : (8 * d));
 		ink.setColor(0xFFFFFFFF);
 		ink.setAlpha(Math.round(0xB3 * a));
 		c.drawLine(x - 6 * d, y - 3 * d, x, y + 3 * d, ink);
@@ -136,10 +143,5 @@ public class YoldaRowScroll extends ScrollView {
 		if ((e.getActionMasked() != MotionEvent.ACTION_DOWN) || (getScrollY() > 0)) return own;
 		for (int[] q : ends) if ((e.getX() >= q[0]) && (e.getX() < q[2]) && (e.getY() >= q[1])) return true; // görünmeyen satıra basılmasın; kaydırma çalışır
 		return own;
-	}
-
-	/** Gizlenen satır ucu sayısı (testler). */
-	public int hiddenForTest() {
-		return (getScrollY() > 0) ? 0 : ends.size();
 	}
 }
