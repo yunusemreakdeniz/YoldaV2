@@ -945,7 +945,12 @@ public final class YoldaMap extends View {
 	}
 
 	private static final int[][] SIDES = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
-	private float fitTop, fitBottom;
+	private float fitTop, fitBottom, fitMin = 80;
+
+	/** Sığdırılan alan bundan (dp) alçak sayılmaz; küçük kart haritasında daha az, yoksa alttaki yer kaynak yazısına değiyor. */
+	public void setFitMin(float dp) {
+		fitMin = dp;
+	}
 
 	/** Süre baloncukları: {sol, üst, sağ, alt} (testler). */
 	public List<float[]> tagsForTest() {
@@ -1064,7 +1069,7 @@ public final class YoldaMap extends View {
 		fitTop = t;
 		fitBottom = b;
 		pending = () -> {
-			float w = Math.max(Math.min(80 * d, aw() * .5f), aw() - l - r), h = Math.max(Math.min(80 * d, ah() * .4f), ah() - t - b);
+			float w = Math.max(Math.min(80 * d, aw() * .5f), aw() - l - r), h = Math.max(Math.min(fitMin * d, ah() * .4f), ah() - t - b);
 			double z = Math.log(Math.min(w / Math.max(1e-7, x1 - x0), h / Math.max(1e-7, y1 - y0)) / tp) / Math.log(2);
 			to.zoom = Math.max(4, Math.min(16.5, z));
 			to.x = (x0 + x1) / 2;

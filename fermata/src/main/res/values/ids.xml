@@ -175,7 +175,6 @@
     <item name="cursor" type="id" />
 
     <item name="yolda_shrink_base" type="id" />
-    <item name="yolda_shrink_lines" type="id" />
     <item name="yolda_pane" type="id" />
     <item name="yolda_kind" type="id" />
     <item name="yolda_flat" type="id" />

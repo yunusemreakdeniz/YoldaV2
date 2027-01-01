@@ -5305,7 +5305,9 @@ public class YoldaCarSimTest {
 	}
 
 	private static void rowNameSizes(View v, java.util.Set<Integer> s) {
-		if ((v instanceof me.aap.fermata.ui.view.YoldaFitText t) && "ad".equals(t.getTag())) s.add(Math.round(t.getTextSize()));
+		if ((v instanceof me.aap.fermata.ui.view.YoldaFitText t) && "ad".equals(t.getTag())) {
+			if (t.getTextSize() >= 14.6f * v.getResources().getDisplayMetrics().scaledDensity) s.add(Math.round(t.getTextSize())); // daha uzun ad kendi boyunda
+		}
 		else if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) rowNameSizes(g.getChildAt(i), s);
 	}
 

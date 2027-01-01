@@ -16,7 +16,8 @@ public final class YoldaFitText extends TextView {
 	private final float base, min;
 	private final int lines;
 	private int at = -1;
-	private float fit;
+	/** Yerine göre bulunan boy ve listedeki eşlerine uymak için üst sınırı. */
+	private float fit, cap = Float.MAX_VALUE;
 
 	/** {@code min}: harflerin inebileceği en küçük boy (px); {@code lines}: en küçük boyda da sığmazsa satır sayısı. */
 	public YoldaFitText(Context ctx, float base, float min, int lines, CharSequence... opts) {
@@ -49,8 +50,10 @@ public final class YoldaFitText extends TextView {
 		if (min == Float.MAX_VALUE) return;
 		min = Math.max(min, floor);
 		for (YoldaFitText t : l) {
-			float s = Math.min(t.fit, min);
-			if ((s > 0) && (Math.abs(t.getTextSize() - s) > .3f)) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, s);
+			if (t.cap == min) continue;
+			t.cap = min; // satır iki ayrı genişlikte ölçülüyor: boy dışarıdan verilince geri dönüyordu, ölçerken uygulanır
+			t.at = -1;
+			t.requestLayout();
 		}
 	}
 
@@ -87,6 +90,7 @@ public final class YoldaFitText extends TextView {
 			boolean fits = (w[n] == 0) || (width(p, opts[n], size) <= room);
 			if (!TextUtils.equals(getText(), opts[n])) setText(opts[n]);
 			fit = size;
+			size = Math.min(size, cap);
 			if (getTextSize() != size) setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
 			int l = fits ? 1 : lines;
 			if (getMaxLines() != l) setMaxLines(l);

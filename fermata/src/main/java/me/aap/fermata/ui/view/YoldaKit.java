@@ -613,7 +613,8 @@ public final class YoldaKit {
 		// ana iş parçacığını meşgul tutup testlerde "boşta değil" zaman aşımına yol açıyordu). Yazı içeriği değişince
 		// özgün boyuta döner.
 		if (tv.getTag(R_SHRINK) != null) return;
-		tv.setTag(R_SHRINK, tv.getTextSize());
+		float base = tv.getTextSize();
+		tv.setTag(R_SHRINK, base);
 		tv.addOnLayoutChangeListener((v, l, t, r, b2, ol, ot, or, ob) -> {
 			android.text.Layout lay = tv.getLayout();
 			if ((lay == null) || (lay.getLineCount() == 0)) return;
@@ -622,7 +623,7 @@ public final class YoldaKit {
 			if ((lay.getEllipsisCount(0) <= 0) && ((s == null) || (tv.getMaxLines() != 1) || (lay.getLineEnd(0) >= s.length()))) return;
 			int avail = tv.getWidth() - tv.getTotalPaddingLeft() - tv.getTotalPaddingRight();
 			if ((s == null) || (avail <= 0)) return;
-			float cur = tv.getTextSize(), base = (float) tv.getTag(R_SHRINK);
+			float cur = tv.getTextSize();
 			float min = base * 0.7f;
 			float step = tv.getResources().getDisplayMetrics().scaledDensity;
 			android.text.TextPaint p = new android.text.TextPaint(tv.getPaint());
@@ -633,14 +634,6 @@ public final class YoldaKit {
 			} while ((size > min) && (p.measureText(s, 0, s.length()) > avail));
 			float target = Math.max(min, size);
 			String of = s.toString();
-			if ((tv.getTag(R_LINES) instanceof Integer n) && (n > 1) && (size <= min)) { // tek satıra inmeyen ad ufalmak yerine alta geçer
-				tv.post(() -> {
-					if (!of.contentEquals(tv.getText()) || (tv.getMaxLines() != 1)) return;
-					tv.setMaxLines(n);
-					tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base * 0.8f);
-				});
-				return;
-			}
 			// bu arada yazı değiştiyse eskisinin boyu verilmez (kısa yazı boşuna küçük kalıyordu)
 			if (target < cur - 0.5f) tv.post(() -> {
 				if (of.contentEquals(tv.getText())) tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, target);
@@ -655,19 +648,9 @@ public final class YoldaKit {
 				String now = e.toString();
 				if (now.equals(last)) return; // aynı yazı yeniden verildi: boyut korunur
 				last = now;
-				float base = (float) tv.getTag(R_SHRINK);
-				if (tv.getMaxLines() != 1) tv.setMaxLines(1);
 				if (tv.getTextSize() != base) tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base);
 			}
 		});
-	}
-
-	/** {@link #shrinkable} yazının yeni özgün boyu ve en küçük boyda da sığmayınca inebileceği satır sayısı. */
-	public static void shrinkBase(TextView tv, float sp, int lines) {
-		tv.setMaxLines(1);
-		tv.setTextSize(sp);
-		tv.setTag(R_SHRINK, tv.getTextSize());
-		tv.setTag(R_LINES, lines);
 	}
 
 	/**
@@ -724,7 +707,6 @@ public final class YoldaKit {
 
 	/** shrinkable'ın özgün yazı boyutu için etiket anahtarı (uygulamaya özgü kimlik). */
 	private static final int R_SHRINK = me.aap.fermata.R.id.yolda_shrink_base;
-	private static final int R_LINES = me.aap.fermata.R.id.yolda_shrink_lines;
 
 	// ---- düğmeler ----
 

@@ -76,6 +76,7 @@ final class YoldaCardMap extends FrameLayout {
 		density = getResources().getDisplayMetrics().density;
 		map = YoldaMap.still(ctx, chip);
 		map.setTraffic(dest != null);
+		if (!chip) map.setFitMin(56);
 		addView(map, new LayoutParams(-1, -1));
 		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 	}

@@ -2217,8 +2217,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		LinearLayout nt = new LinearLayout(ctx);
 		nt.setOrientation(LinearLayout.VERTICAL);
 		phNowTexts = nt;
-		phNowTitle = text(ctx, NOTHING, 20, true, 0xFFFFFFFF);
-		YoldaKit.shrinkable(phNowTitle);
+		phNowTitle = new me.aap.fermata.ui.view.YoldaSongTitle(ctx, NOTHING, text(ctx, "", 20, true, 0xFFFFFFFF).getTextSize(), 0xFFFFFFFF);
 		nt.addView(phNowTitle);
 		phNowTag = text(ctx, "", 14, false, 0xFFD8DDE6);
 		YoldaKit.shrinkable(phNowTag);
@@ -4884,7 +4883,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phProgress.setLine(side ? .36f : .5f, dp(side ? 16 : 2), dp(4));
 		}
 		// kapağın yanında yer dar, altı boş: uzun ad "Never Gonna" diye bitmesin, ikinci satıra iner
-		YoldaKit.shrinkBase(phNowTitle, song ? 25 : 20, (song && !side) ? 2 : 1);
+		if (phNowTitle instanceof me.aap.fermata.ui.view.YoldaSongTitle t) t.fit(song ? 25 : 20, (song && !side) ? 2 : 1);
+		else phNowTitle.setTextSize(song ? 25 : 20);
 		phNowTag.setTextSize(song ? 17 : 14);
 		phNowTexts.setPadding(dp((song && !side) ? 6 : 0), dp(6), 0, dp(6));
 		root.post(this::sizeOneCover);
