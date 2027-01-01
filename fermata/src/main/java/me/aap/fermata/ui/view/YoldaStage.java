@@ -350,6 +350,11 @@ public final class YoldaStage extends FrameLayout {
 		return y;
 	}
 
+	/** Dar kartta yazıların başladığı yer (kartın üstünden, px). */
+	private float wordsTop(int fh) {
+		return (texts.getHeight() <= 0) ? (fh * .58f) : Math.max(fh * .3f, Math.min(inBack(texts, false) - dp(2), fh * .8f));
+	}
+
 	private int inBack(View v, boolean x) {
 		int[] a = new int[2], b = new int[2];
 		v.getLocationInWindow(a);
@@ -359,7 +364,7 @@ public final class YoldaStage extends FrameLayout {
 
 	/** Test: adın bittiği yer ve alttaki buzun başladığı yer (zeminde px). */
 	public float[] frostForTest() {
-		return new float[]{wordsEnd(), underWords()};
+		return new float[]{wordsEnd(), underWords(), wordsTop(back.getHeight())};
 	}
 
 	private float dotX = -1, dotY = -1;
@@ -759,8 +764,9 @@ public final class YoldaStage extends FrameLayout {
 				m.setScale(s, s);
 				m.postTranslate(x + (w - a.pic.getWidth() * s) / 2 - d * w * .35f, (fh - a.pic.getHeight() * s) * .3f);
 				bs.setLocalMatrix(m);
-				p.setShader(wide ? bs : new ComposeShader(bs, new LinearGradient(0, fh * .62f, 0, fh, 0xFF000000, 0, Shader.TileMode.CLAMP),
-						PorterDuff.Mode.DST_IN));
+				float t = wordsTop(fh); // dar kart: keskin resim adın üstünde biter, altında yalnız buzlusu sürer (sönerken altından yazısı sızıyordu)
+				p.setShader(wide ? bs : new ComposeShader(bs, (a.blur != null) ? new LinearGradient(0, t - dp(18), 0, t, 0xFF000000, 0, Shader.TileMode.CLAMP)
+						: new LinearGradient(0, fh * .62f, 0, fh, 0xFF000000, 0, Shader.TileMode.CLAMP), PorterDuff.Mode.DST_IN));
 				c.drawRect(x, 0, x + w, fh, p);
 				if (a.blur != null) { // resmin kendi yazıları başlığın arkasından okunuyordu: adın durduğu yer buzlanır
 					BitmapShader soft = new BitmapShader(a.blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
@@ -770,7 +776,7 @@ public final class YoldaStage extends FrameLayout {
 					soft.setLocalMatrix(mb);
 					float e = frostEnd(wordsEnd(), w);
 					Shader mask = wide ? new LinearGradient(x + e, 0, x + e + w * .2f, 0, 0xFF000000, 0, Shader.TileMode.CLAMP)
-							: new LinearGradient(0, fh * .34f, 0, fh * .58f, 0, 0xFF000000, Shader.TileMode.CLAMP);
+							: new LinearGradient(0, t - dp(44), 0, t - dp(18), 0, 0xFF000000, Shader.TileMode.CLAMP);
 					if (!wide) mask = new ComposeShader(mask, new LinearGradient(0, fh * .62f, 0, fh, 0xFF000000, 0, Shader.TileMode.CLAMP), PorterDuff.Mode.DST_IN);
 					p.setShader(new ComposeShader(soft, mask, PorterDuff.Mode.DST_IN));
 					c.drawRect(x, 0, x + w, fh, p);

@@ -898,7 +898,11 @@ public class YoldaCarSimTest {
 					android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
 					v.draw(new android.graphics.Canvas(b));
 					float[] f = s.frostForTest();
-					if (w < h * 1.2f) return ""; // dar kart: buz yatay kenarlı, görüntüden bakılır
+					if (w < h * 1.2f) { // dar kart: buz adın üstünden başlar
+						int up = edge(b, 0, 0, w, f[2] * .6f), down = edge(b, 0, f[2] + 2, w, h);
+						Log.i(TAG, nm + ": net " + up + " yazı " + down + " buz " + f[2] + " / " + w + "x" + h);
+						return (up < 30) ? ("resim net değil (" + up + ")") : (down * 4 > up) ? ("yazı adın arkasında okunuyor " + down + "/" + up) : "";
+					}
 					int clear = edge(b, w * .84f, 0, w, h * .4f);
 					int words = edge(b, 0, 0, Math.min(f[0], w * .6f), h), low = edge(b, 0, f[1] + h * .04f, w, h);
 					Log.i(TAG, nm + ": net " + clear + " ad " + words + " alt " + low + " buz " + f[0] + "," + f[1] + " / " + w + "x" + h);
