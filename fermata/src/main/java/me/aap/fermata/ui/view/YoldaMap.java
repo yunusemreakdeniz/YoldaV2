@@ -315,15 +315,20 @@ public final class YoldaMap extends View {
 					YoldaMap.this.events.onSpot(best);
 					return true;
 				}
+				note = null;
+				invalidate();
+				// kayıtlı yerden önce: "İş" radara yakın düşünce dokunuşu o alıyor, hiçbir şey olmuyordu
+				String about = picking ? null : signAt(e.getX(), e.getY());
+				if (about != null) {
+					note = about;
+					noteAt = SystemClock.uptimeMillis();
+					YoldaMap.this.events.onSign(about);
+					return true;
+				}
 				if (!driving) for (Mark k : marks) {
 					screen(wx(k.lon), wy(k.lat));
 					if (Math.hypot(p2[0] - e.getX(), p2[1] - e.getY()) > 24 * d) continue;
 					YoldaMap.this.events.onMark(k);
-					return true;
-				}
-				String about = picking ? null : signAt(e.getX(), e.getY());
-				if (about != null) {
-					YoldaMap.this.events.onSign(about);
 					return true;
 				}
 				YoldaRoute.Plan p = picking ? null : altAt(e.getX(), e.getY());
@@ -356,6 +361,8 @@ public final class YoldaMap extends View {
 			if (r >= best) continue;
 			best = r;
 			s = YoldaRoute.camText(k, at);
+			noteX = wx(k.cam().lon());
+			noteY = wy(k.cam().lat());
 		}
 		for (YoldaRoute.Jam j : main.plan.jams()) {
 			if (j.why().isEmpty() || (j.from() < at)) continue;
@@ -365,8 +372,76 @@ public final class YoldaMap extends View {
 			if (r >= best) continue;
 			best = r;
 			s = YoldaRoute.jamText(j, at);
+			noteX = wx(q[1]);
+			noteY = wy(q[0]);
 		}
 		return s;
+	}
+
+	private static final int NOTE_MS = 4500;
+	/** Dokunulan işaretin yanında duran bilgi ("Radar, sınır 50 · 1,7 km sonra"), haritadaki yeri ve çıktığı an. */
+	@Nullable
+	private String note;
+	private double noteX, noteY;
+	private long noteAt;
+	private float[] noteBox;
+
+	/** Bilgi işaretin yanında iki satırlık baloncukta: ekranın altındaki yazı "Yola çık" düğmesini ve yolları örtüyordu. */
+	private void note(Canvas c, long now) {
+		noteBox = null;
+		if (note == null) return;
+		if ((main == null) || (now - noteAt > NOTE_MS)) {
+			note = null;
+			return;
+		}
+		postInvalidateDelayed(NOTE_MS - (now - noteAt) + 20);
+		screen(noteX, noteY);
+		if (off(0) || behind()) return;
+		float x = p2[0], y = p2[1];
+		int cut = note.indexOf(" · ");
+		String up = (cut < 0) ? note : note.substring(0, cut), low = (cut < 0) ? "" : note.substring(cut + 3);
+		tagInk.setTextAlign(Paint.Align.CENTER);
+		tagInk.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+		tagInk.setTextSize(16 * d);
+		float w = Math.max(tagInk.measureText(up), tagInk.measureText(low)) / 2 + 16 * d, h = 28 * d;
+		float[] at = beside(under, tags, x, y, w, h, 22 * d, 6 * d, aw(), ah());
+		x = at[0];
+		y = at[1];
+		noteBox = new float[]{x - w, y - h, x + w, y + h};
+		fill.setColor(0x59000000);
+		c.drawRoundRect(x - w - d, y - h + d, x + w + d, y + h + 2.5f * d, 18 * d, 18 * d, fill);
+		fill.setColor(0xF52A2F36);
+		c.drawRoundRect(x - w, y - h, x + w, y + h, 18 * d, 18 * d, fill);
+		tagInk.setColor(0xFFFFFFFF);
+		c.drawText(up, x, y - 5 * d, tagInk);
+		tagInk.setColor(0xFFD5D9DF);
+		c.drawText(low, x, y + 16 * d, tagInk);
+	}
+
+	/**
+	 * İşaretin yanındaki baloncuğun ortası: üstünde, altında, sağında ya da solunda; kartlara ve düğmelere ({@code shut}) hiç,
+	 * süre baloncuklarına ({@code soft}) yer varsa binmez. Hiçbiri olmazsa üstünde, ekranın içinde.
+	 */
+	static float[] beside(List<float[]> shut, List<float[]> soft, float x, float y, float w, float h, float gap, float edge, float right, float bottom) {
+		for (int pass = 0; pass < 2; pass++) for (int[] s : new int[][]{{0, -1}, {0, 1}, {1, 0}, {-1, 0}}) for (float slide : new float[]{0, .5f, -.5f, 1, -1}) {
+			float cx = x + s[0] * (w + gap) + ((s[0] == 0) ? (slide * w) : 0), cy = y + s[1] * (h + gap) + ((s[1] == 0) ? (slide * h) : 0);
+			if ((cx - w < edge) || (cx + w > right - edge) || (cy - h < edge) || (cy + h > bottom - edge)) continue;
+			if (!meets(shut, cx, cy, w, h) && ((pass == 1) || !meets(soft, cx, cy, w, h))) return new float[]{cx, cy};
+		}
+		return new float[]{Math.max(w + edge, Math.min(right - w - edge, x)), Math.max(h + edge, y - h - gap)};
+	}
+
+	private static boolean meets(List<float[]> boxes, float x, float y, float w, float h) {
+		for (float[] r : boxes) if ((x - w < r[2]) && (x + w > r[0]) && (y - h < r[3]) && (y + h > r[1])) return true;
+		return false;
+	}
+
+	/** Test: bilgi baloncuğu çizildi mi ve kartların, düğmelerin üstüne biniyor mu; sorun yoksa boş. */
+	public String noteForTest() {
+		float[] r = noteBox;
+		if (r == null) return "baloncuk yok";
+		if ((r[0] < 0) || (r[1] < 0) || (r[2] > aw()) || (r[3] > ah())) return "baloncuk ekrandan taşıyor " + java.util.Arrays.toString(r);
+		return meets(under, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2) ? ("baloncuk düğmelerin üstünde " + java.util.Arrays.toString(r)) : "";
 	}
 
 	/** Test: dokunulabilen ilk radarın yeri (px); yoksa null. */
@@ -1630,6 +1705,7 @@ public final class YoldaMap extends View {
 		if (!still && (events != null)) {
 			compass(c, w, h);
 			fade |= scale(c, w, now);
+			note(c, now);
 		}
 		if (k < 1) {
 			spread(c, w, h, k);

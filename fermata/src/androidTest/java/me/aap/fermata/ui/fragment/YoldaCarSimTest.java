@@ -2619,6 +2619,8 @@ public class YoldaCarSimTest {
 					android.os.SystemClock.sleep(700);
 					String said = onMain(a -> nav(a).signForTest);
 					if ((said == null) || !said.contains("sonra")) fails.add(nm + ": radara dokununca bilgi çıkmadı (" + said + ")");
+					String where = onMain(a -> nav(a).mapForTest().noteForTest());
+					if (!where.isEmpty()) fails.add(nm + ": radar bilgisi: " + where);
 					navShot(nm + "_3isaret", "PREVIEW", fails);
 					android.os.SystemClock.sleep(2200);
 				}

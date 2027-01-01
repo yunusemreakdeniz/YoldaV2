@@ -8,7 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(499, "1 Ocak", List.of("Haritada radar levhasına ya da yol çalışması işaretine dokun: ne olduğu, hız sınırı ya da gecikmesi ve kaç metre sonra olduğu yazar",
+			new Note(499, "1 Ocak", List.of("Haritada radar levhasına ya da yol çalışması işaretine dokun: ne olduğu, hız sınırı ya da gecikmesi ve kaç metre sonra olduğu işaretin yanında yazar",
 					"YouTube kartında resmin kendi yazısı videonun adına ve düğmelere karışmıyor",
 					"Kareye yakın ekranlarda akaryakıt, hazır mesaj ve benzeri kartlarda satırların arkasında silik çizim kalmıyor")),
 			new Note(498, "1 Ocak", List.of("Haritada üst üste gelen işaretler yarım görünmüyor: durak iğnesinin ya da araç okunun altında kalan radar ve hız levhası küçük kırmızı nokta, yol çalışması sarı nokta olur; yakınlaşınca levha geri gelir",

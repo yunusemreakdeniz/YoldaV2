@@ -724,8 +724,8 @@ public class NavFragment extends MainActivityFragment {
 
 			@Override
 			public void onSign(String about) {
-				signForTest = about;
-				YoldaStyle.toast(ctx, about);
+				signForTest = about; // yazı işaretin yanında, haritada çizilir
+				if (map != null) map.announceForAccessibility(about);
 			}
 		});
 		map.setTag(YoldaStyle.DRIVE_MAP);

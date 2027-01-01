@@ -1,5 +1,6 @@
 package me.aap.fermata.ui.view;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -44,6 +45,17 @@ public class YoldaMapAreaTest {
 	public void ustYaziDugmeyeDegmez() {
 		assertEquals(.14f, YoldaNowPlaying.labelAir(50, 84, 110, 16), 0);
 		assertEquals(.02f, YoldaNowPlaying.labelAir(50, 84, 72, 16), 0);
+		assertEquals("çok dar", -.03f, YoldaNowPlaying.labelAir(66, 84, 72, 16), 0);
+	}
+
+	/** Dokunulan işaretin baloncuğu: önce üstünde; orası doluysa başka yanında, düğmelere hiç binmez. */
+	@Test
+	public void isaretBaloncugu() {
+		java.util.List<float[]> none = new java.util.ArrayList<>(), top = java.util.List.of(new float[]{0, 0, 800, 190});
+		assertArrayEquals(new float[]{400, 150}, YoldaMap.beside(none, none, 400, 200, 80, 28, 22, 6, 800, 480), .1f);
+		assertArrayEquals("üstte kart: altına", new float[]{400, 250}, YoldaMap.beside(top, none, 400, 200, 80, 28, 22, 6, 800, 480), .1f);
+		assertArrayEquals("kenarda kayar", new float[]{90, 150}, YoldaMap.beside(none, none, 50, 200, 80, 28, 22, 6, 800, 480), .1f);
+		assertArrayEquals("süre baloncuğu yumuşak engel", new float[]{400, 250}, YoldaMap.beside(none, top, 400, 200, 80, 28, 22, 6, 800, 480), .1f);
 	}
 
 	/** YouTube kartı: resmin kendi yazısı adın arkasından okunmasın, buz adın bittiği yere kadar sürer. */
