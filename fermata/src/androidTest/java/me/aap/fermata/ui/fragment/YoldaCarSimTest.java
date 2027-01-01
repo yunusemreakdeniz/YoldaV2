@@ -853,6 +853,78 @@ public class YoldaCarSimTest {
 		assertTrue("Araç destesi: " + fails, fails.isEmpty());
 	}
 
+	/** YouTube kartı: üstünde yazı olan resim adın, sayfa noktalarının ve düğmelerin arkasında okunmaz; yüzün olduğu yer net kalır. */
+	@Test
+	public void youtubeKartiBuzu() {
+		List<String> fails = new ArrayList<>();
+		String was = me.aap.fermata.ui.view.YoldaGlass.look(ctx());
+		var st = YoutubeHomeFragment.store(ctx());
+		String picks = st.getString("yt_picks", null), recent = st.getString("yt_recent", null);
+		long at = st.getLong("yt_picks_at", 0);
+		android.graphics.Bitmap pic = android.graphics.Bitmap.createBitmap(1280, 720, android.graphics.Bitmap.Config.ARGB_8888);
+		android.graphics.Canvas pc = new android.graphics.Canvas(pic);
+		pc.drawColor(0xFF6B5A4A);
+		android.graphics.Paint pp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		pp.setColor(0xFFFFFFFF);
+		pp.setTextSize(84);
+		pp.setFakeBoldText(true);
+		for (int y = 80; y < 720; y += 90) pc.drawText("HİÇ BU KADAR GÜLMEMİŞTİM HİÇ", 10, y, pp);
+		List<me.aap.fermata.media.yt.YtMusic.Track> l = new ArrayList<>();
+		for (int i = 0; i < 6; i++) l.add(new me.aap.fermata.media.yt.YtMusic.Track("https://m.youtube.com/watch?v=deneme" + i, "Uzun sohbet: “Hiç bu kadar gülmemiştim” ve daha birçok konu " + i, "Örnek Kanal", null, 600));
+		try {
+			YoutubeHomeFragment.pictureForTest = pic;
+			st.edit().putString("yt_picks", MusicFragment.encode(l, 8)).putLong("yt_picks_at", System.currentTimeMillis()).remove("yt_recent").commit();
+			for (String[] k : new String[][]{{"800x384", me.aap.fermata.ui.view.YoldaGlass.METAL}, {"800x480", me.aap.fermata.ui.view.YoldaGlass.LIQUID}, {"640x480", me.aap.fermata.ui.view.YoldaGlass.METAL}}) {
+				carSize(k[0]);
+				me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), k[1]);
+				setCarView("deck");
+				if (scenario != null) scenario.close();
+				scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
+				YoldaIdle.run(scenario, a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+				waitIdle(6000);
+				onMain(a -> {
+					if (a.getActiveFragment() instanceof YoldaDeckFragment d)
+						for (int i = 0; i < d.getDeck().size(); i++) if (YoldaDeck.YOUTUBE.equals(d.getDeck().get(i).type())) d.scrollToCard(i);
+					return null;
+				});
+				waitIdle(2500);
+				String nm = "youtube_karti_" + k[0];
+				shot(nm);
+				String why = onMain(a -> {
+					me.aap.fermata.ui.view.YoldaStage s = stageShown(a.findViewById(R.id.main_activity));
+					if (s == null) return "sahne yok";
+					View v = s.back();
+					int w = v.getWidth(), h = v.getHeight();
+					android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+					v.draw(new android.graphics.Canvas(b));
+					float[] f = s.frostForTest();
+					if (w < h * 1.2f) return ""; // dar kart: buz yatay kenarlı, görüntüden bakılır
+					int clear = edge(b, w * .84f, 0, w, h * .4f);
+					int words = edge(b, 0, 0, Math.min(f[0], w * .6f), h), low = edge(b, 0, f[1] + h * .04f, w, h);
+					Log.i(TAG, nm + ": net " + clear + " ad " + words + " alt " + low + " buz " + f[0] + "," + f[1] + " / " + w + "x" + h);
+					if (clear < 40) return "resim net değil (" + clear + ")";
+					if (f[1] > h * .95f) return "alt buz yok (" + f[1] + "/" + h + ")";
+					return ((words * 4 > clear) ? ("yazı adın arkasında okunuyor " + words + "/" + clear + " ") : "") + ((low * 4 > clear) ? ("yazı düğmelerin arkasında okunuyor " + low + "/" + clear) : "");
+				});
+				if (!why.isEmpty()) fails.add(nm + ": " + why);
+			}
+		} finally {
+			YoutubeHomeFragment.pictureForTest = null;
+			st.edit().putString("yt_picks", picks).putString("yt_recent", recent).putLong("yt_picks_at", at).commit();
+			me.aap.fermata.ui.view.YoldaGlass.setStyle(ctx(), was);
+		}
+		assertTrue("YouTube kartı: " + fails, fails.isEmpty());
+	}
+
+	/** Alandaki en keskin kenar: 4 px arayla en büyük parlaklık farkı. */
+	private static int edge(android.graphics.Bitmap b, float l, float t, float r, float bot) {
+		int max = 0;
+		for (int y = Math.max(0, (int) t); y < Math.min(b.getHeight(), (int) bot); y += 3)
+			for (int x = Math.max(0, (int) l); x + 4 < Math.min(b.getWidth(), (int) r); x += 2)
+				max = Math.max(max, Math.abs(android.graphics.Color.green(b.getPixel(x, y)) - android.graphics.Color.green(b.getPixel(x + 4, y))));
+		return max;
+	}
+
 	/** Pano ve Izgara kutularının hepsi (canlı sahneler) kullanıcının ekranında: yazı yarım kalmaz. */
 	@Test
 	public void kutuSahneleri() {

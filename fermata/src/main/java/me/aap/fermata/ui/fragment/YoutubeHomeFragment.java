@@ -507,8 +507,13 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 
 	private me.aap.fermata.ui.view.YoldaStage stage;
 
+	/** Test: ağa çıkmadan her videoya bu resim. */
+	static android.graphics.Bitmap pictureForTest;
+
 	/** Videonun büyük resmi; yoksa (eski video) küçüğü. */
 	static me.aap.fermata.ui.view.YoldaStage.Pic picture(me.aap.fermata.media.lib.MediaLib lib, YtMusic.Track tr) {
+		android.graphics.Bitmap t = pictureForTest;
+		if (t != null) return done -> done.accept(t);
 		return done -> lib.getBitmap("https://i.ytimg.com/vi/" + tr.id() + "/hq720.jpg", true, false).main().onCompletion((b, err) -> {
 			if (b != null) done.accept(b);
 			else if (tr.thumb() != null) lib.getBitmap(tr.thumb(), true, true).main().onCompletion((s, e2) -> {
@@ -634,7 +639,7 @@ public class YoutubeHomeFragment extends MainActivityFragment {
 	}
 
 	/** Videoyu YouTube oynatıcısında aç. */
-	private static android.content.SharedPreferences store(Context ctx) {
+	static android.content.SharedPreferences store(Context ctx) {
 		return ctx.getApplicationContext().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE);
 	}
 

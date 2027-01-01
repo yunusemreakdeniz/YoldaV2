@@ -333,20 +333,33 @@ public final class YoldaStage extends FrameLayout {
 		return Math.max(w * .42f, Math.min(words, w * .62f));
 	}
 
-	/** Adın sağ kenarı (sahnenin solundan, px); henüz yerleşmediyse 0. */
+	/** Adın kartta bittiği yer (kartın solundan, px: zemin sahneden geniştir); henüz yerleşmediyse 0. */
 	private float wordsEnd() {
 		if ((titleW <= 0) || (title.getWidth() <= 0)) return 0;
-		android.graphics.Rect r = new android.graphics.Rect(0, 0, title.getWidth(), title.getHeight());
-		offsetDescendantRectToMyCoords(title, r);
-		return r.left + Math.min(titleW, title.getWidth());
+		return inBack(title, true) + Math.min(titleW, title.getWidth());
 	}
 
-	/** Kartta düğmeler sahnenin dışında, yazının hemen altında: orası da buzlanır (px; yer yoksa çok büyük). */
+	/**
+	 * Kartta adın altında kalan yer: düğmeler sahnenin dışında, kartın altındadır. Sayfa noktaları da buzun içinde kalır
+	 * (kartın üstünden, px; yer yoksa çok büyük).
+	 */
 	private float underWords() {
 		if (!bare || (texts.getHeight() <= 0)) return Float.MAX_VALUE;
-		android.graphics.Rect r = new android.graphics.Rect(0, 0, texts.getWidth(), texts.getHeight());
-		offsetDescendantRectToMyCoords(texts, r);
-		return (getHeight() - r.bottom < dp(48)) ? Float.MAX_VALUE : (r.bottom + dp(4));
+		float y = inBack(texts, false) + texts.getHeight() + dp(4);
+		if (dotY >= 0) y = Math.min(y, inBack(reel, false) + dotY - dp(12));
+		return y;
+	}
+
+	private int inBack(View v, boolean x) {
+		int[] a = new int[2], b = new int[2];
+		v.getLocationInWindow(a);
+		back.getLocationInWindow(b);
+		return x ? (a[0] - b[0]) : (a[1] - b[1]);
+	}
+
+	/** Test: adın bittiği yer ve alttaki buzun başladığı yer (zeminde px). */
+	public float[] frostForTest() {
+		return new float[]{wordsEnd(), underWords()};
 	}
 
 	private float dotX = -1, dotY = -1;
@@ -1171,6 +1184,7 @@ public final class YoldaStage extends FrameLayout {
 					return;
 				}
 			}
+			if (bare && (dotY != y)) back.invalidate(); // buz noktaların yerini de kapsar
 			dotX = x;
 			dotY = y;
 			line.setStyle(Paint.Style.FILL);
