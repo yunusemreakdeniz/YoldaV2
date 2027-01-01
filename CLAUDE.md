@@ -103,8 +103,9 @@ Maps'i kutucukta açma · Phosphor ve ince / iki tonlu simgeler. Tablet çalış
 
 ## Son durum (1 Ocak 2027)
 
-- **Yayında:** v2-503 (main = bc35b903): yol seçerken süre etiketi radarı ve iğneyi örtmez (`YoldaMap.around`), yol bilgisi kartı ve
-  camlı sayfalarda yarım satır yerine devam oku (`YoldaRowScroll`). Tam testi 53202324719.
+- **Yayında:** v2-504 (main = af8a592f): devam oku yalnız boş yer varken (`YoldaRowScroll.clean`). Tam testi 53215741085.
+- v2-503: yol seçerken süre etiketi radarı ve iğneyi örtmez (`YoldaMap.around`), yol bilgisi kartı ve camlı sayfalarda yarım satır
+  yerine devam oku (`YoldaRowScroll`). Tam testi 53202324719: 276 test, düşen yok, 7 bilinen atlama.
 - v2-502: hız levhası her ekranda tek ölçüden (`YoldaSign`). Tam testi 53183265062: 276 test, düşen yok, 7 bilinen atlama.
 - v2-501: kare araç ekranında "İş burası mı?" altında süre tek satır (`yer_ozet`). Tam testi 53175222247 başarılı.
 - v2-500: Rozet hız göstergesi yenilendi (`YoldaGauge.badge`, `YoldaSpeedGlow`). Tam testi 53152223573: düşen yok; koşmayan
