@@ -3638,6 +3638,13 @@ public class NavFragment extends MainActivityFragment {
 	/** Haritanın kaynak yazısı alttaki düğmelerin arkasında kalmaz: onların üstünde. */
 	private void driveCredit() {
 		if (map == null) return;
+		if (picking) return; // yer seçerken alttaki kart kendi payını verdi
+		if (along && (mode == Mode.DRIVE)) { // durak paneli: araç oku da kaynak yazısı da panelin arkasında kalıyordu
+			int low = footer() + (wide() ? lowH(56) : panelH());
+			map.setFloor(low);
+			map.setCredit(wide() ? (panelW() + edge()) : 0, low);
+			return;
+		}
 		boolean up = (sideBox != null) && (sideBox.getParent() != null) && (sideBox.getVisibility() == View.VISIBLE);
 		map.setFloor(footer() + lowH(56) + ((up && !wide()) ? (gap() + dp(sideSize())) : 0));
 		if (!grid() && !wide()) { // dikey telefon: düğmelerin üstünde; ortalama hız kutuyu genişletince onun da üstünde
@@ -3659,8 +3666,9 @@ public class NavFragment extends MainActivityFragment {
 		for (View v : new View[]{offerBox, shareBox}) if ((v != null) && (v.getVisibility() == View.VISIBLE) && (v.getHeight() > 0)) ask = v;
 		float cover = edge() + dp(12) + Math.min(dp(380), root.getWidth() - 2 * edge() - dp(64));
 		boolean beside = wide() && (root.getWidth() - cover >= dp(110));
-		map.setCover(((ask == null) || !beside) ? 0 : cover);
-		map.setRoof(((ask == null) || beside) ? 0 : (turnCol.getTop() + ask.getBottom()));
+		boolean stop = along && (mode == Mode.DRIVE); // durak paneli açık: ok dönüş kartının altındaki boşlukta
+		map.setCover(((ask == null) || !beside || stop) ? 0 : cover);
+		map.setRoof(stop ? turnCol.getBottom() : ((ask == null) || beside) ? 0 : (turnCol.getTop() + ask.getBottom()));
 		if ((sideBox != null) && !whole && grid() && !wide()) sideBox.setVisibility((ask != null) ? View.INVISIBLE : View.VISIBLE);
 		driveCredit();
 	}
