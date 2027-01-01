@@ -2738,7 +2738,14 @@ public class YoldaCarSimTest {
 					android.graphics.Rect boxAt = new android.graphics.Rect(), askAt = new android.graphics.Rect();
 					box.getGlobalVisibleRect(boxAt);
 					ask.getGlobalVisibleRect(askAt);
-					return android.graphics.Rect.intersects(boxAt, askAt) ? ("bilgi yazısı soruyu kapatıyor " + boxAt + " " + askAt) : "";
+					if (android.graphics.Rect.intersects(boxAt, askAt)) return "bilgi yazısı soruyu kapatıyor " + boxAt + " " + askAt;
+					View map = nav(a).mapForTest();
+					float[] car = nav(a).mapForTest().carForTest();
+					if (car == null) return "";
+					int[] m = box(map);
+					int r = Math.round(12 * a.getContext().getResources().getDisplayMetrics().density), x = m[0] + Math.round(car[0]), y = m[1] + Math.round(car[1]);
+					android.graphics.Rect carAt = new android.graphics.Rect(x - r, y - r, x + r, y + r);
+					return android.graphics.Rect.intersects(boxAt, carAt) ? ("bilgi yazısı araç okunun üstünde " + boxAt + " " + carAt) : "";
 				});
 				if (!hid.isEmpty()) fails.add(nm + ": " + hid);
 				// trafik arttı, başka yol yok: varışın geciktiği yazılır

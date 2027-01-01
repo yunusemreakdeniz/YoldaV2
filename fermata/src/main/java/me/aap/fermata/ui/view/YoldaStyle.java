@@ -710,6 +710,9 @@ public final class YoldaStyle {
 	/** Kısa bildirim bunun üstüne düşecekse sağına, yer yoksa en alta geçer (haritadaki yeni yol / durak sorusunun düğmeleri). */
 	public static final String KEEP_BESIDE = "yolda_yaninda";
 
+	/** Sürüşteki dönüş kartı: genişte kısa bildirim onun yanında, yukarıda durur. */
+	public static final String DRIVE_CARD = "yolda_donus_karti";
+
 	/** Kısa bildirimin simgesi: ne olduğu bir bakışta anlaşılsın. */
 	@androidx.annotation.DrawableRes
 	static int toastIcon(String text) {
@@ -791,7 +794,33 @@ public final class YoldaStyle {
 				int top = p[1] - q[1], line = cl.getHeight() - cl.getPaddingBottom() - lp.bottomMargin;
 				if ((top < line) && (top + keep.getHeight() > line - 48 * d)) lp.bottomMargin += line - top + Math.round(8 * d);
 			}
-			View by = cl.findViewWithTag(KEEP_BESIDE);
+			View turn = cl.findViewWithTag(DRIVE_CARD);
+			boolean up = false;
+			if ((turn != null) && turn.isShown() && (cl.getWidth() > cl.getHeight()) && (cl.getHeight() > 0)) { // altta tam araç okunun üstüne düşüyordu
+				int[] p = new int[2], q = new int[2];
+				turn.getLocationOnScreen(p);
+				cl.getLocationOnScreen(q);
+				int right = p[0] - q[0] + turn.getWidth();
+				int end = cl.getWidth() - cl.getPaddingRight();
+				if (end - right > 190 * d) {
+					int top = p[1] - q[1] - cl.getPaddingTop();
+					if ((keep != null) && keep.isShown()) { // sağ üstte radar mesafesi varsa onun soluna, sığmazsa altına
+						keep.getLocationOnScreen(p);
+						int from = p[0] - q[0], under = p[1] - q[1] + keep.getHeight();
+						if ((from > right) && (under < cl.getHeight() / 2)) {
+							if (from - right > 200 * d) lp.rightMargin = end - from + Math.round(8 * d);
+							else top = Math.max(top, under - cl.getPaddingTop() + Math.round(8 * d));
+						}
+					}
+					lp.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET;
+					lp.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+					lp.topMargin = Math.max(0, top);
+					lp.leftMargin = right - cl.getPaddingLeft() + Math.round(8 * d);
+					t.setMaxLines(3);
+					up = true;
+				}
+			}
+			View by = up ? null : cl.findViewWithTag(KEEP_BESIDE);
 			if ((by != null) && by.isShown() && (cl.getHeight() > 0)) {
 				int[] p = new int[2], q = new int[2];
 				by.getLocationOnScreen(p);

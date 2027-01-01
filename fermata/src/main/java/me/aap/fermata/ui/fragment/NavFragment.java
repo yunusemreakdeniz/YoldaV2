@@ -3161,6 +3161,7 @@ public class NavFragment extends MainActivityFragment {
 		}
 		recenter.setVisibility(View.GONE);
 		turnCol = col;
+		col.setTag(YoldaStyle.DRIVE_CARD);
 		col.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
 			if ((b != ob) || (r != or)) v.post(this::carRoom);
 		});
@@ -3256,7 +3257,10 @@ public class NavFragment extends MainActivityFragment {
 			LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, topH(48));
 			cl.leftMargin = dp(8);
 			thenRow.addView(camPill, cl);
-		} else if (!along) over.addView(camPill, at(-2, topH(52), Gravity.TOP | Gravity.END, 0, top, m, 0));
+		} else if (!along) {
+			camPill.setTag(YoldaStyle.KEEP_CLEAR);
+			over.addView(camPill, at(-2, topH(52), Gravity.TOP | Gravity.END, 0, top, m, 0));
+		}
 		map.setCredit(grid() ? -dp(12) : 0, bot - dp(grid() ? 4 : 8));
 		map.setCover(0);
 		map.drive(p, YoldaGuide::position);

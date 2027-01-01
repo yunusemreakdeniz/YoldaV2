@@ -9,7 +9,7 @@ final class YoldaNews {
 
 	static final List<Note> ALL = List.of(
 			new Note(493, "1 Ocak", List.of("Kareye yakın ekranlarda sürerken araç oku alttaki düğmelerin altında kalmıyor",
-					"Varışını paylaşırken ya da yeni yol sorulurken araç oku açılan kartın altında kalmıyor, boşluğa kayıyor", "Pano'da uzun şarkı adı yarım kalmıyor",
+					"Varışını paylaşırken ya da yeni yol sorulurken araç oku açılan kartın altında kalmıyor, boşluğa kayıyor; kısa bilgi yazıları da okun üstüne düşmüyor", "Pano'da uzun şarkı adı yarım kalmıyor",
 					"Kendi arabanı eklerken adımların tikleri renkli temalarda da görünüyor", "Yerine sığmayan yazılar sessizce yarım bitmiyor, sonuna \"…\" geliyor")),
 			new Note(492, "1 Ocak", List.of("Yol seçerken süresi aynı iki yol ayırt edilebiliyor: altında ana yolu ya da uzunluğu yazar",
 					"Yol önizlemesinde kendi yolundan uzağa kayan süre baloncuğu ince bir çizgiyle yoluna bağlanır", "Park kartında yeni park edince \"0 dk önce\" yerine \"az önce\" yazar",
