@@ -385,19 +385,26 @@ public final class YoldaMap extends View {
 	private double noteX, noteY;
 	private long noteAt;
 	private float[] noteBox;
+	/** Test: baloncuk çizilmediyse nedeni ve kaç karede denendiği. */
+	private String noteWhy = "";
+	private int noteDraws;
 
 	/** Bilgi işaretin yanında iki satırlık baloncukta: ekranın altındaki yazı "Yola çık" düğmesini ve yolları örtüyordu. */
 	private void note(Canvas c, long now) {
 		float[] was = noteBox;
 		noteBox = null;
 		if (note == null) return;
+		noteDraws++;
 		if ((main == null) || (now - noteAt > NOTE_MS)) {
 			note = null;
 			return;
 		}
 		postInvalidateDelayed(NOTE_MS - (now - noteAt) + 20);
 		screen(noteX, noteY);
-		if (off(0) || behind()) return;
+		if (off(0) || behind()) {
+			noteWhy = (off(0) ? "ekran dışı " : "kart altında ") + p2[0] + "," + p2[1];
+			return;
+		}
 		float x = p2[0], y = p2[1];
 		int cut = note.indexOf(" · ");
 		String up = (cut < 0) ? note : note.substring(0, cut), low = (cut < 0) ? "" : note.substring(cut + 3);
@@ -446,7 +453,7 @@ public final class YoldaMap extends View {
 	/** Test: bilgi baloncuğu çizildi mi ve kartların, düğmelerin üstüne biniyor mu; sorun yoksa boş. */
 	public String noteForTest() {
 		float[] r = noteBox;
-		if (r == null) return "baloncuk yok";
+		if (r == null) return "baloncuk yok: " + note + " · " + noteWhy + " · çizim " + noteDraws + " · " + (SystemClock.uptimeMillis() - noteAt) + " ms · araç " + passed;
 		if ((r[0] < 0) || (r[1] < 0) || (r[2] > aw()) || (r[3] > ah())) return "baloncuk ekrandan taşıyor " + java.util.Arrays.toString(r);
 		return meets(under, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2) ? ("baloncuk düğmelerin üstünde " + java.util.Arrays.toString(r)) : "";
 	}
