@@ -1132,7 +1132,7 @@ public final class YoldaMusicPlayer {
 				return;
 			}
 			n = index;
-		} else if (n == index) n = index + 1; // tek şarkılık liste döngüde ama şarkı açılmıyor: aynı şarkı durmadan denenmesin
+		} else if (!natural && (n == index)) n = index + 1; // tek şarkılık liste döngüde ama şarkı açılmıyor: aynı şarkı durmadan denenmesin
 		if (n >= q.size()) {
 			extendIfNeeded(q, index);
 			return; // liste uzayınca bir sonraki turda geçilir
