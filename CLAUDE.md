@@ -103,9 +103,12 @@ Maps'i kutucukta açma · Phosphor ve ince / iki tonlu simgeler. Tablet çalış
 
 ## Son durum (1 Ocak 2027)
 
-- **Yayında:** v2-500 (main = 0f55bdc2): Rozet hız göstergesi yenilendi (tek çember, ayrı levha yuvası, sönük ışık;
-  `YoldaGauge.badge`, `YoldaSpeedGlow`), işaret baloncuğunun altında yarım süre yazısı yok, "Devam et" satırı dolu.
-  Tam testi 53152223573.
+- **Yayında:** v2-501 (main = 239b923d): kare araç ekranında "İş burası mı?" altında süre tek satır (`yer_ozet`). Tam testi
+  53175222247.
+- v2-500: Rozet hız göstergesi yenilendi (`YoldaGauge.badge`, `YoldaSpeedGlow`). Tam testi 53152223573: düşen yok; koşmayan
+  araç ekranı parçası (`YoldaCarSimTest@4/8`, derleme belleği) v2-501 koduyla ayrıca koştu, geçti.
+- Test düzeni: `bekle.sh` artık 0 dışında biten parçayı yazar. Görüntüde dikey genişlikte düz beyaz alan: test aracının kendi
+  `EmptyActivity` penceresi (1 Oca, günlükten), Yolda değil.
 - v2-499 tam testi (53133939262) başarılı. Sürüşte işaret baloncuğu çalışıyor (görüntüyle doğrulandı); test onu
   `holdNoteForTest` ile açık tutar, çünkü emülatör sürüş haritasında 4-5 sn gecikiyor.
 - **Yetki (1 Ocak):** kullanıcı sürekli geliştirme ve testi, temiz çıkanı main'e göndermeyi sormadan istedi.
