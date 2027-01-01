@@ -468,10 +468,12 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		@NonNull
 		@Override
 		protected FutureSupplier<MediaMetadataCompat> loadMeta() {
-			FutureSupplier<String> getTitle = web.getVideoTitle();
-			return web.getDuration().then(dur -> getTitle.map(title -> {
+			FutureSupplier<YoutubeWebView.VideoInfo> info = web.getVideoInfo();
+			return web.getDuration().then(dur -> info.map(v -> {
 				MediaMetadataCompat.Builder b = new MediaMetadataCompat.Builder();
-				b.putString(MediaMetadataCompat.METADATA_KEY_TITLE, title);
+				b.putString(MediaMetadataCompat.METADATA_KEY_TITLE, (v.title() != null) ? v.title() : "YouTube");
+				// resmi verilmezse her yerde (sol sütun, bildirim, araç çubuğu) uygulamanın simgesi çıkıyordu
+				if (v.thumb() != null) b.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, v.thumb());
 				b.putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
 				return b.build();
 			}));

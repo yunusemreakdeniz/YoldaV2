@@ -783,12 +783,34 @@ public final class YoldaRail extends LinearLayout {
 			miniSub.setText((pi.isVideo() && !YoldaNowPlaying.isMusic(cb)) ? "Yalnız ses · uzun bas: kapat" : "Çalıyor · uzun bas: kapat");
 			miniPlay.setImageResource(cb.isPlaying() ? R.drawable.yi_pause : R.drawable.yi_play);
 		}
+		if (on) wrapMini();
 		int vis = on ? VISIBLE : GONE;
 		if (mini.getVisibility() != vis) {
 			mini.setVisibility(vis);
 			menuKey = -1; // menü satır sayısı mini oynatıcıya göre
 			refresh();
 		}
+	}
+
+	/**
+	 * Alt yazı yokken (alçak araç ekranı) sığmayan ad iki satıra yayılır: "Youtube…" diye kalıyordu. Sütuna sığmayan
+	 * sözcük varsa tek satır kalır, sözcük ortasından bölünmez.
+	 */
+	private void wrapMini() {
+		int w = miniTitle.getWidth();
+		if (w <= 0) {
+			miniTitle.post(() -> {
+				if (miniTitle.getWidth() > 0) wrapMini();
+			});
+			return;
+		}
+		String s = miniTitle.getText().toString();
+		boolean two = (miniSub.getVisibility() == GONE) && (miniTitle.getPaint().measureText(s) > w);
+		if (two) for (String x : s.split("\\s+")) if (miniTitle.getPaint().measureText(x) > w - dp(1)) two = false;
+		if (two == (miniTitle.getMaxLines() == 2)) return;
+		miniTitle.setSingleLine(!two);
+		if (two) miniTitle.setMaxLines(2);
+		miniTitle.setEllipsize(TextUtils.TruncateAt.END);
 	}
 
 	private TextView text(Context ctx, String s, float size, boolean bold, int color) {

@@ -5387,7 +5387,7 @@ public class YoldaCarSimTest {
 				}
 				if (!k[0].equals("800x384")) continue;
 				YoldaDeckFragment.songForTest = new String[]{"Gesi Bağları", "Barış Manço"};
-				me.aap.fermata.ui.view.YoldaRail.songForTest = "Gesi Bağları";
+				me.aap.fermata.ui.view.YoldaRail.songForTest = "Gesi Bağları (Canlı kayıt)"; // uzun ad iki satıra yayılır
 				onMain(a -> {
 					me.aap.fermata.ui.view.YoldaArt.forTest(bm, true);
 					me.aap.fermata.ui.view.YoldaGlow.of(a.findViewById(R.id.main_activity)).invalidateSelf();

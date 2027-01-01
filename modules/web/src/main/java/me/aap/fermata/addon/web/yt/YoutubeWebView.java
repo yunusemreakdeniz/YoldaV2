@@ -871,22 +871,33 @@ public class YoutubeWebView extends FermataWebView {
 				speed + ";");
 	}
 
-	FutureSupplier<String> getVideoTitle() {
-		Promise<String> p = new Promise<>();
+	/** Oynayan videonun kimliği ve adı; bilinmeyen null. */
+	record VideoInfo(@Nullable String id, @Nullable String title) {
+		/** Videonun resmi; kimlik YouTube'un biçiminde değilse null. */
+		@Nullable
+		String thumb() {
+			return ((id != null) && id.matches("[\\w-]{11}")) ? ("https://i.ytimg.com/vi/" + id + "/hqdefault.jpg") : null;
+		}
+	}
+
+	FutureSupplier<VideoInfo> getVideoInfo() {
+		Promise<VideoInfo> p = new Promise<>();
 		// The page title is updated only some time after a video is opened, the player knows it already
 		evaluateJavascript("""
 				(function() {
 				  var v = document.querySelector('video');
 				  var p = v && v.closest('#movie_player');
 				  var d = p && p.getVideoData && p.getVideoData();
-				  return (d && d.title) || document.title;
+				  var m = location.href.match(/(?:[?&]v=|\\/shorts\\/)([\\w-]{11})/);
+				  return [(d && d.video_id) || (m && m[1]) || '',
+				    (d && d.title) || document.title.replace(/ - YouTube$/, '')];
 				})()""", json -> {
-			// evaluateJavascript() returns its result as JSON, so a string comes quoted and escaped
 			try {
-				Object v = new JSONTokener(json).nextValue();
-				p.complete((v instanceof String) ? (String) v : null);
-			} catch (JSONException ex) {
-				p.complete(json);
+				org.json.JSONArray v = new org.json.JSONArray(json);
+				String id = v.optString(0), title = v.optString(1);
+				p.complete(new VideoInfo(id.isEmpty() ? null : id, title.isEmpty() ? null : title));
+			} catch (JSONException | NullPointerException ex) {
+				p.complete(new VideoInfo(null, null));
 			}
 		});
 		return p;
