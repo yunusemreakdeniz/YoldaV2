@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(494, "1 Ocak", List.of("Çok alçak ekranda akaryakıt, döviz, namaz, spor, deprem ve sürüş kartlarında çizim ok düğmesinin altına girmiyor")),
 			new Note(493, "1 Ocak", List.of("Kareye yakın ekranlarda sürerken araç oku alttaki düğmelerin altında kalmıyor",
 					"Varışını paylaşırken, yeni yol sorulurken ya da yol üstünde durak ararken araç oku açılan kartın altında kalmıyor, boşluğa kayıyor; kısa bilgi yazıları da okun üstüne düşmüyor", "Pano'da uzun şarkı adı yarım kalmıyor",
 					"Kendi arabanı eklerken adımların tikleri renkli temalarda da görünüyor", "Yerine sığmayan yazılar sessizce yarım bitmiyor, sonuna \"…\" geliyor")),

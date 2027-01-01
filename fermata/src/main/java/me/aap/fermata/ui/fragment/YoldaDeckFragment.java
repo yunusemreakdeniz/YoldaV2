@@ -12092,7 +12092,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (YoldaDeck.RADAR.equals(c.type())) {
 				LinearLayout acts = radarActions(ctx, fz);
 				head.addView(acts, head.getChildCount() - 1, new LinearLayout.LayoutParams(-2, -2));
-				if (cardScene != null) cardScene.power(.2f); // düğmeler çizimin üstünde
+				if (cardScene != null) cardScene.live(ctx, null, lk.c1).power(0); // düğmeler çizimin üstüne biniyordu
 				return f;
 			}
 			lowRow = true;
@@ -12120,7 +12120,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			LinearLayout.LayoutParams opl = openLp(fz);
 			head.addView(openButton(ctx, c, noble, accent, fz), opl);
 			if (cardScene != null) { // › çizimin, sayı da çizimin üstüne biniyordu
-				if ((gv != null) || (rp != null)) cardScene.live(ctx, null, lk.c1).power(.2f);
+				if ((gv != null) || (rp != null)) cardScene.live(ctx, null, lk.c1).power(0); // çizime yer yok
 				else cardScene.end(dp(18) + opl.width + opl.leftMargin);
 			}
 			return f;

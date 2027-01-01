@@ -309,6 +309,12 @@ public final class YoldaScene extends Drawable {
 		c.clipPath(clip);
 		wash.setShader(tint);
 		c.drawRect(b, wash);
+		if (power <= 0) { // çizime yer yok: yalnız renk geçişi, canlandırma da dönmez
+			c.restoreToCount(sv);
+			c = null;
+			unscheduleSelf(tick);
+			return;
+		}
 		if ((live != null) && !("carcare".equals(kind) && YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS))) { // bakımda kalan gün zaten yazıyor: Arabam açıksa halkanın yerinde araba durur
 			boolean trip = "trips".equals(kind) && !tile && YoldaCarArt.isOn(ctx, YoldaCarArt.CARDS);
 			float foot = liveAt.bottom;
