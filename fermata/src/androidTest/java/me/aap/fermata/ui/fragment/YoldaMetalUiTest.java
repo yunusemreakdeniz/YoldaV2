@@ -157,8 +157,8 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		try {
 			onMain(a -> a.showFragment(R.id.home_fragment));
 			waitIdle(1500);
-			int[][] st = {{-1, 0, -1}, {47, 82, -1}, {110, 110, -1}, {74, 90, 1250}, {127, 110, -1}, {63, 0, -1}, {50, 30, -1}};
-			String[] ad = {"bos", "47_82", "110_110", "radar", "asim", "sinirsiz", "cokasim"};
+			int[][] st = {{-1, 0, -1}, {47, 82, -1}, {110, 110, -1}, {74, 90, 1250}, {127, 110, -1}, {63, 0, -1}, {50, 30, -1}, {85, 50, -1}};
+			String[] ad = {"bos", "47_82", "110_110", "radar", "asim", "sinirsiz", "cokasim", "85_50_asim"};
 			List<String> bad = new ArrayList<>();
 			for (String[] g : YoldaMetal.GAUGES) {
 				YoldaMetal.setGauge(ctx(), g[0]);

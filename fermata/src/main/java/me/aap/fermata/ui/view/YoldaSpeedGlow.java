@@ -109,7 +109,7 @@ final class YoldaSpeedGlow extends Drawable {
 		c.scale(1f / SHRINK, 1f / SHRINK);
 		Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
 		q.setColor(0xFF000000);
-		for (float[] k : new float[][]{{20, 30, .62f}, {8, 13, .55f}}) { // geniş ve sönük, üstünde dar ve parlak
+		for (float[] k : new float[][]{{6, 30, .46f}, {1, 11, .36f}}) { // geniş ve sönük, üstünde dar ve parlak
 			q.setMaskFilter(new BlurMaskFilter(k[1], BlurMaskFilter.Blur.NORMAL));
 			q.setAlpha(Math.round(255 * k[2]));
 			source.halo(c, q, k[0]);
@@ -154,7 +154,7 @@ final class YoldaSpeedGlow extends Drawable {
 				rim.setShader(new RadialGradient(b.exactCenterX(), b.exactCenterY(), Math.max(1, b.width() * .56f),
 						new int[]{color, YoldaStyle.alpha(color, .85f), YoldaStyle.alpha(color, 0f)}, new float[]{0, .62f, 1}, Shader.TileMode.CLAMP));
 			}
-			rim.setAlpha(Math.round(255 * .75f * a));
+			rim.setAlpha(Math.round(255 * .5f * a));
 			c.drawPath(edge, rim);
 			if (breath) scheduleSelf(tick, YoldaMotion.next(now, 80));
 		}

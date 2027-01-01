@@ -108,7 +108,9 @@ Maps'i kutucukta açma · Phosphor ve ince / iki tonlu simgeler. Tablet çalış
   arkasında (ağsız test `YoldaCarSimTest#youtubeKartiBuzu`), dar kartta satırların arkasında silik çizim yok. Tam testi 53133939262.
 - v2-498 tam testi 53127290825; v2-497'ninki (53118907380) başarılı.
 - **Yetki (1 Ocak):** kullanıcı sürekli geliştirme ve testi, temiz çıkanı main'e göndermeyi sormadan istedi.
-- **Kullanıcıdan beklenen:** YouTube videosunun soldaki küçük oynatıcıda resmi ve adı; kırmızı ışık güneşte yeterli mi;
+- **Araçtan doğrulandı (1 Ocak fotoğrafı):** soldaki küçük oynatıcıda YouTube videosunun resmi ve adı görünüyor; kırmızı ışık
+  güneşte seçiliyor (kalitesi v2-500'de düzeltildi, yolda-speed-glow).
+- **Kullanıcıdan beklenen:**
   "Merhaba Yolda" yol soruları; iki telefonla yarış; kendi arabanı ekleme gerçek telefonda; hareket izinin akıcılığı;
   araç günlüğünde "Merhaba Yolda: duyulan", "Pil (" ve "Oyun: … kare/sn" satırları.
 - **Cevap beklenen soru:** Android Auto'daki simge de temaya uysun mu (isteğe bağlı, kapalı gelir)? Evet denmeden kodlama.
