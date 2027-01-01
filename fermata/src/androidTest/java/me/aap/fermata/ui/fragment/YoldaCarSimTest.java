@@ -2660,7 +2660,7 @@ public class YoldaCarSimTest {
 				}
 				navShot(nm + "_4surus", "DRIVE", fails);
 				onMain(a -> byDesc(nav(a).overForTest(), "Varışını paylaş").performClick());
-				android.os.SystemClock.sleep(500);
+				android.os.SystemClock.sleep(1500); // araç yeni yerine kayar
 				navShot(nm + "_4paylas", "DRIVE", fails);
 				if (onMain(a -> {
 					View x = byDesc(nav(a).overForTest(), "Paylaşma");
@@ -2730,7 +2730,7 @@ public class YoldaCarSimTest {
 					me.aap.fermata.ui.view.YoldaStyle.toast(a.getContext(), "Yoğurtçu Şükrü Sokağı için yol hesaplanıyor", 4000);
 					return null;
 				});
-				android.os.SystemClock.sleep(700);
+				android.os.SystemClock.sleep(1500);
 				navShot(nm + "_4oneri", "DRIVE", fails);
 				String hid = onMain(a -> { // bilgi yazısı yeni yol sorusunun düğmelerine biniyordu
 					View box = a.findViewById(R.id.main_activity).findViewWithTag("yolda_toast"), ask = a.findViewById(R.id.main_activity).findViewWithTag(me.aap.fermata.ui.view.YoldaStyle.KEEP_BESIDE);
@@ -3712,7 +3712,7 @@ public class YoldaCarSimTest {
 				View v = over.getChildAt(i);
 				if (!v.isShown() || (v.getAlpha() < .1f) || ((v.getBackground() == null) && (v instanceof ViewGroup g) && (g.getChildCount() == 0))) continue;
 				int[] b = box(v);
-				if ((b[2] - b[0] > over.getWidth() * .8f) && (b[3] - b[1] > over.getHeight() * .6f)) continue; // boydan boya saydam kap
+				if ((b[2] - b[0] > over.getWidth() * .8f) && (b[3] - b[1] > over.getHeight() * .9f)) continue; // boydan boya saydam kap
 				if ((x + 14 * d > b[0]) && (x - 14 * d < b[2]) && (y + 18 * d > b[1]) && (y - 18 * d < b[3])) o.append("araç ").append(i).append(". parçanın altında ").append(Math.round(x)).append(",").append(Math.round(y)).append(java.util.Arrays.toString(b)).append("; ");
 			}
 		}

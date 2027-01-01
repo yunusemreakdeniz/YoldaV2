@@ -743,6 +743,21 @@ public final class YoldaMap extends View {
 		invalidate();
 	}
 
+	private float roof;
+
+	/** Sürerken üstte açık duran sorunun alt kenarı (px, 0: yok): araç oku onun altında kalan boşlukta durur. */
+	public void setRoof(float px) {
+		if (roof == px) return;
+		roof = px;
+		invalidate();
+	}
+
+	/** Aracın ekrandaki yüksekliği: istenen yer, üstteki soruyla alttaki düğmelerin arasına alınır; arası darsa ortası. */
+	static float clampCar(float want, float h, float roof, float floor, float room) {
+		float lo = (roof > 0) ? (roof + room) : 0, hi = (floor > 0) ? Math.max(h * .3f, h - floor - room) : h;
+		return (lo > hi) ? ((lo + hi) / 2) : Math.max(lo, Math.min(hi, want));
+	}
+
 	/** Test: sürüşte aracın ekrandaki yeri (px, görünümün içinde); izlemiyorsa null. */
 	@Nullable
 	public float[] carForTest() {
@@ -1463,7 +1478,7 @@ public final class YoldaMap extends View {
 			to.tilt = (look3 == 0) ? 48 : 0;
 			int h = ah(); // araç açık panelin ve kartın altında kalmaz, boş yere kayar
 			float fx = (coverLeft + aw() - creditX) / 2f, fy = (footer > h * .3f) ? Math.max(h * .3f, h - footer - 26 * d) : h * ((look3 == 2) ? .56f : (coverLeft > 0) ? .62f : .74f);
-			if (floor > 0) fy = Math.min(fy, Math.max(h * .3f, h - floor - 30 * d)); // kareye yakın ekranda ok ses düğmesinin altında kalıyordu
+			fy = clampCar(fy, h, roof, floor, 30 * d); // kareye yakın ekranda ok ses düğmesinin altında kalıyordu
 			if (Float.isNaN(driveX)) {
 				driveX = fx;
 				driveY = fy;

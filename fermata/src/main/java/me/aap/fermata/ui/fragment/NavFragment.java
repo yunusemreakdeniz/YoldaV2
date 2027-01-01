@@ -3161,6 +3161,9 @@ public class NavFragment extends MainActivityFragment {
 		}
 		recenter.setVisibility(View.GONE);
 		turnCol = col;
+		col.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+			if ((b != ob) || (r != or)) v.post(this::carRoom);
+		});
 		sideBox = side;
 		whole = false;
 		offerBox = YoldaKit.vbox(ctx);
@@ -3583,8 +3586,6 @@ public class NavFragment extends MainActivityFragment {
 		if (o != null) share(false); // önerinin süresi var: yeri onun
 		offerBox.removeAllViews();
 		offerBox.setVisibility((o == null) ? View.GONE : View.VISIBLE);
-		float cover = edge() + dp(12) + Math.min(dp(380), root.getWidth() - 2 * edge() - dp(64));
-		map.setCover(((o == null) || !wide() || (root.getWidth() - cover < dp(110))) ? 0 : cover);
 		if (o == null) {
 			turnThen.setVisibility(Boolean.TRUE.equals(turnThen.getTag()) ? View.VISIBLE : View.GONE);
 			return;
@@ -3642,6 +3643,22 @@ public class NavFragment extends MainActivityFragment {
 		}
 		up &= wide();
 		map.setCredit(grid() ? -dp(12) : 0, up ? (footer() + lowH(56)) : (footer() - dp(grid() ? 4 : 8)));
+	}
+
+	/**
+	 * Yeni yol sorusu ya da paylaşım kartı açıkken araç oku onların altında kalmaz: genişte yanındaki boşluğa kayar, kareye
+	 * yakın ekranda kartla varış çubuğunun arasına iner (düğmeler o sırada çekilir).
+	 */
+	private void carRoom() {
+		if ((map == null) || (root == null) || !isAdded() || (turnCol == null) || !turnCol.isAttachedToWindow()) return;
+		View ask = null;
+		for (View v : new View[]{offerBox, shareBox}) if ((v != null) && (v.getVisibility() == View.VISIBLE) && (v.getHeight() > 0)) ask = v;
+		float cover = edge() + dp(12) + Math.min(dp(380), root.getWidth() - 2 * edge() - dp(64));
+		boolean beside = wide() && (root.getWidth() - cover >= dp(110));
+		map.setCover(((ask == null) || !beside) ? 0 : cover);
+		map.setRoof(((ask == null) || beside) ? 0 : (turnCol.getTop() + ask.getBottom()));
+		if ((sideBox != null) && !whole && grid() && !wide()) sideBox.setVisibility((ask != null) ? View.INVISIBLE : View.VISIBLE);
+		driveCredit();
 	}
 
 	private void rest(View pill) {

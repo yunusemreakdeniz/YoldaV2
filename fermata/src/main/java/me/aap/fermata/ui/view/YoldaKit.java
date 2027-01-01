@@ -615,6 +615,7 @@ public final class YoldaKit {
 		if (tv.getTag(R_SHRINK) != null) return;
 		float base = tv.getTextSize();
 		tv.setTag(R_SHRINK, base);
+		boolean[] dots = {false}; // en küçük boyda da sığmadı: tek satır kaydırılır sayılır, sonuna "…" gelir
 		tv.addOnLayoutChangeListener((v, l, t, r, b2, ol, ot, or, ob) -> {
 			android.text.Layout lay = tv.getLayout();
 			if ((lay == null) || (lay.getLineCount() == 0)) return;
@@ -638,6 +639,12 @@ public final class YoldaKit {
 			if (target < cur - 0.5f) tv.post(() -> {
 				if (of.contentEquals(tv.getText())) tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, target);
 			});
+			// yazısı izlenen TextView sözcükten bölününce "…" koymuyor, gerisi sessizce kayboluyordu ("Never Gonna")
+			else if (!dots[0] && (tv.getMaxLines() == 1)) tv.post(() -> {
+				if (dots[0] || !of.contentEquals(tv.getText())) return;
+				dots[0] = true;
+				tv.setHorizontallyScrolling(true);
+			});
 		});
 		tv.addTextChangedListener(new android.text.TextWatcher() {
 			private String last = String.valueOf(tv.getText());
@@ -648,6 +655,10 @@ public final class YoldaKit {
 				String now = e.toString();
 				if (now.equals(last)) return; // aynı yazı yeniden verildi: boyut korunur
 				last = now;
+				if (dots[0]) {
+					dots[0] = false;
+					tv.setHorizontallyScrolling(false);
+				}
 				if (tv.getTextSize() != base) tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base);
 			}
 		});

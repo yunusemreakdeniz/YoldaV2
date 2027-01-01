@@ -79,4 +79,13 @@ public class YoldaMapAreaTest {
 		org.junit.Assert.assertArrayEquals(new float[]{114, 114}, YoldaMap.leader(r, 40, 114, 12), .01f);
 		org.junit.Assert.assertArrayEquals(new float[]{150, 114}, YoldaMap.leader(r, 150, 200, 12), .01f);
 	}
+
+	/** Araç oku üstteki soruyla alttaki düğmelerin arasında. */
+	@Test
+	public void aracinYeri() {
+		org.junit.Assert.assertEquals(355, YoldaMap.clampCar(355, 480, 0, 0, 30), .01f);
+		org.junit.Assert.assertEquals(325, YoldaMap.clampCar(355, 480, 0, 125, 30), .01f);
+		org.junit.Assert.assertEquals(380, YoldaMap.clampCar(355, 480, 350, 65, 30), .01f);
+		org.junit.Assert.assertEquals(375, YoldaMap.clampCar(355, 480, 350, 80, 30), .01f);
+	}
 }
