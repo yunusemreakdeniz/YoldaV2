@@ -180,7 +180,9 @@ public class RadarFragment extends MainActivityFragment {
 		ul.bottomMargin = dp(8);
 		sp.addView(liveUnit, ul);
 		info.addView(sp);
-		nr.addView(info, new LinearLayout.LayoutParams(0, -2, 1f));
+		LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(0, -2, 1f);
+		il.rightMargin = dp(12); // "GPS bekleniyor…" dar telefonda levhaya değiyordu
+		nr.addView(info, il);
 		int lim = YoldaRadar.limit;
 		TextView sign = YoldaKit.one(ctx, (lim > 0) ? String.valueOf(lim) : "–", 30, true, 0xFF111111);
 		sign.setGravity(Gravity.CENTER);
