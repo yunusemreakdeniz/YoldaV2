@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(497, "1 Ocak", List.of("Müzik döngüye alınabiliyor: çalan ekranında sonraki düğmesinin yanındaki döngüye bir dokun liste baştan başlar, bir daha dokun aynı şarkı tekrarlanır. Öbür yanındaki düğme sıradakileri karıştırır",
+					"Sesle de olur: \"bu şarkıyı tekrarla\", \"listeyi tekrarla\", \"döngüyü kapat\", \"karıştır\". Telefon kumandasında ve Android Auto'nun tekrar düğmesinde de çalışır",
+					"Telefon kumandasındaki sıraya ekleme, yer değiştirme ve sıradan çıkarma her şarkıda çalışıyor")),
 			new Note(496, "1 Ocak", List.of("Hız sınırını aşınca sol sütundaki kutu kırmızıya boyanmıyor: cam koyu kalır, göstergeden kırmızı bir ışık yayılır. Az aşınca hafif, çok aşınca güçlü; önde radar varken turuncu",
 					"Yol seçerken neredeyse aynı olan iki yol iki ayrı seçenek gibi çıkmıyor", "Dar telefonda Sürüş sayfasında hız yazısı sınır levhasına değmiyor",
 					"YouTube videosu oynarken soldaki küçük oynatıcıda ve bildirimde uygulamanın simgesi yerine videonun resmi var; alçak araç ekranında uzun adlar iki satır")),

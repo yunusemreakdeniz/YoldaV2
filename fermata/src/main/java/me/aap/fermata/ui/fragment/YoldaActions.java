@@ -30,6 +30,7 @@ public final class YoldaActions {
 			{"[pop / rock / konuşma / bas / araç / klasik / caz] ekolayzer / ekolayzeri kapat", "ses ayarı (ekolayzer hazır ayarı)"},
 			{"kaldığım yerden devam et", "son dinleneni sürdürür"},
 			{"favorilere ekle / favorileri aç", "favoriler"},
+			{"bu şarkıyı tekrarla / listeyi tekrarla / döngüyü kapat / karıştır", "müzik döngüsü: çalan şarkı ya da bütün liste; sıradakileri karıştırır"},
 			{"bu şarkıyı indir / indirilenleri çal", "şarkıyı cihaza indirir; indirilenler internetsiz çalar"},
 			// navigasyon
 			{"eve git / işe git", "kayıtlı eve / işe yol tarifi"},

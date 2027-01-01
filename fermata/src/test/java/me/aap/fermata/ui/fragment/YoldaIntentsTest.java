@@ -72,6 +72,20 @@ public class YoldaIntentsTest {
 		kind(Kind.HELP, "ne yapabilirsin");
 	}
 
+	/** Müzik döngüsü; yalın "tekrarla" eskisi gibi son komutu yineler. */
+	@Test
+	public void muzikDongusu() {
+		for (String s : new String[]{"bu şarkıyı tekrarla", "şarkıyı tekrarla", "bu şarkıyı döngüye al", "çalan şarkıyı sürekli çal", "bunu döngüye al", "Merhaba Yolda bu şarkıyı tekrar tekrar çal"})
+			kind(Kind.LOOP, "one", s);
+		for (String s : new String[]{"listeyi tekrarla", "müziği döngüye al", "döngüye al", "listeyi döngüye al", "döngüyü aç", "şarkıları tekrarla"})
+			kind(Kind.LOOP, "all", s);
+		for (String s : new String[]{"döngüyü kapat", "döngüden çık", "şarkıyı tekrarlama", "tekrarı kapat"}) kind(Kind.LOOP, "off", s);
+		for (String s : new String[]{"karıştır", "listeyi karıştır", "karışık çal"}) kind(Kind.SHUFFLE, s);
+		kind(Kind.REPEAT, "tekrarla");
+		kind(Kind.REPEAT, "tekrar et");
+		kind(Kind.SONG_DOWNLOAD, "bu şarkıyı indir");
+	}
+
 	// ---- ses ----
 
 	@Test

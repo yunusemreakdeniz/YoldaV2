@@ -126,6 +126,7 @@ import me.aap.fermata.media.pref.PlaybackControlPrefs;
 import me.aap.fermata.media.sub.SubGrid;
 import me.aap.fermata.media.sub.Subtitles;
 import me.aap.fermata.ui.view.VideoView;
+import me.aap.fermata.ui.fragment.YoldaLoop;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.collection.CollectionUtils;
 import me.aap.utils.event.EventBroadcaster;
@@ -1352,9 +1353,22 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		PlayableItem i = getCurrentItem();
 		if (i == null) return;
 
+		// Yolda Müzik'te liste oynatıcının klasörü değil: araç ekranındaki tekrar düğmesi hiçbir şey yapmıyordu
+		if (!YoldaLoop.set(i, enable ? YoldaLoop.Mode.ALL : YoldaLoop.Mode.OFF)) i.getParent().getPrefs().setRepeatPref(enable);
+		publishRepeat(enable);
+	}
+
+	/** Döngü Yolda ekranından / kumandadan / sesle değişti: araç ekranındaki tekrar düğmesi de uysun. */
+	public void yoldaLoopChanged() {
+		PlayableItem i = getCurrentItem();
+		if (i != null) publishRepeat(YoldaLoop.mode(i) != YoldaLoop.Mode.OFF);
+	}
+
+	private void publishRepeat(boolean enable) {
 		PlaybackStateCompat state = getPlaybackState();
+		if (state == null) return;
 		List<PlaybackStateCompat.CustomAction> actions = state.getCustomActions();
-		i.getParent().getPrefs().setRepeatPref(enable);
+		if (actions == null) return;
 
 		if (enable) {
 			CollectionUtils.replace(actions, customRepeatEnable, customRepeatDisable);
@@ -1368,6 +1382,10 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	private void shuffleEnableDisable(boolean enable) {
 		PlayableItem i = getCurrentItem();
 		if (i == null) return;
+		if ((i instanceof me.aap.fermata.media.yt.YtMusicItem) || me.aap.fermata.ui.fragment.YoldaMusicPlayer.playingViaYoutube()) {
+			me.aap.fermata.ui.fragment.YoldaMusicPlayer.shuffleNext(); // Yolda Müzik: sıradakiler bir kez karışır
+			return;
+		}
 
 		PlaybackStateCompat state = getPlaybackState();
 		List<PlaybackStateCompat.CustomAction> actions = state.getCustomActions();
@@ -1454,6 +1472,15 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	public void onSetRepeatMode(int repeatMode) {
 		PlayableItem i = getCurrentItem();
 		if (i == null) return;
+
+		if (YoldaLoop.set(i, switch (repeatMode) {
+			case REPEAT_MODE_ONE -> YoldaLoop.Mode.ONE;
+			case REPEAT_MODE_ALL, REPEAT_MODE_GROUP -> YoldaLoop.Mode.ALL;
+			default -> YoldaLoop.Mode.OFF;
+		})) {
+			yoldaLoopChanged();
+			return;
+		}
 
 		BrowsableItemPrefs p = i.getParent().getPrefs();
 
@@ -1733,6 +1760,14 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 			if (i.isVideo()) i.getPrefs().setWatchedPref(true);
 
+			if (YoldaLoop.again(i)) { // "bu şarkı" döngüsü: baştan (kayıtlı konumdan değil)
+				FutureSupplier<PlayableItem> f = (i instanceof me.aap.fermata.media.yt.YtMusicItem m)
+						? me.aap.fermata.media.yt.YtMusicItem.create(lib, m.getQueue(), m.getIndex()).main().ifFail(err -> null) // akış adresi eskimiş olabilir
+						: completed(i);
+				ytRetryId = null;
+				return f.then(n -> prepareItem((n != null) ? n : i)).onSuccess(n -> playPreparedItem(getEngine(), n, 0, null, -1));
+			}
+
 			if (!i.getParent().getPrefs().getPlayNextPref()) {
 				onStop(true);
 				return completedVoid();
@@ -1741,7 +1776,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			if (i instanceof me.aap.fermata.media.yt.YtMusicItem m) {
 				// Yolda Müzik: sıradaki açılamadıysa müzik susmasın, YouTube Music sitesinde sürsün
 				java.util.List<me.aap.fermata.media.yt.YtMusic.Track> q = new java.util.ArrayList<>(m.getQueue());
-				int ni = m.getIndex() + 1;
+				int ni = YoldaLoop.nextIndex(q, m.getIndex());
 				return getNextPlayable(i).then(this::prepareItem).onCompletion((next, err) -> {
 					if (next != null) skipTo(true, next);
 					else if ((ni >= q.size()) || !me.aap.fermata.ui.fragment.YoldaMusicPlayer.directFailed(q, ni,
@@ -2047,6 +2082,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	private void playPreparedItem(MediaEngine eng, PlayableItem i, long pos, PlayableItem current,
 																long currentPos) {
 		yoldaNetCancel();
+		YoldaLoop.starting(i);
 		yoldaStartedId = null;
 		engine = eng = getEngineManager().createEngine(eng, i, this);
 		yoldaOpenStart = android.os.SystemClock.elapsedRealtime();
@@ -2110,7 +2146,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	private PlaybackStateCompat createPlayingState(PlayableItem i, int state, long qid,
 																								 long position, float speed) {
 		BrowsableItemPrefs p = i.getParent().getPrefs();
-		boolean repeat = p.getRepeatPref();
+		boolean repeat = (YoldaLoop.key(i) != null) ? (YoldaLoop.mode(i) != YoldaLoop.Mode.OFF) : p.getRepeatPref();
 		boolean shuffle = p.getShufflePref();
 		return new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
 				.setState(state, position, speed).setActiveQueueItemId(qid).addCustomAction(customRewind)

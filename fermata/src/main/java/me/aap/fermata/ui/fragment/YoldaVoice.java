@@ -505,6 +505,11 @@ public final class YoldaVoice {
 					YoldaNowPlaying.show(a);
 				}
 			}
+			case LOOP -> {
+				YoldaLoop.Mode m = YoldaLoop.apply(a, "one".equals(it.arg()) ? YoldaLoop.Mode.ONE : "all".equals(it.arg()) ? YoldaLoop.Mode.ALL : YoldaLoop.Mode.OFF);
+				reply(a, (m != null) ? YoldaLoop.say(m) : "Şu an tekrarlanabilecek bir şarkı çalmıyor");
+			}
+			case SHUFFLE -> reply(a, YoldaLoop.sayShuffle(YoldaLoop.shuffle(a)));
 			case SONG_DOWNLOAD -> {
 				String[] e = YoldaNowPlaying.songEntry(a);
 				YtMusic.Track tr = (e != null) ? YoldaFavs.songOf(e[2]) : null;

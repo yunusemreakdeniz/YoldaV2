@@ -107,6 +107,9 @@ public final class YoldaMusicPlayer {
 			+ "if(o&&o.isConnected&&!o.ended)v=o;}"
 			+ "if(!v)v=vs.length?vs[0]:null;window.__yoldaV=v;";
 
+	/** Müzik sayfayı bırakınca şarkı döngüsü de biter. */
+	private static final String UNLOOP_JS = "window.__yoldaDongu=false;document.querySelectorAll('video').forEach(function(x){x.loop=false;});";
+
 	/** Sayfada çalan her şeyi durdurur (reklam ayrı videoda olsa da). */
 	static final String PAUSE_JS = "(function(){var vs=document.querySelectorAll('video');"
 			+ "for(var i=0;i<vs.length;i++)if(!vs[i].paused)vs[i].pause();})()";
@@ -359,6 +362,8 @@ public final class YoldaMusicPlayer {
 	public static void releaseYoutube(boolean force) {
 		if (!viaWeb || (nowId == null)) return;
 		if (!force && (SystemClock.elapsedRealtime() - startAt < 8000)) return;
+		WebView w = web();
+		if (w != null) w.evaluateJavascript(UNLOOP_JS, null); // açılan video döngüde kalmasın
 		viaWeb = false;
 		nowId = null;
 		seq++;
@@ -387,6 +392,8 @@ public final class YoldaMusicPlayer {
 		parked = null;
 		List<YtMusic.Track> q = new ArrayList<>(list);
 		YtMusic.Track tr = q.get(idx);
+		YoldaLoop.list(q);
+		YoldaLoop.startingKey(tr.id());
 		int my = ++seq;
 		queue = q;
 		index = idx;
@@ -472,6 +479,7 @@ public final class YoldaMusicPlayer {
 			if ((cur instanceof YtMusicItem m) && !viaWeb) {
 				List<YtMusic.Track> q = m.getQueue();
 				q.add(Math.min(m.getIndex() + 1, q.size()), tr);
+				YoldaLoop.keep(tr);
 				return true;
 			}
 		} catch (Throwable ex) { // değiştirilemeyen liste: site yoluna bakılır
@@ -480,6 +488,7 @@ public final class YoldaMusicPlayer {
 		List<YtMusic.Track> q = queue;
 		if (viaWeb && (nowId != null) && (q != null)) {
 			q.add(Math.min(index + 1, q.size()), tr);
+			YoldaLoop.keep(tr);
 			return true;
 		}
 		return false;
@@ -487,13 +496,27 @@ public final class YoldaMusicPlayer {
 
 	/** Liste bitmek üzere: benzer şarkılarla uzat ("Sonraki" hep çalışsın). */
 	private static void extendIfNeeded(List<YtMusic.Track> q, int idx) {
-		if (idx < q.size() - 2) return;
+		if ((idx < q.size() - 2) || YoldaLoop.all()) return; // liste döngüsünde başa dönülür, benzer şarkı gerekmez
 		YtMusic.Track tr = q.get(idx);
 		YtMusic.search(YtMusicItem.related(tr)).main().onSuccess(l -> {
 			if (queue != q) return;
 			List<YtMusic.Track> nq = YtMusicItem.extend(q, l);
+			YoldaLoop.extended(nq, q.size());
 			q.addAll(nq.subList(q.size(), nq.size()));
 		});
+	}
+
+	/** Döngü değişti: liste döngüsü kapandıysa listenin sonundayken benzer şarkılar hazırlansın. */
+	static void loopChanged() {
+		List<YtMusic.Track> q = queue;
+		int i = index;
+		if (viaWeb && (nowId != null) && (q != null) && (i >= 0) && (i < q.size())) extendIfNeeded(q, i);
+	}
+
+	/** Araç ekranındaki karıştır düğmesi. */
+	public static void shuffleNext() {
+		MainActivityDelegate a = act();
+		if (a != null) YoldaStyle.toast(a.getContext(), YoldaLoop.sayShuffle(YoldaLoop.shuffle(a)));
 	}
 
 	/** Doğrudan çalma başladı mı: 6 ve 12. saniyede bakılır; başlamadıysa site yoluna geçilir. */
@@ -812,6 +835,8 @@ public final class YoldaMusicPlayer {
 			+ "var ad=!!(mp&&(mp.classList.contains('ad-showing')||mp.classList.contains('ad-interrupting')));"
 			+ "var sk=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button');"
 			+ "var skipped=false;if(ad&&sk&&(sk.offsetParent!==null)){try{sk.click();skipped=true;}catch(e){}}"
+			// "bu şarkı" döngüsü: sayfa şarkı bitince kendi önerisine geçmeden başa sarar (reklam tekrarlanmaz)
+			+ "var lp=!!window.__yoldaDongu&&!ad;if(v&&v.loop!==lp)v.loop=lp;"
 			// küçük oynatıcıda (adres ana sayfa) çalan şarkının kimliği oynatıcıdan okunur
 			+ "var vid='';try{if(mp&&mp.getVideoData){vid=mp.getVideoData().video_id||'';}}catch(e){}"
 			+ "return {id:m?m[1]:vid,music:location.host.indexOf('music.youtube.com')>=0,"
@@ -859,7 +884,7 @@ public final class YoldaMusicPlayer {
 			return;
 		}
 		noWebTicks = 0;
-		w.evaluateJavascript(STATE_JS, r -> {
+		w.evaluateJavascript("window.__yoldaDongu=" + YoldaLoop.one(id) + ";" + STATE_JS, r -> {
 			if ((my != seq) || !id.equals(nowId) || !viaWeb) return;
 			onState(r, id);
 		});
@@ -956,11 +981,14 @@ public final class YoldaMusicPlayer {
 			// YouTube Music kendi önerisine geçti (şarkı bitti): bizim listede sıradakine geç
 			if (!pageId.equals(lastLoggedOther)) {
 				lastLoggedOther = pageId;
-				YoldaLog.add("Müzik: site kendi önerisine geçti, listede sıradakine geçiliyor");
+				YoldaLog.add("Müzik: site kendi önerisine geçti, listede " + (YoldaLoop.one(id) ? "aynı şarkı açılıyor" : "sıradakine geçiliyor"));
 			}
-			advance();
+			advance(true, false);
 			return;
 		}
+		boolean one = YoldaLoop.one(id);
+		// döngü başa sardı: eski "son sağlam konum" kurtarmada şarkıyı ortasından açmasın
+		if (one && (t >= 0) && (t < 5) && (d > 0) && (lastT > d - 6)) goodT = -1;
 		if (t >= 0 && Math.abs(t - lastT) > 0.2) {
 			lastT = t;
 			lastMoveAt = now;
@@ -969,8 +997,8 @@ public final class YoldaMusicPlayer {
 			// değişimi, sorunsuz çalan şarkıyı "toparlanamadı" diye atlatabiliyordu)
 			if ((reloads > 0) && (t > recoverT + 20)) reloads = 0;
 		}
-		if (songEnded(false, ended, t, d)) {
-			advance();
+		if (songEnded(false, ended, one ? -1 : t, d)) { // döngüde sayfa kendisi başa sarar, son saniyesi kesilmez
+			advance(true, true);
 			return;
 		}
 		// duraklatılmışken geçen süre takılma sayılmaz: önceden uzun bir duraklamadan sonra ▶'ye basılınca şarkı
@@ -990,7 +1018,7 @@ public final class YoldaMusicPlayer {
 	public static void stopForOther(String what) {
 		if (!viaWeb || (nowId == null)) return;
 		WebView w = web();
-		if (w != null) w.evaluateJavascript(PAUSE_JS, null);
+		if (w != null) w.evaluateJavascript(UNLOOP_JS + PAUSE_JS, null);
 		viaWeb = false;
 		nowId = null;
 		seq++;
@@ -1084,17 +1112,34 @@ public final class YoldaMusicPlayer {
 		return ended || ((d > 0) && (t >= d - 1.2));
 	}
 
-	private static void advance() {
+	/**
+	 * @param natural şarkı kendi bitti (false: açılamadı, atlanıyor; döngüde de başka şarkıya geçilir)
+	 * @param here    sayfa hâlâ bu şarkıda: yeniden yüklemeden başa sarılabilir
+	 */
+	private static void advance(boolean natural, boolean here) {
 		if (advanced) return;
 		List<YtMusic.Track> q = queue;
 		if (q == null) return;
-		if (index + 1 >= q.size()) {
+		int n = YoldaLoop.nextIndex(q, index);
+		if (natural && YoldaLoop.one(nowId) && YoldaLoop.again()) {
+			WebView w = web();
+			if (here && (w != null) && (YoldaLoop.againCount() == 0)) {
+				w.evaluateJavascript("(function(){" + PICK_JS + "if(!v)return 'yok';v.currentTime=0;v.play();return 'bastan';})()",
+						r -> YoldaLog.add("Müzik: döngü, şarkı baştan (" + r + ")"));
+				lastT = -1;
+				goodT = -1;
+				lastMoveAt = SystemClock.elapsedRealtime();
+				return;
+			}
+			n = index;
+		} else if (n == index) n = index + 1; // tek şarkılık liste döngüde ama şarkı açılmıyor: aynı şarkı durmadan denenmesin
+		if (n >= q.size()) {
 			extendIfNeeded(q, index);
 			return; // liste uzayınca bir sonraki turda geçilir
 		}
 		advanced = true;
 		MainActivityDelegate a = act();
-		if (a != null) play(a, q, index + 1, false);
+		if (a != null) play(a, q, n, false);
 	}
 
 	private static volatile long askedAt;
@@ -1136,7 +1181,7 @@ public final class YoldaMusicPlayer {
 		if (reloads >= 3) {
 			if (reloads++ == 3) YoldaLog.add("Müzik: sayfa toparlanamadı (" + why + "), sıradaki deneniyor");
 			lastMoveAt = SystemClock.elapsedRealtime();
-			advance();
+			advance(false, false);
 			return;
 		}
 		reloads++;
@@ -1171,7 +1216,7 @@ public final class YoldaMusicPlayer {
 			} catch (Throwable ignore) {
 			}
 			List<YtMusic.Track> q = queue;
-			int i = index + dir;
+			int i = (dir > 0) ? YoldaLoop.nextIndex(q, index) : (index + dir);
 			if (i < 0) i = 0; // ilk şarkıda "önceki": baştan çal
 			if (i >= q.size()) {
 				extendIfNeeded(q, index);

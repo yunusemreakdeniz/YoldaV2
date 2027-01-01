@@ -20,7 +20,10 @@ public final class YoldaIntents {
 
 	public enum Kind {
 		PAUSE, PLAY, NEXT, PREV, STOP, VOL_UP, VOL_DOWN, MUTE, VOL_SET, SLEEP, SLEEP_CANCEL, TIME, WEATHER,
-		WHAT_PLAYING, SONG_DOWNLOAD, PLAY_DOWNLOADS, FAV_ADD, FAV_OPEN, THEME_NEXT, HOME, BACK, OPEN_APP, NAV_HOME, NAV_WORK, NAV_TO, NAV_NEARBY,
+		WHAT_PLAYING,
+		/** Müzik döngüsü (arg: one = bu şarkı, all = liste, off = kapat); sıradakileri karıştır. */
+		LOOP, SHUFFLE,
+		SONG_DOWNLOAD, PLAY_DOWNLOADS, FAV_ADD, FAV_OPEN, THEME_NEXT, HOME, BACK, OPEN_APP, NAV_HOME, NAV_WORK, NAV_TO, NAV_NEARBY,
 		/** Yola durak ekle (arg: yer; boş: durak paneli). */
 		NAV_STOP,
 		/** Durakları en kısa sıraya diz. */
@@ -289,6 +292,14 @@ public final class YoldaIntents {
 		// yardım, tekrar
 		if (c.matches("(yardım|ne yapabilirsin|neler yapabilirsin|komutlar|ne diyebilirim|nasıl kullanılır)")) return Intent.of(Kind.HELP);
 		if (c.matches("(tekrar et|tekrarla|bir daha|aynısını yap)")) return Intent.of(Kind.REPEAT);
+		// müzik döngüsü: "bu şarkıyı tekrarla", "listeyi döngüye al", "döngüyü kapat", "karıştır"
+		if (c.matches("(bunu|((bu|çalan) )?(şarkıyı|parçayı)) (sürekli |hep )?(tekrarla|tekrar et|tekrar tekrar çal|döngüye (al|sok|koy))|((bu|çalan) )?(şarkıyı|parçayı) (sürekli|hep|durmadan) çal|(bu )?(şarkı|parça) (sürekli|hep|tekrar tekrar) çalsın"))
+			return Intent.of(Kind.LOOP, "one");
+		if (c.matches("(((bu )?listeyi|çalma listesini|sırayı|şarkıları|müziği|müzikleri|hepsini) )(sürekli |hep )?(tekrarla|tekrar et|döngüye (al|sok|koy))|döngüye al|döngü(yü)? (aç|başlat)|(liste|müzik) (sürekli|hep) çalsın"))
+			return Intent.of(Kind.LOOP, "all");
+		if (c.matches("döngü(yü)? (kapat|bitir|durdur|iptal et|kaldır)|döngüden (çık|çıkar)|(şarkıyı |listeyi )?(tekrarlama|döngüye alma)|tekrar(ı|lamayı)? (kapat|bırak)"))
+			return Intent.of(Kind.LOOP, "off");
+		if (c.matches("((bu )?(listeyi|sırayı|şarkıları|müzikleri|sıradakileri) )?(karıştır|karışık çal|rastgele çal)")) return Intent.of(Kind.SHUFFLE);
 
 		// notlar: "not al: süt al", "şunu not et lastikleri kontrol et", "notlarımı oku", "notları sil"
 		if (c.matches("(notlarımı|notları|notlar) (oku|söyle|neler)|notlarım( neler)?|not(larım)? var mı")) return Intent.of(Kind.NOTE_READ);

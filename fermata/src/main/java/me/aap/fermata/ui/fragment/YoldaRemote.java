@@ -85,7 +85,7 @@ public final class YoldaRemote extends FrameLayout {
 	private final FrameLayout tabsBox;
 	private final EditText input;
 	private final TextView nowTitle, nowSub, sentNote, status;
-	private final ImageView playBtn, favBtn, cover, micBtn, clearBtn, queueBtn;
+	private final ImageView playBtn, favBtn, cover, micBtn, clearBtn, queueBtn, loopBtn;
 	private final LinearLayout times;
 	private final View head, controls;
 	private final YoldaSeekLine seek;
@@ -440,9 +440,14 @@ public final class YoldaRemote extends FrameLayout {
 		sk.leftMargin = sk.rightMargin = YoldaKit.dp(c, 6);
 		times.addView(seek, sk);
 		times.addView(durTxt);
+		loopBtn = YoldaKit.round(c, R.drawable.yi_repeat, "Döngü", YoldaKit.Kind.GHOST, 48, v -> loop());
+		loopBtn.setVisibility(GONE);
+		LinearLayout.LayoutParams rpl = new LinearLayout.LayoutParams(b48, b48);
+		rpl.leftMargin = YoldaKit.dp(c, 6);
+		times.addView(loopBtn, rpl);
 		nowDl = new YoldaDownloadButton(c).ghost(); // çalan şarkıyı indir
 		LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(b48, b48);
-		dlp.leftMargin = YoldaKit.dp(c, 8);
+		dlp.leftMargin = YoldaKit.dp(c, 6);
 		times.addView(nowDl, dlp);
 		nowDl.bind(null);
 		times.setVisibility(GONE);
@@ -748,6 +753,39 @@ public final class YoldaRemote extends FrameLayout {
 		updateVolume();
 		updateQueueRow(c);
 		updateProgress(c);
+		updateLoop(c);
+	}
+
+	@Nullable
+	private YoldaLoop.Mode loopShown;
+
+	private void updateLoop(MainActivityDelegate c) {
+		YoldaLoop.Mode m;
+		try {
+			m = YoldaLoop.shown(c);
+		} catch (Throwable ex) {
+			m = null;
+		}
+		int vis = (m != null) ? VISIBLE : GONE;
+		if (loopBtn.getVisibility() != vis) loopBtn.setVisibility(vis);
+		if ((m == null) || (m == loopShown)) return;
+		loopShown = m;
+		loopBtn.setImageResource(YoldaLoop.icon(m));
+		loopBtn.setContentDescription(YoldaLoop.label(m));
+		boolean on = m != YoldaLoop.Mode.OFF;
+		loopBtn.setImageTintList(android.content.res.ColorStateList.valueOf(on ? YoldaKit.accent(getContext()) : YoldaKit.theme(getContext()).ink));
+		loopBtn.setAlpha(on ? 1f : .75f);
+	}
+
+	private void loop() {
+		MainActivityDelegate c = car();
+		if (c == null) {
+			gone();
+			return;
+		}
+		YoldaLoop.Mode m = YoldaLoop.apply(c, null);
+		note((m != null) ? YoldaLoop.say(m) : "Bu içerik döngüye alınamıyor");
+		updateLoop(c);
 	}
 
 	private void setStatus(String s) {
@@ -1003,6 +1041,7 @@ public final class YoldaRemote extends FrameLayout {
 		if ((to <= q.index()) || (to >= q.list().size())) return;
 		try {
 			Collections.swap(q.list(), k, to);
+			YoldaLoop.keep(tr);
 			YoldaLog.add("Kumanda: sırada yer değişti: " + tr.title());
 		} catch (Throwable ex) {
 			note("Sıra değiştirilemedi");
@@ -1016,6 +1055,7 @@ public final class YoldaRemote extends FrameLayout {
 		if (q == null) return;
 		try {
 			q.list().remove(k);
+			YoldaLoop.keep(tr);
 			YoldaLog.add("Kumanda: sıradan çıkarıldı: " + tr.title());
 			note("“" + tr.title() + "” sıradan çıkarıldı");
 		} catch (Throwable ex) {

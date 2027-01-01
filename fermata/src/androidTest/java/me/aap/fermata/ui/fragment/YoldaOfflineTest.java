@@ -144,6 +144,84 @@ public class YoldaOfflineTest {
 		assertEquals(server.data.length, YtOffline.totalBytes());
 	}
 
+	/**
+	 * Müzik döngüsü (kullanıcı isteği, 1 Oca): "bu şarkı"da şarkı bitince baştan çalar, "sonraki" yine başka şarkıya
+	 * geçer; "liste"de son şarkıdan başa döner. Araç ekranının tekrar düğmesi ve kumandanın sırası da çalışır.
+	 */
+	@Test
+	public void donguTekrarEder() throws Exception {
+		server.close();
+		server = new Server(wav(8));
+		YtMusic.Track a = track("yoldatest11", "Gece Yolculuğu"), b = track("yoldatest12", "Kuzey Rüzgârı"), c = track("yoldatest13", "Son Durak");
+		for (YtMusic.Track t : new YtMusic.Track[]{a, b, c}) YtOffline.start(t, stream(), null);
+		assertTrue("Şarkılar inmeli", waitFor(40_000, () -> YtOffline.has(a) && YtOffline.has(b) && YtOffline.has(c)));
+		try {
+			onMain(d -> {
+				YoldaMusicPlayer.play(d, List.of(a, b), 0);
+				return null;
+			});
+			assertTrue("Çalmalı", waitFor(20_000, () -> onMain(d -> d.getMediaSessionCallback().isPlaying())));
+			assertTrue("Döngü düğmesi", waitFor(5000, () -> onMain(d -> named(d.findViewById(R.id.main_activity), "Döngü kapalı") != null)));
+			for (String s : new String[]{"Döngü kapalı", "Döngü: liste"}) {
+				assertTrue(s, onMain(d -> named(d.findViewById(R.id.main_activity), s).performClick()));
+				waitIdle(700);
+			}
+			assertEquals(YoldaLoop.Mode.ONE, onMain(YoldaLoop::shown));
+			shot("dongu_bu_sarki");
+			// 8 sn'lik şarkı: 20 sn içinde en az bir kez baştan başlamalı, şarkı değişmemeli
+			long[] last = {-1};
+			boolean[] wrapped = {false};
+			waitFor(25_000, () -> {
+				long p = onMain(d -> YoldaNowPlaying.positionOf(d.getMediaSessionCallback()));
+				if ((last[0] > 4000) && (p < last[0] - 3000)) wrapped[0] = true;
+				last[0] = p;
+				return wrapped[0];
+			});
+			assertTrue("Şarkı baştan başlamalı (konum " + last[0] + ")", wrapped[0]);
+			waitIdle(1500);
+			assertEquals("Aynı şarkı sürmeli", a.id(), MusicFragment.nowPlayingId());
+			assertTrue("Ses sürmeli", waitFor(8000, () -> onMain(d -> d.getMediaSessionCallback().isPlaying())));
+
+			onMain(d -> {
+				d.getMediaSessionCallback().onSkipToNext();
+				return null;
+			});
+			assertTrue("Sonraki, döngüde de geçmeli", waitFor(10_000, () -> b.id().equals(MusicFragment.nowPlayingId())));
+			assertEquals("Şarkı döngüsü o şarkıyla biter, liste döngüsü kalır", YoldaLoop.Mode.ALL, onMain(YoldaLoop::shown));
+			assertTrue("Son şarkıdan başa dönmeli", waitFor(25_000, () -> a.id().equals(MusicFragment.nowPlayingId())));
+
+			// araç ekranının tekrar düğmesi
+			onMain(d -> {
+				d.getMediaSessionCallback().onCustomAction("me.aap.fermata.action.repeat.disable", null);
+				return null;
+			});
+			assertEquals(YoldaLoop.Mode.OFF, onMain(YoldaLoop::shown));
+			// kumanda: "Sıraya ekle" çalanın hemen arkasına
+			assertTrue("Sıraya eklenmeli", onMain(d -> YoldaMusicPlayer.enqueue(d, c)));
+			assertEquals(c.id(), onMain(d -> {
+				YoldaMusicPlayer.Queue q = YoldaMusicPlayer.queueOf(d);
+				return q.list().get(q.index() + 1).id();
+			}));
+			waitIdle(1000);
+			assertTrue("Eklenen şarkı ekranda", onMain(d -> find(d.findViewById(R.id.main_activity), "Son Durak") != null));
+		} finally {
+			ctx().getSharedPreferences(me.aap.fermata.ui.view.YoldaStyle.PREFS, Context.MODE_PRIVATE).edit().remove("muzik_dongu").commit();
+			onMain(d -> YoldaLoop.apply(d, YoldaLoop.Mode.OFF));
+		}
+	}
+
+	/** Ekranda görünen, ekran okuyucu adı bu olan öğe. */
+	private static View named(View v, String desc) {
+		if (v.isShown() && (v.getContentDescription() != null) && desc.contentEquals(v.getContentDescription())) return v;
+		if (v instanceof ViewGroup g) {
+			for (int i = 0; i < g.getChildCount(); i++) {
+				View f = named(g.getChildAt(i), desc);
+				if (f != null) return f;
+			}
+		}
+		return null;
+	}
+
 	@Test
 	public void vazgecinceDosyaKalmaz() {
 		YtMusic.Track a = track("yoldatest03", "Son Durak");

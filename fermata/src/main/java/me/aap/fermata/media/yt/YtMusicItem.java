@@ -47,14 +47,16 @@ public class YtMusicItem extends PlayableItemBase {
 	}
 
 	/** Listedeki şarkının akışını bulup çalınabilir öğe yapar. */
-	public static FutureSupplier<PlayableItem> create(MediaLib lib, List<YtMusic.Track> queue, int index) {
-		if ((index < 0) || (index >= queue.size())) return completedNull();
+	public static FutureSupplier<PlayableItem> create(MediaLib lib, List<YtMusic.Track> list, int index) {
+		if ((index < 0) || (index >= list.size())) return completedNull();
+		// sıra canlıdır (kumandadan şarkı eklenir, yeri değişir): değiştirilemeyen liste kopyalanır
+		List<YtMusic.Track> queue = (list instanceof java.util.ArrayList) ? list : new java.util.ArrayList<>(list);
 		return YtMusic.resolve(queue.get(index)).main().map(s -> {
 			// sıradaki şarkının akışını biraz sonra önceden bul: şarkı bitince beklemeden geçilir
-			if (index + 1 < queue.size()) {
-				YtMusic.Track next = queue.get(index + 1);
-				me.aap.utils.app.App.get().getHandler().postDelayed(() -> YtMusic.prefetch(next), 4000);
-			}
+			me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
+				int n = me.aap.fermata.ui.fragment.YoldaLoop.nextIndex(queue, index);
+				if ((n < queue.size()) && (n != index)) YtMusic.prefetch(queue.get(n));
+			}, 4000);
 			return new YtMusicItem(lib, queue, index, s);
 		});
 	}
@@ -63,9 +65,12 @@ public class YtMusicItem extends PlayableItemBase {
 		return track;
 	}
 
-	/** Çalınan liste (değiştirilemez görünüm). */
+	/**
+	 * Çalınan liste. Canlıdır: telefon kumandasındaki "Sıraya ekle", yer değiştirme ve çıkarma bunu değiştirir (önceden
+	 * değiştirilemez görünümdü, bu düğmeler doğrudan çalan şarkıda "Sıra değiştirilemedi" diyordu).
+	 */
 	public List<YtMusic.Track> getQueue() {
-		return java.util.Collections.unmodifiableList(queue);
+		return queue;
 	}
 
 	public int getIndex() {
@@ -111,10 +116,12 @@ public class YtMusicItem extends PlayableItemBase {
 	@NonNull
 	@Override
 	public FutureSupplier<PlayableItem> getNextPlayable() {
-		if (index + 1 < queue.size()) return createSkipping(getLib(), queue, index + 1, 1);
+		int n = me.aap.fermata.ui.fragment.YoldaLoop.nextIndex(queue, index); // liste döngüsünde sondan başa döner
+		if (n < queue.size()) return createSkipping(getLib(), queue, n, 1);
 		// Liste bitti (ör. favoriden tek şarkı): YouTube Music'teki gibi aynı sanatçı / benzer şarkılarla sürer
 		return YtMusic.search(related(track)).main().ifFail(err -> null).<PlayableItem>then(l -> {
 			List<YtMusic.Track> nq = extend(queue, l);
+			me.aap.fermata.ui.fragment.YoldaLoop.extended(nq, queue.size());
 			if (nq.size() > index + 1) return createSkipping(getLib(), nq, index + 1, 1);
 			// internet yok, liste indirilmiş: başa dönüp çalmayı sürdürür
 			return YtOffline.has(queue.get(0)) ? createSkipping(getLib(), queue, 0, 1) : completedNull();
