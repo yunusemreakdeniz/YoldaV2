@@ -758,9 +758,9 @@ public final class YoldaMap extends View {
 		return (lo > hi) ? ((lo + hi) / 2) : Math.max(lo, Math.min(hi, want));
 	}
 
-	/** Test: sürüşte aracın ekrandaki yeri (px, görünümün içinde); izlemiyorsa null. */
+	/** Sürüşte aracın ekrandaki yeri (px, görünümün içinde); izlemiyorsa null. */
 	@Nullable
-	public float[] carForTest() {
+	public float[] carAt() {
 		return (driving && following && !Float.isNaN(driveX)) ? new float[]{il + driveX, it + driveY} : null;
 	}
 
@@ -904,7 +904,7 @@ public final class YoldaMap extends View {
 		tags.clear();
 		tagged.clear();
 		texts.clear();
-		if (driving || (main == null) || alts.isEmpty()) return;
+		if (driving || (main == null) || alts.isEmpty() || !spots.isEmpty()) return; // durak ararken iğneler baloncuğun üstüne biniyordu
 		List<Line> all = new ArrayList<>(alts);
 		all.add(main); // seçili yolunki en üstte
 		boolean paid = false, free = false;

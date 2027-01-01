@@ -713,6 +713,9 @@ public final class YoldaStyle {
 	/** Sürüşteki dönüş kartı: genişte kısa bildirim onun yanında, yukarıda durur. */
 	public static final String DRIVE_CARD = "yolda_donus_karti";
 
+	/** Sürüşteki harita: kısa bildirim araç okunun üstüne düşmez. */
+	public static final String DRIVE_MAP = "yolda_surus_haritasi";
+
 	/** Kısa bildirimin simgesi: ne olduğu bir bakışta anlaşılsın. */
 	@androidx.annotation.DrawableRes
 	static int toastIcon(String text) {
@@ -831,6 +834,25 @@ public final class YoldaStyle {
 						lp.leftMargin = right - cl.getPaddingLeft() + Math.round(8 * d);
 						t.setMaxLines(3);
 					} else lp.bottomMargin = Math.round(INSET * d); // yanında yer yok: en alta, sorunun düğmeleri açık kalsın
+				}
+			}
+			float[] car = (!up && (turn != null) && turn.isShown() && (cl.findViewWithTag(DRIVE_MAP) instanceof YoldaMap map)) ? map.carAt() : null;
+			if (car != null) { // dar ekranda yazı araç okuna denk geliyorsa: dönüş kartının altına, yer yoksa en alta
+				int[] p = new int[2], q = new int[2];
+				cl.findViewWithTag(DRIVE_MAP).getLocationOnScreen(p);
+				cl.getLocationOnScreen(q);
+				float cy = p[1] - q[1] + car[1], half = 24 * d;
+				t.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, cl.getWidth() - cl.getPaddingLeft() - cl.getPaddingRight() - lp.leftMargin - lp.rightMargin),
+						View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED);
+				int tall = t.getMeasuredHeight(), low = cl.getHeight() - cl.getPaddingBottom() - lp.bottomMargin;
+				if ((low - tall < cy + half) && (low > cy - half)) {
+					turn.getLocationOnScreen(p);
+					int under = p[1] - q[1] + turn.getHeight() + Math.round(8 * d);
+					if (under + tall <= cy - half) {
+						lp.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET;
+						lp.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+						lp.topMargin = Math.max(0, under - cl.getPaddingTop());
+					} else lp.bottomMargin = Math.round(INSET * d);
 				}
 			}
 			t.setTag("yolda_toast");

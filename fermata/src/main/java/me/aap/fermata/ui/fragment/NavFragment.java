@@ -722,6 +722,7 @@ public class NavFragment extends MainActivityFragment {
 				if ((mode == Mode.PREVIEW) && (plans != null) && plans.contains(p)) choose(plans.indexOf(p));
 			}
 		});
+		map.setTag(YoldaStyle.DRIVE_MAP);
 		root.addView(map, new FrameLayout.LayoutParams(-1, -1, Gravity.TOP | Gravity.LEFT));
 		if ((web != null) && (web.getParent() instanceof ViewGroup g)) g.removeView(web); // ekran döndü: aynı sayfa sürer
 		over = new FrameLayout(ctx);

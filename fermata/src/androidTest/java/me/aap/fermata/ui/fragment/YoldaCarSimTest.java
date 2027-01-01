@@ -2740,7 +2740,7 @@ public class YoldaCarSimTest {
 					ask.getGlobalVisibleRect(askAt);
 					if (android.graphics.Rect.intersects(boxAt, askAt)) return "bilgi yazısı soruyu kapatıyor " + boxAt + " " + askAt;
 					View map = nav(a).mapForTest();
-					float[] car = nav(a).mapForTest().carForTest();
+					float[] car = nav(a).mapForTest().carAt();
 					if (car == null) return "";
 					int[] m = box(map);
 					int r = Math.round(12 * a.getContext().getResources().getDisplayMetrics().density), x = m[0] + Math.round(car[0]), y = m[1] + Math.round(car[1]);
@@ -2793,6 +2793,12 @@ public class YoldaCarSimTest {
 					View root = a.findViewById(R.id.main_activity);
 					View box = root.findViewWithTag("yolda_toast"), pill = root.findViewWithTag(me.aap.fermata.ui.view.YoldaStyle.KEEP_CLEAR);
 					if (box == null) return "bilgi yazısı çıkmadı";
+					float[] car = nav(a).mapForTest().carAt();
+					if (car != null) { // 1 Oca: dik telefonda "Trafik arttı" yazısı araç okunun üstündeydi
+						int[] b = box(box), m = box(nav(a).mapForTest());
+						float x = m[0] + car[0], y = m[1] + car[1], r = 12 * a.getContext().getResources().getDisplayMetrics().density;
+						if ((x + r > b[0]) && (x - r < b[2]) && (y + r > b[1]) && (y - r < b[3])) return "bilgi yazısı araç okunun üstünde " + Math.round(y) + java.util.Arrays.toString(b);
+					}
 					if ((pill == null) || !pill.isShown()) return "";
 					android.graphics.Rect boxAt = new android.graphics.Rect(), farAt = new android.graphics.Rect();
 					box.getGlobalVisibleRect(boxAt);
@@ -3711,7 +3717,7 @@ public class YoldaCarSimTest {
 			int[] b = box(x), c = box(y);
 			if ((c[0] < b[2] - 1) && (b[0] < c[2] - 1) && (c[1] < b[3] - 1) && (b[1] < c[3] - 1)) o.append(i).append(" ve ").append(j).append(". parça üst üste ").append(java.util.Arrays.toString(b)).append(java.util.Arrays.toString(c)).append("; ");
 		}
-		float[] car = nav(a).mapForTest().carForTest(); // 1 Oca: 640x480'de ok ses düğmesinin altında kalıyordu
+		float[] car = nav(a).mapForTest().carAt(); // 1 Oca: 640x480'de ok ses düğmesinin altında kalıyordu
 		if (car != null) {
 			int[] m = box(nav(a).mapForTest());
 			float d = a.getContext().getResources().getDisplayMetrics().density, x = m[0] + car[0], y = m[1] + car[1];
