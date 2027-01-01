@@ -5306,7 +5306,7 @@ public class YoldaCarSimTest {
 
 	private static void rowNameSizes(View v, java.util.Set<Integer> s) {
 		if ((v instanceof me.aap.fermata.ui.view.YoldaFitText t) && "ad".equals(t.getTag())) {
-			if (t.getTextSize() >= 14.6f * v.getResources().getDisplayMetrics().scaledDensity) s.add(Math.round(t.getTextSize())); // daha uzun ad kendi boyunda
+			s.add(Math.round(t.getTextSize()));
 		}
 		else if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) rowNameSizes(g.getChildAt(i), s);
 	}
@@ -5351,9 +5351,9 @@ public class YoldaCarSimTest {
 						int n = t.getLayout().getLineCount();
 						return ((t.getLayout().getLineEnd(n - 1) < t.length()) || (t.getLayout().getEllipsisCount(n - 1) > 0)) ? "şarkı adı yarım" : "";
 					}) + onMain(a -> {
-						java.util.Set<Integer> s = new java.util.TreeSet<>();
+						java.util.TreeSet<Integer> s = new java.util.TreeSet<>();
 						rowNameSizes(a.getActiveFragment().getView(), s);
-						return (s.size() > 1) ? (" sağ camda kart adları farklı boyda: " + s) : "";
+						return (!s.isEmpty() && (s.last() > s.first() * 1.14f)) ? (" sağ camda kart adları farklı boyda: " + s) : "";
 					});
 					if (!why.isEmpty()) fails.add(nm + " uzun ad: " + why);
 					YoldaDeckFragment.songForTest = null;

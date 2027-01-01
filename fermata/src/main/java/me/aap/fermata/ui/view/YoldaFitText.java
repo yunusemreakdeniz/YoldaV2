@@ -43,12 +43,12 @@ public final class YoldaFitText extends TextView {
 		return (float) Math.ceil(p.measureText(s, 0, s.length()));
 	}
 
-	/** Aynı listedeki yazılar aynı boyda: hepsi en küçüğünün boyuna iner, {@code floor}'dan (px) aşağı değil. */
+	/** Aynı listedeki yazılar aynı boyda: hepsi en küçüğünün boyuna iner, özgün boylarının {@code floor} katından aşağı değil. */
 	static void even(java.util.List<YoldaFitText> l, float floor) {
 		float min = Float.MAX_VALUE;
 		for (YoldaFitText t : l) if (t.fit > 0) min = Math.min(min, t.fit);
 		if (min == Float.MAX_VALUE) return;
-		min = Math.max(min, floor);
+		min = Math.max(min, l.get(0).base * floor);
 		for (YoldaFitText t : l) {
 			if (t.cap == min) continue;
 			t.cap = min; // satır iki ayrı genişlikte ölçülüyor: boy dışarıdan verilince geri dönüyordu, ölçerken uygulanır

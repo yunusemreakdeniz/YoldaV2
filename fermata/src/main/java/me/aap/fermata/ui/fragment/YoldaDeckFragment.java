@@ -4284,9 +4284,9 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	/** Sağ camın satırları: adlar bir boyda, alt yazılar bir boyda. */
 	private void evenRowNames() {
 		if ((oneRight == null) || !isAdded()) return;
-		float sp = getResources().getDisplayMetrics().scaledDensity;
-		me.aap.fermata.ui.view.YoldaFitText.even(oneRight, "ad", 14.5f * sp);
-		me.aap.fermata.ui.view.YoldaFitText.even(oneRight, "alt", 12 * sp);
+		// uzun bir ad ötekileri okunmaz etmesin: en çok %12 küçülürler, o satır kendi boyunda kalır
+		me.aap.fermata.ui.view.YoldaFitText.even(oneRight, "ad", .88f);
+		me.aap.fermata.ui.view.YoldaFitText.even(oneRight, "alt", .88f);
 	}
 
 	/** Satırın resmi: son şarkının kapağı, son kanalın logosu, ilk podcastin kapağı (yoksa null: kartın simgesi). */
