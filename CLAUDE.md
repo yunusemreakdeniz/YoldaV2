@@ -103,11 +103,10 @@ Maps'i kutucukta açma · Phosphor ve ince / iki tonlu simgeler. Tablet çalış
 
 ## Son durum (1 Ocak 2027)
 
-- **Yayında:** v2-496 (main = 68bf87da).
-- **`tasarim` dalında, v2-497 adayı:** müzik döngüsü (`YoldaLoop`: liste / bu şarkı / kapalı; çalan ekranı, telefon
-  kumandası, ses, Android Auto tekrar düğmesi), sıradakileri karıştır, kumandadan sıra değişikliği doğrudan çalan
-  şarkıda da. Derleme ve birim testleri geçti; emülatör koşusu 53115758699. Yeni sürüm çıkmadıysa: koşunun sonucuna ve
-  çalan ekranının görüntülerine bak, temizse yayınla.
+- **Yayında:** v2-497 (main = a6f58dbb): müzik döngüsü ve karıştır. Seçili testler ve görüntüler temiz; tam test koşusu 53118907380.
+- **`tasarim` dalında, v2-498 adayı:** haritada üst üste gelen işaretler noktaya iner (`YoldaMap.roomy`), "yolda kaç radar var"
+  (`NAV_ASK` / `cams`), çalan ekranında uzun ad küçülür, üst yazı yıldıza değmez, kapağın arkasındaki çizgi gitti.
+- **Yetki (1 Ocak):** kullanıcı sürekli geliştirme ve testi, temiz çıkanı main'e göndermeyi sormadan istedi.
 - **Kullanıcıdan beklenen:** YouTube videosunun soldaki küçük oynatıcıda resmi ve adı; kırmızı ışık güneşte yeterli mi;
   "Merhaba Yolda" yol soruları; iki telefonla yarış; kendi arabanı ekleme gerçek telefonda; hareket izinin akıcılığı;
   araç günlüğünde "Merhaba Yolda: duyulan", "Pil (" ve "Oyun: … kare/sn" satırları.

@@ -1045,7 +1045,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		boolean o = !two && (used + line + opsH <= room);
 		float rest = room - used - (o ? opsH : 0) - (two ? 90 : 0);
 		int v = o ? VISIBLE : GONE, lines = (!two && (rest >= 2 * line)) ? 2 : 1;
-		float full = (wide ? 29 : 26) * ts, size = (rest >= lines * full * 1.2f) ? full : small;
+		float full = (wide ? 29 : 26) * ts, size = titleSize((rest >= lines * full * 1.2f) ? full : small, lines, ts);
 		if (Math.abs(title.getTextSize() / getResources().getDisplayMetrics().scaledDensity - size) > .5f) title.setTextSize(size);
 		if (ops.getVisibility() != v) ops.setVisibility(v);
 		if (title.getMaxLines() != lines) title.setMaxLines(lines);
@@ -1053,8 +1053,39 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		int slot = label.getWidth();
 		String say = label.getText().toString();
 		if (say.startsWith("AÇILAMADI")) say = "AÇILAMADI…"; // hata uzun: baş sözcüğü sığıyorsa görünsün
-		int lv = ((slot > 0) && (label.getPaint().measureText(say) > slot)) ? INVISIBLE : VISIBLE;
+		// dar telefonda ("ÇALIYOR", dört düğmenin arasında) harf arası kapanır: yazı yıldıza değmesin
+		float em = label.getTextSize(), bare = label.getPaint().measureText(say) - say.length() * em * label.getLetterSpacing();
+		float air = labelAir(bare, say.length() * em, slot, dp(16));
+		if ((slot > 0) && (Math.abs(label.getLetterSpacing() - air) > .001f)) label.setLetterSpacing(air);
+		int lv = ((slot > 0) && (bare + say.length() * em * air > slot)) ? INVISIBLE : VISIBLE;
 		if (label.getVisibility() != lv) label.setVisibility(lv);
+	}
+
+	/** Üst etiketin harf arası: iki yanında toplam {@code free} boşluk kalıyorsa geniş, kalmıyorsa dar. */
+	static float labelAir(float bare, float ems, float slot, float free) {
+		return (bare + ems * .14f + free <= slot) ? .14f : .02f;
+	}
+
+	private String fitKey = "";
+	private float fitSize;
+
+	/** Ad {@code lines} satıra sığmıyorsa yazı bir iki basamak küçülür ("… Gitsem …" diye yarım kalmasın); 18'in altına inmez. */
+	private float titleSize(float size, int lines, float ts) {
+		int w = title.getWidth() - title.getPaddingLeft() - title.getPaddingRight();
+		CharSequence s = title.getText();
+		if ((w <= 0) || (s.length() == 0)) return size;
+		String key = s + "|" + w + "|" + lines + "|" + size;
+		if (key.equals(fitKey)) return fitSize;
+		android.text.TextPaint p = new android.text.TextPaint(title.getPaint());
+		float sd = getResources().getDisplayMetrics().scaledDensity, got = size;
+		for (float k : new float[]{size, 23 * ts, 20 * ts, 18 * ts}) {
+			if (k > got) continue;
+			got = k;
+			p.setTextSize(k * sd);
+			if (android.text.StaticLayout.Builder.obtain(s, 0, s.length(), p, w).build().getLineCount() <= lines) break;
+		}
+		fitKey = key;
+		return fitSize = got;
 	}
 
 	/** Zemin kamera çentiğinin ve hareket çubuğunun altına kadar iner (solda duvar kâğıdından bir şerit kalıyordu). */

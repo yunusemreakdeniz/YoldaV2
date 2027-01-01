@@ -181,7 +181,7 @@ final class YoldaAura extends FrameLayout {
 				c.save();
 				c.translate(cx, cy);
 				c.scale(s, s);
-				c.drawCircle(0, 0, r, p);
+				c.drawRect(-r, -r, r, r, p); // daire değil: ekran kartı büyük daireyi iki yarımdan kuruyor, ortasında ince dikey çizgi kalıyordu
 				c.restore();
 			}
 			waves.draw(c, w, h, getResources().getDisplayMetrics().density, false);

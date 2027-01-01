@@ -148,6 +148,16 @@ public class YoldaRouteTest {
 		assertTrue(YoldaGuide.lateWorth(1500, 14_400));
 	}
 
+	/** "Yolda kaç radar var": geçilenler sayılmaz, sıradaki en yakın olandır. */
+	@Test
+	public void kalanRadarlar() {
+		YoldaRoute.Plan p = jammed().with(java.util.List.of(new YoldaRoute.Cam(new YoldaRadarCore.Cam(1, 0, 0, 0, -1, 'f'), 3000),
+				new YoldaRoute.Cam(new YoldaRadarCore.Cam(2, 0, 0, 50, -1, 'f'), 800)));
+		assertEquals("Yolunda 2 radar var, ilki 800 metre sonra, sınır 50", YoldaRoute.tellCams(p, 0));
+		assertEquals("Yolunda 1 radar var, 2 kilometre sonra", YoldaRoute.tellCams(p, 1000));
+		assertEquals("Yolunun kalanında bilinen radar yok", YoldaRoute.tellCams(p, 3000));
+	}
+
 	@Test
 	public void sorulanaYanit() throws Exception {
 		YoldaRoute.Plan p = jammed(new YoldaRoute.Jam(2000, 3400, 2, 180, YoldaRoute.WORK));

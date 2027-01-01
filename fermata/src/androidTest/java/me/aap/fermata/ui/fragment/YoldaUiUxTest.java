@@ -1421,7 +1421,7 @@ public class YoldaUiUxTest {
 						return null;
 					});
 					waitIdle(1500);
-					for (String i : audit(nm + (queue ? "_sira" : ""))) if (!i.contains("Bir Derdim")) issues.add(i); // tek satırda uzun adın sonu "…" olabilir
+					for (String i : audit(nm + (queue ? "_sira" : ""))) issues.add(i);
 					int over = onMain(YoldaNowPlaying::overflowForTest);
 					if (over != 0) issues.add(nm + (queue ? " sıra varken" : "") + ": " + over + " dp taşıyor");
 				}

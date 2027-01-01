@@ -104,6 +104,20 @@ public final class YoldaRoute {
 		return to + YoldaGuide.spoken(left) + ", " + words(time(sec)) + " kaldı. Varış " + arrive(sec);
 	}
 
+	/** "Yolda kaç radar var": kalan radarlar, sıradakinin uzaklığı ve sınırı. */
+	static String tellCams(Plan p, int at) {
+		Cam first = null;
+		int n = 0;
+		for (Cam c : p.cams()) {
+			if (c.at() <= at) continue;
+			n++;
+			if ((first == null) || (c.at() < first.at())) first = c;
+		}
+		if (first == null) return "Yolunun kalanında bilinen radar yok";
+		return "Yolunda " + n + " radar var, " + ((n > 1) ? "ilki " : "") + YoldaGuide.spoken(first.at() - at) + " sonra"
+				+ ((first.cam().limit() > 0) ? (", sınır " + first.cam().limit()) : "");
+	}
+
 	/** "Kaç durak var", "sonraki durak ne": sıradaki durak, yolu ve süresi. */
 	static String tellStops(Plan p, int at, List<Stop> l) {
 		if (l.isEmpty()) return "Önünde durak yok";

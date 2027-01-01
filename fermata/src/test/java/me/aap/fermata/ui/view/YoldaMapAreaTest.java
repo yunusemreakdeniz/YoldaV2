@@ -28,6 +28,24 @@ public class YoldaMapAreaTest {
 		org.junit.Assert.assertFalse(YoldaMap.inside(box, 400, 160, 10));
 	}
 
+	/** Üst üste gelen işaretler: iğnenin altındaki levha yarım çizilmez, yeri olan çizilir ve yer tutar. */
+	@Test
+	public void ustUsteIsaretNoktaOlur() {
+		List<float[]> busy = new java.util.ArrayList<>(List.of(new float[]{100, 100, 14}));
+		org.junit.Assert.assertFalse(YoldaMap.roomy(busy, 115, 105, 16, 5));
+		assertEquals("sığmayan yer tutmaz", 1, busy.size());
+		assertTrue("kenarı azıcık binen", YoldaMap.roomy(busy, 126, 100, 16, 5));
+		org.junit.Assert.assertFalse("konan da yer tutar", YoldaMap.roomy(busy, 140, 100, 16, 5));
+		assertTrue(YoldaMap.roomy(busy, 180, 100, 16, 5));
+	}
+
+	/** Çalan ekranının üst yazısı: yer varsa geniş, dar telefonda harf arası kapanır. */
+	@Test
+	public void ustYaziDugmeyeDegmez() {
+		assertEquals(.14f, YoldaNowPlaying.labelAir(50, 84, 110, 16), 0);
+		assertEquals(.02f, YoldaNowPlaying.labelAir(50, 84, 72, 16), 0);
+	}
+
 	@Test
 	public void bolgeSinirinIcinde() {
 		for (double lat : new double[]{36, 38.4, 41, 42})

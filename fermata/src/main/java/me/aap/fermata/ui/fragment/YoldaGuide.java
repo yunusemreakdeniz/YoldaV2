@@ -1141,6 +1141,7 @@ public final class YoldaGuide {
 			return YoldaDriveCore.averageText(v.isActive(), v.meters(), v.average(), (v.limit() > 0) ? v.limit() : YoldaRadar.limit, zoneLeft());
 		}
 		YoldaRoute.Plan p = plan;
+		if ((p != null) && !there && "cams".equals(what)) return YoldaRoute.tellCams(p, (int) pos());
 		if ((p != null) && !there && "stop".equals(what)) return YoldaRoute.tellStops(p, (int) pos(), pendings());
 		if (p != null) return there ? (YoldaRoute.arrived(p) + ".") : YoldaRoute.tell(what, p, (int) pos(), pending()).replaceFirst("Varış \\d\\d:\\d\\d$", "Varış " + arrival());
 		YoldaMapsNav.Guide g = YoldaMapsNav.guide();

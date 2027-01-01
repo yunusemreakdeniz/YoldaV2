@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(498, "1 Ocak", List.of("Haritada üst üste gelen işaretler yarım görünmüyor: durak iğnesinin ya da araç okunun altında kalan radar ve hız levhası küçük kırmızı nokta, yol çalışması sarı nokta olur; yakınlaşınca levha geri gelir",
+					"Yol tarifi sürerken \"yolda kaç radar var\" ya da \"sonraki radar nerede\" diye sor: kalan radar sayısını, sıradakinin uzaklığını ve hız sınırını söyler",
+					"Çalan ekranında uzun şarkı adı yarım kalmak yerine biraz küçülüyor; dar telefonda üstteki yazı yıldıza değmiyor, kapağın arkasındaki ince çizgi gitti")),
 			new Note(497, "1 Ocak", List.of("Müzik döngüye alınabiliyor: çalan ekranında sonraki düğmesinin yanındaki döngüye bir dokun liste baştan başlar, bir daha dokun aynı şarkı tekrarlanır. Öbür yanındaki düğme sıradakileri karıştırır",
 					"Sesle de olur: \"bu şarkıyı tekrarla\", \"listeyi tekrarla\", \"döngüyü kapat\", \"karıştır\". Telefon kumandasında ve Android Auto'nun tekrar düğmesinde de çalışır",
 					"Telefon kumandasındaki sıraya ekleme, yer değiştirme ve sıradan çıkarma her şarkıda çalışıyor")),

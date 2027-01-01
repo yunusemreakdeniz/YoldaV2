@@ -731,7 +731,7 @@ public final class YoldaVoice {
 			}
 			case NAV_RESUME -> reply(a, NavFragment.voiceResume(a));
 			case NAV_SHARE -> reply(a, NavFragment.voiceShare(a));
-			case NAV_ASK -> reply(a, YoldaGuide.tell(it.arg()));
+			case NAV_ASK -> reply(a, ("cams".equals(it.arg()) && !YoldaGuide.active()) ? radarInfo(ctx) : YoldaGuide.tell(it.arg())); // yol yokken öndeki radar
 			case NAV_DO -> reply(a, switch (it.arg()) {
 				case "all", "in", "out", "me" -> NavFragment.voiceView(a, it.arg());
 				default -> YoldaGuide.act(ctx, it.arg());

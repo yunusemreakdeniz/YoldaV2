@@ -327,6 +327,8 @@ public final class YoldaIntents {
 			return Intent.of(Kind.NAV_ASK, "traffic");
 		if (c.matches("(benim )?ortalama(m| hızım)( şu an| şimdi)?( kaç| ne| ne kadar| nasıl)?|(koridorun|hız koridorunun|denetimin) bitmesine (ne kadar|kaç (km|kilometre)) (kaldı|var)|koridor ne zaman bitiyor"))
 			return Intent.of(Kind.NAV_ASK, "avg");
+		if (c.matches("((bu |kalan )?(yolda|yolumda|yolumuzda|yolun kalanında|rotada|güzergahta|güzergâhta|önümde|önümüzde|ileride|ilerde) )?(daha )?kaç (tane )?radar( daha)? (var|kaldı)( yolda| önümde)?|(sonraki|sıradaki|bir sonraki|ilk) radar(a)?( nerede| ne kadar uzakta| ne zaman| kaç (metre|kilometre|km)( sonra)?| ne kadar( kaldı| var)?)?"))
+			return Intent.of(Kind.NAV_ASK, "cams");
 		// duraklar ve haritaya bakış: "sonraki durak ne", "durağı atla", "yolun tamamını göster", "haritayı yakınlaştır"
 		if (c.matches("(sonraki|sıradaki|bir sonraki|ilk) (durak|durağım|durağımız)( ne| neresi| nerede| ne kadar uzakta)?|(kaç|başka) (tane )?dura(k|ğım|ğımız)( daha)? (var|kaldı)( mı)?|(sonraki |sıradaki )?dura(ğa|ğıma) (daha )?(ne kadar|kaç (km|kilometre|dakika))( kaldı| var)?|duraklar(ım|ımız)? (neler|ne)"))
 			return Intent.of(Kind.NAV_ASK, "stop");

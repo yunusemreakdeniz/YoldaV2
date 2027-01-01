@@ -44,6 +44,7 @@ public final class YoldaActions {
 			{"önümde trafik var mı", "yol tarifi sürerken öndeki yavaş trafiği, yol çalışmasını, gecikmeyi söyler"},
 			{"ortalamam kaç", "ortalama hız denetiminde ortalamanı, sınırı ve ne kadar kaldığını söyler"},
 			{"başka yol var mı", "yol tarifi sürerken seçenek yol arar"},
+			{"yolda kaç radar var / sonraki radar nerede", "yol tarifi sürerken kalan radarları, sıradakinin uzaklığını ve sınırını söyler"},
 			{"sonraki durak ne / durağı atla", "yol tarifi sürerken durağa ne kadar kaldığını söyler; sıradaki durağı yoldan çıkarır"},
 			{"yolun tamamını göster", "kalan yolun hepsi ekrana gelir, sonra harita arabana döner"},
 			{"haritayı yakınlaştır / uzaklaştır / ortala", "haritaya dokunmadan bakış değişir"},
