@@ -5294,6 +5294,21 @@ public class YoldaCarSimTest {
 		}
 	}
 
+	@androidx.annotation.Nullable
+	private static TextView textOf(View v, String s) {
+		if ((v instanceof TextView t) && t.isShown() && s.contentEquals(t.getText())) return t;
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			TextView t = textOf(g.getChildAt(i), s);
+			if (t != null) return t;
+		}
+		return null;
+	}
+
+	private static void rowNameSizes(View v, java.util.Set<Integer> s) {
+		if ((v instanceof me.aap.fermata.ui.view.YoldaFitText t) && "ad".equals(t.getTag())) s.add(Math.round(t.getTextSize()));
+		else if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) rowNameSizes(g.getChildAt(i), s);
+	}
+
 	private void tekCamDene() {
 		List<String> fails = new ArrayList<>();
 		android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(300, 300, android.graphics.Bitmap.Config.ARGB_8888);
@@ -5320,6 +5335,27 @@ public class YoldaCarSimTest {
 				shot("tek_" + nm);
 				String why = wrongSize(k[0]) + onMain(YoldaCarSimTest::oneGlass);
 				if (!why.isEmpty()) fails.add(nm + ": " + why);
+				if (k[0].equals("640x480")) { // uzun şarkı adı sessizce yarım kalıyordu (1 Oca)
+					YoldaDeckFragment.songForTest = new String[]{"Never Gonna Give You Up", "Rick Astley"};
+					onMain(a -> {
+						me.aap.fermata.ui.view.YoldaArt.forTest(bm, true);
+						return null;
+					});
+					android.os.SystemClock.sleep(5000);
+					shot("tek_" + nm + "_sarki");
+					why = onMain(a -> {
+						TextView t = textOf(a.getActiveFragment().getView(), "Never Gonna Give You Up");
+						if ((t == null) || (t.getLayout() == null)) return "şarkı adı yok";
+						int n = t.getLayout().getLineCount();
+						return ((t.getLayout().getLineEnd(n - 1) < t.length()) || (t.getLayout().getEllipsisCount(n - 1) > 0)) ? "şarkı adı yarım" : "";
+					}) + onMain(a -> {
+						java.util.Set<Integer> s = new java.util.TreeSet<>();
+						rowNameSizes(a.getActiveFragment().getView(), s);
+						return (s.size() > 1) ? (" sağ camda kart adları farklı boyda: " + s) : "";
+					});
+					if (!why.isEmpty()) fails.add(nm + " uzun ad: " + why);
+					YoldaDeckFragment.songForTest = null;
+				}
 				if (!k[0].equals("800x384")) continue;
 				YoldaDeckFragment.songForTest = new String[]{"Gesi Bağları", "Barış Manço"};
 				me.aap.fermata.ui.view.YoldaRail.songForTest = "Gesi Bağları";

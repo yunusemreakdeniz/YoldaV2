@@ -4253,11 +4253,16 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		TextView ti = fitText(ctx, 18, 13, 1, true, K_TEXT, c.title(), YoldaDeck.shortName(c));
 		ti.setIncludeFontPadding(false);
 		legible(ti);
+		ti.setTag("ad");
+		ti.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { // sığmayan ad küçülünce yanındakilerle boyu tutmuyordu
+			if ((r - l) != (or - ol)) v.post(this::evenRowNames);
+		});
 		tx.addView(ti, new LinearLayout.LayoutParams(-1, Math.round(ti.getTextSize() * 1.35f)));
 		Glance g = YoldaDeck.RESUME.equals(c.type()) ? wideGlance(ctx, c, lk) : null;
 		TextView sub = (g != null) ? fitText(ctx, 13.5f, 11, 1, false, K_SUB, g.big(), g.l1(), "") : tileSub(ctx, c, lk, 13.5f);
 		sub.setIncludeFontPadding(false);
 		legible(sub);
+		sub.setTag("alt");
 		tx.addView(sub, new LinearLayout.LayoutParams(-1, Math.round(sub.getTextSize() * 1.45f)));
 		f.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
 		if (slim) return f;
@@ -4275,6 +4280,14 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		go.setImageTintList(ColorStateList.valueOf(0x99FFFFFF));
 		f.addView(go, new LinearLayout.LayoutParams(dp(20), dp(20)));
 		return f;
+	}
+
+	/** Sağ camın satırları: adlar bir boyda, alt yazılar bir boyda. */
+	private void evenRowNames() {
+		if ((oneRight == null) || !isAdded()) return;
+		float sp = getResources().getDisplayMetrics().scaledDensity;
+		me.aap.fermata.ui.view.YoldaFitText.even(oneRight, "ad", 14.5f * sp);
+		me.aap.fermata.ui.view.YoldaFitText.even(oneRight, "alt", 12 * sp);
 	}
 
 	/** Satırın resmi: son şarkının kapağı, son kanalın logosu, ilk podcastin kapağı (yoksa null: kartın simgesi). */
@@ -4870,7 +4883,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			phProgress.setTimes(side);
 			phProgress.setLine(side ? .36f : .5f, dp(side ? 16 : 2), dp(4));
 		}
-		phNowTitle.setTextSize(song ? 25 : 20);
+		// kapağın yanında yer dar, altı boş: uzun ad "Never Gonna" diye bitmesin, ikinci satıra iner
+		YoldaKit.shrinkBase(phNowTitle, song ? 25 : 20, (song && !side) ? 2 : 1);
 		phNowTag.setTextSize(song ? 17 : 14);
 		phNowTexts.setPadding(dp((song && !side) ? 6 : 0), dp(6), 0, dp(6));
 		root.post(this::sizeOneCover);
