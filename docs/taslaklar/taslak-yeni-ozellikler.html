@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Yolda · yeni özellik taslakları</title>
+<style>
+:root{--bg1:#2a1b2e;--bg2:#5a2a3a;--glass:rgba(255,255,255,.08);--line:rgba(255,255,255,.14);--t:#fff;--t2:rgba(255,255,255,.62);--acc:#b98cff;--ok:#6fd8a0;--warn:#ffc46b}
+*{box-sizing:border-box}body{margin:0;background:#111;color:var(--t);font:14px/1.35 Roboto,system-ui,sans-serif;padding:28px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:34px 0 6px}.note{color:#aaa;max-width:900px;margin:0 0 14px}
+.row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:360px;height:740px;border-radius:28px;background:#0d0f14;padding:16px;overflow:hidden;position:relative}
+.car{width:800px;height:480px;border-radius:14px;background:linear-gradient(160deg,var(--bg1),var(--bg2) 60%,#2b2350);padding:14px;display:flex;gap:14px;overflow:hidden}
+.lbl{font-size:12px;color:#888;margin:6px 0}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:22px;padding:14px}
+.cap{font-size:11px;letter-spacing:.12em;color:var(--t2);text-transform:uppercase;font-weight:700}
+.big{font-size:20px;font-weight:700}.sub{color:var(--t2);font-size:12px}
+.btn{height:52px;border-radius:26px;background:rgba(255,255,255,.1);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;padding:0 16px}
+.btn.pri{background:#f3eef3;color:#222}.round{width:56px;height:56px;border-radius:50%;padding:0}
+.chip{height:48px;border-radius:24px;background:rgba(255,255,255,.08);border:1px solid var(--line);display:inline-flex;align-items:center;gap:8px;padding:0 14px;font-weight:600;white-space:nowrap}
+.chip.on{background:#f3eef3;color:#222}
+.side{width:150px;display:flex;flex-direction:column;gap:10px}.side .btn{height:44px;justify-content:flex-start;font-size:13px}
+.main{flex:1;display:flex;flex-direction:column;gap:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:rgba(255,196,107,.18);color:var(--warn);font-weight:700}
+.live{color:#ff6b6b;font-weight:700;font-size:11px}
+.tog{display:flex;align-items:center;justify-content:space-between;height:56px;border-bottom:1px solid var(--line);font-weight:600}
+.sw{width:46px;height:26px;border-radius:13px;background:var(--acc);position:relative}.sw:after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.sw.off{background:#555}.sw.off:after{right:auto;left:3px}
+.opt{border:2px solid #444;border-radius:12px;padding:10px 14px;margin:8px 0;max-width:900px;color:#ccc}.opt b{color:#fff}.rec{border-color:var(--acc)}
+</style></head><body>
+<h1>Yolda · 6. madde yeni özellik taslakları</h1>
+<p class="note">Üç öneri var, her biri ayrı onaylanabilir. Telefon 360 dp, araç 800×480 @160 boyutunda çizildi. Kurallar korundu: geri düğmesi yok, sol şerit yok, yüzen kabuk yok, kartta en çok iki alt düğme.</p>
+
+<h2>A · Kumanda: TV çalarken kanal değiştirme</h2>
+<p class="note">Araçta TV çalarken kumandadaki ⏮ ⏭ düğmeleri <b>önceki / sonraki kanal</b> olur, düğme altında kanal adı yazar. Altına favori kanallar için yatay bir şerit eklenir. Bu şeritteki kanala tek dokunuşla geçilir. Müzik ve video çalarken bugünkü davranış değişmez.</p>
+<div class="row"><div><div class="lbl">Telefon · Araç kumandası (TV çalıyor)</div>
+<div class="phone">
+ <div style="display:flex;justify-content:space-between;align-items:center"><div><div class="big">Araç kumandası</div><div class="sub">Araç ekranına bağlı</div></div><div class="chip">▯ Telefon</div></div>
+ <div class="card" style="margin-top:14px">
+  <div class="cap">Araçta çalıyor</div>
+  <div style="display:flex;gap:12px;align-items:center;margin:10px 0"><div class="btn round">▭</div><div style="flex:1"><div class="big" style="font-size:16px">TRT 1</div><div class="sub"><span class="live">● CANLI</span> · Kanal 1 / 24</div></div><div class="btn round" style="width:44px;height:44px">★</div></div>
+  <div style="display:flex;justify-content:space-around;align-items:flex-start;margin-top:6px">
+   <div style="text-align:center"><div class="btn round">⏮</div><div class="sub" style="margin-top:4px">TRT Haber</div></div>
+   <div style="text-align:center"><div class="btn round pri" style="width:64px;height:64px">⏸</div></div>
+   <div style="text-align:center"><div class="btn round">⏭</div><div class="sub" style="margin-top:4px">ATV</div></div>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><div class="chip">🔉 −</div><div class="sub">Ses %33</div><div class="chip">🔊 +</div></div>
+ </div>
+ <div class="cap" style="margin:16px 0 8px">Favori kanallar</div>
+ <div style="display:flex;gap:8px;overflow:hidden"><div class="chip on">TRT 1</div><div class="chip">TRT Haber</div><div class="chip">ATV</div><div class="chip">Kanal D</div></div>
+ <div style="display:flex;gap:6px;margin-top:18px"><div class="chip">Müzik</div><div class="chip">Video</div><div class="chip on">TV</div><div class="chip">Yol</div></div>
+</div></div></div>
+
+<h2>B · Çevrimdışı önbellek</h2>
+<p class="note">İnternet yokken hava, döviz, ezan, haber ve spor kartları boş kalmaz. Son alınan veri gösterilir, başlıktaki canlı etiketin yerinde sarı <span class="tag">ÇEVRİMDIŞI · 14:05</span> yazar. Ağ geri gelince etiket kendiliğinden kalkar. Bu öneri yeni ekran eklemiyor, yalnız etiket değişiyor.</p>
+<div class="row"><div><div class="lbl">Araç · Kartlar (ağ yok)</div>
+<div class="car">
+ <div class="side"><div class="big" style="font-size:26px">18:21</div><div class="sub">Cumartesi, 12 Aralık</div><div class="btn">⌂ Eve git</div><div class="btn">▣ İşe git</div><div class="btn">⛽ Benzinlik</div><div class="btn">P Otopark</div></div>
+ <div class="main"><div><div class="big">Kartlar</div><div class="sub">Ağ yok · son veriler gösteriliyor</div></div>
+  <div class="grid2">
+   <div class="card"><div style="display:flex;justify-content:space-between"><div class="cap">Hava</div><span class="tag">ÇEVRİMDIŞI · 14:05</span></div><div class="big" style="font-size:30px;margin:8px 0">8° <span class="sub">Açık</span></div><div class="sub">En yüksek 11° · en düşük 3°</div></div>
+   <div class="card"><div style="display:flex;justify-content:space-between"><div class="cap">Döviz</div><span class="tag">ÇEVRİMDIŞI · 13:50</span></div><div style="margin:8px 0;font-weight:700">$ 42,18 &nbsp; € 49,30 &nbsp; gr 4.120</div><div class="sub">Değerler ağ gelince yenilenir</div></div>
+   <div class="card"><div style="display:flex;justify-content:space-between"><div class="cap">Ezan vakti</div><span class="tag">ÇEVRİMDIŞI · DÜN</span></div><div class="big" style="margin:8px 0">Yatsı 19:06</div><div class="sub">Günün vakitleri önceden kayıtlı</div></div>
+   <div class="card"><div style="display:flex;justify-content:space-between"><div class="cap">Spor</div><span class="tag">ÇEVRİMDIŞI · 17:55</span></div><div style="margin:8px 0;font-weight:700">Eyüpspor 0 – 4 Galatasaray</div><div class="sub">Son maç · 12 Ara</div></div>
+  </div></div>
+</div></div></div>
+
+<h2>C · "Eve gidiyorum" senaryosu</h2>
+<p class="note">"Hey Yolda, eve gidiyorum" dendiğinde ya da Eve git'e uzun basıldığında tek ekranlık bir onay açılır. Seçili adımlar sırayla çalışır: eve rota açılır, son çalan devam eder, seçilen kişiye "Yoldayım, yaklaşık 25 dk'da evdeyim" mesajı gider. Süre OSRM'den alınır. Seçimler hatırlanır. Mesaj adımı varsayılan olarak <b>kapalı</b>dır, mesaj kullanıcı onay vermeden gönderilmez.</p>
+<div class="row"><div><div class="lbl">Araç · onay ekranı</div>
+<div class="car">
+ <div class="side"><div class="big" style="font-size:26px">18:21</div><div class="sub">Cumartesi, 12 Aralık</div><div class="btn">⌂ Eve git</div><div class="btn">▣ İşe git</div></div>
+ <div class="main"><div><div class="big">Eve gidiyorum</div><div class="sub">Ev · 18 km · yaklaşık 25 dk</div></div>
+  <div class="card" style="padding:4px 18px">
+   <div class="tog"><span>⌂ &nbsp;Eve rota aç</span><div class="sw"></div></div>
+   <div class="tog"><span>♫ &nbsp;Son çalanı sürdür · <span class="sub">TRT FM</span></span><div class="sw"></div></div>
+   <div class="tog" style="border:0"><span>✉ &nbsp;Mesaj gönder · <span class="sub">Annem: "Yoldayım, ~25 dk'da evdeyim"</span></span><div class="sw off"></div></div>
+  </div>
+  <div style="display:flex;gap:12px;margin-top:auto"><div class="btn pri" style="flex:1">▶ Başlat</div><div class="btn" style="width:180px">Yalnız rota</div></div>
+ </div>
+</div></div>
+<div><div class="lbl">Telefon · aynı ekran</div>
+<div class="phone" style="background:linear-gradient(160deg,var(--bg1),var(--bg2) 60%,#2b2350)">
+ <div class="big">Eve gidiyorum</div><div class="sub">Ev · 18 km · yaklaşık 25 dk</div>
+ <div class="card" style="padding:4px 16px;margin-top:16px">
+  <div class="tog"><span>⌂ Eve rota aç</span><div class="sw"></div></div>
+  <div class="tog"><span>♫ Son çalanı sürdür</span><div class="sw"></div></div>
+  <div class="tog" style="border:0"><span>✉ Mesaj gönder</span><div class="sw off"></div></div>
+ </div>
+ <div class="sub" style="margin:10px 4px">Mesaj: Annem · "Yoldayım, ~25 dk'da evdeyim"</div>
+ <div class="btn pri" style="margin-top:20px">▶ Başlat</div><div class="btn" style="margin-top:10px">Yalnız rota</div>
+</div></div></div>
+
+<h2>Önerim</h2>
+<div class="opt rec"><b>Önce B (çevrimdışı önbellek)</b>: Görünüm değişikliği yalnız bir etiketten ibaret, risk en düşük. Tünelde ve kırsalda boş kart sorununu çözer.</div>
+<div class="opt"><b>Sonra A (kanal değiştirme)</b>: Kumandada zaten olan düğmeleri kullanıyor. Araçta doğrulanması gerekiyor.</div>
+<div class="opt"><b>C en son</b>: Mesaj gönderme izni ve kişi seçimi gerektiriyor. Kapsamı en büyük olan bu.</div>
+</body></html>

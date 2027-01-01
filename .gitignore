@@ -20,3 +20,6 @@ build-custom.gradle
 # Hey Yolda ses modeli derlemede indirilir (depoya konmaz)
 fermata/src/main/assets/vosk-tr.zip
 fermata/src/androidTest/assets/*.wav
+
+# Eski yazışma dökümü: başka projeleri de anlatıyor, herkese açık depoya konmaz
+docs/oturumlar/
