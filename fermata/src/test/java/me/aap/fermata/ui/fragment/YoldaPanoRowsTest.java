@@ -40,6 +40,7 @@ public class YoldaPanoRowsTest {
 	public void kisaYazilarHerKartta() {
 		for (YoldaDeck.Card c : new YoldaDeck().cards()) {
 			assertTrue(c.type(), YoldaDeck.shortNote(c.type()).length() <= 16);
+			if (YoldaDeck.RESUME.equals(c.type())) assertTrue("640x480: satır boş kalıyordu", YoldaDeck.tinyNote(c.type()).length() <= 9);
 			assertTrue(c.type(), YoldaDeck.shortName(c).length() <= 11);
 		}
 	}

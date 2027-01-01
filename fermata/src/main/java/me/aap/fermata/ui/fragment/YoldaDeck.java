@@ -271,6 +271,7 @@ public final class YoldaDeck {
 			case TV -> "Kanallar";
 			case RADIO -> "Radyolar";
 			case MEDIA -> "Videolar";
+			case RESUME -> "Geçmiş";
 			case FAVS -> "Listen";
 			case PRAYER -> "Vakitler";
 			case QUICKMSG -> "Hazır";
