@@ -328,6 +328,27 @@ public final class YoldaStage extends FrameLayout {
 		return (r.left + tag.getPaddingLeft() + tag.getLayout().getLineMax(0) > right) ? -1 : r.exactCenterY() - reel.getTop();
 	}
 
+	/** Buzlu bölüm adın bittiği yere kadar tam, sonra söner; resmin yüz kısmı açık kalsın diye enin yarısını pek geçmez. */
+	static float frostEnd(float words, float w) {
+		return Math.max(w * .42f, Math.min(words, w * .62f));
+	}
+
+	/** Adın sağ kenarı (sahnenin solundan, px); henüz yerleşmediyse 0. */
+	private float wordsEnd() {
+		if ((titleW <= 0) || (title.getWidth() <= 0)) return 0;
+		android.graphics.Rect r = new android.graphics.Rect(0, 0, title.getWidth(), title.getHeight());
+		offsetDescendantRectToMyCoords(title, r);
+		return r.left + Math.min(titleW, title.getWidth());
+	}
+
+	/** Kartta düğmeler sahnenin dışında, yazının hemen altında: orası da buzlanır (px; yer yoksa çok büyük). */
+	private float underWords() {
+		if (!bare || (texts.getHeight() <= 0)) return Float.MAX_VALUE;
+		android.graphics.Rect r = new android.graphics.Rect(0, 0, texts.getWidth(), texts.getHeight());
+		offsetDescendantRectToMyCoords(texts, r);
+		return (getHeight() - r.bottom < dp(48)) ? Float.MAX_VALUE : (r.bottom + dp(4));
+	}
+
 	private float dotX = -1, dotY = -1;
 
 	/** Test: çizilen sayfa noktaları adın ya da alt yazının üstüne binmiyor. */
@@ -470,7 +491,7 @@ public final class YoldaStage extends FrameLayout {
 			f.c1 = t[0];
 			f.c2 = t[1];
 			if ((kind == COVERS) || (kind == CINEMA)) f.blur = Bitmap.createScaledBitmap(s, 72, 72, true); // iki kez yumuşar: ucuz bulanıklık
-			if ((kind == CINEMA) && !bare) f.blur = Bitmap.createScaledBitmap(f.blur, 288, 288, true); // birleşik boyada büyütülünce kare kare görünüyordu
+			if (kind == CINEMA) f.blur = Bitmap.createScaledBitmap(f.blur, 288, 288, true); // birleşik boyada büyütülünce kare kare görünüyordu
 		} catch (Throwable ignore) { // renk okunamazsa kendi rengi kalır
 		}
 		reel.invalidate();
@@ -734,11 +755,17 @@ public final class YoldaStage extends FrameLayout {
 					mb.setScale(a.pic.getWidth() / (float) a.blur.getWidth(), a.pic.getHeight() / (float) a.blur.getHeight());
 					mb.postConcat(m);
 					soft.setLocalMatrix(mb);
-					Shader mask = wide ? new LinearGradient(x + w * .42f, 0, x + w * .68f, 0, 0xFF000000, 0, Shader.TileMode.CLAMP)
+					float e = frostEnd(wordsEnd(), w);
+					Shader mask = wide ? new LinearGradient(x + e, 0, x + e + w * .2f, 0, 0xFF000000, 0, Shader.TileMode.CLAMP)
 							: new LinearGradient(0, fh * .34f, 0, fh * .58f, 0, 0xFF000000, Shader.TileMode.CLAMP);
 					if (!wide) mask = new ComposeShader(mask, new LinearGradient(0, fh * .62f, 0, fh, 0xFF000000, 0, Shader.TileMode.CLAMP), PorterDuff.Mode.DST_IN);
 					p.setShader(new ComposeShader(soft, mask, PorterDuff.Mode.DST_IN));
 					c.drawRect(x, 0, x + w, fh, p);
+					float b = underWords();
+					if (wide && (b > fh * .4f) && (b < fh)) { // düğmelerin arkası da: resmin alt yazısı simgelere karışıyordu
+						p.setShader(new ComposeShader(soft, new LinearGradient(0, b - dp(14), 0, b + dp(6), 0, 0xFF000000, Shader.TileMode.CLAMP), PorterDuff.Mode.DST_IN));
+						c.drawRect(x, b - dp(14), x + w, fh, p);
+					}
 				}
 			}
 			p.setShader(null);

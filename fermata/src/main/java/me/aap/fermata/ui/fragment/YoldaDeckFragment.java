@@ -11837,7 +11837,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 				sub.setMaxLines(3);
 				sub.setLayoutParams(new LinearLayout.LayoutParams(sceneTextW(fz), -2));
 				shrinkSub(sub, sceneTextW(fz), cardH - dp(2 * fz.pad() + fz.chip() + 8 + 16) - (sp.acts.isEmpty() ? 0 : (primaryH(ctx, fz) + dp(10))));
-			} else if (flat || !sceneUnder(sp.body, !sp.acts.isEmpty(), sub, fz, ctx)) s.power(0.12f); // satırlar ve kutular bütün eni kullanır: çizim yazıların arkasında karışıklık yapıyordu
+			} else if (flat || !sceneUnder(sp.body, !sp.acts.isEmpty(), sub, fz, ctx)) s.power(0); // satırlar ve kutular bütün eni kullanır: kısık çizim de satırların arkasında leke gibi duruyordu
 			return -1;
 		}
 		s.power(1f);
@@ -12064,7 +12064,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (!editing) head.addView(radarSwitch(ctx), switchLp()); // Açık / Kapalı: kartın içinde, başlığın sağında
 		}
 		if ((cardScene != null) && !wideCard() && !fz.row() && !editing && (cardW <= cardH * 1.35f) && (YoldaDeck.RADAR.equals(c.type()) || YoldaDeck.ADD.equals(c.type()))
-				&& !sceneUnder(null, YoldaDeck.RADAR.equals(c.type()), sub, fz, ctx)) cardScene.power(.12f); // şablonsuz kartlar
+				&& !sceneUnder(null, YoldaDeck.RADAR.equals(c.type()), sub, fz, ctx)) cardScene.power(0); // şablonsuz kartlar
 		if (fz.row()) { // tek satır: düğme(ler) başlığın sağında, dikeyde ortada
 			v.setGravity(Gravity.CENTER_VERTICAL);
 			if (editing) {

@@ -46,6 +46,14 @@ public class YoldaMapAreaTest {
 		assertEquals(.02f, YoldaNowPlaying.labelAir(50, 84, 72, 16), 0);
 	}
 
+	/** YouTube kartı: resmin kendi yazısı adın arkasından okunmasın, buz adın bittiği yere kadar sürer. */
+	@Test
+	public void buzAdinSonunaKadar() {
+		assertEquals("kısa ad", 420, YoldaStage.frostEnd(300, 1000), .1f);
+		assertEquals(560, YoldaStage.frostEnd(560, 1000), .1f);
+		assertEquals("yüz açık kalır", 620, YoldaStage.frostEnd(900, 1000), .1f);
+	}
+
 	@Test
 	public void bolgeSinirinIcinde() {
 		for (double lat : new double[]{36, 38.4, 41, 42})

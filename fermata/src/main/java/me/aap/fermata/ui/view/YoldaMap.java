@@ -60,6 +60,10 @@ public final class YoldaMap extends View {
 		/** Soluk çizilen başka yol seçeneğine dokunuldu. */
 		default void onRoute(YoldaRoute.Plan p) {
 		}
+
+		/** Yoldaki radar levhasına ya da yol çalışması işaretine dokunuldu. */
+		default void onSign(String about) {
+		}
 	}
 
 	/** Haritada hep duran kayıtlı yer; {@code dest}: yol tarifine verilecek adres. */
@@ -317,6 +321,11 @@ public final class YoldaMap extends View {
 					YoldaMap.this.events.onMark(k);
 					return true;
 				}
+				String about = picking ? null : signAt(e.getX(), e.getY());
+				if (about != null) {
+					YoldaMap.this.events.onSign(about);
+					return true;
+				}
 				YoldaRoute.Plan p = picking ? null : altAt(e.getX(), e.getY());
 				if (p != null) {
 					YoldaMap.this.events.onRoute(p);
@@ -331,6 +340,46 @@ public final class YoldaMap extends View {
 				return (l != null) || picking;
 			}
 		});
+	}
+
+	/** Dokunulan yerdeki radar ya da yol çalışmasının anlatımı; süre baloncuğunun altındaki işaret dokunulmaz. */
+	@Nullable
+	private String signAt(float x, float y) {
+		if ((main == null) || inside(tags, x, y, 0) || inside(under, x, y, 0)) return null;
+		String s = null;
+		float best = 24 * d;
+		int at = driving ? (int) passed : 0;
+		for (YoldaRoute.Cam k : main.plan.cams()) {
+			if (k.at() < at) continue;
+			screen(wx(k.cam().lon()), wy(k.cam().lat()));
+			float r = (float) Math.hypot(p2[0] - x, p2[1] - y);
+			if (r >= best) continue;
+			best = r;
+			s = YoldaRoute.camText(k, at);
+		}
+		for (YoldaRoute.Jam j : main.plan.jams()) {
+			if (j.why().isEmpty() || (j.from() < at)) continue;
+			double[] q = YoldaRoute.at(main.plan, j.from());
+			screen(wx(q[1]), wy(q[0]));
+			float r = (float) Math.hypot(p2[0] - x, p2[1] - y);
+			if (r >= best) continue;
+			best = r;
+			s = YoldaRoute.jamText(j, at);
+		}
+		return s;
+	}
+
+	/** Test: dokunulabilen ilk radarın yeri (px); yoksa null. */
+	@Nullable
+	public float[] camForTest() {
+		if (main == null) return null;
+		matrix();
+		for (YoldaRoute.Cam k : main.plan.cams()) {
+			screen(wx(k.cam().lon()), wy(k.cam().lat()));
+			float x = p2[0], y = p2[1];
+			if (!off(0) && (signAt(x, y) != null)) return new float[]{x + il, y + it};
+		}
+		return null;
 	}
 
 	// ---- tam ekran ----

@@ -2528,6 +2528,24 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(4500);
 				navShot(nm + "_3onizleme", "PREVIEW", fails);
+				float[] cam = onMain(a -> nav(a).mapForTest().camForTest()); // radara dokununca ne olduğu yazar
+				if (cam != null) {
+					onMain(a -> {
+						View m = nav(a).mapForTest();
+						long t0 = android.os.SystemClock.uptimeMillis();
+						for (int act : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) {
+							android.view.MotionEvent e = android.view.MotionEvent.obtain(t0, t0 + 40, act, cam[0], cam[1], 0);
+							m.dispatchTouchEvent(e);
+							e.recycle();
+						}
+						return null;
+					});
+					android.os.SystemClock.sleep(700);
+					String said = onMain(a -> nav(a).signForTest);
+					if ((said == null) || !said.contains("sonra")) fails.add(nm + ": radara dokununca bilgi çıkmadı (" + said + ")");
+					navShot(nm + "_3isaret", "PREVIEW", fails);
+					android.os.SystemClock.sleep(2200);
+				}
 				String tag = onMain(a -> { // her yolun süresi haritada, üst üste binmeden; dokununca o yol seçilir
 					me.aap.fermata.ui.view.YoldaMap m = nav(a).mapForTest();
 					List<float[]> g = new ArrayList<>(m.tagsForTest());

@@ -148,6 +148,14 @@ public class YoldaRouteTest {
 		assertTrue(YoldaGuide.lateWorth(1500, 14_400));
 	}
 
+	/** Haritada dokunulan işaretin yazısı. */
+	@Test
+	public void isaretYazisi() {
+		assertEquals("Radar, sınır 50 · 800 m sonra", YoldaRoute.camText(new YoldaRoute.Cam(new YoldaRadarCore.Cam(1, 0, 0, 50, -1, 'r'), 1000), 200));
+		assertEquals("Ortalama hız denetimi · 1,7 km sonra", YoldaRoute.camText(new YoldaRoute.Cam(new YoldaRadarCore.Cam(1, 0, 0, 0, -1, 'a'), 1700), 0));
+		assertEquals("Yol çalışması, +4 dk · 360 m sonra", YoldaRoute.jamText(new YoldaRoute.Jam(360, 900, 2, 240, YoldaRoute.WORK), 0));
+	}
+
 	/** "Yolda kaç radar var": geçilenler sayılmaz, sıradaki en yakın olandır. */
 	@Test
 	public void kalanRadarlar() {

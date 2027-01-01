@@ -144,6 +144,17 @@ public final class YoldaRoute {
 		return n.substring(0, 1).toUpperCase(new java.util.Locale("tr")) + n.substring(1) + ", " + dist(s.to() - at) + " daha";
 	}
 
+	/** Haritada dokunulan radar: "Radar, sınır 50 · 1,7 km sonra". */
+	public static String camText(Cam c, int at) {
+		return ((c.cam().kind() == 'a') ? "Ortalama hız denetimi" : c.cam().label()) + ((c.cam().limit() > 0) ? (", sınır " + c.cam().limit()) : "")
+				+ " · " + dist(Math.max(0, c.at() - at)) + " sonra";
+	}
+
+	/** Haritada dokunulan yol çalışması ya da kapalı yol: "Yol çalışması, +4 dk · 360 m sonra". */
+	public static String jamText(Jam j, int at) {
+		return slowShort(new Slow(j.from(), j.to(), j.delay(), j.why())) + " · " + dist(Math.max(0, j.from() - at)) + " sonra";
+	}
+
 	/** Yolun üstündeki radar: kaç metrede. */
 	public record Cam(YoldaRadarCore.Cam cam, int at) {
 	}

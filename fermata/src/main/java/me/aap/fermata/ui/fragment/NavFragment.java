@@ -721,6 +721,12 @@ public class NavFragment extends MainActivityFragment {
 			public void onRoute(YoldaRoute.Plan p) {
 				if ((mode == Mode.PREVIEW) && (plans != null) && plans.contains(p)) choose(plans.indexOf(p));
 			}
+
+			@Override
+			public void onSign(String about) {
+				signForTest = about;
+				YoldaStyle.toast(ctx, about);
+			}
 		});
 		map.setTag(YoldaStyle.DRIVE_MAP);
 		root.addView(map, new FrameLayout.LayoutParams(-1, -1, Gravity.TOP | Gravity.LEFT));
@@ -4468,6 +4474,9 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private static boolean pendingShare;
+
+	/** Test: dokunulan son işaretin yazısı. */
+	String signForTest;
 
 	/** "Varışımı paylaş": mesaj hazırlanır, kime gideceğini kullanıcı ekrandan seçer. Söylenecek yanıtı döndürür. */
 	static String voiceShare(MainActivityDelegate a) {
