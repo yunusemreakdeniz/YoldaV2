@@ -68,4 +68,15 @@ public class YoldaMapAreaTest {
 		assertEquals("50 km artık yok", 40, a.km());
 		assertNull(YoldaMapArea.old(new File(root, "yok"), 25, 5, 7));
 	}
+
+	/** Uzağa kayan süre baloncuğu yoluna bağlanır, yolunun üstünde duran bağlanmaz. */
+	@Test
+	public void baloncukCizgisi() {
+		float[] r = {100, 100, 180, 128};
+		org.junit.Assert.assertNull(YoldaMap.leader(r, 140, 114, 12));
+		org.junit.Assert.assertNull(YoldaMap.leader(r, 140, 138, 12));
+		org.junit.Assert.assertArrayEquals(new float[]{166, 114}, YoldaMap.leader(r, 260, 150, 12), .01f);
+		org.junit.Assert.assertArrayEquals(new float[]{114, 114}, YoldaMap.leader(r, 40, 114, 12), .01f);
+		org.junit.Assert.assertArrayEquals(new float[]{150, 114}, YoldaMap.leader(r, 150, 200, 12), .01f);
+	}
 }

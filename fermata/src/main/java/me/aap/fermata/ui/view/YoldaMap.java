@@ -829,7 +829,17 @@ public final class YoldaMap extends View {
 	/** Önizlemede yolların süre baloncukları: her biri kendi yolunun ötekilerden ayrıldığı yerde (dokununca o yol seçilir). */
 	private final List<float[]> tags = new ArrayList<>();
 	private final List<YoldaRoute.Plan> tagged = new ArrayList<>();
-	private final Paint tagInk = new Paint(Paint.ANTI_ALIAS_FLAG);
+	private final List<String> texts = new ArrayList<>();
+	private final Paint tagInk = new Paint(Paint.ANTI_ALIAS_FLAG), leadInk = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+	/** Baloncuktan yolundaki {@code x, y} noktasına çizginin başı; baloncuk o noktaya {@code near} kadar yakınsa null. */
+	@Nullable
+	static float[] leader(float[] r, float x, float y, float near) {
+		float cx = Math.max(r[0], Math.min(r[2], x)), cy = Math.max(r[1], Math.min(r[3], y));
+		if (Math.hypot(x - cx, y - cy) <= near) return null;
+		float in = (r[3] - r[1]) / 2; // yuvarlak uçların dışından başlamasın
+		return new float[]{Math.max(r[0] + in, Math.min(r[2] - in, x)), (r[1] + r[3]) / 2};
+	}
 
 	/** {@code n} yolunun, {@code rest} yollarına en uzak noktası; uçlardan %12 içeride. Uzun yolda seyrek bakılır. */
 	private static int apart(Line n, Line main, List<Line> rest) {
@@ -863,6 +873,7 @@ public final class YoldaMap extends View {
 	private void tags(Canvas c) {
 		tags.clear();
 		tagged.clear();
+		texts.clear();
 		if (driving || (main == null) || alts.isEmpty()) return;
 		List<Line> all = new ArrayList<>(alts);
 		all.add(main); // seçili yolunki en üstte
@@ -874,6 +885,7 @@ public final class YoldaMap extends View {
 		tagInk.setTextSize(15 * d);
 		tagInk.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
 		tagInk.setTextAlign(Paint.Align.CENTER);
+		List<float[]> ends = new ArrayList<>();
 		for (int i = all.size() - 1; i >= 0; i--) { // yer önce seçili yolun
 			Line n = all.get(i);
 			if (n.tag < 0) n.tag = apart(n, main, all);
@@ -882,11 +894,32 @@ public final class YoldaMap extends View {
 			String s = YoldaRoute.time(n.plan.seconds()) + ((paid && free && n.plan.paid()) ? " ₺" : "");
 			float w = tagInk.measureText(s) / 2 + 11 * d, h = 14 * d, x = p2[0], y = p2[1];
 			float[] at = clear(tags, x, y, w, h, 4 * d, fitTop * .4f, aw(), ah() - Math.max(0, fitBottom - 14 * d));
-			x = at[0];
-			y = at[1];
-			tags.add(new float[]{x - w, y - h, x + w, y + h});
+			tags.add(new float[]{at[0] - w, at[1] - h, at[0] + w, at[1] + h});
 			tagged.add(n.plan);
-			boolean on = n == main;
+			ends.add(new float[]{x, y});
+			texts.add(s);
+		}
+		for (int i = 0; i < tags.size(); i++) { // yer bulamayıp uzağa kayan baloncuk ince bir çizgiyle kendi yoluna bağlanır
+			float[] e = ends.get(i), from = leader(tags.get(i), e[0], e[1], 12 * d);
+			if (from == null) continue;
+			leadInk.setStyle(Paint.Style.STROKE);
+			leadInk.setStrokeCap(Paint.Cap.ROUND);
+			leadInk.setColor(0xB3000000);
+			leadInk.setStrokeWidth(4 * d);
+			c.drawLine(from[0], from[1], e[0], e[1], leadInk);
+			leadInk.setColor(0xFFF2F4F7);
+			leadInk.setStrokeWidth(1.8f * d);
+			c.drawLine(from[0], from[1], e[0], e[1], leadInk);
+			fill.setColor(0xB3000000);
+			c.drawCircle(e[0], e[1], 5 * d, fill);
+			fill.setColor(0xFFF2F4F7);
+			c.drawCircle(e[0], e[1], 3.6f * d, fill);
+		}
+		for (int i = 0; i < tags.size(); i++) {
+			float[] r = tags.get(i);
+			float x = (r[0] + r[2]) / 2, y = (r[1] + r[3]) / 2, w = (r[2] - r[0]) / 2, h = (r[3] - r[1]) / 2;
+			String s = texts.get(i);
+			boolean on = tagged.get(i) == main.plan;
 			fill.setColor(0x59000000);
 			c.drawRoundRect(x - w - d, y - h + d, x + w + d, y + h + 2.5f * d, h, h, fill);
 			fill.setColor(on ? 0xFFFFFFFF : 0xF02A2F36);

@@ -8,7 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(492, "1 Ocak", List.of("Yol seçerken süresi aynı iki yol ayırt edilebiliyor: altında ana yolu ya da uzunluğu yazar", "Park kartında yeni park edince \"0 dk önce\" yerine \"az önce\" yazar",
+			new Note(492, "1 Ocak", List.of("Yol seçerken süresi aynı iki yol ayırt edilebiliyor: altında ana yolu ya da uzunluğu yazar",
+					"Yol önizlemesinde kendi yolundan uzağa kayan süre baloncuğu ince bir çizgiyle yoluna bağlanır", "Park kartında yeni park edince \"0 dk önce\" yerine \"az önce\" yazar",
 					"Kareye yakın ekranlarda YouTube kartının noktaları başlığa, deprem ve park işaretleri yazıya binmiyor",
 					"Kapağın yanında uzun şarkı adı yarım kalmıyor, ikinci satıra iniyor; sağdaki kart adları aynı boyda")),
 			new Note(491, "1 Ocak", List.of("Akaryakıt fiyatı bulunduğun ilçenin: listede başka ilçe (İstanbul'da hep Adalar) seçiliyordu, İstanbul'un Avrupa yakası hiç sorulmuyordu",
