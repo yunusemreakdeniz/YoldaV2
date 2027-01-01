@@ -388,6 +388,7 @@ public final class YoldaMap extends View {
 
 	/** Bilgi işaretin yanında iki satırlık baloncukta: ekranın altındaki yazı "Yola çık" düğmesini ve yolları örtüyordu. */
 	private void note(Canvas c, long now) {
+		float[] was = noteBox;
 		noteBox = null;
 		if (note == null) return;
 		if ((main == null) || (now - noteAt > NOTE_MS)) {
@@ -408,6 +409,7 @@ public final class YoldaMap extends View {
 		x = at[0];
 		y = at[1];
 		noteBox = new float[]{x - w, y - h, x + w, y + h};
+		if (!java.util.Arrays.equals(was, noteBox)) postInvalidateOnAnimation(); // altında kalan süre baloncuğu bir sonraki karede gizlenir
 		fill.setColor(0x59000000);
 		c.drawRoundRect(x - w - d, y - h + d, x + w + d, y + h + 2.5f * d, 18 * d, 18 * d, fill);
 		fill.setColor(0xF52A2F36);
@@ -431,6 +433,11 @@ public final class YoldaMap extends View {
 		return new float[]{Math.max(w + edge, Math.min(right - w - edge, x)), Math.max(h + edge, y - h - gap)};
 	}
 
+	private boolean underNote(float[] r) {
+		float[] b = noteBox;
+		return (note != null) && (b != null) && (r[0] < b[2]) && (r[2] > b[0]) && (r[1] < b[3]) && (r[3] > b[1]);
+	}
+
 	private static boolean meets(List<float[]> boxes, float x, float y, float w, float h) {
 		for (float[] r : boxes) if ((x - w < r[2]) && (x + w > r[0]) && (y - h < r[3]) && (y + h > r[1])) return true;
 		return false;
@@ -444,6 +451,22 @@ public final class YoldaMap extends View {
 		return meets(under, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2) ? ("baloncuk düğmelerin üstünde " + java.util.Arrays.toString(r)) : "";
 	}
 
+	/** Test: dokunulabilen ilk yol çalışmasının yeri (px); yoksa null. */
+	@Nullable
+	public float[] jamForTest() {
+		if (main == null) return null;
+		matrix();
+		for (YoldaRoute.Jam j : main.plan.jams()) {
+			if (j.why().isEmpty()) continue;
+			double[] q = YoldaRoute.at(main.plan, j.from());
+			screen(wx(q[1]), wy(q[0]));
+			float x = p2[0], y = p2[1];
+			String s = (off(0) || behind()) ? null : signAt(x, y);
+			if ((s != null) && !s.contains("adar")) return new float[]{x + il, y + it};
+		}
+		return null;
+	}
+
 	/** Test: dokunulabilen ilk radarın yeri (px); yoksa null. */
 	@Nullable
 	public float[] camForTest() {
@@ -452,7 +475,7 @@ public final class YoldaMap extends View {
 		for (YoldaRoute.Cam k : main.plan.cams()) {
 			screen(wx(k.cam().lon()), wy(k.cam().lat()));
 			float x = p2[0], y = p2[1];
-			if (!off(0) && (signAt(x, y) != null)) return new float[]{x + il, y + it};
+			if (!off(0) && !behind() && (signAt(x, y) != null)) return new float[]{x + il, y + it};
 		}
 		return null;
 	}
@@ -1055,7 +1078,7 @@ public final class YoldaMap extends View {
 		}
 		for (int i = 0; i < tags.size(); i++) { // yer bulamayıp uzağa kayan baloncuk ince bir çizgiyle kendi yoluna bağlanır
 			float[] e = ends.get(i), from = leader(tags.get(i), e[0], e[1], 12 * d);
-			if (from == null) continue;
+			if ((from == null) || underNote(tags.get(i))) continue;
 			leadInk.setStyle(Paint.Style.STROKE);
 			leadInk.setStrokeCap(Paint.Cap.ROUND);
 			leadInk.setColor(0xB3000000);
@@ -1071,6 +1094,7 @@ public final class YoldaMap extends View {
 		}
 		for (int i = 0; i < tags.size(); i++) {
 			float[] r = tags.get(i);
+			if (underNote(r)) continue; // baloncuğun kenarından yarısı görünüyordu; aynı süre alttaki kartta da yazıyor
 			float x = (r[0] + r[2]) / 2, y = (r[1] + r[3]) / 2, w = (r[2] - r[0]) / 2, h = (r[3] - r[1]) / 2;
 			String s = texts.get(i);
 			boolean on = tagged.get(i) == main.plan;

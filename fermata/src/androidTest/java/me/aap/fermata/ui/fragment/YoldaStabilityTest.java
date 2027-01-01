@@ -577,7 +577,15 @@ public class YoldaStabilityTest {
 			return b;
 		});
 		for (int i = 0; i < 3; i++) {
-			boolean moved = Boolean.TRUE.equals(onMain(a -> {
+			boolean moved = false;
+			for (int go = 0; !moved && (go < 3); go++) { // emülatörde bellek azalınca gizli sayfa bilerek boşaltılıyor: yeniden açılıp denenir
+				if (go > 0) {
+					onMain(a -> a.showFragment(R.id.youtube_fragment));
+					waitIdle(4000);
+					onMain(a -> a.showFragment(R.id.home_fragment));
+					waitIdle(300);
+				}
+				moved = Boolean.TRUE.equals(onMain(a -> {
 				var h = me.aap.fermata.ui.view.YoldaTubeInline.host;
 				if ((h == null) || !me.aap.fermata.ui.view.YoldaTubeInline.show(box)) return false;
 				pages.add(h.page());
@@ -588,7 +596,8 @@ public class YoldaStabilityTest {
 					}
 				}
 				return true;
-			}));
+				}));
+			}
 			assertTrue("YouTube sayfası küçük alana taşınabilmeli (tur " + i + ")", moved);
 			waitIdle(1000);
 			onMain(a -> a.showFragment(R.id.youtube_fragment));

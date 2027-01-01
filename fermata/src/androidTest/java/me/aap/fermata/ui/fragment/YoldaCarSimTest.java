@@ -929,6 +929,33 @@ public class YoldaCarSimTest {
 		return max;
 	}
 
+	/** Haritadaki işarete dokunur: bilgi baloncuğu çıkar, düğmelere binmez. İşaret ekranda değilse geçilir. */
+	private void signTap(String nm, String mode, float[] at, List<String> fails) {
+		if (at == null) {
+			Log.i(TAG, nm + ": ekranda dokunulacak işaret yok");
+			return;
+		}
+		onMain(a -> {
+			nav(a).signForTest = null;
+			View m = nav(a).mapForTest();
+			long t0 = android.os.SystemClock.uptimeMillis();
+			for (int act : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) {
+				android.view.MotionEvent e = android.view.MotionEvent.obtain(t0, t0 + 40, act, at[0], at[1], 0);
+				m.dispatchTouchEvent(e);
+				e.recycle();
+			}
+			return null;
+		});
+		android.os.SystemClock.sleep(700);
+		String said = onMain(a -> nav(a).signForTest);
+		if ((said == null) || !said.contains("sonra")) fails.add(nm + ": işarete dokununca bilgi çıkmadı (" + said + ")");
+		String where = onMain(a -> nav(a).mapForTest().noteForTest());
+		if (!where.isEmpty()) fails.add(nm + ": işaret bilgisi: " + where);
+		Log.i(TAG, nm + ": " + said);
+		navShot(nm, mode, fails);
+		android.os.SystemClock.sleep(4200); // baloncuk kalksın
+	}
+
 	/** Pano ve Izgara kutularının hepsi (canlı sahneler) kullanıcının ekranında: yazı yarım kalmaz. */
 	@Test
 	public void kutuSahneleri() {
@@ -2604,26 +2631,8 @@ public class YoldaCarSimTest {
 				});
 				android.os.SystemClock.sleep(4500);
 				navShot(nm + "_3onizleme", "PREVIEW", fails);
-				float[] cam = onMain(a -> nav(a).mapForTest().camForTest()); // radara dokununca ne olduğu yazar
-				if (cam != null) {
-					onMain(a -> {
-						View m = nav(a).mapForTest();
-						long t0 = android.os.SystemClock.uptimeMillis();
-						for (int act : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) {
-							android.view.MotionEvent e = android.view.MotionEvent.obtain(t0, t0 + 40, act, cam[0], cam[1], 0);
-							m.dispatchTouchEvent(e);
-							e.recycle();
-						}
-						return null;
-					});
-					android.os.SystemClock.sleep(700);
-					String said = onMain(a -> nav(a).signForTest);
-					if ((said == null) || !said.contains("sonra")) fails.add(nm + ": radara dokununca bilgi çıkmadı (" + said + ")");
-					String where = onMain(a -> nav(a).mapForTest().noteForTest());
-					if (!where.isEmpty()) fails.add(nm + ": radar bilgisi: " + where);
-					navShot(nm + "_3isaret", "PREVIEW", fails);
-					android.os.SystemClock.sleep(2200);
-				}
+				signTap(nm + "_3isaret", "PREVIEW", onMain(a -> nav(a).mapForTest().camForTest()), fails); // radara dokununca ne olduğu yazar
+				signTap(nm + "_3calisma", "PREVIEW", onMain(a -> nav(a).mapForTest().jamForTest()), fails);
 				String tag = onMain(a -> { // her yolun süresi haritada, üst üste binmeden; dokununca o yol seçilir
 					me.aap.fermata.ui.view.YoldaMap m = nav(a).mapForTest();
 					List<float[]> g = new ArrayList<>(m.tagsForTest());
@@ -2755,6 +2764,8 @@ public class YoldaCarSimTest {
 					android.os.SystemClock.sleep(1000);
 				}
 				navShot(nm + "_4surus", "DRIVE", fails);
+				signTap(nm + "_4isaret", "DRIVE", onMain(a -> nav(a).mapForTest().camForTest()), fails);
+				signTap(nm + "_4calisma", "DRIVE", onMain(a -> nav(a).mapForTest().jamForTest()), fails);
 				onMain(a -> byDesc(nav(a).overForTest(), "Varışını paylaş").performClick());
 				android.os.SystemClock.sleep(1500); // araç yeni yerine kayar
 				navShot(nm + "_4paylas", "DRIVE", fails);
