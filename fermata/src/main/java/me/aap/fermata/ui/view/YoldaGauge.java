@@ -22,7 +22,7 @@ import androidx.annotation.NonNull;
 public final class YoldaGauge extends View {
 	/** Damla, Tüp ve Rozet bu ölçülerde çizilir ve kutuya sığdırılır (dp). */
 	private static final float W = 182, H = 96;
-	private static final int RED = 0xFFFF6B5E, AMBER = 0xFFFFB040;
+	private static final int RED = 0xFFFF3B32, AMBER = 0xFFFF9A33;
 	private final String style;
 	private final float d, radius;
 	private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), tx = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
@@ -85,6 +85,29 @@ public final class YoldaGauge extends View {
 		if (preview || YoldaMotion.still() || !isAttachedToWindow()) shown = target();
 		last = SystemClock.uptimeMillis();
 		invalidate();
+	}
+
+	/** Cama yayılan ışığın gövdesi: koyu zeminli biçimlerde bütün gövde, yalnız çizgi olanlarda çizginin kendisi. */
+	void halo(Canvas c, Paint q, float width) {
+		if (body.isEmpty()) return;
+		boolean line = YoldaMetal.FRAME.equals(style) || YoldaMetal.ARC.equals(style) || (YoldaMetal.TUBE.equals(style) && (limit > 0));
+		c.save();
+		c.translate(ox, oy);
+		c.scale(s, s);
+		q.setStyle(line ? Paint.Style.STROKE : Paint.Style.FILL_AND_STROKE);
+		q.setStrokeWidth(line ? (width * .6f) : width);
+		q.setStrokeCap(Paint.Cap.ROUND);
+		c.drawPath(body, q);
+		if (limit > 0) {
+			q.setStyle(Paint.Style.FILL);
+			c.drawCircle(sx, sy, sr + 3 + width / 2, q);
+		}
+		c.restore();
+	}
+
+	/** Halenin biçimi: gösterge, ölçü ya da levhanın varlığı değişince değişir. */
+	int shape() {
+		return (((getWidth() * 31) + getHeight()) * 31 + style.hashCode()) * 31 + ((limit > 0) ? 1 : 0);
 	}
 
 	/** Yazısı kesilen var mı (testler): en uzun alt yazı ve hız kutuya sığıyor mu. */

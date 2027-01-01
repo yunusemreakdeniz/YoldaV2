@@ -8,7 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(496, "1 Ocak", List.of("Yol seçerken neredeyse aynı olan iki yol iki ayrı seçenek gibi çıkmıyor", "Dar telefonda Sürüş sayfasında hız yazısı sınır levhasına değmiyor",
+			new Note(496, "1 Ocak", List.of("Hız sınırını aşınca sol sütundaki kutu kırmızıya boyanmıyor: cam koyu kalır, göstergeden kırmızı bir ışık yayılır. Az aşınca hafif, çok aşınca güçlü; önde radar varken turuncu",
+					"Yol seçerken neredeyse aynı olan iki yol iki ayrı seçenek gibi çıkmıyor", "Dar telefonda Sürüş sayfasında hız yazısı sınır levhasına değmiyor",
 					"YouTube videosu oynarken soldaki küçük oynatıcıda ve bildirimde uygulamanın simgesi yerine videonun resmi var; alçak araç ekranında uzun adlar iki satır")),
 			new Note(495, "1 Ocak", List.of("Yatay tutulan telefonda ve dar araç ekranında ayarlar tek sütun: yazılar üç satıra bölünmüyor, plakanın yanındaki yazı da düzgün",
 					"Aracın çok uzaktayken anlamsız yürüme süresi yazmıyor")),

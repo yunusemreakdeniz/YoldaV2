@@ -157,8 +157,8 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 		try {
 			onMain(a -> a.showFragment(R.id.home_fragment));
 			waitIdle(1500);
-			int[][] st = {{-1, 0, -1}, {47, 82, -1}, {110, 110, -1}, {74, 90, 1250}, {127, 110, -1}, {63, 0, -1}};
-			String[] ad = {"bos", "47_82", "110_110", "radar", "asim", "sinirsiz"};
+			int[][] st = {{-1, 0, -1}, {47, 82, -1}, {110, 110, -1}, {74, 90, 1250}, {127, 110, -1}, {63, 0, -1}, {50, 30, -1}};
+			String[] ad = {"bos", "47_82", "110_110", "radar", "asim", "sinirsiz", "cokasim"};
 			List<String> bad = new ArrayList<>();
 			for (String[] g : YoldaMetal.GAUGES) {
 				YoldaMetal.setGauge(ctx(), g[0]);
@@ -174,6 +174,8 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 					screenshot(name);
 					onMain(a -> {
 						YoldaGauge x = a.getYoldaRail().gauge();
+						boolean lit = name.endsWith("asim") || name.endsWith("radar");
+						if ((a.getYoldaRail().glowPower() > 0) != lit) bad.add(name + " ışık " + a.getYoldaRail().glowPower());
 						if (YoldaMetal.PLAIN.equals(g[0])) assertNull("Sade'de eski düzen", x);
 						else {
 							assertNotNull(name + ": gösterge yok", x);

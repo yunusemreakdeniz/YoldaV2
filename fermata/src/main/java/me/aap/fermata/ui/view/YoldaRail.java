@@ -694,22 +694,45 @@ public final class YoldaRail extends LinearLayout {
 				(ah != null) ? ah.meters() : -1);
 	}
 
-	/**
-	 * Hız göstergesinin yüzeyi: hız ve levha tek kutuda, radar yakınken turuncu, aşımda kırmızı. her zamanki
-	 * hâlinde camın kendisi. Yalnız durum değişince yeniden kurulur (her konumda değil).
-	 */
-	private void styleSpeed(int state) {
+	/** Göstergeyi seçilen biçime getirir; yalnız tema, görünüm ya da ölçü değişince yeniden kurulur. */
+	private void styleSpeed() {
 		Context ctx = getContext();
-		String key = YoldaGlass.look(ctx) + YoldaStyle.current(ctx).name + state + shortRail;
+		String key = YoldaGlass.look(ctx) + YoldaStyle.current(ctx).name + shortRail;
 		if (key.equals(speedKey)) return;
 		speedKey = key;
 		pickGauge(ctx);
-		boolean liquid = YoldaGlass.liquid(ctx);
-		GradientDrawable g = new GradientDrawable();
-		g.setCornerRadius(dp(liquid ? 34 : 24));
-		if (gauge != null) g.setColor((state == 2) ? 0x52C82024 : (state == 1) ? 0x40C45C14 : liquid ? 0x14FFFFFF : 0xA6181A20); // durumu ışık söyler
-		else g.setColor((state == 2) ? 0xB8C82024 : (state == 1) ? 0xA8C45C14 : liquid ? 0x1FFFFFFF : 0xA6181A20);
-		speedBox.setBackground((state == 0) ? null : g); // camın içinde: yalnız uyarı boyar
+		if (glow == null) speedBox.setBackground(glow = new YoldaSpeedGlow(new YoldaSpeedGlow.Source() {
+			@Override
+			public void halo(android.graphics.Canvas c, android.graphics.Paint q, float width) {
+				if (gauge != null) {
+					gauge.halo(c, q, width);
+					return;
+				}
+				float w = width * getResources().getDisplayMetrics().density * .6f; // Sade: rakamın ve levhanın ardından
+				View col = (View) speed.getParent();
+				float l = col.getLeft() + speed.getLeft(), t = col.getTop() + speed.getTop();
+				float tw = Math.min(speed.getWidth(), speed.getPaint().measureText(speed.getText().toString()));
+				q.setStyle(android.graphics.Paint.Style.STROKE);
+				q.setStrokeWidth(w);
+				c.drawLine(l, t + speed.getHeight() * .96f, l + tw, t + speed.getHeight() * .96f, q);
+				q.setStyle(android.graphics.Paint.Style.FILL);
+				c.drawCircle(sign.getLeft() + sign.getWidth() / 2f, sign.getTop() + sign.getHeight() / 2f, sign.getWidth() / 2f + w / 2, q);
+			}
+
+			@Override
+			public int shape() {
+				return (gauge != null) ? gauge.shape() : (speed.length() * 31 + sign.getLeft()) * 31 + sign.getTop() + speed.getHeight();
+			}
+		}, getResources().getDisplayMetrics().density, YoldaOne.RADIUS));
+	}
+
+	/** Aşımın ve öndeki radarın ışığı: kutuyu boyamaz, göstergeden cama yayılır. */
+	@Nullable
+	private YoldaSpeedGlow glow;
+
+	/** Testler için: ışığın gücü (0: yok). */
+	public float glowPower() {
+		return (glow == null) ? 0 : glow.power();
 	}
 
 	/** Hız ile sınırı tek gövdede gösteren biçim (Temalar); "Sade"de null. */
@@ -742,7 +765,9 @@ public final class YoldaRail extends LinearLayout {
 		speed.setText(fix ? String.valueOf(spd) : "—");
 		boolean over = (lim > 0) && fix && YoldaRadarCore.overSpeed(spd, lim) && !estimated;
 		int state = over ? 2 : (radar >= 0) ? 1 : 0;
-		styleSpeed(state);
+		styleSpeed();
+		if (glow != null) glow.set((state == 2) ? YoldaSpeedGlow.RED : YoldaSpeedGlow.AMBER,
+				(state == 2) ? YoldaSpeedGlow.over(spd, lim) : (state == 1) ? YoldaSpeedGlow.radar(radar) : 0);
 		speedSub.setTextColor((state > 0) ? 0xFFFFFFFF : YoldaStyle.current(ctx).muted);
 		speedSub.setText(!YoldaRadar.isEnabled(ctx) ? "Radar kapalı" : (radar >= 0) ? ("Radar " + RadarFragment.meters(radar))
 				: over ? "Hız aşımı" : ((lim > 0) && estimated) ? "km/s · tahmin" : "km/s");
