@@ -20,6 +20,8 @@ public class YoldaCardStatsTest {
 		assertEquals("2 gün 3 sa", YoldaCardStats.elapsed((51 * 60 + 10) * 60_000L));
 		assertEquals(5, YoldaCardStats.walkMin(350));
 		assertEquals(1, YoldaCardStats.walkMin(20));
+		assertEquals(" · yürüyerek 5 dk", YoldaCardStats.onFoot(350));
+		assertEquals("", YoldaCardStats.onFoot(10_881_600));
 	}
 
 	private static long at(int y, int m, int d, int h) {

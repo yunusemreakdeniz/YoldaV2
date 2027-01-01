@@ -8,7 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
-			new Note(495, "1 Ocak", List.of("Yatay tutulan telefonda ve dar araç ekranında ayarlar tek sütun: yazılar üç satıra bölünmüyor, plakanın yanındaki yazı da düzgün")),
+			new Note(495, "1 Ocak", List.of("Yatay tutulan telefonda ve dar araç ekranında ayarlar tek sütun: yazılar üç satıra bölünmüyor, plakanın yanındaki yazı da düzgün",
+					"Aracın çok uzaktayken anlamsız yürüme süresi yazmıyor")),
 			new Note(494, "1 Ocak", List.of("Çok alçak ekranda akaryakıt, döviz, namaz, spor, deprem ve sürüş kartlarında çizim ok düğmesinin altına girmiyor",
 					"Telefonu dik tutarken de kısa bilgi yazıları araç okunun üstüne düşmüyor", "Yola çıkmadan durak ararken benzinlik iğneleri süre baloncuklarına binmiyor")),
 			new Note(493, "1 Ocak", List.of("Kareye yakın ekranlarda sürerken araç oku alttaki düğmelerin altında kalmıyor",

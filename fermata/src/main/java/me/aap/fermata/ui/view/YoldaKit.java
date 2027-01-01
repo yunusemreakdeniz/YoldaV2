@@ -508,6 +508,7 @@ public final class YoldaKit {
 					n = k;
 					break;
 				}
+			if (stretch) while ((n > 2) && (n < cells.size()) && (cells.size() % n == 1)) n--; // 4 + 1 değil 3 + 2: tek kalan bütün satırı kaplamasın
 			if (n != cols) {
 				cols = n;
 				removeAllViews();

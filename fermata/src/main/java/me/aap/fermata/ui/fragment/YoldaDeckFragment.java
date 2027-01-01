@@ -12924,7 +12924,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			String l2 = "";
 			if (!Double.isNaN(YoldaRadar.lat)) {
 				double m = YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pk[0], pk[1]);
-				l2 = YoldaDriveCore.distText(m) + " · yürüyerek " + YoldaCardStats.walkMin(m) + " dk";
+				l2 = YoldaDriveCore.distText(m) + YoldaCardStats.onFoot(m);
 			}
 			row.addView(bigRow(ctx, spanUnits(YoldaCardStats.elapsed(now - (long) pk[2])), "park edeli", l2, 0xDDFFFFFF,
 					v -> YoldaRadar.walkToPark(ctx)));
@@ -14562,7 +14562,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 					String l2 = "";
 					if (!Double.isNaN(YoldaRadar.lat)) {
 						double dm = YoldaRadarCore.dist(YoldaRadar.lat, YoldaRadar.lon, pk[0], pk[1]);
-						l2 = YoldaDriveCore.distText(dm) + " · yürüyerek " + YoldaCardStats.walkMin(dm) + " dk";
+						l2 = YoldaDriveCore.distText(dm) + YoldaCardStats.onFoot(dm);
 					}
 					return new Glance(spanUnits(YoldaCardStats.elapsed(now - (long) pk[2])), "park edeli", l2, muted);
 				}

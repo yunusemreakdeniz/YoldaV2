@@ -127,7 +127,7 @@ public class ParkFragment extends MainActivityFragment {
 				LinearLayout dr = YoldaKit.vbox(ctx);
 				dr.setGravity(Gravity.END);
 				dr.addView(YoldaKit.one(ctx, YoldaDriveCore.distText(far), 22, true, t.ink));
-				dr.addView(YoldaKit.one(ctx, YoldaCardStats.walkMin(far) + " dk yürüme", 13, false, t.muted));
+				if (far <= YoldaCardStats.WALK_MAX) dr.addView(YoldaKit.one(ctx, YoldaCardStats.walkMin(far) + " dk yürüme", 13, false, t.muted));
 				top.addView(dr);
 			}
 			hero.addView(top);

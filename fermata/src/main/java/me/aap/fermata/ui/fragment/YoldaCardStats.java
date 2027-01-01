@@ -48,6 +48,14 @@ public final class YoldaCardStats {
 		return t.substring(0, (i > max / 2) ? i : (max - 1)).replaceAll("[\\s,;:.\\-–]+$", "") + "…";
 	}
 
+	/** Bundan (m) uzağa yürüme süresi yazılmaz: başka şehirdeyken "136020 dk yürüme" çıkıyordu. */
+	static final int WALK_MAX = 8000;
+
+	/** Uzaklığın ardına " · yürüyerek 5 dk"; yürünmeyecek kadar uzaksa boş. */
+	static String onFoot(double meters) {
+		return (meters > WALK_MAX) ? "" : (" · yürüyerek " + walkMin(meters) + " dk");
+	}
+
 	/** Yürüyerek dakika (saatte ~4,8 km), en az 1. */
 	public static int walkMin(double meters) {
 		return (int) Math.max(1, Math.ceil(meters / 80.0)); // yukarı yuvarla: süreyi az gösterme
