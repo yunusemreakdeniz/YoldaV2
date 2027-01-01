@@ -490,7 +490,7 @@ public class YoldaPlaybackTest {
 			Assume.assumeNoException(ex);
 			return;
 		}
-		Assume.assumeTrue(first != null);
+		Assume.assumeTrue("Şarkının akışı bu ağdan bulunamadı", first != null);
 		onMain(a -> {
 			a.showFragment(R.id.home_fragment); // Müzik ekranı açık değilken de çalışmalı
 			a.getMediaServiceBinder().playItem(first);

@@ -103,10 +103,11 @@ Maps'i kutucukta açma · Phosphor ve ince / iki tonlu simgeler. Tablet çalış
 
 ## Son durum (1 Ocak 2027)
 
-- **Yayında:** v2-499 (main = 9a3175d1): haritada radar / yol çalışması işaretine dokununca yanında bilgi baloncuğu
-  (`YoldaMap.signAt`, `note`, `beside`), küçük noktalar tam işaretin altında, YouTube kartında buz adın, noktaların ve düğmelerin
-  arkasında (ağsız test `YoldaCarSimTest#youtubeKartiBuzu`), dar kartta satırların arkasında silik çizim yok. Tam testi 53133939262.
-- v2-498 tam testi 53127290825; v2-497'ninki (53118907380) başarılı.
+- **Yayında:** v2-500 (main = 0f55bdc2): Rozet hız göstergesi yenilendi (tek çember, ayrı levha yuvası, sönük ışık;
+  `YoldaGauge.badge`, `YoldaSpeedGlow`), işaret baloncuğunun altında yarım süre yazısı yok, "Devam et" satırı dolu.
+  Tam testi 53152223573.
+- v2-499 tam testi (53133939262) başarılı. Sürüşte işaret baloncuğu çalışıyor (görüntüyle doğrulandı); test onu
+  `holdNoteForTest` ile açık tutar, çünkü emülatör sürüş haritasında 4-5 sn gecikiyor.
 - **Yetki (1 Ocak):** kullanıcı sürekli geliştirme ve testi, temiz çıkanı main'e göndermeyi sormadan istedi.
 - **Araçtan doğrulandı (1 Ocak fotoğrafı):** soldaki küçük oynatıcıda YouTube videosunun resmi ve adı görünüyor; kırmızı ışık
   güneşte seçiliyor (kalitesi v2-500'de düzeltildi, yolda-speed-glow).
