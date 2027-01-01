@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(501, "1 Ocak", List.of("Kare araç ekranında \"İş burası mı?\" sorusunun altında süre artık yarım görünmüyor: süre, uzaklık ve varış saati tek satırda")),
 			new Note(500, "1 Ocak", List.of("Hız aşımı göstergesi yenilendi: Rozet'te tek ince kırmızı çember, ayrı duran levha, kutuyu boyamayan yumuşak ışık",
 					"Haritada işaret bilgisi açıkken altında yarım süre yazısı kalmıyor",
 					"Dar ekranda “Devam et” satırının altı boş kalmıyor")),

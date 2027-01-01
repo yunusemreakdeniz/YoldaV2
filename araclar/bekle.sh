@@ -13,4 +13,5 @@ grep -hE "AssertionError|TestRunner.*failed:" "$2/tam-gunluk.txt" 2>/dev/null | 
 tail -n 1 "$2/dayaniklilik-donmalar.txt" 2>/dev/null
 grep -A6 "FATAL EXCEPTION" "$2/canli-gunluk.txt" 2>/dev/null | grep -A4 "com.yolda.auto" | head -20
 echo "-- boş sınıf denetimi"; python3 -I "$A/bos.py" "$2" | grep BOS || echo "boş yok"
+echo "-- 0 dışında biten parçalar (raporda düşen yoksa o parça hiç koşmamıştır)"; cat "$2"/cikis-*.txt "$2"-arac*/cikis-*.txt 2>/dev/null | awk '$2!=0' | sort -u | grep . || echo "yok"
 echo "-- düşen testler"; python3 -I "$A/hata.py" "$2" | cut -c1-6000

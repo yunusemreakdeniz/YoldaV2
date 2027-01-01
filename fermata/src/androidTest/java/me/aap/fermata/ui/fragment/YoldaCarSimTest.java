@@ -2401,6 +2401,12 @@ public class YoldaCarSimTest {
 						View r = nav(a).overForTest().findViewWithTag("yer_onay");
 						if (r == null) return "kaydedilen adresin yeri sorulmuyor";
 						String cut = me.aap.fermata.ui.view.YoldaCarKeyboard.isOpen() ? "klavye açık kaldı, düğmeleri örtüyor" : cutText(r);
+						if (k[0].startsWith("640")) { // sorunun altında süre yarım kesilmez: tek satır ve bütünüyle görünür
+							View z = nav(a).overForTest().findViewWithTag("yer_ozet");
+							android.graphics.Rect g = new android.graphics.Rect();
+							if (z == null) cut += " süre satırı yok";
+							else if (!z.getGlobalVisibleRect(g) || (g.height() < z.getHeight())) cut += " süre satırı kesik " + g.height() + "/" + z.getHeight();
+						}
 						ArrayList<View> l = new ArrayList<>();
 						r.findViewsWithText(l, "Değiştir", View.FIND_VIEWS_WITH_TEXT);
 						return (l.isEmpty() || !l.get(0).performClick()) ? "Değiştir düğmesi yok" : cut;

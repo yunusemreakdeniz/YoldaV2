@@ -80,6 +80,7 @@ while [ $# -gt 0 ]; do
     echo "!!! $c sırasında adb bağlantısı koptu: sınıf bir kez daha koşacak"
     again="$again $whole"; set -- "$whole" "$@"; rc=0
   fi
+  echo "$c $rc" >> "$OUT/cikis-${PART:-tek}.txt" # derleme yarıda kalırsa rapor klasörü hiç oluşmuyordu: bekle.sh buradan söyler
   [ $rc -ne 0 ] && code=1
   mkdir -p "$OUT/$c"
   cp -r fermata/build/reports/androidTests/. "$OUT/$c/" 2>/dev/null || true

@@ -2566,11 +2566,18 @@ public class NavFragment extends MainActivityFragment {
 		ar.addView(at);
 		ar.addView(av);
 		r.addView(ar);
-		info.addView(r);
+		boolean brief = target.equals(checking) && !wide() && (root.getHeight() < dp(560)); // kare araç ekranı: soru yer kaplıyor, büyük süre yarım kesiliyordu
+		if (brief) {
+			TextView sum = YoldaKit.one(ctx, tm[0] + " " + tm[1] + " · " + YoldaRoute.dist(a.meters()) + " · varış " + YoldaRoute.arrive(a.seconds()), 15, true, 0xFFFFFFFF);
+			sum.setTag("yer_ozet");
+			LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+			sl.bottomMargin = dp(20); // sıradaki satır ucundan görünmesin
+			info.addView(sum, sl);
+		} else info.addView(r);
 		LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(7));
 		bl.topMargin = bl.bottomMargin = dp(low ? 5 : 8);
-		info.addView(new Bar(ctx, a, accent(ctx)), bl);
-		info.addView(YoldaKit.text(ctx, YoldaRoute.dist(a.meters()) + (a.via().isEmpty() ? "" : (" · " + a.via())) + (!a.live() ? " · trafik hariç" : (a.delay() < 60) ? " · trafik açık"
+		if (!brief) info.addView(new Bar(ctx, a, accent(ctx)), bl);
+		if (!brief) info.addView(YoldaKit.text(ctx, YoldaRoute.dist(a.meters()) + (a.via().isEmpty() ? "" : (" · " + a.via())) + (!a.live() ? " · trafik hariç" : (a.delay() < 60) ? " · trafik açık"
 				: (" · trafik +" + YoldaRoute.time(a.delay()))), 15, false, 0xE6FFFFFF));
 		whereRow(ctx, info);
 		String paid = toll(a, YoldaRoute.avoid(ctx).toll());
