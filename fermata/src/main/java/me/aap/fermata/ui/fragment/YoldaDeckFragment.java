@@ -2218,6 +2218,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		nt.setOrientation(LinearLayout.VERTICAL);
 		phNowTexts = nt;
 		phNowTitle = new me.aap.fermata.ui.view.YoldaSongTitle(ctx, NOTHING, text(ctx, "", 20, true, 0xFFFFFFFF).getTextSize(), 0xFFFFFFFF);
+		// kareye yakın ekranda Pano'nun oynatıcısı dar ama yüksek: uzun ad ikinci satıra iner
+		if (!oneBuilt && (YoldaStyle.heightDp(ctx) >= 440)) ((me.aap.fermata.ui.view.YoldaSongTitle) phNowTitle).wrap(2);
 		nt.addView(phNowTitle);
 		phNowTag = text(ctx, "", 14, false, 0xFFD8DDE6);
 		YoldaKit.shrinkable(phNowTag);

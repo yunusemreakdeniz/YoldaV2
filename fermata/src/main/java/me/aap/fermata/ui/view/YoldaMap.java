@@ -734,6 +734,21 @@ public final class YoldaMap extends View {
 		invalidate();
 	}
 
+	private float floor;
+
+	/** Sürerken alttaki düğmelerin ve çubuğun kapladığı yer (px): araç oku bunların üstünde durur. */
+	public void setFloor(float px) {
+		if (floor == px) return;
+		floor = px;
+		invalidate();
+	}
+
+	/** Test: sürüşte aracın ekrandaki yeri (px, görünümün içinde); izlemiyorsa null. */
+	@Nullable
+	public float[] carForTest() {
+		return (driving && following && !Float.isNaN(driveX)) ? new float[]{il + driveX, it + driveY} : null;
+	}
+
 	public void setCredit(float right, float bottom) {
 		if ((creditX == right) && (footer == bottom)) return;
 		creditX = right;
@@ -1448,6 +1463,7 @@ public final class YoldaMap extends View {
 			to.tilt = (look3 == 0) ? 48 : 0;
 			int h = ah(); // araç açık panelin ve kartın altında kalmaz, boş yere kayar
 			float fx = (coverLeft + aw() - creditX) / 2f, fy = (footer > h * .3f) ? Math.max(h * .3f, h - footer - 26 * d) : h * ((look3 == 2) ? .56f : (coverLeft > 0) ? .62f : .74f);
+			if (floor > 0) fy = Math.min(fy, Math.max(h * .3f, h - floor - 30 * d)); // kareye yakın ekranda ok ses düğmesinin altında kalıyordu
 			if (Float.isNaN(driveX)) {
 				driveX = fx;
 				driveY = fy;

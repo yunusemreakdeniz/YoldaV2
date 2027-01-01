@@ -3634,6 +3634,7 @@ public class NavFragment extends MainActivityFragment {
 	private void driveCredit() {
 		if (map == null) return;
 		boolean up = (sideBox != null) && (sideBox.getParent() != null) && (sideBox.getVisibility() == View.VISIBLE);
+		map.setFloor(footer() + lowH(56) + ((up && !wide()) ? (gap() + dp(sideSize())) : 0));
 		if (!grid() && !wide()) { // dikey telefon: düğmelerin üstünde; ortalama hız kutuyu genişletince onun da üstünde
 			boolean far = (speedPill != null) && (speedPill.getVisibility() == View.VISIBLE) && speedPill.isLong();
 			map.setCredit(0, footer() + lowH(56) + (up ? (gap() + dp(sideSize())) : 0) + (far ? (gap() + dp(60)) : 0));

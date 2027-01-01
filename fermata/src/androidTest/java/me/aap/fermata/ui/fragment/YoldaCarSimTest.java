@@ -3704,6 +3704,18 @@ public class YoldaCarSimTest {
 			int[] b = box(x), c = box(y);
 			if ((c[0] < b[2] - 1) && (b[0] < c[2] - 1) && (c[1] < b[3] - 1) && (b[1] < c[3] - 1)) o.append(i).append(" ve ").append(j).append(". parça üst üste ").append(java.util.Arrays.toString(b)).append(java.util.Arrays.toString(c)).append("; ");
 		}
+		float[] car = nav(a).mapForTest().carForTest(); // 1 Oca: 640x480'de ok ses düğmesinin altında kalıyordu
+		if (car != null) {
+			int[] m = box(nav(a).mapForTest());
+			float d = a.getContext().getResources().getDisplayMetrics().density, x = m[0] + car[0], y = m[1] + car[1];
+			for (int i = 0; i < over.getChildCount(); i++) {
+				View v = over.getChildAt(i);
+				if (!v.isShown() || (v.getAlpha() < .1f) || ((v.getBackground() == null) && (v instanceof ViewGroup g) && (g.getChildCount() == 0))) continue;
+				int[] b = box(v);
+				if ((b[2] - b[0] > over.getWidth() * .8f) && (b[3] - b[1] > over.getHeight() * .6f)) continue; // boydan boya saydam kap
+				if ((x + 14 * d > b[0]) && (x - 14 * d < b[2]) && (y + 18 * d > b[1]) && (y - 18 * d < b[3])) o.append("araç ").append(i).append(". parçanın altında ").append(Math.round(x)).append(",").append(Math.round(y)).append(java.util.Arrays.toString(b)).append("; ");
+			}
+		}
 		return o.toString();
 	}
 
@@ -5733,6 +5745,18 @@ public class YoldaCarSimTest {
 							return false;
 						});
 						if (!named) fails.add(where + ": başlıkta günün şeridi yok");
+						if (!view.equals("pano") || !look.equals(looks[0])) continue;
+						YoldaDeckFragment.songForTest = new String[]{"Never Gonna Give You Up", "Rick Astley"};
+						android.os.SystemClock.sleep(4000);
+						shot("uyum_" + size + "_" + look + "_pano_sarki");
+						String half = onMain(a -> {
+							TextView t = textOf(a.getActiveFragment().getView(), "Never Gonna Give You Up");
+							if ((t == null) || (t.getLayout() == null)) return "şarkı adı yok";
+							int n = t.getLayout().getLineCount();
+							return ((t.getLayout().getLineEnd(n - 1) < t.length()) || (t.getLayout().getEllipsisCount(n - 1) > 0)) ? "uzun şarkı adı yarım" : "";
+						});
+						YoldaDeckFragment.songForTest = null;
+						if (!half.isEmpty()) fails.add(where + ": " + half);
 					}
 				}
 			}

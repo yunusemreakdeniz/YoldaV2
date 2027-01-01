@@ -38,6 +38,13 @@ public final class YoldaSongTitle extends TextView {
 		requestLayout();
 	}
 
+	/** Boyu değiştirmeden satır sınırı. */
+	public void wrap(int lines) {
+		this.lines = lines;
+		at = -1;
+		requestLayout();
+	}
+
 	@Override
 	protected void onTextChanged(CharSequence s, int start, int before, int after) {
 		super.onTextChanged(s, start, before, after);

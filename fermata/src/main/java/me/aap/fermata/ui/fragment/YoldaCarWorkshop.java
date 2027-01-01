@@ -290,7 +290,7 @@ final class YoldaCarWorkshop extends LinearLayout {
 		r.setPadding(0, dp(5), dp(4), dp(5));
 		TextView n = YoldaKit.one(ctx, ok ? "✓" : (i == 3) ? "–" : String.valueOf(i + 1), 14, true, (ok || now) ? YoldaStyle.onAccent(ctx) : t.muted); // açık renkli vurguda beyaz işaret kayboluyordu
 		n.setGravity(Gravity.CENTER);
-		n.setBackground(YoldaKit.fill(ctx, (ok || now) ? YoldaKit.accent(ctx) : 0x24FFFFFF, 999));
+		n.setBackground(YoldaKit.fill(ctx, (ok || now) ? (me.aap.fermata.ui.view.YoldaGlass.primary(ctx, YoldaKit.accent(ctx)) | 0xFF000000) : 0x24FFFFFF, 999));
 		r.addView(n, new LayoutParams(dp(28), dp(28)));
 		LinearLayout l = YoldaKit.vbox(ctx);
 		l.addView(YoldaKit.one(ctx, name, 15, true, (ok || now) ? t.ink : t.muted));
