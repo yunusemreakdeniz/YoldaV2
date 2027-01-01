@@ -42,3 +42,5 @@ Aynı sürüm: aracın park yeri kendiliğinden kaydolur (önceden yalnız Yolda
 **v2-480 (31 Ara):** Yol tarifi sürerken sesli soru ve komut (NAV_ASK / NAV_DO: "ne kadar kaldı", "başka yol var mı", "yola geç") Gemini açıkken de önce yerelde çözülür (`YoldaIntents.drive`). Tuzak: uyandırma sözü kalıbı cümle başındaki "yola"yı siler; "yola" ile başlayan yeni komut eklenirse WAKE istisnasına da yazılmalı.
 
 31 Ara (v2-484, kullanıcı isteği): sürüşte düğmeler altta yan yana (genişte varış çubuğuyla aynı satır, dar ekranda üstünde), sıradaki radarın mesafesi sağ üstte. Düğmeleri yukarı geri taşıma. `driveLines()` testi korur.
+
+1 Ocak (v2-503): önizlemede süre baloncuğu işaretleri örtmez: önce kendi yolunun üstünde boş nokta (`seats`), olmazsa yanı + ince çizgi, hiç yer yoksa eskisi gibi. Bilgi satırları `YoldaRowScroll` içinde: en üstteyken yarım satır çizilmez, ok gösterilir (kullanıcının "net olmayan yerler" isteği).

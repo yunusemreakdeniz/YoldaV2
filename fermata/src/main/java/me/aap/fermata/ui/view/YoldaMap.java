@@ -115,6 +115,7 @@ public final class YoldaMap extends View {
 		final double[] x, y;
 		/** Süre baloncuğunun durduğu nokta (yolun ötekilerden en uzak yeri); -1: henüz seçilmedi. */
 		int tag = -1;
+		int[] seats = {}; // süre baloncuğunun sırayla denenecek noktaları
 		/** Hedefin kendi yeri, yol oraya dek gitmiyorsa (yoksa null). */
 		@Nullable
 		final double[] aim;
@@ -1042,18 +1043,66 @@ public final class YoldaMap extends View {
 		int len = n.x.length, lo = len * 12 / 100, hi = Math.max(lo + 1, len - lo), step = Math.max(1, (hi - lo) / 48), best = len / 2;
 		double far = -1;
 		for (int i = lo; i < hi; i += step) {
-			double m = Double.MAX_VALUE;
-			for (Line o : rest) {
-				if (o == n) continue;
-				int st = Math.max(1, o.x.length / 400);
-				for (int k = 0; k < o.x.length; k += st) m = Math.min(m, Math.hypot(n.x[i] - o.x[k], n.y[i] - o.y[k]));
-			}
+			double m = gapTo(n, i, rest);
 			if (m <= far) continue;
 			far = m;
 			best = i;
 		}
 		dist[0] = far;
 		return best;
+	}
+
+	/** {@code n} yolunun {@code i}. noktasının öbür yollara uzaklığı. */
+	private static double gapTo(Line n, int i, List<Line> rest) {
+		double m = Double.MAX_VALUE;
+		for (Line o : rest) {
+			if (o == n) continue;
+			int st = Math.max(1, o.x.length / 400);
+			for (int k = 0; k < o.x.length; k += st) m = Math.min(m, Math.hypot(n.x[i] - o.x[k], n.y[i] - o.y[k]));
+		}
+		return m;
+	}
+
+	/** Baloncuğun durabileceği noktalar: en ayrık yer, sonra onun iki yanı; öbür yollara yaklaşan nokta alınmaz. */
+	private static int[] seats(Line n, int tag, List<Line> rest) {
+		int len = n.x.length, lo = len * 12 / 100, k = 1;
+		double far = gapTo(n, tag, rest);
+		int[] out = new int[11];
+		out[0] = tag;
+		for (int s = 1; s <= 5; s++) for (int g = -1; g <= 1; g += 2) {
+			int i = tag + g * s * Math.max(1, len * 6 / 100);
+			if ((i >= lo) && (i < len - lo) && (gapTo(n, i, rest) >= far * .5)) out[k++] = i;
+		}
+		return java.util.Arrays.copyOf(out, k);
+	}
+
+	/** Süre baloncuğunun örtmemesi gerekenler: radarlar, yol çalışmaları, duraklar, hedef, bulunulan yer. */
+	private void signBoxes(List<float[]> out) {
+		for (YoldaRoute.Cam k : main.plan.cams()) spot(out, wx(k.cam().lon()), wy(k.cam().lat()), 15, 15);
+		for (YoldaRoute.Jam j : main.plan.jams()) {
+			if (j.why().isEmpty()) continue;
+			double[] q = YoldaRoute.at(main.plan, j.from());
+			spot(out, wx(q[1]), wy(q[0]), 15, 15);
+		}
+		for (YoldaRoute.Stop st : main.plan.stops()) spot(out, wx(st.lon()), wy(st.lat()), 15, 38);
+		int n = main.x.length - 1;
+		spot(out, main.x[n], main.y[n], 17, 44);
+		spot(out, main.x[0], main.y[0], 12, 12);
+	}
+
+	static boolean hits(List<float[]> taken, float cx, float cy, float w, float h, float gap) {
+		for (float[] o : taken) if ((cx - w < o[2] + gap) && (cx + w > o[0] - gap) && (cy - h < o[3] + gap) && (cy + h > o[1] - gap)) return true;
+		return false;
+	}
+
+	/** Süre baloncuğunun örttüğü radar sayısı (testler). */
+	public int hiddenCamsForTest() {
+		int n = 0;
+		for (YoldaRoute.Cam k : main.plan.cams()) {
+			screen(wx(k.cam().lon()), wy(k.cam().lat()));
+			if (hits(tags, p2[0], p2[1], 10 * d, 10 * d, 0)) n++;
+		}
+		return n;
 	}
 
 	private void tags(Canvas c) {
@@ -1071,16 +1120,32 @@ public final class YoldaMap extends View {
 		tagInk.setTextSize(15 * d);
 		tagInk.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
 		tagInk.setTextAlign(Paint.Align.CENTER);
-		List<float[]> ends = new ArrayList<>();
+		List<float[]> ends = new ArrayList<>(), full = new ArrayList<>();
+		signBoxes(full);
+		float roof = fitTop * .4f, wall = aw(), ground = ah() - Math.max(0, fitBottom - 14 * d);
 		for (int i = all.size() - 1; i >= 0; i--) { // yer önce seçili yolun
 			Line n = all.get(i);
-			if (n.tag < 0) n.tag = apart(n, main, all);
+			if (n.tag < 0) {
+				n.tag = apart(n, main, all);
+				n.seats = seats(n, n.tag, all);
+			}
 			screen(n.x[n.tag], n.y[n.tag]);
 			if (off(0)) continue;
 			String s = YoldaRoute.time(n.plan.seconds()) + ((paid && free && n.plan.paid()) ? " ₺" : "");
 			float w = tagInk.measureText(s) / 2 + 11 * d, h = 14 * d, x = p2[0], y = p2[1];
-			float[] at = clear(tags, x, y, w, h, 4 * d, fitTop * .4f, aw(), ah() - Math.max(0, fitBottom - 14 * d));
-			tags.add(new float[]{at[0] - w, at[1] - h, at[0] + w, at[1] + h});
+			float[] at = null;
+			for (int k : n.seats) { // kendi yolunun üstünde, radarı ve iğneyi örtmeyen ilk nokta
+				screen(n.x[k], n.y[k]);
+				float cx = p2[0], cy = p2[1];
+				if ((cx - w < 0) || (cx + w > wall) || (cy - h < roof) || (cy + h > ground) || hits(full, cx, cy, w, h, 2 * d)) continue;
+				at = new float[]{x = cx, y = cy};
+				break;
+			}
+			if (at == null) at = clear(full, x, y, w, h, 2 * d, roof, wall, ground, 1);
+			if (at == null) at = clear(tags, x, y, w, h, 4 * d, roof, wall, ground);
+			float[] box = {at[0] - w, at[1] - h, at[0] + w, at[1] + h};
+			tags.add(box);
+			full.add(new float[]{box[0] - 2 * d, box[1] - 2 * d, box[2] + 2 * d, box[3] + 2 * d});
 			tagged.add(n.plan);
 			ends.add(new float[]{x, y});
 			texts.add(s);
@@ -1118,17 +1183,22 @@ public final class YoldaMap extends View {
 
 	/** Baloncuğun ortası için boş yer: kendi yeri, yoksa çevresi (yakından uzağa); önce açık haritada, olmazsa her yerde. */
 	static float[] clear(List<float[]> taken, float x, float y, float w, float h, float gap, float top, float right, float bottom) {
-		for (int pass = 0; pass < 2; pass++) for (int ring = 0; ring < 4; ring++) for (int[] s : SIDES) {
+		float[] at = clear(taken, x, y, w, h, gap, top, right, bottom, 2);
+		return (at != null) ? at : new float[]{x, y};
+	}
+
+	/** {@code passes} 1 ise yalnız açık haritada aranır; yer yoksa null. */
+	@Nullable
+	static float[] clear(List<float[]> taken, float x, float y, float w, float h, float gap, float top, float right, float bottom, int passes) {
+		for (int pass = 0; pass < passes; pass++) for (int ring = 0; ring < 4; ring++) for (int[] s : SIDES) {
 			if ((ring == 0) && ((s[0] != 0) || (s[1] != 1))) continue;
 			float cx = x + s[0] * ring * (w + gap), cy = y + s[1] * ring * (2 * h + gap + 1);
 			if (s[1] == 0) cx = x + s[0] * ring * (2 * w + gap + 1);
 			if ((cx - w < 0) || (cx + w > right)) continue;
 			if ((pass == 0) && ((cy - h < top) || (cy + h > bottom))) continue;
-			boolean hit = false;
-			for (float[] o : taken) hit |= (cx - w < o[2] + gap) && (cx + w > o[0] - gap) && (cy - h < o[3] + gap) && (cy + h > o[1] - gap);
-			if (!hit) return new float[]{cx, cy};
+			if (!hits(taken, cx, cy, w, h, gap)) return new float[]{cx, cy};
 		}
-		return new float[]{x, y};
+		return null;
 	}
 
 	private static final int[][] SIDES = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};

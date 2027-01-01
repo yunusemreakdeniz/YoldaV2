@@ -2648,6 +2648,9 @@ public class YoldaCarSimTest {
 					me.aap.fermata.ui.view.YoldaMap m = nav(a).mapForTest();
 					List<float[]> g = new ArrayList<>(m.tagsForTest());
 					if (g.size() != plans.size()) return "süre baloncuğu " + g.size() + ", yol " + plans.size();
+					if (m.hiddenCamsForTest() > 0) return "süre baloncuğu radarı örtüyor";
+					int half = sliced(nav(a).overForTest());
+					if (half > 0) return "bilgi satırı yarım: " + half + " px";
 					for (int i = 0; i < g.size(); i++) {
 						float[] r = g.get(i);
 						if ((r[0] < 0) || (r[1] < 0) || (r[2] > m.getWidth()) || (r[3] > m.getHeight())) return "baloncuk ekrandan taşıyor";
@@ -3777,6 +3780,16 @@ public class YoldaCarSimTest {
 
 	private static NavFragment nav(MainActivityDelegate a) {
 		return (NavFragment) a.getActiveFragment();
+	}
+
+	/** Önizleme kartında ortadan kesilen bilgi satırının görünen boyu; yoksa 0. */
+	private static int sliced(View v) {
+		if (v instanceof me.aap.fermata.ui.view.YoldaRowScroll s) return s.slicedForTest();
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			int n = sliced(g.getChildAt(i));
+			if (n > 0) return n;
+		}
+		return 0;
 	}
 
 	private void navShot(String nm, String mode, List<String> fails) {

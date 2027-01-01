@@ -2539,7 +2539,9 @@ public class NavFragment extends MainActivityFragment {
 		p.addView(hd);
 		headState(ctx, hd);
 		LinearLayout info = YoldaKit.vbox(ctx);
-		p.addView(scroll(ctx, info), new LinearLayout.LayoutParams(-1, 0, 1f));
+		me.aap.fermata.ui.view.YoldaRowScroll facts = new me.aap.fermata.ui.view.YoldaRowScroll(ctx); // son satır ortadan kesik görünmesin
+		facts.addView(info);
+		p.addView(facts, new LinearLayout.LayoutParams(-1, 0, 1f));
 		boolean ok = (plans != null) && !plans.isEmpty();
 		if ((checking != null) && checking.equals(target)) checkRow(ctx, info);
 		if (!ok) {

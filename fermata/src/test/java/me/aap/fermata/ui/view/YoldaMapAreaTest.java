@@ -107,6 +107,30 @@ public class YoldaMapAreaTest {
 		assertNull(YoldaMapArea.old(new File(root, "yok"), 25, 5, 7));
 	}
 
+	/** Süre baloncuğu radarı örtmez: kendi yeri doluysa yanına konur, açık haritada yer yoksa null. */
+	@Test
+	public void baloncukRadariOrtmez() {
+		java.util.List<float[]> cam = new java.util.ArrayList<>();
+		cam.add(new float[]{185, 185, 215, 215});
+		float[] at = YoldaMap.clear(cam, 200, 200, 40, 14, 2, 0, 400, 400, 1);
+		assertNotNull(at);
+		org.junit.Assert.assertFalse(YoldaMap.hits(cam, at[0], at[1], 40, 14, 2));
+		assertTrue(YoldaMap.hits(cam, 200, 200, 40, 14, 2));
+		cam.add(new float[]{0, 0, 400, 400});
+		assertNull(YoldaMap.clear(cam, 200, 200, 40, 14, 2, 0, 400, 400, 1));
+		org.junit.Assert.assertArrayEquals("hiç yer yoksa kendi yerinde", new float[]{200, 200}, YoldaMap.clear(cam, 200, 200, 40, 14, 2, 100, 300, 300), .01f);
+	}
+
+	/** Alta sığmayan satır: ucu görünen gizlenir, okunacak kadarı görünen ya da tam sığan kalır. */
+	@Test
+	public void yarimSatir() {
+		int[] top = {0, 50, 80, 110}, bottom = {45, 75, 105, 170};
+		assertEquals(2, YoldaRowScroll.cutRow(top, bottom, 90, 48));
+		assertEquals("tam sığıyor", -1, YoldaRowScroll.cutRow(top, bottom, 105, 48));
+		assertEquals("çoğu görünüyor", -1, YoldaRowScroll.cutRow(top, bottom, 160, 48));
+		assertEquals(-1, YoldaRowScroll.cutRow(top, bottom, 200, 48));
+	}
+
 	/** Uzağa kayan süre baloncuğu yoluna bağlanır, yolunun üstünde duran bağlanmaz. */
 	@Test
 	public void baloncukCizgisi() {
