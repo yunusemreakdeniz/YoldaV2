@@ -937,6 +937,7 @@ public class YoldaCarSimTest {
 		}
 		onMain(a -> {
 			nav(a).signForTest = null;
+			nav(a).mapForTest().holdNoteForTest(true); // sürüşte harita hep canlı: test ana iş parçacığını ancak 4-5 sn sonra buluyor
 			View m = nav(a).mapForTest();
 			long t0 = android.os.SystemClock.uptimeMillis();
 			for (int act : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) {
@@ -953,7 +954,11 @@ public class YoldaCarSimTest {
 		if (!where.isEmpty()) fails.add(nm + ": işaret bilgisi: " + where);
 		Log.i(TAG, nm + ": " + said);
 		navShot(nm, mode, fails);
-		android.os.SystemClock.sleep(4200); // baloncuk kalksın
+		onMain(a -> {
+			nav(a).mapForTest().holdNoteForTest(false);
+			return null;
+		});
+		android.os.SystemClock.sleep(300);
 	}
 
 	/** Pano ve Izgara kutularının hepsi (canlı sahneler) kullanıcının ekranında: yazı yarım kalmaz. */

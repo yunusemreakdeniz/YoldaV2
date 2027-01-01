@@ -379,6 +379,15 @@ public final class YoldaMap extends View {
 	}
 
 	private static final int NOTE_MS = 4500;
+	private int noteMs = NOTE_MS;
+
+	/** Test: yavaş emülatörde görüntü alınana kadar baloncuk açık kalsın; {@code false}: kapanır, süre eski haline döner. */
+	public void holdNoteForTest(boolean on) {
+		noteMs = on ? 60_000 : NOTE_MS;
+		if (!on) note = null;
+		invalidate();
+	}
+
 	/** Dokunulan işaretin yanında duran bilgi ("Radar, sınır 50 · 1,7 km sonra"), haritadaki yeri ve çıktığı an. */
 	@Nullable
 	private String note;
@@ -395,11 +404,11 @@ public final class YoldaMap extends View {
 		noteBox = null;
 		if (note == null) return;
 		noteDraws++;
-		if ((main == null) || (now - noteAt > NOTE_MS)) {
+		if ((main == null) || (now - noteAt > noteMs)) {
 			note = null;
 			return;
 		}
-		postInvalidateDelayed(NOTE_MS - (now - noteAt) + 20);
+		postInvalidateDelayed(noteMs - (now - noteAt) + 20);
 		screen(noteX, noteY);
 		if (off(0) || behind()) {
 			noteWhy = (off(0) ? "ekran dışı " : "kart altında ") + p2[0] + "," + p2[1];
