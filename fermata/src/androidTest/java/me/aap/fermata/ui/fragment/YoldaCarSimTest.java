@@ -5127,6 +5127,8 @@ public class YoldaCarSimTest {
 		if ((v instanceof android.widget.TextView t) && (t.getLayout() != null)) {
 			for (int i = 0; i < t.getLayout().getLineCount(); i++) if (t.getLayout().getEllipsisCount(i) > 0) return "kesik yazı: " + t.getText();
 			if ((t.getMaxLines() == 1) && (t.getLayout().getLineCount() > 1)) return "tek satıra sığmıyor: " + t.getText(); // üç noktasız kesilen
+			String split = YoldaUiUxTest.splitWord(t);
+			if (!split.isEmpty()) return split;
 		}
 		StringBuilder b = new StringBuilder();
 		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) b.append(cutText(g.getChildAt(i)));

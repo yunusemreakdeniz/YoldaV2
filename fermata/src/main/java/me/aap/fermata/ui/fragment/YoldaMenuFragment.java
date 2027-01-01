@@ -603,7 +603,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 	private void group(Context ctx, String title, @Nullable String note, List<View> rows) {
 		LinearLayout col = YoldaKit.page(root, ctx);
 		col.addView(YoldaKit.header(ctx, title, note));
-		if ((ctx.getResources().getConfiguration().screenWidthDp < 720) || (rows.size() < 3)) YoldaKit.add(col, YoldaKit.list(ctx, rows), 14);
+		if ((ctx.getResources().getConfiguration().screenWidthDp < 780) || (rows.size() < 3)) YoldaKit.add(col, YoldaKit.list(ctx, rows), 14);
 		else halves(ctx, col, rows);
 	}
 
@@ -956,13 +956,27 @@ public class YoldaMenuFragment extends MainActivityFragment {
 		pl.addView(tr, new LinearLayout.LayoutParams(-2, -1));
 		pl.addView(no, new LinearLayout.LayoutParams(-2, -1));
 		row.addView(pl, new LinearLayout.LayoutParams(-2, dp(42)));
-		LinearLayout tl = YoldaKit.vbox(ctx);
-		tl.addView(YoldaKit.text(ctx, "Plaka", 15, true, YoldaKit.theme(ctx).ink));
-		tl.addView(YoldaKit.text(ctx, "Değiştir", 13, false, YoldaKit.theme(ctx).muted));
-		LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1f);
-		tp.leftMargin = dp(12);
-		row.addView(tl, tp);
-		row.addView(YoldaKit.chevron(ctx));
+		int wd = ctx.getResources().getConfiguration().screenWidthDp;
+		if (YoldaPane.wanted(ctx) && (wd >= 720) && (wd < 790)) { // yarım sütunda yanına sığmaz ("Plak-a" diye bölünüyordu): altına
+			LinearLayout under = YoldaKit.hbox(ctx);
+			under.setGravity(Gravity.CENTER_VERTICAL);
+			under.addView(YoldaKit.one(ctx, "Plaka", 15, true, YoldaKit.theme(ctx).ink));
+			LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
+			cp.leftMargin = dp(8);
+			under.addView(YoldaKit.one(ctx, "Değiştir", 13, false, YoldaKit.theme(ctx).muted), cp);
+			under.addView(YoldaKit.chevron(ctx));
+			row.setOrientation(LinearLayout.VERTICAL);
+			row.setGravity(Gravity.START);
+			row.addView(under, top(8));
+		} else {
+			LinearLayout tl = YoldaKit.vbox(ctx);
+			tl.addView(YoldaKit.text(ctx, "Plaka", 15, true, YoldaKit.theme(ctx).ink));
+			tl.addView(YoldaKit.text(ctx, "Değiştir", 13, false, YoldaKit.theme(ctx).muted));
+			LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1f);
+			tp.leftMargin = dp(12);
+			row.addView(tl, tp);
+			row.addView(YoldaKit.chevron(ctx));
+		}
 		row.setFocusable(true);
 		row.setContentDescription("Plaka, " + p);
 		row.setOnClickListener(x -> write(new Form("Plaka", "Arabam'ın ve oyundaki arabanın plakası. Yalnız bu telefonda durur.", null, true, new String[]{"Plakan"},
@@ -1527,7 +1541,7 @@ public class YoldaMenuFragment extends MainActivityFragment {
 			rows.add(r);
 		}
 		YoldaKit.add(col, YoldaKit.label(ctx, "Kullanılanlar"), 14);
-		if (ctx.getResources().getConfiguration().screenWidthDp < 720) YoldaKit.add(col, YoldaKit.list(ctx, rows), 4);
+		if (ctx.getResources().getConfiguration().screenWidthDp < 780) YoldaKit.add(col, YoldaKit.list(ctx, rows), 4);
 		else halves(ctx, col, rows);
 	}
 

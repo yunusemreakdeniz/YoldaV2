@@ -1840,6 +1840,18 @@ public class YoldaUiUxTest {
 			return out;
 	}
 
+	/** Dar kutuda sözcüğün ortasından alt satıra geçen yazı ("Plak / a"); yoksa boş. */
+	static String splitWord(android.widget.TextView t) {
+		android.text.Layout l = t.getLayout();
+		if ((l == null) || (t instanceof android.widget.EditText)) return "";
+		CharSequence s = l.getText();
+		for (int i = 0; i < l.getLineCount() - 1; i++) {
+			int e = l.getLineEnd(i);
+			if ((e > 0) && (e < s.length()) && Character.isLetter(s.charAt(e - 1)) && Character.isLetter(s.charAt(e))) return "sözcük bölünmüş: " + t.getText();
+		}
+		return "";
+	}
+
 	private static void collect(View v, List<View> clickables, List<String> out, float d, int sw, int sh, String name) {
 		if ((v.getVisibility() != View.VISIBLE) || (v.getAlpha() < 0.05f) || (v.getScaleX() < 0.05f)) return;
 		if (v instanceof WebView) return; // web sayfasının içi denetlenmez
@@ -1864,6 +1876,8 @@ public class YoldaUiUxTest {
 		}
 		if ((v instanceof android.widget.TextView tv) && !(v instanceof android.widget.EditText) && fullyVisible) {
 			textIssues(tv, out, d, name);
+			String cut = splitWord(tv);
+			if (!cut.isEmpty()) out.add(name + ": " + cut);
 		}
 		// Düğme kendi satırının (LinearLayout) dışına taşıyor: ortalı satır sığmayınca iki uçtaki düğme yarım görünür
 		// (düzenle kipinde kart altındaki ‹ ve ev düğmesi, 19 Ara)
