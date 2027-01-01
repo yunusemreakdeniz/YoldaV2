@@ -103,10 +103,10 @@ Maps'i kutucukta açma · Phosphor ve ince / iki tonlu simgeler. Tablet çalış
 
 ## Son durum (1 Ocak 2027)
 
-- **Yayında:** v2-498 (main = 36c22d69): haritada üst üste gelen işaretler noktaya iner (`YoldaMap.roomy`), "yolda kaç radar
-  var" (`NAV_ASK` / `cams`), çalan ekranında uzun ad küçülür. v2-497 tam test koşusu 53118907380.
-- **`tasarim` dalında, v2-499 adayı:** haritada radar / yol çalışması işaretine dokununca bilgi (`YoldaMap.signAt`), noktalar tam
-  işaretin altında, YouTube kartında buz adın sonuna kadar, dar kartta satırların arkasında silik çizim yok.
+- **Yayında:** v2-499 (main = 9a3175d1): haritada radar / yol çalışması işaretine dokununca yanında bilgi baloncuğu
+  (`YoldaMap.signAt`, `note`, `beside`), küçük noktalar tam işaretin altında, YouTube kartında buz adın, noktaların ve düğmelerin
+  arkasında (ağsız test `YoldaCarSimTest#youtubeKartiBuzu`), dar kartta satırların arkasında silik çizim yok. Tam testi 53133939262.
+- v2-498 tam testi 53127290825; v2-497'ninki (53118907380) başarılı.
 - **Yetki (1 Ocak):** kullanıcı sürekli geliştirme ve testi, temiz çıkanı main'e göndermeyi sormadan istedi.
 - **Kullanıcıdan beklenen:** YouTube videosunun soldaki küçük oynatıcıda resmi ve adı; kırmızı ışık güneşte yeterli mi;
   "Merhaba Yolda" yol soruları; iki telefonla yarış; kendi arabanı ekleme gerçek telefonda; hareket izinin akıcılığı;
