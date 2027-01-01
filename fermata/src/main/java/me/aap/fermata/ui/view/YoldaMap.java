@@ -394,7 +394,6 @@ public final class YoldaMap extends View {
 	private double noteX, noteY;
 	private long noteAt;
 	private float[] noteBox;
-	/** Test: baloncuk çizilmediyse nedeni ve kaç karede denendiği. */
 
 	/** Bilgi işaretin yanında iki satırlık baloncukta: ekranın altındaki yazı "Yola çık" düğmesini ve yolları örtüyordu. */
 	private void note(Canvas c, long now) {
@@ -407,9 +406,7 @@ public final class YoldaMap extends View {
 		}
 		postInvalidateDelayed(noteMs - (now - noteAt) + 20);
 		screen(noteX, noteY);
-		if (off(0) || behind()) {
-			return;
-		}
+		if (off(0) || behind()) return;
 		float x = p2[0], y = p2[1];
 		int cut = note.indexOf(" · ");
 		String up = (cut < 0) ? note : note.substring(0, cut), low = (cut < 0) ? "" : note.substring(cut + 3);
