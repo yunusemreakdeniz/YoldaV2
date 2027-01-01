@@ -357,15 +357,11 @@ public final class YoldaThemePicker extends FrameLayout {
 		pl.setGravity(Gravity.CENTER);
 		pl.addView(text(ctx, "72", 32, true, 0xFFFFFFFF));
 		TextView s = text(ctx, "82", 16, true, 0xFF15131A);
-		s.setGravity(Gravity.CENTER);
-		GradientDrawable sg = new GradientDrawable();
-		sg.setShape(GradientDrawable.OVAL);
-		sg.setColor(0xFFFFFFFF);
-		sg.setStroke(dp(4), 0xFFE53935);
-		s.setBackground(sg);
+		YoldaSign.on(s);
 		LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(42), dp(42));
 		sl.leftMargin = dp(12);
 		pl.addView(s, sl);
+		YoldaSign.fit(s);
 		return pl;
 	}
 

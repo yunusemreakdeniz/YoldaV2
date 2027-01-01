@@ -54,6 +54,7 @@ import me.aap.fermata.ui.view.YoldaRecord;
 import me.aap.fermata.ui.view.YoldaKit;
 import me.aap.fermata.ui.view.YoldaNowPlaying;
 import me.aap.fermata.ui.view.YoldaScoreRing;
+import me.aap.fermata.ui.view.YoldaSign;
 import me.aap.fermata.ui.view.YoldaSignatureDrawable;
 import me.aap.fermata.ui.view.YoldaArt;
 import me.aap.fermata.ui.view.YoldaCover;
@@ -1331,12 +1332,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		phLimit = statBox(ctx, drive, "Hız", v -> a.showFragment(R.id.yolda_radar_fragment), false);
 		// Hız sınırı levhası: beyaz zemin, kırmızı halka, sayı (tasarım taslağı); kutunun solunda
 		phLimitSign = text(ctx, "—", 13, true, 0xFF111111);
-		phLimitSign.setGravity(Gravity.CENTER);
-		GradientDrawable sg = new GradientDrawable();
-		sg.setShape(GradientDrawable.OVAL);
-		sg.setColor(0xFFFFFFFF);
-		sg.setStroke(dp(4), 0xFFE53935);
-		phLimitSign.setBackground(sg);
+		YoldaSign.on(phLimitSign);
 		LinearLayout lbox = (LinearLayout) phLimit.getParent();
 		lbox.setOrientation(LinearLayout.HORIZONTAL);
 		lbox.setGravity(Gravity.CENTER_VERTICAL);
@@ -3153,12 +3149,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		spd.setPadding(dp(4), 0, 0, 0);
 		spd.setBackground(headPill()); // hız sınırı hep aynı yerde, sabit
 		phLimitSign = text(ctx, "—", 16, true, 0xFF111111);
-		phLimitSign.setGravity(Gravity.CENTER);
-		GradientDrawable sg = new GradientDrawable();
-		sg.setShape(GradientDrawable.OVAL);
-		sg.setColor(0xFFFFFFFF);
-		sg.setStroke(dp(5), 0xFFE53935);
-		phLimitSign.setBackground(sg);
+		YoldaSign.on(phLimitSign);
 		spd.addView(phLimitSign, new LinearLayout.LayoutParams(dp(44), dp(44)));
 		LinearLayout spt = new LinearLayout(ctx);
 		spt.setOrientation(LinearLayout.VERTICAL);
@@ -3352,12 +3343,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		sp.setMinimumHeight(dp(52));
 		sp.setOnClickListener(v -> a.showFragment(R.id.yolda_radar_fragment));
 		phLimitSign = text(ctx, "—", 20, true, 0xFF141014);
-		phLimitSign.setGravity(Gravity.CENTER);
-		GradientDrawable sg = new GradientDrawable();
-		sg.setShape(GradientDrawable.OVAL);
-		sg.setColor(0xFFFFFFFF);
-		sg.setStroke(dp(6), 0xFFE53935);
-		phLimitSign.setBackground(sg);
+		YoldaSign.on(phLimitSign);
 		sp.addView(phLimitSign, new LinearLayout.LayoutParams(dp(52), dp(52)));
 		LinearLayout sc = new LinearLayout(ctx);
 		sc.setOrientation(LinearLayout.VERTICAL);
@@ -5212,7 +5198,10 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			if (!dashBuilt) phProgress.setVisibility((dur > 0) ? View.VISIBLE : View.GONE);
 		}
 		feedGauges();
-		if (phLimitSign != null) phLimitSign.setText((YoldaRadar.limit > 0) ? String.valueOf(YoldaRadar.limit) : "—");
+		if (phLimitSign != null) {
+			phLimitSign.setText((YoldaRadar.limit > 0) ? String.valueOf(YoldaRadar.limit) : "—");
+			YoldaSign.fit(phLimitSign);
+		}
 		if (phLimit != null) phLimit.setText((YoldaRadar.limit > 0) ? ("km/s" + (YoldaRadar.limitEstimated ? " ~" : ""))
 				: (YoldaRadar.isEnabled(ctx) ? "Yok" : "Kapalı")); // sayı levhada; dar kutuda kısa yazı
 		if (phRadar != null) {
@@ -5554,7 +5543,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		editPillView = null;
 		editLabel = null;
 		wxHidden = false;
-		deckBigSign = false;
 		android.util.Log.i("Yolda", "Deste düzeni: sol sütun " + deckSideWanted(ctx) + " · " + YoldaStyle.widthDp(ctx) + "x"
 				+ YoldaStyle.heightDp(ctx) + " dp · yön " + getResources().getConfiguration().orientation);
 		return col;
@@ -5735,14 +5723,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			getActivityDelegate().showFragment(R.id.yolda_radar_fragment);
 		});
 		deckSign = text(ctx, "—", 14, true, 0xFF111111);
-		deckSign.setGravity(Gravity.CENTER);
-		GradientDrawable dsg = new GradientDrawable();
-		dsg.setShape(GradientDrawable.OVAL);
-		dsg.setColor(0xFFFFFFFF);
-		dsg.setStroke(dp(4), 0xFFE53935);
-		deckSign.setBackground(dsg);
-		boolean inDate = false; // hız sınırı küçük kalmasın
-		dsg.setStroke(dp(5), 0xFFE53935);
+		YoldaSign.on(deckSign);
 		int ss = 42;
 		sp.addView(deckSign, new LinearLayout.LayoutParams(dp(ss), dp(ss)));
 		LinearLayout sc = new LinearLayout(ctx); // anlık hız büyük, altında radar / sınır
@@ -5761,19 +5742,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		legible(deckSpeed);
 		legible(deckRadar);
 		gaugeInto(ctx, sp, ((deckSide != null) && (deckClockRow == null)) ? 84 : 52, deckSign, sc);
-		if (inDate) {
-			sp.setOnClickListener(null); // küçük: dokunma alanı 48dp altı olmasın, tüm saat bloğu dokunulur
-			sp.setClickable(false);
-			sp.setBackground(null);
-			sp.setPadding(0, 0, dp(8), 0);
-			deckSign.setTextSize(10);
-			GradientDrawable small = new GradientDrawable();
-			small.setShape(GradientDrawable.OVAL);
-			small.setColor(0xFFFFFFFF);
-			small.setStroke(dp(3), 0xFFE53935);
-			deckSign.setBackground(small);
-			dateLine.addView(sp, 0, new LinearLayout.LayoutParams(-2, dp(28)));
-		} else if ((deckSide != null) && (deckClockRow != null)) { // geniş yatay: saatin yanında
+		if ((deckSide != null) && (deckClockRow != null)) { // geniş yatay: saatin yanında
 			LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(-2, -2);
 			spl.leftMargin = dp(12);
 			deckClockRow.addView(sp, spl);
@@ -5786,10 +5755,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			ViewGroup.LayoutParams slp = deckSign.getLayoutParams();
 			slp.width = slp.height = dp(52);
 			deckSign.setLayoutParams(slp);
-			dsg.setStroke(dp(6), 0xFFE53935);
 			deckSpeed.setTextSize(30);
 			deckRadar.setTextSize(12);
-			deckBigSign = true;
 			deckSide.addView(sp, new LinearLayout.LayoutParams(-2, -2));
 			addRailShortcuts(ctx, deckSide, true);
 		} else if (!narrowHeader) {
@@ -5798,7 +5765,6 @@ public class YoldaDeckFragment extends MainActivityFragment {
 			top.addView(sp, spl);
 		} // dikey: saatin altında kendi satırı (aşağıda, üst satır eklenince)
 		deckSpeedBox = sp;
-		deckSpeedSmall = inDate;
 		deckSpeedWide = true; // her yerde görünür (yığın görünümünde hız sınırı sabit)
 		updateDeckSpeed();
 		return sp;
@@ -11280,7 +11246,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 	private TextView deckSign, deckSpeed;
 	@Nullable
 	private View deckSpeedBox;
-	private boolean deckSpeedWide, deckSpeedSmall, deckBigSign;
+	private boolean deckSpeedWide;
 
 	/** Üst satır sığmadığı için hız hapı kaldırıldı (bu kurulumda). */
 	private boolean deckSpeedDropped;
@@ -11365,12 +11331,12 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		int lim = YoldaRadar.limit;
 		String ls = (lim > 0) ? String.valueOf(lim) : "—";
 		if (!ls.contentEquals(deckSign.getText())) deckSign.setText(ls);
-		deckSign.setTextSize(deckSpeedSmall ? ((lim >= 100) ? 8 : 10) : deckBigSign ? ((lim >= 100) ? 17 : 20) : ((lim >= 100) ? 14 : 16));
+		YoldaSign.fit(deckSign);
 		deckSign.setAlpha((lim > 0) && !YoldaRadar.limitEstimated ? 1f : 0.7f);
 		int spd = YoldaRadar.speed;
 		boolean fix = YoldaRadar.hasFix() && (spd >= 0);
 		String num = fix ? String.valueOf(spd) : "—";
-		CharSequence ss = deckSpeedSmall ? num : speedText(num); // dar satırda yalnız sayı; kapsülde "48 km/s"
+		CharSequence ss = speedText(num);
 		if (!ss.toString().contentEquals(deckSpeed.getText())) deckSpeed.setText(ss);
 		deckSpeed.setTextColor(fix && (lim > 0) && (spd > lim) ? 0xFFFF6B6B : t.ink);
 		if (deckRadar != null) {

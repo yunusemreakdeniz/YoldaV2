@@ -11,3 +11,7 @@ kırmızı halka çizilmez; levha koyu yuvada, çember ona değmeden biter; göv
 görünüyor, güçlendirmek gerekmez.
 
 **How to apply:** yeni uyarı ya da durum renklerinde düz dolgu kullanma, bu ışığı örnek al. İlgili: [yolda-liquid-alerts-veil](yolda-liquid-alerts-veil.md), [yolda-tek-cam-grid](yolda-tek-cam-grid.md).
+
+**1 Oca, v2-502 ("net olmayan yerler varsa oranları da net yapalım, bu şekilde"):** aynı temizlik her yerde. Hız levhası tek
+yerden çizilir (`YoldaSign.on` + `fit`): kırmızı kenar çapın %10,5'i, rakam %43'ü (üç hanelide %34'ü); yeni levha için elle
+`GradientDrawable` yazma. Göstergelerde aşımda levhanın çevresine ikinci kırmızı halka çizilmez, ışıklı çizginin basamaklı solması yok.

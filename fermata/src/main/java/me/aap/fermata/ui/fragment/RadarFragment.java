@@ -2,7 +2,6 @@ package me.aap.fermata.ui.fragment;
 
 import android.content.Context;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -25,6 +24,7 @@ import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.YoldaRadarCore.Ahead;
 import me.aap.fermata.ui.view.YoldaKit;
+import me.aap.fermata.ui.view.YoldaSign;
 import me.aap.fermata.ui.view.YoldaStyle;
 
 /**
@@ -98,6 +98,7 @@ public class RadarFragment extends MainActivityFragment {
 		Context ctx = getContext();
 		if (ctx == null) return;
 		setIf(liveSign, (YoldaRadar.limit > 0) ? String.valueOf(YoldaRadar.limit) : "–");
+		if (liveSign != null) YoldaSign.fit(liveSign);
 		setIf(liveSpeed, speedNum(ctx));
 		setIf(liveUnit, speedUnit(ctx));
 		setIf(liveLimit, limLine());
@@ -123,7 +124,7 @@ public class RadarFragment extends MainActivityFragment {
 	}
 
 	private String speedLine(Context ctx) {
-		if (!YoldaRadar.isEnabled(ctx)) return "Radar uyarıları kapalı";
+		if (!YoldaRadar.isEnabled(ctx)) return "Radar kapalı"; // uzunu dar telefonda "Radar uyarıları kap…" diye kesiliyordu
 		if (!YoldaRadar.hasPermission(ctx)) return "Konum izni gerekli";
 		if (!YoldaRadar.hasFix()) return "GPS bekleniyor…"; // kısa: araçta büyük yazıda üç satıra bölünüyordu
 		return (YoldaRadar.speed >= 0) ? (YoldaRadar.speed + " km/s") : "Hız bilinmiyor";
@@ -185,15 +186,11 @@ public class RadarFragment extends MainActivityFragment {
 		nr.addView(info, il);
 		int lim = YoldaRadar.limit;
 		TextView sign = YoldaKit.one(ctx, (lim > 0) ? String.valueOf(lim) : "–", 30, true, 0xFF111111);
-		sign.setGravity(Gravity.CENTER);
-		GradientDrawable sd = new GradientDrawable();
-		sd.setShape(GradientDrawable.OVAL);
-		sd.setColor(0xFFFFFFFF);
-		sd.setStroke(dp(9), 0xFFE53935);
-		sign.setBackground(sd);
+		YoldaSign.on(sign);
 		sign.setContentDescription("Hız sınırı");
 		nr.addView(sign, new LinearLayout.LayoutParams(dp(92), dp(92)));
 		liveSign = sign;
+		YoldaSign.fit(sign);
 		now.addView(nr);
 		liveLimit = YoldaKit.text(ctx, limLine(), 14, false, t.muted);
 		liveLimit.setMinLines(2); // önde radar satırı gelip gidince ekran kaymasın

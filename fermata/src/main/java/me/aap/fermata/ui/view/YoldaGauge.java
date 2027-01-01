@@ -110,6 +110,22 @@ public final class YoldaGauge extends View {
 		return (((getWidth() * 31) + getHeight()) * 31 + style.hashCode()) * 31 + ((limit > 0) ? 1 : 0);
 	}
 
+	/** Testler: levhanın hemen dışında (sağ yarısında) kırmızı nokta sayısı; aşımda ikinci halka çizilmemeli. */
+	public int redAroundSign() {
+		if ((limit <= 0) || (getWidth() == 0) || YoldaMetal.FRAME.equals(style)) return 0;
+		android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(getWidth(), getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+		onDraw(new Canvas(b));
+		int n = 0;
+		for (float r = sr + 4; r <= sr + 7; r++) for (int g = -75; g <= 75; g += 5) {
+			int x = Math.round(ox + s * (sx + r * (float) Math.cos(Math.toRadians(g)))), y = Math.round(oy + s * (sy + r * (float) Math.sin(Math.toRadians(g))));
+			if ((x < 0) || (y < 0) || (x >= b.getWidth()) || (y >= b.getHeight())) continue;
+			int q = b.getPixel(x, y);
+			if (((q >>> 24) > 120) && (((q >> 16) & 255) > 180) && (((q >> 8) & 255) < 110)) n++;
+		}
+		b.recycle();
+		return n;
+	}
+
 	/** Yazısı kesilen var mı (testler): en uzun alt yazı ve hız kutuya sığıyor mu. */
 	public boolean fits() {
 		return minScale >= 0.7f;
@@ -226,36 +242,34 @@ public final class YoldaGauge extends View {
 		// büyük dairenin sol altından üst boyuna, oradan tabelanın başına
 		arc(up, x1, y, bigR, 135, 360 - th - 135, true);
 		arc(up, fx, y - b, f, 180 - th, -(180 - th - ph), false);
-		arc(sign, x2, y, r, 180 + ph, 360 - 2 * ph, true);
+		arc(sign, fx, y + b, f, -ph, -(180 - th - ph), true); // aşımda ışık levhanın çevresini değil, boynu ve büyük çemberin altını tamamlar
+		arc(sign, x1, y, bigR, th, 135 - th, false);
 		arc(body, x1, y, bigR, th, 360 - 2 * th, true);
 		arc(body, fx, y - b, f, 180 - th, -(180 - th - ph), false);
 		arc(body, x2, y, r, 180 + ph, 360 - 2 * ph, false);
 		arc(body, fx, y + b, f, -ph, -(180 - th - ph), false);
 		body.close();
 		text(x1, y - 5, 60, 33);
-		at(x2, y, 24);
+		at(x2, y, 25);
 	}
 
 	private void tube() {
 		stroke = 7;
 		up.moveTo(20, 78);
-		up.lineTo(142, 78);
-		arc(sign, 142, 48, 30, 90, -359.9f, true);
+		up.lineTo(126, 78); // levhaya değmeden biter
 		body.moveTo(20, 78);
-		body.lineTo(142, 78);
-		arc(body, 142, 48, 30, 90, -359.9f, false);
+		body.lineTo(126, 78);
 		text(57, 30, 86, 38);
-		at(142, 48, 24);
+		at(142, 48, 27);
 	}
 
 	/** Yay: birleşik camın içinde kendi zemini olmayan ince gösterge, yanında tabela. */
 	private void arc() {
 		stroke = 6;
-		arc(body, 53, 51, 40, 140, 260, true);
-		arc(up, 53, 51, 40, 140, 260, true);
-		arc(sign, 138, 49, 33, -90, 359.9f, true);
-		text(53, 46, 60, 36);
-		at(138, 49, 27);
+		arc(body, 55, 51, 40, 140, 260, true);
+		arc(up, 55, 51, 40, 140, 260, true);
+		text(55, 46, 60, 36);
+		at(142, 48, 28);
 	}
 
 	private void badge() {
@@ -291,13 +305,13 @@ public final class YoldaGauge extends View {
 		} else if (tube) {
 			p.setStyle(Paint.Style.STROKE);
 			p.setStrokeWidth(13);
-			p.setColor(0xCC0B090E);
+			p.setColor(0xFF120F15);
 			c.drawPath(body, p);
 			p.setStyle(Paint.Style.FILL);
-			c.drawCircle(sx, sy, 30, p);
+			c.drawCircle(sx, sy, sr + 5, p);
 		} else if (!YoldaMetal.ARC.equals(style)) {
 			p.setStyle(Paint.Style.FILL);
-			p.setColor(frame ? 0x590B090E : 0xCC0B090E);
+			p.setColor(frame ? 0x590B090E : 0xFF120F15);
 			c.drawPath(body, p);
 		}
 		p.setStyle(Paint.Style.STROKE);
@@ -312,7 +326,7 @@ public final class YoldaGauge extends View {
 			part.rewind();
 			pm.getSegment(0, pm.getLength() * (over ? 1f : shown), part, true);
 			lamp(c, part, lamp);
-			if (over && (limit > 0)) lamp(c, sign, lamp); // Rozet'te levhanın çevresi değil çemberin altı: iki kırmızı halka birbirine giriyordu
+			if (over && (limit > 0)) lamp(c, sign, lamp); // levhanın çevresine ikinci kırmızı halka çizilmez: birbirine giriyordu
 		}
 		if (limit > 0) sign(c);
 		words(c);
@@ -320,17 +334,10 @@ public final class YoldaGauge extends View {
 		if (more) postInvalidateDelayed(YoldaMotion.pause(33));
 	}
 
-	/** Işıklı çizgi: bulanıklık hesaplamadan, dışa doğru solan iki kalın çizgi üstünde parlak çizgi. */
+	/** Işığın çizgisi: tek ve net. Çevresindeki basamaklı solma kenarı bulandırıyordu (1 Oca); uyarının ışığı camda (YoldaSpeedGlow). */
 	private void lamp(Canvas c, Path q, int col) {
+		if (q.isEmpty()) return;
 		p.setStyle(Paint.Style.STROKE);
-		if (!((over || radar) && YoldaMetal.BADGE.equals(style))) { // Rozet'te uyarıda camın kendi ışığı var: üstüne binen basamaklar kenarı bulandırıyordu
-			p.setColor(YoldaStyle.alpha(col, .12f));
-			p.setStrokeWidth(stroke + 8);
-			c.drawPath(q, p);
-			p.setColor(YoldaStyle.alpha(col, .20f));
-			p.setStrokeWidth(stroke + 4);
-			c.drawPath(q, p);
-		}
 		p.setColor(col);
 		p.setStrokeWidth(stroke);
 		c.drawPath(q, p);
@@ -343,13 +350,13 @@ public final class YoldaGauge extends View {
 		p.setAlpha(a);
 		c.drawCircle(sx, sy, sr, p);
 		p.setStyle(Paint.Style.STROKE);
-		p.setStrokeWidth(sr * .21f);
-		p.setColor(0xFFE53935);
+		p.setStrokeWidth(sr * 2 * YoldaSign.EDGE);
+		p.setColor(YoldaSign.RED);
 		p.setAlpha(a);
-		c.drawCircle(sx, sy, sr * .895f, p);
+		c.drawCircle(sx, sy, sr * (1 - YoldaSign.EDGE), p);
 		String t = String.valueOf(limit);
 		tx.setColor(0xFF15131A);
-		tx.setTextSize(sr * ((t.length() > 2) ? .68f : .86f));
+		tx.setTextSize(sr * 2 * YoldaSign.digits(t.length()));
 		c.drawText(t, sx, sy + tx.getTextSize() * .355f, tx);
 	}
 

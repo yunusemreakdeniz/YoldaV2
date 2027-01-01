@@ -160,12 +160,7 @@ public final class YoldaRail extends LinearLayout {
 		sc.addView(speedSub);
 		sp.addView(sc, new LayoutParams(0, -2, 1f));
 		sign = text(ctx, "—", 21, true, 0xFF141014);
-		sign.setGravity(Gravity.CENTER);
-		GradientDrawable sg = new GradientDrawable();
-		sg.setShape(GradientDrawable.OVAL);
-		sg.setColor(0xFFFFFFFF);
-		sg.setStroke(dp(6), 0xFFE53935);
-		sign.setBackground(sg);
+		YoldaSign.on(sign);
 		LayoutParams sgl = new LayoutParams(dp(58), dp(58));
 		sgl.leftMargin = dp(6);
 		sp.addView(sign, sgl);
@@ -760,7 +755,7 @@ public final class YoldaRail extends LinearLayout {
 	public void showSpeed(int spd, int lim, boolean estimated, int radar) {
 		Context ctx = getContext();
 		sign.setText((lim > 0) ? String.valueOf(lim) : "—");
-		sign.setTextSize(TypedValue.COMPLEX_UNIT_SP, (lim >= 100) ? (shortRail ? 17 : 20) : (shortRail ? 20 : 24));
+		YoldaSign.fit(sign);
 		boolean fix = spd >= 0;
 		speed.setText(fix ? String.valueOf(spd) : "—");
 		boolean over = (lim > 0) && fix && YoldaRadarCore.overSpeed(spd, lim) && !estimated;

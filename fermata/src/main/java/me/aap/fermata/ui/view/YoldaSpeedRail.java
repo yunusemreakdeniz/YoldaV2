@@ -39,15 +39,7 @@ public class YoldaSpeedRail extends LinearLayout {
 		setElevation(dp(12));
 
 		sign = YoldaKit.whole(new TextView(ctx));
-		sign.setGravity(Gravity.CENTER);
-		sign.setTypeface(Typeface.DEFAULT_BOLD);
-		sign.setTextColor(0xFF111111);
-		sign.setIncludeFontPadding(false);
-		GradientDrawable sd = new GradientDrawable();
-		sd.setShape(GradientDrawable.OVAL);
-		sd.setColor(0xFFFFFFFF);
-		sd.setStroke(dp(5), 0xFFDC2626);
-		sign.setBackground(sd);
+		YoldaSign.on(sign);
 		addView(sign, new LayoutParams(dp(46), dp(46)));
 
 		speed = YoldaKit.whole(new TextView(ctx));
@@ -74,9 +66,10 @@ public class YoldaSpeedRail extends LinearLayout {
 		radarText = YoldaKit.whole(new TextView(ctx));
 		radarText.setTextColor(0xFFFFFFFF);
 		radarText.setTypeface(Typeface.DEFAULT_BOLD);
-		radarText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+		radarText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+		radarText.setIncludeFontPadding(false);
 		radarText.setGravity(Gravity.CENTER);
-		radar.addView(radarText);
+		radar.addView(radarText, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
 		LayoutParams rlp = new LayoutParams(dp(48), LayoutParams.WRAP_CONTENT);
 		rlp.topMargin = dp(8);
 		addView(radar, rlp);
@@ -134,7 +127,8 @@ public class YoldaSpeedRail extends LinearLayout {
 		setPadding(0, 0, 0, 0);
 		setElevation(0);
 		radar.setOrientation(HORIZONTAL);
-		radar.setPadding(dp(6), dp(2), dp(8), dp(2));
+		radar.setPadding(dp(8), dp(2), dp(10), dp(2));
+		((LayoutParams) radarText.getLayoutParams()).leftMargin = dp(5);
 		for (int i = 0; i < getChildCount(); i++) {
 			android.view.View c = getChildAt(i);
 			LayoutParams l = (LayoutParams) c.getLayoutParams();
@@ -229,12 +223,12 @@ public class YoldaSpeedRail extends LinearLayout {
 		if (lim > 0) {
 			sign.setVisibility(VISIBLE);
 			setIf(sign, String.valueOf(lim));
-			sign.setTextSize(TypedValue.COMPLEX_UNIT_SP, horizontal ? ((lim >= 100) ? 13 : 15) : (lim >= 100) ? 15 : 18);
+			YoldaSign.fit(sign);
 			if (overAnim == null) sign.setAlpha(YoldaRadar.limitEstimated ? 0.75f : 1f); // tahmini sınır (etiketsiz yol) soluk
 		} else if (pinned) {
 			sign.setVisibility(VISIBLE);
 			setIf(sign, "—");
-			sign.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+			YoldaSign.fit(sign);
 			if (overAnim == null) sign.setAlpha(0.6f); // sınır bilinmiyor
 		} else {
 			sign.setVisibility(GONE);
@@ -245,16 +239,16 @@ public class YoldaSpeedRail extends LinearLayout {
 		boolean compact = !horizontal && (parent != null) && (parent.getHeight() > 0) && (parent.getHeight() < dp(470));
 		if ((sp >= 0) && YoldaRadar.hasFix() && ((!compact && !video) || (lim == 0) || over)) {
 			speed.setVisibility(VISIBLE);
-			setIf(speed, sp + "\nkm/s");
-			speed.setTextSize(TypedValue.COMPLEX_UNIT_SP, horizontal ? 14 : 15);
+			setIf(speed, amount(String.valueOf(sp), "km/s"));
+			speed.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
 			speed.setTextColor(YoldaRadarCore.overSpeed(sp, lim) ? 0xFFEF4444 : over ? 0xFFFBBF24 : t.ink);
 		} else {
 			speed.setVisibility(GONE);
 		}
 		if (a != null) {
 			radar.setVisibility(VISIBLE);
-			setIf(radarText, a.meters() >= 1000 ? String.format(java.util.Locale.ROOT, "%.1f\nkm", a.meters() / 1000f)
-					: (a.meters() + "\nm"));
+			setIf(radarText, (a.meters() >= 1000) ? amount(String.format(new java.util.Locale("tr"), "%.1f", a.meters() / 1000f), "km")
+					: amount(String.valueOf(a.meters()), "m"));
 			((GradientDrawable) radar.getBackground()).setColor((a.meters() <= 300) ? 0xFFDC2626 : 0xFFF97316);
 		} else {
 			radar.setVisibility(GONE);
@@ -338,6 +332,13 @@ public class YoldaSpeedRail extends LinearLayout {
 		});
 		an.start();
 		return an;
+	}
+
+	/** Sayı büyük, birim küçük: dar sütunda alt alta, alttaki çubukta tek satır ("100 km/s", "151 m"). */
+	private CharSequence amount(String num, String unit) {
+		android.text.SpannableString s = new android.text.SpannableString(num + (horizontal ? " " : "\n") + unit);
+		s.setSpan(new android.text.style.RelativeSizeSpan(.62f), num.length() + 1, s.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		return s;
 	}
 
 	/** Metin değiştiyse yaz (aynı metni yazmak bile yeniden yerleşime yol açıyor). */

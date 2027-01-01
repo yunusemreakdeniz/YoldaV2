@@ -102,6 +102,7 @@ public final class YoldaPageBar extends LinearLayout {
 		boolean on = YoldaAiGlow.isListening();
 		wideText.setText(on ? "Dinliyorum…" : "Merhaba Yolda");
 		bars.setVisibility(on ? VISIBLE : GONE);
+		label();
 		if (on) {
 			int[] gc = YoldaAiGlow.colors(YoldaStyle.current(getContext()));
 			GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, gc);
@@ -148,7 +149,15 @@ public final class YoldaPageBar extends LinearLayout {
 
 	private GradientDrawable wideBg2;
 
+	/** Dar telefonda hız ve radar gelince ad yarım kalıyordu ("Merhaba"): mikrofon yeter, yer uyarının. */
+	private void label() {
+		android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+		boolean tight = (m.widthPixels / m.density) < 480;
+		wideText.setVisibility((tight && (speed.getVisibility() == VISIBLE) && !YoldaAiGlow.isListening()) ? INVISIBLE : VISIBLE);
+	}
+
 	private void speedChanged() {
+		if (wideText != null) label();
 		int c = speed.alertColor();
 		if (c == edge) return;
 		edge = c;

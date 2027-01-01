@@ -2459,18 +2459,18 @@ public final class YoldaMap extends View {
 		c.drawRoundRect(rf, 8 * d, 8 * d, fill);
 		float cy = y - 42 * d;
 		circle(c, x, cy, 17 * d, CAM_RED);
-		circle(c, x, cy, 13 * d, 0xFFFFFFFF);
+		circle(c, x, cy, 17 * (1 - 2 * YoldaSign.EDGE) * d, 0xFFFFFFFF);
 		ink.setColor(0xFF101014);
-		ink.setTextSize(((limit >= 100) ? 11 : 14) * d);
+		ink.setTextSize(34 * YoldaSign.digits((limit >= 100) ? 3 : 2) * d);
 		c.drawText(Integer.toString(limit), x, cy - (ink.ascent() + ink.descent()) / 2, ink);
 	}
 
 	private void sign(Canvas c, float x, float y, int limit) {
 		circle(c, x, y + d, 18 * d, 0x55000000);
 		circle(c, x, y, 17 * d, CAM_RED);
-		circle(c, x, y, 13 * d, 0xFFFFFFFF);
+		circle(c, x, y, 17 * (1 - 2 * YoldaSign.EDGE) * d, 0xFFFFFFFF);
 		ink.setColor(0xFF101014);
-		ink.setTextSize(((limit >= 100) ? 11 : 13.5f) * d);
+		ink.setTextSize(34 * YoldaSign.digits((limit >= 100) ? 3 : 2) * d);
 		c.drawText(Integer.toString(limit), x, y - (ink.ascent() + ink.descent()) / 2, ink);
 	}
 

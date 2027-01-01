@@ -106,6 +106,7 @@ public final class YoldaAlertOverlay extends FrameLayout {
 	private final LinearLayout card;
 	private final FrameLayout badge;
 	private final TextView sign, big, small, slow;
+	private final int signBox;
 	private final ImageView icon;
 	private final Road road;
 	private final YoldaFrost bg;
@@ -261,13 +262,8 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		badge = new FrameLayout(ctx);
 		sign = text(ctx, roomy ? 28 : 22);
 		sign.setTextColor(0xFF111111);
-		sign.setShadowLayer(0, 0, 0, 0);
-		sign.setGravity(Gravity.CENTER);
-		GradientDrawable sg = new GradientDrawable();
-		sg.setShape(GradientDrawable.OVAL);
-		sg.setColor(0xFFFFFFFF);
-		sg.setStroke(dp(roomy ? 8 : 6), 0xFFE5322D);
-		sign.setBackground(sg);
+		YoldaSign.on(sign);
+		signBox = box;
 		badge.addView(sign, new LayoutParams(-1, -1));
 		icon = new ImageView(ctx);
 		iconBg.setShape(GradientDrawable.OVAL);
@@ -371,8 +367,10 @@ public final class YoldaAlertOverlay extends FrameLayout {
 		int lim = parts.limit();
 		sign.setVisibility((lim > 0) ? VISIBLE : GONE);
 		icon.setVisibility((lim > 0) ? GONE : VISIBLE);
-		if (lim > 0) sign.setText(String.valueOf(lim));
-		else icon.setImageResource(switch (kind) {
+		if (lim > 0) {
+			sign.setText(String.valueOf(lim));
+			YoldaSign.fit(sign, signBox);
+		} else icon.setImageResource(switch (kind) {
 			case 'r', 'a' -> R.drawable.yi_radar;
 			case 'f' -> R.drawable.yi_coffee;
 			case 'z' -> R.drawable.yi_person;

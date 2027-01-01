@@ -105,7 +105,7 @@ public final class YoldaMapSpeed extends View {
 		p.setColor(guess ? YoldaStyle.alpha(RED, .5f) : RED);
 		c.drawCircle(cx, cy, r - 2.5f * d, p);
 		tx.setColor(0xFF101014);
-		tx.setTextSize(((limit >= 100) ? 16.5f : 20) * d);
+		tx.setTextSize(48 * YoldaSign.digits((limit >= 100) ? 3 : 2) * d);
 		c.drawText(Integer.toString(limit), cx, cy - (tx.ascent() + tx.descent()) / 2, tx);
 	}
 }

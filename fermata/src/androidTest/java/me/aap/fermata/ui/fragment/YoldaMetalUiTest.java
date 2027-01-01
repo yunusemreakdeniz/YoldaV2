@@ -180,6 +180,7 @@ public class YoldaMetalUiTest extends YoldaLiquidUiTest {
 						else {
 							assertNotNull(name + ": gösterge yok", x);
 							if (!x.fits()) bad.add(name);
+							if (x.redAroundSign() > 0) bad.add(name + " levhanın çevresinde ikinci halka " + x.redAroundSign());
 						}
 						return null;
 					});

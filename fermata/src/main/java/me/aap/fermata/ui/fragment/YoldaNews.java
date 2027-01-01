@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(502, "1 Ocak", List.of("Hız sınırı levhası her ekranda aynı oranda: kırmızı kenarı ve rakamı ana ekranda, haritada, uyarıda ve Sürüş sayfasında aynı",
+					"Hız göstergesinin öbür biçimleri de netleşti (Yay, Damla, Tüp): aşımda levhanın çevresinde ikinci kırmızı halka yok, ışıklı çizginin kenarı keskin",
+					"Dik telefonda alttaki çubukta hız ve radar uzaklığı tek satırda, daha büyük; \"Merhaba Yolda\" yarım kalmıyor")),
 			new Note(501, "1 Ocak", List.of("Kare araç ekranında \"İş burası mı?\" sorusunun altında süre artık yarım görünmüyor: süre, uzaklık ve varış saati tek satırda")),
 			new Note(500, "1 Ocak", List.of("Hız aşımı göstergesi yenilendi: Rozet'te tek ince kırmızı çember, ayrı duran levha, kutuyu boyamayan yumuşak ışık",
 					"Haritada işaret bilgisi açıkken altında yarım süre yazısı kalmıyor",
