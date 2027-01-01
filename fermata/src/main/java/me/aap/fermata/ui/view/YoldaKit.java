@@ -186,7 +186,7 @@ public final class YoldaKit {
 	}
 
 	/** Sayfa aynı yerde yeniden çizilince (bir seçenek değişti) kaydırma başa atmaz; sayfa kapanınca baştan başlar. */
-	private static final class PageScroll extends ScrollView {
+	private static final class PageScroll extends YoldaRowScroll {
 		private final View root;
 		private int keep;
 
@@ -194,12 +194,10 @@ public final class YoldaKit {
 			super(c);
 			this.root = root;
 			keep = (root.getTag(me.aap.fermata.R.id.yolda_scroll) instanceof Integer y) ? y : 0;
-			setVerticalScrollBarEnabled(false);
 			setClipToPadding(false);
-			if (YoldaPane.wanted(c)) { // içerik camın kenarında kesilmesin, solsun
-				setVerticalFadingEdgeEnabled(true);
-				setFadingEdgeLength(dp(c, 18));
-			}
+			boolean glass = YoldaPane.wanted(c); // içerik camın kenarında kesilmesin, solsun; satır yarım kalmasın
+			setVerticalFadingEdgeEnabled(glass);
+			setWhole(glass);
 		}
 
 		@Override

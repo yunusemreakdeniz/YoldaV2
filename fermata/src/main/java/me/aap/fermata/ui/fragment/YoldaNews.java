@@ -9,7 +9,7 @@ final class YoldaNews {
 
 	static final List<Note> ALL = List.of(
 			new Note(503, "1 Ocak", List.of("Yol seçerken haritadaki süre yazısı radarın, yol çalışmasının ve hedef iğnesinin üstünü örtmüyor",
-					"Yol bilgisi kartında son satır ortadan kesik görünmüyor; devamı varsa küçük bir ok çıkar, kaydırınca gelir")),
+					"Yol bilgisi kartında ve ayar sayfalarında son satır ortadan kesik görünmüyor; devamı varsa altta küçük bir ok çıkar, kaydırınca gelir")),
 			new Note(502, "1 Ocak", List.of("Hız sınırı levhası her ekranda aynı oranda: kırmızı kenarı ve rakamı ana ekranda, haritada, uyarıda ve Sürüş sayfasında aynı",
 					"Hız göstergesinin öbür biçimleri de netleşti (Yay, Damla, Tüp): aşımda levhanın çevresinde ikinci kırmızı halka yok, ışıklı çizginin kenarı keskin",
 					"Dik telefonda alttaki çubukta hız ve radar uzaklığı tek satırda, daha büyük; \"Merhaba Yolda\" yarım kalmıyor")),

@@ -124,11 +124,11 @@ public class YoldaMapAreaTest {
 	/** Alta sığmayan satır: ucu görünen gizlenir, okunacak kadarı görünen ya da tam sığan kalır. */
 	@Test
 	public void yarimSatir() {
-		int[] top = {0, 50, 80, 110}, bottom = {45, 75, 105, 170};
-		assertEquals(2, YoldaRowScroll.cutRow(top, bottom, 90, 48));
-		assertEquals("tam sığıyor", -1, YoldaRowScroll.cutRow(top, bottom, 105, 48));
-		assertEquals("çoğu görünüyor", -1, YoldaRowScroll.cutRow(top, bottom, 160, 48));
-		assertEquals(-1, YoldaRowScroll.cutRow(top, bottom, 200, 48));
+		assertTrue("ucu görünüyor", YoldaRowScroll.sliver(80, 105, 90, 48));
+		org.junit.Assert.assertFalse("tam sığıyor", YoldaRowScroll.sliver(80, 105, 105, 48));
+		org.junit.Assert.assertFalse("çoğu görünüyor", YoldaRowScroll.sliver(110, 170, 160, 48));
+		org.junit.Assert.assertFalse("neredeyse sığıyor", YoldaRowScroll.sliver(80, 105, 102, 48));
+		org.junit.Assert.assertFalse("tümü aşağıda", YoldaRowScroll.sliver(110, 170, 100, 48));
 	}
 
 	/** Uzağa kayan süre baloncuğu yoluna bağlanır, yolunun üstünde duran bağlanmaz. */
