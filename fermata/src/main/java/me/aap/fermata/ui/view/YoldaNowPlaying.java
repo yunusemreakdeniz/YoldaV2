@@ -1057,7 +1057,7 @@ public final class YoldaNowPlaying extends FrameLayout implements MediaSessionCa
 		float em = label.getTextSize(), bare = label.getPaint().measureText(say) - say.length() * em * label.getLetterSpacing();
 		float air = labelAir(bare, say.length() * em, slot, dp(16));
 		if ((slot > 0) && (Math.abs(label.getLetterSpacing() - air) > .001f)) label.setLetterSpacing(air);
-		int lv = ((slot > 0) && (bare + say.length() * em * air > slot)) ? INVISIBLE : VISIBLE;
+		int lv = ((slot > 0) && (bare + say.length() * em * air > slot - dp(6))) ? INVISIBLE : VISIBLE;
 		if (label.getVisibility() != lv) label.setVisibility(lv);
 	}
 

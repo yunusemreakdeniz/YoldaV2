@@ -2153,18 +2153,39 @@ public final class YoldaMap extends View {
 		if (!off(60)) busy.add(new float[]{p2[0], p2[1] - 24 * d * k, 14 * d * k});
 	}
 
-	/** Bulunduğu yere ({@link #p2}) bütün işaret sığar mı; sığmazsa yerine küçük nokta konur: altta kalan "70" yerine "0" okunmasın. */
-	private boolean full(float r, float up, int color) {
-		if (roomy(busy, p2[0], p2[1] - up * d, r * d, 5 * d)) return true;
-		circle(c0, p2[0], p2[1], 6.5f * d, 0xFFFFFFFF);
-		circle(c0, p2[0], p2[1], 4.8f * d, color);
+	/** Radarlar, hız levhası, yol çalışmaları: sığmayanın yerine küçük nokta konur, altta kalan "70" yerine "0" okunmasın. */
+	private void signs(Canvas c, boolean dots) {
+		crowd();
+		for (YoldaRoute.Cam k : main.plan.cams()) {
+			if (driving && (k.at() < passed)) continue;
+			screen(wx(k.cam().lon()), wy(k.cam().lat()));
+			if (off(30) || behind() || !full(c, 16, 0, CAM_RED, dots)) continue;
+			if (driving && (k.cam().limit() > 0)) sign(c, p2[0], p2[1], k.cam().limit());
+			else camera(c, p2[0], p2[1]);
+		}
+		YoldaLimits.Drop dr = drop();
+		if (dr != null) {
+			screen(wx(dr.lon()), wy(dr.lat()));
+			if (!off(40) && !behind() && full(c, 20, 42, CAM_RED, dots)) post(c, p2[0], p2[1], dr.limit());
+		}
+		for (YoldaRoute.Jam j : main.plan.jams()) {
+			if (j.why().isEmpty() || (driving && (j.from() < passed))) continue;
+			double[] q = YoldaRoute.at(main.plan, j.from());
+			screen(wx(q[1]), wy(q[0]));
+			if (!off(30) && !behind() && full(c, 15, 0, 0xFFFFC02E, dots)) works(c, p2[0], p2[1]);
+		}
+	}
+
+	/** Bulunduğu yere ({@link #p2}) bütün işaret sığar ve şimdi çizilecek mi; {@code dots}: bu turda yalnız sığmayanların noktası. */
+	private boolean full(Canvas c, float r, float up, int color, boolean dots) {
+		if (roomy(busy, p2[0], p2[1] - up * d, r * d, 5 * d)) return !dots;
+		if (!dots) return false;
+		circle(c, p2[0], p2[1], 6.5f * d, 0xFFFFFFFF);
+		circle(c, p2[0], p2[1], 4.8f * d, color);
 		return false;
 	}
 
-	private Canvas c0;
-
 	private void pins(Canvas c) {
-		c0 = c;
 		int at = coverHash();
 		if (at != underAt) {
 			underAt = at;
@@ -2183,25 +2204,7 @@ public final class YoldaMap extends View {
 			k.icon.draw(c);
 		}
 		if (main != null) {
-			crowd();
-			for (YoldaRoute.Cam k : main.plan.cams()) {
-				if (driving && (k.at() < passed)) continue;
-				screen(wx(k.cam().lon()), wy(k.cam().lat()));
-				if (off(30) || behind() || !full(16, 0, CAM_RED)) continue;
-				if (driving && (k.cam().limit() > 0)) sign(c, p2[0], p2[1], k.cam().limit());
-				else camera(c, p2[0], p2[1]);
-			}
-			for (YoldaRoute.Jam j : main.plan.jams()) {
-				if (j.why().isEmpty() || (driving && (j.from() < passed))) continue;
-				double[] q = YoldaRoute.at(main.plan, j.from());
-				screen(wx(q[1]), wy(q[0]));
-				if (!off(30) && !behind() && full(15, 0, 0xFFFFC02E)) works(c, p2[0], p2[1]);
-			}
-			YoldaLimits.Drop dr = drop();
-			if (dr != null) {
-				screen(wx(dr.lon()), wy(dr.lat()));
-				if (!off(40) && !behind() && full(20, 42, CAM_RED)) post(c, p2[0], p2[1], dr.limit());
-			}
+			for (int pass = 0; pass < 2; pass++) signs(c, pass == 0); // önce noktalar: tam işaretin üstünde leke gibi durmasınlar
 			int n = main.x.length - 1;
 			if (!driving) {
 				screen(main.x[0], main.y[0]);
