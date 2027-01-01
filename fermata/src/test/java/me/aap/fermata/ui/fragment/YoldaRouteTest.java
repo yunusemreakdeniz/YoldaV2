@@ -406,6 +406,14 @@ public class YoldaRouteTest {
 	}
 
 	@Test
+	public void ayniYolIkiKezOnerilmez() throws Exception {
+		assertEquals("süresi ve yolu aynı", 1, YoldaRoute.tidy(List.of(road(600, 9000, 0), road(620, 9050, 0)), false).size());
+		assertEquals("servisin sırasında da", 1, YoldaRoute.tidy(List.of(road(620, 9000, 0), road(600, 9050, 0)), true).size());
+		assertEquals("ücreti ayrı", 2, YoldaRoute.tidy(List.of(road(600, 9000, 0), road(620, 9050, 4000)), false).size());
+		assertEquals("uzunluğu ayrı", 2, YoldaRoute.tidy(List.of(road(600, 9000, 0), road(620, 8000, 0)), false).size());
+	}
+
+	@Test
 	public void azKazancIcinDolasilmaz() throws Exception {
 		List<YoldaRoute.Plan> t = YoldaRoute.tidy(List.of(road(600, 9000, 0), road(660, 4000, 0)), false);
 		assertEquals("bir dakika için 5 km dolaşılmaz", 4000, t.get(0).meters());

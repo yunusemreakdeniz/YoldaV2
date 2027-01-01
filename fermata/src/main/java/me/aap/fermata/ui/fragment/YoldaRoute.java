@@ -366,10 +366,20 @@ public final class YoldaRoute {
 		List<Plan> l = new ArrayList<>(in);
 		if (!keepOrder) Collections.sort(l, (a, b) -> Integer.compare(a.seconds(), b.seconds()));
 		if (l.isEmpty()) return l;
+		for (int i = l.size() - 1; i > 0; i--) for (int k = 0; k < i; k++) if (twin(l.get(k), l.get(i))) {
+			l.remove(i);
+			break;
+		}
 		int max = l.get(0).seconds() * 3 / 2 + 600;
 		for (int i = l.size() - 1; i > 0; i--) if ((l.get(i).seconds() > max) || (i > 2)) l.remove(i);
 		if (!keepOrder) shorter(l);
 		return l;
+	}
+
+	/** İki seçenek gidene göre aynı yol mu: süresi, ücreti ve uzunluğu bir, yalnız bir iki sokağı ayrı (listede iki kez "24 dk" yazıyordu). */
+	static boolean twin(Plan a, Plan b) {
+		return (Math.abs(a.seconds() - b.seconds()) < 60) && (Math.abs(a.meters() - b.meters()) <= Math.max(a.meters(), b.meters()) * .03)
+				&& (a.toll() == b.toll()) && (same(a, 0, b) >= .97) && (same(b, 0, a) >= .97);
 	}
 
 	/** Bir iki dakika kazanmak için kilometrelerce dolaşılmaz: en çok 90 sn geç, en az dörtte bir kısa yol başa gelir. */
