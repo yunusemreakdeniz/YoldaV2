@@ -112,23 +112,23 @@ public class YoldaMapAreaTest {
 	public void baloncukRadariOrtmez() {
 		java.util.List<float[]> cam = new java.util.ArrayList<>();
 		cam.add(new float[]{185, 185, 215, 215});
-		float[] at = YoldaMap.clear(cam, 200, 200, 40, 14, 2, 0, 400, 400, 1);
+		float[] at = YoldaMap.around(cam, 200, 200, 40, 14, 2, 10, 0, 400, 400);
 		assertNotNull(at);
 		org.junit.Assert.assertFalse(YoldaMap.hits(cam, at[0], at[1], 40, 14, 2));
 		assertTrue(YoldaMap.hits(cam, 200, 200, 40, 14, 2));
 		cam.add(new float[]{0, 0, 400, 400});
-		assertNull(YoldaMap.clear(cam, 200, 200, 40, 14, 2, 0, 400, 400, 1));
+		assertNull(YoldaMap.around(cam, 200, 200, 40, 14, 2, 10, 0, 400, 400));
 		org.junit.Assert.assertArrayEquals("hiç yer yoksa kendi yerinde", new float[]{200, 200}, YoldaMap.clear(cam, 200, 200, 40, 14, 2, 100, 300, 300), .01f);
 	}
 
 	/** Alta sığmayan satır: ucu görünen gizlenir, okunacak kadarı görünen ya da tam sığan kalır. */
 	@Test
 	public void yarimSatir() {
-		assertTrue("ucu görünüyor", YoldaRowScroll.sliver(80, 105, 90, 48));
-		org.junit.Assert.assertFalse("tam sığıyor", YoldaRowScroll.sliver(80, 105, 105, 48));
-		org.junit.Assert.assertFalse("çoğu görünüyor", YoldaRowScroll.sliver(110, 170, 160, 48));
-		org.junit.Assert.assertFalse("neredeyse sığıyor", YoldaRowScroll.sliver(80, 105, 102, 48));
-		org.junit.Assert.assertFalse("tümü aşağıda", YoldaRowScroll.sliver(110, 170, 100, 48));
+		assertTrue("ucu görünüyor", YoldaRowScroll.sliver(80, 105, 90, 48, 2));
+		assertTrue("altı kesik", YoldaRowScroll.sliver(80, 105, 101, 48, 2));
+		org.junit.Assert.assertFalse("tam sığıyor", YoldaRowScroll.sliver(80, 105, 105, 48, 2));
+		org.junit.Assert.assertFalse("çoğu görünüyor", YoldaRowScroll.sliver(110, 170, 160, 48, 2));
+		org.junit.Assert.assertFalse("tümü aşağıda", YoldaRowScroll.sliver(110, 170, 100, 48, 2));
 	}
 
 	/** Uzağa kayan süre baloncuğu yoluna bağlanır, yolunun üstünde duran bağlanmaz. */

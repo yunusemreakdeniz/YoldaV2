@@ -22,6 +22,9 @@ public class YoldaRowScroll extends ScrollView {
 	/** Gizlenen uçlar: {sol, üst, sağ}; alt kenar görünen alanın sonu. */
 	private final List<int[]> ends = new ArrayList<>();
 	private boolean whole = true;
+	/** Görünen alanın altında başka satır var / okunacak kadarı görünen bir satır kenarda kesiliyor (solma onun için kalır). */
+	private boolean more, soft;
+	private float inset;
 
 	public YoldaRowScroll(Context ctx) {
 		super(ctx);
@@ -38,10 +41,15 @@ public class YoldaRowScroll extends ScrollView {
 		whole = on;
 	}
 
-	/** {@code top}..{@code bottom} satırı {@code height} yüksekliğinde okunmayacak kadar mı görünüyor: {@code enough}'tan az ve beşte dördünden az. */
-	static boolean sliver(int top, int bottom, int height, int enough) {
+	/** Ok sağ kenara düşünce camın yuvarlak köşesinden bu kadar (dp) içeride dursun. */
+	protected void setInset(float dp) {
+		inset = dp * d;
+	}
+
+	/** {@code top}..{@code bottom} satırı {@code height} yüksekliğinde yarım mı: {@code enough}'tan azı görünüyor, {@code slack}'ten çoğu kesik. */
+	static boolean sliver(int top, int bottom, int height, int enough, int slack) {
 		int seen = height - top;
-		return (bottom > height) && (seen > 0) && (seen < enough) && (seen * 5 < (bottom - top) * 4);
+		return (bottom - height > slack) && (seen > 0) && (seen < enough);
 	}
 
 	/** Alt kenarda kalan uçlar; uzun kutuların ve yan yana sütunların içine de bakılır. */
@@ -51,11 +59,14 @@ public class YoldaRowScroll extends ScrollView {
 			View v = g.getChildAt(i);
 			if (v.getVisibility() != VISIBLE) continue;
 			int top = y + v.getTop(), bottom = y + v.getBottom();
-			if (bottom > getHeight()) {
-				if (top >= getHeight()) continue;
-				if (sliver(top, bottom, getHeight(), Math.round(48 * d))) {
-					if (!first) ends.add(new int[]{x + v.getLeft(), top, x + v.getRight()});
-				} else if ((v instanceof LinearLayout b) && (v.getHeight() > 120 * d)) find(b, x + v.getLeft(), top, first);
+			int slack = Math.round(2 * d);
+			if (top >= getHeight()) more = true;
+			else if (sliver(top, bottom, getHeight(), Math.round(48 * d), slack)) {
+				if (first) soft = true;
+				else ends.add(new int[]{x + v.getLeft(), top, x + v.getRight()});
+			} else if (bottom - getHeight() > slack) {
+				if ((v instanceof LinearLayout b) && (v.getHeight() > 120 * d)) find(b, x + v.getLeft(), top, first);
+				else soft = true;
 			}
 			if (down) first = false; // sayfanın ilk satırı hep görünür
 		}
@@ -65,7 +76,13 @@ public class YoldaRowScroll extends ScrollView {
 	protected void onLayout(boolean changed, int l, int t, int r, int b) {
 		super.onLayout(changed, l, t, r, b);
 		ends.clear();
+		more = soft = false;
 		if (whole && (getHeight() > 0) && (getChildAt(0) instanceof ViewGroup g)) find(g, g.getLeft(), g.getTop(), true);
+	}
+
+	/** En üstteyken alt kenar tam satırda mı bitiyor: solma yerine ok. */
+	private boolean clean() {
+		return !soft && (more || !ends.isEmpty());
 	}
 
 	private float moved() {
@@ -75,7 +92,7 @@ public class YoldaRowScroll extends ScrollView {
 	@Override
 	protected float getBottomFadingEdgeStrength() {
 		float s = super.getBottomFadingEdgeStrength();
-		return ends.isEmpty() ? s : (s * moved()); // son tam satırın altı solmasın
+		return clean() ? (s * moved()) : s; // son tam satırın altı solmasın
 	}
 
 	@Override
@@ -101,12 +118,12 @@ public class YoldaRowScroll extends ScrollView {
 	@Override
 	public void draw(Canvas c) {
 		super.draw(c);
-		float a = ends.isEmpty() ? 0 : (1 - moved());
+		float a = (more || !ends.isEmpty()) ? (1 - moved()) : 0;
 		if (a <= 0) return;
-		int gap = getHeight();
+		int gap = ends.isEmpty() ? 0 : getHeight();
 		for (int[] e : ends) gap = Math.min(gap, getHeight() - e[1]);
 		boolean mid = gap >= 11 * d; // boşluk darsa ok yazının üstüne değil sağ kenara
-		float x = mid ? (getWidth() / 2f) : (getWidth() - 11 * d), y = getScrollY() + getHeight() - (mid ? (gap / 2f) : (8 * d));
+		float x = mid ? (getWidth() / 2f) : (getWidth() - 11 * d - inset), y = getScrollY() + getHeight() - (mid ? (gap / 2f) : (8 * d));
 		ink.setColor(0xFFFFFFFF);
 		ink.setAlpha(Math.round(0xB3 * a));
 		c.drawLine(x - 6 * d, y - 3 * d, x, y + 3 * d, ink);

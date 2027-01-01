@@ -1129,7 +1129,14 @@ public final class YoldaMap extends View {
 				n.tag = apart(n, main, all);
 				n.seats = seats(n, n.tag, all);
 			}
-			screen(n.x[n.tag], n.y[n.tag]);
+			int stem = n.tag; // bağlantı çizgisinin ucu: işaretin üstüne düşmeyen ilk nokta
+			for (int k : n.seats) {
+				screen(n.x[k], n.y[k]);
+				if (off(0) || hits(full, p2[0], p2[1], 5 * d, 5 * d, 0)) continue;
+				stem = k;
+				break;
+			}
+			screen(n.x[stem], n.y[stem]);
 			if (off(0)) continue;
 			String s = YoldaRoute.time(n.plan.seconds()) + ((paid && free && n.plan.paid()) ? " ₺" : "");
 			float w = tagInk.measureText(s) / 2 + 11 * d, h = 14 * d, x = p2[0], y = p2[1];
@@ -1141,7 +1148,7 @@ public final class YoldaMap extends View {
 				at = new float[]{x = cx, y = cy};
 				break;
 			}
-			if (at == null) at = clear(full, x, y, w, h, 2 * d, roof, wall, ground, 1);
+			if (at == null) at = around(full, x, y, w, h, 2 * d, 10 * d, roof, wall, ground);
 			if (at == null) at = clear(tags, x, y, w, h, 4 * d, roof, wall, ground);
 			float[] box = {at[0] - w, at[1] - h, at[0] + w, at[1] + h};
 			tags.add(box);
@@ -1183,19 +1190,24 @@ public final class YoldaMap extends View {
 
 	/** Baloncuğun ortası için boş yer: kendi yeri, yoksa çevresi (yakından uzağa); önce açık haritada, olmazsa her yerde. */
 	static float[] clear(List<float[]> taken, float x, float y, float w, float h, float gap, float top, float right, float bottom) {
-		float[] at = clear(taken, x, y, w, h, gap, top, right, bottom, 2);
-		return (at != null) ? at : new float[]{x, y};
-	}
-
-	/** {@code passes} 1 ise yalnız açık haritada aranır; yer yoksa null. */
-	@Nullable
-	static float[] clear(List<float[]> taken, float x, float y, float w, float h, float gap, float top, float right, float bottom, int passes) {
-		for (int pass = 0; pass < passes; pass++) for (int ring = 0; ring < 4; ring++) for (int[] s : SIDES) {
+		for (int pass = 0; pass < 2; pass++) for (int ring = 0; ring < 4; ring++) for (int[] s : SIDES) {
 			if ((ring == 0) && ((s[0] != 0) || (s[1] != 1))) continue;
 			float cx = x + s[0] * ring * (w + gap), cy = y + s[1] * ring * (2 * h + gap + 1);
 			if (s[1] == 0) cx = x + s[0] * ring * (2 * w + gap + 1);
 			if ((cx - w < 0) || (cx + w > right)) continue;
 			if ((pass == 0) && ((cy - h < top) || (cy + h > bottom))) continue;
+			if (!hits(taken, cx, cy, w, h, gap)) return new float[]{cx, cy};
+		}
+		return new float[]{x, y};
+	}
+
+	/** {@code x, y} noktasına en yakın boş yer: {@code step} aralıklı halkalarla her yönde, yalnız açık haritada; yoksa null. */
+	@Nullable
+	static float[] around(List<float[]> taken, float x, float y, float w, float h, float gap, float step, float top, float right, float bottom) {
+		for (int ring = 1; ring <= 16; ring++) for (int i = 0; i < 24; i++) {
+			double a = Math.PI * i / 12;
+			float cx = x + (float) Math.cos(a) * ring * step, cy = y + (float) Math.sin(a) * ring * step;
+			if ((cx - w < 0) || (cx + w > right) || (cy - h < top) || (cy + h > bottom)) continue;
 			if (!hits(taken, cx, cy, w, h, gap)) return new float[]{cx, cy};
 		}
 		return null;

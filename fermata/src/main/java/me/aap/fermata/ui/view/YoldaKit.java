@@ -198,6 +198,7 @@ public final class YoldaKit {
 			boolean glass = YoldaPane.wanted(c); // içerik camın kenarında kesilmesin, solsun; satır yarım kalmasın
 			setVerticalFadingEdgeEnabled(glass);
 			setWhole(glass);
+			setInset(18);
 		}
 
 		@Override
