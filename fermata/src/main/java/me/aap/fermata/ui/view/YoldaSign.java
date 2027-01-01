@@ -36,6 +36,8 @@ public final class YoldaSign extends Drawable {
 	public static void on(TextView v) {
 		v.setBackground(new YoldaSign());
 		v.setGravity(Gravity.CENTER);
+		v.setTextColor(0xFF111111);
+		v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
 		v.setIncludeFontPadding(false);
 		v.setPadding(0, 0, 0, 0);
 		v.setShadowLayer(2 * v.getResources().getDisplayMetrics().density, 0, 0, 0); // gölge rakamı bulandırıyordu; saydamı kesilmeyi önler

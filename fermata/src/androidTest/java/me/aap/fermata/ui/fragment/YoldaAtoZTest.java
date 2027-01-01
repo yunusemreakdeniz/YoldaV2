@@ -2059,6 +2059,7 @@ public class YoldaAtoZTest {
 			assertTrue("Gösterge sınırı ve radarı söylemeli: " + rail.getContentDescription(),
 					rail.getContentDescription().toString().contains("sınır 70") && rail.getContentDescription().toString().contains("radar"));
 			shot("radar_gostergesi");
+			assertEquals("Alttaki çubukta levhanın rakamı okunmalı", "", onMain(a -> ((me.aap.fermata.ui.view.YoldaSpeedRail) rail).signForTest()));
 			assertTrue("Radar uyarısında sol kenar yanıp sönmeli",
 					((me.aap.fermata.ui.view.YoldaSpeedRail) rail).blinkCount > 0);
 			// dikey ana sayfada gösterge altta Hey Yolda çubuğunda (yüzen kabuk yok): kenar rengi çubukta

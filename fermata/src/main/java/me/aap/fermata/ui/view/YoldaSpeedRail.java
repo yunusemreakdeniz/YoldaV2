@@ -309,6 +309,15 @@ public class YoldaSpeedRail extends LinearLayout {
 		return alertColor;
 	}
 
+	/** Testler: levhada okunur rakam yoksa nedeni (1 Oca: beyaz üstüne beyaz yazılmıştı). */
+	public String signForTest() {
+		if (sign.getVisibility() != VISIBLE) return "levha yok";
+		if (android.graphics.Color.luminance(sign.getCurrentTextColor()) > .1f) return "rakam rengi açık";
+		if ((sign.length() == 0) || (sign.getLayout() == null) || (sign.getLayout().getLineCount() != 1)) return "rakam yok ya da bölünmüş: " + sign.getText();
+		float w = sign.getPaint().measureText(sign.getText().toString()) / sign.getWidth();
+		return ((w < .15f) || (w > .75f)) ? ("rakamın oranı " + w) : "";
+	}
+
 	private android.animation.ObjectAnimator overAnim;
 	private long seenAlertAt;
 	/** Testler için: kaç uyarıda yanıp söndü. */
@@ -337,7 +346,7 @@ public class YoldaSpeedRail extends LinearLayout {
 	/** Sayı büyük, birim küçük: dar sütunda alt alta, alttaki çubukta tek satır ("100 km/s", "151 m"). */
 	private CharSequence amount(String num, String unit) {
 		android.text.SpannableString s = new android.text.SpannableString(num + (horizontal ? " " : "\n") + unit);
-		s.setSpan(new android.text.style.RelativeSizeSpan(.62f), num.length() + 1, s.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		s.setSpan(new android.text.style.RelativeSizeSpan(.7f), num.length() + 1, s.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 		return s;
 	}
 
