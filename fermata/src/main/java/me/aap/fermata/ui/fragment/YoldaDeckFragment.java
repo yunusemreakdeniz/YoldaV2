@@ -8831,6 +8831,7 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		top.setGravity(Gravity.CENTER_VERTICAL);
 		TextView q = text(ctx, "Nereye gidiyoruz?", wideCard() ? 30 : 22, true, 0xFFFFFFFF);
 		YoldaKit.shrinkable(q);
+		q.setPadding(0, 0, dp(10), 0); // dar telefonda soru kaleme değiyordu
 		top.addView(q, new LinearLayout.LayoutParams(0, -2, 1f));
 		ImageView ed = roundButton(ctx, R.drawable.yi_edit, "Navigasyon kısayollarını düzenle", v -> showNavEditor(ctx));
 		top.addView(ed, new LinearLayout.LayoutParams(dp(48), dp(48)));

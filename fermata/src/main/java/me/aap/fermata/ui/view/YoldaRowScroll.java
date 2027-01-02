@@ -44,7 +44,7 @@ public class YoldaRowScroll extends ScrollView {
 	}
 
 	/** Altta boşluk yokken ok sağ kenara konsun mu; sağında düğme ya da resim olan sayfalarda konmaz, solma kalır. */
-	protected void setSide(boolean on) {
+	public void setSide(boolean on) {
 		side = on;
 	}
 

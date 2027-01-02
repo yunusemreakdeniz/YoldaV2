@@ -354,6 +354,24 @@ public class YoldaLogicTest {
 		org.junit.Assert.assertFalse(YoldaWake.isWake("bozuk"));
 	}
 
+	/** Sessizlikte uydurulan son sözcük uyanmayı engellemez; bitişik ya da güvenle söylenen söz engeller. */
+	@Test
+	public void sessizlikteUydurulanSozcuk() {
+		assertTrue(YoldaWake.isWake(tail(0.468, 1.83, "zaman"))); // 2 Oca tam testindeki gerçek sonuç
+		assertTrue(YoldaWake.isWake(tail(0.94, 1.90, "fc")));
+		org.junit.Assert.assertFalse("bitişik", YoldaWake.isWake(tail(0.4, 1.65, "zaman")));
+		org.junit.Assert.assertFalse("bitişik ünlüsüz", YoldaWake.isWake(tail(0.94, 1.63, "fc")));
+		org.junit.Assert.assertFalse("güvenle söylenmiş", YoldaWake.isWake(tail(0.9, 1.83, "trafik")));
+		org.junit.Assert.assertFalse("aradan sonra soru", YoldaWake.isWake(tail(0.95, 1.9, "mısın")));
+	}
+
+	private static String tail(double conf, double start, String word) {
+		return "{\"result\" : [{\"conf\" : 1.0, \"end\" : 1.02, \"start\" : 0.42, \"word\" : \"merhaba\"}, "
+				+ "{\"conf\" : 0.730109, \"end\" : 1.62, \"start\" : 1.08, \"word\" : \"yolda\"}, "
+				+ "{\"conf\" : " + conf + ", \"end\" : " + (start + .4) + ", \"start\" : " + start + ", \"word\" : \"" + word + "\"}], "
+				+ "\"text\" : \"merhaba yolda " + word + "\"}";
+	}
+
 	/** Eski "Hey Yolda" ile kendiliğinden açılan gerçek araç sonuçları: hiçbiri artık uyandırmaz. */
 	@Test
 	public void eskiYanlisUyanmalarArtikYok() {

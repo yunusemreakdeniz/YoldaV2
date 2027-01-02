@@ -1730,10 +1730,8 @@ public class NavFragment extends MainActivityFragment {
 	}
 
 	private ScrollView scroll(Context ctx, View content) {
-		ScrollView sv = new ScrollView(ctx);
-		sv.setVerticalFadingEdgeEnabled(true);
-		sv.setFadingEdgeLength(dp(18));
-		sv.setVerticalScrollBarEnabled(false); // mesafelerin üstüne biniyordu; altta solma yeter
+		me.aap.fermata.ui.view.YoldaRowScroll sv = new me.aap.fermata.ui.view.YoldaRowScroll(ctx); // liste satırı yarım kalmasın
+		sv.setSide(false); // sağda mesafeler ve düğmeler var
 		sv.addView(content);
 		return sv;
 	}

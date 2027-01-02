@@ -8,6 +8,9 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(505, "2 Ocak", List.of("\"Merhaba Yolda\" daha güvenilir: arkasından gelen sessizlik ya da hafif gürültü yanlış bir sözcük sanılınca artık duymazdan gelmiyor",
+					"Haritadaki listelerde (benzin, duraklar, adımlar, yol seçenekleri) son satır ortadan kesik görünmüyor",
+					"Dar telefonda \"Nereye gidiyoruz?\" yazısı kalem düğmesine değmiyor")),
 			new Note(504, "1 Ocak", List.of("Alttaki devam oku yalnız boş yer varken çıkar: Akaryakıt, Temalar ve Hava sayfalarında düğmenin ve yazının üstüne binmiyor")),
 			new Note(503, "1 Ocak", List.of("Yol seçerken haritadaki süre yazısı radarın, yol çalışmasının ve hedef iğnesinin üstünü örtmüyor",
 					"Yol bilgisi kartında ve ayar sayfalarında son satır ortadan kesik görünmüyor; devamı varsa altta küçük bir ok çıkar, kaydırınca gelir")),

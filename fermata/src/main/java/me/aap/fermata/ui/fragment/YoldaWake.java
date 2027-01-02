@@ -491,6 +491,7 @@ public final class YoldaWake {
 	 * <li>yalnız kesin sonuç (ara sonuçta güven yok),</li>
 	 * <li>duyulan cümlenin tamamı "merhaba yolda" ("merhaba yoldayız", "herkese merhaba yolda trafik var" değil),</li>
 	 * <li>iki sözcüğün güveni en az 0.6 (bir şey çalarken 0.7, normal kipte 0.45),</li>
+	 * <li>ardında konuşma yok; sessizlikte uydurulan parça sayılmaz ({@link #strays}),</li>
 	 * <li>iki sözcük art arda (arada en çok 0.8 sn), ifade 0.35-2.5 sn.</li>
 	 * </ul>
 	 *
@@ -511,6 +512,7 @@ public final class YoldaWake {
 			return false;
 		}
 		String[] words = text.trim().split("\\s+");
+		words = java.util.Arrays.copyOf(words, words.length - strays(words, res));
 		int lead = 0;
 		while ((lead < words.length) && words[lead].equals("[unk]")) lead++;
 		if (lead > 1) return false; // uzun cümlenin içi
@@ -546,6 +548,30 @@ public final class YoldaWake {
 		if ((mStart < 0) || (yEnd < 0)) return !strict;
 		double span = yEnd - mStart, gap = yStart - mEnd;
 		return (span >= MIN_SPAN) && (span <= MAX_SPAN) && (gap <= MAX_GAP);
+	}
+
+	/** Sessizlikte uydurulan sözcüğün konuşmadan en az bu kadar (sn) sonra başlaması gerekir; gerçek cümlede ara 0-0.1 sn. */
+	static final double STRAY_GAP = 0.15;
+
+	/**
+	 * "merhaba yolda"nın ardındaki sessizliği tanıyıcı bazen sözcük sanıyor ("merhaba yolda zaman" 0.47, "fc", "z"; 2 Oca,
+	 * tam test): sondaki böyle en çok iki parça sayılmaz. Parça ya ünlüsüz (sözcük olamaz) ya da güveni 0.5'in altında
+	 * olmalı ve "yolda"dan belli bir aradan sonra gelmeli; "yoldan sesleniyorum" gibi bitişik söz cümlenin devamıdır.
+	 */
+	static int strays(String[] words, @Nullable org.json.JSONArray res) {
+		if ((res == null) || (res.length() != words.length)) return 0;
+		int n = 0;
+		for (int i = words.length - 1; (i > 1) && (n < 2); i--) {
+			org.json.JSONObject w = res.optJSONObject(i);
+			if ((w == null) || !words[i].equals(w.optString("word"))) return 0;
+			boolean junk = !words[i].matches(".*[aeıioöuüâîû].*") || (w.optDouble("conf", 1) < 0.5);
+			if (!junk || words[i].equals("[unk]")) break;
+			n++;
+		}
+		if (n == 0) return 0;
+		org.json.JSONObject last = res.optJSONObject(words.length - n - 1), first = res.optJSONObject(words.length - n);
+		if (last == null) return 0;
+		return (first.optDouble("start", 0) - last.optDouble("end", Double.MAX_VALUE) >= STRAY_GAP) ? n : 0;
 	}
 
 	/** Son duyulan (uyandırma olmayan) konuşma: sohbetin ortasındaki "merhaba yolda" uyandırmasın. */
