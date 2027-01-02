@@ -4344,7 +4344,6 @@ public class YoldaCarSimTest {
 		try {
 			me.aap.fermata.ui.view.YoldaSky.forced = me.aap.fermata.ui.view.YoldaSky.NONE;
 			me.aap.fermata.ui.view.YoldaMapTiles.flowForTest = fake;
-			shell("wm size 1280x2772");
 			shell("wm density 520");
 			if (scenario != null) scenario.close();
 			scenario = ActivityScenario.launch(me.aap.fermata.ui.activity.YoldaActivity.TYPE);
@@ -4356,6 +4355,19 @@ public class YoldaCarSimTest {
 				return null;
 			});
 			android.os.SystemClock.sleep(3000);
+			// emülatörün ekranı 640x1280 px, wm size büyüğünü kırpıyor: test hatanın çıktığı ölçüyü hiç görmüyordu (2 Oca).
+			// Haritanın kendisi telefonun gerçek piksel ölçüsüne getirilir
+			onMain(a -> {
+				View m = nav(a).mapForTest();
+				android.view.ViewGroup.LayoutParams lp = m.getLayoutParams();
+				lp.width = 2772;
+				lp.height = 1280;
+				m.setLayoutParams(lp);
+				return null;
+			});
+			android.os.SystemClock.sleep(1500);
+			String size = onMain(a -> nav(a).mapForTest().getWidth() + "x" + nav(a).mapForTest().getHeight());
+			if (!size.equals("2772x1280")) fails.add("harita 2772x1280 olmadı: " + size);
 			for (double z : new double[]{14.5, 12.5, 16.5}) {
 				onMain(a -> {
 					nav(a).mapForTest().lookForTest(40.9905, 29.0405, z);
@@ -4393,7 +4405,6 @@ public class YoldaCarSimTest {
 			me.aap.fermata.ui.view.YoldaMapTiles.flowForTest = null;
 			me.aap.fermata.ui.view.YoldaMapTiles.flowDown = false;
 			me.aap.fermata.ui.view.YoldaSky.forced = -1;
-			shell("wm size reset");
 			shell("wm density reset");
 		}
 		assertTrue(String.join("\n", fails), fails.isEmpty());

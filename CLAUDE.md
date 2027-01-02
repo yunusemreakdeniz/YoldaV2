@@ -104,7 +104,7 @@ Maps'i kutucukta açma · Phosphor ve ince / iki tonlu simgeler. Tablet çalış
 ## Son durum (2 Ocak 2027)
 
 - **Yayında:** v2-508 (main = 60e5ec9d): süre etiketi yol seçme kartının arkasında kalmaz (`YoldaMap.tags`). Tam testi
-  53271875890.
+  53271875890: 276 test, düşen yok, 7 bilinen atlama.
 - v2-507: "İndirilen haritalar"da km seçimi kaydırmadan görünür. Tam testi
   53260911450: 276 test, düşen yok, 13 atlama (altısı ek: YouTube Müzik o koşuda ağdan çalmadı).
 - v2-506: "İndirilen haritalar"da İndir düğmesi altta sabit. Tam testi 53240778482: yalnız bellek testi düştü; sızıntı değil, ölçüm
