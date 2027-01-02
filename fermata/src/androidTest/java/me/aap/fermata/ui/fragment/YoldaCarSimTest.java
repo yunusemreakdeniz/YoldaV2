@@ -2497,6 +2497,8 @@ public class YoldaCarSimTest {
 			});
 			if (!why.isEmpty()) fails.add(nm + " z" + z + ": " + why);
 			android.os.SystemClock.sleep(1200);
+			int under = onMain(a -> nav(a).mapForTest().tagsUnderCardsForTest());
+			if (under > 0) fails.add(nm + " z" + z + ": " + under + " süre baloncuğu kartın arkasında");
 			if (z == 18) shot(nm);
 		}
 	}
@@ -2649,6 +2651,7 @@ public class YoldaCarSimTest {
 					List<float[]> g = new ArrayList<>(m.tagsForTest());
 					if (g.size() != plans.size()) return "süre baloncuğu " + g.size() + ", yol " + plans.size();
 					if (m.hiddenCamsForTest() > 0) return "süre baloncuğu radarı örtüyor";
+					if (m.tagsUnderCardsForTest() > 0) return "süre baloncuğu kartın arkasında";
 					for (int i = 0; i < g.size(); i++) {
 						float[] r = g.get(i);
 						if ((r[0] < 0) || (r[1] < 0) || (r[2] > m.getWidth()) || (r[3] > m.getHeight())) return "baloncuk ekrandan taşıyor";

@@ -8,6 +8,7 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(508, "2 Ocak", List.of("Yol seçerken haritayı yakınlaştırınca yolun süre etiketi kartın arkasında kalıp karttaki yazıya karışmıyor")),
 			new Note(507, "2 Ocak", List.of("İndirilen haritalar: 10 / 25 / 40 km seçimi kaydırmadan görünüyor, bulunduğun yere dönüş seçtiğin yerin yanındaki düğmede")),
 			new Note(506, "2 Ocak", List.of("İndirilen haritalar sayfasında \"İndir\" düğmesi artık kaymıyor, her ekranda altta tam görünüyor")),
 			new Note(505, "2 Ocak", List.of("\"Merhaba Yolda\" daha güvenilir: arkasından gelen sessizlik ya da hafif gürültü yanlış bir sözcük sanılınca artık duymazdan gelmiyor",

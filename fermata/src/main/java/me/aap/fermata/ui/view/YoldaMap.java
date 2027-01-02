@@ -1095,6 +1095,15 @@ public final class YoldaMap extends View {
 		return false;
 	}
 
+	/** Yol seçme kartının ya da düğmelerin arkasında kalan süre baloncuğu sayısı (testler). */
+	public int tagsUnderCardsForTest() {
+		List<float[]> cards = new ArrayList<>();
+		covered(cards);
+		int n = 0;
+		for (float[] r : tags) if (hits(cards, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2, 0)) n++;
+		return n;
+	}
+
 	/** Süre baloncuğunun örttüğü radar sayısı (testler). */
 	public int hiddenCamsForTest() {
 		int n = 0;
@@ -1122,6 +1131,9 @@ public final class YoldaMap extends View {
 		tagInk.setTextAlign(Paint.Align.CENTER);
 		List<float[]> ends = new ArrayList<>(), full = new ArrayList<>();
 		signBoxes(full);
+		List<float[]> cards = new ArrayList<>(); // yol seçme kartı ve düğmeler: süre camın arkasından karttaki yazıya karışıyordu
+		covered(cards);
+		full.addAll(cards);
 		float roof = fitTop * .4f, wall = aw(), ground = ah() - Math.max(0, fitBottom - 14 * d);
 		for (int i = all.size() - 1; i >= 0; i--) { // yer önce seçili yolun
 			Line n = all.get(i);
@@ -1137,7 +1149,7 @@ public final class YoldaMap extends View {
 				break;
 			}
 			screen(n.x[stem], n.y[stem]);
-			if (off(0)) continue;
+			if (off(0) || inside(cards, p2[0], p2[1], 0)) continue; // yakınlaşınca yolun orası kartın altında: süre kartta yazıyor
 			String s = YoldaRoute.time(n.plan.seconds()) + ((paid && free && n.plan.paid()) ? " ₺" : "");
 			float w = tagInk.measureText(s) / 2 + 11 * d, h = 14 * d, x = p2[0], y = p2[1];
 			float[] at = null;
@@ -1150,6 +1162,7 @@ public final class YoldaMap extends View {
 			}
 			if (at == null) at = around(full, x, y, w, h, 2 * d, 10 * d, roof, wall, ground);
 			if (at == null) at = clear(tags, x, y, w, h, 4 * d, roof, wall, ground);
+			if (hits(cards, at[0], at[1], w, h, 0)) continue;
 			float[] box = {at[0] - w, at[1] - h, at[0] + w, at[1] + h};
 			tags.add(box);
 			full.add(new float[]{box[0] - 2 * d, box[1] - 2 * d, box[2] + 2 * d, box[3] + 2 * d});
