@@ -348,27 +348,38 @@ public class YoldaStabilityTest {
 	}
 
 	/**
-	 * Uzun sürüş gibi: tüm sayfalar 6 tur hızla gezilir. Bellek her turda büyümemeli (sızıntı → araçta "bellek
-	 * yetmedi" kapanması, 10 Ara günlüğü), ana iş parçacığı takılmamalı.
+	 * Uzun sürüş gibi: tüm sayfalar 12 tur hızla gezilir. Bellek her turda büyümemeli (sızıntı → araçta "bellek
+	 * yetmedi" kapanması, 10 Ara günlüğü), ana iş parçacığı takılmamalı. Önbellekler 2. ile 6. tur arasında bir kez
+	 * dolup hep aynı tavanda (~265 MB) kalıyor; hangi turda dolduğu koşudan koşuya değişir. Bu yüzden ilk altı turun
+	 * tavanı ile son turlar karşılaştırılır: tur başına 7 MB'lık sızıntı yakalanır (eskiden 15 MB).
 	 */
 	@Test
 	public void uzunGezintideBellekSizmaz() {
 		long first = 0;
-		long last = 0;
-		for (int round = 0; round < 6; round++) {
+		long last = Long.MAX_VALUE;
+		StringBuilder log = new StringBuilder();
+		for (int round = 0; round < 12; round++) {
 			for (int id : PAGES) {
 				onMain(a -> a.showFragment(id));
 				waitIdle(250);
 			}
 			onMain(a -> a.showFragment(R.id.home_fragment));
 			waitIdle(1500);
-			long used = usedMb();
-			Log.i(TAG, "PERF bellek tur " + (round + 1) + ": " + used + " MB (Java " + javaMb() + " MB)");
-			if (round == 1) first = used; // ilk tur ısınma: önbellekler dolar
-			last = used;
+			for (int k = 0; k < 3; k++) { // tek toplama, sonlandırıcıda bekleyen görselleri bırakmaya yetmiyor
+				Runtime.getRuntime().gc();
+				System.runFinalization();
+				sleep(200);
+			}
+			android.os.Debug.MemoryInfo mi = new android.os.Debug.MemoryInfo();
+			android.os.Debug.getMemoryInfo(mi);
+			long used = mi.getTotalPss() / 1024;
+			Log.i(TAG, "PERF bellek tur " + (round + 1) + ": " + used + " MB " + mi.getMemoryStats());
+			log.append(' ').append(used);
+			if (round < 6) first = Math.max(first, used);
+			else if (round >= 10) last = Math.min(last, used); // son iki turun küçüğü: tek bir geç toplama sayılmaz
 		}
-		YoldaLog.add("PERF bellek: 2. tur " + first + " MB → 6. tur " + last + " MB");
-		finish("Bellek turdan tura büyümemeli (2. tur " + first + " MB, 6. tur " + last + " MB)", last - first < 60);
+		YoldaLog.add("PERF bellek:" + log + " MB");
+		finish("Bellek turdan tura büyümemeli (ilk 6 turun tavanı " + first + " MB, sonda " + last + " MB):" + log, last - first < 40);
 	}
 
 	/**
