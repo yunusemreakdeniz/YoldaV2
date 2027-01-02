@@ -7,3 +7,5 @@ YoldaV2'de araç performansı tahminle değil `YoldaCarSimTest#aracPerformans` i
 **Why:** Kullanıcı "araç için performans optimizasyonu" istedi; emülatör yazılımla çizdiği için kare yüzdeleri abartılı, karşılaştırma aynı testle yapılmalı.
 
 **How to apply:** Optimizasyondan önce/sonra bu testi çalıştır. fermata androidTest'leri dinamik `modules/web` (YouTube) sınıflarına erişemez — test için gereken değerleri fermata'daki bir sınıfa (ör. YoldaStyle) yaz. CI ağından YouTube videosu genelde oynamaz (test Assume ile atlanır). İlgili: [yolda-test-fix-loop](yolda-test-fix-loop.md)
+
+2 Ocak 2027: v2-506 tam testinde `uzunGezintideBellekSizmaz` düştü (205 → 265 MB). Sızıntı değil: tek `gc()` sonlandırıcıda bekleyen görselleri bırakmıyor, ölçüm ~45 MB oynuyor. Üç kez toplayıp 12 tur ölçünce bellek 217-222 MB'ta düzleşiyor, Java 24 MB sabit. Bellek karşılaştırırken hep üç toplama + `runFinalization` kullan.

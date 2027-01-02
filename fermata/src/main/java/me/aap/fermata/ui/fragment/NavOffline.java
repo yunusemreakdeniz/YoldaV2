@@ -121,15 +121,16 @@ final class NavOffline {
 		YoldaKit.add(l, YoldaKit.text(ctx, all.isEmpty() ? "Bölgeyi seç, indir" : "Yeni bölge", 14, false, 0xE6FFFFFF), all.isEmpty() ? 0 : 14);
 		boolean known = !Double.isNaN(lat);
 		String title = known ? name : name.isEmpty() ? "Konum bekleniyor" : name;
-		YoldaKit.add(l, YoldaKit.row(ctx, R.drawable.yi_place, YoldaMap.glow(ctx), title, "Başka yer seç: şehir yaz ya da haritaya basılı tut", YoldaKit.chevron(ctx),
-				v -> nav.pickArea()), 2);
-		if (!here) YoldaKit.add(l, YoldaKit.pill(ctx, "Bulunduğum yeri seç", YoldaKit.Kind.GHOST, R.drawable.yi_locate, v -> {
+		// başka yer seçiliyken bulunduğun yere dönüş satırın sonunda: ayrı düğme km seçimini ekranın dışına itiyordu
+		View end = here ? YoldaKit.chevron(ctx) : button(ctx, R.drawable.yi_locate, "Bulunduğum yeri seç", v -> {
 			here = true;
 			name = "";
 			lat = lon = Double.NaN;
 			asked++;
 			nav.offline();
-		}), 6);
+		});
+		YoldaKit.add(l, YoldaKit.row(ctx, R.drawable.yi_place, YoldaMap.glow(ctx), title, "Başka yer seç: şehir yaz ya da haritaya basılı tut", end,
+				v -> nav.pickArea()), 2);
 		int[] s = YoldaMapArea.SIZES;
 		String[] n = new String[s.length];
 		int at = 0;
