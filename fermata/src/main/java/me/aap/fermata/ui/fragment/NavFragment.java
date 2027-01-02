@@ -4054,10 +4054,9 @@ public class NavFragment extends MainActivityFragment {
 		p.removeAllViews();
 		p.addView(head(ctx, "İndirilen haritalar", this::options));
 		LinearLayout l = YoldaKit.vbox(ctx);
-		me.aap.fermata.ui.view.YoldaRowScroll s = scroll(ctx, l);
-		s.setWhole(false); // "İndir" düğmesi ucundan da olsa görünsün
+		ScrollView s = scroll(ctx, l);
 		p.addView(s, new LinearLayout.LayoutParams(-1, 0, 1f));
-		areas.fill(ctx, l);
+		areas.fill(ctx, l, p); // "İndir" kaymaz, hep altta
 		int to = y;
 		if (to > 0) s.post(() -> s.scrollTo(0, to));
 		boolean wide = wide();

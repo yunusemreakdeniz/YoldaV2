@@ -104,7 +104,8 @@ final class NavOffline {
 		map.setRings(a, look, l, t, r, b);
 	}
 
-	void fill(Context ctx, LinearLayout l) {
+	/** @param foot kaymayan bölüm: indirme düğmesi listenin altında hep görünür */
+	void fill(Context ctx, LinearLayout l, LinearLayout foot) {
 		double[] me = YoldaGuide.me();
 		if (here && (me != null) && (Double.isNaN(lat) || (YoldaRadarCore.dist(lat, lon, me[0], me[1]) > 500))) {
 			lat = me[0];
@@ -141,7 +142,7 @@ final class NavOffline {
 			nav.offline();
 		}), 10);
 		boolean in = known && covered(all);
-		YoldaKit.add(l, YoldaKit.pill(ctx, in ? "Bu bölge telefonda" : ("İndir · " + YoldaMapArea.about(km)), in ? YoldaKit.Kind.GHOST : YoldaKit.Kind.PRIMARY,
+		YoldaKit.add(foot, YoldaKit.pill(ctx, in ? "Bu bölge telefonda" : ("İndir · " + YoldaMapArea.about(km)), in ? YoldaKit.Kind.GHOST : YoldaKit.Kind.PRIMARY,
 				in ? R.drawable.yi_check : R.drawable.yi_download, v -> {
 					if (!known) YoldaStyle.toast(ctx, "Önce bir yer seç");
 					else if (in) YoldaStyle.toast(ctx, "Bu bölge zaten telefonda");
