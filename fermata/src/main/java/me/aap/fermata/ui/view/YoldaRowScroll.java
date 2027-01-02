@@ -27,6 +27,7 @@ public class YoldaRowScroll extends ScrollView {
 	/** Tam görünen en alttaki satırın alt kenarı. */
 	private int last;
 	private boolean side = true;
+	private float enough = 48;
 
 	public YoldaRowScroll(Context ctx) {
 		super(ctx);
@@ -39,13 +40,18 @@ public class YoldaRowScroll extends ScrollView {
 	}
 
 	/** Yarım satır gizlensin mi; altı ekranın kenarına dek inen telefon sayfalarında gerekmez. */
-	protected void setWhole(boolean on) {
+	public void setWhole(boolean on) {
 		whole = on;
 	}
 
 	/** Altta boşluk yokken ok sağ kenara konsun mu; sağında düğme ya da resim olan sayfalarda konmaz, solma kalır. */
 	public void setSide(boolean on) {
 		side = on;
+	}
+
+	/** Satırın bu kadarı (dp) görünüyorsa yarım sayılmaz; iki, üç satır yazılı listelerde daha büyük. */
+	public void setEnough(float dp) {
+		enough = dp;
 	}
 
 	/** {@code top}..{@code bottom} satırı {@code height} yüksekliğinde yarım mı: {@code enough}'tan azı görünüyor, {@code slack}'ten çoğu kesik. */
@@ -63,7 +69,7 @@ public class YoldaRowScroll extends ScrollView {
 			int top = y + v.getTop(), bottom = y + v.getBottom();
 			int slack = Math.round(2 * d);
 			if (top >= getHeight()) more = true;
-			else if (sliver(top, bottom, getHeight(), Math.round(48 * d), slack)) {
+			else if (sliver(top, bottom, getHeight(), Math.round(enough * d), slack)) {
 				if (first) soft = true;
 				else ends.add(new int[]{x + v.getLeft(), top, x + v.getRight()});
 			} else if (bottom - getHeight() > slack) {

@@ -1729,9 +1729,10 @@ public class NavFragment extends MainActivityFragment {
 		return h;
 	}
 
-	private ScrollView scroll(Context ctx, View content) {
+	private me.aap.fermata.ui.view.YoldaRowScroll scroll(Context ctx, View content) {
 		me.aap.fermata.ui.view.YoldaRowScroll sv = new me.aap.fermata.ui.view.YoldaRowScroll(ctx); // liste satırı yarım kalmasın
 		sv.setSide(false); // sağda mesafeler ve düğmeler var
+		sv.setEnough(84); // adın altındaki yazı da yarım kalmasın
 		sv.addView(content);
 		return sv;
 	}
@@ -4053,7 +4054,8 @@ public class NavFragment extends MainActivityFragment {
 		p.removeAllViews();
 		p.addView(head(ctx, "İndirilen haritalar", this::options));
 		LinearLayout l = YoldaKit.vbox(ctx);
-		ScrollView s = scroll(ctx, l);
+		me.aap.fermata.ui.view.YoldaRowScroll s = scroll(ctx, l);
+		s.setWhole(false); // "İndir" düğmesi ucundan da olsa görünsün
 		p.addView(s, new LinearLayout.LayoutParams(-1, 0, 1f));
 		areas.fill(ctx, l);
 		int to = y;
