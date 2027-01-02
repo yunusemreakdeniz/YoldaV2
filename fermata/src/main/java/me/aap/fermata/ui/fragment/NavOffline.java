@@ -129,7 +129,7 @@ final class NavOffline {
 			asked++;
 			nav.offline();
 		});
-		YoldaKit.add(l, YoldaKit.row(ctx, R.drawable.yi_place, YoldaMap.glow(ctx), title, "Başka yer seç: şehir yaz ya da haritaya basılı tut", end,
+		YoldaKit.add(l, YoldaKit.row(ctx, R.drawable.yi_place, YoldaMap.glow(ctx), title, "Değiştir: dokun ya da haritaya basılı tut", end,
 				v -> nav.pickArea()), 2);
 		int[] s = YoldaMapArea.SIZES;
 		String[] n = new String[s.length];
