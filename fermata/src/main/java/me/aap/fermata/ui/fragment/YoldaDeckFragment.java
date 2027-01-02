@@ -6664,6 +6664,8 @@ public class YoldaDeckFragment extends MainActivityFragment {
 		RecyclerView rv = new RecyclerView(ctx);
 		rv.setLayoutManager(new LinearLayoutManager(ctx));
 		rv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+		rv.setVerticalFadingEdgeEnabled(true); // son satırın düğmeleri ortadan kesik duruyordu
+		rv.setFadingEdgeLength(dp(28));
 		box.addView(rv, new LinearLayout.LayoutParams(-1, 0, 1f));
 		androidx.recyclerview.widget.ItemTouchHelper[] th = new androidx.recyclerview.widget.ItemTouchHelper[1];
 		RecyclerView.Adapter<RecyclerView.ViewHolder> ad = new RecyclerView.Adapter<>() {

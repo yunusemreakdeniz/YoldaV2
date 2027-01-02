@@ -44,3 +44,5 @@ Aynı sürüm: aracın park yeri kendiliğinden kaydolur (önceden yalnız Yolda
 31 Ara (v2-484, kullanıcı isteği): sürüşte düğmeler altta yan yana (genişte varış çubuğuyla aynı satır, dar ekranda üstünde), sıradaki radarın mesafesi sağ üstte. Düğmeleri yukarı geri taşıma. `driveLines()` testi korur.
 
 1 Ocak (v2-503): önizlemede süre baloncuğu işaretleri örtmez: önce kendi yolunun üstünde boş nokta (`seats`), olmazsa yanı + ince çizgi, hiç yer yoksa eskisi gibi. Bilgi satırları ve camlı ayar sayfaları `YoldaRowScroll` ile kayar: en üstteyken ucu görünen satır çizilmez (satıra dokunulmaz, çizim kırpılır), ok gösterilir (v2-504: yalnız son tam satırın altında 11 dp boşluk varsa; sayfalarda yoksa solma kalır) (kullanıcının "net olmayan yerler" isteği).
+
+**v2-509 (2 Oca):** Yeri tahmini olan adresin uyarısı ("Adres tam bulunamadı") yol bilgisinin ilk satırı (`NavFragment.doubt`); kare araç ekranında süre tek satıra iner. Öncesinde kaydırmadan görünmüyordu.

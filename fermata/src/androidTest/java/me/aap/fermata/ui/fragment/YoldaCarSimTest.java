@@ -2376,6 +2376,11 @@ public class YoldaCarSimTest {
 				String why = onMain(a -> {
 					View r = nav(a).overForTest().findViewWithTag("yer_dogru_mu");
 					if (r == null) return "bulunan yer yazmıyor";
+					if (!tall) { // yeri tahmini olan adresin uyarısı kaydırmadan, tam görünmeli
+						android.graphics.Rect seen = new android.graphics.Rect();
+						if (!r.getGlobalVisibleRect(seen) || (seen.height() < r.getHeight())) return "adres uyarısı kaydırmadan görünmüyor: " + seen.height() + "/" + r.getHeight();
+						return cutText(r);
+					}
 					r.getParent().requestChildFocus(r, r);
 					r.requestRectangleOnScreen(new android.graphics.Rect(0, 0, r.getWidth(), r.getHeight()), true);
 					return cutText(r);

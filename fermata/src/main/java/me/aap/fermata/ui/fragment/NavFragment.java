@@ -2489,6 +2489,13 @@ public class NavFragment extends MainActivityFragment {
 				wide ? dp(40) : (panelH() + footer() + dp(36)));
 	}
 
+	/** Hedefin yeri tahmini: uyarısı yoldan önce, kaydırmadan görünür (kare araç ekranında altta kalıyordu). */
+	private boolean doubt(Context ctx) {
+		if ((target == null) || target.equals(checking) || YoldaPlaces.kept(ctx, target)) return false;
+		YoldaPlaces.Found f = YoldaPlaces.foundOf(target);
+		return (f != null) && !f.sure();
+	}
+
 	/** Yazıyla kayıtlı hedefin nereye çözüldüğü: yanlışsa yola çıkmadan görülür ve düzeltilir. */
 	private void whereRow(Context ctx, LinearLayout info) {
 		if ((target == null) || target.equals(checking) || YoldaPlaces.kept(ctx, target)) return;
@@ -2567,7 +2574,9 @@ public class NavFragment extends MainActivityFragment {
 		ar.addView(at);
 		ar.addView(av);
 		r.addView(ar);
-		boolean brief = target.equals(checking) && !wide() && (root.getHeight() < dp(560)); // kare araç ekranı: soru yer kaplıyor, büyük süre yarım kesiliyordu
+		boolean doubt = doubt(ctx);
+		if (doubt) whereRow(ctx, info);
+		boolean brief = (doubt || target.equals(checking)) && !wide() && (root.getHeight() < dp(560)); // kare araç ekranı: soru yer kaplıyor, büyük süre yarım kesiliyordu
 		if (brief) {
 			TextView sum = YoldaKit.one(ctx, tm[0] + " " + tm[1] + " · " + YoldaRoute.dist(a.meters()) + " · varış " + YoldaRoute.arrive(a.seconds()), 15, true, 0xFFFFFFFF);
 			sum.setTag("yer_ozet");
@@ -2580,7 +2589,7 @@ public class NavFragment extends MainActivityFragment {
 		if (!brief) info.addView(new Bar(ctx, a, accent(ctx)), bl);
 		if (!brief) info.addView(YoldaKit.text(ctx, YoldaRoute.dist(a.meters()) + (a.via().isEmpty() ? "" : (" · " + a.via())) + (!a.live() ? " · trafik hariç" : (a.delay() < 60) ? " · trafik açık"
 				: (" · trafik +" + YoldaRoute.time(a.delay()))), 15, false, 0xE6FFFFFF));
-		whereRow(ctx, info);
+		if (!doubt) whereRow(ctx, info);
 		String paid = toll(a, YoldaRoute.avoid(ctx).toll());
 		boolean onTiles = (plans.size() > 1) && (tileNote(plans, sel).startsWith("Ücret") || tileNote(plans, sel).startsWith("₺")); // kutuda zaten yazıyor
 		if ((paid != null) && !onTiles) fact(ctx, info, R.drawable.yi_currency, a.paid() ? 0xFFFFC44D : 0xFF4ADE80, paid);

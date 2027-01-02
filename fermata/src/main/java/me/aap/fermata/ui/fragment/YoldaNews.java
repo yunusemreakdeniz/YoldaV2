@@ -8,6 +8,8 @@ final class YoldaNews {
 	}
 
 	static final List<Note> ALL = List.of(
+			new Note(509, "2 Ocak", List.of("Adres tam bulunamadıysa uyarısı yol bilgisinin en üstünde: kaydırmadan görünür, yanlış yere yola çıkmazsın",
+					"Kartları düzenle penceresinde listenin sonu yumuşakça soluyor, düğmeler ortadan kesik durmuyor")),
 			new Note(508, "2 Ocak", List.of("Yol seçerken haritayı yakınlaştırınca yolun süre etiketi kartın arkasında kalıp karttaki yazıya karışmıyor")),
 			new Note(507, "2 Ocak", List.of("İndirilen haritalar: 10 / 25 / 40 km seçimi kaydırmadan görünüyor, bulunduğun yere dönüş seçtiğin yerin yanındaki düğmede")),
 			new Note(506, "2 Ocak", List.of("İndirilen haritalar sayfasında \"İndir\" düğmesi artık kaymıyor, her ekranda altta tam görünüyor")),
