@@ -61,7 +61,7 @@ yaz ve işle birlikte gönder.
 
 ### Kapatılmış konular (yeniden önerme)
 
-Telefon widget'ı · Android Auto bölünmüş harita · Android Auto alt çubuğunu gizleme / "Yolda Tam Ekran" · Shizuku ile
+Telefon widget'ı · Android Auto bölünmüş harita · Android Auto alt çubuğunu gizleme / "Yolda Tam Ekran" / oyun gibi tanıtıp tam ekran video ("Yolda Sinema") · Shizuku ile
 Maps'i kutucukta açma · Phosphor ve ince / iki tonlu simgeler. Tablet çalışması ertelendi, istenmeden başlama.
 
 ## Çalışma düzeni
