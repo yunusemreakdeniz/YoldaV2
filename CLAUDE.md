@@ -103,8 +103,9 @@ Maps'i kutucukta açma · Phosphor ve ince / iki tonlu simgeler. Tablet çalış
 
 ## Son durum (2 Ocak 2027)
 
-- **Yayında:** v2-505 (main = 66c2ca44): "Merhaba Yolda" sondaki uydurma sözcüğe takılmaz (`YoldaWake.strays`), harita
-  listelerinde yarım satır yok. Tam testi 53229286755.
+- **Yayında:** v2-506 (main = 371ac27f): "İndirilen haritalar"da İndir düğmesi altta sabit. Tam testi 53240778482.
+- v2-505: "Merhaba Yolda" sondaki uydurma sözcüğe takılmaz (`YoldaWake.strays`), harita
+  listelerinde yarım satır yok. Tam testi 53229286755: 276 test, düşen yok, 7 bilinen atlama.
 - v2-504: devam oku yalnız boş yer varken (`YoldaRowScroll.clean`). Tam testi 53215741085: yalnız uyandırma testi düştü (v2-505'te
   düzeltildi).
 - v2-503: yol seçerken süre etiketi radarı ve iğneyi örtmez (`YoldaMap.around`), yol bilgisi kartı ve camlı sayfalarda yarım satır
